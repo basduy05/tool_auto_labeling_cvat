@@ -1,0 +1,2408 @@
+// ==UserScript==
+// @name         AutoCVAT Assistant - Gán nhãn tự động CVAT
+// @namespace    http://tampermonkey.net/
+// @version      2.7.0
+// @description  Hỗ trợ gán nhãn tự động trực tiếp trên CVAT v2.7: Batch Annotation liên tục, Bám dính Preview 100%, Zero-Reload in-memory RAM
+// @author       AutoCVAT DeepMind / VinAI
+// @match        http://localhost:*/*
+// @match        http://127.0.0.1:*/*
+// @match        https://*.cvat.ai/*
+// @match        https://cvat.ai/*
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+
+/**
+ * AutoCVAT v2.7 - In-Browser Smart Annotation Assistant
+ * 
+ * Các nâng cấp đặc biệt v2.7:
+ * - Hệ thống đa nguồn nạp nhãn CVAT (7-layer Multi-source Label Loader):
+ *   React Fiber -> Redux Store -> CVAT REST API (/api/jobs, /api/tasks, /api/labels) -> DOM Scraping -> Nạp bộ nhãn mẫu 1-Click.
+ * - Khắc phục triệt để lỗi không nhận được label / label_id không khớp.
+ * - Cho phép thêm nhãn thủ công hoặc nạp nhanh bộ nhãn Giao thông Việt Nam (Xe máy, Ô tô, Xe tải, Xe buýt, Người).
+ * - Tự động điền đầy đủ Attributes (occluded_level, truncated, can_review).
+ * - Cửa sổ Xem trước & Xác nhận (Review & Confirm) có thể di chuyển (draggable) tự do.
+ * - Khử trùng lặp 1 xe tải thành 3 box (Containment Suppression).
+ * - Chế độ So sánh 2 Model A/B Testing & Hợp nhất Ensemble.
+ */
+
+(function () {
+    'use strict';
+
+    // Xóa sạch widget cũ nếu người dùng chạy lại trong Console mà không cần F5
+    const oldRoot = document.getElementById('autocvat-widget-root');
+    if (oldRoot) oldRoot.remove();
+    const oldStyles = document.getElementById('autocvat-styles');
+    if (oldStyles) oldStyles.remove();
+    const oldOverlay = document.getElementById('autocvat-canvas-overlay');
+    if (oldOverlay) oldOverlay.remove();
+    const oldPreview = document.getElementById('autocvat-preview-modal');
+    if (oldPreview) oldPreview.remove();
+    const oldAb = document.getElementById('autocvat-ab-modal');
+    if (oldAb) oldAb.remove();
+
+    window.__AUTOCVAT_LOADED__ = true;
+
+    // =========================================================================
+    // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
+    // =========================================================================
+    const ICONS = {
+        grip: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>`,
+        minimize: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
+        close: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
+        annotate: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>`,
+        batch: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
+        reload: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>`,
+        undo: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>`,
+        tag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>`,
+        settings: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`,
+        box: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>`,
+        polygon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 5v10l-8 5-8-5V7l8-5z"></path></svg>`,
+        sparkles: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.912 5.885L20 10.8l-4.706 3.915L16.8 21 12 17.5 7.2 21l1.506-6.285L4 10.8l6.088-1.915L12 3z"></path></svg>`,
+        eye: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`,
+        compare: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>`,
+        check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+        trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`,
+        plus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
+        bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
+    };
+
+    const CONFIG = {
+        serverUrl: 'http://127.0.0.1:5000',
+        activeTab: 'annotate',
+        model: 'auto',
+        task: 'detect',
+        conf: 0.20,
+        iou: 0.65,
+        imgsz: 1280,
+        minimizePoints: true,
+        reviewBeforeSave: true,      // Mặc định BẬT xác nhận trước khi lưu
+        autoReloadAfterAnnotate: false, // TUYỆT ĐỐI KHÔNG TỰ ĐỘNG RELOAD TRANG (Tránh mất tool console)
+        frameSource: 'api',
+        cvatLabels: [],              // Danh sách nhãn [{id, name, color, enabled, yolo_cls, attributes}]
+        availableModels: ['yolo11m.pt', 'yolo11s.pt', 'yolo11n.pt', 'vinai_vehicle_best.pt', 'yolo11n-pose.pt', 'yolov8m-seg.pt'],
+        isProcessing: false,
+        stopBatch: false
+    };
+
+    try {
+        const savedUrl = localStorage.getItem('autocvat_server_url');
+        if (savedUrl) CONFIG.serverUrl = savedUrl;
+        const savedReview = localStorage.getItem('autocvat_review_before_save');
+        if (savedReview !== null) CONFIG.reviewBeforeSave = (savedReview === 'true');
+    } catch (e) {}
+
+    // Giao diện sáng màu (Light Theme)
+    const styleElement = document.createElement('style');
+    styleElement.id = 'autocvat-styles';
+    styleElement.textContent = `
+        #autocvat-widget-root {
+            position: fixed;
+            top: 70px;
+            right: 24px;
+            z-index: 2147483647;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #1e293b;
+            user-select: none;
+            font-size: 12px;
+        }
+
+        #autocvat-badge-btn {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 7px 14px;
+            color: #0f172a;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        #autocvat-badge-btn:hover {
+            border-color: #2563eb;
+            color: #2563eb;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.15);
+        }
+
+        .autocvat-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #eab308;
+            flex-shrink: 0;
+        }
+        .autocvat-status-dot.online {
+            background-color: #16a34a;
+        }
+
+        #autocvat-panel {
+            width: 375px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .autocvat-header {
+            padding: 9px 12px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: grab;
+        }
+        .autocvat-header:active {
+            cursor: grabbing;
+        }
+
+        .autocvat-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .autocvat-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .autocvat-icon-btn {
+            background: none;
+            border: none;
+            color: #64748b;
+            padding: 4px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+        }
+        .autocvat-icon-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .autocvat-tabs {
+            display: flex;
+            border-bottom: 1px solid #e2e8f0;
+            background: #ffffff;
+        }
+        .autocvat-tab-btn {
+            flex: 1;
+            padding: 8px 6px;
+            border: none;
+            background: none;
+            font-size: 11px;
+            font-weight: 500;
+            color: #64748b;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+        .autocvat-tab-btn.active {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+            font-weight: 600;
+            background: #eff6ff;
+        }
+
+        .autocvat-body {
+            padding: 12px;
+            max-height: 520px;
+            overflow-y: auto;
+        }
+
+        .autocvat-form-group {
+            margin-bottom: 11px;
+        }
+        .autocvat-form-group label {
+            display: block;
+            margin-bottom: 4px;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .autocvat-select, .autocvat-input {
+            width: 100%;
+            padding: 6px 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 11px;
+            color: #0f172a;
+            background: #ffffff;
+            box-sizing: border-box;
+            outline: none;
+            transition: border 0.15s;
+        }
+        .autocvat-select:focus, .autocvat-input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+        }
+
+        /* Thẻ khuyến nghị Model */
+        #autocvat-model-eval-card {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 6px;
+            padding: 8px 10px;
+            margin-top: 6px;
+            font-size: 11px;
+            line-height: 1.4;
+            color: #166534;
+        }
+        .autocvat-eval-badge {
+            display: inline-block;
+            background: #22c55e;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 10px;
+            margin-left: 4px;
+        }
+
+        /* Tiến trình thời gian thực */
+        #autocvat-progress-box {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+        }
+        .autocvat-prog-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 11px;
+            color: #0f172a;
+        }
+        .autocvat-prog-track {
+            width: 100%;
+            height: 7px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 6px;
+        }
+        .autocvat-prog-fill {
+            width: 0%;
+            height: 100%;
+            background: #2563eb;
+            transition: width 0.2s ease-in-out;
+        }
+        .autocvat-prog-sub {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #64748b;
+        }
+
+        .autocvat-btn-primary {
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 100%;
+            transition: background 0.15s;
+        }
+        .autocvat-btn-primary:hover {
+            background: #1d4ed8;
+        }
+        .autocvat-btn-primary:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .autocvat-btn-secondary {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 7px 10px;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.15s;
+        }
+        .autocvat-btn-secondary:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .autocvat-switch-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 11px;
+            color: #334155;
+            font-weight: 500;
+        }
+
+        .autocvat-table-container {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 5px;
+            margin-top: 6px;
+        }
+        .autocvat-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        .autocvat-table th {
+            background: #f8fafc;
+            padding: 6px 8px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            color: #475569;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        .autocvat-table td {
+            padding: 5px 8px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #1e293b;
+        }
+        .autocvat-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        /* Banner thông báo nhãn */
+        .autocvat-alert-box {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 6px;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+            font-size: 11px;
+            color: #92400e;
+        }
+
+        /* Modals Review & A/B */
+        #autocvat-preview-modal, #autocvat-ab-modal {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 580px;
+            max-width: 95vw;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            z-index: 2147483647;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            font-family: inherit;
+        }
+
+        .autocvat-modal-header {
+            padding: 10px 14px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: grab;
+        }
+        .autocvat-modal-header:active {
+            cursor: grabbing;
+        }
+        .autocvat-modal-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .autocvat-modal-body {
+            padding: 12px 14px;
+            max-height: 420px;
+            overflow-y: auto;
+        }
+        .autocvat-modal-footer {
+            padding: 10px 14px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .autocvat-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 5px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: 600;
+            margin-right: 3px;
+        }
+        .autocvat-chip-occ0 { background: #dcfce7; color: #166534; }
+        .autocvat-chip-occ1 { background: #fef3c7; color: #92400e; }
+        .autocvat-chip-occ2 { background: #fee2e2; color: #991b1b; }
+        .autocvat-chip-trunc { background: #ffedd5; color: #9a3412; }
+
+        #autocvat-canvas-overlay {
+            position: fixed !important;
+            pointer-events: none !important;
+            z-index: 2147483640 !important;
+        }
+    `;
+    document.head.appendChild(styleElement);
+
+    // =========================================================================
+    // KHUNG GIAO DIỆN CHÍNH (HTML TEMPLATE)
+    // =========================================================================
+    const root = document.createElement('div');
+    root.id = 'autocvat-widget-root';
+    root.innerHTML = `
+        <div id="autocvat-badge-btn" style="display: none;">
+            <span class="autocvat-status-dot" id="autocvat-badge-dot"></span>
+            <span>AutoCVAT v2.7</span>
+            <span id="autocvat-badge-count" style="background: #2563eb; color: #fff; border-radius: 10px; padding: 1px 6px; font-size: 10px;">0</span>
+        </div>
+
+        <div id="autocvat-panel">
+            <div class="autocvat-header" id="autocvat-drag-handle">
+                <div class="autocvat-title">
+                    <span style="color: #64748b;">${ICONS.grip}</span>
+                    <span class="autocvat-status-dot" id="autocvat-header-dot"></span>
+                    <span>AutoCVAT Assistant</span>
+                    <span style="background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 4px; font-size: 9px; font-weight: 700;">v2.7</span>
+                </div>
+                <div class="autocvat-header-actions">
+                    <button class="autocvat-icon-btn" id="autocvat-btn-min" title="Thu nhỏ">${ICONS.minimize}</button>
+                    <button class="autocvat-icon-btn" id="autocvat-btn-close" title="Đóng">${ICONS.close}</button>
+                </div>
+            </div>
+
+            <div class="autocvat-tabs">
+                <button class="autocvat-tab-btn active" data-tab="annotate">${ICONS.annotate} Gán nhãn</button>
+                <button class="autocvat-tab-btn" data-tab="compare">${ICONS.compare} So sánh A/B</button>
+                <button class="autocvat-tab-btn" data-tab="labels">${ICONS.tag} Nhãn (<span id="autocvat-lbl-count">0</span>)</button>
+                <button class="autocvat-tab-btn" data-tab="settings">${ICONS.settings} Cấu hình</button>
+            </div>
+
+            <div class="autocvat-body">
+                <!-- TAB 1: GÁN NHÃN -->
+                <div id="autocvat-tab-annotate">
+                    <div class="autocvat-form-group">
+                        <label>Định dạng đầu ra:</label>
+                        <select class="autocvat-select" id="autocvat-task-select">
+                            <option value="detect">Khung hình chữ nhật (BBox)</option>
+                            <option value="segment">Đa giác phân vùng (Polygon Mask)</option>
+                            <option value="pose">Khung xương & Khuôn mặt (Skeleton & Face)</option>
+                        </select>
+                    </div>
+
+                    <div class="autocvat-form-group">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <label style="margin: 0;">Mô hình AI:</label>
+                            <span id="autocvat-eval-refresh" style="font-size: 10px; color: #2563eb; cursor: pointer; display: flex; align-items: center; gap: 2px;">
+                                ${ICONS.sparkles} Đánh giá lại
+                            </span>
+                        </div>
+                        <select class="autocvat-select" id="autocvat-model-select">
+                            <option value="auto">✨ Tự động nhận diện & Chọn Model tối ưu (Khuyên dùng)</option>
+                            <option value="yolo11m.pt">YOLO11 Medium (Bắt xe máy & xe ở xa)</option>
+                            <option value="vinai_vehicle_best.pt">Xe cộ VN (VinAI Model - Car/Truck/Bus/Van)</option>
+                            <option value="yolo11n-pose.pt">YOLO11 Pose (Khớp xương Skeleton & Face)</option>
+                            <option value="yolov8m-seg.pt">YOLOv8 Medium Seg (Đa giác Polygon)</option>
+                            <option value="yolo11s.pt">YOLO11 Small (Cân bằng)</option>
+                            <option value="yolo11n.pt">YOLO11 Nano (Siêu nhẹ CPU)</option>
+                        </select>
+
+                        <div id="autocvat-model-eval-card">
+                            <div style="font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
+                                <span id="autocvat-eval-title">Đang phân tích dữ liệu...</span>
+                                <span class="autocvat-eval-badge" id="autocvat-eval-badge">Auto</span>
+                            </div>
+                            <div id="autocvat-eval-desc" style="font-size: 10.5px; margin-top: 3px; color: #15803d;">
+                                Hệ thống tự động phân tích nhãn và phân vùng để chọn model chuẩn nhất.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="autocvat-form-group">
+                        <label class="autocvat-switch-label">
+                            <input type="checkbox" id="autocvat-review-toggle" ${CONFIG.reviewBeforeSave ? 'checked' : ''}>
+                            <span><strong>Xem trước & Xác nhận</strong> trước khi ghi vào CVAT</span>
+                        </label>
+                    </div>
+
+                    <div class="autocvat-form-group" style="display: flex; gap: 8px;">
+                        <button class="autocvat-btn-primary" id="autocvat-btn-annotate-current" style="flex: 2;">
+                            ${ICONS.annotate} Gán nhãn frame này
+                        </button>
+                        <button class="autocvat-btn-secondary" id="autocvat-btn-refresh-cvat" style="flex: 1;" title="Đồng bộ lại nhãn & làm mới">
+                            ${ICONS.reload} Tải lại
+                        </button>
+                    </div>
+
+                    <div id="autocvat-progress-box">
+                        <div class="autocvat-prog-header">
+                            <span id="autocvat-prog-phase">Khởi tạo...</span>
+                            <span id="autocvat-prog-pct" style="color: #2563eb;">0%</span>
+                        </div>
+                        <div class="autocvat-prog-track">
+                            <div class="autocvat-prog-fill" id="autocvat-prog-bar"></div>
+                        </div>
+                        <div class="autocvat-prog-sub">
+                            <span id="autocvat-prog-subinfo">Chuẩn bị ảnh...</span>
+                            <span id="autocvat-prog-timer">0.0s</span>
+                        </div>
+                    </div>
+
+                    <div style="border-top: 1px solid #f1f5f9; padding-top: 10px; margin-top: 10px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <label style="margin: 0; font-size: 11px; font-weight: 500;">Gán nhãn hàng loạt (Batch):</label>
+                            <input type="number" class="autocvat-input" id="autocvat-batch-count" value="5" min="1" max="100" style="width: 55px; padding: 3px 6px;">
+                        </div>
+                        <div style="display: flex; gap: 6px;">
+                            <button class="autocvat-btn-secondary" id="autocvat-btn-batch" style="flex: 1;">
+                                ${ICONS.batch} Chạy chuỗi liên tiếp
+                            </button>
+                            <button class="autocvat-btn-secondary" id="autocvat-btn-stop" style="display: none; background: #fee2e2; color: #ef4444; border-color: #fca5a5;">
+                                Dừng lại
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: SO SÁNH A/B MODEL -->
+                <div id="autocvat-tab-compare" style="display: none;">
+                    <div style="font-size: 11px; color: #64748b; margin-bottom: 8px;">
+                        Chạy thử nghiệm 2 model cùng lúc trên frame hiện tại để so sánh kết quả và chọn phương án tối ưu nhất.
+                    </div>
+                    <div class="autocvat-form-group">
+                        <label>Mô hình A (Mặc định: Toàn diện COCO):</label>
+                        <select class="autocvat-select" id="autocvat-model-a-select">
+                            <option value="yolo11m.pt" selected>YOLO11 Medium (Bắt xe máy & người ở xa)</option>
+                            <option value="yolo11s.pt">YOLO11 Small</option>
+                            <option value="yolo11n.pt">YOLO11 Nano</option>
+                        </select>
+                    </div>
+                    <div class="autocvat-form-group">
+                        <label>Mô hình B (Mặc định: Chuyên sâu xe cộ VN):</label>
+                        <select class="autocvat-select" id="autocvat-model-b-select">
+                            <option value="vinai_vehicle_best.pt" selected>Xe cộ VN (VinAI Model - Car/Truck/Bus/Van)</option>
+                            <option value="yolo11n-pose.pt">YOLO11 Pose (Khớp Skeleton)</option>
+                            <option value="yolov8m-seg.pt">YOLOv8 Medium Seg (Polygon)</option>
+                        </select>
+                    </div>
+                    <button class="autocvat-btn-primary" id="autocvat-btn-run-ab" style="margin-top: 10px;">
+                        ${ICONS.compare} Chạy So Sánh A / B Trên Frame Hiện Tại
+                    </button>
+                </div>
+
+                <!-- TAB 3: DANH SÁCH NHÃN -->
+                <div id="autocvat-tab-labels" style="display: none;">
+                    <div id="autocvat-labels-alert" style="display: none;" class="autocvat-alert-box">
+                        <div style="font-weight: 600; margin-bottom: 4px;">⚠️ Chưa tự động nhận diện được nhãn từ CVAT.</div>
+                        <div style="margin-bottom: 6px;">Bạn có thể nạp nhanh bộ nhãn chuẩn hoặc thêm nhãn bằng nút bên dưới:</div>
+                        <button class="autocvat-btn-primary" id="autocvat-btn-load-preset" style="background: #d97706; padding: 5px 10px; font-size: 10.5px;">
+                            ${ICONS.bolt} Nạp Bộ Nhãn Giao Thông VN (Xe máy, Ô tô, Xe tải, Người)
+                        </button>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <span style="font-size: 11px; color: #64748b;">Đồng bộ từ CVAT Job</span>
+                        <div style="display: flex; gap: 4px;">
+                            <button class="autocvat-icon-btn" id="autocvat-btn-select-all" title="Bật tất cả" style="font-size: 10px; padding: 2px 5px;">Bật hết</button>
+                            <button class="autocvat-icon-btn" id="autocvat-btn-deselect-all" title="Tắt tất cả" style="font-size: 10px; padding: 2px 5px;">Tắt hết</button>
+                        </div>
+                    </div>
+
+                    <div class="autocvat-table-container">
+                        <table class="autocvat-table">
+                            <thead>
+                                <tr>
+                                    <th width="30">Dùng</th>
+                                    <th>ID</th>
+                                    <th>Tên nhãn CVAT</th>
+                                    <th>Thuộc tính</th>
+                                </tr>
+                            </thead>
+                            <tbody id="autocvat-labels-tbody">
+                                <tr><td colspan="4" style="text-align:center; color: #94a3b8;">Đang đọc nhãn từ CVAT...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Thêm nhãn thủ công -->
+                    <div style="margin-top: 8px; padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px;">
+                        <label style="font-size: 10.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">
+                            + Thêm nhãn thủ công nếu CVAT không tự nạp:
+                        </label>
+                        <div style="display: flex; gap: 4px;">
+                            <input type="text" class="autocvat-input" id="autocvat-custom-label-name" placeholder="Tên nhãn (vd: truck, car)" style="flex: 2; padding: 4px 6px;">
+                            <input type="number" class="autocvat-input" id="autocvat-custom-label-id" placeholder="ID" style="width: 50px; padding: 4px 6px;">
+                            <button class="autocvat-btn-secondary" id="autocvat-btn-add-custom-label" style="padding: 4px 8px;">
+                                ${ICONS.plus} Thêm
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="autocvat-active-summary" style="margin-top: 8px; font-size: 10.5px; color: #64748b;">
+                        Đang chọn: <span id="autocvat-active-text" style="color: #16a34a; font-weight: 500;">...</span>
+                    </div>
+                </div>
+
+                <!-- TAB 4: CẤU HÌNH -->
+                <div id="autocvat-tab-settings" style="display: none;">
+                    <div class="autocvat-form-group">
+                        <label>Địa chỉ Server Inference:</label>
+                        <input type="text" class="autocvat-input" id="autocvat-server-url" value="${CONFIG.serverUrl}">
+                    </div>
+                    <div class="autocvat-form-group">
+                        <label>Độ phân giải phân tích (imgsz):</label>
+                        <select class="autocvat-select" id="autocvat-imgsz-select">
+                            <option value="1280" selected>1280px (Chuẩn cao - Bắt trọn xe máy/vật nhỏ)</option>
+                            <option value="1536">1536px (Siêu chi tiết - Cho ảnh 2K/4K)</option>
+                            <option value="960">960px (Cân bằng)</option>
+                            <option value="640">640px (Tiết kiệm phần cứng)</option>
+                        </select>
+                    </div>
+                    <div class="autocvat-form-group">
+                        <label>Ngưỡng tin cậy (Confidence): <span id="autocvat-conf-val">0.20</span></label>
+                        <input type="range" id="autocvat-conf-slider" min="0.05" max="0.90" step="0.05" value="0.20" style="width: 100%;">
+                    </div>
+                    
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; margin-top: 10px;">
+                        <div style="font-weight: 600; font-size: 11px; margin-bottom: 6px;">
+                            Bộ Quy Chuẩn Dự Án (Guideline Rules)
+                        </div>
+                        <div class="autocvat-form-group" style="margin-bottom: 6px;">
+                            <label>Diện tích box tối thiểu (pixel²):</label>
+                            <input type="number" class="autocvat-input" id="autocvat-guide-minarea" value="150" min="20" max="2000" style="padding: 3px 6px;">
+                        </div>
+                        <div class="autocvat-form-group" style="margin-bottom: 6px;">
+                            <label>Khoảng cách mép ảnh tính truncated (px):</label>
+                            <input type="number" class="autocvat-input" id="autocvat-guide-border" value="3.0" min="1.0" max="20.0" step="0.5" style="padding: 3px 6px;">
+                        </div>
+                    </div>
+
+                    <!-- GIỮ TOOL VĨNH VIỄN KHÔNG BỊ MẤT KHI F5 -->
+                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px; margin-top: 10px;">
+                        <div style="font-weight: 600; font-size: 11.5px; color: #1e40af; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
+                            <span>${ICONS.bolt}</span> Giữ Tool Vĩnh Viễn Không Bị Mất Khi F5
+                        </div>
+                        <div style="font-size: 10.5px; color: #3b82f6; margin-bottom: 8px; line-height: 1.4;">
+                            Nếu chạy qua Console, F5 trang sẽ làm mất tool. Hãy cài Tampermonkey hoặc dùng Bookmarklet để tự động nạp tool:
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 5px;">
+                            <button class="autocvat-btn-primary" id="autocvat-btn-install-userscript" style="font-size: 11px; padding: 6px 10px; justify-content: center;">
+                                📥 Cài đặt Tampermonkey Userscript (Tự động nạp khi F5)
+                            </button>
+                            <button class="autocvat-btn-secondary" id="autocvat-btn-copy-bookmarklet" style="font-size: 10.5px; padding: 5px 8px; justify-content: center;">
+                                ⭐ Sao chép mã Bookmarklet (Dán vào Bookmark)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="padding: 6px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 10.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center;">
+                <span id="autocvat-status-msg">Sẵn sàng.</span>
+                <span id="autocvat-device-info" style="font-weight: 500;">CPU</span>
+            </div>
+        </div>
+
+        <!-- CỬA SỔ XEM TRƯỚC & XÁC NHẬN (REVIEW & CONFIRM MODAL) -->
+        <div id="autocvat-preview-modal">
+            <div class="autocvat-modal-header" id="autocvat-preview-drag-handle">
+                <div class="autocvat-modal-title">
+                    <span>${ICONS.eye}</span>
+                    <span id="autocvat-preview-title">Xác nhận kết quả gán nhãn</span>
+                </div>
+                <button class="autocvat-icon-btn" id="autocvat-preview-btn-close">${ICONS.close}</button>
+            </div>
+            <div class="autocvat-modal-body">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <div id="autocvat-preview-meta" style="font-size: 11px; color: #475569;">Frame 0 • 0 đối tượng</div>
+                    <label class="autocvat-switch-label" style="font-size: 10.5px;">
+                        <input type="checkbox" id="autocvat-preview-select-all" checked>
+                        <span>Chọn tất cả</span>
+                    </label>
+                </div>
+                <div class="autocvat-table-container" style="max-height: 250px;">
+                    <table class="autocvat-table" id="autocvat-preview-table">
+                        <thead>
+                            <tr>
+                                <th width="30">Lưu</th>
+                                <th>Nhãn</th>
+                                <th>Độ tin cậy</th>
+                                <th>Thuộc tính</th>
+                                <th>Toạ độ BBox</th>
+                            </tr>
+                        </thead>
+                        <tbody id="autocvat-preview-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="autocvat-modal-footer">
+                <button class="autocvat-btn-secondary" id="autocvat-preview-btn-cancel">${ICONS.close} Hủy bỏ</button>
+                <button class="autocvat-btn-primary" id="autocvat-preview-btn-confirm" style="width: auto;">
+                    ${ICONS.check} <span id="autocvat-preview-confirm-text">Xác nhận & Lưu vào CVAT</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- CỬA SỔ SO SÁNH A/B MODEL -->
+        <div id="autocvat-ab-modal">
+            <div class="autocvat-modal-header" id="autocvat-ab-drag-handle">
+                <div class="autocvat-modal-title">
+                    <span>${ICONS.compare}</span>
+                    <span>So sánh kết quả Model A vs Model B</span>
+                </div>
+                <button class="autocvat-icon-btn" id="autocvat-ab-btn-close">${ICONS.close}</button>
+            </div>
+            <div class="autocvat-modal-body">
+                <div class="autocvat-tabs" style="margin-bottom: 10px;">
+                    <button class="autocvat-tab-btn active" id="autocvat-tab-ab-a">🅰️ Model A (<span id="autocvat-count-a">0</span>)</button>
+                    <button class="autocvat-tab-btn" id="autocvat-tab-ab-b">🅱️ Model B (<span id="autocvat-count-b">0</span>)</button>
+                    <button class="autocvat-tab-btn" id="autocvat-tab-ab-ens">🔀 Hợp nhất (<span id="autocvat-count-ens">0</span>)</button>
+                </div>
+                <div id="autocvat-ab-tab-content" style="font-size: 11px; min-height: 180px;"></div>
+            </div>
+            <div class="autocvat-modal-footer">
+                <button class="autocvat-btn-secondary" id="autocvat-ab-btn-cancel">${ICONS.close} Đóng</button>
+                <button class="autocvat-btn-primary" id="autocvat-ab-btn-apply" style="width: auto;">
+                    ${ICONS.check} <span id="autocvat-ab-apply-text">Áp dụng kết quả này</span>
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(root);
+
+    // Khôi phục vị trí đã lưu của AutoCVAT nếu người dùng đã từng kéo di chuyển
+    try {
+        const savedRootPos = localStorage.getItem('autocvat_root_pos');
+        if (savedRootPos) {
+            const pos = JSON.parse(savedRootPos);
+            if (pos.left && pos.top) {
+                root.style.setProperty('position', 'fixed', 'important');
+                root.style.setProperty('left', pos.left, 'important');
+                root.style.setProperty('top', pos.top, 'important');
+                root.style.setProperty('right', 'auto', 'important');
+                root.style.setProperty('bottom', 'auto', 'important');
+            }
+        }
+    } catch (e) {}
+
+    // =========================================================================
+    // DOM REFERENCES
+    // =========================================================================
+    const panel = document.getElementById('autocvat-panel');
+    const badgeBtn = document.getElementById('autocvat-badge-btn');
+    const badgeDot = document.getElementById('autocvat-badge-dot');
+    const badgeCount = document.getElementById('autocvat-badge-count');
+    const headerDot = document.getElementById('autocvat-header-dot');
+    const btnMin = document.getElementById('autocvat-btn-min');
+    const btnClose = document.getElementById('autocvat-btn-close');
+
+    const modelSelect = document.getElementById('autocvat-model-select');
+    const taskSelect = document.getElementById('autocvat-task-select');
+    const evalRefresh = document.getElementById('autocvat-eval-refresh');
+    const evalTitle = document.getElementById('autocvat-eval-title');
+    const evalBadge = document.getElementById('autocvat-eval-badge');
+    const evalDesc = document.getElementById('autocvat-eval-desc');
+
+    const reviewToggle = document.getElementById('autocvat-review-toggle');
+    const btnAnnotateCurrent = document.getElementById('autocvat-btn-annotate-current');
+    const btnRefreshCvat = document.getElementById('autocvat-btn-refresh-cvat');
+    const btnBatch = document.getElementById('autocvat-btn-batch');
+    const btnStop = document.getElementById('autocvat-btn-stop');
+    const batchCountInput = document.getElementById('autocvat-batch-count');
+
+    const progressBox = document.getElementById('autocvat-progress-box');
+    const progPhase = document.getElementById('autocvat-prog-phase');
+    const progPct = document.getElementById('autocvat-prog-pct');
+    const progBar = document.getElementById('autocvat-prog-bar');
+    const progSubinfo = document.getElementById('autocvat-prog-subinfo');
+    const progTimer = document.getElementById('autocvat-prog-timer');
+
+    const statusMsg = document.getElementById('autocvat-status-msg');
+    const deviceInfo = document.getElementById('autocvat-device-info');
+    const lblCountSpan = document.getElementById('autocvat-lbl-count');
+    const labelsTbody = document.getElementById('autocvat-labels-tbody');
+    const activeLabelsText = document.getElementById('autocvat-active-text');
+    const labelsAlert = document.getElementById('autocvat-labels-alert');
+    const btnLoadPreset = document.getElementById('autocvat-btn-load-preset');
+    const btnAddCustomLabel = document.getElementById('autocvat-btn-add-custom-label');
+    const customLabelNameInput = document.getElementById('autocvat-custom-label-name');
+    const customLabelIdInput = document.getElementById('autocvat-custom-label-id');
+
+    // Preview Modal References
+    const previewModal = document.getElementById('autocvat-preview-modal');
+    const previewBtnClose = document.getElementById('autocvat-preview-btn-close');
+    const previewBtnCancel = document.getElementById('autocvat-preview-btn-cancel');
+    const previewBtnConfirm = document.getElementById('autocvat-preview-btn-confirm');
+    const previewMeta = document.getElementById('autocvat-preview-meta');
+    const previewTbody = document.getElementById('autocvat-preview-tbody');
+    const previewSelectAll = document.getElementById('autocvat-preview-select-all');
+    const previewConfirmText = document.getElementById('autocvat-preview-confirm-text');
+
+    // A/B Modal References
+    const abModal = document.getElementById('autocvat-ab-modal');
+    const btnRunAb = document.getElementById('autocvat-btn-run-ab');
+    const abBtnClose = document.getElementById('autocvat-ab-btn-close');
+    const abBtnCancel = document.getElementById('autocvat-ab-btn-cancel');
+    const abBtnApply = document.getElementById('autocvat-ab-btn-apply');
+    const modelASelect = document.getElementById('autocvat-model-a-select');
+    const modelBSelect = document.getElementById('autocvat-model-b-select');
+    const tabAbA = document.getElementById('autocvat-tab-ab-a');
+    const tabAbB = document.getElementById('autocvat-tab-ab-b');
+    const tabAbEns = document.getElementById('autocvat-tab-ab-ens');
+    const countA = document.getElementById('autocvat-count-a');
+    const countB = document.getElementById('autocvat-count-b');
+    const countEns = document.getElementById('autocvat-count-ens');
+    const abTabContent = document.getElementById('autocvat-ab-tab-content');
+    const abApplyText = document.getElementById('autocvat-ab-apply-text');
+
+    // =========================================================================
+    // HỆ THỐNG KÉO THẢ TỰ DO TOÀN MÀN HÌNH (DRAG & DROP)
+    // =========================================================================
+    function makeDraggable(element, handle) {
+        if (!element || !handle) return;
+        let isDragging = false;
+        let startX = 0, startY = 0;
+        let origLeft = 0, origTop = 0;
+
+        handle.style.cursor = 'grab';
+
+        function startDrag(e) {
+            // Không kích hoạt kéo nếu click vào các nút bấm hoặc input trên thanh header
+            if (e.target.closest('button, input, select, textarea, a, .autocvat-icon-btn')) return;
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            isDragging = true;
+            startX = clientX;
+            startY = clientY;
+
+            const rect = element.getBoundingClientRect();
+            origLeft = rect.left;
+            origTop = rect.top;
+
+            element.style.setProperty('position', 'fixed', 'important');
+            element.style.setProperty('left', `${origLeft}px`, 'important');
+            element.style.setProperty('top', `${origTop}px`, 'important');
+            element.style.setProperty('right', 'auto', 'important');
+            element.style.setProperty('bottom', 'auto', 'important');
+            element.style.setProperty('transform', 'none', 'important');
+            element.style.setProperty('margin', '0', 'important');
+
+            handle.style.cursor = 'grabbing';
+            document.body.style.userSelect = 'none';
+
+            document.addEventListener('mousemove', onDragMove, { capture: true, passive: false });
+            document.addEventListener('mouseup', stopDrag, { capture: true });
+            document.addEventListener('touchmove', onDragMove, { capture: true, passive: false });
+            document.addEventListener('touchend', stopDrag, { capture: true });
+        }
+
+        function onDragMove(e) {
+            if (!isDragging) return;
+            if (e.preventDefault) e.preventDefault();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            const dx = clientX - startX;
+            const dy = clientY - startY;
+
+            let newLeft = origLeft + dx;
+            let newTop = origTop + dy;
+
+            // Di chuyển tự do khắp toàn bộ màn hình (chỉ giữ tối thiểu 30px viền để không bị mất)
+            const minVisible = 30;
+            newLeft = Math.max(-element.offsetWidth + minVisible, Math.min(window.innerWidth - minVisible, newLeft));
+            newTop = Math.max(0, Math.min(window.innerHeight - minVisible, newTop));
+
+            element.style.setProperty('left', `${newLeft}px`, 'important');
+            element.style.setProperty('top', `${newTop}px`, 'important');
+        }
+
+        function stopDrag() {
+            if (!isDragging) return;
+            isDragging = false;
+            handle.style.cursor = 'grab';
+            document.body.style.userSelect = '';
+            document.removeEventListener('mousemove', onDragMove, { capture: true });
+            document.removeEventListener('mouseup', stopDrag, { capture: true });
+            document.removeEventListener('touchmove', onDragMove, { capture: true });
+            document.removeEventListener('touchend', stopDrag, { capture: true });
+
+            // Tự động lưu vị trí widget để khôi phục chính xác sau khi reload
+            if (element === root || element.id === 'autocvat-widget-root') {
+                try {
+                    localStorage.setItem('autocvat_root_pos', JSON.stringify({
+                        left: element.style.left,
+                        top: element.style.top
+                    }));
+                } catch (e) {}
+            }
+        }
+
+        handle.addEventListener('mousedown', startDrag);
+        handle.addEventListener('touchstart', startDrag, { passive: false });
+    }
+
+    // Gán chức năng kéo thả cho toàn bộ Widget chính và các Popup Modal
+    makeDraggable(root, document.getElementById('autocvat-drag-handle'));
+    makeDraggable(previewModal, document.getElementById('autocvat-preview-drag-handle'));
+    makeDraggable(abModal, document.getElementById('autocvat-ab-drag-handle'));
+
+    // =========================================================================
+    // HỆ THỐNG ĐÁNH GIÁ & TỰ ĐỘNG CHỌN MODEL TỐI ƯU
+    // =========================================================================
+    function evaluateOptimalModel() {
+        const task = CONFIG.task;
+        const enabledLabels = CONFIG.cvatLabels.filter(l => l.enabled);
+        const labelNames = enabledLabels.map(l => l.name.toLowerCase());
+
+        let targetModel = 'yolo11m.pt';
+        let title = 'YOLO11 Medium';
+        let badge = 'Độ chuẩn cao';
+        let strength = 'Bắt trọn xe máy, xe đạp, người đi bộ và vật thể nhỏ ở xa trong ảnh đông đúc.';
+
+        if (task === 'pose') {
+            targetModel = 'yolo11n-pose.pt';
+            title = 'YOLO11 Nano Pose';
+            badge = 'Skeleton & Face';
+            strength = 'Trích xuất 17 khớp xương người và vùng khuôn mặt (Face) chuẩn xác.';
+        } else if (task === 'segment') {
+            if (CONFIG.availableModels.includes('yolov8m-seg.pt')) {
+                targetModel = 'yolov8m-seg.pt';
+                title = 'YOLOv8 Medium Seg';
+                badge = 'Polygon mịn màng';
+                strength = 'Phân vùng đa giác sắc nét và chuẩn xác theo đường bao của xe và người.';
+            } else {
+                targetModel = 'yolo11n-seg.pt';
+                title = 'YOLO11 Nano Seg';
+                badge = 'Polygon nhanh';
+                strength = 'Phân vùng đa giác siêu tốc độ, tiết kiệm tài nguyên.';
+            }
+        } else {
+            const hasMotorcycleOrPerson = labelNames.some(name =>
+                name.includes('motor') || name.includes('moto') || name.includes('bike') || name.includes('cycle') || name.includes('person') || name.includes('pedestrian')
+            );
+            const isStrictly4WheelVehicles = labelNames.length > 0 && !hasMotorcycleOrPerson && labelNames.every(name =>
+                name.includes('car') || name.includes('truck') || name.includes('bus') || name.includes('van') || name.includes('oto')
+            );
+
+            if (isStrictly4WheelVehicles && CONFIG.availableModels.includes('vinai_vehicle_best.pt')) {
+                targetModel = 'vinai_vehicle_best.pt';
+                title = 'VinAI Custom Vehicle Model';
+                badge = 'Chuyên sâu ô tô/xe tải (98%)';
+                strength = 'Mô hình chuyên biệt cho 4 loại xe (car, truck, bus, van) trên đường phố Việt Nam.';
+            } else if (CONFIG.availableModels.includes('yolo11m.pt')) {
+                targetModel = 'yolo11m.pt';
+                title = 'YOLO11 Medium (Khuyên dùng GT VN)';
+                badge = 'Bắt cực nhạy xe máy & xe ở xa';
+                strength = 'Nhận diện toàn diện xe máy, ô tô, xe đạp, người đi bộ và vật thể nhỏ ở xa trong cảnh kẹt xe.';
+            } else {
+                targetModel = 'yolo11n.pt';
+                title = 'YOLO11 Nano';
+                badge = 'Tiết kiệm CPU';
+                strength = 'Suy luận siêu tốc độ, tiết kiệm RAM tối đa cho máy tính yếu.';
+            }
+        }
+
+        return { model: targetModel, title, badge, strength };
+    }
+
+    function updateModelRecommendationCard() {
+        const evalInfo = evaluateOptimalModel();
+        if (modelSelect.value === 'auto') {
+            evalTitle.textContent = `✨ Tự động kích hoạt: ${evalInfo.title}`;
+            evalBadge.textContent = evalInfo.badge;
+            evalDesc.textContent = evalInfo.strength;
+        } else {
+            const selectedOpt = modelSelect.options[modelSelect.selectedIndex];
+            evalTitle.textContent = `Thủ công: ${selectedOpt ? selectedOpt.text : modelSelect.value}`;
+            evalBadge.textContent = 'Tuỳ chỉnh';
+            evalDesc.textContent = `Gợi ý của hệ thống cho cấu hình hiện tại: ${evalInfo.title} (${evalInfo.strength})`;
+        }
+    }
+
+    modelSelect.addEventListener('change', updateModelRecommendationCard);
+    taskSelect.addEventListener('change', (e) => {
+        CONFIG.task = e.target.value;
+        updateModelRecommendationCard();
+    });
+    evalRefresh.addEventListener('click', () => {
+        fetchCvatJobLabels(getJobIdFromUrl());
+    });
+
+    // =========================================================================
+    // HỆ THỐNG TIẾN TRÌNH THỜI GIAN THỰC (PROGRESS BAR & TIMER)
+    // =========================================================================
+    let progressStartTime = 0;
+    let progressTimerInterval = null;
+
+    function startLiveProgress(initialPhase = 'Khởi động...') {
+        progressBox.style.display = 'block';
+        progBar.style.width = '0%';
+        progPct.textContent = '0%';
+        progPhase.textContent = initialPhase;
+        progSubinfo.textContent = 'Đang kết nối...';
+        progressStartTime = performance.now();
+        progTimer.textContent = '0.0s';
+
+        if (progressTimerInterval) clearInterval(progressTimerInterval);
+        progressTimerInterval = setInterval(() => {
+            const elapsed = (performance.now() - progressStartTime) / 1000;
+            progTimer.textContent = `${elapsed.toFixed(1)}s`;
+        }, 100);
+    }
+
+    function updateLiveProgress(pct, phaseName, subInfo) {
+        progBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+        progPct.textContent = `${Math.min(100, Math.max(0, pct))}%`;
+        if (phaseName) progPhase.textContent = phaseName;
+        if (subInfo) progSubinfo.textContent = subInfo;
+    }
+
+    function finishLiveProgress(success = true, message = 'Hoàn thành!') {
+        if (progressTimerInterval) {
+            clearInterval(progressTimerInterval);
+            progressTimerInterval = null;
+        }
+        if (success) {
+            progBar.style.width = '100%';
+            progPct.textContent = '100%';
+            progPhase.textContent = message;
+            progSubinfo.textContent = 'Xong!';
+            setTimeout(() => { progressBox.style.display = 'none'; }, 2500);
+        } else {
+            progPhase.textContent = 'Thất bại';
+            progSubinfo.textContent = message;
+        }
+    }
+
+    // =========================================================================
+    // TRÍCH XUẤT JOB ID & NGỮ CẢNH CVAT TOÀN DIỆN
+    // =========================================================================
+    function getJobIdFromUrl() {
+        const fullUrl = window.location.pathname + window.location.hash + window.location.search;
+        let match = fullUrl.match(/jobs\/(\d+)/i);
+        if (match) return match[1];
+
+        match = fullUrl.match(/job_id=(\d+)/i);
+        if (match) return match[1];
+
+        try {
+            const ctx = getCvatInternalContext();
+            if (ctx.jobInstance && ctx.jobInstance.id) return String(ctx.jobInstance.id);
+            if (ctx.reduxStore) {
+                const s = ctx.reduxStore.getState();
+                if (s?.annotation?.job?.instance?.id) return String(s.annotation.job.instance.id);
+                if (s?.annotation?.job?.id) return String(s.annotation.job.id);
+            }
+        } catch (e) {}
+
+        const jobEl = document.querySelector('[data-job-id]') || document.querySelector('a[href*="/jobs/"]');
+        if (jobEl) {
+            const m = (jobEl.getAttribute('data-job-id') || jobEl.getAttribute('href') || '').match(/(\d+)/);
+            if (m) return m[1];
+        }
+
+        return null;
+    }
+
+    function getCurrentFrameNumber() {
+        const input = document.querySelector('.cvat-player-frame-selector input') ||
+                      document.querySelector('input[aria-label="Frame"]') ||
+                      document.querySelector('.ant-input-number-input');
+        if (input && !isNaN(parseInt(input.value))) {
+            return parseInt(input.value);
+        }
+        return 0;
+    }
+
+    function getCsrfToken() {
+        const match = document.cookie.match(/csrftoken=([a-zA-Z0-9_-]+)/);
+        return match ? match[1] : null;
+    }
+
+    function getCvatInternalContext() {
+        let jobInstance = null;
+        let reduxStore = null;
+        let changeFrameFn = null;
+
+        if (window.cvat && window.cvat.job) {
+            jobInstance = window.cvat.job;
+        }
+
+        const candidateElements = [
+            document.querySelector('.cvat-annotation-header'),
+            document.querySelector('.cvat-player-buttons'),
+            document.querySelector('.cvat-canvas-container'),
+            document.querySelector('.cvat-objects-sidebar'),
+            document.getElementById('cvat-app'),
+            document.querySelector('.cvat-app'),
+            document.querySelector('.cvat-player'),
+            document.getElementById('root')
+        ];
+
+        for (const el of candidateElements) {
+            if (!el) continue;
+            for (const key in el) {
+                if (key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$')) {
+                    let fiber = el[key];
+                    let depth = 0;
+                    while (fiber && depth < 100) {
+                        if (!jobInstance && fiber.memoizedProps && fiber.memoizedProps.job) {
+                            jobInstance = fiber.memoizedProps.job;
+                        }
+                        if (!reduxStore && fiber.stateNode && fiber.stateNode.store) {
+                            reduxStore = fiber.stateNode.store;
+                        }
+                        if (!changeFrameFn && fiber.stateNode && typeof fiber.stateNode.changeFrame === 'function') {
+                            changeFrameFn = fiber.stateNode.changeFrame.bind(fiber.stateNode);
+                        }
+                        if (!changeFrameFn && fiber.memoizedProps && typeof fiber.memoizedProps.onChangeFrame === 'function') {
+                            changeFrameFn = fiber.memoizedProps.onChangeFrame;
+                        }
+                        fiber = fiber.return;
+                        depth++;
+                    }
+                }
+            }
+        }
+
+        return { jobInstance, reduxStore, changeFrameFn };
+    }
+
+    async function triggerCvatCanvasRefresh() {
+        const ctx = getCvatInternalContext();
+        const currentFrame = getCurrentFrameNumber();
+
+        // BƯỚC 1: Xoá cache nội bộ của SDK và nạp lại toàn bộ đối tượng từ server vào RAM
+        if (ctx.jobInstance && ctx.jobInstance.annotations && typeof ctx.jobInstance.annotations.clear === 'function') {
+            try {
+                await ctx.jobInstance.annotations.clear({ reload: true });
+            } catch (clearErr) {
+                console.warn('[AutoCVAT] annotations clear({ reload: true }) warning:', clearErr);
+            }
+        }
+
+        // BƯỚC 2: Lấy danh sách ObjectState mới nhất của frame hiện tại
+        let states = [];
+        let history = { undo: [], redo: [] };
+        if (ctx.jobInstance && ctx.jobInstance.annotations) {
+            try {
+                if (typeof ctx.jobInstance.annotations.get === 'function') {
+                    // session-implementation.ts của CVAT yêu cầu filters bắt buộc là Array ([])
+                    states = await ctx.jobInstance.annotations.get(currentFrame, true, []);
+                }
+                if (ctx.jobInstance.actions && typeof ctx.jobInstance.actions.get === 'function') {
+                    history = await ctx.jobInstance.actions.get();
+                }
+            } catch (getErr) {
+                console.warn('[AutoCVAT] annotations get error:', getErr);
+            }
+        }
+
+        // BƯỚC 3: Cập nhật Redux Store của CVAT (Cập nhật danh sách Objects Sidebar)
+        if (ctx.reduxStore && typeof ctx.reduxStore.dispatch === 'function') {
+            try {
+                ctx.reduxStore.dispatch({
+                    type: 'FETCH_ANNOTATIONS_SUCCESS',
+                    payload: {
+                        states: states,
+                        history: history || { undo: [], redo: [] },
+                        intervals: []
+                    }
+                });
+                ctx.reduxStore.dispatch({ type: 'GET_JOB_SUCCESS', payload: { ...ctx.jobInstance } });
+            } catch (reduxErr) {
+                console.warn('[AutoCVAT] Redux dispatch FETCH_ANNOTATIONS_SUCCESS warning:', reduxErr);
+            }
+        }
+
+        // BƯỚC 4: Vẽ trực tiếp lên Canvas Model của CVAT qua canvasInstance.setup
+        // Hàm này lập tức kích hoạt UpdateReasons.OBJECTS_UPDATED vẽ ngay các SVG box lên màn hình!
+        try {
+            const st = ctx.reduxStore ? ctx.reduxStore.getState() : null;
+            const canvasInstance = st?.annotation?.canvas?.instance;
+            const frameData = st?.annotation?.player?.frame?.data;
+            const renderData = st?.annotation?.annotations?.renderData;
+            if (canvasInstance && typeof canvasInstance.setup === 'function' && frameData) {
+                canvasInstance.setup(frameData, states, renderData);
+            }
+        } catch (canvasErr) {
+            console.warn('[AutoCVAT] canvasInstance.setup warning:', canvasErr);
+        }
+
+        // BƯỚC 5: Nudge Frame tự động (bằng hàm changeFrame nội bộ hoặc click nút Player)
+        let nudged = false;
+        if (ctx.changeFrameFn && typeof ctx.changeFrameFn === 'function') {
+            try {
+                const stopFrame = ctx.jobInstance ? ctx.jobInstance.stopFrame : (currentFrame + 1);
+                const startFrame = ctx.jobInstance ? ctx.jobInstance.startFrame : 0;
+                if (currentFrame < stopFrame) {
+                    ctx.changeFrameFn(currentFrame + 1);
+                    await new Promise(r => setTimeout(r, 60));
+                    ctx.changeFrameFn(currentFrame);
+                    nudged = true;
+                } else if (currentFrame > startFrame) {
+                    ctx.changeFrameFn(currentFrame - 1);
+                    await new Promise(r => setTimeout(r, 60));
+                    ctx.changeFrameFn(currentFrame);
+                    nudged = true;
+                }
+            } catch (fnErr) {
+                console.warn('[AutoCVAT] changeFrameFn nudge warning:', fnErr);
+            }
+        }
+
+        if (!nudged) {
+            const nextBtn = document.querySelector('.cvat-player-next-button') ||
+                            document.querySelector('.cvat-player-next-button-filtered') ||
+                            document.querySelector('button[title*="Next frame"]') ||
+                            document.querySelector('button[aria-label*="Next frame"]');
+            const prevBtn = document.querySelector('.cvat-player-previous-button') ||
+                            document.querySelector('.cvat-player-previous-button-filtered') ||
+                            document.querySelector('.cvat-player-prev-button') ||
+                            document.querySelector('button[title*="Previous frame"]') ||
+                            document.querySelector('button[aria-label*="Previous frame"]');
+
+            function clickPlayerButton(btn) {
+                if (!btn) return false;
+                btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+                btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+                btn.click();
+                return true;
+            }
+
+            if (nextBtn && prevBtn) {
+                clickPlayerButton(nextBtn);
+                await new Promise(r => setTimeout(r, 60));
+                clickPlayerButton(prevBtn);
+                nudged = true;
+            } else if (prevBtn && nextBtn) {
+                clickPlayerButton(prevBtn);
+                await new Promise(r => setTimeout(r, 60));
+                clickPlayerButton(nextBtn);
+                nudged = true;
+            }
+        }
+
+        statusMsg.textContent = '✅ Đã lưu nhãn vào CVAT thành công! (Canvas & Danh sách nhãn đã hiển thị ngay lập tức không cần reload)';
+    }
+
+    async function getFrameBlob(jobId, frameNo, mode = 'api') {
+        if (mode === 'canvas') {
+            const canvas = document.querySelector('.cvat-canvas-container canvas') || document.querySelector('canvas');
+            if (canvas && canvas.width > 100) {
+                return new Promise((resolve) => {
+                    canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.95);
+                });
+            }
+        }
+        if (jobId) {
+            const resp = await fetch(`/api/jobs/${jobId}/data?type=frame&number=${frameNo}&quality=original`, {
+                credentials: 'include'
+            });
+            if (resp.ok) return await resp.blob();
+
+            const fallbackResp = await fetch(`/api/jobs/${jobId}/data?type=frame&number=${frameNo}&quality=compressed`, {
+                credentials: 'include'
+            });
+            if (fallbackResp.ok) return await fallbackResp.blob();
+        }
+
+        // Fallback canvas if API fails
+        const canvas = document.querySelector('.cvat-canvas-container canvas') || document.querySelector('canvas');
+        if (canvas) {
+            return new Promise((resolve) => {
+                canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.95);
+            });
+        }
+        throw new Error(`Không thể lấy hình ảnh frame ${frameNo}`);
+    }
+
+    // =========================================================================
+    // HỆ THỐNG ĐỒNG BỘ THUỘC TÍNH (ATTRIBUTES FORMATTER) CHUẨN XÁC CHO CVAT
+    // =========================================================================
+    function formatCvatShape(rawShape, labelDef) {
+        const attrList = [];
+        if (labelDef && Array.isArray(labelDef.attributes)) {
+            for (const attr of labelDef.attributes) {
+                const attrName = (attr.name || '').toLowerCase().trim();
+                const inputType = (attr.inputType || attr.input_type || '').toLowerCase().trim();
+                let defVal = attr.defaultValue !== undefined ? attr.defaultValue : (attr.default_value !== undefined ? attr.default_value : '');
+                let rawValues = Array.isArray(attr.values) ? attr.values : [];
+                let val = defVal;
+
+                if (attrName === 'occluded_level') {
+                    const occ = rawShape.occluded_level !== undefined ? String(rawShape.occluded_level) : '0';
+                    const matched = rawValues.find(v => String(v).trim() === occ);
+                    val = matched !== undefined ? String(matched) : occ;
+                } else if (attrName === 'truncated') {
+                    const trunc = rawShape.truncated !== undefined ? rawShape.truncated : 'no';
+                    const isTruncated = (trunc === true || String(trunc).toLowerCase() === 'yes' || String(trunc) === '1' || String(trunc).toLowerCase() === 'true');
+
+                    if (inputType === 'checkbox') {
+                        val = isTruncated ? 'true' : 'false';
+                    } else if (rawValues.length > 0) {
+                        if (isTruncated) {
+                            const matchedYes = rawValues.find(v => ['yes', 'true', '1', 'truncated'].includes(String(v).toLowerCase().trim()));
+                            val = matchedYes !== undefined ? String(matchedYes) : String(rawValues[rawValues.length - 1]);
+                        } else {
+                            const matchedNo = rawValues.find(v => ['no', 'false', '0', 'none'].includes(String(v).toLowerCase().trim()));
+                            val = matchedNo !== undefined ? String(matchedNo) : String(rawValues[0]);
+                        }
+                    } else {
+                        val = isTruncated ? 'yes' : 'no';
+                    }
+                } else if (attrName === 'can_review') {
+                    const rev = rawShape.can_review !== undefined ? rawShape.can_review : 'false';
+                    const isRev = (rev === true || String(rev).toLowerCase() === 'true' || String(rev) === 'yes' || String(rev) === '1');
+                    if (inputType === 'checkbox') {
+                        val = isRev ? 'true' : 'false';
+                    } else if (rawValues.length > 0) {
+                        if (isRev) {
+                            const matched = rawValues.find(v => ['true', 'yes', '1'].includes(String(v).toLowerCase().trim()));
+                            val = matched !== undefined ? String(matched) : String(rawValues[rawValues.length - 1]);
+                        } else {
+                            const matched = rawValues.find(v => ['false', 'no', '0'].includes(String(v).toLowerCase().trim()));
+                            val = matched !== undefined ? String(matched) : String(rawValues[0]);
+                        }
+                    } else {
+                        val = isRev ? 'true' : 'false';
+                    }
+                } else {
+                    if (rawShape[attrName] !== undefined) {
+                        val = String(rawShape[attrName]);
+                    } else if (val === '' && rawValues.length > 0) {
+                        val = String(rawValues[0]);
+                    }
+                }
+
+                if (inputType === 'select' && rawValues.length > 0) {
+                    const inList = rawValues.some(v => String(v).trim().toLowerCase() === String(val).trim().toLowerCase());
+                    if (!inList) {
+                        val = String(rawValues[0]);
+                    }
+                }
+
+                attrList.push({
+                    spec_id: attr.id,
+                    value: String(val)
+                });
+            }
+        }
+
+        return {
+            type: rawShape.type || 'rectangle',
+            frame: rawShape.frame,
+            label_id: Number(rawShape.label_id),
+            points: rawShape.points,
+            occluded: (rawShape.occluded_level !== undefined && String(rawShape.occluded_level) !== '0') || !!rawShape.occluded,
+            attributes: attrList,
+            source: 'manual'
+        };
+    }
+
+    async function pushShapesToCvat(jobId, shapes) {
+        const csrfToken = getCsrfToken();
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfToken) headers['X-CSRFToken'] = csrfToken;
+
+        const formattedShapes = shapes.map(s => {
+            const labelDef = CONFIG.cvatLabels.find(l => String(l.id) === String(s.label_id));
+            return formatCvatShape(s, labelDef);
+        });
+
+        const resp = await fetch(`/api/jobs/${jobId}/annotations/?action=create`, {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: headers,
+            body: JSON.stringify({ shapes: formattedShapes, tracks: [], tags: [] })
+        });
+        if (!resp.ok) {
+            const errBody = await resp.text();
+            throw new Error(`CVAT API Lỗi (${resp.status}): ${errBody}`);
+        }
+        const createdData = await resp.json();
+
+        // Nạp trực tiếp kết quả vào bộ nhớ (in-memory AnnotationsCollection) của CVAT
+        try {
+            const ctx = getCvatInternalContext();
+            if (ctx.jobInstance && ctx.jobInstance.annotations && typeof ctx.jobInstance.annotations.import === 'function') {
+                await ctx.jobInstance.annotations.import(createdData);
+            }
+        } catch (importErr) {
+            console.warn('[AutoCVAT] jobInstance.annotations.import warning:', importErr);
+        }
+
+        return createdData;
+    }
+
+    // =========================================================================
+    // LỚP PHỦ XEM TRƯỚC HÌNH ẢNH TRÊN CANVAS (CHUẨN XÁC TUYỆT ĐỐI THEO VẬT THỂ)
+    // =========================================================================
+    let currentPreviewShapes = [];
+    let previewOverlayResizeHandler = null;
+
+    function updatePreviewOverlayPosition() {
+        const svg = document.getElementById('autocvat-canvas-overlay');
+        const bgCanvas = document.getElementById('cvat_canvas_background') ||
+                         document.querySelector('.cvat-canvas-container canvas') ||
+                         document.querySelector('canvas');
+        if (svg && bgCanvas) {
+            const rect = bgCanvas.getBoundingClientRect();
+            svg.style.setProperty('left', `${rect.left}px`, 'important');
+            svg.style.setProperty('top', `${rect.top}px`, 'important');
+            svg.style.setProperty('width', `${rect.width}px`, 'important');
+            svg.style.setProperty('height', `${rect.height}px`, 'important');
+        }
+    }
+
+    function renderPreviewOverlay(shapes) {
+        removePreviewOverlay();
+        if (!shapes || shapes.length === 0) return;
+
+        // Bám dính 100% tuyệt đối theo kích thước và toạ độ hiển thị của Background Canvas trên CVAT
+        const bgCanvas = document.getElementById('cvat_canvas_background') ||
+                         document.querySelector('.cvat-canvas-container canvas') ||
+                         document.querySelector('canvas');
+        if (!bgCanvas) return;
+
+        const rect = bgCanvas.getBoundingClientRect();
+        const naturalWidth = bgCanvas.width || rect.width;
+        const naturalHeight = bgCanvas.height || rect.height;
+
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.id = 'autocvat-canvas-overlay';
+        svg.style.setProperty('position', 'fixed', 'important');
+        svg.style.setProperty('left', `${rect.left}px`, 'important');
+        svg.style.setProperty('top', `${rect.top}px`, 'important');
+        svg.style.setProperty('width', `${rect.width}px`, 'important');
+        svg.style.setProperty('height', `${rect.height}px`, 'important');
+        svg.style.setProperty('pointer-events', 'none', 'important');
+        svg.style.setProperty('z-index', '2147483640', 'important');
+        svg.setAttribute('viewBox', `0 0 ${naturalWidth} ${naturalHeight}`);
+        svg.setAttribute('preserveAspectRatio', 'none');
+
+        shapes.forEach((s) => {
+            if (s.disabled) return;
+            const pts = s.points;
+            const labelDef = CONFIG.cvatLabels.find(l => String(l.id) === String(s.label_id)) || {};
+            const strokeColor = labelDef.color || s.color || '#2563eb';
+
+            if (s.type === 'rectangle' && pts && pts.length === 4) {
+                const x1 = pts[0], y1 = pts[1], x2 = pts[2], y2 = pts[3];
+                const w = Math.max(1, x2 - x1);
+                const h = Math.max(1, y2 - y1);
+
+                const rectEl = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                rectEl.setAttribute('x', x1);
+                rectEl.setAttribute('y', y1);
+                rectEl.setAttribute('width', w);
+                rectEl.setAttribute('height', h);
+                rectEl.setAttribute('fill', strokeColor);
+                rectEl.setAttribute('fill-opacity', '0.2');
+                rectEl.setAttribute('stroke', strokeColor);
+                rectEl.setAttribute('stroke-width', '3');
+                rectEl.setAttribute('stroke-dasharray', '6,3');
+                rectEl.setAttribute('vector-effect', 'non-scaling-stroke');
+                svg.appendChild(rectEl);
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', x1 + 4);
+                text.setAttribute('y', Math.max(20, y1 - 6));
+                text.setAttribute('fill', '#ffffff');
+                text.setAttribute('font-size', '14');
+                text.setAttribute('font-weight', 'bold');
+                text.setAttribute('paint-order', 'stroke');
+                text.setAttribute('stroke', '#000000');
+                text.setAttribute('stroke-width', '3');
+                const occStr = s.occluded_level !== undefined ? ` [occ:${s.occluded_level}]` : '';
+                const truncStr = s.truncated === 'yes' ? ' [trunc]' : '';
+                text.textContent = `${s.label_name || 'Object'} ${s.confidence ? s.confidence + '%' : ''}${occStr}${truncStr}`;
+                svg.appendChild(text);
+            } else if (s.type === 'polygon' && pts && pts.length >= 6) {
+                const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                const pointsStr = [];
+                for (let k = 0; k < pts.length; k += 2) {
+                    pointsStr.push(`${pts[k]},${pts[k+1]}`);
+                }
+                poly.setAttribute('points', pointsStr.join(' '));
+                poly.setAttribute('fill', strokeColor);
+                poly.setAttribute('fill-opacity', '0.25');
+                poly.setAttribute('stroke', strokeColor);
+                poly.setAttribute('stroke-width', '3');
+                poly.setAttribute('stroke-dasharray', '5,3');
+                poly.setAttribute('vector-effect', 'non-scaling-stroke');
+                svg.appendChild(poly);
+            }
+        });
+
+        document.body.appendChild(svg);
+
+        if (!previewOverlayResizeHandler) {
+            previewOverlayResizeHandler = () => updatePreviewOverlayPosition();
+            window.addEventListener('resize', previewOverlayResizeHandler);
+            window.addEventListener('wheel', previewOverlayResizeHandler, { passive: true });
+        }
+    }
+
+    function removePreviewOverlay() {
+        const olds = document.querySelectorAll('#autocvat-canvas-overlay');
+        olds.forEach(o => o.remove());
+        if (previewOverlayResizeHandler) {
+            window.removeEventListener('resize', previewOverlayResizeHandler);
+            window.removeEventListener('wheel', previewOverlayResizeHandler);
+            previewOverlayResizeHandler = null;
+        }
+    }
+
+    // =========================================================================
+    // CỬA SỔ XEM TRƯỚC & XÁC NHẬN (REVIEW & CONFIRM MODAL)
+    // =========================================================================
+    function openPreviewModal(shapes, frameNo, modelUsed, timing, onConfirm, onCancel) {
+        currentPreviewShapes = shapes.map(s => ({ ...s, selected: true }));
+
+        previewMeta.textContent = `Frame ${frameNo} • ${shapes.length} đối tượng phát hiện • Model: ${modelUsed} (${timing ? timing.inference_ms + 'ms' : ''})`;
+
+        const modalWidth = Math.min(580, window.innerWidth - 30);
+        const startLeft = Math.max(10, Math.round((window.innerWidth - modalWidth) / 2));
+        previewModal.style.setProperty('position', 'fixed', 'important');
+        previewModal.style.setProperty('width', `${modalWidth}px`, 'important');
+        previewModal.style.setProperty('left', `${startLeft}px`, 'important');
+        previewModal.style.setProperty('top', '80px', 'important');
+        previewModal.style.setProperty('transform', 'none', 'important');
+        previewModal.style.setProperty('right', 'auto', 'important');
+        previewModal.style.setProperty('margin', '0', 'important');
+        previewModal.style.display = 'flex';
+        renderPreviewOverlay(currentPreviewShapes);
+
+        function renderModalTable() {
+            previewTbody.innerHTML = '';
+            currentPreviewShapes.forEach((s, idx) => {
+                const labelDef = CONFIG.cvatLabels.find(l => String(l.id) === String(s.label_id)) || {};
+                const tr = document.createElement('tr');
+                if (!s.selected) tr.style.opacity = '0.5';
+
+                const occClass = s.occluded_level === '2' ? 'autocvat-chip-occ2' : (s.occluded_level === '1' ? 'autocvat-chip-occ1' : 'autocvat-chip-occ0');
+
+                tr.innerHTML = `
+                    <td style="text-align:center;">
+                        <input type="checkbox" class="autocvat-row-chk" data-idx="${idx}" ${s.selected ? 'checked' : ''}>
+                    </td>
+                    <td>
+                        <span class="autocvat-badge" style="background:${labelDef.color || '#2563eb'}; color:#fff;">
+                            ${s.label_name || 'obj'}
+                        </span>
+                    </td>
+                    <td><strong>${s.confidence ? s.confidence + '%' : 'N/A'}</strong></td>
+                    <td>
+                        <span class="autocvat-chip ${occClass}">occ: ${s.occluded_level || '0'}</span>
+                        ${s.truncated === 'yes' ? '<span class="autocvat-chip autocvat-chip-trunc">trunc</span>' : ''}
+                        ${s.can_review === 'true' ? '<span class="autocvat-chip" style="background:#f3e8ff; color:#6b21a8;">review</span>' : ''}
+                    </td>
+                    <td style="font-size:10px; color:#64748b;">
+                        [${(s.points || []).slice(0, 4).join(', ')}]
+                    </td>
+                `;
+
+                tr.querySelector('.autocvat-row-chk').addEventListener('change', (e) => {
+                    s.selected = e.target.checked;
+                    s.disabled = !s.selected;
+                    renderPreviewOverlay(currentPreviewShapes);
+                    updateConfirmCount();
+                });
+
+                previewTbody.appendChild(tr);
+            });
+            updateConfirmCount();
+        }
+
+        function updateConfirmCount() {
+            const count = currentPreviewShapes.filter(s => s.selected).length;
+            previewConfirmText.textContent = `Xác nhận & Lưu (${count}/${currentPreviewShapes.length} đối tượng)`;
+            previewBtnConfirm.disabled = (count === 0);
+        }
+
+        renderModalTable();
+
+        previewSelectAll.onchange = (e) => {
+            const val = e.target.checked;
+            currentPreviewShapes.forEach(s => { s.selected = val; s.disabled = !val; });
+            renderModalTable();
+            renderPreviewOverlay(currentPreviewShapes);
+        };
+
+        previewBtnConfirm.onclick = async () => {
+            const approved = currentPreviewShapes.filter(s => s.selected);
+            previewModal.style.display = 'none';
+            removePreviewOverlay();
+            if (onConfirm) {
+                try {
+                    await onConfirm(approved);
+                } catch (err) {
+                    console.error('[AutoCVAT] Lỗi khi xác nhận lưu nhãn:', err);
+                    alert(`Lỗi khi lưu nhãn vào CVAT: ${err.message}`);
+                }
+            }
+        };
+
+        const doCancel = () => {
+            previewModal.style.display = 'none';
+            removePreviewOverlay();
+            if (onCancel) onCancel();
+        };
+
+        previewBtnClose.onclick = doCancel;
+        previewBtnCancel.onclick = doCancel;
+    }
+
+    // =========================================================================
+    // CỬA SỔ SO SÁNH 2 MODEL (A/B TESTING CONTROLLER)
+    // =========================================================================
+    let currentAbData = null;
+    let currentAbActiveTab = 'ens';
+
+    async function runAbComparison() {
+        const jobId = getJobIdFromUrl();
+        if (!jobId) return alert('Không tìm thấy Job ID CVAT.');
+
+        const frameNo = getCurrentFrameNumber();
+        const modelA = modelASelect.value;
+        const modelB = modelBSelect.value;
+
+        btnRunAb.disabled = true;
+        btnRunAb.textContent = 'Đang chạy Model A và Model B đồng thời...';
+
+        try {
+            startLiveProgress(`Chạy So Sánh A/B: Frame ${frameNo}...`);
+            updateLiveProgress(30, 'Đọc frame', 'Lấy hình ảnh từ CVAT...');
+            const imageBlob = await getFrameBlob(jobId, frameNo, CONFIG.frameSource);
+
+            updateLiveProgress(60, 'Suy luận A/B', `Chạy song song [${modelA}] & [${modelB}]...`);
+            const formData = new FormData();
+            formData.append('file', imageBlob, `frame_${frameNo}.jpg`);
+            formData.append('model_a', modelA);
+            formData.append('model_b', modelB);
+            formData.append('conf', CONFIG.conf.toString());
+            formData.append('iou', CONFIG.iou.toString());
+            formData.append('imgsz', CONFIG.imgsz.toString());
+            formData.append('frame_number', frameNo.toString());
+
+            const mappingList = CONFIG.cvatLabels.filter(l => l.enabled).map(l => ({
+                cvat_id: l.id,
+                name: l.name,
+                yolo_cls: l.yolo_cls,
+                enabled: true
+            }));
+            formData.append('label_mapping', JSON.stringify(mappingList));
+
+            const resp = await fetch(`${CONFIG.serverUrl}/predict_ab`, {
+                method: 'POST',
+                body: formData
+            });
+            if (!resp.ok) throw new Error(await resp.text());
+
+            currentAbData = await resp.json();
+            finishLiveProgress(true, 'Hoàn thành so sánh A/B!');
+
+            countA.textContent = currentAbData.model_a.detected_count;
+            countB.textContent = currentAbData.model_b.detected_count;
+            countEns.textContent = currentAbData.ensemble.detected_count;
+
+            openAbModal(frameNo);
+        } catch (e) {
+            console.error('[AutoCVAT A/B]', e);
+            alert(`Lỗi so sánh A/B: ${e.message}`);
+            finishLiveProgress(false, e.message);
+        } finally {
+            btnRunAb.disabled = false;
+            btnRunAb.innerHTML = `${ICONS.compare} Chạy So Sánh A / B Trên Frame Hiện Tại`;
+        }
+    }
+
+    function openAbModal(frameNo) {
+        if (!currentAbData) return;
+        const modalWidth = Math.min(620, window.innerWidth - 30);
+        const startLeft = Math.max(10, Math.round((window.innerWidth - modalWidth) / 2));
+        abModal.style.setProperty('position', 'fixed', 'important');
+        abModal.style.setProperty('width', `${modalWidth}px`, 'important');
+        abModal.style.setProperty('left', `${startLeft}px`, 'important');
+        abModal.style.setProperty('top', '80px', 'important');
+        abModal.style.setProperty('transform', 'none', 'important');
+        abModal.style.setProperty('right', 'auto', 'important');
+        abModal.style.setProperty('margin', '0', 'important');
+        abModal.style.display = 'flex';
+        renderAbTab('ens');
+
+        tabAbA.onclick = () => renderAbTab('a');
+        tabAbB.onclick = () => renderAbTab('b');
+        tabAbEns.onclick = () => renderAbTab('ens');
+
+        abBtnApply.onclick = () => {
+            let chosenShapes = [];
+            let chosenTitle = '';
+            if (currentAbActiveTab === 'a') {
+                chosenShapes = currentAbData.model_a.shapes;
+                chosenTitle = `Model A (${currentAbData.model_a.name})`;
+            } else if (currentAbActiveTab === 'b') {
+                chosenShapes = currentAbData.model_b.shapes;
+                chosenTitle = `Model B (${currentAbData.model_b.name})`;
+            } else {
+                chosenShapes = currentAbData.ensemble.shapes;
+                chosenTitle = `Hợp nhất (${currentAbData.ensemble.name})`;
+            }
+
+            abModal.style.display = 'none';
+            removePreviewOverlay();
+
+            openPreviewModal(
+                chosenShapes,
+                frameNo,
+                chosenTitle,
+                { inference_ms: currentAbData.total_ms },
+                async (confirmedShapes) => {
+                    const jobId = getJobIdFromUrl();
+                    await pushShapesToCvat(jobId, confirmedShapes);
+                    statusMsg.textContent = `Đã lưu ${confirmedShapes.length} đối tượng từ ${chosenTitle}!`;
+                    await triggerCvatCanvasRefresh();
+                }
+            );
+        };
+
+        abBtnClose.onclick = () => { abModal.style.display = 'none'; removePreviewOverlay(); };
+        abBtnCancel.onclick = () => { abModal.style.display = 'none'; removePreviewOverlay(); };
+    }
+
+    function renderAbTab(tabKey) {
+        currentAbActiveTab = tabKey;
+        [tabAbA, tabAbB, tabAbEns].forEach(t => t.classList.remove('active'));
+
+        let dataset = null;
+        if (tabKey === 'a') {
+            tabAbA.classList.add('active');
+            dataset = currentAbData.model_a;
+            abApplyText.textContent = `Áp dụng Model A (${dataset.detected_count} đối tượng)`;
+        } else if (tabKey === 'b') {
+            tabAbB.classList.add('active');
+            dataset = currentAbData.model_b;
+            abApplyText.textContent = `Áp dụng Model B (${dataset.detected_count} đối tượng)`;
+        } else {
+            tabAbEns.classList.add('active');
+            dataset = currentAbData.ensemble;
+            abApplyText.textContent = `Áp dụng Hợp nhất Ensemble (${dataset.detected_count} đối tượng)`;
+        }
+
+        renderPreviewOverlay(dataset.shapes);
+
+        let html = `
+            <div style="background:#f8fafc; padding:8px; border-radius:5px; margin-bottom:8px; border:1px solid #e2e8f0;">
+                <strong>${dataset.name}</strong> • ${dataset.detected_count} đối tượng • ${dataset.inference_ms ? dataset.inference_ms + 'ms' : ''}
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:4px;">
+        `;
+        dataset.shapes.forEach(s => {
+            const labelDef = CONFIG.cvatLabels.find(l => String(l.id) === String(s.label_id)) || {};
+            html += `
+                <span class="autocvat-badge" style="background:${labelDef.color || '#2563eb'}; color:#fff; font-size:10px;">
+                    ${s.label_name} (${s.confidence}%)
+                </span>
+            `;
+        });
+        html += `</div>`;
+        abTabContent.innerHTML = html;
+    }
+
+    btnRunAb.addEventListener('click', runAbComparison);
+
+    // =========================================================================
+    // HỆ THỐNG NẠP NHÃN ĐA TẦNG (7-LAYER MULTI-SOURCE LABEL LOADER)
+    // =========================================================================
+    async function fetchCvatJobLabels(jobId) {
+        statusMsg.textContent = 'Đang đồng bộ nhãn từ CVAT...';
+        let rawLabels = [];
+
+        // Nguồn 1: window.cvat.job
+        if (window.cvat && window.cvat.job && Array.isArray(window.cvat.job.labels) && window.cvat.job.labels.length > 0) {
+            rawLabels = window.cvat.job.labels;
+        }
+
+        // Nguồn 2: React Fiber jobInstance
+        if (!rawLabels.length) {
+            const ctx = getCvatInternalContext();
+            if (ctx.jobInstance && Array.isArray(ctx.jobInstance.labels) && ctx.jobInstance.labels.length > 0) {
+                rawLabels = ctx.jobInstance.labels;
+            }
+            // Nguồn 3: Redux Store
+            if (!rawLabels.length && ctx.reduxStore) {
+                try {
+                    const st = ctx.reduxStore.getState();
+                    const rLabels = st?.annotation?.job?.labels || st?.annotation?.job?.instance?.labels || st?.tasks?.current?.[0]?.labels;
+                    if (Array.isArray(rLabels) && rLabels.length > 0) rawLabels = rLabels;
+                } catch (e) {}
+            }
+        }
+
+        // Nguồn 4 & 5: CVAT REST API
+        if (!rawLabels.length && jobId) {
+            try {
+                const resp = await fetch(`/api/jobs/${jobId}`, { credentials: 'include' });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (Array.isArray(data.labels) && data.labels.length > 0) rawLabels = data.labels;
+                    if (!rawLabels.length && data.task_id) {
+                        const taskResp = await fetch(`/api/tasks/${data.task_id}`, { credentials: 'include' });
+                        if (taskResp.ok) {
+                            const taskData = await taskResp.json();
+                            if (Array.isArray(taskData.labels) && taskData.labels.length > 0) rawLabels = taskData.labels;
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+
+        // Nguồn 6: /api/labels endpoint
+        if (!rawLabels.length && jobId) {
+            try {
+                const lResp = await fetch(`/api/labels?job_id=${jobId}`, { credentials: 'include' });
+                if (lResp.ok) {
+                    const lData = await lResp.json();
+                    const list = Array.isArray(lData) ? lData : (Array.isArray(lData.results) ? lData.results : []);
+                    if (list.length > 0) rawLabels = list;
+                }
+            } catch (e) {}
+        }
+
+        // Nguồn 7: DOM Scraping từ sidebar
+        if (!rawLabels.length) {
+            const domItems = document.querySelectorAll('.cvat-objects-sidebar-labels-list-header, .cvat-objects-sidebar-label-item, .cvat-label-selector');
+            if (domItems.length > 0) {
+                const seen = new Set();
+                domItems.forEach((el, idx) => {
+                    const txt = (el.textContent || '').trim();
+                    if (txt && !seen.has(txt) && !txt.includes('Objects') && !txt.includes('Labels')) {
+                        seen.add(txt);
+                        rawLabels.push({
+                            id: idx + 1,
+                            name: txt,
+                            color: '#2563eb',
+                            attributes: []
+                        });
+                    }
+                });
+            }
+        }
+
+        // Nếu tất cả các nguồn tự động đều không tìm thấy
+        if (!rawLabels.length) {
+            labelsAlert.style.display = 'block';
+            if (CONFIG.cvatLabels.length === 0) {
+                lblCountSpan.textContent = '0';
+                activeLabelsText.textContent = 'Chưa nhận được nhãn. Bấm nút màu cam bên dưới để nạp nhanh!';
+                activeLabelsText.style.color = '#d97706';
+                labelsTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color: #b45309; padding: 12px;">Chưa nhận được nhãn tự động từ CVAT.<br><strong>Hãy bấm nút "Nạp Bộ Nhãn Giao Thông VN" bên trên!</strong></td></tr>';
+                statusMsg.textContent = 'Chưa nạp được nhãn CVAT. Hãy dùng bộ nhãn mẫu!';
+                return;
+            }
+        } else {
+            labelsAlert.style.display = 'none';
+        }
+
+        if (rawLabels.length > 0) {
+            populateLabels(rawLabels);
+        }
+    }
+
+    function populateLabels(rawLabels) {
+        CONFIG.cvatLabels = rawLabels.map(l => {
+            const cleanName = (l.name || '').toLowerCase().trim().replace(/[-_]/g, ' ');
+            let isIgnore = /^(ignore|dont_care|dontcare|void|background|misc|other)/i.test(cleanName);
+            let matchedYoloCls = 0;
+            let enabled = !isIgnore;
+
+            if (cleanName.includes('motorcycle') || cleanName.includes('may') || cleanName.includes('moto') || cleanName.includes('scooter')) {
+                matchedYoloCls = 3;
+            } else if (cleanName.includes('tut kuk') || cleanName.includes('tut_kuk') || cleanName.includes('tuktuk') || cleanName.includes('tuk tuk') || cleanName.includes('lam') || cleanName.includes('ba gac') || cleanName.includes('bagac')) {
+                matchedYoloCls = 3;
+            } else if (cleanName.includes('cyclo') || cleanName.includes('xich lo') || cleanName.includes('xichlo')) {
+                matchedYoloCls = 1;
+            } else if (cleanName.includes('van') || cleanName.includes('ban tai') || cleanName.includes('bantai')) {
+                matchedYoloCls = 7;
+            } else if (cleanName.includes('bus') || cleanName.includes('buyt')) {
+                matchedYoloCls = 5;
+            } else if (cleanName.includes('truck') || cleanName.includes('tai')) {
+                matchedYoloCls = 7;
+            } else if (cleanName.includes('bicycle') || cleanName.includes('dap') || cleanName.includes('bike')) {
+                matchedYoloCls = 1;
+            } else if (cleanName.includes('car') || cleanName.includes('oto') || cleanName.includes('vehicle')) {
+                matchedYoloCls = 2;
+            } else if (cleanName.includes('person') || cleanName.includes('nguoi') || cleanName.includes('pedestrian')) {
+                matchedYoloCls = 0;
+            }
+
+            return {
+                id: l.id,
+                name: l.name,
+                color: l.color || '#2563eb',
+                enabled: enabled,
+                yolo_cls: matchedYoloCls,
+                attributes: l.attributes || []
+            };
+        });
+
+        lblCountSpan.textContent = `${CONFIG.cvatLabels.length}`;
+        updateActiveLabelsSummary();
+        renderLabelsTable();
+        updateModelRecommendationCard();
+        labelsAlert.style.display = 'none';
+        statusMsg.textContent = `Đã đồng bộ ${CONFIG.cvatLabels.length} nhãn thành công.`;
+    }
+
+    // Nạp nhanh bộ nhãn Giao thông Việt Nam mẫu (Fallback 1-Click)
+    btnLoadPreset.addEventListener('click', () => {
+        const preset = [
+            { id: 25, name: 'MOTORCYCLE', color: '#10b981', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 8, name: 'truck', color: '#3b82f6', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 2, name: 'car', color: '#6366f1', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 5, name: 'bus', color: '#f59e0b', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 7, name: 'van', color: '#8b5cf6', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 3, name: 'bicycle', color: '#14b8a6', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 9, name: 'cyclo', color: '#06b6d4', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 10, name: 'tut_kuk', color: '#eab308', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
+            { id: 1, name: 'person', color: '#ec4899', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] }
+        ];
+        populateLabels(preset);
+        alert('Đã nạp thành công bộ 9 nhãn Giao thông Việt Nam (MOTORCYCLE, car, truck, bus, van, bicycle, cyclo, tut_kuk, person)!');
+    });
+
+    // Thêm nhãn thủ công
+    btnAddCustomLabel.addEventListener('click', () => {
+        const name = (customLabelNameInput.value || '').trim();
+        const idVal = parseInt(customLabelIdInput.value) || (CONFIG.cvatLabels.length + 1);
+        if (!name) return alert('Vui lòng nhập tên nhãn.');
+
+        CONFIG.cvatLabels.push({
+            id: idVal,
+            name: name,
+            color: '#2563eb',
+            enabled: true,
+            yolo_cls: 0,
+            attributes: [
+                { id: 1, name: 'occluded_level', default_value: '0' },
+                { id: 2, name: 'truncated', default_value: 'no' },
+                { id: 3, name: 'can_review', default_value: 'false' }
+            ]
+        });
+
+        customLabelNameInput.value = '';
+        customLabelIdInput.value = '';
+        lblCountSpan.textContent = `${CONFIG.cvatLabels.length}`;
+        updateActiveLabelsSummary();
+        renderLabelsTable();
+        updateModelRecommendationCard();
+        labelsAlert.style.display = 'none';
+    });
+
+    function updateActiveLabelsSummary() {
+        const enabled = CONFIG.cvatLabels.filter(l => l.enabled);
+        if (!enabled.length) {
+            activeLabelsText.textContent = 'Chưa chọn nhãn nào (Sẽ không phát hiện)';
+            activeLabelsText.style.color = '#ef4444';
+        } else {
+            activeLabelsText.textContent = enabled.map(l => l.name).join(', ');
+            activeLabelsText.style.color = '#16a34a';
+        }
+    }
+
+    function renderLabelsTable() {
+        labelsTbody.innerHTML = '';
+        CONFIG.cvatLabels.forEach((l, index) => {
+            const tr = document.createElement('tr');
+            const attrNames = (l.attributes || []).map(a => a.name).join(', ') || 'Mặc định';
+
+            tr.innerHTML = `
+                <td style="text-align: center;">
+                    <input type="checkbox" class="autocvat-label-chk" data-idx="${index}" ${l.enabled ? 'checked' : ''}>
+                </td>
+                <td style="font-weight: 600; color: #64748b;">
+                    #${l.id}
+                </td>
+                <td>
+                    <span class="autocvat-badge" style="background-color: ${l.color}; color: #ffffff;">
+                        ${l.name}
+                    </span>
+                </td>
+                <td style="font-size: 10px; color: #64748b;">
+                    ${attrNames}
+                </td>
+            `;
+
+            tr.querySelector('.autocvat-label-chk').addEventListener('change', (e) => {
+                CONFIG.cvatLabels[index].enabled = e.target.checked;
+                updateActiveLabelsSummary();
+                updateModelRecommendationCard();
+            });
+
+            labelsTbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById('autocvat-btn-select-all').addEventListener('click', () => {
+        CONFIG.cvatLabels.forEach(l => l.enabled = true);
+        renderLabelsTable();
+        updateActiveLabelsSummary();
+        updateModelRecommendationCard();
+    });
+
+    document.getElementById('autocvat-btn-deselect-all').addEventListener('click', () => {
+        CONFIG.cvatLabels.forEach(l => l.enabled = false);
+        renderLabelsTable();
+        updateActiveLabelsSummary();
+        updateModelRecommendationCard();
+    });
+
+    // =========================================================================
+    // QUY TRÌNH GÁN NHÃN CHÍNH (ANNOTATE FLOW)
+    // =========================================================================
+    async function annotateCurrentFrame(targetFrameNo = null, isBatch = false) {
+        if (CONFIG.isProcessing && !isBatch) return;
+
+        const jobId = getJobIdFromUrl();
+        const enabledLabels = CONFIG.cvatLabels.filter(l => l.enabled);
+        if (!enabledLabels.length) {
+            return alert('Bạn chưa bật bất kỳ nhãn nào để gán. Hãy vào tab "Nhãn" và bật ít nhất một nhãn hoặc bấm "Nạp bộ nhãn Giao thông VN"!');
+        }
+
+        const frameNo = (targetFrameNo !== null) ? targetFrameNo : getCurrentFrameNumber();
+        if (!isBatch) {
+            CONFIG.isProcessing = true;
+            btnAnnotateCurrent.disabled = true;
+            startLiveProgress(`Frame ${frameNo}: Khởi tạo...`);
+        }
+
+        try {
+            updateLiveProgress(25, `Frame ${frameNo}: Đọc ảnh`, 'Đang lấy hình ảnh gốc từ CVAT...');
+            const imageBlob = await getFrameBlob(jobId, frameNo, CONFIG.frameSource);
+
+            updateLiveProgress(45, `Frame ${frameNo}: Chuẩn bị`, 'Đang nén và gửi lên Model Server...');
+            const formData = new FormData();
+            formData.append('file', imageBlob, `frame_${frameNo}.jpg`);
+
+            let activeModel = modelSelect.value;
+            if (activeModel === 'auto') {
+                const opt = evaluateOptimalModel();
+                activeModel = opt.model;
+            }
+
+            formData.append('model_name', activeModel);
+            formData.append('task', CONFIG.task);
+            formData.append('conf', CONFIG.conf.toString());
+            formData.append('iou', CONFIG.iou.toString());
+            formData.append('imgsz', CONFIG.imgsz.toString());
+            formData.append('minimize_points', CONFIG.minimizePoints.toString());
+            formData.append('frame_number', frameNo.toString());
+
+            const mappingList = enabledLabels.map(l => ({
+                cvat_id: l.id,
+                name: l.name,
+                yolo_cls: l.yolo_cls,
+                enabled: true
+            }));
+            formData.append('label_mapping', JSON.stringify(mappingList));
+
+            formData.append('guideline', JSON.stringify({
+                min_box_area: parseInt(document.getElementById('autocvat-guide-minarea').value) || 150,
+                border_margin: parseFloat(document.getElementById('autocvat-guide-border').value) || 3.0
+            }));
+
+            updateLiveProgress(70, `Frame ${frameNo}: Suy luận AI`, `Model [${activeModel}] đang quét đối tượng...`);
+            const predictResp = await fetch(`${CONFIG.serverUrl}/predict`, {
+                method: 'POST',
+                body: formData
+            });
+            if (!predictResp.ok) throw new Error(`Inference lỗi: ${await predictResp.text()}`);
+
+            const result = await predictResp.json();
+            const shapes = result.shapes || [];
+            const timeInfo = result.timing ? `(${result.timing.inference_ms}ms)` : '';
+
+            if (shapes.length === 0) {
+                statusMsg.textContent = `Frame ${frameNo}: Không phát hiện đối tượng khớp nhãn đã chọn.`;
+                if (!isBatch) finishLiveProgress(true, `Frame ${frameNo}: Không có đối tượng mới.`);
+                return [];
+            }
+
+            const shouldReview = reviewToggle.checked && !isBatch;
+            if (shouldReview) {
+                finishLiveProgress(true, `Quét xong ${shapes.length} đối tượng. Chờ bạn kiểm tra & xác nhận...`);
+                openPreviewModal(
+                    shapes,
+                    frameNo,
+                    activeModel,
+                    result.timing,
+                    async (confirmedShapes) => {
+                        CONFIG.isProcessing = true;
+                        btnAnnotateCurrent.disabled = true;
+                        try {
+                            startLiveProgress(`Frame ${frameNo}: Đang lưu vào CVAT...`);
+                            updateLiveProgress(90, 'Lưu dữ liệu', `Đang ghi ${confirmedShapes.length} đối tượng vào CVAT...`);
+                            await pushShapesToCvat(jobId, confirmedShapes);
+                            statusMsg.textContent = `Đã gán ${confirmedShapes.length} đối tượng vào frame ${frameNo}! ${timeInfo}`;
+                            finishLiveProgress(true, `Đã lưu ${confirmedShapes.length} nhãn thành công!`);
+                            await triggerCvatCanvasRefresh();
+                        } catch (err) {
+                            console.error('[AutoCVAT] Save error:', err);
+                            statusMsg.textContent = `Lỗi lưu nhãn: ${err.message}`;
+                            finishLiveProgress(false, err.message);
+                            alert(`Lỗi lưu nhãn: ${err.message}`);
+                        } finally {
+                            CONFIG.isProcessing = false;
+                            btnAnnotateCurrent.disabled = false;
+                        }
+                    },
+                    () => {
+                        statusMsg.textContent = `Đã hủy lưu frame ${frameNo}.`;
+                        CONFIG.isProcessing = false;
+                        btnAnnotateCurrent.disabled = false;
+                    }
+                );
+            } else {
+                if (!isBatch) updateLiveProgress(90, `Frame ${frameNo}: Ghi nhận`, `Đang lưu ${shapes.length} đối tượng vào CVAT...`);
+                await pushShapesToCvat(jobId, shapes);
+                statusMsg.textContent = `Đã gán ${shapes.length} đối tượng vào frame ${frameNo}! ${timeInfo}`;
+                if (!isBatch) finishLiveProgress(true, `Đã gán ${shapes.length} nhãn thành công! ${timeInfo}`);
+                if (!isBatch) await triggerCvatCanvasRefresh();
+            }
+
+            return shapes;
+        } catch (e) {
+            console.error('[AutoCVAT]', e);
+            statusMsg.textContent = `Lỗi: ${e.message}`;
+            if (!isBatch) finishLiveProgress(false, e.message);
+            if (!isBatch) alert(`Lỗi AutoCVAT: ${e.message}`);
+            return [];
+        } finally {
+            if (!shouldReview && !isBatch) {
+                CONFIG.isProcessing = false;
+                btnAnnotateCurrent.disabled = false;
+            }
+        }
+    }
+
+    // =========================================================================
+    // GÁN NHÃN BATCH (CHẠY CHUỖI NHIỀU ẢNH LIÊN TIẾP TỰ ĐỘNG)
+    // =========================================================================
+    async function runBatchAnnotation() {
+        if (CONFIG.isProcessing) return;
+
+        const count = parseInt(batchCountInput.value) || 5;
+        const jobId = getJobIdFromUrl();
+        if (!jobId) return alert('Không tìm thấy Job ID CVAT.');
+
+        const enabledLabels = CONFIG.cvatLabels.filter(l => l.enabled);
+        if (!enabledLabels.length) {
+            return alert('Bạn chưa bật bất kỳ nhãn nào để gán. Hãy vào tab "Nhãn" và bật ít nhất một nhãn hoặc bấm "Nạp bộ nhãn Giao thông VN"!');
+        }
+
+        const ctx = getCvatInternalContext();
+        const startFrame = getCurrentFrameNumber();
+        const stopFrame = ctx.jobInstance ? ctx.jobInstance.stopFrame : (startFrame + count - 1);
+        const actualCount = Math.min(count, Math.max(1, stopFrame - startFrame + 1));
+
+        CONFIG.stopBatch = false;
+        CONFIG.isProcessing = true;
+        btnBatch.style.display = 'none';
+        btnStop.style.display = 'inline-block';
+        btnAnnotateCurrent.disabled = true;
+
+        startLiveProgress(`Khởi động chuỗi ${actualCount} frame (bắt đầu từ frame ${startFrame})...`);
+
+        let processedFrames = 0;
+        let totalShapes = 0;
+
+        for (let i = 0; i < actualCount; i++) {
+            if (CONFIG.stopBatch) {
+                statusMsg.textContent = `Đã dừng chuỗi tại frame ${startFrame + i}. Đã xử lý ${processedFrames} frame.`;
+                finishLiveProgress(true, `Đã dừng chuỗi ở frame ${startFrame + i}`);
+                break;
+            }
+
+            const currentF = startFrame + i;
+            const overallPct = Math.round(((i + 1) / actualCount) * 100);
+            updateLiveProgress(overallPct, `Chuỗi Batch: Frame ${currentF} (${i + 1}/${actualCount})`, `Đang nhận diện & lưu...`);
+
+            // Chuyển UI sang frame hiện tại nếu có changeFrameFn để người dùng thấy trực quan
+            if (ctx.changeFrameFn && typeof ctx.changeFrameFn === 'function') {
+                try { ctx.changeFrameFn(currentF); } catch (e) {}
+            }
+
+            try {
+                const shapes = await annotateCurrentFrame(currentF, true);
+                processedFrames++;
+                if (shapes && Array.isArray(shapes)) totalShapes += shapes.length;
+            } catch (err) {
+                console.error(`[AutoCVAT] Lỗi batch tại frame ${currentF}:`, err);
+                statusMsg.textContent = `Lỗi frame ${currentF}: ${err.message}`;
+            }
+
+            // Khoảng nghỉ nhỏ 120ms để giao diện cập nhật mượt mà
+            await new Promise(r => setTimeout(r, 120));
+        }
+
+        CONFIG.isProcessing = false;
+        btnBatch.style.display = 'inline-block';
+        btnStop.style.display = 'none';
+        btnAnnotateCurrent.disabled = false;
+        finishLiveProgress(true, `Hoàn thành chuỗi: Gán ${totalShapes} đối tượng trên ${processedFrames} frame!`);
+        statusMsg.textContent = `✅ Chuỗi Batch hoàn tất: Đã gán ${totalShapes} đối tượng trên ${processedFrames}/${actualCount} frame!`;
+        await triggerCvatCanvasRefresh();
+    }
+
+    btnBatch.addEventListener('click', runBatchAnnotation);
+    btnStop.addEventListener('click', () => { CONFIG.stopBatch = true; });
+
+    // =========================================================================
+    // KIỂM TRA SỨC KHỎE SERVER & KHỞI TẠO
+    // =========================================================================
+    async function checkServerHealth() {
+        try {
+            const resp = await fetch(`${CONFIG.serverUrl}/health`);
+            if (resp.ok) {
+                const data = await resp.json();
+                headerDot.classList.add('online');
+                badgeDot.classList.add('online');
+                statusMsg.textContent = 'Server v2.7 kết nối ổn định.';
+                deviceInfo.textContent = data.device_name || data.device || 'CPU';
+                if (Array.isArray(data.available_models)) {
+                    CONFIG.availableModels = data.available_models;
+                }
+                updateModelRecommendationCard();
+            } else {
+                throw new Error();
+            }
+        } catch (e) {
+            headerDot.classList.remove('online');
+            badgeDot.classList.remove('online');
+            statusMsg.textContent = 'Chưa bật server Python.';
+            deviceInfo.textContent = 'Offline';
+        }
+    }
+
+    document.querySelectorAll('.autocvat-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetTab = btn.getAttribute('data-tab');
+            if (!targetTab) return;
+            document.querySelectorAll('.autocvat-tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            ['annotate', 'compare', 'labels', 'settings'].forEach(t => {
+                const el = document.getElementById(`autocvat-tab-${t}`);
+                if (el) el.style.display = (t === targetTab) ? 'block' : 'none';
+            });
+        });
+    });
+
+    btnAnnotateCurrent.addEventListener('click', () => annotateCurrentFrame());
+    btnRefreshCvat.addEventListener('click', () => {
+        const jobId = getJobIdFromUrl();
+        fetchCvatJobLabels(jobId);
+        triggerCvatCanvasRefresh();
+    });
+
+    reviewToggle.addEventListener('change', (e) => {
+        CONFIG.reviewBeforeSave = e.target.checked;
+        try { localStorage.setItem('autocvat_review_before_save', CONFIG.reviewBeforeSave.toString()); } catch (err) {}
+    });
+
+    btnMin.addEventListener('click', () => {
+        panel.style.display = 'none';
+        badgeBtn.style.display = 'flex';
+    });
+    badgeBtn.addEventListener('click', () => {
+        badgeBtn.style.display = 'none';
+        panel.style.display = 'flex';
+    });
+    btnClose.addEventListener('click', () => {
+        panel.style.display = 'none';
+        badgeBtn.style.display = 'flex';
+    });
+
+    // Nút cài đặt Userscript & Bookmarklet để không bao giờ mất Tool khi F5
+    const btnInstallUserscript = document.getElementById('autocvat-btn-install-userscript');
+    if (btnInstallUserscript) {
+        btnInstallUserscript.onclick = () => {
+            window.open(`${CONFIG.serverUrl}/autocvat.user.js`, '_blank');
+        };
+    }
+    const btnCopyBookmarklet = document.getElementById('autocvat-btn-copy-bookmarklet');
+    if (btnCopyBookmarklet) {
+        btnCopyBookmarklet.onclick = () => {
+            const bCode = `javascript:(function(){const s=document.createElement('script');s.src='${CONFIG.serverUrl}/widget.js?t='+Date.now();document.body.appendChild(s);})();`;
+            navigator.clipboard.writeText(bCode).then(() => {
+                alert('Đã sao chép Bookmarklet!\n\nCách dùng cực tiện:\n1. Tạo 1 Dấu trang (Bookmark) trên trình duyệt.\n2. Dán mã vừa sao chép vào ô URL.\n3. Khi vào CVAT (kể cả sau khi F5), chỉ cần click dấu trang là AutoCVAT hiện lên ngay!');
+            }).catch(() => {
+                prompt('Sao chép mã Bookmarklet này và dán vào Bookmark URL:', bCode);
+            });
+        };
+    }
+
+    async function init() {
+        console.log('[AutoCVAT v2.7] Đang khởi động widget...');
+        await checkServerHealth();
+        setInterval(checkServerHealth, 15000);
+
+        const jobId = getJobIdFromUrl();
+        console.log('[AutoCVAT v2.7] Job ID trích xuất:', jobId);
+        await fetchCvatJobLabels(jobId);
+    }
+
+    init();
+})();

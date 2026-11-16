@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>AutoCVAT Assistant</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            width: 320px;
+            padding: 14px;
+            background: #ffffff;
+            color: #0f172a;
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            margin-bottom: 12px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand img {
+            width: 24px;
+            height: 24px;
+            border-radius: 5px;
+        }
+        .title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .version {
+            background: #eff6ff;
+            color: #2563eb;
+            border: 1px solid #bfdbfe;
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+        .card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 4px;
+            background: #94a3b8;
+        }
+        .status-dot.online { background: #22c55e; }
+        .status-dot.offline { background: #ef4444; }
+        .btn {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .btn-primary {
+            background: #2563eb;
+            color: #ffffff;
+        }
+        .btn-primary:hover {
+            background: #1d4ed8;
+        }
+        .btn-secondary {
+            background: #ffffff;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-secondary:hover {
+            background: #f1f5f9;
+        }
+        .tips {
+            font-size: 11px;
+            color: #64748b;
+            line-height: 1.4;
+            margin-top: 8px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 6px;
+            padding: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="brand">
+            <img src="icons/icon48.png" alt="logo">
+            <span class="title">AutoCVAT</span>
+        </div>
+        <span class="version">v2.7</span>
+    </div>
+
+    <div class="card">
+        <div class="status-row">
+            <span style="color: #64748b;">AI Server:</span>
+            <span id="server-status" style="font-weight: 600; display: flex; align-items: center;">
+                <span class="status-dot" id="server-dot"></span>
+                <span id="server-text">Đang kiểm tra...</span>
+            </span>
+        </div>
+        <div style="font-size: 11px; color: #64748b; margin-top: 4px;">
+            Endpoint: <code style="color: #0f172a;">127.0.0.1:5000</code>
+        </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-open-cvat">
+        🚀 Mở CVAT (localhost:8080)
+    </button>
+    <button class="btn btn-secondary" id="btn-check-server">
+        🔄 Kiểm tra kết nối AI Server
+    </button>
+
+    <div class="tips">
+        💡 <strong>Tự động 100%:</strong> Chỉ cần mở trang CVAT, thanh công cụ AutoCVAT sẽ tự động xuất hiện trên màn hình, không bao giờ mất khi F5!
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

@@ -1,173 +1,136 @@
-# __Auto-labling CVAT__
+# 🚀 AutoCVAT Assistant v2.7 - Trợ Lý AI Gán Nhãn Tự Động Trực Tiếp Trên CVAT
 
-Creating __automatic annotation in CVAT__ using pre-trained [ultralytics models][1]. It supports both bounding box annotation for __object detection__ tasks and polygon annotation for __instance segmentation__ tasks.
+> **Hệ thống trợ lý AI gán nhãn thông minh (Interactive In-Browser Assistant & Chrome Extension)** tích hợp trực tiếp vào CVAT với mô hình chuyên biệt cho bài toán xe tự hành ADAS và giao thông Việt Nam.
 
-You need to provide the path to the folder with images that will be uploaded to the task in CVAT. As a result of the program's operation, a zip archive with annotations obtained based on the neural network inference will be formed.
+---
 
-All that remains to be done: after creating the task, go to the Actions panel and select `Upload annotations`. Then, choose `COCO 1.0` in the `Import format` section and upload the archive.
+## 🌟 Tính Năng Nổi Bật (Key Features v2.7)
 
-![CVAT Auto-labling example](documentation/upload_example.gif)
+### 1. 🧩 Chrome Extension Độc Lập (Manifest V3) — Vĩnh Viễn Không Mất Khi F5
+* **Tự động kích hoạt**: Tự động nhận diện và hiển thị widget ngay khi mở CVAT (`http://localhost:8080`, `http://127.0.0.1:8080` hoặc `https://*.cvat.ai`).
+* **Không bao giờ mất thanh công cụ**: F5, reload trang hay chuyển đổi giữa các Job/Task không làm mất widget.
+* **Cơ chế Dynamic Loader**: Extension tự động kéo mã nguồn mới nhất từ server backend `http://127.0.0.1:5000/widget.js`. Khi backend cập nhật tính năng, tiện ích **tự động cập nhật tức thì mà không cần cài lại Extension**.
+* **Dự phòng Offline**: Tích hợp sẵn `bundle.js` dự phòng trong trường hợp server chưa khởi động.
 
-## Installation:
-You need to have Python 3.8 or newer installed.
-Run the following commands sequentially in your terminal:
+### 2. ⚡ Hiển Thị Tức Thì Vào RAM (Zero-Reload In-Memory Injection)
+* Tích hợp sâu vào CVAT Core Collections (`annotations.clear({ reload: true })`) và Redux Store (`FETCH_ANNOTATIONS_SUCCESS`).
+* Gọi trực tiếp `canvasInstance.setup(...)` của Canvas Model trong CVAT: **Bounding box và danh sách nhãn Objects Sidebar xuất hiện ngay tức thì trong 0ms**, hoàn toàn **không cần F5 hay tải lại trang**.
 
-1. Clone this repository to your local machine.
-2. Navigate to the created folder using the command cd.
+### 3. 🎯 Khung Xem Trước Bám Dính 100% Tuyệt Đối (Pixel-Perfect Preview)
+* Lớp phủ Preview SVG liên kết trực tiếp với tọa độ thực tế của `cvat_canvas_background`.
+* Khung nét đứt và nhãn chữ nổi bật bám dính chính xác 100% theo từng chiếc xe và người đi bộ, tự động co giãn theo thao tác phóng to/thu nhỏ (`zoom/pan/wheel`).
 
-Install all necessary libraries:
+### 4. ⏩ Gán Nhãn Hàng Loạt Liên Tục (Batch Annotation Mode)
+* Cho phép chọn số lượng frame muốn xử lý liên tiếp (ví dụ: 5, 10, 20 frame).
+* **Màn hình tự động chuyển frame trực quan** theo thời gian thực nhờ hàm điều hướng nội bộ `changeFrameFn`.
+* Thanh tiến trình thời gian thực `%`, hỗ trợ nút **"Dừng lại"** bất kỳ lúc nào mà không làm mất các frame đã gán trước đó.
 
-```pip install -r requirements.txt```
+### 5. 🇻🇳 Nhận Diện Đầy Đủ 9 Nhãn Giao Thông Đặc Thù Việt Nam
+* **Xe máy** (`motorcycle`), **Ô tô con** (`car`), **Xe tải** (`truck`), **Xe buýt** (`bus`), **Xe bán tải / Van** (`van`).
+* **Xích lô** (`cyclo`) & **Xe lam / Ba gác** (`tut_kuk`): Tích hợp bộ phân loại hình học thông minh theo tỷ lệ khung hình và diện tích.
+* **Xe đạp** (`bicycle`) & **Người đi bộ** (`person`).
+* **Khử sạch Fake Van/Car**: Loại bỏ triệt để hiện tượng mô hình VinAI gán nhầm người đi bộ dạng que đứng thành xe van.
 
-__This repository supports all relevant models from Ultralytics:__ YOLOv8/v9/v10/11/12 (and lower) for detection and segmentation, RT-DETR, FastSAM, and YOLO-World (Real-Time Open-Vocabulary Object Detection).
+### 6. 🏷️ Tự Động Trích Xuất & Điền Thuộc Tính (Attributes) Chuẩn Xác
+* `occluded_level`: Tự động tính toán phối cảnh chiều sâu và mức độ che khuất (`"0"`, `"1"`, `"2"`).
+* `truncated`: Tự động nhận diện xe bị cắt cụt ngoài viền ảnh (`"no"`, `"yes"`).
+* `can_review`: Tự động gắn cờ đối với các ca khó, bị che khuất nặng để reviewer kiểm tra lại.
 
-## How to run the code:
-To interact with the repository, you need to set the following command in the cmd terminal:
+---
+
+## 🛠️ Hướng Dẫn Cài Đặt & Sử Dụng (Quick Start)
+
+### Bước 1: Khởi Động AI Backend Server
+Yêu cầu Python 3.8+ và cài đặt thư viện:
+```bash
+pip install -r requirements.txt
 ```
-python AutoCvat.py --img_folder="images" --weights=yolo11m-seg.pt --yaml_pth=config.yaml
+Khởi chạy server API (chạy tại port `5000`):
+```bash
+python server.py --host 127.0.0.1 --port 5000
 ```
-An example of a more fine-tuning with all possible CLI parameters:
+> Server sẽ tự động quét và nạp các mô hình có sẵn trong thư mục weights (ví dụ: `vinai_vehicle_best.pt`, `yolo11m.pt`, `yolov8m-seg.pt`).
+
+---
+
+### Bước 2: Cài Đặt Chrome Extension (Khuyên Dùng - 30 Giây)
+Thư mục Extension đã được đóng gói sẵn tại:
 ```
+autotools/AutoCVAT/extension
+```
+1. Mở Chrome (hoặc Edge / Cốc Cốc / Brave), truy cập:
+   ```
+   chrome://extensions
+   ```
+2. Gạt công tắc **"Chế độ dành cho nhà phát triển" (Developer mode)** ở góc trên bên phải sang **BẬT (ON)**.
+3. Bấm nút **"Tải tiện ích đã giải nén" (Load unpacked)** ở góc trên bên trái.
+4. Chọn thư mục `extension` trong thư mục dự án AutoCVAT.
+5. **Xong!** Mở CVAT tại `http://localhost:8080`, công cụ AutoCVAT v2.7 sẽ tự động xuất hiện sẵn sàng trên màn hình.
+
+*(Ngoài ra bạn có thể giải nén file `AutoCVAT_Extension_v2.7.zip` để chia sẻ nhanh cho các thành viên trong đội).*
+
+---
+
+### Bước 3 (Dự Phòng): Sử Dụng Qua Console F12 (Không Cần Cài Extension)
+Nếu chưa tiện cài Extension, bạn có thể nạp nhanh bằng 1 dòng lệnh:
+1. Mở trang CVAT đang làm việc (`http://localhost:8080`), bấm **F12** -> chọn tab **Console**.
+2. Dán dòng lệnh sau và ấn **Enter**:
+   ```javascript
+   (function(){const s=document.createElement('script');s.src='http://127.0.0.1:5000/widget.js?t='+Date.now();document.body.appendChild(s);})();
+   ```
+
+---
+
+## 📂 Kiến Trúc Thư Mục Dự Án (Project Structure)
+
+```text
+AutoCVAT/
+├── server.py                        # FastAPI / Flask Backend Model Server (Port 5000)
+├── AutoCvat.py                      # CLI gán nhãn offline hàng loạt (truyền thống)
+├── config.yaml                      # Cấu hình ngưỡng conf, iou, mapping lớp CLI
+├── requirements.txt                 # Danh sách thư viện Python cần thiết
+│
+├── extension/                       # TRỌN BỘ CHROME EXTENSION ĐỘC LẬP (Manifest V3)
+│   ├── manifest.json                # Khai báo cấu hình Extension (world: "MAIN")
+│   ├── content_loader.js            # Dynamic Loader kéo widget mới nhất từ backend
+│   ├── bundle.js                    # Bản widget dự phòng offline
+│   ├── popup.html & popup.js        # Giao diện kiểm tra trạng thái AI Server
+│   └── icons/                       # Bộ icon nhận diện (16x16, 48x48, 128x128)
+├── AutoCVAT_Extension_v2.7.zip      # File ZIP nén sẵn để chia sẻ cài đặt 1-Click
+│
+├── web_client/                      # Client Scripts
+│   ├── devtools_snippet.js          # Mã nguồn widget hoàn chỉnh v2.7
+│   └── autocvat_widget.user.js      # Bản UserScript cho Tampermonkey
+│
+└── weights/                         # Thư mục lưu trữ trọng số mô hình YOLO & VinAI
+```
+
+---
+
+## 🕹️ Chế Độ Gán Nhãn CLI Truyền Thống (Offline Batch)
+
+Nếu bạn cần tạo file `.zip` chứa toàn bộ annotations để import hàng loạt vào CVAT qua menu `Actions -> Upload annotations`:
+
+```bash
+python AutoCvat.py --img_folder="images" --weights="yolo11m-seg.pt" --yaml_pth="config.yaml"
+```
+
+Các tham số CLI nâng cao:
+```bash
 python AutoCvat.py --img_folder=images --weights=yolo11m-seg.pt --annotations_zip=cars_annotations --yaml_pth=config.yaml --all_conf=0.2 --cvat_json=True --save_images_to_annotations_zip=True --zero_shot_segmentation=False
 ```
 
-Table 1. Explanation of CLI command values:
+| Tham số | Ý nghĩa | Mặc định |
+|---|---|---|
+| `--img_folder` | Đường dẫn thư mục chứa ảnh cần gán nhãn | - |
+| `--weights` | Đường dẫn file trọng số YOLO/VinAI (`.pt`) | - |
+| `--yaml_pth` | File cấu hình mapping nhãn và ngưỡng conf | `config.yaml` |
+| `--annotations_zip` | Tên file `.zip` kết quả định dạng COCO 1.0 | `annotations` |
+| `--all_conf` | Ghi đè ngưỡng confidence cho toàn bộ các lớp | `None` |
+| `--zero_shot_segmentation` | Kích hoạt SAM để chuyển bounding box thành polygon | `False` |
 
-| № | Command               | Description                                                                                   | Default value|
-|---|-----------------------|-----------------------------------------------------------------------------------------------|--------------|
-| 1 | img_folder  | Path to the folder containing images of CVAT task                                               |  -           |
-| 2 | weights     | Path to the ultralytics model weights file (ex: yolov8m-seg.pt, yolov9c.pt, FastSAM-x.pt)       |  -           |
-| 3 | yaml_pth       | The path to configuration yaml file                                                          | config.yaml |
-| 4 | annotations_zip       | Name of the COCO CVAT annotation zip archive produced by the program                  | annotations  |
-| 5 | save_images_to_annotations_zip      | Whether to add images files to .zip annotations to upload to CVAT                                     | False        |
-| 6 | cvat_json     | Should a json file with labels for CVAT be created                                            | False        |
-| 7 | all_conf    | The value of the confidence of all model classes, condidences from config file don`t use        | None         |
-| 8 | zero_shot_segmentation    | When set to True, it allows for zero-shot instance segmentation using SAM from any source detection network  | False |
+---
 
-For Russian users, there is a detailed video presentation of this project. YouTube video in Russian is available at this [link](https://www.youtube.com/watch?v=pyRvMj6JY_8).
-
-## Configuration file
-
-The project includes a configuration file that allows you to customize various parameters for your YOLO model, whether it's a custom or pretrained version. Here's a clearer breakdown of the settings available in this configuration file:
-
-- CVAT Class Names Mapping (names): This parameter maps the class numbers from your model to the class names in your CVAT project, ensuring that the annotations are correctly labeled.
-
-- Confidence Scores (confs): This parameter sets the confidence thresholds for each class in the model. Higher thresholds result in fewer potential objects being detected for each class, enhancing precision.
-
-- Intersection over Union (iou): This parameter is used for Non-Maximum Suppression (NMS), helping to decide which bounding boxes to keep by setting a threshold for overlap between boxes.
-
-- Image Size (imgsz): This parameter determines the size to which input images are resized during model inference, affecting the resolution and processing speed.
-
-- Minimize Points (minimize_points): When set to True, this parameter reduces the number of points in the polygons of the final markup, which is recommended for efficiency and simplicity.
-
-- Segment Parameter (segment): This parameter specifies the type of task you want to perform:
-  - True: For instance segmentation, where the model identifies and outlines each instance of a class. Creates polygonal markup in CVAT.
-
-   - False: For object detection, where the model identifies the presence of objects without delineating their exact boundaries.Creates bounding box markup in CVAT.
-
-This configuration file provides a flexible way to tailor the model's behavior to your specific needs, ensuring that the model's output aligns with your project requirements.
-
-Below is an example of a YAML configuration file:
-
-```
-names:
-  0: person
-  1: bicycle
-  2: car
-  3: motorcycle
-  14: bird
-confs:
-  0: 0.7
-  1: 0.4
-  2: 0.4
-  3: 0.5
-  14: 0.6
-iou: 0.7
-imgsz: 640
-minimize_points: False
-segment: False
-```
-The keys in the "names" are the numbering of the classes in your model, and the values are the names in the CVAT project (`predictions.boxes.cls.cpu().int().tolist()`)
-The keys in the "confs" are also the numbering of the classes, and the values are the confidence parameter of each class of the model.
-
-**It is important to note that the number of confidentiality parameters must match the number of class names.**
-
-If the "segment" parameter is set to True, but your model only supports detection, the output you will receive will be annotations from the detector. However, you can enable the --zero_shot_segmentation=True mode, which will allow the detection model to produce segmentation masks by using the detected bounding boxes as input prompts for a pre-trained neural network called SAM. The detailed explanation of this approach is provided in the "How to do Zero-shot instance segmentation for automatic annotation" section of the README.
-
-**If you solve the detection issue, you do not need to use "minimize_points" parameter. It only applies to the segmentation task**
-
-## Сlasses combining 
-You can also combine several classes into one by giving them the same name in the configuration class, as in the example:
-
-```
-names:
-  0: person
-  2: car
-  5: car
-  7: car
-  14: bird
-confs:
-  0: 0.7
-  2: 0.4
-  5: 0.4
-  7: 0.5
-  14: 0.3
-iou: 0.7
-imgsz: 640
-minimize_points: True
-segment: True
-```
-At the exit you will get:
-![Cvat example union classes](documentation/example_class_union.jpg)
-
-If you need to get the annotations of specific classes from YOLO, then you can see their numbers:
-[COCO classes supported by YOLO models][2] 
-
-## Utilize Zero-shot object detectors for automatic annotation (YOLO-World)
-
-To speed up your pipeline cycle of annotation, training and model improvement a good solution is to use the [YOLO-World model][3]. This model allows you to detect any object in the image based on descriptive texts.
-
-To get started you need to install the clip library:
-
-```pip install git+https://github.com/openai/CLIP.git```
-
-After that, set the classes that you want to detect and save your custom model:
-```python
-from ultralytics import YOLO
-
-# Initialize a YOLO-World model
-model = YOLO("yolov8x-world.pt")  # or select yolov8m/s-world.pt
-
-# Define custom classes
-model.set_classes(["dinosaur", "piano"])
-
-# Save the model with the defined offline vocabulary
-model.save("custom_yolo-world.pt")
-```
-Then you can use AutoCvat to get the annotations using custom weights:
-
-![Cvat YOLO-World example](documentation/yolo_world_example.jpg)
-
-## How to do Zero-shot instance segmentation for automatic annotation
-It is possible to transform any initial detection neural network into an instance segmentation network. The output detection boxes are fed as input prompts into the SAM (Segment Anything Model), which allows for the generation of hypothetical polygon contours of objects. As an example, this approach can be used in conjunction with the Zero-shot detector YOLO-World, enabling Zero-shot instance segmentation (similar to the Grounded SAM approach).
-
-To activate this mode, you need to add `--zero_shot_segmentation=True` to the terminal command and specify `segment: True` in the YAML configuration file.
-
-Example of using the instance segmenter network obtained from YOLO-world:
-
-```
-python AutoCvat.py --img_folder="images" --weights=custom_yolo-world.pt --yaml_pth=config.yaml --zero_shot_segmentation=True
-```
-
-![Cvat YOLO-World example](documentation/yolo_world_example_seg.jpg)
-
-## How to create lables for your CVAT project
-If you will set cli command `--cvat_json=True`, you will get json file containing everything you need to create a project for your auto annotations.
-The contents of the json file must be inserted in "Raw" in the header of the project you created in CVAT:
-
-![Cvat example](documentation/cvat_json.gif)
-
-
-[1]: https://docs.ultralytics.com/models/
-[2]: https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/datasets/coco.yaml
-[3]: https://docs.ultralytics.com/models/yolo-world/
+## 👥 Bản Quyền & Phát Triển
+* **Đội ngũ phát triển**: Đội A-005 & Cộng đồng Nghiên cứu AI Gán nhãn.
+* **Tương thích CVAT**: Hoạt động hoàn hảo với mọi phiên bản CVAT 2.x (bao gồm bản build nội bộ và `cvat.ai`).

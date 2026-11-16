@@ -15,3 +15,6 @@
 **/ipynb_checkpoints/
 YoloToCoco.egg-info/
 build/
+# Allow extension assets and packaged zip
+!extension/**
+!AutoCVAT_Extension_v2.7.zip

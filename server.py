@@ -1,0 +1,1442 @@
+import os
+import sys
+import glob
+import time
+import json
+import base64
+import argparse
+from typing import Optional, List, Dict, Any
+
+import cv2
+import numpy as np
+import torch
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, FileResponse
+import uvicorn
+from ultralytics import YOLO
+
+# Standard 80 COCO classes
+COCO_CLASSES = [
+    "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light",
+    "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow",
+    "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
+    "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard",
+    "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+    "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
+    "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone",
+    "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear",
+    "hair drier", "toothbrush"
+]
+
+COCO_NAME_TO_ID = {name.lower(): i for i, name in enumerate(COCO_CLASSES)}
+
+# 17 COCO Pose Keypoints
+COCO_KEYPOINTS = [
+    "nose", "left_eye", "right_eye", "left_ear", "right_ear",
+    "left_shoulder", "right_shoulder", "left_elbow", "right_elbow",
+    "left_wrist", "right_wrist", "left_hip", "right_hip",
+    "left_knee", "right_knee", "left_ankle", "right_ankle"
+]
+
+# Từ điển đồng nghĩa nhận diện nhãn CVAT thông minh
+SYNONYM_GROUPS = {
+    "motorcycle": ["motorcycle", "moto", "motorbike", "scooter", "may", "xe may", "xe máy"],
+    "car": ["car", "oto", "ô tô", "automobile", "sedan", "suv", "xe con", "vehicle"],
+    "truck": ["truck", "tai", "xe tải", "xe tai", "lorry", "camion"],
+    "bus": ["bus", "buyt", "xe buýt", "xe buyt", "coach", "xe khach", "xe khách", "minibus", "xe do", "xe đò", "transit"],
+    "van": ["van", "minivan", "xe van", "xe_van", "ban tai", "bán tải", "pickup", "mpv", "tai nho", "tải nhỏ"],
+    "bicycle": ["bicycle", "dap", "xe đạp", "xe dap", "bike", "cycle"],
+    "cyclo": ["cyclo", "xich lo", "xích lô", "rickshaw", "pedicab", "xe loi", "xe lôi", "ba gac dap", "ba gác đạp"],
+    "tut_kuk": ["tut_kuk", "tut-kuk", "tut kuk", "tuk_tuk", "tuk-tuk", "tuk tuk", "tuktuk", "xe lam", "ba gac", "ba gác", "xe ba gac", "xe ba gác", "auto rickshaw", "autorickshaw", "tricycle", "xe 3 banh", "xe ba bánh"],
+    "person": ["person", "nguoi", "người", "pedestrian", "rider"],
+    "face": ["face", "head", "mat", "khuon mat", "dau"]
+}
+
+def resolve_cvat_label_id(detected_name: str, cls_id: int, parsed_mapping: Dict[int, int], name_to_cvat_id: Dict[str, int], is_coco: bool = True) -> Optional[int]:
+    """Phân giải chính xác nhãn CVAT theo tên đối tượng, từ điển đồng nghĩa và mã class."""
+    d = detected_name.lower().strip()
+    if name_to_cvat_id and d:
+        # Khớp trực tiếp
+        for target_name, cid in name_to_cvat_id.items():
+            t = target_name.lower().strip()
+            if d == t or d in t or t in d:
+                return cid
+
+        # Khớp theo từ điển đồng nghĩa mở rộng
+        for group_key, aliases in SYNONYM_GROUPS.items():
+            if any(a in d for a in aliases):
+                for target_name, cid in name_to_cvat_id.items():
+                    t = target_name.lower().strip()
+                    if any(a in t for a in aliases):
+                        return cid
+
+        # Nếu CVAT chỉ có cyclo mà không có bicycle -> map bicycle sang cyclo
+        has_bicycle_label = any(any(a in k for a in SYNONYM_GROUPS["bicycle"]) for k in name_to_cvat_id)
+        if not has_bicycle_label and d in ("bicycle", "bike"):
+            for target_name, cid in name_to_cvat_id.items():
+                if any(a in target_name for a in SYNONYM_GROUPS["cyclo"]):
+                    return cid
+
+        # Nếu CVAT chỉ có tut_kuk mà không có motorcycle -> map motorcycle sang tut_kuk
+        has_moto_label = any(any(a in k for a in SYNONYM_GROUPS["motorcycle"]) for k in name_to_cvat_id)
+        if not has_moto_label and d in ("motorcycle", "moto"):
+            for target_name, cid in name_to_cvat_id.items():
+                if any(a in target_name for a in SYNONYM_GROUPS["tut_kuk"]):
+                    return cid
+
+        # Nếu CVAT chỉ có truck hoặc car mà không có van -> map van sang truck hoặc car
+        has_van_label = any(any(a in k for a in SYNONYM_GROUPS["van"]) for k in name_to_cvat_id)
+        if not has_van_label and d in ("van", "minivan", "pickup"):
+            for target_name, cid in name_to_cvat_id.items():
+                if any(a in target_name for a in SYNONYM_GROUPS["truck"]) or any(a in target_name for a in SYNONYM_GROUPS["car"]):
+                    return cid
+
+        # Nếu CVAT có van mà không có truck -> map truck sang van
+        has_truck_label = any(any(a in k for a in SYNONYM_GROUPS["truck"]) for k in name_to_cvat_id)
+        if not has_truck_label and d in ("truck", "lorry"):
+            for target_name, cid in name_to_cvat_id.items():
+                if any(a in target_name for a in SYNONYM_GROUPS["van"]):
+                    return cid
+
+        # Nếu có danh sách nhãn CVAT cụ thể mà nhãn phát hiện không khớp tên hay từ đồng nghĩa -> bỏ qua
+        return None
+
+    if is_coco and cls_id in parsed_mapping:
+        return parsed_mapping[cls_id]
+
+    if not name_to_cvat_id and not parsed_mapping:
+        return cls_id + 1
+
+    return None
+
+# Model capability registry & benchmark profiles
+MODEL_PROFILES = {
+    "vinai_vehicle_best.pt": {
+        "title": "Xe cộ Việt Nam (VinAI Custom Model)",
+        "task": "detect",
+        "speed": "Rất nhanh (~25ms)",
+        "accuracy": "98% (Xe cộ VN)",
+        "strength": "Tối ưu hóa đặc thù cho xe hơi, xe tải, xe buýt và xe van đường phố Việt Nam.",
+        "badge": "Chuyên sâu xe cộ VN",
+        "classes": ["car", "truck", "bus", "van"],
+        "keywords": ["car", "truck", "bus", "van", "oto", "xe"]
+    },
+    "yolo11m.pt": {
+        "title": "YOLO11 Medium (Toàn diện - Bắt xe máy & vật thể xa)",
+        "task": "detect",
+        "speed": "Trung bình (~50ms)",
+        "accuracy": "Rất cao (mAP 51.5)",
+        "strength": "Bắt trọn xe máy, xe đạp, người đi bộ và đối tượng nhỏ ở hậu cảnh xa trong ảnh đông đúc.",
+        "badge": "Khuyên dùng cho BBox",
+        "classes": COCO_CLASSES,
+        "keywords": ["motorcycle", "person", "bicycle", "all"]
+    },
+    "yolo11s.pt": {
+        "title": "YOLO11 Small (Cân bằng tốc độ & độ chuẩn)",
+        "task": "detect",
+        "speed": "Nhanh (~30ms)",
+        "accuracy": "Cao (mAP 47.0)",
+        "strength": "Cân bằng tối ưu giữa tốc độ và độ chuẩn xác, phù hợp máy tầm trung.",
+        "badge": "Cân bằng",
+        "classes": COCO_CLASSES,
+        "keywords": ["general", "cpu"]
+    },
+    "yolo11n.pt": {
+        "title": "YOLO11 Nano (Siêu nhẹ - Tiết kiệm RAM)",
+        "task": "detect",
+        "speed": "Cực nhanh (~15ms)",
+        "accuracy": "Khá (mAP 39.5)",
+        "strength": "Phù hợp máy CPU không có GPU rời, đáp ứng thời gian thực cực nhanh.",
+        "badge": "Tiết kiệm phần cứng",
+        "classes": COCO_CLASSES,
+        "keywords": ["fast", "cpu"]
+    },
+    "yolo11n-pose.pt": {
+        "title": "YOLO11 Nano Pose (Skeleton & Khớp người)",
+        "task": "pose",
+        "speed": "Rất nhanh (~20ms)",
+        "accuracy": "Cao (Pose mAP 50.5)",
+        "strength": "Ước lượng tư thế người, trích xuất 17 khớp xương (Skeleton) và vị trí khuôn mặt (Face).",
+        "badge": "Skeleton & Face",
+        "classes": ["person"],
+        "keywords": ["pose", "skeleton", "keypoint", "face", "person"]
+    },
+    "yolo11m-pose.pt": {
+        "title": "YOLO11 Medium Pose (Skeleton chuẩn xác)",
+        "task": "pose",
+        "speed": "Trung bình (~55ms)",
+        "accuracy": "Rất cao (Pose mAP 62.0)",
+        "strength": "Trích xuất khung xương và khuôn mặt người ở khoảng cách xa với độ chính xác cao.",
+        "badge": "Skeleton chuẩn cao",
+        "classes": ["person"],
+        "keywords": ["pose", "skeleton", "keypoint", "face", "person"]
+    },
+    "yolov8m-seg.pt": {
+        "title": "YOLOv8 Medium Seg (Phân vùng Polygon chất lượng)",
+        "task": "segment",
+        "speed": "Ổn định (~65ms)",
+        "accuracy": "Rất cao (Mask mAP 42.6)",
+        "strength": "Tạo đường viền đa giác mượt mà, chính xác theo đường cong của xe và người.",
+        "badge": "Khuyên dùng cho Polygon",
+        "classes": COCO_CLASSES,
+        "keywords": ["segment", "polygon"]
+    },
+    "yolo11n-seg.pt": {
+        "title": "YOLO11 Nano Seg (Phân vùng Polygon nhanh)",
+        "task": "segment",
+        "speed": "Rất nhanh (~25ms)",
+        "accuracy": "Khá (Mask mAP 34.0)",
+        "strength": "Phân vùng đa giác nhẹ nhàng, phù hợp xem trước nhanh.",
+        "badge": "Polygon nhanh",
+        "classes": COCO_CLASSES,
+        "keywords": ["segment", "fast"]
+    }
+}
+
+app = FastAPI(
+    title="AutoCVAT Assistant API Server",
+    description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask support",
+    version="2.7.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+MODEL_CACHE: Dict[str, YOLO] = {}
+DEFAULT_MODEL_NAME = "yolo11m.pt"
+
+
+def get_available_models() -> List[str]:
+    """Finds all .pt model weights in current dir, weights/ subdir, and parent."""
+    base_dir = os.path.dirname(__file__)
+    found = []
+    search_dirs = [
+        base_dir,
+        os.path.join(base_dir, "weights"),
+        os.path.join(base_dir, "..")
+    ]
+    for d in search_dirs:
+        if os.path.exists(d):
+            found.extend(glob.glob(os.path.join(d, "*.pt")))
+
+    models = [os.path.basename(m) for m in found]
+    defaults = [
+        "yolo11m.pt", "yolo11s.pt", "yolo11n.pt",
+        "vinai_vehicle_best.pt",
+        "yolo11n-pose.pt", "yolo11m-pose.pt",
+        "yolov8m-seg.pt", "yolo11n-seg.pt"
+    ]
+    for d in defaults:
+        if d not in models:
+            models.append(d)
+    return sorted(list(set(models)))
+
+
+def load_model(model_name: str) -> YOLO:
+    """Loads a YOLO model, searching local paths first, caching it in memory."""
+    global MODEL_CACHE
+    if model_name not in MODEL_CACHE:
+        base_dir = os.path.dirname(__file__)
+        candidate_paths = [
+            os.path.join(base_dir, "weights", model_name),
+            os.path.join(base_dir, model_name),
+            os.path.join(base_dir, "..", model_name),
+            model_name,
+            os.path.join(os.getcwd(), model_name),
+        ]
+        target_path = model_name
+        for p in candidate_paths:
+            if os.path.exists(p):
+                target_path = p
+                break
+
+        print(f"[AutoCVAT Server] Loading model: {target_path} ...")
+        MODEL_CACHE[model_name] = YOLO(target_path)
+        print(f"[AutoCVAT Server] Model '{model_name}' loaded successfully.")
+    return MODEL_CACHE[model_name]
+
+
+def decode_image_bytes(image_bytes: bytes) -> np.ndarray:
+    nparr = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    if img is None:
+        raise ValueError("Failed to decode image buffer with OpenCV.")
+    return img
+
+
+def decode_base64_image(base64_str: str) -> np.ndarray:
+    if "," in base64_str:
+        base64_str = base64_str.split(",")[1]
+    image_bytes = base64.b64decode(base64_str)
+    return decode_image_bytes(image_bytes)
+
+
+def simplify_mask_to_polygon(mask_np: np.ndarray, img_w: int, img_h: int, epsilon_factor: float = 0.0015) -> List[float]:
+    mask_uint8 = (mask_np * 255).astype(np.uint8)
+    if mask_uint8.shape[:2] != (img_h, img_w):
+        mask_uint8 = cv2.resize(mask_uint8, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
+
+    contours, _ = cv2.findContours(mask_uint8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return []
+
+    max_contour = max(contours, key=cv2.contourArea)
+    if cv2.contourArea(max_contour) < 10:
+        return []
+
+    if epsilon_factor > 0:
+        epsilon = epsilon_factor * cv2.arcLength(max_contour, True)
+        approx = cv2.approxPolyDP(max_contour, epsilon, True)
+    else:
+        approx = max_contour
+
+    flat_points = approx.reshape(-1).tolist()
+    if len(flat_points) < 6:
+        return []
+    return [round(float(p), 1) for p in flat_points]
+
+
+# ==============================================================================
+# Thuật toán Khử Trùng Lặp Box, Lồng Khối & Ghép Bộ Phận Xe Tải (Vehicle Containment & Parts Fusion)
+# ==============================================================================
+def merge_adjacent_truck_parts(detections: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Hợp nhất 2 box kề nhau tạo nên 1 xe tải hoàn chỉnh (đầu cabin + rơ-moóc thùng hàng).
+    Khắc phục triệt để lỗi đầu kéo và thùng hàng bị tách thành 2 box riêng lẻ.
+    """
+    if len(detections) < 2:
+        return detections
+
+    merged = []
+    used = set()
+    n = len(detections)
+
+    for i in range(n):
+        if i in used:
+            continue
+        d1 = detections[i]
+        b1 = d1["box"]
+        c1 = (d1.get("detected_name") or d1.get("label_name") or "").lower()
+        is_v1 = any(k in c1 for k in ["truck", "tai", "car", "van"])
+
+        merged_partner = None
+        for j in range(i + 1, n):
+            if j in used:
+                continue
+            d2 = detections[j]
+            b2 = d2["box"]
+            c2 = (d2.get("detected_name") or d2.get("label_name") or "").lower()
+            is_v2 = any(k in c2 for k in ["truck", "tai", "car", "van"])
+
+            # Phải có ít nhất 1 trong 2 box có chữ truck/tải
+            if not ("truck" in c1 or "truck" in c2 or "tai" in c1 or "tai" in c2):
+                continue
+            if not (is_v1 and is_v2):
+                continue
+
+            h1 = b1[3] - b1[1]
+            h2 = b2[3] - b2[1]
+            min_h = min(h1, h2)
+            max_h = max(h1, h2)
+
+            if max_h > 2.5 * min_h or min_h <= 0:
+                continue
+
+            # Độ trùng lặp trục dọc (vertical overlap) >= 55%
+            v_overlap = max(0.0, min(b1[3], b2[3]) - max(b1[1], b2[1]))
+            if (v_overlap / min_h) < 0.55:
+                continue
+
+            # Khoảng cách trục ngang: 2 box kề nhau hoặc hơi chồng nhẹ
+            left_box, right_box = (b1, b2) if b1[0] <= b2[0] else (b2, b1)
+            h_gap = right_box[0] - left_box[2]
+
+            if -40.0 <= h_gap <= 35.0:
+                merged_partner = j
+                break
+
+        if merged_partner is not None:
+            d2 = detections[merged_partner]
+            b2 = d2["box"]
+            used.add(i)
+            used.add(merged_partner)
+
+            new_box = [
+                round(min(b1[0], b2[0]), 1),
+                round(min(b1[1], b2[1]), 1),
+                round(max(b1[2], b2[2]), 1),
+                round(max(b1[3], b2[3]), 1)
+            ]
+
+            chosen_d = d1 if ("truck" in c1 or "tai" in c1) else d2
+            merged_item = dict(chosen_d)
+            merged_item["box"] = new_box
+            merged_item["conf"] = max(d1.get("conf", 0.5), d2.get("conf", 0.5))
+            merged_item["detected_name"] = "truck"
+            merged.append(merged_item)
+        else:
+            merged.append(d1)
+            used.add(i)
+
+    return merged
+
+
+def suppress_contained_and_duplicate_vehicles(
+    raw_detections: List[Dict[str, Any]],
+    iou_thresh: float = 0.50,
+    contain_thresh: float = 0.40
+) -> List[Dict[str, Any]]:
+    """
+    Khử triệt để lỗi '1 xe tải thành 3 box' (cabin, rơ-mooc, xe nguyên chiếc) và
+    sự chồng lấn giữa các lớp xe (car/truck/van).
+    """
+    if not raw_detections:
+        return []
+
+    # Bước 1: Hợp nhất cabin + thùng hàng kề nhau nếu có
+    staged_detections = merge_adjacent_truck_parts(raw_detections)
+
+    vehicle_classes = {"car", "truck", "bus", "van", "oto", "automobile", "tai"}
+    suppressed = set()
+    n = len(staged_detections)
+
+    for i in range(n):
+        if i in suppressed:
+            continue
+        d1 = staged_detections[i]
+        b1 = d1["box"]
+        c1 = (d1.get("detected_name") or d1.get("label_name") or "").lower()
+        area1 = (b1[2] - b1[0]) * (b1[3] - b1[1])
+        if area1 <= 0:
+            suppressed.add(i)
+            continue
+
+        for j in range(n):
+            if i == j or j in suppressed:
+                continue
+            d2 = staged_detections[j]
+            b2 = d2["box"]
+            c2 = (d2.get("detected_name") or d2.get("label_name") or "").lower()
+            area2 = (b2[2] - b2[0]) * (b2[3] - b2[1])
+            if area2 <= 0:
+                suppressed.add(j)
+                continue
+
+            # Tính giao điểm
+            ix1, iy1 = max(b1[0], b2[0]), max(b1[1], b2[1])
+            ix2, iy2 = min(b1[2], b2[2]), min(b1[3], b2[3])
+            inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+            if inter <= 0:
+                continue
+
+            iou = inter / (area1 + area2 - inter)
+            contain1_in_2 = inter / area1
+            contain2_in_1 = inter / area2
+
+            is_v1 = any(k in c1 for k in vehicle_classes)
+            is_v2 = any(k in c2 for k in vehicle_classes)
+
+            # Trường hợp 1: Cả hai đều thuộc nhóm xe (car, truck, bus, van)
+            if is_v1 and is_v2:
+                # Nếu d2 lồng bên trong d1 (> 40% diện tích d2 nằm trong d1) và d1 lớn hơn -> d2 là bộ phận (cabin/thùng)
+                if contain2_in_1 >= contain_thresh and area1 > area2:
+                    suppressed.add(j)
+                    # Nếu d1 là car mà d2 là truck -> nâng cấp d1 lên truck
+                    if "truck" in c2 and "car" in c1:
+                        d1["detected_name"] = "truck"
+                        d1["label_name"] = d2.get("label_name") or "truck"
+                        d1["cvat_label_id"] = d2.get("cvat_label_id", d1.get("cvat_label_id"))
+                elif contain1_in_2 >= contain_thresh and area2 > area1:
+                    suppressed.add(i)
+                    if "truck" in c1 and "car" in c2:
+                        d2["detected_name"] = "truck"
+                        d2["label_name"] = d1.get("label_name") or "truck"
+                        d2["cvat_label_id"] = d1.get("cvat_label_id", d2.get("cvat_label_id"))
+                    break
+                # Cùng class và IoU cao -> giữ box có độ tin cậy cao hơn
+                elif c1 == c2 and iou >= iou_thresh:
+                    if d1["conf"] >= d2["conf"]:
+                        suppressed.add(j)
+                    else:
+                        suppressed.add(i)
+                        break
+                # Khác class (ví dụ car vs truck trên cùng vị trí) -> ưu tiên TRUCK trên giao lộ
+                elif ("truck" in c1 or "tai" in c1) and "car" in c2 and (iou >= 0.25 or contain2_in_1 >= 0.35):
+                    suppressed.add(j)
+                elif ("truck" in c2 or "tai" in c2) and "car" in c1 and (iou >= 0.25 or contain1_in_2 >= 0.35):
+                    suppressed.add(i)
+                    break
+                elif ("bus" in c1) and "car" in c2 and (iou >= 0.25 or contain2_in_1 >= 0.35):
+                    suppressed.add(j)
+                elif ("bus" in c2) and "car" in c1 and (iou >= 0.25 or contain1_in_2 >= 0.35):
+                    suppressed.add(i)
+                    break
+            # Trường hợp 2: Cùng class chung
+            elif c1 == c2 and iou >= iou_thresh:
+                if d1["conf"] >= d2["conf"]:
+                    suppressed.add(j)
+                else:
+                    suppressed.add(i)
+                    break
+
+    return [staged_detections[i] for i in range(n) if i not in suppressed]
+
+
+# ==============================================================================
+# Thuật toán Tính Toán Thuộc Tính Phối Cảnh & Viền Ảnh (Perspective Attributes Auto-Calculation)
+# ==============================================================================
+def calculate_attributes(
+    raw_detections: List[Dict[str, Any]],
+    img_w: int,
+    img_h: int,
+    border_margin: float = 14.0,
+    occ_t1: float = 0.05,
+    occ_t2: float = 0.35
+) -> List[Dict[str, Any]]:
+    """
+    Tính toán tự động và chuẩn xác các thuộc tính CVAT theo hình học phối cảnh:
+    - truncated: 'yes' nếu chạm viền ảnh hoặc bị cắt cụt ở biên ảnh, 'no' nếu nằm trọn trong ảnh
+    - occluded_level: '0' (không bị che), '1' (che nhẹ), '2' (che nặng) theo nguyên lý:
+      Vật thể ở TIỀN CẢNH (tiếp xúc mặt đường y2 thấp hơn / lớn hơn) che vật thể ở HẬU CẢNH.
+      Vật ở phía sau KHÔNG THỂ che vật ở phía trước.
+    - occluded: boolean (True/False)
+    - can_review: 'true' nếu độ tin cậy thấp hoặc nghi ngờ
+    """
+    n = len(raw_detections)
+    adaptive_margin = max(border_margin, min(img_w, img_h) * 0.018)
+
+    for i in range(n):
+        d = raw_detections[i]
+        b = d["box"]
+        x1, y1, x2, y2 = b
+        box_w = x2 - x1
+        box_h = y2 - y1
+        cname = (d.get("detected_name") or d.get("label_name") or "").lower()
+
+        # 1. Truncated check (Chạm viền ảnh hoặc bị cắt cụt hình học ở mép ảnh)
+        is_touching_edge = (
+            x1 <= adaptive_margin or
+            y1 <= (adaptive_margin * 0.8) or
+            x2 >= (img_w - adaptive_margin) or
+            y2 >= (img_h - adaptive_margin)
+        )
+
+        # Kiểm tra cắt cụt hình học (Aspect Ratio Cutoff) cho phương tiện ở sát mép
+        is_geometric_cutoff = False
+        if any(k in cname for k in ["car", "truck", "bus", "van", "oto", "tai"]):
+            # Ô tô / xe tải thông thường có chiều rộng xấp xỉ hoặc lớn hơn chiều cao khi nhìn từ sau/trước
+            # Nếu sát mép trái/phải (<= 28px) mà chiều rộng chỉ bằng < 65% chiều cao -> rõ ràng bị cắt mất nửa thân
+            if (x1 <= 28.0 or x2 >= (img_w - 28.0)) and (box_w < 0.65 * box_h):
+                is_geometric_cutoff = True
+            # Nếu chạm đáy ảnh sát camera (<= 25px) -> bánh xe bị cắt khỏi khung hình
+            elif y2 >= (img_h - 25.0):
+                is_geometric_cutoff = True
+
+        is_trunc = is_touching_edge or is_geometric_cutoff
+        d["truncated"] = "yes" if is_trunc else "no"
+
+        # 2. Occlusion check theo Hình Học Phối Cảnh (Perspective Depth Occlusion)
+        area = box_w * box_h
+        total_overlap = 0.0
+
+        for j in range(n):
+            if i == j:
+                continue
+            b2 = raw_detections[j]["box"]
+            y2_j = b2[3]
+            y2_i = y2
+
+            # NGUYÊN LÝ PHỐI CẢNH QUAN TRỌNG:
+            # Trong ảnh giao thông, vật j chỉ có thể che vật i nếu vật j ở GẦN CAMERA HƠN (hoặc ngang hàng)
+            # Tức là toạ độ chân tiếp đất y2 của j phải lớn hơn y2 của i (hoặc xấp xỉ trong khoảng 5px).
+            # Nếu y2 của j nhỏ hơn y2 của i đáng kể -> vật j ở PHÍA SAU vật i, KHÔNG THỂ CHE vật i!
+            if y2_j < (y2_i - 5.0):
+                continue
+
+            ix1, iy1 = max(x1, b2[0]), max(y1, b2[1])
+            ix2, iy2 = min(x2, b2[2]), min(y2, b2[3])
+            inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+            total_overlap += inter
+
+        # Tỉ lệ che phủ đối với diện tích của chính vật thể i
+        ratio = min(1.0, total_overlap / area) if area > 0 else 0.0
+        d["overlap_ratio"] = round(ratio, 3)
+
+        if ratio < occ_t1:
+            d["occluded_level"] = "0"
+            d["occluded"] = False
+        elif ratio <= occ_t2:
+            d["occluded_level"] = "1"
+            d["occluded"] = True
+        else:
+            d["occluded_level"] = "2"
+            d["occluded"] = True
+
+        # 3. Review flag (đánh dấu cần kiểm duyệt nếu độ tin cậy thấp hoặc bị che nặng sát viền)
+        conf = d.get("conf", 1.0)
+        d["can_review"] = "true" if (conf < 0.38 or (is_trunc and d["occluded_level"] == "2")) else "false"
+
+    return raw_detections
+
+
+@app.get("/")
+@app.get("/health")
+@app.get("/status")
+def health_check():
+    """Health check endpoint with hardware details and available models."""
+    device = "cuda:0" if torch.cuda.is_available() else "cpu"
+    device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+    return {
+        "status": "online",
+        "service": "AutoCVAT Assistant API Server v2.7",
+        "version": "2.7.0",
+        "device": device,
+        "device_name": device_name,
+        "available_models": get_available_models(),
+        "loaded_models": list(MODEL_CACHE.keys())
+    }
+
+
+@app.get("/models/evaluate")
+def evaluate_models(task: str = "detect", labels: Optional[str] = None):
+    """
+    Evaluates and recommends the best model dynamically based on:
+    - Task type (detect, segment, pose)
+    - Active labels in CVAT job
+    - Hardware capabilities (CUDA vs CPU)
+    """
+    device = "cuda:0" if torch.cuda.is_available() else "cpu"
+    available = get_available_models()
+
+    active_labels = []
+    if labels:
+        active_labels = [l.strip().lower() for l in labels.split(",") if l.strip()]
+
+    eval_list = []
+    best_model = "yolo11m.pt"
+    best_score = -1
+    best_reason = ""
+
+    for m_name, prof in MODEL_PROFILES.items():
+        score = 0
+        is_avail = m_name in available
+
+        # Task match
+        if prof["task"] == task or (task == "skeleton" and prof["task"] == "pose"):
+            score += 40
+        else:
+            score -= 50
+
+        # Label match
+        if active_labels:
+            if "keywords" in prof:
+                matches = sum(1 for l in active_labels if any(k in l for k in prof["keywords"]))
+                score += matches * 15
+
+            # Specialized check for 4-wheel vehicle model
+            if m_name == "vinai_vehicle_best.pt":
+                has_moto_or_person = any(any(k in l for k in ["motor", "moto", "bike", "cycle", "pedestrian", "person", "nguoi"]) for l in active_labels)
+                only_4wheel = active_labels and all(any(k in l for k in ["car", "truck", "bus", "van", "oto", "automobile"]) for l in active_labels)
+                if only_4wheel and not has_moto_or_person:
+                    score += 45
+                elif has_moto_or_person:
+                    score -= 50
+
+            # Pose model check
+            if "pose" in m_name:
+                has_skeleton = any(any(k in l for k in ["skeleton", "pose", "keypoint", "face", "person"]) for l in active_labels)
+                if has_skeleton:
+                    score += 40
+
+        # Hardware adjustment
+        if device == "cpu" and "yolo11m" in m_name:
+            score -= 5
+        if device.startswith("cuda") and ("yolo11m" in m_name or "yolov8m" in m_name):
+            score += 15
+
+        if is_avail:
+            score += 20
+
+        if score > best_score and is_avail and (prof["task"] == task or (task == "skeleton" and prof["task"] == "pose")):
+            best_score = score
+            best_model = m_name
+            best_reason = prof["strength"]
+
+        eval_list.append({
+            "model": m_name,
+            "title": prof["title"],
+            "task": prof["task"],
+            "speed": prof["speed"],
+            "accuracy": prof["accuracy"],
+            "strength": prof["strength"],
+            "badge": prof["badge"],
+            "is_available": is_avail,
+            "fit_score": score
+        })
+
+    eval_list.sort(key=lambda x: x["fit_score"], reverse=True)
+
+    return {
+        "recommended_model": best_model,
+        "recommendation_reason": best_reason,
+        "hardware": device,
+        "models": eval_list
+    }
+
+
+@app.get("/coco_classes")
+def get_coco_classes():
+    return {
+        "classes": [{"id": i, "name": name} for i, name in enumerate(COCO_CLASSES)]
+    }
+
+
+@app.get("/widget.js")
+@app.head("/widget.js")
+def get_widget_script():
+    snippet_path = os.path.join(os.path.dirname(__file__), "web_client", "devtools_snippet.js")
+    if os.path.exists(snippet_path):
+        return FileResponse(snippet_path, media_type="application/javascript")
+    raise HTTPException(status_code=404, detail="Widget script not found on server")
+
+
+@app.get("/autocvat.user.js")
+@app.get("/widget.user.js")
+def get_userscript():
+    user_script_path = os.path.join(os.path.dirname(__file__), "web_client", "autocvat_widget.user.js")
+    if os.path.exists(user_script_path):
+        return FileResponse(user_script_path, media_type="application/javascript")
+    raise HTTPException(status_code=404, detail="Userscript not found on server")
+
+
+@app.post("/load_model")
+def preload_model(model_name: str = Form(DEFAULT_MODEL_NAME)):
+    try:
+        load_model(model_name)
+        return {"status": "success", "message": f"Model '{model_name}' loaded successfully."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ==============================================================================
+# Lõi Suy Luận Nội Bộ (Internal Inference Engine)
+# ==============================================================================
+def execute_model_inference(
+    img: np.ndarray,
+    model_name: str,
+    task: str = "detect",
+    conf: float = 0.20,
+    iou: float = 0.65,
+    imgsz: int = 1280,
+    minimize_points: bool = True,
+    frame_number: int = 0,
+    parsed_mapping: Dict[int, int] = None,
+    name_to_cvat_id: Dict[str, int] = None,
+    guideline_rules: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    if parsed_mapping is None: parsed_mapping = {}
+    if name_to_cvat_id is None: name_to_cvat_id = {}
+    if guideline_rules is None: guideline_rules = {}
+
+    img_h, img_w = img.shape[:2]
+    min_box_area = guideline_rules.get("min_box_area", 150)
+    border_margin = guideline_rules.get("border_margin", 3.0)
+
+    # Load model
+    model = load_model(model_name)
+    model_names_map = model.names if hasattr(model, "names") else {}
+
+    is_segmentation = (task == "segment")
+    is_pose = (task in ("pose", "skeleton") or "pose" in model_name)
+
+    t_before = time.time()
+    try:
+        results = model.predict(
+            source=img,
+            conf=conf,
+            iou=iou,
+            imgsz=imgsz,
+            retina_masks=is_segmentation,
+            verbose=False
+        )
+    except Exception as e:
+        raise RuntimeError(f"Inference failed with model '{model_name}': {e}")
+    t_after = time.time()
+
+    predictions = results[0]
+    raw_detections = []
+
+    has_masks = (is_segmentation and hasattr(predictions, "masks") and predictions.masks is not None)
+    masks_data = predictions.masks.data.cpu().numpy() if has_masks else None
+
+    has_keypoints = (is_pose and hasattr(predictions, "keypoints") and predictions.keypoints is not None)
+    keypoints_xy = predictions.keypoints.xy.cpu().numpy() if has_keypoints else None
+    keypoints_conf = predictions.keypoints.conf.cpu().numpy() if has_keypoints else None
+
+    if hasattr(predictions, "boxes") and predictions.boxes is not None:
+        boxes = predictions.boxes.xyxy.cpu().numpy()
+        confs = predictions.boxes.conf.cpu().numpy()
+        classes = predictions.boxes.cls.cpu().numpy().astype(int)
+
+        for i in range(len(boxes)):
+            box = boxes[i]
+            score = float(confs[i])
+            cls_id = int(classes[i])
+            detected_name = model_names_map.get(cls_id, "").lower()
+
+            # Phân giải nhãn CVAT thông minh (tách biệt COCO và VinAI Custom Model)
+            is_coco_model = ("vinai" not in model_name)
+            cvat_label_id = resolve_cvat_label_id(detected_name, cls_id, parsed_mapping, name_to_cvat_id, is_coco=is_coco_model)
+            if cvat_label_id is None:
+                continue
+
+            x1, y1, x2, y2 = float(box[0]), float(box[1]), float(box[2]), float(box[3])
+            x1 = max(0.0, min(float(img_w), x1))
+            y1 = max(0.0, min(float(img_h), y1))
+            x2 = max(0.0, min(float(img_w), x2))
+            y2 = max(0.0, min(float(img_h), y2))
+
+            box_w = x2 - x1
+            box_h = y2 - y1
+            if (box_w * box_h) < min_box_area or box_w < 3 or box_h < 3:
+                continue
+
+            item = {
+                "box": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
+                "conf": round(score, 3),
+                "cls_id": cls_id,
+                "detected_name": detected_name,
+                "label_name": detected_name or f"class_{cls_id}",
+                "cvat_label_id": cvat_label_id,
+                "mask_index": i if has_masks else None,
+                "kp_index": i if has_keypoints else None
+            }
+            raw_detections.append(item)
+
+    # Khử trùng lặp box & lồng khối xe tải
+    cleaned_detections = suppress_contained_and_duplicate_vehicles(raw_detections, iou_thresh=iou)
+
+    # Tính toán thuộc tính tự động (truncated, occluded_level, can_review)
+    enriched_detections = calculate_attributes(cleaned_detections, img_w, img_h, border_margin=border_margin)
+
+    # Chuyển đổi thành cấu trúc Shapes CVAT
+    shapes = []
+    for d in enriched_detections:
+        cvat_id = d["cvat_label_id"]
+        box = d["box"]
+        conf_pct = int(d["conf"] * 100)
+
+        # Polygon mask
+        if is_segmentation and masks_data is not None and d["mask_index"] is not None:
+            idx = d["mask_index"]
+            if idx < len(masks_data):
+                epsilon = 0.0015 if minimize_points else 0.0005
+                poly = simplify_mask_to_polygon(masks_data[idx], img_w, img_h, epsilon_factor=epsilon)
+                if len(poly) >= 6:
+                    shapes.append({
+                        "type": "polygon",
+                        "frame": frame_number,
+                        "label_id": cvat_id,
+                        "label_name": d["label_name"],
+                        "confidence": conf_pct,
+                        "points": poly,
+                        "occluded": d["occluded"],
+                        "occluded_level": d["occluded_level"],
+                        "truncated": d["truncated"],
+                        "can_review": d["can_review"],
+                        "attributes": [],
+                        "source": "manual"
+                    })
+                    continue
+
+        # Skeleton & Face Keypoints
+        if is_pose and keypoints_xy is not None and d["kp_index"] is not None:
+            idx = d["kp_index"]
+            if idx < len(keypoints_xy):
+                kps = keypoints_xy[idx]
+                confs_k = keypoints_conf[idx] if keypoints_conf is not None else [1.0] * len(kps)
+                flat_kps = []
+                face_kps = []
+                for k_i in range(len(kps)):
+                    kx, ky = float(kps[k_i][0]), float(kps[k_i][1])
+                    kc = float(confs_k[k_i]) if k_i < len(confs_k) else 0.0
+                    flat_kps.extend([round(kx, 1), round(ky, 1)])
+                    if k_i <= 4 and kc > 0.35: # Mũi, mắt, tai
+                        face_kps.append((kx, ky))
+
+                # Thêm Skeleton shape
+                shapes.append({
+                    "type": "skeleton",
+                    "frame": frame_number,
+                    "label_id": cvat_id,
+                    "label_name": d["label_name"],
+                    "confidence": conf_pct,
+                    "points": flat_kps,
+                    "box": box,
+                    "occluded": d["occluded"],
+                    "occluded_level": d["occluded_level"],
+                    "truncated": d["truncated"],
+                    "can_review": d["can_review"],
+                    "attributes": [],
+                    "source": "manual"
+                })
+
+                # Nếu CVAT có nhãn Face hoặc Head -> trích xuất Face bounding box
+                face_label_id = None
+                for fname in ("face", "head", "mat", "khuon mat", "dau"):
+                    if fname in name_to_cvat_id:
+                        face_label_id = name_to_cvat_id[fname]
+                        break
+
+                if face_label_id is not None and len(face_kps) >= 2:
+                    fxs = [p[0] for p in face_kps]
+                    fys = [p[1] for p in face_kps]
+                    fw = max(fxs) - min(fxs)
+                    fh = max(fys) - min(fys)
+                    pad_x = max(10.0, fw * 0.4)
+                    pad_y = max(12.0, fh * 0.5)
+                    fx1 = max(0.0, min(fxs) - pad_x)
+                    fy1 = max(0.0, min(fys) - pad_y)
+                    fx2 = min(float(img_w), max(fxs) + pad_x)
+                    fy2 = min(float(img_h), max(fys) + pad_y * 1.2)
+                    shapes.append({
+                        "type": "rectangle",
+                        "frame": frame_number,
+                        "label_id": face_label_id,
+                        "label_name": "face",
+                        "confidence": conf_pct,
+                        "points": [round(fx1, 1), round(fy1, 1), round(fx2, 1), round(fy2, 1)],
+                        "occluded": False,
+                        "occluded_level": "0",
+                        "truncated": "no",
+                        "can_review": "false",
+                        "attributes": [],
+                        "source": "manual"
+                    })
+                continue
+
+        # Default Rectangle Bounding Box
+        shapes.append({
+            "type": "rectangle",
+            "frame": frame_number,
+            "label_id": cvat_id,
+            "label_name": d["label_name"],
+            "confidence": conf_pct,
+            "points": box,
+            "occluded": d["occluded"],
+            "occluded_level": d["occluded_level"],
+            "truncated": d["truncated"],
+            "can_review": d["can_review"],
+            "attributes": [],
+            "source": "manual"
+        })
+
+    return {
+        "status": "success",
+        "frame_number": frame_number,
+        "image_width": img_w,
+        "image_height": img_h,
+        "detected_count": len(shapes),
+        "model_used": model_name,
+        "timing": {
+            "inference_ms": round((t_after - t_before) * 1000, 1),
+        },
+        "shapes": shapes
+    }
+
+
+def parse_label_mapping_data(label_mapping: Any):
+    parsed_mapping: Dict[int, int] = {}
+    name_to_cvat_id: Dict[str, int] = {}
+    if not label_mapping:
+        return parsed_mapping, name_to_cvat_id
+
+    try:
+        if isinstance(label_mapping, str):
+            try:
+                mapping_data = json.loads(label_mapping)
+            except Exception:
+                mapping_data = json.loads(label_mapping.replace("True", "true").replace("False", "false").replace("'", '"'))
+        else:
+            mapping_data = label_mapping
+
+        if isinstance(mapping_data, list):
+            for item in mapping_data:
+                if item.get("enabled", True):
+                    y_cls = item.get("yolo_cls")
+                    cvat_id = item.get("cvat_id")
+                    c_name = item.get("name", "").lower().strip()
+                    if cvat_id is not None:
+                        try:
+                            cvat_id = int(cvat_id)
+                            if c_name:
+                                name_to_cvat_id[c_name] = cvat_id
+                            if y_cls is not None:
+                                y_cls = int(y_cls)
+                                parsed_mapping[y_cls] = cvat_id
+                        except (ValueError, TypeError):
+                            pass
+        elif isinstance(mapping_data, dict):
+            for k, v in mapping_data.items():
+                k_str = str(k).strip()
+                v_str = str(v).strip()
+                if not k_str.isdigit() and v_str.isdigit():
+                    name_to_cvat_id[k_str.lower()] = int(v_str)
+                elif k_str.isdigit() and v_str.isdigit():
+                    cvat_id = int(k_str)
+                    y_cls = int(v_str)
+                    parsed_mapping[y_cls] = cvat_id
+                elif v_str.isdigit():
+                    name_to_cvat_id[k_str.lower()] = int(v_str)
+    except Exception as e:
+        print(f"[AutoCVAT Server] Warning: Failed to parse label_mapping: {e}")
+
+    return parsed_mapping, name_to_cvat_id
+
+
+@app.post("/predict")
+async def predict_frame(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    model_name: str = Form("auto"),
+    task: str = Form("detect"),
+    conf: float = Form(0.20),
+    iou: float = Form(0.65),
+    imgsz: int = Form(1280),
+    minimize_points: bool = Form(True),
+    frame_number: int = Form(0),
+    default_label_id: Optional[int] = Form(None),
+    label_mapping: Optional[str] = Form(None),
+    guideline: Optional[str] = Form(None)
+):
+    """
+    Standard single-model inference with full attributes calculation, 
+    duplicate truck suppression, and skeleton/mask support.
+    """
+    t_start = time.time()
+    img = None
+    guideline_rules = {}
+
+    if file is not None:
+        file_bytes = await file.read()
+        img = decode_image_bytes(file_bytes)
+    else:
+        try:
+            body = await request.json()
+            if "image_base64" in body:
+                img = decode_base64_image(body["image_base64"])
+            if "model_name" in body:
+                model_name = body["model_name"]
+            if "task" in body:
+                task = body["task"]
+            if "conf" in body:
+                conf = float(body["conf"])
+            if "iou" in body:
+                iou = float(body["iou"])
+            if "imgsz" in body:
+                imgsz = int(body["imgsz"])
+            if "minimize_points" in body:
+                minimize_points = bool(body["minimize_points"])
+            if "frame_number" in body:
+                frame_number = int(body["frame_number"])
+            if "label_mapping" in body:
+                label_mapping = body["label_mapping"]
+            if "guideline" in body and isinstance(body["guideline"], dict):
+                guideline_rules = body["guideline"]
+        except Exception:
+            pass
+
+    if img is None:
+        raise HTTPException(status_code=400, detail="No image provided.")
+
+    if guideline and isinstance(guideline, str):
+        try:
+            guideline_rules = json.loads(guideline)
+        except Exception:
+            pass
+
+    parsed_mapping, name_to_cvat_id = parse_label_mapping_data(label_mapping)
+
+    # Auto model resolution & Hybrid Dual-Head Execution
+    available = get_available_models()
+    if model_name in ("auto", "hybrid", "hybrid_dual_head", "hybrid-dual-head", "hybrid_ensemble", "") or not model_name:
+        if task in ("pose", "skeleton"):
+            model_name = "yolo11n-pose.pt" if "yolo11n-pose.pt" in available else "yolo11m-pose.pt"
+        elif task == "segment":
+            model_name = "yolov8m-seg.pt" if "yolov8m-seg.pt" in available else "yolo11n-seg.pt"
+        else:
+            has_vehicle_label = any(any(k in n for k in ["car", "truck", "bus", "van", "oto", "tai", "buyt"]) for n in name_to_cvat_id)
+            has_moto_or_person = any(any(k in n for k in ["motor", "moto", "bike", "cycle", "pedestrian", "person", "nguoi", "face", "mat", "dau"]) for n in name_to_cvat_id)
+            
+            # KÍCH HOẠT CHẾ ĐỘ LAI (HYBRID ENSEMBLE) KHI CẢ XE CỘ VÀ XE MÁY/NGƯỜI CÙNG TỒN TẠI
+            if "vinai_vehicle_best.pt" in available and has_vehicle_label and (has_moto_or_person or not name_to_cvat_id):
+                # 1. Chạy VinAI Custom Model đặc thù cho Xe cộ Việt Nam (car, truck, bus, van)
+                res_v = execute_model_inference(
+                    img=img,
+                    model_name="vinai_vehicle_best.pt",
+                    task="detect",
+                    conf=conf,
+                    iou=iou,
+                    imgsz=imgsz,
+                    minimize_points=minimize_points,
+                    frame_number=frame_number,
+                    parsed_mapping=parsed_mapping,
+                    name_to_cvat_id=name_to_cvat_id,
+                    guideline_rules=guideline_rules
+                )
+                
+                # 2. Chạy YOLO11m để bắt trọn xe máy, xe đạp, người đi bộ
+                coco_m = "yolo11m.pt" if "yolo11m.pt" in available else ("yolo11s.pt" if "yolo11s.pt" in available else "yolo11n.pt")
+                res_c = execute_model_inference(
+                    img=img,
+                    model_name=coco_m,
+                    task="detect",
+                    conf=conf,
+                    iou=iou,
+                    imgsz=imgsz,
+                    minimize_points=minimize_points,
+                    frame_number=frame_number,
+                    parsed_mapping=parsed_mapping,
+                    name_to_cvat_id=name_to_cvat_id,
+                    guideline_rules=guideline_rules
+                )
+                
+                # 3. Hợp nhất kết quả (Box Fusion): VinAI chuyên sâu xe cộ VN, YOLO11 chuyên sâu xe 2 bánh/người
+                vehicle_classes = {"car", "truck", "bus", "van", "oto", "tai"}
+                v_shapes = res_v.get("shapes", [])
+                c_shapes = res_c.get("shapes", [])
+
+                # Lọc bỏ Fake Van/Car từ VinAI khi nhận diện nhầm lên người đi bộ hoặc người lái xe máy/xe đạp
+                two_wheelers_and_pedestrians = [
+                    cs for cs in c_shapes
+                    if any(k in (cs.get("label_name") or "").lower() for k in ["motorcycle", "moto", "bicycle", "bike", "dap", "may", "cyclo", "tut", "person", "nguoi", "pedestrian"])
+                ]
+
+                filtered_v_shapes = []
+                for vs in v_shapes:
+                    vb = vs.get("points") or []
+                    if len(vb) < 4:
+                        continue
+                    w_v = vb[2] - vb[0]
+                    h_v = vb[3] - vb[1]
+                    area_v = w_v * h_v
+                    aspect_v = w_v / max(1.0, h_v)
+                    v_label = (vs.get("label_name") or "").lower()
+                    is_fake = False
+                    for tw in two_wheelers_and_pedestrians:
+                        tb = tw.get("points") or []
+                        if len(tb) == 4 and area_v > 0:
+                            ix1, iy1 = max(vb[0], tb[0]), max(vb[1], tb[1])
+                            ix2, iy2 = min(vb[2], tb[2]), min(vb[3], tb[3])
+                            inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+                            area_tw = (tb[2] - tb[0]) * (tb[3] - tb[1])
+                            if area_tw > 0:
+                                min_area = min(area_v, area_tw)
+                                overlap = inter / max(1.0, min_area)
+                                # Nếu là người hoặc xe 2 bánh, và box xe từ VinAI đè lên > 30%
+                                # hoặc xe bị đứng dọc (aspect < 0.65) và đè lên > 20%
+                                if aspect_v < 0.65 and (inter / area_v >= 0.20 or overlap >= 0.25):
+                                    is_fake = True
+                                    break
+                                elif overlap >= 0.50:
+                                    is_fake = True
+                                    break
+                    if not is_fake:
+                        filtered_v_shapes.append(vs)
+
+                # Phân loại chuyên sâu các lớp đặc thù: Cyclo (Xích lô) & Tut_kuk (Xe lam / Ba gác)
+                cyclo_cid = None
+                for target_name, cid in name_to_cvat_id.items():
+                    if any(a in target_name for a in SYNONYM_GROUPS.get("cyclo", [])):
+                        cyclo_cid = cid
+                        break
+
+                tut_kuk_cid = None
+                for target_name, cid in name_to_cvat_id.items():
+                    if any(a in target_name for a in SYNONYM_GROUPS.get("tut_kuk", [])):
+                        tut_kuk_cid = cid
+                        break
+
+                has_regular_bicycle = any(any(a in k for a in SYNONYM_GROUPS.get("bicycle", [])) for k in name_to_cvat_id)
+                has_regular_moto = any(any(a in k for a in SYNONYM_GROUPS.get("motorcycle", [])) for k in name_to_cvat_id)
+
+                for cs in c_shapes:
+                    cname = (cs.get("label_name") or "").lower()
+                    cb = cs.get("points") or []
+                    if len(cb) < 4:
+                        continue
+                    bw = cb[2] - cb[0]
+                    bh = cb[3] - cb[1]
+                    b_area = bw * bh
+                    b_aspect = bw / bh if bh > 0 else 1.0
+
+                    # Nhận diện Cyclo (Xích lô)
+                    if cyclo_cid is not None and any(k in cname for k in ["bicycle", "bike", "dap"]):
+                        if not has_regular_bicycle or b_aspect >= 0.58 or b_area >= 7500:
+                            cs["label_name"] = "cyclo"
+                            cs["label_id"] = cyclo_cid
+
+                    # Nhận diện Tut_kuk (Xe lam / Xe ba gác)
+                    if tut_kuk_cid is not None and any(k in cname for k in ["motorcycle", "moto", "may"]):
+                        if not has_regular_moto or (b_aspect >= 0.65 and b_area >= 7000):
+                            cs["label_name"] = "tut_kuk"
+                            cs["label_id"] = tut_kuk_cid
+
+                fused_shapes = list(filtered_v_shapes)
+                for cs in c_shapes:
+                    cname = (cs.get("label_name") or "").lower()
+                    is_veh = any(k in cname for k in vehicle_classes)
+                    cb = cs.get("points") or []
+                    if len(cb) < 4:
+                        continue
+                    
+                    if not is_veh:
+                        # Giữ trọn xe máy, xe đạp, người, xích lô, tut_kuk từ YOLO11
+                        fused_shapes.append(cs)
+                    else:
+                        # Nếu là xe 4 bánh từ COCO (bus, truck, car), kiểm tra xem đã có ở VinAI chưa
+                        overlaps_vinai = False
+                        for vs in filtered_v_shapes:
+                            vb = vs.get("points") or []
+                            if len(vb) == 4:
+                                ix1, iy1 = max(cb[0], vb[0]), max(cb[1], vb[1])
+                                ix2, iy2 = min(cb[2], vb[2]), min(cb[3], vb[3])
+                                inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+                                area_c = (cb[2] - cb[0]) * (cb[3] - cb[1])
+                                if area_c > 0 and (inter / area_c) >= 0.35:
+                                    overlaps_vinai = True
+                                    break
+                        if not overlaps_vinai:
+                            fused_shapes.append(cs)
+                            
+                # 4. Chạy bộ lọc khử trùng lặp lồng khối xe tải & ghép cabin + thùng
+                raw_items = []
+                for s in fused_shapes:
+                    raw_items.append({
+                        "box": s["points"],
+                        "conf": s.get("confidence", 80) / 100.0,
+                        "label_name": s.get("label_name", ""),
+                        "detected_name": s.get("label_name", ""),
+                        "cvat_label_id": s.get("label_id"),
+                        "occluded": s.get("occluded", False),
+                        "occluded_level": s.get("occluded_level", "0"),
+                        "truncated": s.get("truncated", "no"),
+                        "can_review": s.get("can_review", "false"),
+                        "type": s.get("type", "rectangle")
+                    })
+                cleaned_items = suppress_contained_and_duplicate_vehicles(raw_items, iou_thresh=iou)
+                
+                final_shapes = []
+                for it in cleaned_items:
+                    final_shapes.append({
+                        "type": it.get("type", "rectangle"),
+                        "frame": frame_number,
+                        "label_id": it["cvat_label_id"],
+                        "label_name": it["label_name"],
+                        "confidence": int(it["conf"] * 100),
+                        "points": it["box"],
+                        "occluded": it["occluded"],
+                        "occluded_level": it["occluded_level"],
+                        "truncated": it["truncated"],
+                        "can_review": it["can_review"],
+                        "attributes": [],
+                        "source": "manual"
+                    })
+                    
+                t_end = time.time()
+                return {
+                    "status": "success",
+                    "frame_number": frame_number,
+                    "image_width": res_v["image_width"],
+                    "image_height": res_v["image_height"],
+                    "detected_count": len(final_shapes),
+                    "model_used": f"Hybrid Ensemble (VinAI + {coco_m})",
+                    "timing": {
+                        "inference_ms": round(res_v["timing"]["inference_ms"] + res_c["timing"]["inference_ms"], 1),
+                        "total_ms": round((t_end - t_start) * 1000, 1)
+                    },
+                    "shapes": final_shapes
+                }
+            elif has_vehicle_label and not has_moto_or_person and "vinai_vehicle_best.pt" in available:
+                model_name = "vinai_vehicle_best.pt"
+            elif "yolo11m.pt" in available:
+                model_name = "yolo11m.pt"
+            elif "yolo11s.pt" in available:
+                model_name = "yolo11s.pt"
+            else:
+                model_name = "yolo11n.pt"
+
+    res = execute_model_inference(
+        img=img,
+        model_name=model_name,
+        task=task,
+        conf=conf,
+        iou=iou,
+        imgsz=imgsz,
+        minimize_points=minimize_points,
+        frame_number=frame_number,
+        parsed_mapping=parsed_mapping,
+        name_to_cvat_id=name_to_cvat_id,
+        guideline_rules=guideline_rules
+    )
+
+    t_end = time.time()
+    res["timing"]["total_ms"] = round((t_end - t_start) * 1000, 1)
+    return res
+
+
+# ==============================================================================
+# Endpoint Chạy So Sánh 2 Model Song Song (A/B Testing & Ensemble)
+# ==============================================================================
+@app.post("/predict_ab")
+async def predict_ab_models(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    model_a: str = Form("yolo11m.pt"),
+    model_b: str = Form("vinai_vehicle_best.pt"),
+    task_a: str = Form("detect"),
+    task_b: str = Form("detect"),
+    conf: float = Form(0.20),
+    iou: float = Form(0.65),
+    imgsz: int = Form(1280),
+    frame_number: int = Form(0),
+    label_mapping: Optional[str] = Form(None),
+    guideline: Optional[str] = Form(None)
+):
+    """
+    Runs Model A and Model B simultaneously on the same frame,
+    providing individual outputs and an intelligent Ensemble fusion.
+    """
+    t_start = time.time()
+    img = None
+    guideline_rules = {}
+
+    if file is not None:
+        file_bytes = await file.read()
+        img = decode_image_bytes(file_bytes)
+    else:
+        try:
+            body = await request.json()
+            if "image_base64" in body:
+                img = decode_base64_image(body["image_base64"])
+            if "model_a" in body:
+                model_a = body["model_a"]
+            if "model_b" in body:
+                model_b = body["model_b"]
+            if "conf" in body:
+                conf = float(body["conf"])
+            if "iou" in body:
+                iou = float(body["iou"])
+            if "imgsz" in body:
+                imgsz = int(body["imgsz"])
+            if "frame_number" in body:
+                frame_number = int(body["frame_number"])
+            if "label_mapping" in body:
+                label_mapping = body["label_mapping"]
+            if "guideline" in body and isinstance(body["guideline"], dict):
+                guideline_rules = body["guideline"]
+        except Exception:
+            pass
+
+    if img is None:
+        raise HTTPException(status_code=400, detail="No image provided for A/B comparison.")
+
+    parsed_mapping, name_to_cvat_id = parse_label_mapping_data(label_mapping)
+
+    # Execute Model A
+    res_a = execute_model_inference(
+        img=img, model_name=model_a, task=task_a, conf=conf, iou=iou, imgsz=imgsz,
+        frame_number=frame_number, parsed_mapping=parsed_mapping, name_to_cvat_id=name_to_cvat_id,
+        guideline_rules=guideline_rules
+    )
+
+    # Execute Model B
+    res_b = execute_model_inference(
+        img=img, model_name=model_b, task=task_b, conf=conf, iou=iou, imgsz=imgsz,
+        frame_number=frame_number, parsed_mapping=parsed_mapping, name_to_cvat_id=name_to_cvat_id,
+        guideline_rules=guideline_rules
+    )
+
+    # Ensemble Fusion: Merge non-redundant boxes from Model A and Model B
+    ensemble_shapes = list(res_a["shapes"])
+    for s_b in res_b["shapes"]:
+        b_pts = s_b.get("points")
+        if not b_pts or len(b_pts) != 4:
+            ensemble_shapes.append(s_b)
+            continue
+
+        # Check IoU against all existing shapes in ensemble
+        bx1, by1, bx2, by2 = b_pts
+        b_area = (bx2 - bx1) * (by2 - by1)
+        is_dup = False
+        for s_e in ensemble_shapes:
+            e_pts = s_e.get("points")
+            if not e_pts or len(e_pts) != 4:
+                continue
+            ex1, ey1, ex2, ey2 = e_pts
+            e_area = (ex2 - ex1) * (ey2 - ey1)
+            inter = max(0.0, min(bx2, ex2) - max(bx1, ex1)) * max(0.0, min(by2, ey2) - max(by1, ey1))
+            iou_val = inter / (b_area + e_area - inter) if (b_area + e_area - inter) > 0 else 0
+            if iou_val > 0.45 or (inter / b_area > 0.65):
+                is_dup = True
+                break
+
+        if not is_dup:
+            s_b_copy = dict(s_b)
+            s_b_copy["source"] = f"model_b:{model_b}"
+            ensemble_shapes.append(s_b_copy)
+
+    t_end = time.time()
+
+    return {
+        "status": "success",
+        "frame_number": frame_number,
+        "total_ms": round((t_end - t_start) * 1000, 1),
+        "model_a": {
+            "name": model_a,
+            "detected_count": len(res_a["shapes"]),
+            "inference_ms": res_a["timing"]["inference_ms"],
+            "shapes": res_a["shapes"]
+        },
+        "model_b": {
+            "name": model_b,
+            "detected_count": len(res_b["shapes"]),
+            "inference_ms": res_b["timing"]["inference_ms"],
+            "shapes": res_b["shapes"]
+        },
+        "ensemble": {
+            "name": f"Hợp nhất ({model_a} + {model_b})",
+            "detected_count": len(ensemble_shapes),
+            "shapes": ensemble_shapes
+        }
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="AutoCVAT Assistant Backend Server v2.7")
+    parser.add_argument("--host", type=str, default="127.0.0.1", help="Host address (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=5000, help="Port (default: 5000)")
+    parser.add_argument("--reload", action="store_true", help="Enable auto-reload on code change")
+    args = parser.parse_args()
+
+    try:
+        load_model(DEFAULT_MODEL_NAME)
+    except Exception as e:
+        print(f"[AutoCVAT Server] Notice: Could not pre-cache {DEFAULT_MODEL_NAME}: {e}")
+
+    print("\n" + "=" * 68)
+    print(f"🚀 AutoCVAT Local API Server v2.0 starting on http://{args.host}:{args.port}")
+    print(f"   API Docs & Health   : http://{args.host}:{args.port}/health")
+    print(f"   Model Evaluation    : http://{args.host}:{args.port}/models/evaluate")
+    print(f"   A/B Comparison API  : http://{args.host}:{args.port}/predict_ab")
+    print(f"   In-Browser Script   : http://{args.host}:{args.port}/widget.js")
+    print("   Ready to serve CVAT Localhost & app.cvat.ai")
+    print("=" * 68 + "\n")
+
+    uvicorn.run("server:app", host=args.host, port=args.port, reload=args.reload)

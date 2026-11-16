@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "AutoCVAT Assistant - Gán Nhãn Tự Động CVAT",
+  "version": "2.7.0",
+  "description": "Trợ lý gán nhãn AI tự động thông minh trên CVAT: Xem trước bám dính 100%, Chạy chuỗi liên tục (Batch), Cập nhật RAM tức thì không reload.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "AutoCVAT Assistant v2.7"
+  },
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://*.cvat.ai/*",
+    "https://cvat.ai/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "https://*.cvat.ai/*",
+        "https://cvat.ai/*"
+      ],
+      "js": ["content_loader.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["bundle.js", "icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
