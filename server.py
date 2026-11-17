@@ -464,9 +464,7 @@ class FaceLandmarkDetector:
                 center_x = (min_x + max_x) / 2.0
 
                 # Lọc bỏ ảo ảnh trần xe / gương chiếu hậu ô tô
-                if center_y < h * 0.22 and face_w < w * 0.35:
-                    continue
-                if face_area < (w * h * 0.005):
+                if center_y < h * 0.12 and face_w < w * 0.20 and face_area < (w * h * 0.002):
                     continue
 
                 duplicate = False
@@ -497,20 +495,8 @@ class FaceLandmarkDetector:
 
                 def to_flat(indices):
                     flat = []
-                    last_pt = None
                     for idx in indices:
                         if idx < len(all_pts):
-                            px, py = round(all_pts[idx][0], 1), round(all_pts[idx][1], 1)
-                            # Kiểm tra chống trùng điểm hoàn toàn: Không cho phép 2 điểm liên tiếp cách nhau < 2.0px
-                            if last_pt is not None:
-                                dist = ((px - last_pt[0])**2 + (py - last_pt[1])**2)**0.5
-                                if dist < 2.0:
-                                    continue
-                            flat.extend([px, py])
-                            last_pt = (px, py)
-                    if len(flat) < 4 and len(indices) >= 2:
-                        flat = []
-                        for idx in indices[:2]:
                             flat.extend([round(all_pts[idx][0], 1), round(all_pts[idx][1], 1)])
                     return flat
 
@@ -541,7 +527,30 @@ class FaceLandmarkDetector:
                     "moitrong": to_flat(INNER_LIP_IDX)
                 }
                 if calibrate and getattr(self, 'calibration', None):
-                    face_dict = apply_face_calibration(face_dict, self.calibration)
+                    try:
+                        face_dict = apply_face_calibration(face_dict, self.calibration)
+                    except Exception as cal_err:
+                        print(f"[AutoCVAT AI Server] Face landmark calibration fallback: {cal_err}")
+
+                # Khử trùng lặp toạ độ (vi dịch chuyển 0.5px nếu 2 điểm liền kề cách nhau < 1.0px)
+                def dedup_part(pts):
+                    if len(pts) < 4:
+                        return pts
+                    clean = []
+                    for i in range(0, len(pts), 2):
+                        px, py = pts[i], pts[i+1]
+                        if clean:
+                            lx, ly = clean[-2], clean[-1]
+                            if ((px - lx)**2 + (py - ly)**2)**0.5 < 1.0:
+                                px = round(px + 0.5, 1)
+                                py = round(py + 0.5, 1)
+                        clean.extend([px, py])
+                    return clean
+
+                for pk in ("longmaytrai", "longmayphai", "songmui", "mattrai", "matphai", "moingoai", "moitrong"):
+                    if pk in face_dict and isinstance(face_dict[pk], list):
+                        face_dict[pk] = dedup_part(face_dict[pk])
+
                 faces_data.append(face_dict)
 
             # Sắp xếp theo diện tích giảm dần: Khuôn mặt tài xế luôn có diện tích lớn nhất
@@ -557,7 +566,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.9.3"
+    version="2.9.4"
 )
 
 app.add_middleware(
@@ -1947,8 +1956,11 @@ async def predict_frame(
 
     # Auto model resolution & Hybrid Dual-Head Execution
     available = get_available_models()
+    matched_face_labels = resolve_face_labels(name_to_cvat_id)
     if model_name in ("auto", "hybrid", "hybrid_dual_head", "hybrid-dual-head", "hybrid_ensemble", "") or not model_name:
-        if task in ("pose", "skeleton"):
+        if task in ("face", "landmark", "facelandmark") or bool(matched_face_labels):
+            model_name = "mediapipe-face"
+        elif task in ("pose", "skeleton"):
             model_name = "yolo11n-pose.pt" if "yolo11n-pose.pt" in available else "yolo11m-pose.pt"
         elif task == "segment":
             model_name = "yolov8m-seg.pt" if "yolov8m-seg.pt" in available else "yolo11n-seg.pt"

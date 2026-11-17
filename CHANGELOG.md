@@ -25,6 +25,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.4] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- fix(v2.9.4): fix IndexError in FaceCalibration and auto-routing for face landmarks
+
 ## [2.9.3] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

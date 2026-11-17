@@ -60,16 +60,27 @@ def calibrate_common_points(points,model):
 
 
 def apply_face_calibration(face, model, max_displacement: float = 4.0):
-    common = np.concatenate([np.asarray(face[name], dtype=float).reshape(-1, 2)[indices] for name, (_, indices) in LAYOUT.items()])
+    common_parts = []
+    for name, (_, indices) in LAYOUT.items():
+        if name in face and face[name]:
+            pts = np.asarray(face[name], dtype=float).reshape(-1, 2)
+            safe_idx = [i for i in indices if i < len(pts)]
+            if safe_idx:
+                common_parts.append(pts[safe_idx])
+    if not common_parts:
+        return face
+    common = np.concatenate(common_parts)
     frame = eye_frame(common)
     if frame is None:
         return face
     result = {**face}
     for name, (_, indices) in LAYOUT.items():
         parameters = model.get('parts', {}).get(name)
-        if parameters:
+        if parameters and name in face and face[name]:
             points = np.asarray(face[name], dtype=float).reshape(-1, 2)
-            corrected = transform_part(points, points[indices].mean(axis=0), frame, parameters)
+            safe_idx = [i for i in indices if i < len(points)]
+            anchor = points[safe_idx].mean(axis=0) if safe_idx else points.mean(axis=0)
+            corrected = transform_part(points, anchor, frame, parameters)
             # Khống chế độ dịch tối đa (clamped displacement) để mốc không bị giật lệch khỏi vùng giải phẫu
             disp = corrected - points
             norm = np.linalg.norm(disp, axis=1, keepdims=True)

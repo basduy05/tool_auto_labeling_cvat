@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.9.3
+// @version      2.9.4
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.9.3 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.4 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -47,8 +47,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.3';
-    const APP_COMMIT_SHA = '3396afc';
+    const APP_VERSION = '2.9.4';
+    const APP_COMMIT_SHA = '0b13d15';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -3978,8 +3978,11 @@ const ICONS = {
             const timeInfo = result.timing ? `(${result.timing.inference_ms}ms)` : '';
 
             if (shapes.length === 0) {
-                statusMsg.textContent = `Frame ${frameNo}: Không phát hiện đối tượng khớp nhãn đã chọn.`;
-                if (!isBatch) finishLiveProgress(true, `Frame ${frameNo}: Không có đối tượng mới.`);
+                const hint = (activeModel === 'mediapipe-face')
+                    ? 'MediaPipe không tìm thấy khuôn mặt trong frame này (do tài xế cúi quá thấp hoặc bị che khuất).'
+                    : 'Không phát hiện đối tượng khớp nhãn đã chọn trong frame này.';
+                statusMsg.textContent = `Frame ${frameNo}: ${hint}`;
+                if (!isBatch) finishLiveProgress(true, `Frame ${frameNo}: Không tìm thấy đối tượng khớp.`);
                 return [];
             }
 
