@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.2
+// @version      2.8.3
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -98,6 +98,16 @@ const ICONS = {
         if (savedReview !== null) CONFIG.reviewBeforeSave = (savedReview === 'true');
     } catch (e) {}
 
+    // Tải & Tiêm Google Fonts: VT323 & Readex Pro chuẩn tiếng Việt (Latin)
+    let fontLink = document.getElementById('autocvat-google-fonts');
+    if (!fontLink) {
+        fontLink = document.createElement('link');
+        fontLink.id = 'autocvat-google-fonts';
+        fontLink.rel = 'stylesheet';
+        fontLink.href = 'https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700;800&family=VT323&display=swap';
+        document.head.appendChild(fontLink);
+    }
+
     // Giao diện sáng màu (Light Theme)
     // Giao diện Neo-Brutalist Technical Pixel Gaming & Safety Playbook (Team A-005 Crack The Egg)
     const styleElement = document.createElement('style');
@@ -130,12 +140,19 @@ const ICONS = {
             background: #fbbf24;
         }
 
+        @import url('https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700;800&family=VT323&display=swap');
+
+        :root {
+            --autocvat-font-pixel: 'VT323', 'Courier New', monospace;
+            --autocvat-font-body: 'Readex Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
         #autocvat-widget-root {
             position: fixed;
             top: 70px;
             right: 20px;
             z-index: 2147483647;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            font-family: var(--autocvat-font-body);
             color: #000000;
             user-select: none;
             font-size: 11.5px;
@@ -632,11 +649,11 @@ const ICONS = {
         }
         .autocvat-dropdown-btn {
             width: 100% !important;
-            min-width: 170px !important;
             box-sizing: border-box !important;
-            padding: 4px 8px !important;
+            padding: 6px 10px !important;
+            font-family: var(--autocvat-font-body) !important;
             font-size: 11px !important;
-            font-weight: 700 !important;
+            font-weight: 600 !important;
             border: 2px solid #000000 !important;
             box-shadow: 2px 2px 0px #000000 !important;
             background: #ffffff !important;
@@ -688,14 +705,16 @@ const ICONS = {
             display: none;
         }
         .autocvat-popover-group {
-            padding: 6px 10px;
+            padding: 5px 10px;
             background: #f1f5f9;
-            font-size: 10px;
-            font-weight: 800;
-            color: #334155;
+            font-family: var(--autocvat-font-pixel);
+            font-size: 14px;
+            letter-spacing: 0.8px;
+            font-weight: 400;
+            color: #0f172a;
             border-top: 1.5px solid #000000;
             border-bottom: 1px solid #cbd5e1;
-            letter-spacing: 0.3px;
+            text-transform: uppercase;
             white-space: nowrap;
         }
         .autocvat-popover-group:first-child {
@@ -703,8 +722,9 @@ const ICONS = {
         }
         .autocvat-popover-item {
             padding: 7px 12px;
-            font-size: 11px;
-            font-weight: 600;
+            font-family: var(--autocvat-font-body);
+            font-size: 11.5px;
+            font-weight: 500;
             color: #0f172a;
             cursor: pointer;
             display: flex;
@@ -2780,7 +2800,9 @@ const ICONS = {
         statusMsg.textContent = `Đã đồng bộ ${CONFIG.cvatLabels.length} nhãn thành công.`;
     }
 
-    // Khởi tạo Popover Dropdown toàn cục cho bộ chọn mô hình tham chiếu
+    // =========================================================================
+    // HỆ THỐNG UNIVERSAL DROPDOWN NEO-BRUTALIST (ĐỒNG BỘ 100% MỌI DROPFIELD)
+    // =========================================================================
     let globalPopover = document.getElementById('autocvat-global-popover');
     if (!globalPopover) {
         globalPopover = document.createElement('div');
@@ -2788,29 +2810,25 @@ const ICONS = {
         document.body.appendChild(globalPopover);
     }
 
-    let currentPopoverIdx = null;
-
     function closeGlobalPopover() {
         if (globalPopover) {
             globalPopover.style.display = 'none';
-            currentPopoverIdx = null;
         }
     }
 
-    function openGlobalPopover(idx, triggerEl) {
-        currentPopoverIdx = idx;
-        const labelObj = CONFIG.cvatLabels[idx];
-        const currentVal = labelObj.target_ref || 'auto';
-
+    function openUnifiedDropdown({ title, items, currentVal, triggerEl, onSelect }) {
         let html = '';
-        MODEL_TARGET_OPTIONS.forEach(opt => {
-            if (opt.optgroup) {
-                html += `<div class="autocvat-popover-group">${opt.optgroup}</div>`;
+        if (title) {
+            html += `<div class="autocvat-popover-group" style="background:#e2e8f0; font-size:12px;">${title}</div>`;
+        }
+        items.forEach(item => {
+            if (item.optgroup) {
+                html += `<div class="autocvat-popover-group">${item.optgroup}</div>`;
             } else {
-                const isSel = opt.value === currentVal;
+                const isSel = String(item.value) === String(currentVal);
                 html += `
-                    <div class="autocvat-popover-item ${isSel ? 'selected' : ''}" data-value="${opt.value}">
-                        <span>${opt.label}</span>
+                    <div class="autocvat-popover-item ${isSel ? 'selected' : ''}" data-value="${item.value}">
+                        <span>${item.label}</span>
                         ${isSel ? '<span class="check-badge">✓</span>' : ''}
                     </div>
                 `;
@@ -2819,29 +2837,27 @@ const ICONS = {
 
         globalPopover.innerHTML = html;
 
-        // Bắt sự kiện chọn mục trong Popover
-        globalPopover.querySelectorAll('.autocvat-popover-item').forEach(item => {
-            item.addEventListener('click', (e) => {
+        globalPopover.querySelectorAll('.autocvat-popover-item').forEach(el => {
+            el.addEventListener('click', (e) => {
                 e.stopPropagation();
-                const val = item.getAttribute('data-value');
-                applyTargetRefToLabel(CONFIG.cvatLabels[currentPopoverIdx], val);
-                saveLabelMappings();
-                renderLabelsTable();
-                updateActiveLabelsSummary();
-                updateModelRecommendationCard();
+                const val = el.getAttribute('data-value');
+                onSelect(val);
                 closeGlobalPopover();
             });
         });
 
-        // Tính toán vị trí hiển thị Popover
         const rect = triggerEl.getBoundingClientRect();
-        const popoverWidth = 260;
+        const popoverWidth = Math.max(triggerEl.offsetWidth, 250);
+        globalPopover.style.width = `${popoverWidth}px`;
+
         let top = rect.bottom + 4;
         let left = rect.left;
 
         if (left + popoverWidth > window.innerWidth - 10) {
             left = window.innerWidth - popoverWidth - 10;
         }
+        if (left < 10) left = 10;
+
         if (top + 290 > window.innerHeight) {
             top = rect.top - 295;
             if (top < 10) top = 10;
@@ -2861,6 +2877,65 @@ const ICONS = {
         }
     });
     window.addEventListener('resize', closeGlobalPopover);
+
+    // Hàm chuyển đổi thẻ <select class="autocvat-select"> thành Custom Neo-Brutalist Dropdown
+    function bindCustomSelect(selectEl) {
+        if (!selectEl) return;
+        selectEl.style.display = 'none';
+
+        let wrapper = selectEl.nextElementSibling;
+        if (!wrapper || !wrapper.classList.contains('autocvat-dropdown-wrapper')) {
+            wrapper = document.createElement('div');
+            wrapper.className = 'autocvat-dropdown-wrapper';
+            selectEl.parentNode.insertBefore(wrapper, selectEl.nextSibling);
+        }
+
+        const getSelectedText = () => {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            return opt ? opt.text : (selectEl.value || 'Chọn...');
+        };
+
+        wrapper.innerHTML = `
+            <button type="button" class="autocvat-dropdown-btn" id="${selectEl.id}-trigger" title="Nhấp để thay đổi tùy chọn">
+                <span class="autocvat-dropdown-text">${getSelectedText()}</span>
+                <span class="autocvat-dropdown-arrow">▼</span>
+            </button>
+        `;
+
+        const btn = wrapper.querySelector('.autocvat-dropdown-btn');
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const items = [];
+            Array.from(selectEl.children).forEach(child => {
+                if (child.tagName === 'OPTGROUP') {
+                    items.push({ optgroup: child.label });
+                    Array.from(child.children).forEach(o => {
+                        items.push({ value: o.value, label: o.text });
+                    });
+                } else {
+                    items.push({ value: child.value, label: child.text });
+                }
+            });
+
+            openUnifiedDropdown({
+                items: items,
+                currentVal: selectEl.value,
+                triggerEl: btn,
+                onSelect: (val) => {
+                    selectEl.value = val;
+                    const txt = selectEl.options[selectEl.selectedIndex]?.text || val;
+                    btn.querySelector('.autocvat-dropdown-text').textContent = txt;
+                    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+        });
+
+        // Đồng bộ nhãn khi giá trị thay đổi từ bên ngoài
+        selectEl.addEventListener('change', () => {
+            const txt = btn.querySelector('.autocvat-dropdown-text');
+            if (txt) txt.textContent = getSelectedText();
+        });
+    }
 
     function renderLabelsTable() {
         labelsTbody.innerHTML = '';
@@ -2917,7 +2992,31 @@ const ICONS = {
 
             tr.querySelector('.autocvat-dropdown-btn').addEventListener('click', (e) => {
                 e.stopPropagation();
-                openGlobalPopover(index, e.currentTarget);
+                const btn = e.currentTarget;
+                const labelObj = CONFIG.cvatLabels[index];
+                const currentVal = labelObj.target_ref || 'auto';
+
+                const items = [];
+                MODEL_TARGET_OPTIONS.forEach(opt => {
+                    if (opt.optgroup) {
+                        items.push({ optgroup: opt.optgroup });
+                    } else {
+                        items.push({ value: opt.value, label: opt.label });
+                    }
+                });
+
+                openUnifiedDropdown({
+                    items: items,
+                    currentVal: currentVal,
+                    triggerEl: btn,
+                    onSelect: (val) => {
+                        applyTargetRefToLabel(CONFIG.cvatLabels[index], val);
+                        saveLabelMappings();
+                        renderLabelsTable();
+                        updateActiveLabelsSummary();
+                        updateModelRecommendationCard();
+                    }
+                });
             });
 
             labelsTbody.appendChild(tr);
@@ -3222,6 +3321,8 @@ const ICONS = {
 
     async function init() {
         console.log('[AutoCVAT v2.8] Đang khởi động widget...');
+        // Kích hoạt giao diện Neo-Brutalist Dropdown đồng bộ cho mọi <select>
+        document.querySelectorAll('.autocvat-select').forEach(bindCustomSelect);
         await checkServerHealth();
         setInterval(checkServerHealth, 15000);
 

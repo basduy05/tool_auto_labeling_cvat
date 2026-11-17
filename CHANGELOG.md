@@ -8,6 +8,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.3] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Apply VT323 & Readex Pro Google Fonts, unify 100% of dropdown fields with Neo-Brutalist popovers
+
 ## [2.8.2] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
