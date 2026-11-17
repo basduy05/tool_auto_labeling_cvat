@@ -23,6 +23,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.2] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- fix: resolve face skeleton elements outside flag and prioritize face landmark labels
+
 ## [2.9.1] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

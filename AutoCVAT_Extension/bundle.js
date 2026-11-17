@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.9.1 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.2 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.1';
-    const APP_COMMIT_SHA = 'e9ffa99';
+    const APP_VERSION = '2.9.2';
+    const APP_COMMIT_SHA = '089a44e';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1859,11 +1859,13 @@ const ICONS = {
         let badge = 'Độ chuẩn cao';
         let strength = 'Bắt trọn xe máy, xe đạp, người đi bộ và vật thể nhỏ ở xa trong ảnh đông đúc.';
 
-        if (task === 'face' || (enabledLabels.length > 0 && enabledLabels.every(l => l.category === 'face'))) {
+        const hasFaceLabels = enabledLabels.some(l => l.category === 'face');
+        if (task === 'face' || hasFaceLabels) {
             targetModel = 'mediapipe-face';
             title = 'MediaPipe Face Landmarker';
             badge = 'Face Landmarker';
-            strength = 'Trích xuất 7 vùng giải phẫu khuôn mặt chi tiết, có hiệu chỉnh mốc toạ độ theo trục mắt.';
+            strength = 'Trích xuất 7 vùng giải phẫu khuôn mặt chi tiết (sống mũi, lông mày, mắt, môi trong/ngoài) chuẩn xác mốc tọa độ.';
+            return { model: targetModel, title, badge, strength };
         } else if (task === 'pose') {
             targetModel = 'yolo11n-pose.pt';
             title = 'YOLO11 Nano Pose';
@@ -2606,29 +2608,30 @@ const ICONS = {
                             frame: rawShape.frame,
                             label_id: Number(matchedSublabel.id),
                             points: pt,
-                            outside: !!el.outside,
+                            outside: false, // BẮT BUỘC FALSE ĐỂ CVAT VẼ ĐIỂM LÊN CANVAS
                             occluded: false,
                             attributes: []
                         });
                     }
                 });
             } 
-            // 1B. Nếu rawShape là bounding box (ví dụ YOLO Detect) nhưng label trong CVAT bắt buộc là skeleton
-            else if (sublabels.length > 0 && Array.isArray(rawShape.points) && rawShape.points.length >= 4) {
-                const minX = Math.min(rawShape.points[0], rawShape.points[2]);
-                const minY = Math.min(rawShape.points[1], rawShape.points[3]);
-                const maxX = Math.max(rawShape.points[0], rawShape.points[2]);
-                const maxY = Math.max(rawShape.points[1], rawShape.points[3]);
-                const midX = Math.round(((minX + maxX) / 2) * 10) / 10;
-                const midY = Math.round(((minY + maxY) / 2) * 10) / 10;
-
-                sublabels.forEach((sl) => {
+            // 1B. Nếu rawShape có mảng toạ độ phẳng points (từ Face Landmarks hoặc Polyline/Polygon)
+            else if (sublabels.length > 0 && Array.isArray(rawShape.points) && rawShape.points.length >= 2) {
+                const numCoords = Math.floor(rawShape.points.length / 2);
+                sublabels.forEach((sl, idx) => {
+                    let ptX = 0;
+                    let ptY = 0;
+                    if (numCoords > 0) {
+                        let srcIdx = (sublabels.length === 1) ? 0 : Math.min(numCoords - 1, Math.round(idx * (numCoords - 1) / Math.max(1, sublabels.length - 1)));
+                        ptX = Math.round(rawShape.points[srcIdx * 2] * 10) / 10;
+                        ptY = Math.round(rawShape.points[srcIdx * 2 + 1] * 10) / 10;
+                    }
                     elements.push({
                         type: 'points',
                         frame: rawShape.frame,
                         label_id: Number(sl.id),
-                        points: [midX, midY],
-                        outside: true, // Đánh dấu placeholder outside để annotator tinh chỉnh
+                        points: [ptX, ptY],
+                        outside: false, // BẮT BUỘC FALSE ĐỂ CVAT VẼ ĐIỂM LÊN CANVAS
                         occluded: false,
                         attributes: []
                     });
@@ -3445,29 +3448,29 @@ const ICONS = {
             let enabled = !isIgnore;
             let targetRef = 'auto';
 
-            // Nhận diện Pose & Skeleton (VF17, 17 Keypoints)
-            if (noSpace.includes('vf17') || cleanName.includes('pose') || cleanName.includes('skeleton') || l.type === 'skeleton') {
+            // 1. Nhận diện Face Landmarks & Face Skeletons (7 bộ phận giải phẫu mặt) - ƯU TIÊN CAO NHẤT
+            if (noSpace.includes('longmaytrai') || (cleanName.includes('eyebrow') && cleanName.includes('left')) || noSpace.includes('chanmaytrai')) {
+                category = 'face'; targetRef = 'longmaytrai';
+            } else if (noSpace.includes('longmayphai') || (cleanName.includes('eyebrow') && cleanName.includes('right')) || noSpace.includes('chanmayphai')) {
+                category = 'face'; targetRef = 'longmayphai';
+            } else if (noSpace.includes('songmui') || cleanName.includes('nose') || noSpace.includes('chopsongmui') || noSpace === 'mui') {
+                category = 'face'; targetRef = 'songmui';
+            } else if (noSpace.includes('mattrai') || (cleanName.includes('eye') && cleanName.includes('left')) || noSpace.includes('vienmattrai')) {
+                category = 'face'; targetRef = 'mattrai';
+            } else if (noSpace.includes('matphai') || (cleanName.includes('eye') && cleanName.includes('right')) || noSpace.includes('vienmatphai')) {
+                category = 'face'; targetRef = 'matphai';
+            } else if (noSpace.includes('moingoai') || cleanName.includes('outer_lip') || cleanName.includes('outer lip') || noSpace.includes('vienmoingoai')) {
+                category = 'face'; targetRef = 'moingoai';
+            } else if (noSpace.includes('moitrong') || cleanName.includes('inner_lip') || cleanName.includes('inner lip') || noSpace.includes('vienmoitrong') || noSpace.includes('longmoi')) {
+                category = 'face'; targetRef = 'moitrong';
+            } else if (noSpace.includes('khuonmat') || cleanName.includes('face') || cleanName.includes('head') || cleanName === 'mat' || cleanName.includes('guongmat')) {
+                category = 'face'; targetRef = 'face';
+            }
+            // 2. Nhận diện Pose & Skeleton cơ thể người (VF17, 17 Keypoints)
+            else if (noSpace.includes('vf17') || cleanName.includes('pose') || (cleanName.includes('skeleton') && !cleanName.includes('face')) || l.type === 'skeleton') {
                 category = 'pose';
                 matchedYoloCls = 0;
                 targetRef = 'person_vf17';
-            }
-            // Nhận diện Face Landmarks (7 bộ phận khuôn mặt: lông mày, sống mũi, mắt, môi)
-            else if (noSpace.includes('longmaytrai') || (cleanName.includes('eyebrow') && cleanName.includes('left'))) {
-                category = 'face'; targetRef = 'longmaytrai';
-            } else if (noSpace.includes('longmayphai') || (cleanName.includes('eyebrow') && cleanName.includes('right'))) {
-                category = 'face'; targetRef = 'longmayphai';
-            } else if (noSpace.includes('songmui') || cleanName.includes('nose')) {
-                category = 'face'; targetRef = 'songmui';
-            } else if (noSpace.includes('mattrai') || (cleanName.includes('eye') && cleanName.includes('left'))) {
-                category = 'face'; targetRef = 'mattrai';
-            } else if (noSpace.includes('matphai') || (cleanName.includes('eye') && cleanName.includes('right'))) {
-                category = 'face'; targetRef = 'matphai';
-            } else if (noSpace.includes('moingoai') || cleanName.includes('outer_lip') || cleanName.includes('outer lip')) {
-                category = 'face'; targetRef = 'moingoai';
-            } else if (noSpace.includes('moitrong') || cleanName.includes('inner_lip') || cleanName.includes('inner lip')) {
-                category = 'face'; targetRef = 'moitrong';
-            } else if (noSpace.includes('khuonmat') || cleanName.includes('face') || cleanName.includes('head')) {
-                category = 'face'; targetRef = 'face';
             }
             // Nhận diện các lớp phương tiện giao thông
             else if (cleanName.includes('motorcycle') || cleanName.includes('may') || cleanName.includes('moto') || cleanName.includes('scooter')) {
@@ -3521,6 +3524,14 @@ const ICONS = {
                 attributes: parsedAttrs
             };
         });
+
+        const hasFaceLabels = CONFIG.cvatLabels.some(l => l.category === 'face');
+        if (hasFaceLabels && taskSelect) {
+            CONFIG.task = 'face';
+            taskSelect.value = 'face';
+            const taskTrigger = taskSelect.parentElement?.querySelector('.autocvat-custom-select-trigger span');
+            if (taskTrigger) taskTrigger.textContent = 'Điểm khuôn mặt (Face Landmarks)';
+        }
 
         updateLabelsCountBadge();
         updateActiveLabelsSummary();

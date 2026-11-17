@@ -523,7 +523,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.9.1"
+    version="2.9.2"
 )
 
 app.add_middleware(
@@ -1758,6 +1758,15 @@ def execute_model_inference(
                     pts = f[part_key]
                     if len(pts) >= 4:
                         shape_type = "polyline" if part_key in ("songmui", "longmaytrai", "longmayphai") else "polygon"
+                        elements = []
+                        for pt_idx in range(0, len(pts), 2):
+                            elements.append({
+                                "index": pt_idx // 2,
+                                "name": f"pt_{pt_idx // 2 + 1}",
+                                "points": [round(pts[pt_idx], 1), round(pts[pt_idx + 1], 1)],
+                                "outside": False,
+                                "occluded": False
+                            })
                         shapes.append({
                             "type": shape_type,
                             "frame": frame_number,
@@ -1765,6 +1774,7 @@ def execute_model_inference(
                             "label_name": part_key,
                             "confidence": None,
                             "points": pts,
+                            "elements": elements,
                             "occluded": False,
                             "occluded_level": "0",
                             "truncated": "no",
