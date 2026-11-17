@@ -161,6 +161,12 @@ set "EXT_DIR=%CD%\AutoCVAT_Extension"
 if not exist "%EXT_DIR%" (
     if exist "%CD%\extension" xcopy /E /I /Y "%CD%\extension" "%EXT_DIR%" >nul 2>&1
 )
+:: Luu thong tin duong dan thu muc cai dat de extension nhan dien 100% chinh xac
+set "ESCAPED_CD=%CD:\=\\%"
+echo {"project_dir": "%ESCAPED_CD%"} > "%EXT_DIR%\project_config.json"
+if exist "%CD%\extension" (
+    echo {"project_dir": "%ESCAPED_CD%"} > "%CD%\extension\project_config.json"
+)
 echo %EXT_DIR%| clip
 echo [CLIPBOARD] Da copy duong dan thu muc CO DINH vao bo nho tam: %EXT_DIR%
 

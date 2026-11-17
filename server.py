@@ -813,7 +813,8 @@ def health_check():
         "device": device,
         "device_name": device_name,
         "available_models": get_available_models(),
-        "loaded_models": list(MODEL_CACHE.keys())
+        "loaded_models": list(MODEL_CACHE.keys()),
+        "project_dir": os.path.abspath(base_dir)
     }
 
 

@@ -3,6 +3,7 @@ import re
 import shutil
 import subprocess
 import zipfile
+import json
 
 # 1. Đọc version đầy đủ hiện tại từ file VERSION
 ver_file = 'VERSION'
@@ -56,6 +57,34 @@ if os.path.exists(snippet_path):
             with open(user_script_path, 'w', encoding='utf-8') as f:
                 f.write(new_userscript)
             print("  [OK] Đã đồng bộ mã nguồn sang: web_client/autocvat_widget.user.js")
+
+# 3.1 Cập nhật manifest.json và popup.html
+manifest_path = os.path.join('extension', 'manifest.json')
+if os.path.exists(manifest_path):
+    with open(manifest_path, 'r', encoding='utf-8') as f:
+        m_content = f.read()
+    m_content = re.sub(r'"version":\s*"[^"]+"', f'"version": "{version}"', m_content)
+    m_content = re.sub(r'"default_title":\s*"[^"]+"', f'"default_title": "AutoCVAT Assistant v{version} (Team A-005)"', m_content)
+    with open(manifest_path, 'w', encoding='utf-8') as f:
+        f.write(m_content)
+    print("  [OK] Đã đồng bộ version sang: extension/manifest.json")
+
+popup_html_path = os.path.join('extension', 'popup.html')
+if os.path.exists(popup_html_path):
+    with open(popup_html_path, 'r', encoding='utf-8') as f:
+        p_content = f.read()
+    p_content = re.sub(r'<span class="badge-version">[^<]+</span>', f'<span class="badge-version">v{version}</span>', p_content)
+    with open(popup_html_path, 'w', encoding='utf-8') as f:
+        f.write(p_content)
+    print("  [OK] Đã đồng bộ version sang: extension/popup.html")
+
+# 3.2 Ghi file cấu hình project_config.json chứa đường dẫn thư mục hiện tại
+project_dir = os.path.abspath('.')
+cfg_content = json.dumps({"project_dir": project_dir}, indent=2)
+os.makedirs('extension', exist_ok=True)
+with open(os.path.join('extension', 'project_config.json'), 'w', encoding='utf-8') as f:
+    f.write(cfg_content)
+print(f"  [OK] Đã ghi project_config.json ({project_dir})")
 
 # 4. Tự động giải nén và đồng bộ vào thư mục CỐ ĐỊNH: AutoCVAT_Extension
 fixed_ext_dir = 'AutoCVAT_Extension'

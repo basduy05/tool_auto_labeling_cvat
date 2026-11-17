@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.15
+// @version      2.8.16
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -47,8 +47,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.8.15';
-    const APP_COMMIT_SHA = '7fe9f0b';
+    const APP_VERSION = '2.8.16';
+    const APP_COMMIT_SHA = '855779d';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1235,6 +1235,24 @@ const ICONS = {
                             <a href="javascript:void(0)" id="autocvat-link-setup-protocol" style="color: #2563eb; font-weight: 800; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;" title="Xem hướng dẫn cài đặt">
                                 <span style="display: inline-flex; align-items: center;">${ICONS.settings}</span> Cài đặt tự khởi động (1 lần)
                             </a>
+                        </div>
+
+                        <!-- HỘP LỆNH CMD DỰ PHÒNG TỰ ĐỘNG CHẠY KHI PASTE -->
+                        <div id="autocvat-server-cmd-fallback" style="display: none; margin-top: 10px; padding: 10px; background: #fffbeb; border: 2px solid #000000; border-radius: 5px; box-shadow: 2.5px 2.5px 0px #000000;">
+                            <div style="font-weight: 800; font-size: 10.5px; color: #92400e; display: flex; align-items: center; gap: 5px; margin-bottom: 6px;">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.bolt}</span>
+                                <span>Chưa kết nối được Server? Lệnh CMD tự động chạy:</span>
+                            </div>
+                            <div style="margin-bottom: 6px;">
+                                <input type="text" id="autocvat-cmd-fallback-input" readonly style="width: 100%; background: #0f172a; color: #facc15; font-family: Consolas, monospace; font-size: 10px; font-weight: 700; padding: 6px 8px; border: 1.5px solid #000000; border-radius: 4px; box-sizing: border-box; outline: none; cursor: pointer;" title="Nhấp vào để copy toàn bộ lệnh">
+                            </div>
+                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-copy-cmd" style="width: 100%; padding: 7px 10px; font-size: 11px; font-weight: 800; justify-content: center; gap: 6px; background: #fbbf24;">
+                                <span id="autocvat-btn-copy-cmd-icon" style="display: inline-flex; align-items: center;">${ICONS.copy}</span>
+                                <span id="autocvat-btn-copy-cmd-text">Sao chép lệnh CMD (Tự chạy khi dán)</span>
+                            </button>
+                            <div style="font-size: 9.5px; color: #64748b; margin-top: 6px; line-height: 1.4;">
+                                <strong>Cách dùng:</strong> Bấm <strong>Sao chép</strong> -> Nhấn <code style="background:#e2e8f0; padding:1px 3px; border-radius:2px; font-weight:800; color:#0f172a;">Win + R</code> -> gõ <code style="background:#e2e8f0; padding:1px 3px; border-radius:2px; font-weight:800; color:#0f172a;">cmd</code> -> <code style="background:#e2e8f0; padding:1px 3px; border-radius:2px; font-weight:800; color:#0f172a;">Enter</code> -> Nhấn <code style="background:#e2e8f0; padding:1px 3px; border-radius:2px; font-weight:800; color:#0f172a;">Ctrl + V</code>. Lệnh sẽ <strong>tự động chạy ngay lập tức</strong> mà không cần ấn Enter!
+                            </div>
                         </div>
                     </div>
 
@@ -3786,6 +3804,60 @@ const ICONS = {
         }
     }
 
+    function getExactServerStartCommand() {
+        let pDir = '';
+        try {
+            pDir = localStorage.getItem('autocvat_project_dir') || '';
+        } catch(e) {}
+        if (!pDir && typeof CONFIG !== 'undefined' && CONFIG.projectDir) {
+            pDir = CONFIG.projectDir;
+        }
+        if (pDir) {
+            pDir = pDir.replace(/\//g, '\\').replace(/\\\\/g, '\\').trim();
+            return `cd /d "${pDir}" && Start_AutoCVAT_Server.bat`;
+        }
+        return `powershell -ExecutionPolicy Bypass -Command "$f = Get-ChildItem -Path $HOME\\Downloads, $HOME\\Desktop, $HOME -Filter Start_AutoCVAT_Server.bat -Recurse -Depth 4 -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { cd $f.DirectoryName; & $f.FullName } else { Write-Host 'Vui long mo thu muc AutoCVAT va chay Start_AutoCVAT_Server.bat' }"`;
+    }
+
+    function showCmdFallbackBox() {
+        const fallbackBox = document.getElementById('autocvat-server-cmd-fallback');
+        const fallbackInput = document.getElementById('autocvat-cmd-fallback-input');
+        if (fallbackBox && fallbackInput) {
+            fallbackInput.value = getExactServerStartCommand();
+            fallbackBox.style.display = 'block';
+        }
+    }
+
+    const btnCopyCmd = document.getElementById('autocvat-btn-copy-cmd');
+    if (btnCopyCmd) {
+        btnCopyCmd.addEventListener('click', () => {
+            const cmd = getExactServerStartCommand();
+            const cmdToCopy = cmd + '\r\n';
+            const copyText = document.getElementById('autocvat-btn-copy-cmd-text');
+            const copyIcon = document.getElementById('autocvat-btn-copy-cmd-icon');
+
+            navigator.clipboard.writeText(cmdToCopy).then(() => {
+                if (copyText) copyText.textContent = 'Đã sao chép! Mở CMD và bấm Ctrl+V để chạy';
+                if (copyIcon) copyIcon.innerHTML = ICONS.check;
+                setTimeout(() => {
+                    if (copyText) copyText.textContent = 'Sao chép lệnh CMD (Tự chạy khi dán)';
+                    if (copyIcon) copyIcon.innerHTML = ICONS.copy;
+                }, 4000);
+            }).catch(() => {
+                prompt('Sao chép lệnh CMD dưới đây (dán vào CMD sẽ tự chạy):', cmdToCopy);
+            });
+        });
+    }
+
+    const fallbackInput = document.getElementById('autocvat-cmd-fallback-input');
+    if (fallbackInput) {
+        fallbackInput.addEventListener('click', () => {
+            fallbackInput.select();
+            const cmdToCopy = fallbackInput.value + '\r\n';
+            navigator.clipboard.writeText(cmdToCopy).catch(() => {});
+        });
+    }
+
     if (btnStartServer) {
         btnStartServer.addEventListener('click', async () => {
             const startIcon = btnStartServer.querySelector('.autocvat-btn-start-icon');
@@ -3814,16 +3886,23 @@ const ICONS = {
                     if (resp.ok) {
                         clearInterval(interval);
                         await checkServerHealth();
+                        const fallbackBox = document.getElementById('autocvat-server-cmd-fallback');
+                        if (fallbackBox) fallbackBox.style.display = 'none';
                         return;
                     }
                 } catch (e) {}
+
+                // Nếu sau 3.5s chưa kết nối được, hiển thị ngay hộp lệnh CMD dự phòng với đường dẫn chuẩn xác
+                if (attempts === 4) {
+                    showCmdFallbackBox();
+                }
 
                 if (attempts >= maxAttempts) {
                     clearInterval(interval);
                     btnStartServer.disabled = false;
                     if (startIcon) startIcon.innerHTML = ICONS.play;
                     if (startText) startText.textContent = 'Tự động Khởi động Server AI';
-                    alert('Chưa thấy Server phản hồi sau 15 giây.\n\nNếu bạn chưa cài đặt 1-Click:\n1. Nhấp đúp file "tools\\register_protocol.bat" để kích hoạt mở tự động với Windows.\n2. Hoặc bạn có thể nhấp đúp chạy trực tiếp file "Start_AutoCVAT_Server.bat" trong thư mục AutoCVAT.');
+                    showCmdFallbackBox();
                 }
             }, 1000);
         });
@@ -4138,6 +4217,13 @@ const ICONS = {
                     const hv = document.getElementById('autocvat-header-version');
                     if (hv) hv.textContent = data.version.startsWith('v') ? data.version : `v${data.version}`;
                 }
+                if (data.project_dir) {
+                    try { localStorage.setItem('autocvat_project_dir', data.project_dir); } catch (err) {}
+                    CONFIG.projectDir = data.project_dir;
+                }
+                const fallbackBox = document.getElementById('autocvat-server-cmd-fallback');
+                if (fallbackBox) fallbackBox.style.display = 'none';
+
                 if (Array.isArray(data.available_models)) {
                     CONFIG.availableModels = data.available_models;
                 }
@@ -4152,6 +4238,7 @@ const ICONS = {
             statusMsg.textContent = 'Chưa bật server Python.';
             deviceInfo.textContent = 'Offline';
             updateServerStatusUI(false);
+            showCmdFallbackBox();
         }
     }
 
@@ -4217,6 +4304,20 @@ const ICONS = {
 
     async function init() {
         console.log('[AutoCVAT v2.8] Đang khởi động widget...');
+        // Tự động tải trước cấu hình đường dẫn nếu có trong Extension
+        try {
+            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) {
+                fetch(chrome.runtime.getURL('project_config.json'))
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data && data.project_dir) {
+                            try { localStorage.setItem('autocvat_project_dir', data.project_dir); } catch(e) {}
+                            CONFIG.projectDir = data.project_dir;
+                        }
+                    }).catch(() => {});
+            }
+        } catch (e) {}
+
         // Kích hoạt giao diện Neo-Brutalist Dropdown đồng bộ cho mọi <select>
         document.querySelectorAll('.autocvat-select').forEach(bindCustomSelect);
         await checkServerHealth();
