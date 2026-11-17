@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.8 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8.7 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Skeleton Human Pose (17 keypoints - person_vf17) theo cấu trúc elements chuẩn CVAT.
@@ -555,7 +555,8 @@ const ICONS = {
         }
 
         .autocvat-table-container {
-            max-height: 200px;
+            max-height: 340px;
+            min-height: 230px;
             overflow-y: auto;
             border: 2px solid #000000;
             border-radius: 4px;
@@ -1096,6 +1097,35 @@ const ICONS = {
 
                 <!-- TAB 4: CẤU HÌNH -->
                 <div id="autocvat-tab-settings" style="display: none;">
+                    <!-- TRÌNH QUẢN LÝ SERVER BACKEND AI 1-CLICK -->
+                    <div style="background: #ffffff; border: 2.5px solid #000000; border-radius: 6px; box-shadow: 3px 3px 0px #000000; padding: 10px; margin-bottom: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <div style="font-weight: 800; font-size: 11.5px; color: #0f172a; display: flex; align-items: center; gap: 5px;">
+                                <span>⚡</span> Trình Quản Lý Server Backend AI
+                            </div>
+                            <span id="autocvat-server-status-pill" style="background: #fee2e2; color: #991b1b; border: 1.5px solid #000000; border-radius: 3px; font-size: 9.5px; font-weight: 800; padding: 1.5px 6px;">
+                                🔴 Chưa bật server
+                            </span>
+                        </div>
+                        <div style="font-size: 10.5px; color: #475569; margin-bottom: 8px; line-height: 1.4;">
+                            Khởi chạy server trực tiếp từ trình duyệt mà không cần gõ lệnh terminal:
+                        </div>
+                        <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-start-server" style="flex: 1; padding: 7px 10px; font-size: 11px; justify-content: center;">
+                                🚀 Tự động Khởi động Server AI
+                            </button>
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-stop-server" style="padding: 7px 10px; font-size: 11px; justify-content: center; display: none;" title="Dừng tiến trình server backend">
+                                🛑 Dừng Server
+                            </button>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #64748b; padding-top: 5px; border-top: 1px dashed #cbd5e1;">
+                            <span>Chưa cài đặt 1-Click?</span>
+                            <a href="javascript:void(0)" id="autocvat-link-setup-protocol" style="color: #2563eb; font-weight: 800; text-decoration: underline;" title="Xem hướng dẫn cài đặt">
+                                ⚙️ Cài đặt tự khởi động (1 lần)
+                            </a>
+                        </div>
+                    </div>
+
                     <div class="autocvat-form-group">
                         <label>Địa chỉ Server Inference:</label>
                         <input type="text" class="autocvat-input" id="autocvat-server-url" value="${CONFIG.serverUrl}">
@@ -1110,8 +1140,11 @@ const ICONS = {
                         </select>
                     </div>
                     <div class="autocvat-form-group">
-                        <label>Ngưỡng tin cậy (Confidence): <span id="autocvat-conf-val" style="font-family: var(--autocvat-font-pixel); font-size: 18px; font-weight: 900; color: #1e293b;">0.20</span></label>
-                        <input type="range" id="autocvat-conf-slider" min="0.05" max="0.90" step="0.05" value="0.20" style="width: 100%;">
+                        <label>Ngưỡng tin cậy (Confidence):</label>
+                        <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
+                            <input type="range" id="autocvat-conf-slider" min="0.05" max="0.90" step="0.05" value="0.20" style="flex: 1; margin: 0; cursor: pointer;">
+                            <span id="autocvat-conf-val" style="font-family: var(--autocvat-font-pixel); font-size: 18px; font-weight: 900; color: #1e293b; min-width: 44px; text-align: right;">0.20</span>
+                        </div>
                     </div>
                     
                     <div style="background: #ffffff; border: 2px solid #000000; border-radius: 4px; box-shadow: 2px 2px 0px #000000; padding: 8px; margin-top: 10px;">
@@ -1150,7 +1183,7 @@ const ICONS = {
 
             <div class="autocvat-footer">
                 <div style="display: flex; align-items: center; gap: 4px;">
-                    <span class="autocvat-badge-version">v2.8</span>
+                    <span class="autocvat-badge-version">v2.8.7</span>
                     <span id="autocvat-status-msg">SẴN SÀNG</span>
                 </div>
                 <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 1px 5px; border-radius: 3px;">CPU</span>
@@ -1456,6 +1489,13 @@ const ICONS = {
     const activeLabelsText = document.getElementById('autocvat-active-text');
     const labelsAlert = document.getElementById('autocvat-labels-alert');
     const btnLoadPreset = document.getElementById('autocvat-btn-load-preset');
+
+    function updateLabelsCountBadge() {
+        const count = Array.isArray(CONFIG.cvatLabels) ? CONFIG.cvatLabels.length : 0;
+        if (lblCountSpan) lblCountSpan.textContent = `${count}`;
+        const bCount = document.getElementById('autocvat-badge-count');
+        if (bCount) bCount.textContent = `${count}`;
+    }
     const btnAddCustomLabel = document.getElementById('autocvat-btn-add-custom-label');
     const customLabelNameInput = document.getElementById('autocvat-custom-label-name');
     const customLabelIdInput = document.getElementById('autocvat-custom-label-id');
@@ -2885,7 +2925,7 @@ const ICONS = {
         if (!rawLabels.length) {
             labelsAlert.style.display = 'block';
             if (CONFIG.cvatLabels.length === 0) {
-                lblCountSpan.textContent = '0';
+                updateLabelsCountBadge();
                 activeLabelsText.textContent = 'Chưa nhận được nhãn. Bấm nút màu cam bên dưới để nạp nhanh!';
                 activeLabelsText.style.color = '#d97706';
                 labelsTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: #b45309; padding: 12px;">Chưa nhận được nhãn tự động từ CVAT.<br><strong>Hãy bấm nút "Nạp Bộ Nhãn Giao Thông VN" bên trên!</strong></td></tr>';
@@ -3005,7 +3045,7 @@ const ICONS = {
             };
         });
 
-        lblCountSpan.textContent = `${CONFIG.cvatLabels.length}`;
+        updateLabelsCountBadge();
         updateActiveLabelsSummary();
         renderLabelsTable();
         updateModelRecommendationCard();
@@ -3160,6 +3200,7 @@ const ICONS = {
     }
 
     function renderLabelsTable() {
+        updateLabelsCountBadge();
         labelsTbody.innerHTML = '';
         CONFIG.cvatLabels.forEach((l, index) => {
             const tr = document.createElement('tr');
@@ -3251,6 +3292,7 @@ const ICONS = {
         updateActiveLabelsSummary();
         updateModelRecommendationCard();
         syncCvatJobFramesInfo();
+    updateLabelsCountBadge();
     });
 
     document.getElementById('autocvat-btn-deselect-all').addEventListener('click', () => {
@@ -3259,6 +3301,7 @@ const ICONS = {
         updateActiveLabelsSummary();
         updateModelRecommendationCard();
         syncCvatJobFramesInfo();
+    updateLabelsCountBadge();
     });
 
     // =========================================================================
@@ -3462,6 +3505,89 @@ const ICONS = {
     // =========================================================================
     // KIỂM TRA SỨC KHỎE SERVER & KHỞI TẠO
     // =========================================================================
+    const btnStartServer = document.getElementById('autocvat-btn-start-server');
+    const btnStopServer = document.getElementById('autocvat-btn-stop-server');
+    const serverStatusPill = document.getElementById('autocvat-server-status-pill');
+    const linkSetupProtocol = document.getElementById('autocvat-link-setup-protocol');
+
+    function updateServerStatusUI(isOnline, info = '') {
+        if (!serverStatusPill) return;
+        if (isOnline) {
+            serverStatusPill.style.background = '#dcfce7';
+            serverStatusPill.style.color = '#15803d';
+            serverStatusPill.textContent = `🟢 Đang chạy (${info || 'Port 5000'})`;
+            if (btnStartServer) {
+                btnStartServer.textContent = '🔄 Khởi động lại Server';
+                btnStartServer.disabled = false;
+            }
+            if (btnStopServer) btnStopServer.style.display = 'inline-flex';
+        } else {
+            serverStatusPill.style.background = '#fee2e2';
+            serverStatusPill.style.color = '#991b1b';
+            serverStatusPill.textContent = '🔴 Chưa bật server';
+            if (btnStartServer) {
+                btnStartServer.textContent = '🚀 Tự động Khởi động Server AI';
+                btnStartServer.disabled = false;
+            }
+            if (btnStopServer) btnStopServer.style.display = 'none';
+        }
+    }
+
+    if (btnStartServer) {
+        btnStartServer.addEventListener('click', async () => {
+            btnStartServer.disabled = true;
+            btnStartServer.textContent = '⏳ Đang khởi động Server...';
+            
+            // Kích hoạt giao thức autocvat://start qua iframe ẩn
+            let iframe = document.getElementById('autocvat-launcher-iframe');
+            if (!iframe) {
+                iframe = document.createElement('iframe');
+                iframe.id = 'autocvat-launcher-iframe';
+                iframe.style.display = 'none';
+                document.body.appendChild(iframe);
+            }
+            iframe.src = 'autocvat://start';
+
+            // Polling kiểm tra trạng thái /health mỗi 1s tối đa 15s
+            let attempts = 0;
+            const maxAttempts = 15;
+            const interval = setInterval(async () => {
+                attempts++;
+                try {
+                    const resp = await smartFetch(`${CONFIG.serverUrl}/health`);
+                    if (resp.ok) {
+                        clearInterval(interval);
+                        await checkServerHealth();
+                        return;
+                    }
+                } catch (e) {}
+
+                if (attempts >= maxAttempts) {
+                    clearInterval(interval);
+                    btnStartServer.disabled = false;
+                    btnStartServer.textContent = '🚀 Tự động Khởi động Server AI';
+                    alert('Chưa thấy Server phản hồi sau 15 giây.\n\nNếu bạn chưa cài đặt 1-Click:\n1. Nhấp đúp file "tools\\register_protocol.bat" để kích hoạt mở tự động với Windows.\n2. Hoặc bạn có thể nhấp đúp chạy trực tiếp file "Start_AutoCVAT_Server.bat" trong thư mục AutoCVAT.');
+                }
+            }, 1000);
+        });
+    }
+
+    if (btnStopServer) {
+        btnStopServer.addEventListener('click', async () => {
+            if (!confirm('Bạn có chắc chắn muốn dừng Server Backend Python không?')) return;
+            try {
+                await smartFetch(`${CONFIG.serverUrl}/shutdown`, { method: 'POST' });
+            } catch (e) {}
+            setTimeout(checkServerHealth, 1000);
+        });
+    }
+
+    if (linkSetupProtocol) {
+        linkSetupProtocol.addEventListener('click', () => {
+            alert('⚙️ HƯỚNG DẪN CÀI ĐẶT TỰ KHỞI ĐỘNG 1-CLICK:\n\n1. Mở thư mục AutoCVAT.\n2. Nhấp đúp chuột vào file: "tools\\register_protocol.bat".\n3. Hoàn tất! Từ các lần sau bạn chỉ cần bấm nút "Tự động Khởi động Server AI" trực tiếp trên giao diện này.');
+        });
+    }
+
     async function checkServerHealth() {
         try {
             const resp = await smartFetch(`${CONFIG.serverUrl}/health`);
@@ -3475,6 +3601,7 @@ const ICONS = {
                     CONFIG.availableModels = data.available_models;
                 }
                 updateModelRecommendationCard();
+                updateServerStatusUI(true, data.device_name || data.device);
             } else {
                 throw new Error();
             }
@@ -3483,6 +3610,7 @@ const ICONS = {
             badgeDot.classList.remove('online');
             statusMsg.textContent = 'Chưa bật server Python.';
             deviceInfo.textContent = 'Offline';
+            updateServerStatusUI(false);
         }
     }
 
@@ -3552,6 +3680,7 @@ const ICONS = {
         console.log('[AutoCVAT v2.8] Job ID trích xuất:', jobId);
         await fetchCvatJobLabels(jobId);
         syncCvatJobFramesInfo();
+    updateLabelsCountBadge();
     }
 
     init();

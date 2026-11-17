@@ -158,13 +158,13 @@ def main():
 
     # 5. Cập nhật extension/popup.html
     update_file('extension/popup.html', [
-        (re.compile(r'<span class="badge-version">v[\d\.]+</span>'), f'<span class="badge-version">v{new_short}</span>')
+        (re.compile(r'<span class="badge-version">v[\d\.]+</span>'), f'<span class="badge-version">v{new_ver}</span>')
     ])
 
     # 6. Cập nhật web_client/devtools_snippet.js
     update_file('web_client/devtools_snippet.js', [
-        (re.compile(r'\*\s*AutoCVAT v[\d\.]+'), f'* AutoCVAT v{new_short}'),
-        (re.compile(r'<span class="autocvat-badge-version">v[\d\.]+</span>'), f'<span class="autocvat-badge-version">v{new_short}</span>')
+        (re.compile(r'\*\s*AutoCVAT v[\d\.]+'), f'* AutoCVAT v{new_ver}'),
+        (re.compile(r'<span class="autocvat-badge-version">v[\d\.]+</span>'), f'<span class="autocvat-badge-version">v{new_ver}</span>')
     ])
 
     # 7. Đồng bộ sang extension/bundle.js

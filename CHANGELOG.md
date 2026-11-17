@@ -12,6 +12,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.7] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Add 1-click backend server launcher, fix badge count, increase labels tab height, full semver v2.8.7, conf slider right-aligned count
+
 ## [2.8.6] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
