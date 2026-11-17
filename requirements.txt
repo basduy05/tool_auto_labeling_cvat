@@ -3,3 +3,6 @@ click
 opencv-python
 PyYAML
 tqdm
+fastapi
+uvicorn
+python-multipart
