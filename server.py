@@ -58,7 +58,8 @@ SYNONYM_GROUPS = {
     "van": ["van", "minivan", "xe van", "xe_van", "ban tai", "bán tải", "pickup", "mpv", "tai nho", "tải nhỏ"],
     "bicycle": ["bicycle", "dap", "xe đạp", "xe dap", "bike", "cycle"],
     "cyclo": ["cyclo", "xich lo", "xích lô", "rickshaw", "pedicab", "xe loi", "xe lôi", "ba gac dap", "ba gác đạp"],
-    "tut_kuk": ["tut_kuk", "tut-kuk", "tut kuk", "tuk_tuk", "tuk-tuk", "tuk tuk", "tuktuk", "xe lam", "ba gac", "ba gác", "xe ba gac", "xe ba gác", "auto rickshaw", "autorickshaw", "tricycle", "xe 3 banh", "xe ba bánh"],
+    "three_wheeler": ["three_wheeler", "three-wheeler", "three wheeler", "threewheeler", "tut_kuk", "tut-kuk", "tut kuk", "tuk_tuk", "tuk-tuk", "tuk tuk", "tuktuk", "xe lam", "ba gac", "ba gác", "xe ba gac", "xe ba gác", "auto rickshaw", "autorickshaw", "tricycle", "xe 3 banh", "xe ba bánh", "3_wheeler"],
+    "tut_kuk": ["tut_kuk", "tut-kuk", "tut kuk", "tuk_tuk", "tuk-tuk", "tuk tuk", "tuktuk", "xe lam", "ba gac", "ba gác", "xe ba gac", "xe ba gác", "auto rickshaw", "autorickshaw", "tricycle", "xe 3 banh", "xe ba bánh", "three_wheeler"],
     "person": ["person", "nguoi", "người", "pedestrian", "rider"],
     "person_vf17": ["person_vf17", "personvf17", "person17", "pose17", "skeleton17", "vf17", "skeletonperson", "personskeleton", "nguoipose", "driverpose", "pedestrianpose"],
     "face": ["face", "head", "khuonmat", "mat", "khuon mat", "dau", "guongmat"],
@@ -219,6 +220,46 @@ MODEL_PROFILES = {
         "badge": "Polygon nhanh",
         "classes": COCO_CLASSES,
         "keywords": ["segment", "fast"]
+    },
+    "yolo26m.pt": {
+        "title": "YOLO26m (Closed-set COCO 80 lớp - Siêu nhanh)",
+        "task": "detect",
+        "speed": "Cực nhanh (~18ms)",
+        "accuracy": "Rất cao (mAP 52.8)",
+        "strength": "Closed-set detector nhận diện nhanh 80 lớp COCO chuẩn (Lưu ý: phân loại sai các xe đặc thù như tuk-tuk thành car/truck).",
+        "badge": "Closed-set COCO",
+        "classes": COCO_CLASSES,
+        "keywords": ["car", "truck", "motorcycle", "person", "bicycle", "coco", "closed_set"]
+    },
+    "yoloe-26s.pt": {
+        "title": "YOLOE-26s (Open-Vocabulary Đông Nam Á)",
+        "task": "detect",
+        "speed": "Nhanh (~35ms)",
+        "accuracy": "Chuyên biệt Đông Nam Á",
+        "strength": "Open-vocabulary detector: Nhận diện theo văn bản prompt để bắt các lớp đặc thù Đông Nam Á như three_wheeler, tuk-tuk, xe_lam, xe_ba_gac.",
+        "badge": "Open-Vocab Đông Nam Á",
+        "classes": ["three_wheeler", "tuk_tuk", "xe_lam", "xe_ba_gac", "motorcycle", "car", "bus", "truck", "person"],
+        "keywords": ["three_wheeler", "tuk_tuk", "tuktuk", "xe_lam", "xe_ba_gac", "bagac", "three-wheel", "xebabanh", "moto", "car"]
+    },
+    "sam2.1_b.pt": {
+        "title": "SAM 2.1 Base (Promptable Pixel Segmentation)",
+        "task": "segment",
+        "speed": "Chuẩn xác cao (~85ms)",
+        "accuracy": "Pixel Mask SOTA",
+        "strength": "Promptable segmentation: Chuyển bounding box hoặc point clicks thành pixel polygon mask mượt mà với độ chuẩn xác pixel cực cao.",
+        "badge": "SAM 2.1 SOTA",
+        "classes": ["all", "custom", "polygon", "pixel_mask"],
+        "keywords": ["sam", "segment", "polygon", "pixel", "prompt", "mask"]
+    },
+    "mobile_sam.pt": {
+        "title": "MobileSAM (Promptable Segmentation Siêu nhẹ)",
+        "task": "segment",
+        "speed": "Rất nhanh (~30ms)",
+        "accuracy": "Pixel Mask Cao",
+        "strength": "Promptable segmentation nhẹ cho CPU & GPU tầm trung: Chuyển bounding box thành polygon mask chuẩn xác tức thì.",
+        "badge": "MobileSAM Nhẹ",
+        "classes": ["all", "custom", "polygon", "pixel_mask"],
+        "keywords": ["sam", "mobilesam", "segment", "polygon", "pixel", "mask"]
     }
 }
 
@@ -368,9 +409,11 @@ def get_available_models() -> List[str]:
     models = [os.path.basename(m) for m in found]
     defaults = [
         "yolo11m.pt", "yolo11s.pt", "yolo11n.pt",
+        "yolo26m.pt", "yoloe-26s.pt",
         "vinai_vehicle_best.pt",
         "yolo11n-pose.pt", "yolo11m-pose.pt",
-        "yolov8m-seg.pt", "yolo11n-seg.pt"
+        "yolov8m-seg.pt", "yolo11n-seg.pt",
+        "sam2.1_b.pt", "mobile_sam.pt"
     ]
     for d in defaults:
         if d not in models:
@@ -378,8 +421,8 @@ def get_available_models() -> List[str]:
     return sorted(list(set(models)))
 
 
-def load_model(model_name: str) -> YOLO:
-    """Loads a YOLO model, searching local paths first, caching it in memory."""
+def load_model(model_name: str):
+    """Loads a YOLO or SAM model, searching local paths first, caching it in memory."""
     global MODEL_CACHE
     if model_name not in MODEL_CACHE:
         base_dir = os.path.dirname(__file__)
@@ -397,7 +440,15 @@ def load_model(model_name: str) -> YOLO:
                 break
 
         print(f"[AutoCVAT Server] Loading model: {target_path} ...")
-        MODEL_CACHE[model_name] = YOLO(target_path)
+        if "sam" in model_name.lower():
+            try:
+                from ultralytics import SAM
+                MODEL_CACHE[model_name] = SAM(target_path)
+            except Exception as e:
+                print(f"[AutoCVAT Server] Fallback to YOLO for SAM '{model_name}': {e}")
+                MODEL_CACHE[model_name] = YOLO(target_path)
+        else:
+            MODEL_CACHE[model_name] = YOLO(target_path)
         print(f"[AutoCVAT Server] Model '{model_name}' loaded successfully.")
     return MODEL_CACHE[model_name]
 
@@ -735,7 +786,7 @@ def health_check():
     return {
         "status": "online",
         "service": "AutoCVAT Assistant API Server v2.8",
-        "version": "2.8.11",
+        "version": "2.8.12",
         "device": device,
         "device_name": device_name,
         "available_models": get_available_models(),
@@ -760,7 +811,7 @@ def check_for_updates():
     import subprocess
     import urllib.request
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    current_ver = "2.8.10"
+    current_ver = "2.8.12"
     ver_path = os.path.join(base_dir, "VERSION")
     if os.path.exists(ver_path):
         try:
@@ -911,6 +962,12 @@ def apply_update(restart: bool = False):
                 shutil.rmtree(temp_dir, ignore_errors=True)
             except Exception:
                 pass
+        for item in os.listdir(base_dir):
+            if item.startswith("AutoCVAT_Extension_v") and os.path.isdir(os.path.join(base_dir, item)):
+                try:
+                    shutil.rmtree(os.path.join(base_dir, item), ignore_errors=True)
+                except Exception:
+                    pass
 
     if success:
         # Đồng bộ hóa extension & bundle
@@ -920,7 +977,7 @@ def apply_update(restart: bool = False):
             pass
 
         # Đọc lại phiên bản mới
-        new_ver = "2.8.10"
+        new_ver = "2.8.12"
         ver_path = os.path.join(base_dir, "VERSION")
         if os.path.exists(ver_path):
             try:

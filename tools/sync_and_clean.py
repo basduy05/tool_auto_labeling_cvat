@@ -36,12 +36,18 @@ if os.path.exists(ver_file):
 
 zip_name = f'AutoCVAT_Extension_v{version}.zip'
 
-# 3. Xóa bất kỳ tệp zip nào không phải bản full version hiện tại
+# 3. Xóa bất kỳ tệp zip hoặc thư mục giải nén nào không phải bản full version hiện tại
 for f in os.listdir('.'):
     if f.startswith('AutoCVAT_Extension_v') and f.endswith('.zip') and f != zip_name:
         try:
             os.remove(f)
             print(f"  [Xóa] Đã dọn dẹp tệp zip cũ: {f}")
+        except Exception:
+            pass
+    elif f.startswith('AutoCVAT_Extension_v') and os.path.isdir(f):
+        try:
+            shutil.rmtree(f, ignore_errors=True)
+            print(f"  [Xóa] Đã dọn dẹp thư mục giải nén tạm: {f}")
         except Exception:
             pass
 

@@ -1,5 +1,5 @@
 /**
- * AutoCVAT Extension Content Bridge (Manifest V3 - v2.8.8)
+ * AutoCVAT Extension Content Bridge (Manifest V3 - v2.8.12)
  * Chạy trong world: "ISOLATED" trên mọi trang web.
  * 
  * 1. Tự động tiêm bundle.js của AutoCVAT an toàn vào trang CVAT (hỗ trợ cả localhost và cvat.edufun.ai / cvat.ai).

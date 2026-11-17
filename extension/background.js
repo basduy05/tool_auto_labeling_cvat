@@ -1,5 +1,5 @@
 /**
- * AutoCVAT Extension Background Service Worker (Manifest V3 - v2.8.0)
+ * AutoCVAT Extension Background Service Worker (Manifest V3 - v2.8.12)
  * 
  * CHỨC NĂNG CỐT LÕI:
  * Giải quyết triệt để vấn đề Mixed Content khi người dùng gán nhãn trên CVAT Online (HTTPS).

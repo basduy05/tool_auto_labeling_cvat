@@ -18,14 +18,17 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.8.11 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8.12 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
+ * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
+ * - Hỗ trợ Open-vocabulary Detector: YOLOE-26s (nhận diện theo văn bản prompt cho xe đặc thù Đông Nam Á: three_wheeler, tuk-tuk, xe ba gác).
+ * - Hỗ trợ Promptable Segmentation: SAM 2.1 & MobileSAM (chuyển box/points thành pixel polygon mask chuẩn xác từng pixel).
  * - Hỗ trợ Skeleton Human Pose (17 keypoints - person_vf17) theo cấu trúc elements chuẩn CVAT.
- * - Hỗ trợ Face Landmarks & Skeleton (7 bộ phận giải phẫu mặt: lông mày trái/phải, sống mũi, mắt trái/phải, môi trong/ngoài) qua MediaPipe.
+ * - Hỗ trợ Face Landmarks & Skeleton (7 bộ phận giải phẫu mặt) qua MediaPipe.
  * - Giải quyết triệt để kết nối CVAT Online HTTPS chống lỗi Mixed Content qua Extension Background Proxy.
- * - Bộ từ điển chuẩn hóa ngữ nghĩa tiếng Việt không dấu siêu nhạy cho mọi nhãn lạ/tùy biến.
- * - Hiển thị Preview SVG bám dính cho cả BBox, Polygon, Polyline, Skeleton bones và joint circles.
+ * - Tự động đồng bộ số lượng nhãn kích hoạt lên Badge nút thu nhỏ chính xác 100%.
+ * - Đồng bộ icon vector SVG xoay mượt mà khi bấm Cập nhật ngay.
  */
 
 (function () {
@@ -44,7 +47,7 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.8.11';
+    const APP_VERSION = '2.8.12';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -91,7 +94,14 @@ const ICONS = {
         autoReloadAfterAnnotate: false, // TUYỆT ĐỐI KHÔNG TỰ ĐỘNG RELOAD TRANG (Tránh mất tool console)
         frameSource: 'api',
         cvatLabels: [],              // Danh sách nhãn [{id, name, color, enabled, yolo_cls, attributes}]
-        availableModels: ['yolo11m.pt', 'yolo11s.pt', 'yolo11n.pt', 'vinai_vehicle_best.pt', 'yolo11n-pose.pt', 'yolov8m-seg.pt'],
+        availableModels: [
+            'yolo11m.pt', 'yolo11s.pt', 'yolo11n.pt',
+            'yolo26m.pt', 'yoloe-26s.pt',
+            'vinai_vehicle_best.pt',
+            'yolo11n-pose.pt', 'yolo11m-pose.pt',
+            'yolov8m-seg.pt', 'yolo11n-seg.pt',
+            'sam2.1_b.pt', 'mobile_sam.pt'
+        ],
         jobStartFrame: 0,
         jobStopFrame: 8,
         isProcessing: false,
@@ -152,6 +162,18 @@ const ICONS = {
         :root {
             --autocvat-font-pixel: 'Handjet', monospace;
             --autocvat-font-body: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        @keyframes autocvat-spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .autocvat-spin {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            animation: autocvat-spin 0.8s linear infinite !important;
+            transform-origin: center center;
         }
 
         /* Đồng bộ hóa 100% font chữ Manrope Bold cho toàn bộ các phần tử */
@@ -896,7 +918,7 @@ const ICONS = {
             ${ICONS.pixelEgg}
             <span class="autocvat-status-dot" id="autocvat-badge-dot"></span>
             <span style="font-weight: 800; font-size: 18px; letter-spacing: 0.5px;">A-005</span>
-            <span id="autocvat-badge-count" style="background: #000000; color: #fbbf24; border: 1.5px solid #000; border-radius: 4px; padding: 0px 5px; font-size: 15px; font-family: var(--autocvat-font-pixel); font-weight: 700;">0</span>
+            <span id="autocvat-badge-count" style="background: #000000; color: #fbbf24; border: 1.5px solid #000000; border-radius: 4px; padding: 0px 5px; min-width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-family: var(--autocvat-font-pixel); font-weight: 700; line-height: 1;">0</span>
         </div>
 
         <div id="autocvat-panel">
@@ -927,8 +949,9 @@ const ICONS = {
                     <span style="display: inline-flex; align-items: center; color: #b45309;">${ICONS.bolt}</span>
                     <span id="autocvat-update-banner-text">Đã có bản cập nhật mới trên GitHub!</span>
                 </div>
-                <button type="button" class="autocvat-btn-primary" id="autocvat-btn-banner-update" style="padding: 3px 8px; font-size: 10px; width: auto; flex-shrink: 0; box-shadow: 1.5px 1.5px 0 #000;">
-                    Cập nhật ngay
+                <button type="button" class="autocvat-btn-primary" id="autocvat-btn-banner-update" style="padding: 3px 8px; font-size: 10px; width: auto; flex-shrink: 0; box-shadow: 1.5px 1.5px 0 #000; display: inline-flex; align-items: center; gap: 4px;">
+                    <span id="autocvat-btn-banner-update-icon" style="display: inline-flex; align-items: center;">${ICONS.bolt}</span>
+                    <span id="autocvat-btn-banner-update-text">Cập nhật ngay</span>
                 </button>
             </div>
 
@@ -958,12 +981,28 @@ const ICONS = {
                         </div>
                         <select class="autocvat-select" id="autocvat-model-select">
                             <option value="auto">✨ Tự động nhận diện & Chọn Model tối ưu (Khuyên dùng)</option>
-                            <option value="yolo11m.pt">YOLO11 Medium (Bắt xe máy & xe ở xa)</option>
-                            <option value="vinai_vehicle_best.pt">Xe cộ VN (VinAI Model - Car/Truck/Bus/Van)</option>
-                            <option value="yolo11n-pose.pt">YOLO11 Pose (Khớp xương Skeleton & Face)</option>
-                            <option value="yolov8m-seg.pt">YOLOv8 Medium Seg (Đa giác Polygon)</option>
-                            <option value="yolo11s.pt">YOLO11 Small (Cân bằng)</option>
-                            <option value="yolo11n.pt">YOLO11 Nano (Siêu nhẹ CPU)</option>
+                            <optgroup label="Closed-set Detectors (COCO 80 lớp chuẩn)">
+                                <option value="yolo26m.pt">YOLO26m (Closed-set 80 lớp - Siêu nhanh, nhận diện COCO chuẩn)</option>
+                                <option value="yolo11m.pt">YOLO11 Medium (Bắt xe máy & xe ở xa)</option>
+                                <option value="yolo11s.pt">YOLO11 Small (Cân bằng tốc độ & RAM)</option>
+                                <option value="yolo11n.pt">YOLO11 Nano (Siêu nhẹ CPU)</option>
+                            </optgroup>
+                            <optgroup label="Open-Vocabulary Detectors (Văn bản Prompt Đông Nam Á)">
+                                <option value="yoloe-26s.pt">YOLOE-26s (Open-Vocab: three_wheeler, tuk-tuk, xe ba gác)</option>
+                            </optgroup>
+                            <optgroup label="Chuyên Sâu Xe Cộ Việt Nam (VinAI Custom)">
+                                <option value="vinai_vehicle_best.pt">Xe cộ VN (VinAI Model - Car/Truck/Bus/Van 98%)</option>
+                            </optgroup>
+                            <optgroup label="Promptable Segmentation (Pixel Polygon Mask)">
+                                <option value="sam2.1_b.pt">SAM 2.1 Base (Promptable Mask pixel SOTA từ box/point)</option>
+                                <option value="mobile_sam.pt">MobileSAM (Promptable Mask siêu nhẹ CPU/GPU)</option>
+                                <option value="yolov8m-seg.pt">YOLOv8 Medium Seg (Đa giác Polygon xe & người)</option>
+                                <option value="yolo11n-seg.pt">YOLO11 Nano Seg (Polygon nhanh)</option>
+                            </optgroup>
+                            <optgroup label="Khung Xương Skeleton & Khuôn Mặt (Pose)">
+                                <option value="yolo11n-pose.pt">YOLO11 Nano Pose (Khớp xương Skeleton & Face)</option>
+                                <option value="yolo11m-pose.pt">YOLO11 Medium Pose (Skeleton chuẩn cao)</option>
+                            </optgroup>
                         </select>
 
                         <div id="autocvat-model-eval-card">
@@ -1182,12 +1221,12 @@ const ICONS = {
                             Tự động kiểm tra và kéo mã nguồn mới nhất từ GitHub. Sau khi cập nhật sẽ tự động dọn sạch toàn bộ thư mục tạm:
                         </div>
                         <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-auto-update" style="flex: 1; padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px;">
-                                <span style="display: inline-flex; align-items: center;">${ICONS.bolt}</span>
+                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-auto-update" style="flex: 1; padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px; display: inline-flex; align-items: center;">
+                                <span id="autocvat-btn-auto-update-icon" style="display: inline-flex; align-items: center;">${ICONS.bolt}</span>
                                 <span id="autocvat-btn-auto-update-text">Cập nhật tự động ngay</span>
                             </button>
-                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-check-update" style="padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px;" title="Kiểm tra xem có commit mới trên GitHub không">
-                                <span style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-check-update" style="padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px; display: inline-flex; align-items: center;" title="Kiểm tra xem có commit mới trên GitHub không">
+                                <span id="autocvat-btn-check-update-icon" style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
                                 <span>Kiểm tra</span>
                             </button>
                         </div>
@@ -1307,9 +1346,9 @@ const ICONS = {
             </div>
             <div class="autocvat-modal-body">
                 <div class="autocvat-tabs" style="margin-bottom: 10px;">
-                    <button class="autocvat-tab-btn active" id="autocvat-tab-ab-a">🅰️ Model A (<span id="autocvat-count-a">0</span>)</button>
-                    <button class="autocvat-tab-btn" id="autocvat-tab-ab-b">🅱️ Model B (<span id="autocvat-count-b">0</span>)</button>
-                    <button class="autocvat-tab-btn" id="autocvat-tab-ab-ens">🔀 Hợp nhất (<span id="autocvat-count-ens">0</span>)</button>
+                    <button class="autocvat-tab-btn active" id="autocvat-tab-ab-a">Model A (<span id="autocvat-count-a">0</span>)</button>
+                    <button class="autocvat-tab-btn" id="autocvat-tab-ab-b">Model B (<span id="autocvat-count-b">0</span>)</button>
+                    <button class="autocvat-tab-btn" id="autocvat-tab-ab-ens">Hợp nhất (<span id="autocvat-count-ens">0</span>)</button>
                 </div>
                 <div id="autocvat-ab-tab-content" style="font-size: 11px; min-height: 180px;"></div>
             </div>
@@ -1557,10 +1596,19 @@ const ICONS = {
     const btnLoadPreset = document.getElementById('autocvat-btn-load-preset');
 
     function updateLabelsCountBadge() {
-        const count = Array.isArray(CONFIG.cvatLabels) ? CONFIG.cvatLabels.length : 0;
-        if (lblCountSpan) lblCountSpan.textContent = `${count}`;
+        const total = Array.isArray(CONFIG.cvatLabels) ? CONFIG.cvatLabels.length : 0;
+        const active = Array.isArray(CONFIG.cvatLabels) ? CONFIG.cvatLabels.filter(l => l.enabled !== false).length : 0;
+        const displayCount = total > 0 ? active : 0;
+
+        if (lblCountSpan) {
+            lblCountSpan.textContent = `${displayCount}`;
+            lblCountSpan.title = `Đang kích hoạt: ${active}/${total} nhãn`;
+        }
         const bCount = document.getElementById('autocvat-badge-count');
-        if (bCount) bCount.textContent = `${count}`;
+        if (bCount) {
+            bCount.textContent = `${displayCount}`;
+            bCount.title = `AutoCVAT: Đang kích hoạt ${active}/${total} nhãn AI`;
+        }
     }
     const btnAddCustomLabel = document.getElementById('autocvat-btn-add-custom-label');
     const customLabelNameInput = document.getElementById('autocvat-custom-label-name');
@@ -1719,7 +1767,17 @@ const ICONS = {
             badge = 'Skeleton & Face';
             strength = 'Trích xuất 17 khớp xương người và vùng khuôn mặt (Face) chuẩn xác.';
         } else if (task === 'segment') {
-            if (CONFIG.availableModels.includes('yolov8m-seg.pt')) {
+            if (CONFIG.availableModels.includes('sam2.1_b.pt')) {
+                targetModel = 'sam2.1_b.pt';
+                title = 'SAM 2.1 Base (Promptable Pixel Mask)';
+                badge = 'Pixel Mask SOTA';
+                strength = 'Promptable segmentation: Chuyển bounding box hoặc point clicks thành pixel polygon mask mượt mà chuẩn xác pixel.';
+            } else if (CONFIG.availableModels.includes('mobile_sam.pt')) {
+                targetModel = 'mobile_sam.pt';
+                title = 'MobileSAM (Promptable Mask Siêu nhẹ)';
+                badge = 'MobileSAM Nhẹ';
+                strength = 'Promptable segmentation nhẹ cho CPU & GPU: Chuyển bounding box thành polygon mask chuẩn xác tức thì.';
+            } else if (CONFIG.availableModels.includes('yolov8m-seg.pt')) {
                 targetModel = 'yolov8m-seg.pt';
                 title = 'YOLOv8 Medium Seg';
                 badge = 'Polygon mịn màng';
@@ -1731,6 +1789,19 @@ const ICONS = {
                 strength = 'Phân vùng đa giác siêu tốc độ, tiết kiệm tài nguyên.';
             }
         } else {
+            // Kiểm tra các lớp xe đặc thù Đông Nam Á (three_wheeler, tuk-tuk, xe ba gác, xe lam)
+            const hasSoutheastAsianVehicle = labelNames.some(name =>
+                name.includes('three') || name.includes('tuk') || name.includes('ba gac') || name.includes('bagac') || name.includes('xe lam') || name.includes('xebabanh') || name.includes('3 banh')
+            );
+
+            if (hasSoutheastAsianVehicle && CONFIG.availableModels.includes('yoloe-26s.pt')) {
+                targetModel = 'yoloe-26s.pt';
+                title = 'YOLOE-26s (Open-Vocabulary Đông Nam Á)';
+                badge = 'Bắt chuẩn xe 3 bánh / Tuk-tuk';
+                strength = 'Open-vocabulary prompt: Nhận diện chuẩn xác three_wheeler, xe ba gác, xe lam, tuk-tuk mà closed-set COCO phân loại nhầm.';
+                return { model: targetModel, title, badge, strength };
+            }
+
             const hasMotorcycleOrPerson = labelNames.some(name =>
                 name.includes('motor') || name.includes('moto') || name.includes('bike') || name.includes('cycle') || name.includes('person') || name.includes('pedestrian')
             );
@@ -1743,6 +1814,11 @@ const ICONS = {
                 title = 'VinAI Custom Vehicle Model';
                 badge = 'Chuyên sâu ô tô/xe tải (98%)';
                 strength = 'Mô hình chuyên biệt cho 4 loại xe (car, truck, bus, van) trên đường phố Việt Nam.';
+            } else if (CONFIG.availableModels.includes('yolo26m.pt')) {
+                targetModel = 'yolo26m.pt';
+                title = 'YOLO26m (Closed-set COCO 80 lớp)';
+                badge = 'Closed-set 80 lớp';
+                strength = 'Nhận diện siêu nhanh 80 lớp COCO chuẩn (Lưu ý: phân loại sai các xe đặc thù như tuk-tuk thành car/truck).';
             } else if (CONFIG.availableModels.includes('yolo11m.pt')) {
                 targetModel = 'yolo11m.pt';
                 title = 'YOLO11 Medium (Khuyên dùng GT VN)';
@@ -1759,17 +1835,38 @@ const ICONS = {
         return { model: targetModel, title, badge, strength };
     }
 
+    const MODEL_SPECIAL_DESCRIPTIONS = {
+        'yolo26m.pt': {
+            badge: 'Closed-set COCO',
+            strength: 'Closed-set detector: Nhận diện siêu nhanh 80 lớp COCO chuẩn (Lưu ý: phân loại sai các xe đặc thù như tuk-tuk thành car/truck).'
+        },
+        'yoloe-26s.pt': {
+            badge: 'Open-Vocab Đông Nam Á',
+            strength: 'Open-vocabulary detector: Nhận diện theo văn bản prompt để bắt các lớp đặc thù Đông Nam Á như three_wheeler, tuk-tuk, xe_lam, xe_ba_gac.'
+        },
+        'sam2.1_b.pt': {
+            badge: 'SAM 2.1 SOTA',
+            strength: 'Promptable segmentation: Chuyển bounding box hoặc point clicks thành pixel polygon mask mượt mà với độ chuẩn xác pixel cực cao.'
+        },
+        'mobile_sam.pt': {
+            badge: 'MobileSAM Nhẹ',
+            strength: 'Promptable segmentation siêu nhẹ CPU/GPU: Chuyển bounding box thành polygon mask chuẩn xác tức thì.'
+        }
+    };
+
     function updateModelRecommendationCard() {
         const evalInfo = evaluateOptimalModel();
         if (modelSelect.value === 'auto') {
-            evalTitle.textContent = `✨ Tự động kích hoạt: ${evalInfo.title}`;
+            evalTitle.textContent = `Tự động kích hoạt: ${evalInfo.title}`;
             evalBadge.textContent = evalInfo.badge;
             evalDesc.textContent = evalInfo.strength;
         } else {
             const selectedOpt = modelSelect.options[modelSelect.selectedIndex];
-            evalTitle.textContent = `Thủ công: ${selectedOpt ? selectedOpt.text : modelSelect.value}`;
-            evalBadge.textContent = 'Tuỳ chỉnh';
-            evalDesc.textContent = `Gợi ý của hệ thống cho cấu hình hiện tại: ${evalInfo.title} (${evalInfo.strength})`;
+            const mVal = modelSelect.value;
+            const special = MODEL_SPECIAL_DESCRIPTIONS[mVal];
+            evalTitle.textContent = `Thủ công: ${selectedOpt ? selectedOpt.text : mVal}`;
+            evalBadge.textContent = special ? special.badge : 'Tuỳ chỉnh';
+            evalDesc.textContent = special ? special.strength : `Gợi ý của hệ thống cho cấu hình hiện tại: ${evalInfo.title} (${evalInfo.strength})`;
         }
     }
 
@@ -2819,7 +2916,10 @@ const ICONS = {
         { value: 'bicycle', label: '🚲 Xe đạp (bicycle)' },
         { value: 'person', label: '🚶 Người đi bộ (person)' },
         { value: 'tuktuk', label: '🛺 Xe lam / Tuk-tuk' },
+        { value: 'three_wheeler', label: '🛺 Xe 3 bánh / Three Wheeler (Đông Nam Á)' },
         { value: 'cyclo', label: '🚲 Xích lô (cyclo)' },
+        { optgroup: 'Phân vùng Promptable (SAM Pixel Mask)' },
+        { value: 'sam_mask', label: '🟣 SAM Promptable Pixel Mask (Polygon)' },
         { optgroup: 'Khung xương (Human Pose VF17)' },
         { value: 'person_vf17', label: '🦴 Khung xương VF17' },
         { optgroup: 'Khuôn mặt (Face Landmarks 7 vùng)' },
@@ -2866,9 +2966,13 @@ const ICONS = {
             l.category = 'face';
             l.yolo_cls = 0;
             l.enabled = true;
-        } else if (['motorcycle', 'tuktuk'].includes(targetRef)) {
+        } else if (['motorcycle', 'tuktuk', 'three_wheeler'].includes(targetRef)) {
             l.category = 'detect';
             l.yolo_cls = 3;
+            l.enabled = true;
+        } else if (targetRef === 'sam_mask') {
+            l.category = 'segment';
+            l.yolo_cls = 0;
             l.enabled = true;
         } else if (['bicycle', 'cyclo'].includes(targetRef)) {
             l.category = 'detect';
@@ -3322,6 +3426,7 @@ const ICONS = {
                 CONFIG.cvatLabels[index].enabled = e.target.checked;
                 updateActiveLabelsSummary();
                 updateModelRecommendationCard();
+                updateLabelsCountBadge();
             });
 
             tr.querySelector('.autocvat-dropdown-btn').addEventListener('click', (e) => {
@@ -3696,7 +3801,7 @@ const ICONS = {
                         updateBanner.style.display = 'flex';
                         if (updateBannerText) {
                             const count = data.commits_behind || 1;
-                            updateBannerText.textContent = `🔔 Có bản cập nhật mới trên GitHub (v${data.remote_version || data.current_version})!`;
+                            updateBannerText.textContent = `Có bản cập nhật mới trên GitHub (v${data.remote_version || data.current_version})!`;
                         }
                     }
                     if (updateStatusPill) {
@@ -3718,7 +3823,7 @@ const ICONS = {
                     if (!silent && updateLog) {
                         updateLog.style.display = 'block';
                         updateLog.style.color = '#15803d';
-                        updateLog.textContent = `✅ AutoCVAT đang ở phiên bản mới nhất (v${data.current_version || APP_VERSION}).`;
+                        updateLog.textContent = `AutoCVAT đang ở phiên bản mới nhất (v${data.current_version || APP_VERSION}).`;
                         setTimeout(() => { updateLog.style.display = 'none'; }, 5000);
                     }
                 }
@@ -3788,16 +3893,23 @@ const ICONS = {
             return;
         }
 
+        const iconAuto = document.getElementById('autocvat-btn-auto-update-icon');
+        const textAuto = document.getElementById('autocvat-btn-auto-update-text');
+        const iconBanner = document.getElementById('autocvat-btn-banner-update-icon');
+        const textBanner = document.getElementById('autocvat-btn-banner-update-text');
+
         if (btnAutoUpdate) {
             btnAutoUpdate.disabled = true;
-            if (btnAutoUpdateText) btnAutoUpdateText.textContent = 'Đang kéo mã nguồn & cập nhật...';
+            if (iconAuto) iconAuto.innerHTML = `<span class="autocvat-spin">${ICONS.reload}</span>`;
+            if (textAuto) textAuto.textContent = 'Đang kéo mã nguồn & cập nhật...';
         }
         if (btnBannerUpdate) {
             btnBannerUpdate.disabled = true;
-            btnBannerUpdate.textContent = 'Đang cập nhật...';
+            if (iconBanner) iconBanner.innerHTML = `<span class="autocvat-spin">${ICONS.reload}</span>`;
+            if (textBanner) textBanner.textContent = 'Đang cập nhật...';
         }
         if (updateStatusPill) {
-            updateStatusPill.textContent = 'Đang cập nhật...';
+            updateStatusPill.innerHTML = `<span class="autocvat-spin" style="margin-right: 3px;">${ICONS.reload}</span> Đang cập nhật...`;
             updateStatusPill.style.background = '#fef08a';
             updateStatusPill.style.color = '#854d0e';
         }
@@ -3812,8 +3924,13 @@ const ICONS = {
             if (resp.ok) {
                 const data = await resp.json();
                 const newV = data.new_version || APP_VERSION;
+                if (iconAuto) iconAuto.innerHTML = ICONS.check;
+                if (textAuto) textAuto.textContent = 'Đã cập nhật thành công!';
+                if (iconBanner) iconBanner.innerHTML = ICONS.check;
+                if (textBanner) textBanner.textContent = 'Hoàn tất!';
+
                 if (updateStatusPill) {
-                    updateStatusPill.textContent = `Hoàn tất (v${newV})`;
+                    updateStatusPill.innerHTML = `<span style="margin-right: 3px;">${ICONS.check}</span> Hoàn tất (v${newV})`;
                     updateStatusPill.style.background = '#dcfce7';
                     updateStatusPill.style.color = '#15803d';
                 }
@@ -3843,6 +3960,8 @@ const ICONS = {
                 throw new Error(err.detail || 'Lỗi từ máy chủ khi cập nhật.');
             }
         } catch (e) {
+            if (iconAuto) iconAuto.innerHTML = ICONS.bolt;
+            if (iconBanner) iconBanner.innerHTML = ICONS.bolt;
             if (updateStatusPill) {
                 updateStatusPill.textContent = 'Lỗi cập nhật';
                 updateStatusPill.style.background = '#fee2e2';
@@ -3857,11 +3976,17 @@ const ICONS = {
         } finally {
             if (btnAutoUpdate) {
                 btnAutoUpdate.disabled = false;
-                if (btnAutoUpdateText) btnAutoUpdateText.textContent = 'Cập nhật tự động ngay';
+                if (textAuto && textAuto.textContent !== 'Đã cập nhật thành công!') {
+                    textAuto.textContent = 'Cập nhật tự động ngay';
+                    if (iconAuto) iconAuto.innerHTML = ICONS.bolt;
+                }
             }
             if (btnBannerUpdate) {
                 btnBannerUpdate.disabled = false;
-                btnBannerUpdate.textContent = 'Cập nhật ngay';
+                if (textBanner && textBanner.textContent !== 'Hoàn tất!') {
+                    textBanner.textContent = 'Cập nhật ngay';
+                    if (iconBanner) iconBanner.innerHTML = ICONS.bolt;
+                }
             }
         }
     }
@@ -3936,11 +4061,13 @@ const ICONS = {
     });
 
     btnMin.addEventListener('click', () => {
+        updateLabelsCountBadge();
         panel.style.display = 'none';
         badgeBtn.style.display = 'flex';
     });
     // badgeBtn click is now handled cleanly in makeDraggable to prevent conflict with dragging
     btnClose.addEventListener('click', () => {
+        updateLabelsCountBadge();
         panel.style.display = 'none';
         badgeBtn.style.display = 'flex';
     });
@@ -3976,6 +4103,7 @@ const ICONS = {
         await fetchCvatJobLabels(jobId);
         syncCvatJobFramesInfo();
         updateLabelsCountBadge();
+        setInterval(updateLabelsCountBadge, 2000);
 
         // Tự động kiểm tra bản cập nhật mới trên GitHub sau 2.5s
         setTimeout(() => checkForUpdates(true), 2500);
