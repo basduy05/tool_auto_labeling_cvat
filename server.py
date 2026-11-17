@@ -337,7 +337,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.8.10"
+    version="2.8.11"
 )
 
 app.add_middleware(
@@ -735,7 +735,7 @@ def health_check():
     return {
         "status": "online",
         "service": "AutoCVAT Assistant API Server v2.8",
-        "version": "2.8.10",
+        "version": "2.8.11",
         "device": device,
         "device_name": device_name,
         "available_models": get_available_models(),
@@ -756,10 +756,11 @@ def shutdown_server():
 
 @app.get("/api/update/check")
 def check_for_updates():
-    """Kiểm tra xem có commit hoặc code mới trên GitHub Remote không."""
+    """Kiểm tra xem có commit hoặc code mới trên GitHub Remote không (kết hợp cả raw VERSION và git fetch)."""
     import subprocess
+    import urllib.request
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    current_ver = "2.8.9"
+    current_ver = "2.8.10"
     ver_path = os.path.join(base_dir, "VERSION")
     if os.path.exists(ver_path):
         try:
@@ -769,47 +770,74 @@ def check_for_updates():
             pass
 
     has_update = False
+    remote_ver = None
     latest_commit = ""
     commit_messages = []
     commits_behind = 0
 
-    # 1. Thử qua git cục bộ
+    # 1. Kiểm tra siêu tốc tệp VERSION trực tiếp qua GitHub Raw CDN (không bị rate limit, tốc độ cao)
     try:
-        subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, timeout=6)
-        head_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=3)
-        remote_res = subprocess.run(["git", "rev-parse", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=3)
-        if head_res.returncode == 0 and remote_res.returncode == 0:
-            head_sha = head_res.stdout.strip()
-            remote_sha = remote_res.stdout.strip()
-            if head_sha != remote_sha:
-                log_res = subprocess.run(["git", "log", "HEAD..origin/main", "--oneline"], cwd=base_dir, capture_output=True, text=True, timeout=3)
-                if log_res.returncode == 0:
-                    lines = [line.strip() for line in log_res.stdout.strip().split("\n") if line.strip()]
-                    commit_messages = lines[:5]
-                    commits_behind = len(lines)
-                    has_update = commits_behind > 0
-                    latest_commit = remote_sha[:7]
+        req = urllib.request.Request(
+            "https://raw.githubusercontent.com/basduy05/tool_auto_labeling_cvat/main/VERSION",
+            headers={"User-Agent": "AutoCVAT-Updater", "Cache-Control": "no-cache"}
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            if resp.status == 200:
+                remote_ver = resp.read().decode("utf-8").strip()
+                if remote_ver and remote_ver != current_ver:
+                    # So sánh phiên bản SemVer đơn giản
+                    try:
+                        cur_parts = [int(p) for p in current_ver.split(".")]
+                        rem_parts = [int(p) for p in remote_ver.split(".")]
+                        if rem_parts > cur_parts:
+                            has_update = True
+                            commits_behind = 1
+                            commit_messages = [f"Phát hiện bản phát hành mới v{remote_ver} trên GitHub!"]
+                    except Exception:
+                        if remote_ver != current_ver:
+                            has_update = True
     except Exception:
         pass
 
-    # 2. Dự phòng qua GitHub API nếu git fetch không ra
+    # 2. Thử qua git cục bộ nếu có thư mục .git
+    git_dir = os.path.join(base_dir, ".git")
+    if os.path.exists(git_dir):
+        try:
+            subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, timeout=12)
+            head_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=4)
+            remote_res = subprocess.run(["git", "rev-parse", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=4)
+            if head_res.returncode == 0 and remote_res.returncode == 0:
+                head_sha = head_res.stdout.strip()
+                remote_sha = remote_res.stdout.strip()
+                latest_commit = remote_sha[:7]
+                if head_sha != remote_sha:
+                    log_res = subprocess.run(["git", "log", "HEAD..origin/main", "--oneline"], cwd=base_dir, capture_output=True, text=True, timeout=4)
+                    if log_res.returncode == 0:
+                        lines = [line.strip() for line in log_res.stdout.strip().split("\n") if line.strip()]
+                        if lines:
+                            commit_messages = lines[:5]
+                            commits_behind = len(lines)
+                            has_update = True
+        except Exception:
+            pass
+
+    # 3. Dự phòng qua GitHub Commits API nếu git fetch không ra
     if not has_update and not latest_commit:
         try:
-            import urllib.request
             req = urllib.request.Request(
                 "https://api.github.com/repos/basduy05/tool_auto_labeling_cvat/commits/main",
-                headers={"User-Agent": "AutoCVAT-Updater"}
+                headers={"User-Agent": "AutoCVAT-Updater", "Cache-Control": "no-cache"}
             )
-            with urllib.request.urlopen(req, timeout=4) as response:
+            with urllib.request.urlopen(req, timeout=5) as response:
                 if response.status == 200:
                     data = json.loads(response.read().decode())
                     remote_sha = data.get("sha", "")
                     commit_msg = data.get("commit", {}).get("message", "").split("\n")[0]
+                    latest_commit = remote_sha[:7] if remote_sha else ""
                     try:
                         local_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=3).stdout.strip()
                         if local_sha and remote_sha and not local_sha.startswith(remote_sha[:7]) and not remote_sha.startswith(local_sha[:7]):
                             has_update = True
-                            latest_commit = remote_sha[:7]
                             commit_messages = [f"{latest_commit} {commit_msg}"]
                             commits_behind = 1
                     except Exception:
@@ -820,6 +848,7 @@ def check_for_updates():
     return {
         "has_update": has_update,
         "current_version": current_ver,
+        "remote_version": remote_ver or current_ver,
         "latest_commit": latest_commit,
         "commits_behind": commits_behind,
         "commit_messages": commit_messages
@@ -827,24 +856,29 @@ def check_for_updates():
 
 
 @app.post("/api/update/apply")
-def apply_update():
-    """Tự động kéo code mới, cập nhật hệ thống và tự động xóa bỏ toàn bộ thư mục tạm."""
+def apply_update(restart: bool = False):
+    """Tự động kéo code mới nhất từ GitHub, cập nhật hệ thống và tự động xóa bỏ toàn bộ thư mục tạm."""
     import subprocess
     import shutil
     base_dir = os.path.dirname(os.path.abspath(__file__))
     temp_dir = os.path.join(base_dir, "_autocvat_update_tmp")
+    git_dir = os.path.join(base_dir, ".git")
 
     success = False
     details = ""
 
     try:
-        # Chiến lược 1: Thử git pull
-        pull_res = subprocess.run(["git", "pull", "origin", "main"], cwd=base_dir, capture_output=True, text=True, timeout=15)
-        if pull_res.returncode == 0:
-            success = True
-            details = pull_res.stdout.strip()
-        else:
-            # Chiến lược 2: Tải zip từ GitHub nếu git pull gặp xung đột
+        # Chiến lược 1: Nếu là git repo, dùng git fetch & reset hard để 100% không bao giờ bị xung đột
+        if os.path.exists(git_dir):
+            fetch_res = subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, text=True, timeout=20)
+            if fetch_res.returncode == 0:
+                reset_res = subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=10)
+                if reset_res.returncode == 0:
+                    success = True
+                    details = reset_res.stdout.strip() or "Đã đồng bộ sạch sẽ với origin/main."
+
+        # Chiến lược 2: Nếu không phải git hoặc git lỗi, tải zip từ GitHub
+        if not success:
             os.makedirs(temp_dir, exist_ok=True)
             zip_path = os.path.join(temp_dir, "repo.zip")
             import urllib.request
@@ -895,6 +929,19 @@ def apply_update():
             except Exception:
                 pass
 
+        # Tự động lập lịch khởi động lại server nếu có yêu cầu
+        if restart:
+            def schedule_restart():
+                time.sleep(1.2)
+                bat_path = os.path.join(base_dir, "Start_AutoCVAT_Server.bat")
+                if os.path.exists(bat_path):
+                    subprocess.Popen(["cmd.exe", "/c", bat_path], cwd=base_dir, shell=True)
+                else:
+                    subprocess.Popen([sys.executable, "server.py"], cwd=base_dir)
+                os._exit(0)
+            import threading
+            threading.Thread(target=schedule_restart, daemon=True).start()
+
         return {
             "status": "success",
             "new_version": new_ver,
@@ -903,6 +950,26 @@ def apply_update():
         }
     else:
         raise HTTPException(status_code=500, detail=f"Không thể cập nhật tự động: {details}")
+
+
+@app.post("/api/restart")
+def restart_server():
+    """Khởi động lại tiến trình server trong nền."""
+    import subprocess
+    import threading
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    bat_path = os.path.join(base_dir, "Start_AutoCVAT_Server.bat")
+
+    def do_restart():
+        time.sleep(0.8)
+        if os.path.exists(bat_path):
+            subprocess.Popen(["cmd.exe", "/c", bat_path], cwd=base_dir, shell=True)
+        else:
+            subprocess.Popen([sys.executable, "server.py"], cwd=base_dir)
+        os._exit(0)
+
+    threading.Thread(target=do_restart, daemon=True).start()
+    return {"status": "restarting", "message": "Server đang khởi động lại trong giây lát..."}
 
 
 @app.get("/models/evaluate")

@@ -17,6 +17,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.11] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Sync icons in persistence box, improve auto-updater with raw version check and extension auto-reload
+
 ## [2.8.10] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

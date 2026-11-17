@@ -83,6 +83,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             .catch(err => sendResponse({ ok: false, error: err.message }));
         return true;
     }
+
+    if (request.action === 'RELOAD_EXTENSION') {
+        console.log('[AutoCVAT Background] Nhận yêu cầu nạp lại Extension...');
+        sendResponse({ ok: true });
+        setTimeout(() => {
+            try {
+                chrome.runtime.reload();
+            } catch (e) {
+                console.warn('[AutoCVAT Background] Không thể reload extension tự động:', e);
+            }
+        }, 300);
+        return true;
+    }
 });
 
 console.log('[AutoCVAT Extension v2.8] Background Service Worker đã sẵn sàng!');

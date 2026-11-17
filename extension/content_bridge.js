@@ -107,7 +107,18 @@
     // 2. CẦU NỐI PROXY FETCH (VƯỢT LỖI MIXED CONTENT HTTPS & CHỐNG LỖI CONTEXT)
     // =========================================================================
     function onBridgeMessage(event) {
-        if (event.source !== window || !event.data || event.data.type !== 'AUTOCVAT_PROXY_REQUEST') {
+        if (event.source !== window || !event.data) return;
+
+        if (event.data.type === 'AUTOCVAT_RELOAD_EXTENSION_REQUEST') {
+            if (isExtensionContextValid()) {
+                try {
+                    chrome.runtime.sendMessage({ action: 'RELOAD_EXTENSION' }, () => {});
+                } catch (e) {}
+            }
+            return;
+        }
+
+        if (event.data.type !== 'AUTOCVAT_PROXY_REQUEST') {
             return;
         }
 

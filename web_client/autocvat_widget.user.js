@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.10
+// @version      2.8.11
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.8.10 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8.11 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Skeleton Human Pose (17 keypoints - person_vf17) theo cấu trúc elements chuẩn CVAT.
@@ -72,7 +72,9 @@ const ICONS = {
         plus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
         bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
         play: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`,
-        stop: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>`
+        stop: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>`,
+        download: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`,
+        copy: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`
     };
 
     const CONFIG = {
@@ -1236,11 +1238,13 @@ const ICONS = {
                             Nếu chạy qua Console, F5 trang sẽ làm mất tool. Hãy cài Tampermonkey hoặc dùng Extension để tự động nạp tool:
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 6px;">
-                            <button class="autocvat-btn-primary" id="autocvat-btn-install-userscript" style="font-size: 11px; padding: 6px 10px; justify-content: center;">
-                                📥 Cài đặt Tampermonkey Userscript (Tự động nạp khi F5)
+                            <button class="autocvat-btn-primary" id="autocvat-btn-install-userscript" style="font-size: 11px; padding: 7px 10px; justify-content: center; gap: 6px;">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.download}</span>
+                                <span>Cài đặt Tampermonkey Userscript (Tự động nạp khi F5)</span>
                             </button>
-                            <button class="autocvat-btn-secondary" id="autocvat-btn-copy-bookmarklet" style="font-size: 10.5px; padding: 5px 8px; justify-content: center;">
-                                ⭐ Sao chép mã Bookmarklet (Dán vào Bookmark)
+                            <button class="autocvat-btn-secondary" id="autocvat-btn-copy-bookmarklet" style="font-size: 10.5px; padding: 6px 8px; justify-content: center; gap: 6px;">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.copy}</span>
+                                <span>Sao chép mã Bookmarklet (Dán vào Bookmark)</span>
                             </button>
                         </div>
                     </div>
@@ -3684,37 +3688,46 @@ const ICONS = {
                         updateBanner.style.display = 'flex';
                         if (updateBannerText) {
                             const count = data.commits_behind || 1;
-                            updateBannerText.textContent = `🔔 Có code mới trên GitHub (+${count} cập nhật)!`;
+                            updateBannerText.textContent = `🔔 Có bản cập nhật mới trên GitHub (v${data.remote_version || data.current_version})!`;
                         }
                     }
                     if (updateStatusPill) {
-                        updateStatusPill.textContent = `Có code mới (+${data.commits_behind || 1})`;
+                        updateStatusPill.textContent = `Có bản mới (${data.remote_version ? 'v' + data.remote_version : '+' + (data.commits_behind || 1)})`;
                         updateStatusPill.style.background = '#fef08a';
                         updateStatusPill.style.color = '#854d0e';
                     }
-                    if (updateDesc && data.commit_messages && data.commit_messages.length > 0) {
-                        updateDesc.textContent = `Bản mới: ${data.commit_messages[0]} (Tự xóa bỏ thư mục tạm sau khi tải)`;
+                    if (updateDesc) {
+                        const commitMsg = (data.commit_messages && data.commit_messages.length > 0) ? ` - ${data.commit_messages[0]}` : '';
+                        updateDesc.textContent = `Bản mới trên GitHub: v${data.remote_version || 'mới nhất'}${commitMsg}. Bấm "Cập nhật tự động ngay" để kéo code về.`;
                     }
                 } else {
                     if (updateBanner) updateBanner.style.display = 'none';
                     if (updateStatusPill) {
-                        updateStatusPill.textContent = 'Đang là bản mới nhất';
+                        updateStatusPill.textContent = `Bản mới nhất (v${data.current_version || '2.8.10'})`;
                         updateStatusPill.style.background = '#dcfce7';
                         updateStatusPill.style.color = '#15803d';
                     }
                     if (!silent && updateLog) {
                         updateLog.style.display = 'block';
                         updateLog.style.color = '#15803d';
-                        updateLog.textContent = `✅ AutoCVAT đang ở phiên bản mới nhất (${data.current_version || 'v2.8'}).`;
+                        updateLog.textContent = `✅ AutoCVAT đang ở phiên bản mới nhất (v${data.current_version || '2.8.10'}).`;
                         setTimeout(() => { updateLog.style.display = 'none'; }, 5000);
                     }
                 }
+            } else {
+                throw new Error('HTTP ' + resp.status);
             }
         } catch (e) {
             if (!silent && updateStatusPill) {
-                updateStatusPill.textContent = 'Không kết nối được';
+                updateStatusPill.textContent = 'Chưa bật server';
                 updateStatusPill.style.background = '#fee2e2';
                 updateStatusPill.style.color = '#991b1b';
+            }
+            if (!silent && updateLog) {
+                updateLog.style.display = 'block';
+                updateLog.style.color = '#dc2626';
+                updateLog.textContent = `⚠️ Không kết nối được tới AI Server (Port 5000). Vui lòng bấm "Khởi động Server AI" trước.`;
+                setTimeout(() => { updateLog.style.display = 'none'; }, 6000);
             }
         }
     }
@@ -3740,15 +3753,15 @@ const ICONS = {
         if (updateLog) {
             updateLog.style.display = 'block';
             updateLog.style.color = '#1d4ed8';
-            updateLog.textContent = '🔄 Đang tải code mới từ GitHub và dọn dẹp tệp tạm...';
+            updateLog.textContent = '🔄 Đang kéo mã nguồn từ GitHub và dọn dẹp tệp tạm...';
         }
 
         try {
-            const resp = await smartFetch(`${CONFIG.serverUrl}/api/update/apply`, { method: 'POST' });
+            const resp = await smartFetch(`${CONFIG.serverUrl}/api/update/apply?restart=true`, { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
                 if (updateStatusPill) {
-                    updateStatusPill.textContent = `Hoàn tất (${data.new_version || 'v2.8'})`;
+                    updateStatusPill.textContent = `Hoàn tất (v${data.new_version || '2.8.10'})`;
                     updateStatusPill.style.background = '#dcfce7';
                     updateStatusPill.style.color = '#15803d';
                 }
@@ -3764,7 +3777,16 @@ const ICONS = {
                     headerVer.textContent = data.new_version.startsWith('v') ? data.new_version : `v${data.new_version}`;
                 }
 
-                alert(`🎉 CẬP NHẬT THÀNH CÔNG!\n\nPhiên bản mới: ${data.new_version || 'v2.8'}\nToàn bộ thư mục code tạm thời đã được tự động xóa bỏ sạch sẽ.\n\nVui lòng F5 trang hoặc khởi động lại Server để áp dụng trọn vẹn.`);
+                // Phát tín hiệu nạp lại Extension Chrome qua Content Bridge
+                try {
+                    window.postMessage({ type: 'AUTOCVAT_RELOAD_EXTENSION_REQUEST' }, '*');
+                } catch (e) {}
+
+                alert(`🎉 CẬP NHẬT THÀNH CÔNG!\n\nPhiên bản mới: v${data.new_version || '2.8.10'}\nToàn bộ thư mục tạm đã được tự động xóa bỏ sạch sẽ.\n\nTrang CVAT sẽ tự động tải lại (Reload) sau 2 giây để nạp giao diện mới!`);
+
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000);
             } else {
                 const err = await resp.json().catch(() => ({}));
                 throw new Error(err.detail || 'Lỗi từ máy chủ khi cập nhật.');
