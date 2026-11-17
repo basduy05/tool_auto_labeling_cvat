@@ -128,12 +128,24 @@ const ICONS = {
             --autocvat-font-body: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
 
+        /* Đồng bộ hóa 100% font chữ Manrope Bold cho toàn bộ các phần tử */
+        #autocvat-widget-root,
+        #autocvat-widget-root *,
+        #autocvat-preview-modal,
+        #autocvat-preview-modal *,
+        #autocvat-ab-modal,
+        #autocvat-ab-modal *,
+        #autocvat-global-popover,
+        #autocvat-global-popover * {
+            font-family: var(--autocvat-font-body);
+            font-weight: 600;
+        }
+
         #autocvat-widget-root {
             position: fixed;
             top: 70px;
             right: 20px;
             z-index: 2147483647;
-            font-family: var(--autocvat-font-body);
             color: #000000;
             user-select: none;
             font-size: 11.5px;
@@ -182,7 +194,7 @@ const ICONS = {
         }
 
         #autocvat-panel {
-            width: 530px;
+            width: 545px;
             max-width: calc(100vw - 32px);
             background-color: #fafaf9;
             background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
@@ -560,8 +572,9 @@ const ICONS = {
             text-align: left;
             border-bottom: 2px solid #000000;
             color: #000000;
-            font-weight: 800;
-            font-size: 11px;
+            font-family: var(--autocvat-font-body) !important;
+            font-weight: 800 !important;
+            font-size: 11.5px;
             position: sticky;
             top: 0;
             z-index: 2;
@@ -573,6 +586,14 @@ const ICONS = {
             color: #000000;
             font-weight: 600;
             vertical-align: middle;
+        }
+
+        .autocvat-id-cell {
+            font-family: var(--autocvat-font-pixel) !important;
+            font-size: 18px !important;
+            font-weight: 800 !important;
+            color: #334155 !important;
+            letter-spacing: 0.5px !important;
         }
 
         /* Custom Neo-Brutalist Checkbox: Dấu V (✓) và Dấu X (✕) */
@@ -683,17 +704,17 @@ const ICONS = {
             box-shadow: 5px 5px 0px #000000;
             max-height: 290px;
             overflow-y: auto;
-            width: 250px;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            width: 260px;
+            font-family: var(--autocvat-font-body) !important;
             display: none;
         }
         .autocvat-popover-group {
             padding: 5px 10px;
             background: #f1f5f9;
-            font-family: var(--autocvat-font-pixel);
-            font-size: 14px;
+            font-family: var(--autocvat-font-pixel) !important;
+            font-size: 16px;
             letter-spacing: 0.8px;
-            font-weight: 400;
+            font-weight: 800 !important;
             color: #0f172a;
             border-top: 1.5px solid #000000;
             border-bottom: 1px solid #cbd5e1;
@@ -705,9 +726,9 @@ const ICONS = {
         }
         .autocvat-popover-item {
             padding: 7px 12px;
-            font-family: var(--autocvat-font-body);
-            font-size: 11.5px;
-            font-weight: 500;
+            font-family: var(--autocvat-font-body) !important;
+            font-size: 12px;
+            font-weight: 700 !important;
             color: #0f172a;
             cursor: pointer;
             display: flex;
@@ -3068,7 +3089,7 @@ const ICONS = {
                 <td style="text-align: center; width: 44px; white-space: nowrap;">
                     <input type="checkbox" class="autocvat-custom-chk autocvat-label-chk" data-idx="${index}" ${l.enabled ? 'checked' : ''} title="${l.enabled ? 'Đang bật (Nhấp để tắt)' : 'Đang tắt (Nhấp để bật)'}">
                 </td>
-                <td style="font-weight: 800; font-size: 10.5px; color: #64748b; text-align: center; width: 50px; white-space: nowrap;">
+                <td class="autocvat-id-cell" style="text-align: center; width: 50px; white-space: nowrap;">
                     #${l.id}
                 </td>
                 <td style="white-space: nowrap;">

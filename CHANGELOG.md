@@ -10,6 +10,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.5] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Universal font enforcer, Handjet w:800-900 & Manrope w:600-800 bold typography, Handjet #ID cells
+
 ## [2.8.4] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
