@@ -7,6 +7,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.2] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Custom Neo-Brutalist dropdown popover, V/X checkboxes, 530px panel width, nowrap column headers
+
 ## [2.8.1] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
