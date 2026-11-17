@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.9.0 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.1 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.0';
-    const APP_COMMIT_SHA = '14d383c';
+    const APP_VERSION = '2.9.1';
+    const APP_COMMIT_SHA = '679ae35';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -2020,6 +2020,14 @@ const ICONS = {
             title = 'Mô Hình Không Phù Hợp hoặc Thiếu Trọng Số';
             explanation = `Mô hình <strong>[${activeModel}]</strong> gặp sự cố khi suy luận: ${rawMsg}`;
             solution = 'Mô hình này chưa tải xong file weights hoặc yêu cầu VRAM/RAM vượt mức hiện tại. Hãy chọn mô hình nhẹ hơn (như <strong>YOLO11 Nano</strong> hoặc <strong>MediaPipe Face Landmarker</strong>) và thử lại.';
+        } else if (lower.includes('invalid length') || lower.includes('skeleton') || (lower.includes('cvat api lỗi') && lower.includes('shapes'))) {
+            type = 'CVAT';
+            badge = '🔵 LỖI ĐỒNG BỘ SHAPE CVAT';
+            badgeColor = '#1e40af';
+            badgeBg = '#bfdbfe';
+            title = 'Toạ Độ Không Khớp Chuẩn CVAT API (Skeleton/Shape Length)';
+            explanation = `CVAT từ chối lưu dữ liệu: ${rawMsg}. Cấu trúc toạ độ (points/elements) của hình vẽ chưa khớp yêu cầu của loại nhãn trong CVAT.`;
+            solution = 'Hệ thống đã tự động chuẩn hóa toạ độ points: [] cho Skeleton và ánh xạ elements theo sublabels CVAT. Hãy bấm <strong>Thử lại ngay</strong> để lưu lại nhãn.';
         } else if (lower.includes('blob') || lower.includes('canvas') || lower.includes('frame') || lower.includes('401') || lower.includes('403') || lower.includes('token') || lower.includes('cvat')) {
             type = 'CVAT';
             badge = '🔵 LỖI DỮ LIỆU CVAT';
@@ -2563,10 +2571,24 @@ const ICONS = {
             }
         }
 
-        if (rawShape.type === 'skeleton') {
-            const elements = [];
-            const sublabels = labelDef?.sublabels || [];
+        // Xác định loại hình đích tương thích tối đa với cấu hình nhãn trong CVAT
+        let targetType = rawShape.type || 'rectangle';
+        if (labelDef?.type && labelDef.type !== 'any') {
+            targetType = labelDef.type;
+        }
 
+        // =========================================================================
+        // TRƯỜNG HỢP 1: SKELETON (Khung xương người hoặc Face Keypoints)
+        // Chuẩn CVAT REST API:
+        // 1. type: 'skeleton'
+        // 2. points: BẮT BUỘC LÀ MẢNG RỖNG [] (len == 0). Bất kỳ toạ độ nào trong points đều gây lỗi 400 invalid length.
+        // 3. elements: Danh sách các sublabel points con [{ type: 'points', label_id, points: [x, y], ... }]
+        // =========================================================================
+        if (targetType === 'skeleton') {
+            const elements = [];
+            const sublabels = Array.isArray(labelDef?.sublabels) ? labelDef.sublabels : [];
+
+            // 1A. Nếu rawShape có sẵn mảng elements (từ YOLO Pose hoặc Face Landmarker)
             if (Array.isArray(rawShape.elements) && rawShape.elements.length > 0) {
                 rawShape.elements.forEach((el, idx) => {
                     let matchedSublabel = sublabels.find(sl => {
@@ -2576,16 +2598,40 @@ const ICONS = {
                     }) || sublabels[idx];
 
                     if (matchedSublabel) {
+                        let pt = Array.isArray(el.points) && el.points.length >= 2 
+                            ? [Math.round(el.points[0] * 10) / 10, Math.round(el.points[1] * 10) / 10]
+                            : [0, 0];
                         elements.push({
                             type: 'points',
                             frame: rawShape.frame,
                             label_id: Number(matchedSublabel.id),
-                            points: el.points,
+                            points: pt,
                             outside: !!el.outside,
                             occluded: false,
                             attributes: []
                         });
                     }
+                });
+            } 
+            // 1B. Nếu rawShape là bounding box (ví dụ YOLO Detect) nhưng label trong CVAT bắt buộc là skeleton
+            else if (sublabels.length > 0 && Array.isArray(rawShape.points) && rawShape.points.length >= 4) {
+                const minX = Math.min(rawShape.points[0], rawShape.points[2]);
+                const minY = Math.min(rawShape.points[1], rawShape.points[3]);
+                const maxX = Math.max(rawShape.points[0], rawShape.points[2]);
+                const maxY = Math.max(rawShape.points[1], rawShape.points[3]);
+                const midX = Math.round(((minX + maxX) / 2) * 10) / 10;
+                const midY = Math.round(((minY + maxY) / 2) * 10) / 10;
+
+                sublabels.forEach((sl) => {
+                    elements.push({
+                        type: 'points',
+                        frame: rawShape.frame,
+                        label_id: Number(sl.id),
+                        points: [midX, midY],
+                        outside: true, // Đánh dấu placeholder outside để annotator tinh chỉnh
+                        occluded: false,
+                        attributes: []
+                    });
                 });
             }
 
@@ -2594,23 +2640,59 @@ const ICONS = {
                 frame: rawShape.frame,
                 label_id: Number(rawShape.label_id),
                 elements: elements,
-                points: [], // Bắt buộc là mảng rỗng [] theo chuẩn CVAT REST API để tránh lỗi 400 invalid length
+                points: [], // BẮT BUỘC RỖNG TUYỆT ĐỐI THEO CHUẨN CVAT REST API ĐỂ TRÁNH LỖI 400 INVALID LENGTH
                 occluded: false,
                 attributes: attrList,
                 source: 'manual'
             };
         }
 
-        let shapeType = rawShape.type || 'rectangle';
-        if (labelDef?.type && labelDef.type !== 'any') {
-            shapeType = labelDef.type;
+        // =========================================================================
+        // TRƯỜNG HỢP 2: RECTANGLE / POLYGON / POLYLINE / POINTS
+        // =========================================================================
+        let finalPoints = Array.isArray(rawShape.points) ? [...rawShape.points] : [];
+
+        // Nếu rawShape là skeleton nhưng nhãn CVAT chỉ hỗ trợ rectangle (downcast sang BBox)
+        if (targetType === 'rectangle') {
+            if (Array.isArray(rawShape.box) && rawShape.box.length >= 4) {
+                finalPoints = [
+                    Math.round(rawShape.box[0] * 10) / 10,
+                    Math.round(rawShape.box[1] * 10) / 10,
+                    Math.round(rawShape.box[2] * 10) / 10,
+                    Math.round(rawShape.box[3] * 10) / 10
+                ];
+            } else if (finalPoints.length > 4) {
+                // Rút trích Bounding Box [minX, minY, maxX, maxY] từ polygon hoặc keypoints
+                const xs = [];
+                const ys = [];
+                for (let i = 0; i < finalPoints.length; i += 2) {
+                    if (finalPoints[i] !== undefined && finalPoints[i+1] !== undefined) {
+                        xs.push(finalPoints[i]);
+                        ys.push(finalPoints[i+1]);
+                    }
+                }
+                if (xs.length > 0 && ys.length > 0) {
+                    finalPoints = [
+                        Math.round(Math.min(...xs) * 10) / 10,
+                        Math.round(Math.min(...ys) * 10) / 10,
+                        Math.round(Math.max(...xs) * 10) / 10,
+                        Math.round(Math.max(...ys) * 10) / 10
+                    ];
+                }
+            } else if (finalPoints.length === 4) {
+                finalPoints = finalPoints.map(p => Math.round(Number(p) * 10) / 10);
+            }
+        } else if (targetType === 'polygon' && finalPoints.length === 4) {
+            // Chuyển BBox [x1, y1, x2, y2] thành Polygon 4 góc [x1,y1, x2,y1, x2,y2, x1,y2]
+            const [x1, y1, x2, y2] = finalPoints;
+            finalPoints = [x1, y1, x2, y1, x2, y2, x1, y2].map(p => Math.round(Number(p) * 10) / 10);
         }
 
         return {
-            type: shapeType,
+            type: targetType,
             frame: rawShape.frame,
             label_id: Number(rawShape.label_id),
-            points: rawShape.points,
+            points: finalPoints,
             occluded: (rawShape.occluded_level !== undefined && String(rawShape.occluded_level) !== '0') || !!rawShape.occluded,
             attributes: attrList,
             source: 'manual'
@@ -3793,9 +3875,21 @@ const ICONS = {
                             await triggerCvatCanvasRefresh();
                         } catch (err) {
                             console.error('[AutoCVAT] Save error:', err);
-                            statusMsg.textContent = `Lỗi lưu nhãn: ${err.message}`;
-                            finishLiveProgress(false, err.message);
-                            alert(`Lỗi lưu nhãn: ${err.message}`);
+                            const diag = diagnoseAutoCvatError(err, { model: activeModel, frameNo, jobId });
+                            statusMsg.textContent = `Lỗi lưu nhãn: ${diag.title}`;
+                            finishLiveProgress(false, `${diag.badge}: ${diag.title}`);
+                            showErrorBanner(diag, () => {
+                                pushShapesToCvat(jobId, confirmedShapes)
+                                    .then(() => {
+                                        statusMsg.textContent = `Đã gán ${confirmedShapes.length} đối tượng vào frame ${frameNo}!`;
+                                        finishLiveProgress(true, `Đã lưu ${confirmedShapes.length} nhãn thành công!`);
+                                        triggerCvatCanvasRefresh();
+                                    })
+                                    .catch(retryErr => {
+                                        const reDiag = diagnoseAutoCvatError(retryErr, { model: activeModel, frameNo, jobId });
+                                        showErrorBanner(reDiag);
+                                    });
+                            });
                         } finally {
                             CONFIG.isProcessing = false;
                             btnAnnotateCurrent.disabled = false;

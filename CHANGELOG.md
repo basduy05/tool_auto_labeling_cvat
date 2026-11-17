@@ -22,6 +22,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.1] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- fix: resolve CVAT API 400 invalid length for shape type 'skeleton' error in formatCvatShape
+
 ## [2.9.0] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
