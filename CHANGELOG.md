@@ -9,6 +9,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.4] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Apply Handjet & Manrope fonts, custom review checkbox, reactive conf slider, CVAT batch frame range, compact badge
+
 ## [2.8.3] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
