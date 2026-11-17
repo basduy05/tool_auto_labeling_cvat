@@ -68,6 +68,8 @@ const ICONS = {
         frameSource: 'api',
         cvatLabels: [],              // Danh sách nhãn [{id, name, color, enabled, yolo_cls, attributes}]
         availableModels: ['yolo11m.pt', 'yolo11s.pt', 'yolo11n.pt', 'vinai_vehicle_best.pt', 'yolo11n-pose.pt', 'yolov8m-seg.pt'],
+        jobStartFrame: 0,
+        jobStopFrame: 8,
         isProcessing: false,
         stopBatch: false
     };
@@ -138,7 +140,7 @@ const ICONS = {
         #autocvat-global-popover,
         #autocvat-global-popover * {
             font-family: var(--autocvat-font-body);
-            font-weight: 600;
+            font-weight: 700;
         }
 
         #autocvat-widget-root {
@@ -160,7 +162,7 @@ const ICONS = {
             font-family: var(--autocvat-font-pixel);
             font-size: 18px;
             letter-spacing: 0.5px;
-            font-weight: 700;
+            font-weight: 800;
             cursor: grab;
             display: flex;
             align-items: center;
@@ -386,7 +388,7 @@ const ICONS = {
             margin-bottom: 4px;
             color: #0f172a;
             font-size: 11px;
-            font-weight: 700;
+            font-weight: 800;
             
             letter-spacing: 0.3px;
         }
@@ -397,7 +399,7 @@ const ICONS = {
             border: 2px solid #000000;
             border-radius: 4px;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             color: #000000;
             background: #ffffff;
             box-sizing: border-box;
@@ -523,7 +525,7 @@ const ICONS = {
             box-shadow: 2px 2px 0px #000000;
             padding: 7px 10px;
             font-size: 11px;
-            font-weight: 700;
+            font-weight: 800;
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -549,7 +551,7 @@ const ICONS = {
             cursor: pointer;
             font-size: 11px;
             color: #000000;
-            font-weight: 700;
+            font-weight: 800;
         }
 
         .autocvat-table-container {
@@ -584,14 +586,14 @@ const ICONS = {
             padding: 6px 10px;
             border-bottom: 1px solid #e2e8f0;
             color: #000000;
-            font-weight: 600;
+            font-weight: 700;
             vertical-align: middle;
         }
 
         .autocvat-id-cell {
             font-family: var(--autocvat-font-pixel) !important;
             font-size: 18px !important;
-            font-weight: 800 !important;
+            font-weight: 900 !important;
             color: #334155 !important;
             letter-spacing: 0.5px !important;
         }
@@ -657,7 +659,7 @@ const ICONS = {
             padding: 6px 10px !important;
             font-family: var(--autocvat-font-body) !important;
             font-size: 11px !important;
-            font-weight: 600 !important;
+            font-weight: 700 !important;
             border: 2px solid #000000 !important;
             box-shadow: 2px 2px 0px #000000 !important;
             background: #ffffff !important;
@@ -714,7 +716,7 @@ const ICONS = {
             font-family: var(--autocvat-font-pixel) !important;
             font-size: 16px;
             letter-spacing: 0.8px;
-            font-weight: 800 !important;
+            font-weight: 900 !important;
             color: #0f172a;
             border-top: 1.5px solid #000000;
             border-bottom: 1px solid #cbd5e1;
@@ -728,7 +730,7 @@ const ICONS = {
             padding: 7px 12px;
             font-family: var(--autocvat-font-body) !important;
             font-size: 12px;
-            font-weight: 700 !important;
+            font-weight: 800 !important;
             color: #0f172a;
             cursor: pointer;
             display: flex;
@@ -760,7 +762,7 @@ const ICONS = {
             border: 1.5px solid #000000;
             border-radius: 3px;
             font-size: 10px;
-            font-weight: 800;
+            font-weight: 900;
             box-shadow: 1px 1px 0px #000000;
             
         }
@@ -1108,7 +1110,7 @@ const ICONS = {
                         </select>
                     </div>
                     <div class="autocvat-form-group">
-                        <label>Ngưỡng tin cậy (Confidence): <span id="autocvat-conf-val" style="font-family: var(--autocvat-font-pixel); font-size: 18px; font-weight: 700; color: #1e293b;">0.20</span></label>
+                        <label>Ngưỡng tin cậy (Confidence): <span id="autocvat-conf-val" style="font-family: var(--autocvat-font-pixel); font-size: 18px; font-weight: 900; color: #1e293b;">0.20</span></label>
                         <input type="range" id="autocvat-conf-slider" min="0.05" max="0.90" step="0.05" value="0.20" style="width: 100%;">
                     </div>
                     
@@ -1280,21 +1282,98 @@ const ICONS = {
         confSlider.addEventListener('change', updateConfVal);
     }
 
-    // Đồng bộ thông tin Frame chính xác từ CVAT
-    function syncCvatJobFramesInfo() {
-        let jobStart = 0;
-        let jobStop = 0;
-        const ctx = getCvatInternalContext();
-        if (ctx.jobInstance) {
-            jobStart = ctx.jobInstance.startFrame !== undefined ? ctx.jobInstance.startFrame : 0;
-            jobStop = ctx.jobInstance.stopFrame !== undefined ? ctx.jobInstance.stopFrame : 0;
+    // Đồng bộ thông tin Frame chuẩn xác từ CVAT REST API & Phản hồi 2 chiều
+    function syncBatchFrameDisplay(s, e, preset) {
+        const jobStart = CONFIG.jobStartFrame !== undefined ? CONFIG.jobStartFrame : 0;
+        const jobStop = CONFIG.jobStopFrame !== undefined ? CONFIG.jobStopFrame : 8;
+        const count = Math.max(1, e - s + 1);
+
+        if (batchTotalFramesSpan) {
+            batchTotalFramesSpan.textContent = count;
         }
-        const cur = getCurrentFrameNumber();
-        if (jobStop < cur) jobStop = cur + 50;
 
         if (batchJobInfoSpan) {
-            batchJobInfoSpan.textContent = `Job: Frame ${jobStart} → ${jobStop}`;
+            batchJobInfoSpan.textContent = `Job: Frame ${jobStart} → ${jobStop} (Đang chọn: ${s} → ${e})`;
         }
+
+        if (preset === 'custom') {
+            const customText = `✏️ Tùy chỉnh (Frame ${s} → Frame ${e})`;
+            if (batchPresetSelect) {
+                const customOpt = batchPresetSelect.querySelector('option[value="custom"]');
+                if (customOpt) customOpt.text = customText;
+            }
+            const triggerBtn = document.getElementById('autocvat-batch-range-preset-trigger');
+            if (triggerBtn) {
+                const txt = triggerBtn.querySelector('.autocvat-dropdown-text');
+                if (txt) txt.textContent = customText;
+            }
+        }
+    }
+
+    async function syncCvatJobFramesInfo() {
+        let jobStart = null;
+        let jobStop = null;
+
+        // 1. Kiểm tra từ window.cvat.job
+        if (window.cvat && window.cvat.job) {
+            if (typeof window.cvat.job.startFrame === 'number') jobStart = window.cvat.job.startFrame;
+            if (typeof window.cvat.job.stopFrame === 'number') jobStop = window.cvat.job.stopFrame;
+        }
+
+        // 2. Kiểm tra từ React Fiber Context & Redux Store
+        const ctx = getCvatInternalContext();
+        if (ctx.jobInstance) {
+            if (jobStart === null && typeof ctx.jobInstance.startFrame === 'number') jobStart = ctx.jobInstance.startFrame;
+            if (jobStop === null && typeof ctx.jobInstance.stopFrame === 'number') jobStop = ctx.jobInstance.stopFrame;
+        }
+        if (ctx.reduxStore) {
+            try {
+                const s = ctx.reduxStore.getState();
+                const pl = s?.annotation?.player?.frame;
+                if (pl) {
+                    if (jobStart === null && typeof pl.start === 'number') jobStart = pl.start;
+                    if (jobStop === null && typeof pl.stop === 'number') jobStop = pl.stop;
+                }
+                const jInst = s?.annotation?.job?.instance;
+                if (jInst) {
+                    if (jobStart === null && typeof jInst.startFrame === 'number') jobStart = jInst.startFrame;
+                    if (jobStop === null && typeof jInst.stopFrame === 'number') jobStop = jInst.stopFrame;
+                }
+            } catch (e) {}
+        }
+
+        // 3. Truy vấn trực tiếp CVAT REST API /api/jobs/{jobId}
+        const jobId = getJobIdFromUrl();
+        if ((jobStart === null || jobStop === null) && jobId) {
+            try {
+                const resp = await fetch(`/api/jobs/${jobId}`, { credentials: 'include' });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (typeof data.start_frame === 'number') jobStart = data.start_frame;
+                    if (typeof data.stop_frame === 'number') jobStop = data.stop_frame;
+                }
+            } catch (e) {}
+        }
+
+        // 4. Dự phòng từ /api/tasks/{taskId} nếu cần
+        const taskId = getTaskIdFromUrl();
+        if ((jobStart === null || jobStop === null) && taskId) {
+            try {
+                const tResp = await fetch(`/api/tasks/${taskId}`, { credentials: 'include' });
+                if (tResp.ok) {
+                    const tData = await tResp.json();
+                    if (jobStart === null) jobStart = 0;
+                    if (jobStop === null && typeof tData.size === 'number') jobStop = Math.max(0, tData.size - 1);
+                }
+            } catch (e) {}
+        }
+
+        const cur = getCurrentFrameNumber();
+        if (jobStart === null) jobStart = 0;
+        if (jobStop === null) jobStop = Math.max(cur, 8);
+
+        CONFIG.jobStartFrame = jobStart;
+        CONFIG.jobStopFrame = jobStop;
 
         updateBatchFrameInputsFromPreset();
     }
@@ -1303,56 +1382,64 @@ const ICONS = {
         if (!batchPresetSelect || !batchStartInput || !batchStopInput) return;
         const preset = batchPresetSelect.value;
         const cur = getCurrentFrameNumber();
-        let jobStart = 0;
-        let jobStop = cur + 50;
-        const ctx = getCvatInternalContext();
-        if (ctx.jobInstance) {
-            jobStart = ctx.jobInstance.startFrame !== undefined ? ctx.jobInstance.startFrame : 0;
-            jobStop = ctx.jobInstance.stopFrame !== undefined ? ctx.jobInstance.stopFrame : cur + 50;
-        }
+        const jobStart = CONFIG.jobStartFrame !== undefined ? CONFIG.jobStartFrame : 0;
+        const jobStop = CONFIG.jobStopFrame !== undefined ? CONFIG.jobStopFrame : 8;
+
+        let s = cur;
+        let e = cur;
 
         if (preset === 'next5') {
-            batchStartInput.value = cur;
-            batchStopInput.value = Math.min(jobStop, cur + 4);
+            s = cur;
+            e = Math.min(jobStop, cur + 4);
+            batchStartInput.value = s;
+            batchStopInput.value = e;
         } else if (preset === 'next10') {
-            batchStartInput.value = cur;
-            batchStopInput.value = Math.min(jobStop, cur + 9);
+            s = cur;
+            e = Math.min(jobStop, cur + 9);
+            batchStartInput.value = s;
+            batchStopInput.value = e;
         } else if (preset === 'next20') {
-            batchStartInput.value = cur;
-            batchStopInput.value = Math.min(jobStop, cur + 19);
+            s = cur;
+            e = Math.min(jobStop, cur + 19);
+            batchStartInput.value = s;
+            batchStopInput.value = e;
         } else if (preset === 'toEnd') {
-            batchStartInput.value = cur;
-            batchStopInput.value = jobStop;
+            s = cur;
+            e = jobStop;
+            batchStartInput.value = s;
+            batchStopInput.value = e;
         } else if (preset === 'allJob') {
-            batchStartInput.value = jobStart;
-            batchStopInput.value = jobStop;
+            s = jobStart;
+            e = jobStop;
+            batchStartInput.value = s;
+            batchStopInput.value = e;
+        } else if (preset === 'custom') {
+            s = parseInt(batchStartInput.value) || jobStart;
+            e = parseInt(batchStopInput.value) || jobStop;
         }
 
-        updateBatchTotalCount();
+        syncBatchFrameDisplay(s, e, preset);
     }
 
-    function updateBatchTotalCount() {
-        if (!batchStartInput || !batchStopInput || !batchTotalFramesSpan) return;
+    function handleManualFrameInputChange() {
         const s = parseInt(batchStartInput.value) || 0;
         const e = parseInt(batchStopInput.value) || 0;
-        const count = Math.max(1, e - s + 1);
-        batchTotalFramesSpan.textContent = count;
+        if (batchPresetSelect) {
+            batchPresetSelect.value = 'custom';
+        }
+        syncBatchFrameDisplay(s, e, 'custom');
     }
 
     if (batchPresetSelect) {
         batchPresetSelect.addEventListener('change', updateBatchFrameInputsFromPreset);
     }
     if (batchStartInput) {
-        batchStartInput.addEventListener('input', () => {
-            if (batchPresetSelect) batchPresetSelect.value = 'custom';
-            updateBatchTotalCount();
-        });
+        batchStartInput.addEventListener('input', handleManualFrameInputChange);
+        batchStartInput.addEventListener('change', handleManualFrameInputChange);
     }
     if (batchStopInput) {
-        batchStopInput.addEventListener('input', () => {
-            if (batchPresetSelect) batchPresetSelect.value = 'custom';
-            updateBatchTotalCount();
-        });
+        batchStopInput.addEventListener('input', handleManualFrameInputChange);
+        batchStopInput.addEventListener('change', handleManualFrameInputChange);
     }
 
     const progressBox = document.getElementById('autocvat-progress-box');
@@ -2935,14 +3022,23 @@ const ICONS = {
         globalPopover.id = 'autocvat-global-popover';
         document.body.appendChild(globalPopover);
     }
+    let currentActiveTriggerEl = null;
 
     function closeGlobalPopover() {
         if (globalPopover) {
             globalPopover.style.display = 'none';
         }
+        currentActiveTriggerEl = null;
     }
 
     function openUnifiedDropdown({ title, items, currentVal, triggerEl, onSelect }) {
+        // Cơ chế Toggle: Nếu popover đang mở tại chính trigger này -> bấm lần 2 sẽ thu lại ngay
+        if (globalPopover && globalPopover.style.display === 'block' && currentActiveTriggerEl === triggerEl) {
+            closeGlobalPopover();
+            return;
+        }
+        currentActiveTriggerEl = triggerEl;
+
         let html = '';
         if (title) {
             html += `<div class="autocvat-popover-group" style="background:#e2e8f0; font-size:12px;">${title}</div>`;
@@ -3154,6 +3250,7 @@ const ICONS = {
         renderLabelsTable();
         updateActiveLabelsSummary();
         updateModelRecommendationCard();
+        syncCvatJobFramesInfo();
     });
 
     document.getElementById('autocvat-btn-deselect-all').addEventListener('click', () => {
@@ -3161,6 +3258,7 @@ const ICONS = {
         renderLabelsTable();
         updateActiveLabelsSummary();
         updateModelRecommendationCard();
+        syncCvatJobFramesInfo();
     });
 
     // =========================================================================

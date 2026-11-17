@@ -11,6 +11,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.6] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Dropfield toggle on click 2, CVAT REST API frame retrieval, dynamic batch frame preset label, subtle font bolding
+
 ## [2.8.5] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
