@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "fit_images": 19,
+  "normalization": "predicted eye-center distance",
+  "parts": {
+    "longmaytrai": {
+      "x_scale": 0.85,
+      "x_offset": 0.06272384963964658,
+      "y_scale": 0.8507342068698147,
+      "y_offset": 0.030919214883958178
+    },
+    "longmayphai": {
+      "x_scale": 0.8551152770969275,
+      "x_offset": -0.025488940896570177,
+      "y_scale": 0.9197294473244602,
+      "y_offset": 0.014288063539705907
+    },
+    "songmui": {
+      "x_scale": 0.9683565316340186,
+      "x_offset": 0.012856697881696057,
+      "y_scale": 1.045015960768425,
+      "y_offset": 0.03277554672328602
+    },
+    "mattrai": {
+      "x_scale": 0.9022733006153263,
+      "x_offset": 0.002853006441128546,
+      "y_scale": 0.9756947256028793,
+      "y_offset": -0.005185747735341177
+    },
+    "matphai": {
+      "x_scale": 0.9383927704178513,
+      "x_offset": 0.0063476407510603405,
+      "y_scale": 1.014593430835759,
+      "y_offset": -0.004779641020592889
+    },
+    "moingoai": {
+      "x_scale": 1.0457958254735775,
+      "x_offset": -0.003558027198381766,
+      "y_scale": 0.9133121472031075,
+      "y_offset": 0.00275085386364217
+    },
+    "moitrong": {
+      "x_scale": 1.0351675400642937,
+      "x_offset": 0.0008817044573197248,
+      "y_scale": 1.090428874330176,
+      "y_offset": 0.014521282091571119
+    }
+  },
+  "fit_image_names": [
+    "000000.png",
+    "000001.png",
+    "000003.png",
+    "000004.png",
+    "000005.png",
+    "000006.png",
+    "000007.png",
+    "000008.png",
+    "000009.png",
+    "000010.png",
+    "000011.png",
+    "000012.png",
+    "000013.png",
+    "000014.png",
+    "000015.png",
+    "000016.png",
+    "000017.png",
+    "000018.png",
+    "000019.png"
+  ],
+  "dataset": "C:\\Users\\Laptop\\Downloads\\dataset_100",
+  "fit_subset": "First 20 file names only; validation records excluded from fitting"
+}

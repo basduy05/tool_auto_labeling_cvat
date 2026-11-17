@@ -19,3 +19,9 @@ AutoCVAT_Extension_*/
 # Allow extension assets and packaged zip
 !extension/**
 !AutoCVAT_Extension_v*.zip
+# Small calibration coefficients and aggregate evaluation reports
+!weights/face_landmark_calibration.json
+!reports/dataset_100_baseline/summary.json
+!reports/dataset_100_final/summary.json
+!reports/dataset_100_final/part_errors.png
+!reports/dataset_100_calibrated/face_landmark_calibration.json

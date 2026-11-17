@@ -22,7 +22,8 @@
   },
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -42,7 +43,7 @@
       ],
       "js": ["content_loader.js"],
       "run_at": "document_idle",
-      "world": "MAIN"
+      "world": "ISOLATED"
     }
   ],
   "web_accessible_resources": [

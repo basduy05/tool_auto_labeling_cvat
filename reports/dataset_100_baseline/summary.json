@@ -1,0 +1,160 @@
+{
+  "dataset": "C:\\Users\\Laptop\\Downloads\\dataset_100",
+  "shared_points": 46,
+  "normalization": "GT face bounding-box diagonal from points 0..67",
+  "matching": "Highest bounding-box IoU, minimum 0.2; other unannotated faces are not counted as false positives",
+  "notes": [
+    "The 70-point files contain 68 face landmarks plus two extra points; evaluation uses only the 46 mapped common landmarks.",
+    "First 20 file names are a calibration subset; remaining 80 are validation. Subject independence is not established.",
+    "PCK denominators include missed faces. Pixel errors are conditional on a matched detection."
+  ],
+  "modes": {
+    "fast": {
+      "all": {
+        "images": 100,
+        "detected": 93,
+        "missed": 7,
+        "detection_rate_pct": 93.0,
+        "mean_error_px_detected": 4.939464840497413,
+        "median_error_px_detected": 4.468276603778162,
+        "p95_image_error_px_detected": 7.944057627641143,
+        "mean_nme_bbox_diagonal_pct": 2.0998751311427366,
+        "pck_5px_all_images_pct": 57.41304347826087,
+        "pck_10px_all_images_pct": 84.17391304347827,
+        "needs_review_images": 0,
+        "mean_seconds": 0.05114140599995153,
+        "part_mean_error_px": {
+          "longmaytrai": 7.590126958326518,
+          "longmayphai": 6.680567143442942,
+          "songmui": 6.331142443031428,
+          "mattrai": 3.575041742392416,
+          "matphai": 4.201565903683295,
+          "moingoai": 4.391795572011084,
+          "moitrong": 3.8970187051650877
+        }
+      },
+      "calibration": {
+        "images": 20,
+        "detected": 19,
+        "missed": 1,
+        "detection_rate_pct": 95.0,
+        "mean_error_px_detected": 4.764174348910595,
+        "median_error_px_detected": 4.317016986728123,
+        "p95_image_error_px_detected": 8.200246377775727,
+        "mean_nme_bbox_diagonal_pct": 2.021236501225746,
+        "pck_5px_all_images_pct": 61.52173913043478,
+        "pck_10px_all_images_pct": 87.17391304347827,
+        "needs_review_images": 0,
+        "mean_seconds": 0.052444035000098664,
+        "part_mean_error_px": {
+          "longmaytrai": 8.105777109932353,
+          "longmayphai": 6.388410910657411,
+          "songmui": 5.777978279454483,
+          "mattrai": 2.827234014890252,
+          "matphai": 4.086764341020309,
+          "moingoai": 4.484587706365829,
+          "moitrong": 3.533765527158415
+        }
+      },
+      "validation": {
+        "images": 80,
+        "detected": 74,
+        "missed": 6,
+        "detection_rate_pct": 92.5,
+        "mean_error_px_detected": 4.984471858607542,
+        "median_error_px_detected": 4.476587848442021,
+        "p95_image_error_px_detected": 7.827845747404547,
+        "mean_nme_bbox_diagonal_pct": 2.120066130716018,
+        "pck_5px_all_images_pct": 56.38586956521739,
+        "pck_10px_all_images_pct": 83.42391304347827,
+        "needs_review_images": 0,
+        "mean_seconds": 0.05081574874991475,
+        "part_mean_error_px": {
+          "longmaytrai": 7.457730297779077,
+          "longmayphai": 6.755580230239228,
+          "songmui": 6.473171079625509,
+          "mattrai": 3.7670464291835124,
+          "matphai": 4.231041980583251,
+          "moingoai": 4.367970564541623,
+          "moitrong": 3.9902864130316655
+        }
+      }
+    },
+    "thorough": {
+      "all": {
+        "images": 100,
+        "detected": 93,
+        "missed": 7,
+        "detection_rate_pct": 93.0,
+        "mean_error_px_detected": 4.929606716100862,
+        "median_error_px_detected": 4.487420484899497,
+        "p95_image_error_px_detected": 7.979184960434122,
+        "mean_nme_bbox_diagonal_pct": 2.0959686446479675,
+        "pck_5px_all_images_pct": 57.84782608695652,
+        "pck_10px_all_images_pct": 84.1304347826087,
+        "needs_review_images": 4,
+        "mean_seconds": 0.2614940559999195,
+        "part_mean_error_px": {
+          "longmaytrai": 7.66356274015529,
+          "longmayphai": 6.787549817126774,
+          "songmui": 6.302572674761363,
+          "mattrai": 3.5421510107977547,
+          "matphai": 4.262002679515412,
+          "moingoai": 4.315921282346681,
+          "moitrong": 3.835009740643089
+        }
+      },
+      "calibration": {
+        "images": 20,
+        "detected": 19,
+        "missed": 1,
+        "detection_rate_pct": 95.0,
+        "mean_error_px_detected": 4.821729200799953,
+        "median_error_px_detected": 4.156693173847336,
+        "p95_image_error_px_detected": 8.062248590402938,
+        "mean_nme_bbox_diagonal_pct": 2.042082735630969,
+        "pck_5px_all_images_pct": 61.95652173913044,
+        "pck_10px_all_images_pct": 86.08695652173913,
+        "needs_review_images": 1,
+        "mean_seconds": 0.2962990300001366,
+        "part_mean_error_px": {
+          "longmaytrai": 8.34948111851996,
+          "longmayphai": 6.679931018537244,
+          "songmui": 5.884494166042742,
+          "mattrai": 2.9524207797671744,
+          "matphai": 4.272211120696518,
+          "moingoai": 4.358529609615296,
+          "moitrong": 3.433044896146894
+        }
+      },
+      "validation": {
+        "images": 80,
+        "detected": 74,
+        "missed": 6,
+        "detection_rate_pct": 92.5,
+        "mean_error_px_detected": 4.9573049970565,
+        "median_error_px_detected": 4.5353225496156195,
+        "p95_image_error_px_detected": 7.96816383835711,
+        "mean_nme_bbox_diagonal_pct": 2.1098042158820616,
+        "pck_5px_all_images_pct": 56.82065217391305,
+        "pck_10px_all_images_pct": 83.6413043478261,
+        "needs_review_images": 3,
+        "mean_seconds": 0.25279281249986524,
+        "part_mean_error_px": {
+          "longmaytrai": 7.487448561926524,
+          "longmayphai": 6.815181670818679,
+          "songmui": 6.409917156729657,
+          "mattrai": 3.6935682322785786,
+          "matphai": 4.259381593266209,
+          "moingoai": 4.3049813064263605,
+          "moitrong": 3.9382169304461656
+        }
+      }
+    }
+  },
+  "paired_detected_images": 93,
+  "paired_mean_error_px": {
+    "fast": 4.939464840497413,
+    "thorough": 4.929606716100862
+  }
+}

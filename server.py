@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 import uvicorn
 from ultralytics import YOLO
+from nodes.FaceCalibration import apply_face_calibration, validate_calibration
 
 # Standard 80 COCO classes
 COCO_CLASSES = [
@@ -70,6 +71,20 @@ SYNONYM_GROUPS = {
     "moingoai": ["moingoai", "moi_ngoai", "moi ngoai", "môi ngoài", "outerlip", "outerlips", "lipouter", "outer_lip", "vienmoingoai"],
     "moitrong": ["moitrong", "moi_trong", "moi trong", "môi trong", "innerlip", "innerlips", "lipinner", "inner_lip", "longmoi", "vienmoitrong"]
 }
+
+FACE_PART_NAMES = ("longmaytrai", "longmayphai", "songmui", "mattrai", "matphai", "moingoai", "moitrong", "face")
+
+
+def resolve_face_labels(name_to_cvat_id: Dict[str, int]) -> Dict[str, int]:
+    matched = {}
+    for part_key in FACE_PART_NAMES:
+        aliases = {normalize_text_key(name) for name in SYNONYM_GROUPS[part_key]}
+        for label_name, label_id in name_to_cvat_id.items():
+            if normalize_text_key(label_name) in aliases:
+                matched[part_key] = label_id
+                break
+    return matched
+
 
 def resolve_cvat_label_id(detected_name: str, cls_id: int, parsed_mapping: Dict[int, int], name_to_cvat_id: Dict[str, int], is_coco: bool = True) -> Optional[int]:
     """Phân giải chính xác nhãn CVAT theo tên đối tượng, từ điển ngữ nghĩa thông minh và chuẩn hóa tiếng Việt."""
@@ -222,11 +237,59 @@ MODEL_PROFILES = {
     }
 }
 
+def overlapping_regions(width: int, height: int) -> List[tuple]:
+    """Four overlapping views, in original-image coordinates."""
+    if max(width, height) < 640 or min(width, height) < 320:
+        return []
+    tile_w, tile_h = int(width * 0.65), int(height * 0.65)
+    return [(x, y, x + tile_w, y + tile_h)
+            for y in (0, height - tile_h) for x in (0, width - tile_w)]
+
+
+def box_iou(first, second) -> float:
+    intersection = max(0.0, min(first[2], second[2]) - max(first[0], second[0])) * max(0.0, min(first[3], second[3]) - max(first[1], second[1]))
+    first_area = max(0.0, first[2]-first[0]) * max(0.0, first[3]-first[1])
+    second_area = max(0.0, second[2]-second[0]) * max(0.0, second[3]-second[1])
+    union = first_area + second_area - intersection
+    return intersection / union if union > 0 else 0.0
+
+
+def suppress_duplicate_detections(detections, threshold=0.7):
+    """Keep overlapping distinct objects and never merge or relabel neighbours."""
+    kept = []
+    for detection in sorted(detections, key=lambda item: item['conf'], reverse=True):
+        if any(detection['cls_id'] == previous['cls_id'] and box_iou(detection['box'], previous['box']) >= threshold for previous in kept):
+            continue
+        kept.append(detection)
+    return kept
+
+
+def flag_uncorroborated_detections(detections):
+    """Low-score objects seen only in a supplementary view need human approval."""
+    for detection in detections:
+        detection['requires_confirmation'] = detection.get('view_id', 0) != 0 and detection['conf'] < 0.45 and not any(
+            other is not detection and other.get('view_id', 0) != detection.get('view_id', 0) and
+            other['cls_id'] == detection['cls_id'] and box_iou(other['box'], detection['box']) >= 0.5
+            for other in detections
+        )
+    return detections
+
+
 class FaceLandmarkDetector:
     _instance = None
 
     def __init__(self):
         self.detector = None
+        self.calibration = None
+        calibration_path=os.path.join(os.path.dirname(__file__),'weights','face_landmark_calibration.json')
+        if os.path.isfile(calibration_path):
+            try:
+                with open(calibration_path,encoding='utf-8') as file:
+                    calibration=json.load(file)
+                if not validate_calibration(calibration): raise ValueError('Invalid or unbounded calibration coefficients')
+                self.calibration=calibration
+            except Exception as error:
+                print(f'[AutoCVAT AI Server] Calibration ignored: {error}')
         self._init_detector()
 
     def _init_detector(self):
@@ -262,7 +325,39 @@ class FaceLandmarkDetector:
             cls._instance = FaceLandmarkDetector()
         return cls._instance
 
-    def extract_landmarks(self, img_bgr: np.ndarray) -> List[Dict[str, Any]]:
+    def _refine_points(self, rgb, points):
+        """Check a closer face crop; retain the original if the two estimates disagree."""
+        h, w = rgb.shape[:2]
+        values = np.asarray(points, dtype=np.float64)
+        low, high = values.min(axis=0), values.max(axis=0)
+        size = float(max(high-low))
+        if size < 8 or size > min(w, h) * 0.5:
+            return points, False, None
+        padding = int(size * 0.45)
+        x0, y0 = max(0, int(low[0])-padding), max(0, int(low[1])-padding)
+        x1, y1 = min(w, int(high[0])+padding+1), min(h, int(high[1])+padding+1)
+        import mediapipe as mp
+        crop = rgb[y0:y1, x0:x1].copy()
+        if not crop.size:
+            return points, True, None
+        result = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=crop))
+        candidates = []
+        for landmarks in result.face_landmarks:
+            refined = np.asarray([(landmark.x * (x1-x0)+x0, landmark.y * (y1-y0)+y0) for landmark in landmarks])
+            if refined.shape != values.shape or not np.isfinite(refined).all():
+                continue
+            bbox = [*refined.min(axis=0), *refined.max(axis=0)]
+            overlap = box_iou([*low, *high], bbox)
+            if overlap >= 0.5:
+                candidates.append((overlap, refined))
+        if not candidates:
+            return points, True, None
+        refined = max(candidates, key=lambda candidate: candidate[0])[1]
+        displacement = float(np.mean(np.linalg.norm(values-refined, axis=1)))
+        stable = displacement <= max(2.0, size * 0.04)
+        return ((values + refined) / 2).tolist() if stable else points, not stable, round(displacement, 2)
+
+    def extract_landmarks(self, img_bgr: np.ndarray, high_recall: bool = True, calibrate: bool = True) -> List[Dict[str, Any]]:
         """Trích xuất 7 thành phần giải phẫu khuôn mặt cho tất cả người trong ảnh."""
         if self.detector is None or img_bgr is None:
             return []
@@ -273,9 +368,40 @@ class FaceLandmarkDetector:
             rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
             mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             result = self.detector.detect(mp_img)
+            detected_faces = [(landmarks, 0, 0, w, h) for landmarks in result.face_landmarks]
+            if high_recall or not detected_faces:
+                # Full-frame face detection can miss small faces in driving scenes.
+                # Haar proposes crops; MediaPipe still validates each face and landmarks.
+                cascade = getattr(self, '_face_cascade', None)
+                if cascade is None:
+                    cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+                    self._face_cascade = cascade
+                if not cascade.empty():
+                    candidates = cascade.detectMultiScale(
+                        cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY),
+                        scaleFactor=1.1, minNeighbors=3, minSize=(30, 30)
+                    )
+                    for x, y, box_w, box_h in candidates:
+                        padding = int(max(box_w, box_h) * 0.5)
+                        x0, y0 = max(0, int(x) - padding), max(0, int(y) - padding)
+                        x1, y1 = min(w, int(x + box_w) + padding), min(h, int(y + box_h) + padding)
+                        crop = rgb[y0:y1, x0:x1].copy()
+                        if not crop.size:
+                            continue
+                        crop_result = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=crop))
+                        detected_faces.extend((landmarks, x0, y0, x1-x0, y1-y0) for landmarks in crop_result.face_landmarks)
 
-            if not result.face_landmarks:
-                return []
+            if high_recall:
+                for x0, y0, x1, y1 in overlapping_regions(w, h):
+                    tile_result = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb[y0:y1, x0:x1].copy()))
+                    detected_faces.extend((landmarks, x0, y0, x1-x0, y1-y0) for landmarks in tile_result.face_landmarks)
+                gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+                if float(gray.mean()) < 65 or float(gray.std()) < 30:
+                    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
+                    lab[:, :, 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[:, :, 0])
+                    enhanced = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
+                    enhanced_result = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=enhanced))
+                    detected_faces.extend((landmarks, 0, 0, w, h) for landmarks in enhanced_result.face_landmarks)
 
             # Danh sách chỉ số MediaPipe cho từng thành phần
             SONG_MUI_IDX = [168, 6, 197, 195, 5, 4]
@@ -287,12 +413,35 @@ class FaceLandmarkDetector:
             INNER_LIP_IDX = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95, 78]
 
             faces_data = []
-            for lms in result.face_landmarks:
-                all_pts = [(l.x * w, l.y * h) for l in lms]
+            for lms, offset_x, offset_y, face_width, face_height in detected_faces:
+                all_pts = [(l.x * face_width + offset_x, l.y * face_height + offset_y) for l in lms]
+                if len(all_pts) < 468 or not np.isfinite(all_pts).all():
+                    continue
                 xs = [p[0] for p in all_pts]
                 ys = [p[1] for p in all_pts]
                 min_x, max_x = max(0.0, min(xs)), min(float(w), max(xs))
                 min_y, max_y = max(0.0, min(ys)), min(float(h), max(ys))
+                duplicate = False
+                for existing_face in faces_data:
+                    ex1, ey1, ex2, ey2 = existing_face['box']
+                    intersection = max(0, min(max_x, ex2) - max(min_x, ex1)) * max(0, min(max_y, ey2) - max(min_y, ey1))
+                    union = (max_x-min_x) * (max_y-min_y) + (ex2-ex1) * (ey2-ey1) - intersection
+                    if union > 0 and intersection / union > 0.5:
+                        duplicate = True
+                        break
+                if duplicate:
+                    continue
+
+                needs_review, disagreement = False, None
+                if high_recall:
+                    try:
+                        all_pts, needs_review, disagreement = self._refine_points(rgb, all_pts)
+                    except Exception as error:
+                        print(f'[AutoCVAT AI Server] Face refinement warning: {error}')
+                        needs_review = True
+                    xs, ys = [point[0] for point in all_pts], [point[1] for point in all_pts]
+                    min_x, max_x = max(0.0, min(xs)), min(float(w), max(xs))
+                    min_y, max_y = max(0.0, min(ys)), min(float(h), max(ys))
 
                 def to_flat(indices):
                     flat = []
@@ -318,6 +467,8 @@ class FaceLandmarkDetector:
                     right_eye = to_flat(EYE_RIGHT_ANAT)
 
                 face_dict = {
+                    "needs_review": needs_review,
+                    "localization_disagreement_px": disagreement,
                     "box": [round(min_x, 1), round(min_y, 1), round(max_x, 1), round(max_y, 1)],
                     "longmaytrai": left_brow,
                     "longmayphai": right_brow,
@@ -327,6 +478,8 @@ class FaceLandmarkDetector:
                     "moingoai": to_flat(OUTER_LIP_IDX),
                     "moitrong": to_flat(INNER_LIP_IDX)
                 }
+                if calibrate and getattr(self,'calibration',None):
+                    face_dict=apply_face_calibration(face_dict,self.calibration)
                 faces_data.append(face_dict)
 
             return faces_data
@@ -365,16 +518,7 @@ def get_available_models() -> List[str]:
         if os.path.exists(d):
             found.extend(glob.glob(os.path.join(d, "*.pt")))
 
-    models = [os.path.basename(m) for m in found]
-    defaults = [
-        "yolo11m.pt", "yolo11s.pt", "yolo11n.pt",
-        "vinai_vehicle_best.pt",
-        "yolo11n-pose.pt", "yolo11m-pose.pt",
-        "yolov8m-seg.pt", "yolo11n-seg.pt"
-    ]
-    for d in defaults:
-        if d not in models:
-            models.append(d)
+    models = [os.path.basename(m) for m in found if os.path.isfile(m)]
     return sorted(list(set(models)))
 
 
@@ -390,14 +534,23 @@ def load_model(model_name: str) -> YOLO:
             model_name,
             os.path.join(os.getcwd(), model_name),
         ]
-        target_path = model_name
+        target_path = None
         for p in candidate_paths:
-            if os.path.exists(p):
+            if os.path.isfile(p):
                 target_path = p
                 break
 
+        if target_path is None:
+            raise HTTPException(status_code=503, detail=(
+                f"Không tìm thấy model '{model_name}'. "
+                "Hãy đặt file model vào thư mục weights rồi thử lại."
+            ))
+
         print(f"[AutoCVAT Server] Loading model: {target_path} ...")
-        MODEL_CACHE[model_name] = YOLO(target_path)
+        try:
+            MODEL_CACHE[model_name] = YOLO(target_path)
+        except Exception as error:
+            raise HTTPException(status_code=503, detail=f"Không nạp được model '{model_name}': {error}") from error
         print(f"[AutoCVAT Server] Model '{model_name}' loaded successfully.")
     return MODEL_CACHE[model_name]
 
@@ -867,6 +1020,46 @@ def preload_model(model_name: str = Form(DEFAULT_MODEL_NAME)):
 # ==============================================================================
 # Lõi Suy Luận Nội Bộ (Internal Inference Engine)
 # ==============================================================================
+def collect_yolo_boxes(predictions, model_names, parsed_mapping, label_names, model_name,
+                       image_width, image_height, min_area, *, offset_x=0, offset_y=0,
+                       view_width=None, view_height=None, with_masks=False, with_keypoints=False, view_id=0):
+    if not hasattr(predictions, 'boxes') or predictions.boxes is None:
+        return []
+    view_width = image_width if view_width is None else view_width
+    view_height = image_height if view_height is None else view_height
+    boxes = predictions.boxes.xyxy.cpu().numpy()
+    scores = predictions.boxes.conf.cpu().numpy()
+    classes = predictions.boxes.cls.cpu().numpy().astype(int)
+    detections = []
+    for index, (coordinates, score, cls_id) in enumerate(zip(boxes, scores, classes)):
+        cls_id = int(cls_id)
+        detected_name = str(model_names.get(cls_id, '')).lower()
+        label_id = resolve_cvat_label_id(detected_name, cls_id, parsed_mapping, label_names, is_coco='vinai' not in model_name)
+        if label_id is None or not np.isfinite(coordinates).all():
+            continue
+        x1, y1, x2, y2 = map(float, coordinates)
+        # A box cut by an internal tile edge is incomplete; another overlapping
+        # tile or the full-image pass supplies the complete object.
+        if ((offset_x > 0 and x1 <= 2) or (offset_y > 0 and y1 <= 2) or
+            (offset_x + view_width < image_width and x2 >= view_width-2) or
+            (offset_y + view_height < image_height and y2 >= view_height-2)):
+            continue
+        x1, x2 = np.clip([x1+offset_x, x2+offset_x], 0, image_width)
+        y1, y2 = np.clip([y1+offset_y, y2+offset_y], 0, image_height)
+        if (x2-x1) * (y2-y1) < min_area or min(x2-x1, y2-y1) < 3:
+            continue
+        detections.append({
+            'box': [round(float(value), 1) for value in (x1, y1, x2, y2)],
+            'conf': round(float(score), 3), 'cls_id': cls_id,
+            'detected_name': detected_name, 'label_name': detected_name or f'class_{cls_id}',
+            'cvat_label_id': label_id,
+            'mask_index': index if with_masks else None,
+            'kp_index': index if with_keypoints else None,
+            'view_id': view_id
+        })
+    return detections
+
+
 def execute_model_inference(
     img: np.ndarray,
     model_name: str,
@@ -885,31 +1078,38 @@ def execute_model_inference(
     if guideline_rules is None: guideline_rules = {}
 
     img_h, img_w = img.shape[:2]
-    min_box_area = guideline_rules.get("min_box_area", 150)
+    min_box_area = guideline_rules.get("min_box_area", 64)
     border_margin = guideline_rules.get("border_margin", 3.0)
+    high_recall = guideline_rules.get('high_recall', True) is not False
 
-    # Load model
-    model = load_model(model_name)
-    model_names_map = model.names if hasattr(model, "names") else {}
-
-    is_segmentation = (task == "segment")
-    is_pose = (task in ("pose", "skeleton") or "pose" in model_name)
-
+    matched_face_labels = resolve_face_labels(name_to_cvat_id)
+    face_label_ids = set(matched_face_labels.values())
+    face_only = task == 'face' or model_name == 'mediapipe-face' or (
+        bool(name_to_cvat_id) and all(label_id in face_label_ids for label_id in name_to_cvat_id.values())
+    )
+    is_segmentation = not face_only and task == "segment"
+    is_pose = not face_only and (task in ("pose", "skeleton") or "pose" in model_name)
+    model_names_map = {}
+    predictions = None
     t_before = time.time()
-    try:
-        results = model.predict(
-            source=img,
-            conf=conf,
-            iou=iou,
-            imgsz=imgsz,
-            retina_masks=is_segmentation,
-            verbose=False
-        )
-    except Exception as e:
-        raise RuntimeError(f"Inference failed with model '{model_name}': {e}")
+    if not face_only:
+        model = load_model(model_name)
+        model_names_map = model.names if hasattr(model, "names") else {}
+        try:
+            results = model.predict(
+                source=img,
+                conf=conf,
+                iou=iou,
+                imgsz=imgsz,
+                retina_masks=is_segmentation,
+                max_det=1000,
+                verbose=False
+            )
+            predictions = results[0]
+        except Exception as error:
+            raise HTTPException(status_code=500, detail=f"Suy luận model '{model_name}' thất bại: {error}") from error
     t_after = time.time()
 
-    predictions = results[0]
     raw_detections = []
 
     has_masks = (is_segmentation and hasattr(predictions, "masks") and predictions.masks is not None)
@@ -919,48 +1119,25 @@ def execute_model_inference(
     keypoints_xy = predictions.keypoints.xy.cpu().numpy() if has_keypoints else None
     keypoints_conf = predictions.keypoints.conf.cpu().numpy() if has_keypoints else None
 
-    if hasattr(predictions, "boxes") and predictions.boxes is not None:
-        boxes = predictions.boxes.xyxy.cpu().numpy()
-        confs = predictions.boxes.conf.cpu().numpy()
-        classes = predictions.boxes.cls.cpu().numpy().astype(int)
-
-        for i in range(len(boxes)):
-            box = boxes[i]
-            score = float(confs[i])
-            cls_id = int(classes[i])
-            detected_name = model_names_map.get(cls_id, "").lower()
-
-            # Phân giải nhãn CVAT thông minh (tách biệt COCO và VinAI Custom Model)
-            is_coco_model = ("vinai" not in model_name)
-            cvat_label_id = resolve_cvat_label_id(detected_name, cls_id, parsed_mapping, name_to_cvat_id, is_coco=is_coco_model)
-            if cvat_label_id is None:
-                continue
-
-            x1, y1, x2, y2 = float(box[0]), float(box[1]), float(box[2]), float(box[3])
-            x1 = max(0.0, min(float(img_w), x1))
-            y1 = max(0.0, min(float(img_h), y1))
-            x2 = max(0.0, min(float(img_w), x2))
-            y2 = max(0.0, min(float(img_h), y2))
-
-            box_w = x2 - x1
-            box_h = y2 - y1
-            if (box_w * box_h) < min_box_area or box_w < 3 or box_h < 3:
-                continue
-
-            item = {
-                "box": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
-                "conf": round(score, 3),
-                "cls_id": cls_id,
-                "detected_name": detected_name,
-                "label_name": detected_name or f"class_{cls_id}",
-                "cvat_label_id": cvat_label_id,
-                "mask_index": i if has_masks else None,
-                "kp_index": i if has_keypoints else None
-            }
-            raw_detections.append(item)
+    raw_detections = collect_yolo_boxes(
+        predictions, model_names_map, parsed_mapping, name_to_cvat_id, model_name,
+        img_w, img_h, min_box_area, with_masks=has_masks, with_keypoints=has_keypoints
+    )
+    if high_recall and not face_only and not is_pose and not is_segmentation:
+        for view_id, (x0, y0, x1, y1) in enumerate(overlapping_regions(img_w, img_h), start=1):
+            try:
+                tile_predictions = model.predict(source=img[y0:y1, x0:x1].copy(), conf=conf, iou=iou,
+                                                 imgsz=min(imgsz, 960), max_det=1000, verbose=False)[0]
+            except Exception as error:
+                raise HTTPException(status_code=500, detail=f"Quét vùng ảnh bằng '{model_name}' thất bại: {error}") from error
+            raw_detections.extend(collect_yolo_boxes(
+                tile_predictions, model_names_map, parsed_mapping, name_to_cvat_id, model_name,
+                img_w, img_h, min_box_area, offset_x=x0, offset_y=y0, view_width=x1-x0, view_height=y1-y0, view_id=view_id
+            ))
+        t_after = time.time()
 
     # Khử trùng lặp box & lồng khối xe tải
-    cleaned_detections = suppress_contained_and_duplicate_vehicles(raw_detections, iou_thresh=iou)
+    cleaned_detections = suppress_duplicate_detections(flag_uncorroborated_detections(raw_detections)) if high_recall else suppress_contained_and_duplicate_vehicles(raw_detections, iou_thresh=iou)
 
     # Tính toán thuộc tính tự động (truncated, occluded_level, can_review)
     enriched_detections = calculate_attributes(cleaned_detections, img_w, img_h, border_margin=border_margin)
@@ -1083,24 +1260,25 @@ def execute_model_inference(
             "occluded": d["occluded"],
             "occluded_level": d["occluded_level"],
             "truncated": d["truncated"],
-            "can_review": d["can_review"],
+            "can_review": "true" if d.get('requires_confirmation') else d["can_review"],
+            "requires_confirmation": d.get('requires_confirmation', False),
             "attributes": [],
             "source": "manual"
         })
 
     # Trích xuất Face Landmarks & Face Skeletons chi tiết (MediaPipe FaceMesh)
     # Tự động kích hoạt khi project có bất kỳ nhãn giải phẫu mặt nào (longmaytrai, songmui, moingoai,...)
-    face_part_names = ["longmaytrai", "longmayphai", "songmui", "mattrai", "matphai", "moingoai", "moitrong", "face"]
-    matched_face_labels = {}
-    for part_key in face_part_names:
-        resolved_id = resolve_cvat_label_id(part_key, 0, parsed_mapping, name_to_cvat_id, False)
-        if resolved_id is not None:
-            matched_face_labels[part_key] = resolved_id
-
-    should_run_face = bool(matched_face_labels) or (task in ("face", "pose", "skeleton", "all")) or ("pose" in model_name)
+    should_run_face = face_only or bool(matched_face_labels) or (task in ("pose", "skeleton", "all")) or ("pose" in model_name)
     if should_run_face and img is not None:
         fl_detector = FaceLandmarkDetector.get_instance()
-        face_results = fl_detector.extract_landmarks(img)
+        if matched_face_labels and fl_detector.detector is None:
+            raise HTTPException(status_code=503, detail=(
+                "Chưa khởi tạo được MediaPipe Face Landmarker. "
+                "Kiểm tra thư viện mediapipe và weights/face_landmarker.task, rồi khởi động lại AI server."
+            ))
+        face_results = fl_detector.extract_landmarks(img, high_recall=high_recall,
+                                                     calibrate=guideline_rules.get('calibrate_landmarks',True) is not False)
+        t_after = time.time()
         for f in face_results:
             # Bounding box toàn bộ khuôn mặt
             if "face" in matched_face_labels:
@@ -1109,12 +1287,14 @@ def execute_model_inference(
                     "frame": frame_number,
                     "label_id": matched_face_labels["face"],
                     "label_name": "face",
-                    "confidence": 98,
+                    "confidence": None,
                     "points": f["box"],
                     "occluded": False,
                     "occluded_level": "0",
                     "truncated": "no",
-                    "can_review": "false",
+                    "can_review": "true" if f.get('needs_review') else "false",
+                    "requires_confirmation": bool(f.get('needs_review')),
+                    "localization_disagreement_px": f.get('localization_disagreement_px'),
                     "attributes": [],
                     "source": "manual"
                 })
@@ -1130,12 +1310,14 @@ def execute_model_inference(
                             "frame": frame_number,
                             "label_id": matched_face_labels[part_key],
                             "label_name": part_key,
-                            "confidence": 97,
+                            "confidence": None,
                             "points": pts,
                             "occluded": False,
                             "occluded_level": "0",
                             "truncated": "no",
-                            "can_review": "false",
+                            "can_review": "true" if f.get('needs_review') else "false",
+                            "requires_confirmation": bool(f.get('needs_review')),
+                            "localization_disagreement_px": f.get('localization_disagreement_px'),
                             "attributes": [],
                             "source": "manual"
                         })
@@ -1146,7 +1328,7 @@ def execute_model_inference(
         "image_width": img_w,
         "image_height": img_h,
         "detected_count": len(shapes),
-        "model_used": model_name,
+        "model_used": "MediaPipe Face Landmarker" if face_only else model_name,
         "timing": {
             "inference_ms": round((t_after - t_before) * 1000, 1),
         },

@@ -1,0 +1,88 @@
+{
+  "dataset": "C:\\Users\\Laptop\\Downloads\\dataset_100",
+  "shared_points": 46,
+  "normalization": "GT face bounding-box diagonal from points 0..67",
+  "matching": "Highest bounding-box IoU, minimum 0.2; other unannotated faces are not counted as false positives",
+  "notes": [
+    "The 70-point files contain 68 face landmarks plus two extra points; evaluation uses only the 46 mapped common landmarks.",
+    "First 20 file names are a calibration subset; remaining 80 are validation. Subject independence is not established.",
+    "PCK denominators include missed faces. Pixel errors are conditional on a matched detection."
+  ],
+  "modes": {
+    "thorough": {
+      "all": {
+        "images": 100,
+        "detected": 93,
+        "missed": 7,
+        "detection_rate_pct": 93.0,
+        "mean_error_px_detected": 4.419211734869676,
+        "median_error_px_detected": 3.806668089296148,
+        "p95_image_error_px_detected": 7.486144146998185,
+        "mean_nme_bbox_diagonal_pct": 1.875794861902911,
+        "pck_5px_all_images_pct": 63.869565217391305,
+        "pck_10px_all_images_pct": 86.65217391304348,
+        "needs_review_images": 4,
+        "mean_seconds": 0.15646572999994532,
+        "part_mean_error_px": {
+          "longmaytrai": 5.331703614848366,
+          "longmayphai": 5.586286857346584,
+          "songmui": 6.0120799118102015,
+          "mattrai": 3.388652866228305,
+          "matphai": 4.068546545996829,
+          "moingoai": 4.245402197978951,
+          "moitrong": 3.619680618336416
+        }
+      },
+      "calibration": {
+        "images": 20,
+        "detected": 19,
+        "missed": 1,
+        "detection_rate_pct": 95.0,
+        "mean_error_px_detected": 4.201529959592765,
+        "median_error_px_detected": 3.370975159117308,
+        "p95_image_error_px_detected": 7.406418122272927,
+        "mean_nme_bbox_diagonal_pct": 1.7750473020345536,
+        "pck_5px_all_images_pct": 69.67391304347827,
+        "pck_10px_all_images_pct": 88.04347826086956,
+        "needs_review_images": 1,
+        "mean_seconds": 0.1711962549999953,
+        "part_mean_error_px": {
+          "longmaytrai": 5.17917980515452,
+          "longmayphai": 5.228131542856184,
+          "songmui": 5.641711556970249,
+          "mattrai": 2.792600375159209,
+          "matphai": 4.116937814017894,
+          "moingoai": 4.23372232886031,
+          "moitrong": 3.300634761493292
+        }
+      },
+      "validation": {
+        "images": 80,
+        "detected": 74,
+        "missed": 6,
+        "detection_rate_pct": 92.5,
+        "mean_error_px_detected": 4.475103001494829,
+        "median_error_px_detected": 3.9042686233445965,
+        "p95_image_error_px_detected": 7.470970306829365,
+        "mean_nme_bbox_diagonal_pct": 1.9016624786258676,
+        "pck_5px_all_images_pct": 62.41847826086956,
+        "pck_10px_all_images_pct": 86.30434782608695,
+        "needs_review_images": 3,
+        "mean_seconds": 0.15278309874993284,
+        "part_mean_error_px": {
+          "longmaytrai": 5.370865133553544,
+          "longmayphai": 5.678245654310336,
+          "songmui": 6.107174489404242,
+          "mattrai": 3.541693370691992,
+          "matphai": 4.056121760964391,
+          "moingoai": 4.248401083293197,
+          "moitrong": 3.701597797796137
+        }
+      }
+    }
+  },
+  "paired_detected_images": 93,
+  "paired_mean_error_px": {
+    "thorough": 4.419211734869676
+  }
+}

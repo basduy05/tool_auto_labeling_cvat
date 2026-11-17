@@ -60,6 +60,8 @@
         conf: 0.20,
         iou: 0.65,
         imgsz: 1280,
+        highRecall: true,
+        calibrateLandmarks: true,
         minimizePoints: true,
         reviewBeforeSave: true,      // Mặc định BẬT xác nhận trước khi lưu
         autoReloadAfterAnnotate: false, // TUYỆT ĐỐI KHÔNG TỰ ĐỘNG RELOAD TRANG (Tránh mất tool console)
@@ -75,6 +77,10 @@
         if (savedUrl) CONFIG.serverUrl = savedUrl;
         const savedReview = localStorage.getItem('autocvat_review_before_save');
         if (savedReview !== null) CONFIG.reviewBeforeSave = (savedReview === 'true');
+        const savedHighRecall = localStorage.getItem('autocvat_high_recall');
+        if (savedHighRecall !== null) CONFIG.highRecall = savedHighRecall === 'true';
+        const savedCalibration = localStorage.getItem('autocvat_calibrate_landmarks');
+        if (savedCalibration !== null) CONFIG.calibrateLandmarks = savedCalibration === 'true';
     } catch (e) {}
 
     // Giao diện sáng màu (Light Theme)
@@ -629,6 +635,7 @@
                             <option value="detect">Khung hình chữ nhật (BBox)</option>
                             <option value="segment">Đa giác phân vùng (Polygon Mask)</option>
                             <option value="pose">Khung xương & Khuôn mặt (Skeleton & Face)</option>
+                            <option value="face">Điểm khuôn mặt (Face Landmarks)</option>
                         </select>
                     </div>
 
@@ -644,6 +651,7 @@
                             <option value="yolo11m.pt">YOLO11 Medium (Bắt xe máy & xe ở xa)</option>
                             <option value="vinai_vehicle_best.pt">Xe cộ VN (VinAI Model - Car/Truck/Bus/Van)</option>
                             <option value="yolo11n-pose.pt">YOLO11 Pose (Khớp xương Skeleton & Face)</option>
+                            <option value="mediapipe-face">MediaPipe Face Landmarker (7 vùng khuôn mặt)</option>
                             <option value="yolov8m-seg.pt">YOLOv8 Medium Seg (Đa giác Polygon)</option>
                             <option value="yolo11s.pt">YOLO11 Small (Cân bằng)</option>
                             <option value="yolo11n.pt">YOLO11 Nano (Siêu nhẹ CPU)</option>
@@ -788,6 +796,20 @@
                 <!-- TAB 4: CẤU HÌNH -->
                 <div id="autocvat-tab-settings" style="display: none;">
                     <div class="autocvat-form-group">
+                        <label class="autocvat-switch-label">
+                            <input type="checkbox" id="autocvat-high-recall-toggle" ${CONFIG.highRecall ? 'checked' : ''}>
+                            <span><strong>Quét kỹ:</strong> tìm thêm đối tượng & kiểm tra vị trí</span>
+                        </label>
+                        <div style="font-size:10px; color:#64748b; margin-top:4px;">Quét nhiều vùng ảnh, xử lý chậm hơn. Các vị trí chưa ổn định sẽ được đánh dấu cần xem lại.</div>
+                    </div>
+                    <div class="autocvat-form-group">
+                        <label class="autocvat-switch-label">
+                            <input type="checkbox" id="autocvat-calibration-toggle" ${CONFIG.calibrateLandmarks ? 'checked' : ''}>
+                            <span>Hiệu chỉnh vị trí theo bộ mẫu</span>
+                        </label>
+                        <div style="font-size:10px; color:#64748b; margin-top:4px;">Có thể tắt khi muốn đối chiếu với vị trí gốc của model.</div>
+                    </div>
+                    <div class="autocvat-form-group">
                         <label>Địa chỉ Server Inference:</label>
                         <input type="text" class="autocvat-input" id="autocvat-server-url" value="${CONFIG.serverUrl}">
                     </div>
@@ -811,7 +833,7 @@
                         </div>
                         <div class="autocvat-form-group" style="margin-bottom: 6px;">
                             <label>Diện tích box tối thiểu (pixel²):</label>
-                            <input type="number" class="autocvat-input" id="autocvat-guide-minarea" value="150" min="20" max="2000" style="padding: 3px 6px;">
+                            <input type="number" class="autocvat-input" id="autocvat-guide-minarea" value="64" min="20" max="2000" style="padding: 3px 6px;">
                         </div>
                         <div class="autocvat-form-group" style="margin-bottom: 6px;">
                             <label>Khoảng cách mép ảnh tính truncated (px):</label>
@@ -1093,6 +1115,35 @@
     // =========================================================================
     // HỆ THỐNG ĐÁNH GIÁ & TỰ ĐỘNG CHỌN MODEL TỐI ƯU
     // =========================================================================
+    function bindInferenceSettings() {
+        document.getElementById('autocvat-conf-slider').addEventListener('input', (event) => {
+            const value = Number(event.target.value);
+            if (Number.isFinite(value) && value >= 0.05 && value <= 0.9) {
+                CONFIG.conf = value;
+                document.getElementById('autocvat-conf-val').textContent = value.toFixed(2);
+            }
+        });
+        document.getElementById('autocvat-imgsz-select').addEventListener('change', (event) => {
+            const value = Number(event.target.value);
+            if ([640, 960, 1280, 1536].includes(value)) CONFIG.imgsz = value;
+        });
+        document.getElementById('autocvat-high-recall-toggle').addEventListener('change', (event) => {
+            CONFIG.highRecall = event.target.checked;
+            try { localStorage.setItem('autocvat_high_recall', String(CONFIG.highRecall)); } catch (error) {}
+        });
+        document.getElementById('autocvat-calibration-toggle').addEventListener('change', (event) => {
+            CONFIG.calibrateLandmarks = event.target.checked;
+            try { localStorage.setItem('autocvat_calibrate_landmarks', String(CONFIG.calibrateLandmarks)); } catch (error) {}
+        });
+        document.getElementById('autocvat-server-url').addEventListener('change', (event) => {
+            const value = event.target.value.trim().replace(/\/$/, '');
+            if (value) {
+                CONFIG.serverUrl = value;
+                try { localStorage.setItem('autocvat_server_url', value); } catch (error) {}
+            }
+        });
+    }
+
     function evaluateOptimalModel() {
         const task = CONFIG.task;
         const enabledLabels = CONFIG.cvatLabels.filter(l => l.enabled);
@@ -1103,7 +1154,12 @@
         let badge = 'Độ chuẩn cao';
         let strength = 'Bắt trọn xe máy, xe đạp, người đi bộ và vật thể nhỏ ở xa trong ảnh đông đúc.';
 
-        if (task === 'pose') {
+        if (task === 'face' || (enabledLabels.length > 0 && enabledLabels.every(label => label.category === 'face'))) {
+            targetModel = 'mediapipe-face';
+            title = 'MediaPipe Face Landmarker';
+            badge = '7 vùng khuôn mặt';
+            strength = 'Nhận diện lông mày, mắt, sống mũi và môi; chuyển tọa độ sang cấu trúc nhãn CVAT.';
+        } else if (task === 'pose') {
             targetModel = 'yolo11n-pose.pt';
             title = 'YOLO11 Nano Pose';
             badge = 'Skeleton & Face';
@@ -1439,15 +1495,36 @@
 
         // Nếu trang là HTTPS và gọi tới AI server HTTP -> Dùng extension proxy bridge
         if (isHttpsPage && isHttpTarget) {
-            return new Promise(async (resolve, reject) => {
+            let bodyPayload = options.body;
+            const bodyHeaders = { ...(options.headers || {}) };
+            if (options.body instanceof FormData) {
+                const jsonBody = {};
+                for (const [key, val] of options.body.entries()) {
+                    if (val instanceof Blob) {
+                        jsonBody.image_base64 = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result);
+                            reader.onerror = () => reject(new Error('Không đọc được ảnh để gửi tới AI server.'));
+                            reader.readAsDataURL(val);
+                        });
+                    } else {
+                        try { jsonBody[key] = JSON.parse(val); }
+                        catch (error) { jsonBody[key] = val; }
+                    }
+                }
+                bodyPayload = JSON.stringify(jsonBody);
+                bodyHeaders['Content-Type'] = 'application/json';
+            }
+            const timeoutMs = options.timeout || (url.endsWith('/health') ? 10000 : 180000);
+            return new Promise((resolve, reject) => {
                 const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 8);
                 const timeoutId = setTimeout(() => {
                     window.removeEventListener('message', handler);
-                    fetch(url, options).then(resolve).catch(reject);
-                }, 35000);
+                    reject(new Error('Extension chưa phản hồi. Hãy Reload extension và tải lại trang Job CVAT.'));
+                }, timeoutMs + 1000);
 
                 function handler(e) {
-                    if (e.data && e.data.type === 'AUTOCVAT_PROXY_RESPONSE' && e.data.reqId === reqId) {
+                    if (e.source === window && e.data && e.data.type === 'AUTOCVAT_PROXY_RESPONSE' && e.data.reqId === reqId) {
                         clearTimeout(timeoutId);
                         window.removeEventListener('message', handler);
                         const r = e.data.response;
@@ -1455,43 +1532,24 @@
                             reject(new Error('Extension proxy không phản hồi.'));
                             return;
                         }
+                        if (r.error) {
+                            reject(new Error(r.error));
+                            return;
+                        }
+                        const responseText = typeof r.data === 'string' ? r.data :
+                            (r.data == null ? (r.statusText || `AI server trả HTTP ${r.status || 0}.`) : JSON.stringify(r.data));
                         const mockResp = {
                             ok: r.ok,
                             status: r.status,
                             statusText: r.statusText,
-                            json: async () => typeof r.data === 'object' ? r.data : JSON.parse(r.data),
-                            text: async () => typeof r.data === 'string' ? r.data : JSON.stringify(r.data)
+                            json: async () => r.data != null && typeof r.data === 'object' ? r.data : JSON.parse(responseText),
+                            text: async () => responseText
                         };
                         resolve(mockResp);
                     }
                 }
 
                 window.addEventListener('message', handler);
-
-                let bodyPayload = options.body;
-                let bodyHeaders = { ...(options.headers || {}) };
-
-                if (options.body instanceof FormData) {
-                    const jsonBody = {};
-                    for (const [key, val] of options.body.entries()) {
-                        if (val instanceof Blob) {
-                            const b64 = await new Promise((res) => {
-                                const rd = new FileReader();
-                                rd.onloadend = () => res(rd.result);
-                                rd.readAsDataURL(val);
-                            });
-                            jsonBody['image_base64'] = b64;
-                        } else {
-                            try {
-                                jsonBody[key] = JSON.parse(val);
-                            } catch (e) {
-                                jsonBody[key] = val;
-                            }
-                        }
-                    }
-                    bodyPayload = JSON.stringify(jsonBody);
-                    bodyHeaders['Content-Type'] = 'application/json';
-                }
 
                 window.postMessage({
                     type: 'AUTOCVAT_PROXY_REQUEST',
@@ -1500,7 +1558,8 @@
                     options: {
                         method: options.method || 'GET',
                         headers: bodyHeaders,
-                        body: bodyPayload
+                        body: bodyPayload,
+                        timeout: timeoutMs
                     }
                 }, '*');
             });
@@ -1543,7 +1602,48 @@
     // =========================================================================
     // HỆ THỐNG ĐỒNG BỘ THUỘC TÍNH (ATTRIBUTES FORMATTER) CHUẨN XÁC CHO CVAT
     // =========================================================================
+    function adaptFaceShapeToLabel(rawShape, labelDef) {
+        if (labelDef?.type !== 'skeleton' || !Array.isArray(rawShape.points) || rawShape.elements?.length) return rawShape;
+        const targetCount = (labelDef.sublabels || []).length;
+        const sourceCount = rawShape.points.length / 2;
+        if (targetCount === sourceCount || !Number.isInteger(sourceCount)) return rawShape;
+        const feature = String(rawShape.label_name || labelDef.name || '').toLowerCase().replace(/[\s_-]/g, '');
+        // These indices select anatomical anchors from the contours produced by
+        // FaceLandmarkDetector, rather than truncating points or interpolating new ones.
+        const eyeAnchors = [0, 13, 11, 8, 5, 3];
+        const profiles = {
+            songmui: { source: 6, targets: { 4: [0, 1, 2, 5] } },
+            mattrai: { source: 16, targets: { 6: eyeAnchors, 8: [0, 14, 12, 10, 8, 6, 4, 2] } },
+            matphai: { source: 16, targets: { 6: eyeAnchors, 8: [0, 14, 12, 10, 8, 6, 4, 2] } },
+            moingoai: { source: 21, targets: { 12: [0, 2, 4, 5, 6, 8, 10, 12, 14, 15, 16, 18] } },
+            moitrong: { source: 21, targets: { 8: [0, 3, 5, 7, 10, 13, 15, 17] } }
+        };
+        const profile = profiles[feature];
+        let indices = profile?.source === sourceCount ? profile.targets[targetCount] : null;
+        if (!indices && ['longmaytrai', 'longmayphai', 'songmui', 'mattrai', 'matphai', 'moingoai', 'moitrong'].includes(feature)) {
+            const closed = ['mattrai', 'matphai', 'moingoai', 'moitrong'].includes(feature);
+            const repeatedEnd = closed && rawShape.points[0] === rawShape.points[rawShape.points.length - 2] &&
+                rawShape.points[1] === rawShape.points[rawShape.points.length - 1];
+            const uniqueCount = sourceCount - (repeatedEnd ? 1 : 0);
+            if (targetCount >= (closed ? 3 : 2) && targetCount <= uniqueCount) {
+                // Distribute existing anchors across the complete contour, preserving
+                // endpoints for open curves and omitting a duplicated closing point.
+                const order = Array.from({ length: uniqueCount }, (_, index) =>
+                    feature.startsWith('mat') && index > 0 ? uniqueCount - index : index);
+                indices = Array.from({ length: targetCount }, (_, index) => closed ?
+                    order[Math.round(index * uniqueCount / targetCount)] :
+                    Math.round(index * (uniqueCount - 1) / (targetCount - 1)));
+            }
+        }
+        if (!indices) return rawShape;
+        return {
+            ...rawShape,
+            points: indices.flatMap(index => rawShape.points.slice(index * 2, index * 2 + 2))
+        };
+    }
+
     function formatCvatShape(rawShape, labelDef) {
+        rawShape = adaptFaceShapeToLabel(rawShape, labelDef);
         const attrList = [];
         if (labelDef && Array.isArray(labelDef.attributes)) {
             for (const attr of labelDef.attributes) {
@@ -1612,38 +1712,61 @@
             }
         }
 
-        if (rawShape.type === 'skeleton') {
-            const elements = [];
+        if (rawShape.type === 'skeleton' || labelDef?.type === 'skeleton') {
             const sublabels = labelDef?.sublabels || [];
-
-            if (Array.isArray(rawShape.elements) && rawShape.elements.length > 0) {
-                rawShape.elements.forEach((el, idx) => {
-                    let matchedSublabel = sublabels.find(sl => {
-                        const s1 = (sl.name || '').toLowerCase().replace(/[-_]/g, '');
-                        const s2 = (el.name || '').toLowerCase().replace(/[-_]/g, '');
-                        return s1 === s2 || String(sl.id) === String(el.id);
-                    }) || sublabels[idx];
-
-                    if (matchedSublabel) {
-                        elements.push({
-                            type: 'points',
-                            frame: rawShape.frame,
-                            label_id: Number(matchedSublabel.id),
-                            points: el.points,
-                            outside: !!el.outside,
-                            occluded: false,
-                            attributes: []
-                        });
-                    }
-                });
+            const labelName = labelDef?.name || rawShape.label_name || rawShape.label_id;
+            if (!sublabels.length) {
+                throw new Error(`Nhãn "${labelName}" chưa có thông tin điểm con. Bấm Tải lại để đồng bộ nhãn CVAT.`);
             }
+            let sourceElements = rawShape.elements;
+            if (!Array.isArray(sourceElements) || !sourceElements.length) {
+                if (!['skeleton', 'points', 'polyline', 'polygon'].includes(rawShape.type)) {
+                    throw new Error(`Nhãn "${labelName}" cần điểm Skeleton nhưng AI trả ${rawShape.type}. Hãy chọn Skeleton & Face và model phù hợp.`);
+                }
+                const points = [...(rawShape.points || [])];
+                // A closed polygon may repeat the first landmark at the end.
+                if (rawShape.type === 'polygon' && points.length === (sublabels.length + 1) * 2 &&
+                    points[0] === points[points.length - 2] && points[1] === points[points.length - 1]) {
+                    points.splice(-2);
+                }
+                sourceElements = [];
+                for (let index = 0; index < points.length; index += 2) {
+                    sourceElements.push({ points: points.slice(index, index + 2) });
+                }
+            }
+            if (sourceElements.length !== sublabels.length) {
+                throw new Error(`Nhãn "${labelName}" yêu cầu ${sublabels.length} điểm con, AI trả ${sourceElements.length} điểm. Cần ánh xạ đúng cấu trúc nhãn trước khi lưu.`);
+            }
+            const normalizeName = name => String(name || '').toLowerCase().replace(/[\s_-]/g, '');
+            const matchesSublabel = (element, sublabel) =>
+                (element.label_id != null && String(element.label_id) === String(sublabel.id)) ||
+                (element.name && normalizeName(element.name) === normalizeName(sublabel.name));
+            const hasNamedMatches = sublabels.some(sublabel => sourceElements.some(element => matchesSublabel(element, sublabel)));
+            const used = new Set();
+            const elements = sublabels.map((sublabel, index) => {
+                let matchedIndex = sourceElements.findIndex((element, candidate) => !used.has(candidate) && matchesSublabel(element, sublabel));
+                if (matchedIndex < 0 && hasNamedMatches) {
+                    throw new Error(`Không tìm thấy điểm "${sublabel.name}" của nhãn "${labelName}" trong kết quả AI.`);
+                }
+                if (matchedIndex < 0) matchedIndex = index;
+                if (used.has(matchedIndex)) throw new Error(`Không ánh xạ được điểm con của nhãn "${labelName}".`);
+                used.add(matchedIndex);
+                const element = sourceElements[matchedIndex];
+                if (!Array.isArray(element.points) || element.points.length !== 2 || !element.points.every(Number.isFinite)) {
+                    throw new Error(`Điểm con của nhãn "${labelName}" có tọa độ không hợp lệ.`);
+                }
+                return {
+                    ...formatCvatShape({ ...element, type: 'points', frame: rawShape.frame, label_id: sublabel.id }, sublabel),
+                    outside: !!element.outside
+                };
+            });
 
             return {
                 type: 'skeleton',
                 frame: rawShape.frame,
                 label_id: Number(rawShape.label_id),
                 elements: elements,
-                points: rawShape.points,
+                points: [],
                 occluded: false,
                 attributes: attrList,
                 source: 'manual'
@@ -1666,7 +1789,21 @@
         };
     }
 
+    function prepareShapesForCvat(shapes) {
+        const errors = [];
+        const prepared = shapes.map(shape => {
+            const labelDef = CONFIG.cvatLabels.find(label => String(label.id) === String(shape.label_id));
+            const adapted = adaptFaceShapeToLabel(shape, labelDef);
+            try { formatCvatShape(adapted, labelDef); }
+            catch (error) { errors.push(error.message); }
+            return adapted;
+        });
+        if (errors.length) throw new Error([...new Set(errors)].join('\n'));
+        return prepared;
+    }
+
     async function pushShapesToCvat(jobId, shapes) {
+        shapes = prepareShapesForCvat(shapes);
         const csrfToken = getCsrfToken();
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRFToken'] = csrfToken;
@@ -1722,6 +1859,7 @@
     }
 
     function renderPreviewOverlay(shapes) {
+        shapes = shapes.map(shape => adaptFaceShapeToLabel(shape, CONFIG.cvatLabels.find(label => String(label.id) === String(shape.label_id))));
         removePreviewOverlay();
         if (!shapes || shapes.length === 0) return;
 
@@ -1917,7 +2055,8 @@
     // CỬA SỔ XEM TRƯỚC & XÁC NHẬN (REVIEW & CONFIRM MODAL)
     // =========================================================================
     function openPreviewModal(shapes, frameNo, modelUsed, timing, onConfirm, onCancel) {
-        currentPreviewShapes = shapes.map(s => ({ ...s, selected: true }));
+        shapes = prepareShapesForCvat(shapes);
+        currentPreviewShapes = shapes.map(s => ({ ...s, selected: !s.requires_confirmation, disabled: !!s.requires_confirmation }));
 
         previewMeta.textContent = `Frame ${frameNo} • ${shapes.length} đối tượng phát hiện • Model: ${modelUsed} (${timing ? timing.inference_ms + 'ms' : ''})`;
 
@@ -1951,11 +2090,11 @@
                             ${s.label_name || 'obj'}
                         </span>
                     </td>
-                    <td><strong>${s.confidence ? s.confidence + '%' : 'N/A'}</strong></td>
+                    <td><strong title="${s.confidence == null ? 'Model không cung cấp điểm tin cậy cho mốc khuôn mặt' : 'Điểm do model trả về'}">${s.confidence != null ? s.confidence + '%' : 'N/A'}</strong></td>
                     <td>
                         <span class="autocvat-chip ${occClass}">occ: ${s.occluded_level || '0'}</span>
                         ${s.truncated === 'yes' ? '<span class="autocvat-chip autocvat-chip-trunc">trunc</span>' : ''}
-                        ${s.can_review === 'true' ? '<span class="autocvat-chip" style="background:#f3e8ff; color:#6b21a8;">review</span>' : ''}
+                        ${s.can_review === 'true' ? '<span class="autocvat-chip" style="background:#f3e8ff; color:#6b21a8;" title="Kiểm tra vị trí hoặc độ tin cậy trước khi lưu">Cần xem lại</span>' : ''}
                     </td>
                     <td style="font-size:10px; color:#64748b;">
                         [${(s.points || []).slice(0, 4).join(', ')}]
@@ -2053,6 +2192,12 @@
             }));
             formData.append('label_mapping', JSON.stringify(mappingList));
 
+            formData.append('guideline', JSON.stringify({
+                min_box_area: parseInt(document.getElementById('autocvat-guide-minarea').value) || 64,
+                border_margin: parseFloat(document.getElementById('autocvat-guide-border').value) || 3.0,
+                high_recall: CONFIG.highRecall,
+                calibrate_landmarks: CONFIG.calibrateLandmarks
+            }));
             const resp = await smartFetch(`${CONFIG.serverUrl}/predict_ab`, {
                 method: 'POST',
                 body: formData
@@ -2161,7 +2306,7 @@
             const labelDef = CONFIG.cvatLabels.find(l => String(l.id) === String(s.label_id)) || {};
             html += `
                 <span class="autocvat-badge" style="background:${labelDef.color || '#2563eb'}; color:#fff; font-size:10px;">
-                    ${s.label_name} (${s.confidence}%)
+                    ${s.label_name} (${s.confidence != null ? s.confidence + '%' : 'N/A'})
                 </span>
             `;
         });
@@ -2279,12 +2424,15 @@
             let enabled = !isIgnore;
 
             // Nhận diện Pose & Skeleton (VF17, 17 Keypoints)
-            if (noSpace.includes('vf17') || cleanName.includes('pose') || cleanName.includes('skeleton') || l.type === 'skeleton') {
+            const isFaceLabel = noSpace.includes('longmay') || noSpace.includes('songmui') ||
+                noSpace.includes('mattrai') || noSpace.includes('matphai') || noSpace.includes('moingoai') ||
+                noSpace.includes('moitrong') || noSpace.includes('khuonmat') || cleanName.includes('face') || cleanName.includes('head');
+            if (!isFaceLabel && (noSpace.includes('vf17') || cleanName.includes('pose') || cleanName.includes('skeleton') || l.type === 'skeleton')) {
                 category = 'pose';
                 matchedYoloCls = 0;
             }
             // Nhận diện Face Landmarks (7 bộ phận khuôn mặt: lông mày, sống mũi, mắt, môi)
-            else if (noSpace.includes('longmay') || noSpace.includes('songmui') || noSpace.includes('mattrai') || noSpace.includes('matphai') || noSpace.includes('moingoai') || noSpace.includes('moitrong') || noSpace.includes('khuonmat') || cleanName.includes('face') || cleanName.includes('head')) {
+            else if (isFaceLabel) {
                 category = 'face';
                 matchedYoloCls = 0;
             }
@@ -2410,6 +2558,7 @@
                         ${l.name}
                     </span>
                     ${catBadge}
+                    ${l.type === 'skeleton' ? `<div style="font-size:10px; color:#64748b; margin-top:4px;">Skeleton · ${(l.sublabels || []).length} điểm con</div>` : ''}
                 </td>
                 <td style="font-size: 10px; color: #64748b;">
                     ${attrNames}
@@ -2453,6 +2602,7 @@
         }
 
         const frameNo = (targetFrameNo !== null) ? targetFrameNo : getCurrentFrameNumber();
+        let awaitingReview = false;
         if (!isBatch) {
             CONFIG.isProcessing = true;
             btnAnnotateCurrent.disabled = true;
@@ -2490,8 +2640,10 @@
             formData.append('label_mapping', JSON.stringify(mappingList));
 
             formData.append('guideline', JSON.stringify({
-                min_box_area: parseInt(document.getElementById('autocvat-guide-minarea').value) || 150,
-                border_margin: parseFloat(document.getElementById('autocvat-guide-border').value) || 3.0
+                min_box_area: parseInt(document.getElementById('autocvat-guide-minarea').value) || 64,
+                border_margin: parseFloat(document.getElementById('autocvat-guide-border').value) || 3.0,
+                high_recall: CONFIG.highRecall,
+                calibrate_landmarks: CONFIG.calibrateLandmarks
             }));
 
             updateLiveProgress(70, `Frame ${frameNo}: Suy luận AI`, `Model [${activeModel}] đang quét đối tượng...`);
@@ -2502,7 +2654,7 @@
             if (!predictResp.ok) throw new Error(`Inference lỗi: ${await predictResp.text()}`);
 
             const result = await predictResp.json();
-            const shapes = result.shapes || [];
+            let shapes = prepareShapesForCvat(result.shapes || []);
             const timeInfo = result.timing ? `(${result.timing.inference_ms}ms)` : '';
 
             if (shapes.length === 0) {
@@ -2512,12 +2664,20 @@
             }
 
             const shouldReview = reviewToggle.checked && !isBatch;
+            if (!shouldReview) {
+                shapes = shapes.filter(shape => !shape.requires_confirmation);
+                if (!shapes.length) {
+                    statusMsg.textContent = 'Các dự đoán bổ sung cần kiểm tra trong chế độ Xem trước.';
+                    if (!isBatch) finishLiveProgress(true, statusMsg.textContent);
+                    return [];
+                }
+            }
             if (shouldReview) {
                 finishLiveProgress(true, `Quét xong ${shapes.length} đối tượng. Chờ bạn kiểm tra & xác nhận...`);
                 openPreviewModal(
                     shapes,
                     frameNo,
-                    activeModel,
+                    result.model_used || activeModel,
                     result.timing,
                     async (confirmedShapes) => {
                         CONFIG.isProcessing = true;
@@ -2545,6 +2705,7 @@
                         btnAnnotateCurrent.disabled = false;
                     }
                 );
+                awaitingReview = true;
             } else {
                 if (!isBatch) updateLiveProgress(90, `Frame ${frameNo}: Ghi nhận`, `Đang lưu ${shapes.length} đối tượng vào CVAT...`);
                 await pushShapesToCvat(jobId, shapes);
@@ -2561,7 +2722,7 @@
             if (!isBatch) alert(`Lỗi AutoCVAT: ${e.message}`);
             return [];
         } finally {
-            if (!shouldReview && !isBatch) {
+            if (!awaitingReview && !isBatch) {
                 CONFIG.isProcessing = false;
                 btnAnnotateCurrent.disabled = false;
             }
@@ -2735,5 +2896,6 @@
         await fetchCvatJobLabels(jobId);
     }
 
+    bindInferenceSettings();
     init();
 })();

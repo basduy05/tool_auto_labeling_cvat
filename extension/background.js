@@ -8,11 +8,35 @@
  */
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'INJECT_WIDGET') {
+        if (sender.id !== chrome.runtime.id || !sender.tab || !Number.isInteger(sender.tab.id)) {
+            sendResponse({ ok: false, error: 'Yêu cầu phải đến từ tab của extension.' });
+            return;
+        }
+        const target = { tabId: sender.tab.id, frameIds: [sender.frameId || 0] };
+        chrome.scripting.executeScript({
+            target,
+            world: 'MAIN',
+            files: ['bundle.js']
+        }).then(() => chrome.scripting.executeScript({
+            target,
+            world: 'MAIN',
+            func: () => Boolean(document.getElementById('autocvat-widget-root'))
+        })).then((results) => {
+            const loaded = results.some(result => result.result === true);
+            sendResponse({ ok: loaded, error: loaded ? undefined : 'Widget chưa xuất hiện. Kiểm tra Console của trang CVAT.' });
+        }).catch((error) => {
+            console.error('[AutoCVAT Extension] Lỗi inject widget:', error);
+            sendResponse({ ok: false, error: error.message });
+        });
+        return true;
+    }
+
     if (request.action === 'PROXY_FETCH') {
         const { url, options = {} } = request;
 
         const controller = new AbortController();
-        const timeoutMs = options.timeout || 35000;
+        const timeoutMs = options.timeout || 180000;
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
         // Chuẩn bị fetch options
@@ -40,18 +64,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
         fetch(url, fetchOpts)
             .then(async (resp) => {
-                clearTimeout(timeoutId);
                 const contentType = resp.headers.get('content-type') || '';
-                let data = null;
-                if (contentType.includes('application/json')) {
-                    try {
-                        data = await resp.json();
-                    } catch (e) {
-                        data = await resp.text();
-                    }
-                } else {
-                    data = await resp.text();
+                const rawText = await resp.text();
+                let data = rawText;
+                if (contentType.includes('application/json') && rawText) {
+                    try { data = JSON.parse(rawText); } catch (e) { /* Keep the original response. */ }
                 }
+                clearTimeout(timeoutId);
 
                 sendResponse({
                     ok: resp.ok,
@@ -62,12 +81,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             })
             .catch((err) => {
                 clearTimeout(timeoutId);
-                console.warn('[AutoCVAT Background] Proxy fetch thất bại:', err.message);
+                const message = err.name === 'AbortError' ?
+                    'AI server xử lý quá lâu. Hãy thử giảm kích thước ảnh hoặc chọn model nhẹ hơn.' :
+                    err.message || 'Không kết nối được AI server.';
+                console.warn('[AutoCVAT Background] Proxy fetch thất bại:', message);
                 sendResponse({
                     ok: false,
                     status: 0,
-                    statusText: err.message || 'Fetch Failed',
-                    error: err.message
+                    statusText: message,
+                    error: message
                 });
             });
 

@@ -1,7 +1,6 @@
 /**
- * AutoCVAT Extension Content Loader (v2.8.0)
- * Chạy trực tiếp trong world: "MAIN" của trang CVAT.
- * Tự động nạp bản cập nhật mới nhất từ server backend 127.0.0.1:5000 hoặc bundle.js tích hợp sẵn.
+ * Detect CVAT in the isolated extension context, where runtime APIs exist.
+ * The background worker injects the packaged widget into the page context.
  */
 
 (function () {
@@ -9,9 +8,9 @@
 
     if (window.__AUTOCVAT_EXTENSION_LOADED__) return;
     window.__AUTOCVAT_EXTENSION_LOADED__ = true;
-    window.__AUTOCVAT_EXTENSION_ACTIVE__ = true;
-
-    console.log('[AutoCVAT Extension v2.8] Đã kích hoạt trên trang:', window.location.href);
+    let loading = false;
+    let loadedUrl = null;
+    let lastError = null;
 
     function checkIsCvatPage() {
         return window.location.pathname.includes('/jobs/') ||
@@ -21,68 +20,40 @@
                document.querySelector('.cvat-app') ||
                document.querySelector('.cvat-canvas-container') ||
                document.querySelector('.cvat-objects-sidebar') ||
-               (document.title && document.title.includes('CVAT'));
+               /cvat/i.test(document.title || '');
     }
 
-    async function loadAutoCvatWidget() {
-        if (!checkIsCvatPage()) {
-            return;
-        }
-
+    function loadAutoCvatWidget() {
+        if (loading || !checkIsCvatPage()) return;
         if (document.getElementById('autocvat-widget-root')) {
+            loadedUrl = window.location.href;
             return;
         }
-
-        // ƯU TIÊN 1: Thử nạp từ backend server nếu cùng HTTP hoặc server HTTPS
-        if (window.location.protocol === 'http:') {
-            try {
-                const serverUrl = 'http://127.0.0.1:5000';
-                const resp = await fetch(`${serverUrl}/widget.js?t=${Date.now()}`, { cache: 'no-store' });
-                if (resp.ok) {
-                    const code = await resp.text();
-                    const scriptEl = document.createElement('script');
-                    scriptEl.id = 'autocvat-dynamic-script';
-                    scriptEl.textContent = code;
-                    document.body.appendChild(scriptEl);
-                    console.log('[AutoCVAT Extension] Nạp thành công phiên bản mới nhất từ backend server!');
-                    return;
-                }
-            } catch (e) {
-                // Tiếp tục nạp local bundle
+        // Respect the close button until the user navigates to another page.
+        if (loadedUrl === window.location.href) return;
+        loading = true;
+        chrome.runtime.sendMessage({ action: 'INJECT_WIDGET' }, (response) => {
+            loading = false;
+            const runtimeError = chrome.runtime.lastError;
+            const error = runtimeError ? runtimeError.message :
+                (!response || !response.ok ? (response && response.error) || 'Không nạp được widget.' : null);
+            if (error) {
+                if (error !== lastError) console.error('[AutoCVAT Extension] Lỗi nạp widget:', error);
+                lastError = error;
+                return;
             }
-        }
-
-        // ƯU TIÊN 2: Nạp từ file bundle.js cục bộ của Extension (luôn hoạt động 100% trên cả HTTPS online)
-        try {
-            const bundleUrl = chrome.runtime.getURL('bundle.js');
-            const resp = await fetch(bundleUrl);
-            if (resp.ok) {
-                const code = await resp.text();
-                const scriptEl = document.createElement('script');
-                scriptEl.id = 'autocvat-local-script';
-                scriptEl.textContent = code;
-                document.body.appendChild(scriptEl);
-                console.log('[AutoCVAT Extension v2.8] Đã nạp bundle cục bộ hoàn tất!');
-            }
-        } catch (err) {
-            console.error('[AutoCVAT Extension] Lỗi nạp bundle cục bộ:', err);
-        }
+            loadedUrl = window.location.href;
+            lastError = null;
+            console.log('[AutoCVAT Extension] Đã nạp widget vào trang CVAT.');
+        });
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(loadAutoCvatWidget, 500));
+        document.addEventListener('DOMContentLoaded', loadAutoCvatWidget, { once: true });
     } else {
-        setTimeout(loadAutoCvatWidget, 300);
+        loadAutoCvatWidget();
     }
 
-    // Lắng nghe sự kiện đổi URL (SPA Navigation) trong CVAT
-    let lastUrl = window.location.href;
-    setInterval(() => {
-        if (window.location.href !== lastUrl) {
-            lastUrl = window.location.href;
-            if (checkIsCvatPage() && !document.getElementById('autocvat-widget-root')) {
-                loadAutoCvatWidget();
-            }
-        }
-    }, 1500);
+    // Also detect delayed CVAT rendering without a URL change.
+    setInterval(loadAutoCvatWidget, 1500);
 })();

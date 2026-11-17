@@ -48,7 +48,7 @@ Khởi chạy server API (chạy tại port `5000`):
 ```bash
 python server.py --host 127.0.0.1 --port 5000
 ```
-> Server sẽ tự động quét và nạp các mô hình có sẵn trong thư mục weights (ví dụ: `vinai_vehicle_best.pt`, `yolo11m.pt`, `yolo11n-pose.pt`, `face_landmarker.task`).
+> Đặt các file model cần dùng trong `weights/`. Server chỉ liệt kê model YOLO `.pt` thực sự có trên máy; thiếu model sẽ báo rõ tên file cần bổ sung. Nhận diện khuôn mặt dùng MediaPipe và `weights/face_landmarker.task`.
 
 ---
 
@@ -67,6 +67,18 @@ autotools/AutoCVAT/extension
 5. **Xong!** Mở CVAT (cả Local `http://localhost:8080` hoặc Online `https://app.cvat.ai`), công cụ AutoCVAT v2.8 sẽ tự động xuất hiện sẵn sàng trên màn hình.
 
 *(Ngoài ra bạn có thể giải nén file `AutoCVAT_Extension_v2.8.zip` để chia sẻ nhanh cho các thành viên trong đội).*
+
+**CVAT VinAI / HTTPS:** Giữ AI server tại `http://127.0.0.1:5000`, mở địa chỉ CVAT VinAI trong cùng trình duyệt rồi vào một Job. Nút `Mở CVAT (localhost:8080)` trong popup chỉ mở CVAT local. Trạng thái `Online` trong popup xác nhận AI server hoạt động, chưa xác nhận widget đã được nạp vào Job.
+
+Sau khi cập nhật mã trong `extension/`, vào trang quản lý extension, bấm **Reload / Tải lại** ở thẻ AutoCVAT rồi **F5 trang Job**. Extension dùng quyền `scripting` để nạp `bundle.js` có sẵn vào ngữ cảnh trang; không cần tải JavaScript từ AI server. Nếu bảng vẫn không xuất hiện, mở Console của trang Job và kiểm tra thông báo `[AutoCVAT Extension] Lỗi nạp widget`. File ZIP đóng gói cần được tạo lại nếu muốn chia sẻ các thay đổi trong thư mục `extension/`.
+
+**Job có 7 nhãn khuôn mặt** (`longmaytrai`, `longmayphai`, `songmui`, `mattrai`, `matphai`, `moingoai`, `moitrong`): chọn **Điểm khuôn mặt (Face Landmarks)** và **MediaPipe Face Landmarker**, hoặc để model **Auto**. Bộ nhãn này tự động dùng MediaPipe, không cần YOLO Pose 17 khớp cơ thể. Với nhãn Skeleton, tọa độ được chuyển thành các điểm con `elements`, còn `points` của đối tượng cha để rỗng. Nếu số điểm không khớp cấu trúc Job, công cụ báo rõ số điểm cần có và dừng lưu. Tab Nhãn hiển thị số điểm con để kiểm tra.
+
+Khi Job yêu cầu số điểm ít hơn đường bao MediaPipe, widget hỗ trợ chọn các mốc: sống mũi **4 điểm**, mỗi mắt **6 hoặc 8 điểm**, môi ngoài **12 điểm**, môi trong **8 điểm**; mỗi lông mày giữ **5 điểm**. Với các số điểm khác trong phạm vi model trả về, widget chọn mốc phủ toàn bộ đường bao; đường hở giữ hai đầu, đường kín bỏ điểm đóng lặp. Số điểm được đọc từ nhãn Skeleton của Job. Phần xem trước và dữ liệu lưu dùng cùng tập mốc, không tạo điểm mới bằng nội suy. Toàn bộ nhãn được kiểm tra trước khi mở xem trước; các cấu trúc chưa hỗ trợ được báo cùng lúc.
+
+**Chất lượng dự đoán:** Trong tab Cấu hình, bật **Quét kỹ** để tìm thêm mặt nhỏ kể cả khi toàn ảnh đã có mặt, quét bốn vùng ảnh chồng lấp và thử cải thiện tương phản khi ảnh tối. Với khuôn mặt, một lượt cận cảnh kiểm tra lại vị trí; kết quả ổn định được kết hợp, kết quả lệch nhiều được giữ để người dùng xem lại. Với YOLO BBox, các vùng ảnh được quy về tọa độ gốc rồi khử trùng theo lớp; chế độ này không gộp các xe đứng cạnh nhau. Skeleton/Pose và segmentation dùng lượt toàn ảnh cùng bộ lọc trùng mới, không quét tile cho mask/khớp cơ thể.
+
+Quét kỹ xử lý chậm hơn trên CPU. Confidence và độ phân giải trong giao diện được áp dụng vào request. Ngưỡng confidence do người dùng chọn được giữ nguyên. Dự đoán confidence thấp chỉ xuất hiện trong một vùng phụ, hoặc vị trí mặt chưa ổn định, mặc định chưa được chọn trong xem trước; người dùng có thể kiểm tra rồi tích chọn để lưu. Batch và chế độ bỏ xem trước bỏ qua các ứng viên cần xác nhận này. MediaPipe không cung cấp confidence cho từng mốc ở API đang dùng nên cột độ tin cậy hiển thị `N/A`, thay cho giá trị cố định 97% trước đây.
 
 ---
 
@@ -91,7 +103,7 @@ AutoCVAT/
 │
 ├── extension/                       # TRỌN BỘ CHROME EXTENSION ĐỘC LẬP (Manifest V3)
 │   ├── manifest.json                # Khai báo cấu hình Extension (world: "MAIN")
-│   ├── content_loader.js            # Dynamic Loader kéo widget mới nhất từ backend
+│   ├── content_loader.js            # Nhận diện CVAT và yêu cầu background nạp widget
 │   ├── bundle.js                    # Bản widget dự phòng offline
 │   ├── popup.html & popup.js        # Giao diện kiểm tra trạng thái AI Server
 │   └── icons/                       # Bộ icon nhận diện (16x16, 48x48, 128x128)
@@ -105,6 +117,12 @@ AutoCVAT/
 ```
 
 ---
+
+## Đo và hiệu chỉnh vị trí điểm mặt
+
+Bộ `dataset_100` đã được kiểm tra trên 46 mốc chung của 7 vùng mặt. Dùng 20 ảnh đầu để khớp hệ số và 80 ảnh còn lại để kiểm tra: sai số trung bình giảm từ **4,96 xuống 4,48 pixel**; số mặt phát hiện giữ nguyên **74/80**. Đây là hiệu chỉnh hình học đầu ra MediaPipe, chưa huấn luyện lại mạng hoặc xác nhận cải thiện YOLO.
+
+Xem [báo cáo, ảnh so sánh và lệnh tái lập](reports/dataset_100_final/REPORT.md). File hệ số đang dùng là `weights/face_landmark_calibration.json`; khởi động lại server sau khi thay file. Tab **Cấu hình** có tùy chọn **Hiệu chỉnh vị trí theo bộ mẫu** để bật/tắt. Khi chạy lại đánh giá gốc, dùng `--no-calibration` để tránh áp dụng hệ số đã khớp.
 
 ## 🕹️ Chế Độ Gán Nhãn CLI Truyền Thống (Offline Batch)
 
