@@ -1,15 +1,12 @@
 /**
- * AutoCVAT v2.7 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8 - In-Browser Smart Annotation Assistant
  * 
- * Các nâng cấp đặc biệt v2.7:
- * - Hệ thống đa nguồn nạp nhãn CVAT (7-layer Multi-source Label Loader):
- *   React Fiber -> Redux Store -> CVAT REST API (/api/jobs, /api/tasks, /api/labels) -> DOM Scraping -> Nạp bộ nhãn mẫu 1-Click.
- * - Khắc phục triệt để lỗi không nhận được label / label_id không khớp.
- * - Cho phép thêm nhãn thủ công hoặc nạp nhanh bộ nhãn Giao thông Việt Nam (Xe máy, Ô tô, Xe tải, Xe buýt, Người).
- * - Tự động điền đầy đủ Attributes (occluded_level, truncated, can_review).
- * - Cửa sổ Xem trước & Xác nhận (Review & Confirm) có thể di chuyển (draggable) tự do.
- * - Khử trùng lặp 1 xe tải thành 3 box (Containment Suppression).
- * - Chế độ So sánh 2 Model A/B Testing & Hợp nhất Ensemble.
+ * Các nâng cấp đặc biệt v2.8:
+ * - Hỗ trợ Skeleton Human Pose (17 keypoints - person_vf17) theo cấu trúc elements chuẩn CVAT.
+ * - Hỗ trợ Face Landmarks & Skeleton (7 bộ phận giải phẫu mặt: lông mày trái/phải, sống mũi, mắt trái/phải, môi trong/ngoài) qua MediaPipe.
+ * - Giải quyết triệt để kết nối CVAT Online HTTPS chống lỗi Mixed Content qua Extension Background Proxy.
+ * - Bộ từ điển chuẩn hóa ngữ nghĩa tiếng Việt không dấu siêu nhạy cho mọi nhãn lạ/tùy biến.
+ * - Hiển thị Preview SVG bám dính cho cả BBox, Polygon, Polyline, Skeleton bones và joint circles.
  */
 
 (function () {
@@ -1323,6 +1320,85 @@
         statusMsg.textContent = '✅ Đã lưu nhãn vào CVAT thành công! (Canvas & Danh sách nhãn đã hiển thị ngay lập tức không cần reload)';
     }
 
+    // =========================================================================
+    // SMART FETCH PROXY (CHỐNG LỖI MIXED CONTENT TRÊN CVAT ONLINE HTTPS)
+    // =========================================================================
+    async function smartFetch(url, options = {}) {
+        const isHttpsPage = window.location.protocol === 'https:';
+        const isHttpTarget = url.startsWith('http://');
+
+        // Nếu trang là HTTPS và gọi tới AI server HTTP -> Dùng extension proxy bridge
+        if (isHttpsPage && isHttpTarget) {
+            return new Promise(async (resolve, reject) => {
+                const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 8);
+                const timeoutId = setTimeout(() => {
+                    window.removeEventListener('message', handler);
+                    fetch(url, options).then(resolve).catch(reject);
+                }, 35000);
+
+                function handler(e) {
+                    if (e.data && e.data.type === 'AUTOCVAT_PROXY_RESPONSE' && e.data.reqId === reqId) {
+                        clearTimeout(timeoutId);
+                        window.removeEventListener('message', handler);
+                        const r = e.data.response;
+                        if (!r) {
+                            reject(new Error('Extension proxy không phản hồi.'));
+                            return;
+                        }
+                        const mockResp = {
+                            ok: r.ok,
+                            status: r.status,
+                            statusText: r.statusText,
+                            json: async () => typeof r.data === 'object' ? r.data : JSON.parse(r.data),
+                            text: async () => typeof r.data === 'string' ? r.data : JSON.stringify(r.data)
+                        };
+                        resolve(mockResp);
+                    }
+                }
+
+                window.addEventListener('message', handler);
+
+                let bodyPayload = options.body;
+                let bodyHeaders = { ...(options.headers || {}) };
+
+                if (options.body instanceof FormData) {
+                    const jsonBody = {};
+                    for (const [key, val] of options.body.entries()) {
+                        if (val instanceof Blob) {
+                            const b64 = await new Promise((res) => {
+                                const rd = new FileReader();
+                                rd.onloadend = () => res(rd.result);
+                                rd.readAsDataURL(val);
+                            });
+                            jsonBody['image_base64'] = b64;
+                        } else {
+                            try {
+                                jsonBody[key] = JSON.parse(val);
+                            } catch (e) {
+                                jsonBody[key] = val;
+                            }
+                        }
+                    }
+                    bodyPayload = JSON.stringify(jsonBody);
+                    bodyHeaders['Content-Type'] = 'application/json';
+                }
+
+                window.postMessage({
+                    type: 'AUTOCVAT_PROXY_REQUEST',
+                    reqId: reqId,
+                    url: url,
+                    options: {
+                        method: options.method || 'GET',
+                        headers: bodyHeaders,
+                        body: bodyPayload
+                    }
+                }, '*');
+            });
+        }
+
+        return fetch(url, options);
+    }
+
     async function getFrameBlob(jobId, frameNo, mode = 'api') {
         if (mode === 'canvas') {
             const canvas = document.querySelector('.cvat-canvas-container canvas') || document.querySelector('canvas');
@@ -1426,8 +1502,51 @@
             }
         }
 
+        if (rawShape.type === 'skeleton') {
+            const elements = [];
+            const sublabels = labelDef?.sublabels || [];
+
+            if (Array.isArray(rawShape.elements) && rawShape.elements.length > 0) {
+                rawShape.elements.forEach((el, idx) => {
+                    let matchedSublabel = sublabels.find(sl => {
+                        const s1 = (sl.name || '').toLowerCase().replace(/[-_]/g, '');
+                        const s2 = (el.name || '').toLowerCase().replace(/[-_]/g, '');
+                        return s1 === s2 || String(sl.id) === String(el.id);
+                    }) || sublabels[idx];
+
+                    if (matchedSublabel) {
+                        elements.push({
+                            type: 'points',
+                            frame: rawShape.frame,
+                            label_id: Number(matchedSublabel.id),
+                            points: el.points,
+                            outside: !!el.outside,
+                            occluded: false,
+                            attributes: []
+                        });
+                    }
+                });
+            }
+
+            return {
+                type: 'skeleton',
+                frame: rawShape.frame,
+                label_id: Number(rawShape.label_id),
+                elements: elements,
+                points: rawShape.points,
+                occluded: false,
+                attributes: attrList,
+                source: 'manual'
+            };
+        }
+
+        let shapeType = rawShape.type || 'rectangle';
+        if (labelDef?.type && labelDef.type !== 'any') {
+            shapeType = labelDef.type;
+        }
+
         return {
-            type: rawShape.type || 'rectangle',
+            type: shapeType,
             frame: rawShape.frame,
             label_id: Number(rawShape.label_id),
             points: rawShape.points,
@@ -1555,6 +1674,99 @@
                 const truncStr = s.truncated === 'yes' ? ' [trunc]' : '';
                 text.textContent = `${s.label_name || 'Object'} ${s.confidence ? s.confidence + '%' : ''}${occStr}${truncStr}`;
                 svg.appendChild(text);
+            } else if (s.type === 'skeleton') {
+                const pts = s.points || [];
+                // Vẽ các đường nối xương (14 đoạn xương chuẩn COCO 17)
+                const SKELETON_BONES = [
+                    [0, 1], [0, 2], [1, 3], [2, 4], // Khuôn mặt
+                    [5, 6], [5, 11], [6, 12], [11, 12], // Thân người
+                    [5, 7], [7, 9], [6, 8], [8, 10], // Cánh tay
+                    [11, 13], [13, 15], [12, 14], [14, 16] // Chân
+                ];
+
+                SKELETON_BONES.forEach(([i, j]) => {
+                    const xi = pts[i * 2], yi = pts[i * 2 + 1];
+                    const xj = pts[j * 2], yj = pts[j * 2 + 1];
+                    if (xi !== undefined && yi !== undefined && xj !== undefined && yj !== undefined && (xi > 0 || yi > 0) && (xj > 0 || yj > 0)) {
+                        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        line.setAttribute('x1', xi);
+                        line.setAttribute('y1', yi);
+                        line.setAttribute('x2', xj);
+                        line.setAttribute('y2', yj);
+                        line.setAttribute('stroke', strokeColor);
+                        line.setAttribute('stroke-width', '3');
+                        line.setAttribute('stroke-linecap', 'round');
+                        line.setAttribute('vector-effect', 'non-scaling-stroke');
+                        svg.appendChild(line);
+                    }
+                });
+
+                // Vẽ các vòng tròn điểm khớp
+                for (let k = 0; k < pts.length; k += 2) {
+                    const x = pts[k], y = pts[k + 1];
+                    if (x > 0 || y > 0) {
+                        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                        circle.setAttribute('cx', x);
+                        circle.setAttribute('cy', y);
+                        circle.setAttribute('r', '4');
+                        circle.setAttribute('fill', '#ffffff');
+                        circle.setAttribute('stroke', strokeColor);
+                        circle.setAttribute('stroke-width', '2');
+                        circle.setAttribute('vector-effect', 'non-scaling-stroke');
+                        svg.appendChild(circle);
+                    }
+                }
+
+                if (pts.length >= 2 && (pts[0] > 0 || pts[1] > 0)) {
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', pts[0] + 6);
+                    text.setAttribute('y', Math.max(20, pts[1] - 8));
+                    text.setAttribute('fill', '#ffffff');
+                    text.setAttribute('font-size', '13');
+                    text.setAttribute('font-weight', 'bold');
+                    text.setAttribute('paint-order', 'stroke');
+                    text.setAttribute('stroke', '#000000');
+                    text.setAttribute('stroke-width', '3');
+                    text.textContent = `${s.label_name || 'Pose'} ${s.confidence ? s.confidence + '%' : ''}`;
+                    svg.appendChild(text);
+                }
+            } else if (s.type === 'polyline' && pts && pts.length >= 4) {
+                const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+                const pointsStr = [];
+                for (let k = 0; k < pts.length; k += 2) {
+                    pointsStr.push(`${pts[k]},${pts[k+1]}`);
+                }
+                polyline.setAttribute('points', pointsStr.join(' '));
+                polyline.setAttribute('fill', 'none');
+                polyline.setAttribute('stroke', strokeColor);
+                polyline.setAttribute('stroke-width', '3');
+                polyline.setAttribute('stroke-linecap', 'round');
+                polyline.setAttribute('stroke-linejoin', 'round');
+                polyline.setAttribute('vector-effect', 'non-scaling-stroke');
+                svg.appendChild(polyline);
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', pts[0] + 4);
+                text.setAttribute('y', Math.max(16, pts[1] - 4));
+                text.setAttribute('fill', '#ffffff');
+                text.setAttribute('font-size', '12');
+                text.setAttribute('font-weight', 'bold');
+                text.setAttribute('paint-order', 'stroke');
+                text.setAttribute('stroke', '#000000');
+                text.setAttribute('stroke-width', '3');
+                text.textContent = `${s.label_name || 'Landmark'}`;
+                svg.appendChild(text);
+            } else if (s.type === 'points' && pts && pts.length >= 2) {
+                for (let k = 0; k < pts.length; k += 2) {
+                    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    circle.setAttribute('cx', pts[k]);
+                    circle.setAttribute('cy', pts[k+1]);
+                    circle.setAttribute('r', '3');
+                    circle.setAttribute('fill', strokeColor);
+                    circle.setAttribute('stroke', '#ffffff');
+                    circle.setAttribute('stroke-width', '1');
+                    svg.appendChild(circle);
+                }
             } else if (s.type === 'polygon' && pts && pts.length >= 6) {
                 const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
                 const pointsStr = [];
@@ -1731,7 +1943,7 @@
             }));
             formData.append('label_mapping', JSON.stringify(mappingList));
 
-            const resp = await fetch(`${CONFIG.serverUrl}/predict_ab`, {
+            const resp = await smartFetch(`${CONFIG.serverUrl}/predict_ab`, {
                 method: 'POST',
                 body: formData
             });
@@ -1950,11 +2162,24 @@
     function populateLabels(rawLabels) {
         CONFIG.cvatLabels = rawLabels.map(l => {
             const cleanName = (l.name || '').toLowerCase().trim().replace(/[-_]/g, ' ');
+            const noSpace = cleanName.replace(/\s+/g, '');
             let isIgnore = /^(ignore|dont_care|dontcare|void|background|misc|other)/i.test(cleanName);
             let matchedYoloCls = 0;
+            let category = 'detect';
             let enabled = !isIgnore;
 
-            if (cleanName.includes('motorcycle') || cleanName.includes('may') || cleanName.includes('moto') || cleanName.includes('scooter')) {
+            // Nhận diện Pose & Skeleton (VF17, 17 Keypoints)
+            if (noSpace.includes('vf17') || cleanName.includes('pose') || cleanName.includes('skeleton') || l.type === 'skeleton') {
+                category = 'pose';
+                matchedYoloCls = 0;
+            }
+            // Nhận diện Face Landmarks (7 bộ phận khuôn mặt: lông mày, sống mũi, mắt, môi)
+            else if (noSpace.includes('longmay') || noSpace.includes('songmui') || noSpace.includes('mattrai') || noSpace.includes('matphai') || noSpace.includes('moingoai') || noSpace.includes('moitrong') || noSpace.includes('khuonmat') || cleanName.includes('face') || cleanName.includes('head')) {
+                category = 'face';
+                matchedYoloCls = 0;
+            }
+            // Nhận diện các lớp phương tiện giao thông
+            else if (cleanName.includes('motorcycle') || cleanName.includes('may') || cleanName.includes('moto') || cleanName.includes('scooter')) {
                 matchedYoloCls = 3;
             } else if (cleanName.includes('tut kuk') || cleanName.includes('tut_kuk') || cleanName.includes('tuktuk') || cleanName.includes('tuk tuk') || cleanName.includes('lam') || cleanName.includes('ba gac') || cleanName.includes('bagac')) {
                 matchedYoloCls = 3;
@@ -1972,13 +2197,18 @@
                 matchedYoloCls = 2;
             } else if (cleanName.includes('person') || cleanName.includes('nguoi') || cleanName.includes('pedestrian')) {
                 matchedYoloCls = 0;
+            } else {
+                category = 'custom';
             }
 
             return {
                 id: l.id,
                 name: l.name,
+                type: l.type || 'any',
+                sublabels: l.sublabels || [],
                 color: l.color || '#2563eb',
                 enabled: enabled,
+                category: category,
                 yolo_cls: matchedYoloCls,
                 attributes: l.attributes || []
             };
@@ -2053,6 +2283,10 @@
         CONFIG.cvatLabels.forEach((l, index) => {
             const tr = document.createElement('tr');
             const attrNames = (l.attributes || []).map(a => a.name).join(', ') || 'Mặc định';
+            const catBadge = l.category === 'pose' ? '<span style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">🦴 Pose (VF17)</span>' :
+                             l.category === 'face' ? '<span style="background:#e0e7ff; color:#4338ca; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">👤 Face Landmark</span>' :
+                             l.category === 'detect' ? '<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">🚗 Detection</span>' :
+                             '<span style="background:#f1f5f9; color:#475569; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">🏷️ Custom</span>';
 
             tr.innerHTML = `
                 <td style="text-align: center;">
@@ -2062,9 +2296,10 @@
                     #${l.id}
                 </td>
                 <td>
-                    <span class="autocvat-badge" style="background-color: ${l.color}; color: #ffffff;">
+                    <span class="autocvat-badge" style="background-color: ${l.color}; color: #ffffff; margin-right: 4px;">
                         ${l.name}
                     </span>
+                    ${catBadge}
                 </td>
                 <td style="font-size: 10px; color: #64748b;">
                     ${attrNames}
@@ -2150,7 +2385,7 @@
             }));
 
             updateLiveProgress(70, `Frame ${frameNo}: Suy luận AI`, `Model [${activeModel}] đang quét đối tượng...`);
-            const predictResp = await fetch(`${CONFIG.serverUrl}/predict`, {
+            const predictResp = await smartFetch(`${CONFIG.serverUrl}/predict`, {
                 method: 'POST',
                 body: formData
             });
@@ -2300,7 +2535,7 @@
     // =========================================================================
     async function checkServerHealth() {
         try {
-            const resp = await fetch(`${CONFIG.serverUrl}/health`);
+            const resp = await smartFetch(`${CONFIG.serverUrl}/health`);
             if (resp.ok) {
                 const data = await resp.json();
                 headerDot.classList.add('online');

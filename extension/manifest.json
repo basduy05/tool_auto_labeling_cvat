@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AutoCVAT Assistant - Gán Nhãn Tự Động CVAT",
-  "version": "2.7.0",
-  "description": "Trợ lý gán nhãn AI tự động thông minh trên CVAT: Xem trước bám dính 100%, Chạy chuỗi liên tục (Batch), Cập nhật RAM tức thì không reload.",
+  "version": "2.8.0",
+  "description": "Trợ lý gán nhãn AI tự động thông minh: Hỗ trợ Skeleton Pose (VF17), Face Landmark (7 bộ phận mặt), Kết nối CVAT Online chống Mixed-Content, Cập nhật RAM tức thì.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -15,25 +15,30 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     },
-    "default_title": "AutoCVAT Assistant v2.7"
+    "default_title": "AutoCVAT Assistant v2.8"
+  },
+  "background": {
+    "service_worker": "background.js"
   },
   "permissions": [
     "storage",
     "activeTab"
   ],
   "host_permissions": [
-    "http://localhost/*",
-    "http://127.0.0.1/*",
-    "https://*.cvat.ai/*",
-    "https://cvat.ai/*"
+    "<all_urls>"
   ],
   "content_scripts": [
     {
       "matches": [
-        "http://localhost/*",
-        "http://127.0.0.1/*",
-        "https://*.cvat.ai/*",
-        "https://cvat.ai/*"
+        "<all_urls>"
+      ],
+      "js": ["content_bridge.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "<all_urls>"
       ],
       "js": ["content_loader.js"],
       "run_at": "document_idle",

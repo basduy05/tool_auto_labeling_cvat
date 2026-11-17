@@ -5,6 +5,7 @@ import time
 import json
 import base64
 import argparse
+import unicodedata
 from typing import Optional, List, Dict, Any
 
 import cv2
@@ -39,67 +40,94 @@ COCO_KEYPOINTS = [
     "left_knee", "right_knee", "left_ankle", "right_ankle"
 ]
 
-# Từ điển đồng nghĩa nhận diện nhãn CVAT thông minh
+def normalize_text_key(text: str) -> str:
+    """Loại bỏ dấu tiếng Việt, ký tự đặc biệt, chuyển thành chuỗi liền thường để so khớp siêu nhạy."""
+    if not text:
+        return ""
+    nfkd = unicodedata.normalize('NFKD', str(text))
+    no_accent = "".join([c for c in nfkd if not unicodedata.combining(c)])
+    no_accent = no_accent.replace('đ', 'd').replace('Đ', 'd')
+    return "".join([c.lower() for c in no_accent if c.isalnum()])
+
+# Từ điển đồng nghĩa nhận diện nhãn CVAT thông minh (Hỗ trợ ADAS, Pose, Face Landmarks)
 SYNONYM_GROUPS = {
-    "motorcycle": ["motorcycle", "moto", "motorbike", "scooter", "may", "xe may", "xe máy"],
+    "motorcycle": ["motorcycle", "moto", "motorbike", "scooter", "may", "xemay", "xe máy"],
     "car": ["car", "oto", "ô tô", "automobile", "sedan", "suv", "xe con", "vehicle"],
-    "truck": ["truck", "tai", "xe tải", "xe tai", "lorry", "camion"],
+    "truck": ["truck", "tai", "xe tải", "xe tai", "lorry", "camion", "container", "daukeo"],
     "bus": ["bus", "buyt", "xe buýt", "xe buyt", "coach", "xe khach", "xe khách", "minibus", "xe do", "xe đò", "transit"],
     "van": ["van", "minivan", "xe van", "xe_van", "ban tai", "bán tải", "pickup", "mpv", "tai nho", "tải nhỏ"],
     "bicycle": ["bicycle", "dap", "xe đạp", "xe dap", "bike", "cycle"],
     "cyclo": ["cyclo", "xich lo", "xích lô", "rickshaw", "pedicab", "xe loi", "xe lôi", "ba gac dap", "ba gác đạp"],
     "tut_kuk": ["tut_kuk", "tut-kuk", "tut kuk", "tuk_tuk", "tuk-tuk", "tuk tuk", "tuktuk", "xe lam", "ba gac", "ba gác", "xe ba gac", "xe ba gác", "auto rickshaw", "autorickshaw", "tricycle", "xe 3 banh", "xe ba bánh"],
     "person": ["person", "nguoi", "người", "pedestrian", "rider"],
-    "face": ["face", "head", "mat", "khuon mat", "dau"]
+    "person_vf17": ["person_vf17", "personvf17", "person17", "pose17", "skeleton17", "vf17", "skeletonperson", "personskeleton", "nguoipose", "driverpose", "pedestrianpose"],
+    "face": ["face", "head", "khuonmat", "mat", "khuon mat", "dau", "guongmat"],
+    "longmaytrai": ["longmaytrai", "long_may_trai", "long may trai", "lông mày trái", "lefteyebrow", "eyebrowleft", "chanmaytrai", "left_eyebrow"],
+    "longmayphai": ["longmayphai", "long_may_phai", "long may phai", "lông mày phải", "righteyebrow", "eyebrowright", "chanmayphai", "right_eyebrow"],
+    "songmui": ["songmui", "song_mui", "song mui", "sống mũi", "nosebridge", "bridgenose", "nose_bridge", "chopsongmui", "mui"],
+    "mattrai": ["mattrai", "mat_trai", "mat trai", "mắt trái", "lefteye", "eyeleft", "left_eye", "vienmattrai"],
+    "matphai": ["matphai", "mat_phai", "mat phai", "mắt phải", "righteye", "eyeright", "right_eye", "vienmatphai"],
+    "moingoai": ["moingoai", "moi_ngoai", "moi ngoai", "môi ngoài", "outerlip", "outerlips", "lipouter", "outer_lip", "vienmoingoai"],
+    "moitrong": ["moitrong", "moi_trong", "moi trong", "môi trong", "innerlip", "innerlips", "lipinner", "inner_lip", "longmoi", "vienmoitrong"]
 }
 
 def resolve_cvat_label_id(detected_name: str, cls_id: int, parsed_mapping: Dict[int, int], name_to_cvat_id: Dict[str, int], is_coco: bool = True) -> Optional[int]:
-    """Phân giải chính xác nhãn CVAT theo tên đối tượng, từ điển đồng nghĩa và mã class."""
+    """Phân giải chính xác nhãn CVAT theo tên đối tượng, từ điển ngữ nghĩa thông minh và chuẩn hóa tiếng Việt."""
     d = detected_name.lower().strip()
-    if name_to_cvat_id and d:
-        # Khớp trực tiếp
+    norm_detected = normalize_text_key(d)
+    
+    if name_to_cvat_id and norm_detected:
+        # 1. Khớp trực tiếp tên hoặc chuẩn hóa không dấu
         for target_name, cid in name_to_cvat_id.items():
             t = target_name.lower().strip()
-            if d == t or d in t or t in d:
+            norm_target = normalize_text_key(t)
+            if d == t or norm_detected == norm_target:
                 return cid
 
-        # Khớp theo từ điển đồng nghĩa mở rộng
+        # 2. Khớp chuỗi con hai chiều chuẩn hóa
+        for target_name, cid in name_to_cvat_id.items():
+            norm_target = normalize_text_key(target_name)
+            if norm_detected and norm_target:
+                if norm_detected in norm_target or norm_target in norm_detected:
+                    return cid
+
+        # 3. Khớp qua từ điển đồng nghĩa thông minh
         for group_key, aliases in SYNONYM_GROUPS.items():
-            if any(a in d for a in aliases):
+            norm_aliases = [normalize_text_key(a) for a in aliases]
+            norm_group = normalize_text_key(group_key)
+            is_match_detected = (norm_detected == norm_group) or any(a == norm_detected or a in norm_detected or norm_detected in a for a in norm_aliases)
+            
+            if is_match_detected:
                 for target_name, cid in name_to_cvat_id.items():
-                    t = target_name.lower().strip()
-                    if any(a in t for a in aliases):
+                    norm_target = normalize_text_key(target_name)
+                    if (norm_target == norm_group) or any(a == norm_target or a in norm_target or norm_target in a for a in norm_aliases):
                         return cid
 
-        # Nếu CVAT chỉ có cyclo mà không có bicycle -> map bicycle sang cyclo
-        has_bicycle_label = any(any(a in k for a in SYNONYM_GROUPS["bicycle"]) for k in name_to_cvat_id)
-        if not has_bicycle_label and d in ("bicycle", "bike"):
+        # 4. Fallback các cặp phương tiện tương đồng
+        has_bicycle_label = any(any(normalize_text_key(a) in normalize_text_key(k) for a in SYNONYM_GROUPS["bicycle"]) for k in name_to_cvat_id)
+        if not has_bicycle_label and norm_detected in ("bicycle", "bike", "dap", "xedap"):
             for target_name, cid in name_to_cvat_id.items():
-                if any(a in target_name for a in SYNONYM_GROUPS["cyclo"]):
+                if any(normalize_text_key(a) in normalize_text_key(target_name) for a in SYNONYM_GROUPS["cyclo"]):
                     return cid
 
-        # Nếu CVAT chỉ có tut_kuk mà không có motorcycle -> map motorcycle sang tut_kuk
-        has_moto_label = any(any(a in k for a in SYNONYM_GROUPS["motorcycle"]) for k in name_to_cvat_id)
-        if not has_moto_label and d in ("motorcycle", "moto"):
+        has_moto_label = any(any(normalize_text_key(a) in normalize_text_key(k) for a in SYNONYM_GROUPS["motorcycle"]) for k in name_to_cvat_id)
+        if not has_moto_label and norm_detected in ("motorcycle", "moto", "xemay"):
             for target_name, cid in name_to_cvat_id.items():
-                if any(a in target_name for a in SYNONYM_GROUPS["tut_kuk"]):
+                if any(normalize_text_key(a) in normalize_text_key(target_name) for a in SYNONYM_GROUPS["tut_kuk"]):
                     return cid
 
-        # Nếu CVAT chỉ có truck hoặc car mà không có van -> map van sang truck hoặc car
-        has_van_label = any(any(a in k for a in SYNONYM_GROUPS["van"]) for k in name_to_cvat_id)
-        if not has_van_label and d in ("van", "minivan", "pickup"):
+        has_van_label = any(any(normalize_text_key(a) in normalize_text_key(k) for a in SYNONYM_GROUPS["van"]) for k in name_to_cvat_id)
+        if not has_van_label and norm_detected in ("van", "minivan", "pickup", "bantai"):
             for target_name, cid in name_to_cvat_id.items():
-                if any(a in target_name for a in SYNONYM_GROUPS["truck"]) or any(a in target_name for a in SYNONYM_GROUPS["car"]):
+                if any(normalize_text_key(a) in normalize_text_key(target_name) for a in SYNONYM_GROUPS["truck"]) or any(normalize_text_key(a) in normalize_text_key(target_name) for a in SYNONYM_GROUPS["car"]):
                     return cid
 
-        # Nếu CVAT có van mà không có truck -> map truck sang van
-        has_truck_label = any(any(a in k for a in SYNONYM_GROUPS["truck"]) for k in name_to_cvat_id)
-        if not has_truck_label and d in ("truck", "lorry"):
+        has_truck_label = any(any(normalize_text_key(a) in normalize_text_key(k) for a in SYNONYM_GROUPS["truck"]) for k in name_to_cvat_id)
+        if not has_truck_label and norm_detected in ("truck", "lorry", "xetai"):
             for target_name, cid in name_to_cvat_id.items():
-                if any(a in target_name for a in SYNONYM_GROUPS["van"]):
+                if any(normalize_text_key(a) in normalize_text_key(target_name) for a in SYNONYM_GROUPS["van"]):
                     return cid
 
-        # Nếu có danh sách nhãn CVAT cụ thể mà nhãn phát hiện không khớp tên hay từ đồng nghĩa -> bỏ qua
         return None
 
     if is_coco and cls_id in parsed_mapping:
@@ -194,15 +222,127 @@ MODEL_PROFILES = {
     }
 }
 
+class FaceLandmarkDetector:
+    _instance = None
+
+    def __init__(self):
+        self.detector = None
+        self._init_detector()
+
+    def _init_detector(self):
+        try:
+            import mediapipe as mp
+            from mediapipe.tasks.python import vision
+            from mediapipe.tasks import python as mp_python
+
+            base_dir = os.path.dirname(__file__)
+            task_path = os.path.join(base_dir, "weights", "face_landmarker.task")
+            if not os.path.exists(task_path):
+                os.makedirs(os.path.dirname(task_path), exist_ok=True)
+                import urllib.request
+                url = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+                urllib.request.urlretrieve(url, task_path)
+
+            base_options = mp_python.BaseOptions(model_asset_path=task_path)
+            options = vision.FaceLandmarkerOptions(
+                base_options=base_options,
+                num_faces=10,
+                min_face_detection_confidence=0.3,
+                min_face_presence_confidence=0.3
+            )
+            self.detector = vision.FaceLandmarker.create_from_options(options)
+            print("[AutoCVAT AI Server] FaceLandmarker initialized successfully!")
+        except Exception as e:
+            print(f"[AutoCVAT AI Server] FaceLandmarker init warning: {e}")
+            self.detector = None
+
+    @classmethod
+    def get_instance(cls):
+        if cls._instance is None:
+            cls._instance = FaceLandmarkDetector()
+        return cls._instance
+
+    def extract_landmarks(self, img_bgr: np.ndarray) -> List[Dict[str, Any]]:
+        """Trích xuất 7 thành phần giải phẫu khuôn mặt cho tất cả người trong ảnh."""
+        if self.detector is None or img_bgr is None:
+            return []
+
+        try:
+            import mediapipe as mp
+            h, w = img_bgr.shape[:2]
+            rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+            mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            result = self.detector.detect(mp_img)
+
+            if not result.face_landmarks:
+                return []
+
+            # Danh sách chỉ số MediaPipe cho từng thành phần
+            SONG_MUI_IDX = [168, 6, 197, 195, 5, 4]
+            EYEBROW_LEFT_ANAT = [336, 296, 334, 293, 300]
+            EYEBROW_RIGHT_ANAT = [70, 63, 105, 66, 107]
+            EYE_LEFT_ANAT = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398]
+            EYE_RIGHT_ANAT = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246]
+            OUTER_LIP_IDX = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146, 61]
+            INNER_LIP_IDX = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95, 78]
+
+            faces_data = []
+            for lms in result.face_landmarks:
+                all_pts = [(l.x * w, l.y * h) for l in lms]
+                xs = [p[0] for p in all_pts]
+                ys = [p[1] for p in all_pts]
+                min_x, max_x = max(0.0, min(xs)), min(float(w), max(xs))
+                min_y, max_y = max(0.0, min(ys)), min(float(h), max(ys))
+
+                def to_flat(indices):
+                    flat = []
+                    for idx in indices:
+                        if idx < len(all_pts):
+                            flat.extend([round(all_pts[idx][0], 1), round(all_pts[idx][1], 1)])
+                    return flat
+
+                # Lông mày & mắt theo góc nhìn người dùng (Viewer Perspective):
+                # x nhỏ hơn = bên trái ảnh (longmaytrai, mattrai)
+                # x lớn hơn = bên phải ảnh (longmayphai, matphai)
+                mean_r_x = np.mean([all_pts[i][0] for i in EYEBROW_RIGHT_ANAT])
+                mean_l_x = np.mean([all_pts[i][0] for i in EYEBROW_LEFT_ANAT])
+                if mean_r_x < mean_l_x:
+                    left_brow = to_flat(EYEBROW_RIGHT_ANAT)
+                    right_brow = to_flat(EYEBROW_LEFT_ANAT)
+                    left_eye = to_flat(EYE_RIGHT_ANAT)
+                    right_eye = to_flat(EYE_LEFT_ANAT)
+                else:
+                    left_brow = to_flat(EYEBROW_LEFT_ANAT)
+                    right_brow = to_flat(EYEBROW_RIGHT_ANAT)
+                    left_eye = to_flat(EYE_LEFT_ANAT)
+                    right_eye = to_flat(EYE_RIGHT_ANAT)
+
+                face_dict = {
+                    "box": [round(min_x, 1), round(min_y, 1), round(max_x, 1), round(max_y, 1)],
+                    "longmaytrai": left_brow,
+                    "longmayphai": right_brow,
+                    "songmui": to_flat(SONG_MUI_IDX),
+                    "mattrai": left_eye,
+                    "matphai": right_eye,
+                    "moingoai": to_flat(OUTER_LIP_IDX),
+                    "moitrong": to_flat(INNER_LIP_IDX)
+                }
+                faces_data.append(face_dict)
+
+            return faces_data
+        except Exception as e:
+            print(f"[AutoCVAT AI Server] FaceLandmark extract error: {e}")
+            return []
+
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
-    description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask support",
-    version="2.7.0"
+    description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
+    version="2.8.0"
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r".*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -594,8 +734,8 @@ def health_check():
     device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
     return {
         "status": "online",
-        "service": "AutoCVAT Assistant API Server v2.7",
-        "version": "2.7.0",
+        "service": "AutoCVAT Assistant API Server v2.8",
+        "version": "2.8.0",
         "device": device,
         "device_name": device_name,
         "available_models": get_available_models(),
@@ -863,14 +1003,23 @@ def execute_model_inference(
                 confs_k = keypoints_conf[idx] if keypoints_conf is not None else [1.0] * len(kps)
                 flat_kps = []
                 face_kps = []
+                elements = []
                 for k_i in range(len(kps)):
                     kx, ky = float(kps[k_i][0]), float(kps[k_i][1])
                     kc = float(confs_k[k_i]) if k_i < len(confs_k) else 0.0
                     flat_kps.extend([round(kx, 1), round(ky, 1)])
+                    kp_name = COCO_KEYPOINTS[k_i] if k_i < len(COCO_KEYPOINTS) else f"point_{k_i+1}"
+                    elements.append({
+                        "index": k_i,
+                        "name": kp_name,
+                        "points": [round(kx, 1), round(ky, 1)],
+                        "confidence": round(kc, 2),
+                        "outside": bool(kc < 0.25)
+                    })
                     if k_i <= 4 and kc > 0.35: # Mũi, mắt, tai
                         face_kps.append((kx, ky))
 
-                # Thêm Skeleton shape
+                # Thêm Skeleton shape (Hỗ trợ cả points phẳng và mảng elements chuẩn CVAT)
                 shapes.append({
                     "type": "skeleton",
                     "frame": frame_number,
@@ -878,6 +1027,7 @@ def execute_model_inference(
                     "label_name": d["label_name"],
                     "confidence": conf_pct,
                     "points": flat_kps,
+                    "elements": elements,
                     "box": box,
                     "occluded": d["occluded"],
                     "occluded_level": d["occluded_level"],
@@ -889,9 +1039,10 @@ def execute_model_inference(
 
                 # Nếu CVAT có nhãn Face hoặc Head -> trích xuất Face bounding box
                 face_label_id = None
-                for fname in ("face", "head", "mat", "khuon mat", "dau"):
-                    if fname in name_to_cvat_id:
-                        face_label_id = name_to_cvat_id[fname]
+                for fname in ("face", "head", "khuonmat", "mat", "khuon mat", "dau"):
+                    resolved_f = resolve_cvat_label_id(fname, 0, parsed_mapping, name_to_cvat_id, False)
+                    if resolved_f is not None:
+                        face_label_id = resolved_f
                         break
 
                 if face_label_id is not None and len(face_kps) >= 2:
@@ -937,6 +1088,58 @@ def execute_model_inference(
             "source": "manual"
         })
 
+    # Trích xuất Face Landmarks & Face Skeletons chi tiết (MediaPipe FaceMesh)
+    # Tự động kích hoạt khi project có bất kỳ nhãn giải phẫu mặt nào (longmaytrai, songmui, moingoai,...)
+    face_part_names = ["longmaytrai", "longmayphai", "songmui", "mattrai", "matphai", "moingoai", "moitrong", "face"]
+    matched_face_labels = {}
+    for part_key in face_part_names:
+        resolved_id = resolve_cvat_label_id(part_key, 0, parsed_mapping, name_to_cvat_id, False)
+        if resolved_id is not None:
+            matched_face_labels[part_key] = resolved_id
+
+    should_run_face = bool(matched_face_labels) or (task in ("face", "pose", "skeleton", "all")) or ("pose" in model_name)
+    if should_run_face and img is not None:
+        fl_detector = FaceLandmarkDetector.get_instance()
+        face_results = fl_detector.extract_landmarks(img)
+        for f in face_results:
+            # Bounding box toàn bộ khuôn mặt
+            if "face" in matched_face_labels:
+                shapes.append({
+                    "type": "rectangle",
+                    "frame": frame_number,
+                    "label_id": matched_face_labels["face"],
+                    "label_name": "face",
+                    "confidence": 98,
+                    "points": f["box"],
+                    "occluded": False,
+                    "occluded_level": "0",
+                    "truncated": "no",
+                    "can_review": "false",
+                    "attributes": [],
+                    "source": "manual"
+                })
+
+            # Các thành phần giải phẫu khuôn mặt chi tiết
+            for part_key in ("longmaytrai", "longmayphai", "songmui", "mattrai", "matphai", "moingoai", "moitrong"):
+                if part_key in matched_face_labels and f.get(part_key):
+                    pts = f[part_key]
+                    if len(pts) >= 4:
+                        shape_type = "polyline" if part_key in ("songmui", "longmaytrai", "longmayphai") else "polygon"
+                        shapes.append({
+                            "type": shape_type,
+                            "frame": frame_number,
+                            "label_id": matched_face_labels[part_key],
+                            "label_name": part_key,
+                            "confidence": 97,
+                            "points": pts,
+                            "occluded": False,
+                            "occluded_level": "0",
+                            "truncated": "no",
+                            "can_review": "false",
+                            "attributes": [],
+                            "source": "manual"
+                        })
+
     return {
         "status": "success",
         "frame_number": frame_number,
@@ -970,7 +1173,7 @@ def parse_label_mapping_data(label_mapping: Any):
             for item in mapping_data:
                 if item.get("enabled", True):
                     y_cls = item.get("yolo_cls")
-                    cvat_id = item.get("cvat_id")
+                    cvat_id = item.get("cvat_id") if item.get("cvat_id") is not None else item.get("id")
                     c_name = item.get("name", "").lower().strip()
                     if cvat_id is not None:
                         try:

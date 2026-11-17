@@ -1,40 +1,39 @@
-# 🚀 AutoCVAT Assistant v2.7 - Trợ Lý AI Gán Nhãn Tự Động Trực Tiếp Trên CVAT
+# 🚀 AutoCVAT Assistant v2.8 - Trợ Lý AI Gán Nhãn Tự Động Trực Tiếp Trên CVAT
 
-> **Hệ thống trợ lý AI gán nhãn thông minh (Interactive In-Browser Assistant & Chrome Extension)** tích hợp trực tiếp vào CVAT với mô hình chuyên biệt cho bài toán xe tự hành ADAS và giao thông Việt Nam.
+> **Hệ thống trợ lý AI gán nhãn thông minh (Interactive In-Browser Assistant & Chrome Extension)** tích hợp trực tiếp vào CVAT với mô hình chuyên biệt cho bài toán xe tự hành ADAS, Pose Skeleton (`person_vf17`) và Face Landmarks (Lông mày, mắt, sống mũi, môi) trên cả môi trường Local & Online.
 
 ---
 
-## 🌟 Tính Năng Nổi Bật (Key Features v2.7)
+## 🌟 Tính Năng Nổi Bật (Key Features v2.8)
 
-### 1. 🧩 Chrome Extension Độc Lập (Manifest V3) — Vĩnh Viễn Không Mất Khi F5
-* **Tự động kích hoạt**: Tự động nhận diện và hiển thị widget ngay khi mở CVAT (`http://localhost:8080`, `http://127.0.0.1:8080` hoặc `https://*.cvat.ai`).
+### 1. 🌐 Kết Nối Hệ Thống Online Chống Lỗi Mixed Content (HTTPS $\leftrightarrow$ HTTP)
+* **Extension Background Fetch Proxy**: Tích hợp Service Worker trong Chrome Extension chạy với quyền Extension Origin, cho phép trang CVAT Online chạy trên HTTPS (`https://app.cvat.ai`, `https://*.vinai.io` hoặc mọi IP online) giao tiếp mượt mà với AI Server cục bộ (`http://127.0.0.1:5000`) mà **không bao giờ bị trình duyệt chặn Mixed Content**.
+* **Phạm vi hoạt động toàn diện**: Khai báo `<all_urls>`, tự động nhận diện và kích hoạt trên bất kỳ hệ thống CVAT nào (cục bộ, đám mây, server nội bộ).
+
+### 2. 🦴 Hỗ Trợ Khung Xương Người Chuẩn CVAT (`person_vf17` - 17 Keypoints)
+* Tích hợp mô hình `yolo11n-pose.pt` / `yolo11m-pose.pt` phát hiện chính xác 17 khớp xương người.
+* **Cấu trúc dữ liệu `elements` chuẩn CVAT**: Tự động ánh xạ 17 khớp (`nose`, `left_eye`, `right_eye`, `left_shoulder`, `right_shoulder`,...) vào các sublabels con của nhãn Skeleton trong CVAT, kèm cờ `outside` khi khớp bị che khuất.
+* **Hiển thị Preview SVG xương sống động**: Vẽ đầy đủ 14 đoạn nối xương (bones) và các điểm khớp (circles) nổi bật trực tiếp trên màn hình CVAT.
+
+### 3. 👤 Nhận Diện Chi Tiết 7 Vùng Giải Phẫu Khuôn Mặt (Face Landmarks)
+Tích hợp động cơ MediaPipe FaceMesh siêu nhẹ (~15ms trên CPU), tự động trích xuất chính xác 7 vùng bộ phận khuôn mặt:
+* **Lông mày trái** (`longmaytrai`) & **Lông mày phải** (`longmayphai`): Đường cong polyline 5 điểm mốc.
+* **Sống mũi** (`songmui`): Đoạn polyline thẳng đứng 6 điểm từ trán đến chóp mũi.
+* **Mắt trái** (`mattrai`) & **Mắt phải** (`matphai`): Đa giác polygon 16 điểm viền mắt.
+* **Môi ngoài** (`moingoai`) & **Môi trong** (`moitrong`): Đa giác polygon 21 điểm viền môi và lòng môi.
+* **Khung khuôn mặt** (`face` / `head`): Bounding box bao trọn vùng mặt.
+
+### 4. 🧠 Bộ Phân Giải Ngữ Nghĩa Không Dấu Thông Minh (Smart Semantic Label Resolver)
+* Chuẩn hóa tiếng Việt không dấu siêu nhạy: Tự động nhận diện dù nhãn viết liền, viết cách, có dấu, không dấu, viết hoa hay dùng tiếng Anh (ví dụ `longmaytrai`, `long_may_trai`, `Lông Mày Trái`, `left_eyebrow` đều khớp về cùng một bộ phận).
+* Bảng quản trị nhãn trực quan với huy hiệu phân loại: `🚗 Detection`, `🦴 Pose (VF17)`, `👤 Face Landmark`, `🏷️ Custom`.
+
+### 5. 🧩 Chrome Extension Độc Lập (Manifest V3) — Vĩnh Viễn Không Mất Khi F5
+* **Tự động kích hoạt**: Tự động nhận diện và hiển thị widget ngay khi mở CVAT.
 * **Không bao giờ mất thanh công cụ**: F5, reload trang hay chuyển đổi giữa các Job/Task không làm mất widget.
-* **Cơ chế Dynamic Loader**: Extension tự động kéo mã nguồn mới nhất từ server backend `http://127.0.0.1:5000/widget.js`. Khi backend cập nhật tính năng, tiện ích **tự động cập nhật tức thì mà không cần cài lại Extension**.
 * **Dự phòng Offline**: Tích hợp sẵn `bundle.js` dự phòng trong trường hợp server chưa khởi động.
 
-### 2. ⚡ Hiển Thị Tức Thì Vào RAM (Zero-Reload In-Memory Injection)
-* Tích hợp sâu vào CVAT Core Collections (`annotations.clear({ reload: true })`) và Redux Store (`FETCH_ANNOTATIONS_SUCCESS`).
-* Gọi trực tiếp `canvasInstance.setup(...)` của Canvas Model trong CVAT: **Bounding box và danh sách nhãn Objects Sidebar xuất hiện ngay tức thì trong 0ms**, hoàn toàn **không cần F5 hay tải lại trang**.
-
-### 3. 🎯 Khung Xem Trước Bám Dính 100% Tuyệt Đối (Pixel-Perfect Preview)
-* Lớp phủ Preview SVG liên kết trực tiếp với tọa độ thực tế của `cvat_canvas_background`.
-* Khung nét đứt và nhãn chữ nổi bật bám dính chính xác 100% theo từng chiếc xe và người đi bộ, tự động co giãn theo thao tác phóng to/thu nhỏ (`zoom/pan/wheel`).
-
-### 4. ⏩ Gán Nhãn Hàng Loạt Liên Tục (Batch Annotation Mode)
-* Cho phép chọn số lượng frame muốn xử lý liên tiếp (ví dụ: 5, 10, 20 frame).
-* **Màn hình tự động chuyển frame trực quan** theo thời gian thực nhờ hàm điều hướng nội bộ `changeFrameFn`.
-* Thanh tiến trình thời gian thực `%`, hỗ trợ nút **"Dừng lại"** bất kỳ lúc nào mà không làm mất các frame đã gán trước đó.
-
-### 5. 🇻🇳 Nhận Diện Đầy Đủ 9 Nhãn Giao Thông Đặc Thù Việt Nam
-* **Xe máy** (`motorcycle`), **Ô tô con** (`car`), **Xe tải** (`truck`), **Xe buýt** (`bus`), **Xe bán tải / Van** (`van`).
-* **Xích lô** (`cyclo`) & **Xe lam / Ba gác** (`tut_kuk`): Tích hợp bộ phân loại hình học thông minh theo tỷ lệ khung hình và diện tích.
-* **Xe đạp** (`bicycle`) & **Người đi bộ** (`person`).
-* **Khử sạch Fake Van/Car**: Loại bỏ triệt để hiện tượng mô hình VinAI gán nhầm người đi bộ dạng que đứng thành xe van.
-
-### 6. 🏷️ Tự Động Trích Xuất & Điền Thuộc Tính (Attributes) Chuẩn Xác
-* `occluded_level`: Tự động tính toán phối cảnh chiều sâu và mức độ che khuất (`"0"`, `"1"`, `"2"`).
-* `truncated`: Tự động nhận diện xe bị cắt cụt ngoài viền ảnh (`"no"`, `"yes"`).
-* `can_review`: Tự động gắn cờ đối với các ca khó, bị che khuất nặng để reviewer kiểm tra lại.
+### 6. ⚡ Hiển Thị Tức Thì Vào RAM (Zero-Reload In-Memory Injection)
+* Bounding box, Skeleton và danh sách nhãn Objects Sidebar xuất hiện ngay tức thì trong 0ms, hoàn toàn **không cần F5 hay tải lại trang**.
 
 ---
 
@@ -49,7 +48,7 @@ Khởi chạy server API (chạy tại port `5000`):
 ```bash
 python server.py --host 127.0.0.1 --port 5000
 ```
-> Server sẽ tự động quét và nạp các mô hình có sẵn trong thư mục weights (ví dụ: `vinai_vehicle_best.pt`, `yolo11m.pt`, `yolov8m-seg.pt`).
+> Server sẽ tự động quét và nạp các mô hình có sẵn trong thư mục weights (ví dụ: `vinai_vehicle_best.pt`, `yolo11m.pt`, `yolo11n-pose.pt`, `face_landmarker.task`).
 
 ---
 
@@ -65,9 +64,9 @@ autotools/AutoCVAT/extension
 2. Gạt công tắc **"Chế độ dành cho nhà phát triển" (Developer mode)** ở góc trên bên phải sang **BẬT (ON)**.
 3. Bấm nút **"Tải tiện ích đã giải nén" (Load unpacked)** ở góc trên bên trái.
 4. Chọn thư mục `extension` trong thư mục dự án AutoCVAT.
-5. **Xong!** Mở CVAT tại `http://localhost:8080`, công cụ AutoCVAT v2.7 sẽ tự động xuất hiện sẵn sàng trên màn hình.
+5. **Xong!** Mở CVAT (cả Local `http://localhost:8080` hoặc Online `https://app.cvat.ai`), công cụ AutoCVAT v2.8 sẽ tự động xuất hiện sẵn sàng trên màn hình.
 
-*(Ngoài ra bạn có thể giải nén file `AutoCVAT_Extension_v2.7.zip` để chia sẻ nhanh cho các thành viên trong đội).*
+*(Ngoài ra bạn có thể giải nén file `AutoCVAT_Extension_v2.8.zip` để chia sẻ nhanh cho các thành viên trong đội).*
 
 ---
 
