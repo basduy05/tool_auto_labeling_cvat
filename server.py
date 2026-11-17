@@ -378,7 +378,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.8.13"
+    version="2.8.14"
 )
 
 app.add_middleware(
@@ -388,6 +388,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def add_pna_header(request, call_next):
+    if request.method == "OPTIONS":
+        response = await call_next(request)
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+        return response
+    response = await call_next(request)
+    response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
 
 MODEL_CACHE: Dict[str, YOLO] = {}
 DEFAULT_MODEL_NAME = "yolo11m.pt"
@@ -2024,12 +2034,59 @@ async def predict_ab_models(
     }
 
 
+def check_or_free_port(host: str, port: int, force_restart: bool = False) -> bool:
+    """Kiểm tra xem cổng đã có tiến trình nào chiếm dụng chưa.
+    Nếu là AutoCVAT đang chạy tốt, thông báo rõ ràng cho người dùng.
+    Nếu bị chiếm bởi tiến trình treo hoặc người dùng yêu cầu restart, tự động giải phóng cổng.
+    """
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.6)
+        if s.connect_ex((host, port)) == 0:
+            if not force_restart:
+                try:
+                    import urllib.request, json
+                    req = urllib.request.Request(f"http://{host}:{port}/health")
+                    with urllib.request.urlopen(req, timeout=1.0) as resp:
+                        if resp.status == 200:
+                            data = json.loads(resp.read().decode())
+                            print("\n" + "=" * 68)
+                            print(f"[INFO] AutoCVAT Server HIEN DANG CHAY va san sang tai http://{host}:{port}!")
+                            print(f"   Dich vu   : {data.get('service')} (v{data.get('version')})")
+                            print(f"   Trang thai: Online ({data.get('device_name', 'OK')})")
+                            print("   => Ban da co the mo trang CVAT va su dung ngay ma khong can bat lai!")
+                            print("   (De khoi dong lai tu dau, hay them tham so --restart hoac tat tien trinh cu)")
+                            print("=" * 68 + "\n")
+                            return False
+                except Exception:
+                    pass
+
+            print(f"[AutoCVAT Server] Cong {port} dang bi chiem boi tien trinh cu. Dang tu dong giai phong...")
+            try:
+                import subprocess
+                out = subprocess.check_output(f"netstat -ano | findstr :{port} | findstr LISTENING", shell=True).decode()
+                for line in out.strip().splitlines():
+                    parts = line.strip().split()
+                    if len(parts) >= 5:
+                        old_pid = int(parts[-1])
+                        if old_pid != os.getpid():
+                            subprocess.run(f"taskkill /F /PID {old_pid}", shell=True, capture_output=True)
+                time.sleep(1)
+            except Exception as e:
+                print(f"[AutoCVAT Server] Canh bao giai phong cong: {e}")
+    return True
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="AutoCVAT Assistant Backend Server v2.8.1")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Host address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=5000, help="Port (default: 5000)")
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload on code change")
+    parser.add_argument("--restart", action="store_true", help="Force restart if port is already in use")
     args = parser.parse_args()
+
+    if not check_or_free_port(args.host, args.port, force_restart=args.restart):
+        sys.exit(0)
 
     try:
         load_model(DEFAULT_MODEL_NAME)

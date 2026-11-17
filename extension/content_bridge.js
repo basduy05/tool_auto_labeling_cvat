@@ -50,8 +50,11 @@
         const pathname = (window.location.pathname || '').toLowerCase();
         return pathname.includes('/jobs/') ||
                pathname.includes('/tasks/') ||
+               pathname.includes('/projects/') ||
                href.includes('cvat') ||
                href.includes('edufun.ai') ||
+               href.includes('localhost:8080') ||
+               href.includes('127.0.0.1:8080') ||
                document.getElementById('cvat-app') ||
                document.querySelector('.cvat-app') ||
                document.querySelector('.cvat-canvas-container') ||
@@ -68,46 +71,48 @@
             return;
         }
 
-        // ƯU TIÊN 1: Thử lấy mã Live mới nhất trực tiếp từ Backend Server (127.0.0.1:5000/widget.js) qua Background Proxy
-        // Đảm bảo 100% người dùng luôn chạy phiên bản mới nhất ngay sau khi cập nhật mà không bị dính cache bundle cũ!
         try {
-            chrome.runtime.sendMessage({ action: 'GET_LIVE_WIDGET_CODE' }, (res) => {
-                if (chrome.runtime.lastError || !res || !res.ok || !res.code) {
-                    fallbackInjectLocalBundle();
-                    return;
-                }
-
-                if (document.getElementById('autocvat-injected-bundle') || document.getElementById('autocvat-widget-root')) return;
-
-                const script = document.createElement('script');
-                script.id = 'autocvat-injected-bundle';
-                script.textContent = res.code;
-                (document.head || document.documentElement).appendChild(script);
-                console.log('[AutoCVAT Extension v2.8] Đã nạp thành công mã nguồn Live từ Backend AI Server!');
-            });
-        } catch (e) {
-            fallbackInjectLocalBundle();
-        }
-    }
-
-    function fallbackInjectLocalBundle() {
-        if (document.getElementById('autocvat-injected-bundle') || document.getElementById('autocvat-widget-root')) return;
-        try {
-            const bundleUrl = chrome.runtime.getURL('bundle.js?v=' + Date.now());
+            // CVAT CSP cho phép 'chrome-extension://<id>/' và 'http://127.0.0.1:*' nhưng CHẶN inline script!
+            // Do đó BẮT BUỘC dùng script.src trỏ thẳng tới chrome.runtime.getURL('bundle.js')
+            // Tuyệt đối KHÔNG gán script.textContent và KHÔNG thêm query string ?v=...
+            const bundleUrl = chrome.runtime.getURL('bundle.js');
             const script = document.createElement('script');
             script.id = 'autocvat-injected-bundle';
             script.src = bundleUrl;
             script.onload = () => {
-                console.log('[AutoCVAT Extension v2.8] Đã nạp thành công bundle.js nội bộ vào CVAT!');
+                console.log('[AutoCVAT Extension v2.8] Đã nạp thành công AutoCVAT Assistant vào CVAT!');
             };
-            (document.head || document.documentElement).appendChild(script);
-        } catch (err) {
+            script.onerror = (err) => {
+                console.warn('[AutoCVAT Extension] Lỗi nạp bundle.js từ extension, fallback sang 127.0.0.1:5000/widget.js:', err);
+                if (document.getElementById('autocvat-widget-root')) return;
+                const fbScript = document.createElement('script');
+                fbScript.id = 'autocvat-injected-bundle-fallback';
+                fbScript.src = 'http://127.0.0.1:5000/widget.js';
+                (document.head || document.documentElement || document.body).appendChild(fbScript);
+            };
+            (document.head || document.documentElement || document.body).appendChild(script);
+        } catch (e) {
             cleanUpBridge();
         }
     }
 
+    // Lắng nghe lệnh từ Extension Action Popup (nút "Mở/Hiện AutoCVAT")
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+        chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+            if (msg && msg.action === 'SHOW_OR_TOGGLE_WIDGET') {
+                if (!document.getElementById('autocvat-widget-root')) {
+                    injectBundleScript();
+                } else {
+                    window.postMessage({ type: 'AUTOCVAT_SHOW_OR_TOGGLE' }, '*');
+                }
+                sendResponse({ ok: true });
+                return true;
+            }
+        });
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => setTimeout(injectBundleScript, 100));
+        document.addEventListener('DOMContentLoaded', () => setTimeout(injectBundleScript, 50));
     } else {
         setTimeout(injectBundleScript, 50);
     }
@@ -121,7 +126,7 @@
         }
         if (window.location.href !== lastUrl) {
             lastUrl = window.location.href;
-            if (checkIsCvatPage() && !document.getElementById('autocvat-injected-bundle')) {
+            if (checkIsCvatPage() && !document.getElementById('autocvat-injected-bundle') && !document.getElementById('autocvat-widget-root')) {
                 injectBundleScript();
             }
         }

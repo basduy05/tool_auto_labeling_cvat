@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.13
+// @version      2.8.14
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -47,8 +47,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.8.13';
-    const APP_COMMIT_SHA = '5f60302';
+    const APP_VERSION = '2.8.14';
+    const APP_COMMIT_SHA = '643cd57';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1392,18 +1392,39 @@ const ICONS = {
             </div>
         </div>
     `;
-    document.body.appendChild(root);
+    // Gắn giao diện vào document an toàn (kể cả khi chạy ở document_start)
+    if (document.body) {
+        document.body.appendChild(root);
+    } else {
+        (document.documentElement || document.head).appendChild(root);
+        document.addEventListener('DOMContentLoaded', () => {
+            if (document.body && root.parentNode !== document.body) {
+                document.body.appendChild(root);
+            }
+        });
+    }
 
-    // Khôi phục vị trí đã lưu của AutoCVAT nếu người dùng đã từng kéo di chuyển
+    // Khôi phục vị trí đã lưu của AutoCVAT nếu người dùng đã từng kéo di chuyển (kèm kiểm tra viewport an toàn)
     try {
         const savedRootPos = localStorage.getItem('autocvat_root_pos');
         if (savedRootPos) {
             const pos = JSON.parse(savedRootPos);
-            if (pos.left && pos.top) {
+            const leftVal = parseInt(pos.left, 10);
+            const topVal = parseInt(pos.top, 10);
+            const maxL = Math.max(10, (window.innerWidth || 1200) - 80);
+            const maxT = Math.max(10, (window.innerHeight || 800) - 80);
+            if (!isNaN(leftVal) && !isNaN(topVal) && leftVal >= 0 && leftVal <= maxL && topVal >= 0 && topVal <= maxT) {
                 root.style.setProperty('position', 'fixed', 'important');
-                root.style.setProperty('left', pos.left, 'important');
-                root.style.setProperty('top', pos.top, 'important');
+                root.style.setProperty('left', `${leftVal}px`, 'important');
+                root.style.setProperty('top', `${topVal}px`, 'important');
                 root.style.setProperty('right', 'auto', 'important');
+                root.style.setProperty('bottom', 'auto', 'important');
+            } else {
+                localStorage.removeItem('autocvat_root_pos');
+                root.style.setProperty('position', 'fixed', 'important');
+                root.style.setProperty('top', '70px', 'important');
+                root.style.setProperty('right', '20px', 'important');
+                root.style.setProperty('left', 'auto', 'important');
                 root.style.setProperty('bottom', 'auto', 'important');
             }
         }
@@ -1414,6 +1435,26 @@ const ICONS = {
     // =========================================================================
     const panel = document.getElementById('autocvat-panel');
     const badgeBtn = document.getElementById('autocvat-badge-btn');
+
+    // Đảm bảo ít nhất panel hoặc badgeBtn phải hiển thị, không bao giờ để cả hai bị ẩn
+    if (panel && badgeBtn && panel.style.display === 'none' && badgeBtn.style.display === 'none') {
+        panel.style.display = 'flex';
+    }
+
+    // Lắng nghe lệnh hiển thị/toggle từ Extension Bridge
+    window.addEventListener('message', (ev) => {
+        if (ev.data && ev.data.type === 'AUTOCVAT_SHOW_OR_TOGGLE') {
+            if (panel && badgeBtn) {
+                if (panel.style.display === 'none') {
+                    panel.style.display = 'flex';
+                    badgeBtn.style.display = 'none';
+                } else {
+                    panel.style.display = 'none';
+                    badgeBtn.style.display = 'flex';
+                }
+            }
+        }
+    });
     const badgeDot = document.getElementById('autocvat-badge-dot');
     const badgeCount = document.getElementById('autocvat-badge-count');
     const headerDot = document.getElementById('autocvat-header-dot');
