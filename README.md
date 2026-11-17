@@ -72,8 +72,8 @@ Trong thư mục dự án AutoCVAT vừa tải về:
    ```
 2. Gạt công tắc **"Chế độ dành cho nhà phát triển" (Developer mode)** ở góc trên bên phải sang **BẬT (ON)**.
 3. Bấm nút **"Tải tiện ích đã giải nén" (Load unpacked)** ở góc trên bên trái.
-4. Chọn thư mục **`extension`** trong thư mục dự án AutoCVAT (hoặc giải nén tệp **`AutoCVAT_Extension_v2.8.10.zip`** rồi chọn thư mục vừa giải nén).
-5. **Hoàn tất!** Mở bất kỳ trang Job CVAT nào (cả `https://cvat.edufun.ai`, `https://app.cvat.ai` hay `http://localhost:8080`), widget **AutoCVAT Team A-005 Crack The Egg** sẽ tự động hiển thị ngay trên màn hình gán nhãn!
+4. Nhấn **Ctrl + V** (hoặc chọn thư mục cố định **`AutoCVAT_Extension`** trong thư mục dự án AutoCVAT).
+5. **Hoàn tất!** Đường dẫn này là **CỐ ĐỊNH VĨNH VIỄN**. Khi có bản cập nhật mới, hệ thống sẽ tự động giải nén và ghi đè trực tiếp tại chỗ, bạn không bao giờ phải chọn lại đường dẫn nữa! Mở bất kỳ trang Job CVAT nào (cả `https://cvat.edufun.ai`, `https://app.cvat.ai` hay `http://localhost:8080`), widget **AutoCVAT Team A-005 Crack The Egg** sẽ tự động hiển thị ngay trên màn hình gán nhãn!
 
 ---
 
@@ -119,13 +119,13 @@ AutoCVAT/
 │   ├── register_protocol.bat        # Đăng ký giao thức autocvat:// cho Windows
 │   └── register_protocol.py         # Script ghi Windows Registry
 │
-├── extension/                       # TRỌN BỘ CHROME EXTENSION ĐỘC LẬP (Manifest V3)
-│   ├── manifest.json                # Khai báo cấu hình Extension (v2.8.10)
+├── AutoCVAT_Extension/             # THƯ MỤC EXTENSION CỐ ĐỊNH DUY NHẤT (Nạp vào Chrome 1 lần)
+│   ├── manifest.json                # Khai báo cấu hình Extension (v2.8)
 │   ├── content_bridge.js            # Bridge tiêm tự động và vượt lỗi Mixed-Content
 │   ├── bundle.js                    # Bản widget tích hợp sẵn của Extension
 │   ├── popup.html & popup.js        # Giao diện kiểm tra trạng thái AI Server
 │   └── icons/                       # Bộ icon pixel egg (16x16, 48x48, 128x128)
-├── AutoCVAT_Extension_v2.8.10.zip   # File ZIP nén sẵn mang đầy đủ phiên bản để cài vào Chrome
+├── AutoCVAT_Extension.zip           # File ZIP nén sẵn cố định tự động giải nén và ghi đè tại chỗ
 │
 ├── web_client/                      # Client Scripts
 │   ├── devtools_snippet.js          # Mã nguồn widget hoàn chỉnh v2.8.10 (Console)

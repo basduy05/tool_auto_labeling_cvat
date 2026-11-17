@@ -378,7 +378,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.8.14"
+    version="2.8.15"
 )
 
 app.add_middleware(
@@ -1062,18 +1062,32 @@ def apply_update(restart: bool = False):
             except Exception:
                 pass
         for item in os.listdir(base_dir):
-            if item.startswith("AutoCVAT_Extension_v") and os.path.isdir(os.path.join(base_dir, item)):
+            if (item.startswith("AutoCVAT_Extension_v") or item == "_autocvat_update_tmp") and os.path.isdir(os.path.join(base_dir, item)):
                 try:
                     shutil.rmtree(os.path.join(base_dir, item), ignore_errors=True)
                 except Exception:
                     pass
+            elif item.startswith("AutoCVAT_Extension_v") and item.endswith(".zip"):
+                try:
+                    os.remove(os.path.join(base_dir, item))
+                except Exception:
+                    pass
 
     if success:
-        # Đồng bộ hóa extension & bundle
+        # Đồng bộ hóa extension & bundle và giải nén tại chỗ vào thư mục cố định AutoCVAT_Extension
         try:
             subprocess.run([sys.executable, os.path.join(base_dir, "tools", "sync_and_clean.py")], cwd=base_dir, capture_output=True, timeout=10)
         except Exception:
             pass
+
+        # Đảm bảo thư mục cố định AutoCVAT_Extension luôn được ghi đè tại chỗ 100%
+        fixed_ext_dir = os.path.join(base_dir, "AutoCVAT_Extension")
+        src_ext_dir = os.path.join(base_dir, "extension")
+        if os.path.exists(src_ext_dir):
+            try:
+                shutil.copytree(src_ext_dir, fixed_ext_dir, dirs_exist_ok=True)
+            except Exception:
+                pass
 
         # Đọc lại phiên bản mới và commit SHA mới
         new_ver = "2.8.12"
@@ -1113,7 +1127,8 @@ def apply_update(restart: bool = False):
             "status": "success",
             "new_version": new_ver,
             "new_commit": new_commit,
-            "message": "Cập nhật thành công! Toàn bộ thư mục tạm đã được tự động dọn dẹp.",
+            "fixed_extension_path": os.path.join(base_dir, "AutoCVAT_Extension"),
+            "message": f"Cập nhật thành công lên bản v{new_ver}! Thư mục cố định AutoCVAT_Extension đã được tự động ghi đè tại chỗ.",
             "details": details
         }
     else:

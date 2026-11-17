@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.14
+// @version      2.8.15
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -47,8 +47,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.8.14';
-    const APP_COMMIT_SHA = '643cd57';
+    const APP_VERSION = '2.8.15';
+    const APP_COMMIT_SHA = '5ec216b';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -4061,7 +4061,7 @@ const ICONS = {
                 if (updateLog) {
                     updateLog.style.display = 'block';
                     updateLog.style.color = '#15803d';
-                    updateLog.textContent = `Đã cập nhật thành công lên bản v${newV}! Đang tự động nạp lại giao diện mới trong giây lát...`;
+                    updateLog.textContent = `Đã cập nhật lên bản v${newV}! Đã tự động ghi đè tại chỗ vào thư mục AutoCVAT_Extension, đang tự động nạp lại giao diện...`;
                 }
                 if (updateBanner) updateBanner.style.display = 'none';
 

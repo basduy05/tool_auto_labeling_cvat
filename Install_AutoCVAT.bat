@@ -157,9 +157,12 @@ echo     - Vao bat ky Job CVAT nao, AutoCVAT se tu dong hien len san sang!
 echo =====================================================================
 echo.
 
-set "EXT_DIR=%CD%\extension"
+set "EXT_DIR=%CD%\AutoCVAT_Extension"
+if not exist "%EXT_DIR%" (
+    if exist "%CD%\extension" xcopy /E /I /Y "%CD%\extension" "%EXT_DIR%" >nul 2>&1
+)
 echo %EXT_DIR%| clip
-echo [CLIPBOARD] Da copy duong dan vao bo nho tam: %EXT_DIR%
+echo [CLIPBOARD] Da copy duong dan thu muc CO DINH vao bo nho tam: %EXT_DIR%
 
 start "" "chrome.exe" "chrome://extensions" 2>nul
 if %errorlevel% neq 0 (

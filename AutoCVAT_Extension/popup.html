@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>AutoCVAT - Team A-005 Crack The Egg</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-weight: 700;
+        }
+        body {
+            width: 330px;
+            padding: 14px;
+            background-color: #fafaf9;
+            background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+            background-size: 14px 14px;
+            color: #000000;
+        }
+
+        /* Slim Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4.5px;
+            height: 4.5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border: 1px solid #000000;
+            border-radius: 2px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #fbbf24;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 10px;
+            background: #fbbf24;
+            border: 2.5px solid #000000;
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px #000000;
+            margin-bottom: 10px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand img {
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            border: 1.5px solid #000000;
+            background: #fbbf24;
+            box-shadow: 1px 1px 0px #000000;
+        }
+        .title-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .title {
+            font-size: 12px;
+            font-weight: 800;
+            color: #000000;
+            letter-spacing: 0.3px;
+        }
+        .subtitle {
+            font-size: 9.5px;
+            font-weight: 800;
+            color: #1e3a8a;
+        }
+        .motto-banner {
+            font-size: 10px;
+            letter-spacing: 0.3px;
+            background: #0f172a;
+            color: #fbbf24;
+            border: 2px solid #000000;
+            box-shadow: 2.5px 2.5px 0px #000000;
+            border-radius: 4px;
+            padding: 6px 8px;
+            margin-bottom: 10px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .motto-banner svg {
+            flex-shrink: 0;
+        }
+        .card {
+            background: #ffffff;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px #000000;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 800;
+        }
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+            border: 1.5px solid #000000;
+            background: #eab308;
+            box-shadow: 1px 1px 0px #000000;
+        }
+        .status-dot.online { background: #10b981; }
+        .status-dot.offline { background: #ef4444; }
+        .btn {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            border: 2px solid #000000;
+            transition: all 0.12s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            text-decoration: none;
+        }
+        .btn svg {
+            flex-shrink: 0;
+        }
+        .btn-primary {
+            background: #fbbf24;
+            color: #000000;
+            box-shadow: 3px 3px 0px #000000;
+        }
+        .btn-primary:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px #000000;
+            background: #f59e0b;
+        }
+        .btn-primary:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px #000000;
+        }
+        .btn-secondary {
+            background: #ffffff;
+            color: #000000;
+            box-shadow: 2px 2px 0px #000000;
+        }
+        .btn-secondary:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0px #000000;
+            background: #f4f4f5;
+        }
+        .btn-secondary:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px #000000;
+        }
+        .footer-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1.5px solid #e2e8f0;
+            font-size: 10px;
+            font-weight: 800;
+        }
+        .badge-version {
+            background: #000000;
+            color: #fbbf24;
+            border: 1px solid #000000;
+            border-radius: 3px;
+            padding: 2px 5px;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+        }
+        .tips {
+            font-size: 10px;
+            color: #78350f;
+            line-height: 1.4;
+            margin-top: 6px;
+            background: #fffbeb;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 2.5px 2.5px 0px #000000;
+            padding: 8px;
+            font-weight: 800;
+            display: flex;
+            gap: 6px;
+            align-items: flex-start;
+        }
+        .tips svg {
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="brand">
+            <img src="icons/icon48.png" alt="logo">
+            <div class="title-group">
+                <span class="title">Team A-005</span>
+                <span class="subtitle">Crack The Egg • 2026</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="motto-banner">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+        <span>An toàn để sản xuất • Sản xuất phải an toàn</span>
+    </div>
+
+    <div class="card">
+        <div class="status-row">
+            <span style="color: #475569; font-size: 10px;">AI Server Engine:</span>
+            <span id="server-status" style="font-weight: 800; display: flex; align-items: center;">
+                <span class="status-dot" id="server-dot"></span>
+                <span id="server-text">Đang kiểm tra...</span>
+            </span>
+        </div>
+        <div style="font-size: 9.5px; font-weight: 800; color: #64748b; margin-top: 5px;">
+            Hỗ trợ: <code style="color: #000000; font-weight: 800;">localhost:8080</code> & <code style="color: #000000; font-weight: 800;">cvat.edufun.ai</code>
+        </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-show-widget">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+        <span>Mở / Hiện Widget trên tab hiện tại</span>
+    </button>
+    <button class="btn btn-secondary" id="btn-open-cvat">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+        <span>Mở CVAT (localhost:8080)</span>
+    </button>
+    <button class="btn btn-secondary" id="btn-check-server">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+        <span>Kiểm tra kết nối AI Server</span>
+    </button>
+
+    <div class="tips">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        <div><strong>Tự động 100%:</strong> Khi vào trang CVAT bất kỳ, widget AutoCVAT sẽ tự động xuất hiện ở góc trên bên phải màn hình.</div>
+    </div>
+
+    <div class="footer-bar">
+        <span class="badge-version">v2.8.15</span>
+        <span style="color: #64748b;">Team A-005 CVAT Engine</span>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>
