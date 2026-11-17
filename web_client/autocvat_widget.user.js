@@ -135,25 +135,38 @@ const ICONS = {
         /* Custom Slim Scrollbars */
         #autocvat-widget-root ::-webkit-scrollbar,
         #autocvat-preview-modal ::-webkit-scrollbar,
-        #autocvat-ab-modal ::-webkit-scrollbar {
-            width: 4.5px;
-            height: 4.5px;
+        #autocvat-ab-modal ::-webkit-scrollbar,
+        #autocvat-global-popover::-webkit-scrollbar,
+        #autocvat-global-popover ::-webkit-scrollbar,
+        .autocvat-table-container::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
         }
         #autocvat-widget-root ::-webkit-scrollbar-track,
         #autocvat-preview-modal ::-webkit-scrollbar-track,
-        #autocvat-ab-modal ::-webkit-scrollbar-track {
+        #autocvat-ab-modal ::-webkit-scrollbar-track,
+        #autocvat-global-popover::-webkit-scrollbar-track,
+        #autocvat-global-popover ::-webkit-scrollbar-track,
+        .autocvat-table-container::-webkit-scrollbar-track {
             background: #f1f5f9;
+            border-radius: 3px;
         }
         #autocvat-widget-root ::-webkit-scrollbar-thumb,
         #autocvat-preview-modal ::-webkit-scrollbar-thumb,
-        #autocvat-ab-modal ::-webkit-scrollbar-thumb {
-            background: #94a3b8;
+        #autocvat-ab-modal ::-webkit-scrollbar-thumb,
+        #autocvat-global-popover::-webkit-scrollbar-thumb,
+        #autocvat-global-popover ::-webkit-scrollbar-thumb,
+        .autocvat-table-container::-webkit-scrollbar-thumb {
+            background: #000000;
             border: 1px solid #000000;
-            border-radius: 2px;
+            border-radius: 3px;
         }
         #autocvat-widget-root ::-webkit-scrollbar-thumb:hover,
         #autocvat-preview-modal ::-webkit-scrollbar-thumb:hover,
-        #autocvat-ab-modal ::-webkit-scrollbar-thumb:hover {
+        #autocvat-ab-modal ::-webkit-scrollbar-thumb:hover,
+        #autocvat-global-popover::-webkit-scrollbar-thumb:hover,
+        #autocvat-global-popover ::-webkit-scrollbar-thumb:hover,
+        .autocvat-table-container::-webkit-scrollbar-thumb:hover {
             background: #fbbf24;
         }
 
@@ -513,12 +526,28 @@ const ICONS = {
             overflow: hidden;
             margin-bottom: 6px;
         }
+        @keyframes autocvat-stripes-move {
+            0% {
+                background-position: 0 0;
+            }
+            100% {
+                background-position: 28.28px 0;
+            }
+        }
         .autocvat-prog-fill {
             width: 0%;
             height: 100%;
             background-color: #fbbf24;
-            background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,0,0,0.12) 10px, rgba(0,0,0,0.12) 20px);
-            transition: width 0.2s ease-in-out;
+            background-image: repeating-linear-gradient(
+                -45deg,
+                transparent,
+                transparent 10px,
+                rgba(0, 0, 0, 0.15) 10px,
+                rgba(0, 0, 0, 0.15) 20px
+            );
+            background-size: 28.28px 28.28px;
+            animation: autocvat-stripes-move 0.8s linear infinite;
+            transition: width 0.25s ease-in-out;
         }
         .autocvat-prog-sub {
             display: flex;
@@ -756,6 +785,8 @@ const ICONS = {
             width: 260px;
             font-family: var(--autocvat-font-body) !important;
             display: none;
+            scrollbar-width: thin;
+            scrollbar-color: #000000 #f1f5f9;
         }
         .autocvat-popover-group {
             padding: 5px 10px;

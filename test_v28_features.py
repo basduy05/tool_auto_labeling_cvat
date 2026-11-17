@@ -67,16 +67,18 @@ def test_new_models_registry():
     print("✅ Tất cả các mô hình (YOLO26m, YOLOE-26s, SAM 2.1, MobileSAM) đã được tích hợp chuẩn xác!")
 
 def test_svg_sync_and_badge_count():
-    print("--- 3. Kiểm tra tính đồng bộ SVG và badge count ---")
+    print("--- 3. Kiểm tra tính đồng bộ SVG, badge count, scrollbar & animation loading ---")
     with open("web_client/devtools_snippet.js", "r", encoding="utf-8") as f:
         code = f.read()
 
     assert "autocvat-spin" in code, "Missing autocvat-spin CSS animation class"
     assert "autocvat-btn-banner-update-icon" in code, "Missing banner update button icon element"
     assert "autocvat-btn-auto-update-icon" in code, "Missing auto update button icon element"
+    assert "autocvat-global-popover::-webkit-scrollbar" in code, "Missing custom scrollbar for global popover"
+    assert "autocvat-stripes-move" in code, "Missing moving stripes animation for progress bar"
     assert "⏳" not in code, "Found legacy emoji hourglass in JS code!"
     assert "AutoCVAT_Extension_v2.8.12.zip" in open("tools/sync_and_clean.py").read() or "AutoCVAT_Extension_v" in open("tools/sync_and_clean.py").read()
-    print("✅ Đồng bộ hóa 100% Vector SVG, spinner animation và Badge Counter chuẩn xác!")
+    print("✅ Đồng bộ hóa 100% Vector SVG, scrollbar Dropdown & moving stripes animation loading chuẩn xác!")
 
 def test_facelandmark_extraction():
     print("--- 2. Kiểm tra FaceLandmarkDetector ---")
