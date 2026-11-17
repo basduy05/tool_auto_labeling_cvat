@@ -588,22 +588,40 @@ def load_model(model_name: str):
             model_name,
             os.path.join(os.getcwd(), model_name),
         ]
-        target_path = model_name
+        target_path = None
         for p in candidate_paths:
             if os.path.exists(p):
                 target_path = p
                 break
 
+        # Tự động dự phòng thông minh sang model local (yolo11m.pt) nếu tệp weights chưa được tải về máy
+        if not target_path or not os.path.exists(target_path):
+            fallback_model = "yolo11m.pt"
+            local_fallback = os.path.join(base_dir, fallback_model)
+            if os.path.exists(local_fallback):
+                print(f"[AutoCVAT Server] Cảnh báo: Tệp weights '{model_name}' chưa có trên máy. Tự động chuyển tiếp sang model có sẵn '{fallback_model}'.")
+                target_path = local_fallback
+            else:
+                target_path = model_name
+
         print(f"[AutoCVAT Server] Loading model: {target_path} ...")
-        if "sam" in model_name.lower():
-            try:
-                from ultralytics import SAM
-                MODEL_CACHE[model_name] = SAM(target_path)
-            except Exception as e:
-                print(f"[AutoCVAT Server] Fallback to YOLO for SAM '{model_name}': {e}")
+        try:
+            if "sam" in model_name.lower():
+                try:
+                    from ultralytics import SAM
+                    MODEL_CACHE[model_name] = SAM(target_path)
+                except Exception as e:
+                    print(f"[AutoCVAT Server] Fallback to YOLO for SAM '{model_name}': {e}")
+                    MODEL_CACHE[model_name] = YOLO(target_path)
+            else:
                 MODEL_CACHE[model_name] = YOLO(target_path)
-        else:
-            MODEL_CACHE[model_name] = YOLO(target_path)
+        except Exception as e:
+            print(f"[AutoCVAT Server] Không thể nạp '{target_path}': {e}. Đang dự phòng sang yolo11m.pt...")
+            fallback_path = os.path.join(base_dir, "yolo11m.pt")
+            if os.path.exists(fallback_path):
+                MODEL_CACHE[model_name] = YOLO(fallback_path)
+            else:
+                raise e
         print(f"[AutoCVAT Server] Model '{model_name}' loaded successfully.")
     return MODEL_CACHE[model_name]
 
