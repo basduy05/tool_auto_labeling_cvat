@@ -18,6 +18,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.11] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Auto start server on install, direct GitHub version check on server offline, autostart tools
+
 ## [2.8.11] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

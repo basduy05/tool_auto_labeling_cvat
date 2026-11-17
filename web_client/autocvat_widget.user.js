@@ -3718,21 +3718,64 @@ const ICONS = {
                 throw new Error('HTTP ' + resp.status);
             }
         } catch (e) {
-            if (!silent && updateStatusPill) {
-                updateStatusPill.textContent = 'Chưa bật server';
-                updateStatusPill.style.background = '#fee2e2';
-                updateStatusPill.style.color = '#991b1b';
-            }
-            if (!silent && updateLog) {
-                updateLog.style.display = 'block';
-                updateLog.style.color = '#dc2626';
-                updateLog.textContent = `⚠️ Không kết nối được tới AI Server (Port 5000). Vui lòng bấm "Khởi động Server AI" trước.`;
-                setTimeout(() => { updateLog.style.display = 'none'; }, 6000);
+            // NẾU SERVER OFFLINE: Vẫn tự kiểm tra trực tiếp qua GitHub Raw CDN!
+            let githubHasUpdate = false;
+            let remoteVerFound = null;
+            try {
+                const rawResp = await fetch('https://raw.githubusercontent.com/basduy05/tool_auto_labeling_cvat/main/VERSION?t=' + Date.now());
+                if (rawResp.ok) {
+                    remoteVerFound = (await rawResp.text()).trim();
+                    const localVer = '2.8.11';
+                    if (remoteVerFound && remoteVerFound !== localVer) {
+                        githubHasUpdate = true;
+                    }
+                }
+            } catch (netErr) {}
+
+            if (githubHasUpdate) {
+                if (updateBanner) {
+                    updateBanner.style.display = 'flex';
+                    if (updateBannerText) {
+                        updateBannerText.textContent = `🔔 Có bản mới v${remoteVerFound} trên GitHub! Hãy bật Server để Cập nhật.`;
+                    }
+                }
+                if (updateStatusPill) {
+                    updateStatusPill.textContent = `Có bản v${remoteVerFound} (Cần bật Server)`;
+                    updateStatusPill.style.background = '#fef08a';
+                    updateStatusPill.style.color = '#854d0e';
+                }
+                if (!silent && updateLog) {
+                    updateLog.style.display = 'block';
+                    updateLog.style.color = '#b45309';
+                    updateLog.textContent = `🔔 Đã phát hiện bản v${remoteVerFound} trên GitHub! Vui lòng bấm "Khởi động Server AI" trước rồi bấm Cập nhật.`;
+                    setTimeout(() => { updateLog.style.display = 'none'; }, 8000);
+                }
+            } else {
+                if (!silent && updateStatusPill) {
+                    updateStatusPill.textContent = 'Chưa bật server';
+                    updateStatusPill.style.background = '#fee2e2';
+                    updateStatusPill.style.color = '#991b1b';
+                }
+                if (!silent && updateLog) {
+                    updateLog.style.display = 'block';
+                    updateLog.style.color = '#dc2626';
+                    updateLog.textContent = `⚠️ Không kết nối được tới AI Server (Port 5000). Vui lòng bấm "Khởi động Server AI" trước.`;
+                    setTimeout(() => { updateLog.style.display = 'none'; }, 6000);
+                }
             }
         }
     }
 
     async function applyAutoUpdate() {
+        // Kiểm tra xem Server có đang online không trước khi cập nhật
+        try {
+            const ping = await smartFetch(`${CONFIG.serverUrl}/health`);
+            if (!ping.ok) throw new Error();
+        } catch (pingErr) {
+            alert('⚠️ Server AI (Port 5000) hiện chưa được bật!\n\nĐể hệ thống có thể kéo mã nguồn mới từ GitHub về máy, vui lòng:\n1. Bấm nút "Tự động Khởi động Server AI" ở trên.\n2. Hoặc nhấp đúp file "Start_AutoCVAT_Server.bat" trong thư mục AutoCVAT.\n\nSau khi Server hiện xanh "Đang chạy", hãy bấm lại nút Cập nhật này.');
+            return;
+        }
+
         if (!confirm('Hệ thống sẽ kéo mã nguồn mới nhất từ GitHub và tự động dọn dẹp các thư mục tạm sau khi hoàn tất.\n\nBạn có muốn tiếp tục không?')) {
             return;
         }

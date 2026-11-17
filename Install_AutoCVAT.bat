@@ -118,19 +118,23 @@ echo.
 echo CAC BUOC DE SU DUNG NGAY:
 echo.
 echo  1. KHOI DONG SERVER AI:
-echo     - Chi can nhap dup chuot vao: "Start_AutoCVAT_Server.bat"
-echo     - Server se tu dong chay tai dia chi: http://127.0.0.1:5000
+echo     - He thong dang TU DONG BAT Start_AutoCVAT_Server.bat ngay bay gio!
+echo     - Server se chay tai dia chi: http://127.0.0.1:5000
 echo.
 echo  2. CAI DAT EXTENSION VAO TRINH DUYET (Chi lam 1 lan):
 echo     - Mo Chrome, truy cap: chrome://extensions/
 echo     - Bat "Developer mode" (Che do cho nha phat trien) o goc tren ben phai.
-echo     - Bam nút "Load unpacked" (Tai tien ich da giai nen).
+echo     - Bam nut "Load unpacked" (Tai tien ich da giai nen).
 echo     - Chon thu muc "extension" trong thu muc AutoCVAT nay
-echo       (hoac giai nen file "AutoCVAT_Extension_v2.8.10.zip").
+echo       (hoac giai nen file "AutoCVAT_Extension_v2.8.11.zip").
 echo.
 echo  3. TRAI NGHIEM TREN CVAT:
 echo     - Truy cap bat ky Job CVAT nao (cvat.edufun.ai hoac localhost:8080)
 echo     - Widget AutoCVAT Team A-005 se tu dong xuat hien ngay tren man hinh!
 echo =====================================================================
 echo.
-pause
+echo [START] Dang khoi dong AI Server ngam tren port 5000...
+start "" "%~dp0Start_AutoCVAT_Server.bat"
+echo.
+echo Ban co the dong cua so cai dat nay. Chuc ban lam viec hieu qua!
+timeout /t 5 >nul

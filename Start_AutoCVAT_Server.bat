@@ -73,7 +73,12 @@ if %errorlevel% neq 0 (
     )
 )
 
-:: 4. Khoi dong server
+:: 4. Tu dong dang ky giao thuc 1-Click (autocvat://) vao Windows Registry
+if exist "tools\register_protocol.py" (
+    %PYTHON_CMD% tools\register_protocol.py >nul 2>&1
+)
+
+:: 5. Khoi dong server
 color 0E
 echo.
 echo [START] Dang khoi chay server.py tren http://127.0.0.1:5000 ...
