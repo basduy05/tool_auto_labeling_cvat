@@ -21,6 +21,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.0] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- feat(v2.9.0): Tích hợp MediaPipe Face Landmarks & Calibration, bổ sung cơ chế phân loại lỗi thông minh, nút Thử lại (Retry) và nút Sao chép báo cáo lỗi 1 chạm
+
 ## [2.8.13] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

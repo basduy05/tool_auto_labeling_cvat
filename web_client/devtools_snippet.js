@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.8.13 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.0 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.8.16';
-    const APP_COMMIT_SHA = '439710e';
+    const APP_VERSION = '2.9.0';
+    const APP_COMMIT_SHA = 'f38e78c';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -982,6 +982,7 @@ const ICONS = {
                             <option value="detect">Khung hình chữ nhật (BBox)</option>
                             <option value="segment">Đa giác phân vùng (Polygon Mask)</option>
                             <option value="pose">Khung xương & Khuôn mặt (Skeleton & Face)</option>
+                            <option value="face">Điểm khuôn mặt (Face Landmarks)</option>
                         </select>
                     </div>
 
@@ -1015,6 +1016,7 @@ const ICONS = {
                             <optgroup label="Khung Xương Skeleton & Khuôn Mặt (Pose)">
                                 <option value="yolo11n-pose.pt">YOLO11 Nano Pose (Khớp xương Skeleton & Face)</option>
                                 <option value="yolo11m-pose.pt">YOLO11 Medium Pose (Skeleton chuẩn cao)</option>
+                                <option value="mediapipe-face">MediaPipe Face Landmarker (7 vùng khuôn mặt + Hiệu chỉnh)</option>
                             </optgroup>
                         </select>
 
@@ -1056,6 +1058,30 @@ const ICONS = {
                         <div class="autocvat-prog-sub">
                             <span id="autocvat-prog-subinfo">Chuẩn bị ảnh...</span>
                             <span id="autocvat-prog-timer">0.0s</span>
+                        </div>
+                    </div>
+
+                    <!-- BẢNG BÁO LỖI THÔNG MINH, THỬ LẠI & SAO CHÉP MÃ LỖI (TEAM A-005 NEO-BRUTALIST) -->
+                    <div id="autocvat-error-banner" style="display: none; margin-top: 8px; background: #fff1f2; border: 2px solid #000000; border-radius: 4px; box-shadow: 2.5px 2.5px 0px #000000; padding: 8px 10px; font-size: 11px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                            <span id="autocvat-error-badge" style="display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-size: 10px; padding: 2px 6px; border-radius: 3px; border: 1.5px solid #000000; background: #fecdd3; color: #9f1239;">
+                                🔴 LỖI HỆ THỐNG
+                            </span>
+                            <span id="autocvat-error-close" style="cursor: pointer; font-weight: 800; font-size: 13px; color: #475569; padding: 0 4px;" title="Đóng thông báo">✕</span>
+                        </div>
+                        <div id="autocvat-error-title" style="font-weight: 800; color: #881337; margin-bottom: 3px; font-size: 11px;">
+                            Không kết nối được AI Server
+                        </div>
+                        <div id="autocvat-error-desc" style="color: #4c0519; font-size: 10.5px; line-height: 1.4; margin-bottom: 6px;">
+                            Hãy chạy file Start_AutoCVAT_Server.bat để khởi động AI Server.
+                        </div>
+                        <div style="display: flex; gap: 6px; margin-top: 6px;">
+                            <button id="autocvat-btn-retry-annotate" class="autocvat-btn-primary" style="flex: 1; padding: 4px 8px; font-size: 10.5px; background: #facc15; color: #000000;">
+                                🔄 Thử lại ngay
+                            </button>
+                            <button id="autocvat-btn-copy-error" class="autocvat-btn-secondary" style="flex: 1; padding: 4px 8px; font-size: 10.5px;">
+                                📋 Sao chép lỗi
+                            </button>
                         </div>
                     </div>
 
@@ -1833,7 +1859,12 @@ const ICONS = {
         let badge = 'Độ chuẩn cao';
         let strength = 'Bắt trọn xe máy, xe đạp, người đi bộ và vật thể nhỏ ở xa trong ảnh đông đúc.';
 
-        if (task === 'pose') {
+        if (task === 'face' || (enabledLabels.length > 0 && enabledLabels.every(l => l.category === 'face'))) {
+            targetModel = 'mediapipe-face';
+            title = 'MediaPipe Face Landmarker';
+            badge = 'Face Landmarker';
+            strength = 'Trích xuất 7 vùng giải phẫu khuôn mặt chi tiết, có hiệu chỉnh mốc toạ độ theo trục mắt.';
+        } else if (task === 'pose') {
             targetModel = 'yolo11n-pose.pt';
             title = 'YOLO11 Nano Pose';
             badge = 'Skeleton & Face';
@@ -1957,7 +1988,124 @@ const ICONS = {
     let progressStartTime = 0;
     let progressTimerInterval = null;
 
+    function diagnoseAutoCvatError(err, context = {}) {
+        const rawMsg = (err && err.message) ? err.message : String(err || 'Lỗi không xác định');
+        const activeModel = context.model || (modelSelect ? modelSelect.value : 'yolo11m.pt');
+        const frameNo = context.frameNo !== undefined ? context.frameNo : (typeof getCurrentFrameNumber === 'function' ? getCurrentFrameNumber() : 0);
+        const jobId = context.jobId || (typeof getJobIdFromUrl === 'function' ? getJobIdFromUrl() : '');
+
+        let type = 'SYSTEM';
+        let badge = '🔴 LỖI HỆ THỐNG';
+        let badgeColor = '#9f1239';
+        let badgeBg = '#fecdd3';
+        let title = 'Không kết nối được AI Server';
+        let explanation = 'Trình duyệt không thể kết nối tới AI Server tại <code>' + (CONFIG.serverUrl || 'http://127.0.0.1:5000') + '</code>.';
+        let solution = 'Hãy nhấp đúp file <strong>Start_AutoCVAT_Server.bat</strong> trong thư mục dự án để khởi động AI Server, sau đó bấm <strong>Thử lại ngay</strong>.';
+
+        const lower = rawMsg.toLowerCase();
+
+        if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('err_connection') || lower.includes('quá lâu') || lower.includes('abort') || lower.includes('không kết nối')) {
+            type = 'SYSTEM';
+            badge = '🔴 LỖI HỆ THỐNG';
+            badgeColor = '#9f1239';
+            badgeBg = '#fecdd3';
+            title = 'AI Server Chưa Bật hoặc Mất Kết Nối';
+            explanation = 'Không thể gửi yêu cầu tới AI Server tại <code>' + (CONFIG.serverUrl || 'http://127.0.0.1:5000') + '</code> (Failed to fetch).';
+            solution = 'Hãy chắc chắn rằng cửa sổ <strong>Start_AutoCVAT_Server.bat</strong> đang chạy (cổng 5000). Nếu server crash hoặc chưa bật, hãy khởi động server rồi bấm nút <strong>Thử lại ngay</strong>.';
+        } else if (lower.includes('503') || lower.includes('weights') || lower.includes('mediapipe') || lower.includes('cuda') || lower.includes('out of memory') || lower.includes('oom') || lower.includes('cannot open') || lower.includes('chưa khởi tạo')) {
+            type = 'MODEL';
+            badge = '🟡 LỖI MÔ HÌNH AI';
+            badgeColor = '#854d0e';
+            badgeBg = '#fef08a';
+            title = 'Mô Hình Không Phù Hợp hoặc Thiếu Trọng Số';
+            explanation = `Mô hình <strong>[${activeModel}]</strong> gặp sự cố khi suy luận: ${rawMsg}`;
+            solution = 'Mô hình này chưa tải xong file weights hoặc yêu cầu VRAM/RAM vượt mức hiện tại. Hãy chọn mô hình nhẹ hơn (như <strong>YOLO11 Nano</strong> hoặc <strong>MediaPipe Face Landmarker</strong>) và thử lại.';
+        } else if (lower.includes('blob') || lower.includes('canvas') || lower.includes('frame') || lower.includes('401') || lower.includes('403') || lower.includes('token') || lower.includes('cvat')) {
+            type = 'CVAT';
+            badge = '🔵 LỖI DỮ LIỆU CVAT';
+            badgeColor = '#1e40af';
+            badgeBg = '#bfdbfe';
+            title = 'Không Trích Xuất Được Ảnh Frame Từ CVAT';
+            explanation = `Lỗi giao tiếp với canvas CVAT: ${rawMsg}`;
+            solution = 'Hãy thử chuyển qua frame tiếp theo rồi quay lại, hoặc F5 tải lại trang CVAT để làm mới phiên làm việc.';
+        } else {
+            type = 'UNKNOWN';
+            badge = '⚪ LỖI PHÁT SINH';
+            badgeColor = '#334155';
+            badgeBg = '#e2e8f0';
+            title = 'Phát Sinh Sự Cố Suy Luận';
+            explanation = rawMsg;
+            solution = 'Kiểm tra cửa sổ Console hoặc sao chép chi tiết mã lỗi gửi cho bộ phận kỹ thuật hỗ trợ.';
+        }
+
+        const reportText = [
+            '=== AutoCVAT Diagnostic Report ===',
+            `Thời gian: ${new Date().toLocaleString()}`,
+            `Phiên bản: v${APP_VERSION}`,
+            `Phân loại: ${badge.replace(/^[^\s]+\s*/, '')}`,
+            `Tiêu đề: ${title}`,
+            `Thông điệp lỗi gốc: ${rawMsg}`,
+            `Mô hình AI: ${activeModel}`,
+            `Frame: ${frameNo} (Job ID: ${jobId})`,
+            `Server URL: ${CONFIG.serverUrl || 'http://127.0.0.1:5000'}`,
+            `Trình duyệt: ${navigator.userAgent}`,
+            '=================================='
+        ].join('\n');
+
+        return { type, badge, badgeColor, badgeBg, title, explanation, solution, rawMsg, reportText };
+    }
+
+    function showErrorBanner(diag, retryCallback) {
+        let banner = document.getElementById('autocvat-error-banner');
+        if (!banner) return;
+
+        const badgeEl = document.getElementById('autocvat-error-badge');
+        const titleEl = document.getElementById('autocvat-error-title');
+        const descEl = document.getElementById('autocvat-error-desc');
+        const btnRetry = document.getElementById('autocvat-btn-retry-annotate');
+        const btnCopy = document.getElementById('autocvat-btn-copy-error');
+        const btnClose = document.getElementById('autocvat-error-close');
+
+        if (badgeEl) {
+            badgeEl.textContent = diag.badge;
+            badgeEl.style.color = diag.badgeColor;
+            badgeEl.style.background = diag.badgeBg;
+        }
+        if (titleEl) titleEl.textContent = diag.title;
+        if (descEl) descEl.innerHTML = `${diag.explanation}<br><span style="margin-top:3px; display:inline-block; font-size:10px; color:#64748b;">👉 ${diag.solution}</span>`;
+
+        banner.style.display = 'block';
+
+        if (btnRetry) {
+            btnRetry.onclick = () => {
+                banner.style.display = 'none';
+                if (typeof retryCallback === 'function') retryCallback();
+            };
+        }
+        if (btnCopy) {
+            btnCopy.innerHTML = '📋 Sao chép lỗi';
+            btnCopy.onclick = async () => {
+                try {
+                    await navigator.clipboard.writeText(diag.reportText);
+                    btnCopy.innerHTML = '✅ Đã sao chép!';
+                    setTimeout(() => { if (btnCopy) btnCopy.innerHTML = '📋 Sao chép lỗi'; }, 2000);
+                } catch (err) {
+                    prompt('Sao chép thông tin lỗi bên dưới:', diag.reportText);
+                }
+            };
+        }
+        if (btnClose) {
+            btnClose.onclick = () => { banner.style.display = 'none'; };
+        }
+    }
+
+    function hideErrorBanner() {
+        const banner = document.getElementById('autocvat-error-banner');
+        if (banner) banner.style.display = 'none';
+    }
+
     function startLiveProgress(initialPhase = 'Khởi động...') {
+        hideErrorBanner();
         progressBox.style.display = 'block';
         progBar.style.width = '0%';
         progPct.textContent = '0%';
@@ -3603,7 +3751,9 @@ const ICONS = {
 
             formData.append('guideline', JSON.stringify({
                 min_box_area: parseInt(document.getElementById('autocvat-guide-minarea').value) || 150,
-                border_margin: parseFloat(document.getElementById('autocvat-guide-border').value) || 3.0
+                border_margin: parseFloat(document.getElementById('autocvat-guide-border').value) || 3.0,
+                high_recall: true,
+                calibrate_landmarks: true
             }));
 
             updateLiveProgress(70, `Frame ${frameNo}: Suy luận AI`, `Model [${activeModel}] đang quét đối tượng...`);
@@ -3668,14 +3818,20 @@ const ICONS = {
             return shapes;
         } catch (e) {
             console.error('[AutoCVAT]', e);
-            statusMsg.textContent = `Lỗi: ${e.message}`;
-            if (!isBatch) finishLiveProgress(false, e.message);
-            if (!isBatch) alert(`Lỗi AutoCVAT: ${e.message}`);
+            const diag = diagnoseAutoCvatError(e, { model: activeModel, frameNo, jobId });
+            statusMsg.textContent = `Lỗi: ${diag.title}`;
+            if (!isBatch) finishLiveProgress(false, `${diag.badge}: ${diag.title}`);
+            if (!isBatch) {
+                showErrorBanner(diag, () => {
+                    annotateCurrentFrame(frameNo);
+                });
+            }
             return [];
         } finally {
-            if (!shouldReview && !isBatch) {
+            if (!awaitingReview && !isBatch) {
                 CONFIG.isProcessing = false;
                 btnAnnotateCurrent.disabled = false;
+                btnAnnotateCurrent.innerHTML = `${ICONS.annotate} Gán nhãn frame này`;
             }
         }
     }
