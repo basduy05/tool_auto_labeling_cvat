@@ -29,8 +29,10 @@
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
     // =========================================================================
-    const ICONS = {
-        pixelEgg: `<svg width="18" height="18" viewBox="0 0 32 32" fill="none" style="display:inline-block; vertical-align:middle; flex-shrink:0;"><polygon points="24,1 22,5 25,5 22,9 27,4 24,4" fill="#f59e0b" stroke="#000" stroke-width="0.8"/><rect x="22" y="8" width="10" height="3" rx="1" transform="rotate(45 22 8)" fill="#854d0e" stroke="#000" stroke-width="1"/><rect x="20" y="5" width="7" height="4" rx="1" transform="rotate(45 20 5)" fill="#cbd5e1" stroke="#000" stroke-width="1"/><path d="M12 4 C6 4 2 12 2 20 C2 27 6 30 13 30 C20 30 24 27 24 20 C24 12 20 4 12 4 Z" fill="#38bdf8" stroke="#000000" stroke-width="2"/><rect x="5" y="12" width="2" height="6" fill="#ffffff"/><rect x="7" y="9" width="3" height="3" fill="#ffffff"/><path d="M16 8 L18 12 L15 14 L19 18" stroke="#000000" stroke-width="1.8" fill="none" stroke-linejoin="round"/><polygon points="15,16 16.5,19 20,19.5 17.5,22 18,25 15,23.5 12,25 12.5,22 10,19.5 13.5,19" fill="#fbbf24" stroke="#000000" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
+        const EXACT_EGG_BASE64 = 'data:image/png;base64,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';
+
+const ICONS = {
+        pixelEgg: `<img src="data:image/png;base64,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" alt="egg" style="width:20px; height:20px; border-radius:3px; border:1.5px solid #000; vertical-align:middle; display:inline-block; flex-shrink:0; box-shadow:1px 1px 0 #000;">`,
 
         grip: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>`,
         minimize: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
@@ -82,12 +84,39 @@
     const styleElement = document.createElement('style');
     styleElement.id = 'autocvat-styles';
     styleElement.textContent = `
+        @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap');
+
+        /* Custom Slim Scrollbars */
+        #autocvat-widget-root ::-webkit-scrollbar,
+        #autocvat-preview-modal ::-webkit-scrollbar,
+        #autocvat-ab-modal ::-webkit-scrollbar {
+            width: 4.5px;
+            height: 4.5px;
+        }
+        #autocvat-widget-root ::-webkit-scrollbar-track,
+        #autocvat-preview-modal ::-webkit-scrollbar-track,
+        #autocvat-ab-modal ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        #autocvat-widget-root ::-webkit-scrollbar-thumb,
+        #autocvat-preview-modal ::-webkit-scrollbar-thumb,
+        #autocvat-ab-modal ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border: 1px solid #000000;
+            border-radius: 2px;
+        }
+        #autocvat-widget-root ::-webkit-scrollbar-thumb:hover,
+        #autocvat-preview-modal ::-webkit-scrollbar-thumb:hover,
+        #autocvat-ab-modal ::-webkit-scrollbar-thumb:hover {
+            background: #fbbf24;
+        }
+
         #autocvat-widget-root {
             position: fixed;
             top: 70px;
             right: 20px;
             z-index: 2147483647;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             color: #000000;
             user-select: none;
             font-size: 11.5px;
@@ -210,26 +239,29 @@
             box-shadow: 1px 1px 0px #000000;
         }
 
-        .autocvat-tabs {
+                .autocvat-tabs {
             display: flex;
             border-bottom: 2.5px solid #000000;
             background: #e2e8f0;
         }
         .autocvat-tab-btn {
             flex: 1;
-            padding: 9px 5px;
+            padding: 8px 3px;
             border: none;
             border-right: 1.5px solid #000000;
             background: #e2e8f0;
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 800;
             color: #334155;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 4px;
+            gap: 3px;
             text-transform: uppercase;
+            white-space: nowrap !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
             transition: all 0.12s ease;
         }
         .autocvat-tab-btn:last-child {
@@ -244,6 +276,51 @@
             background: #fbbf24;
             font-weight: 900;
             box-shadow: inset 0 -2px 0 #000000;
+        }
+        .autocvat-tab-counter {
+            background: #000000;
+            color: #fbbf24;
+            border-radius: 3px;
+            padding: 1px 4px;
+            font-size: 9px;
+            font-weight: 900;
+            margin-left: 2px;
+            display: inline-block;
+        }
+        .autocvat-footer {
+            padding: 6px 10px;
+            background: #e2e8f0;
+            border-top: 2px solid #000000;
+            font-size: 10px;
+            font-weight: 800;
+            color: #000000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-transform: uppercase;
+        }
+        .autocvat-badge-version {
+            background: #000000;
+            color: #fbbf24;
+            border: 1px solid #000000;
+            border-radius: 3px;
+            padding: 1.5px 5px;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            margin-right: 4px;
+        }
+        .autocvat-select-mapping {
+            padding: 2px 4px !important;
+            font-size: 10px !important;
+            font-weight: 700 !important;
+            border: 1.5px solid #000000 !important;
+            box-shadow: 1px 1px 0px #000000 !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            border-radius: 3px !important;
+            width: 100% !important;
+            max-width: 130px !important;
         }
 
         .autocvat-motto-banner {
@@ -600,7 +677,6 @@
                     ${ICONS.pixelEgg}
                     <span class="autocvat-status-dot" id="autocvat-header-dot"></span>
                     <span>TEAM A-005 • CRACK THE EGG</span>
-                    <span class="autocvat-header-badge">v2.8 SPRINT</span>
                 </div>
                 <div class="autocvat-header-actions">
                     <button class="autocvat-icon-btn" id="autocvat-btn-min" title="Thu nhỏ">${ICONS.minimize}</button>
@@ -611,7 +687,7 @@
             <div class="autocvat-tabs">
                 <button class="autocvat-tab-btn active" data-tab="annotate">${ICONS.annotate} Gán nhãn</button>
                 <button class="autocvat-tab-btn" data-tab="compare">${ICONS.compare} So sánh A/B</button>
-                <button class="autocvat-tab-btn" data-tab="labels">${ICONS.tag} Nhãn (<span id="autocvat-lbl-count">0</span>)</button>
+                <button class="autocvat-tab-btn" data-tab="labels">${ICONS.tag} Nhãn <span id="autocvat-lbl-count" class="autocvat-tab-counter">0</span></button>
                 <button class="autocvat-tab-btn" data-tab="settings">${ICONS.settings} Cấu hình</button>
             </div>
 
@@ -754,10 +830,11 @@
                         <table class="autocvat-table">
                             <thead>
                                 <tr>
-                                    <th width="30">Dùng</th>
-                                    <th>ID</th>
-                                    <th>Tên nhãn CVAT</th>
-                                    <th>Thuộc tính</th>
+                                    <th width="28">Dùng</th>
+                                    <th width="32">ID</th>
+                                    <th>Nhãn CVAT</th>
+                                    <th width="125">Tham chiếu Model</th>
+                                    <th>Thuộc tính CVAT</th>
                                 </tr>
                             </thead>
                             <tbody id="autocvat-labels-tbody">
@@ -839,8 +916,11 @@
                 </div>
             </div>
 
-            <div style="padding: 7px 12px; background: #e2e8f0; border-top: 2px solid #000000; font-size: 10px; font-weight: 800; color: #000000; display: flex; justify-content: space-between; align-items: center; text-transform: uppercase;">
-                <span id="autocvat-status-msg">⚡ SẴN SÀNG SẢN XUẤT</span>
+            <div class="autocvat-footer">
+                <div style="display: flex; align-items: center; gap: 4px;">
+                    <span class="autocvat-badge-version">v2.8</span>
+                    <span id="autocvat-status-msg">⚡ SẴN SÀNG SẢN XUẤT</span>
+                </div>
                 <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 1px 5px; border-radius: 3px;">CPU</span>
             </div>
         </div>
@@ -1000,21 +1080,25 @@
     // =========================================================================
     // HỆ THỐNG KÉO THẢ TỰ DO TOÀN MÀN HÌNH (DRAG & DROP)
     // =========================================================================
-    function makeDraggable(element, handle) {
+    function makeDraggable(element, handle, clickCallback) {
         if (!element || !handle) return;
         let isDragging = false;
         let startX = 0, startY = 0;
         let origLeft = 0, origTop = 0;
+        let hasMoved = false;
 
         handle.style.cursor = 'grab';
 
         function startDrag(e) {
             // Không kích hoạt kéo nếu click vào các nút bấm hoặc input trên thanh header
-            if (e.target.closest('button, input, select, textarea, a, .autocvat-icon-btn')) return;
+            if (e.target.closest('button, input, select, textarea, a, .autocvat-icon-btn')) {
+                if (handle !== badgeBtn) return;
+            }
 
             const clientX = e.touches ? e.touches[0].clientX : e.clientX;
             const clientY = e.touches ? e.touches[0].clientY : e.clientY;
             isDragging = true;
+            hasMoved = false;
             startX = clientX;
             startY = clientY;
 
@@ -1048,10 +1132,13 @@
             const dx = clientX - startX;
             const dy = clientY - startY;
 
+            if (Math.hypot(dx, dy) > 5) {
+                hasMoved = true;
+            }
+
             let newLeft = origLeft + dx;
             let newTop = origTop + dy;
 
-            // Di chuyển tự do khắp toàn bộ màn hình (chỉ giữ tối thiểu 30px viền để không bị mất)
             const minVisible = 30;
             newLeft = Math.max(-element.offsetWidth + minVisible, Math.min(window.innerWidth - minVisible, newLeft));
             newTop = Math.max(0, Math.min(window.innerHeight - minVisible, newTop));
@@ -1070,7 +1157,6 @@
             document.removeEventListener('touchmove', onDragMove, { capture: true });
             document.removeEventListener('touchend', stopDrag, { capture: true });
 
-            // Tự động lưu vị trí widget để khôi phục chính xác sau khi reload
             if (element === root || element.id === 'autocvat-widget-root') {
                 try {
                     localStorage.setItem('autocvat_root_pos', JSON.stringify({
@@ -1079,14 +1165,22 @@
                     }));
                 } catch (e) {}
             }
+
+            if (!hasMoved && typeof clickCallback === 'function') {
+                clickCallback();
+            }
         }
 
         handle.addEventListener('mousedown', startDrag);
         handle.addEventListener('touchstart', startDrag, { passive: false });
     }
 
-    // Gán chức năng kéo thả cho toàn bộ Widget chính và các Popup Modal
+    // Gán chức năng kéo thả cho toàn bộ Widget chính (cả khi mở và khi thu nhỏ) và Modals
     makeDraggable(root, document.getElementById('autocvat-drag-handle'));
+    makeDraggable(root, badgeBtn, () => {
+        panel.style.display = 'flex';
+        badgeBtn.style.display = 'none';
+    });
     makeDraggable(previewModal, document.getElementById('autocvat-preview-drag-handle'));
     makeDraggable(abModal, document.getElementById('autocvat-ab-drag-handle'));
 
@@ -1221,6 +1315,25 @@
     // =========================================================================
     // TRÍCH XUẤT JOB ID & NGỮ CẢNH CVAT TOÀN DIỆN
     // =========================================================================
+        function getTaskIdFromUrl() {
+        const fullUrl = window.location.pathname + window.location.hash + window.location.search;
+        let match = fullUrl.match(/tasks\/(\d+)/i);
+        if (match) return match[1];
+        match = fullUrl.match(/task_id=(\d+)/i);
+        if (match) return match[1];
+        try {
+            const ctx = getCvatInternalContext();
+            if (ctx.jobInstance?.taskId) return String(ctx.jobInstance.taskId);
+            if (ctx.jobInstance?.task?.id) return String(ctx.jobInstance.task.id);
+            if (ctx.reduxStore) {
+                const s = ctx.reduxStore.getState();
+                if (s?.annotation?.job?.instance?.taskId) return String(s.annotation.job.instance.taskId);
+                if (s?.tasks?.current?.[0]?.id) return String(s.tasks.current[0].id);
+            }
+        } catch (e) {}
+        return null;
+    }
+
     function getJobIdFromUrl() {
         const fullUrl = window.location.pathname + window.location.hash + window.location.search;
         let match = fullUrl.match(/jobs\/(\d+)/i);
@@ -2172,34 +2285,142 @@
     btnRunAb.addEventListener('click', runAbComparison);
 
     // =========================================================================
+    // HỆ THỐNG THAM CHIẾU NHÃN MODEL (MODEL LABEL MAPPING SYSTEM)
+    // =========================================================================
+    const MODEL_TARGET_OPTIONS = [
+        { value: 'auto', label: '✨ Tự động nhận diện (Auto)' },
+        { optgroup: 'Phát hiện đối tượng (Detection)' },
+        { value: 'motorcycle', label: '🏍️ Xe máy / Mô tô' },
+        { value: 'car', label: '🚗 Ô tô con (car)' },
+        { value: 'truck', label: '🚚 Xe tải (truck)' },
+        { value: 'bus', label: '🚌 Xe buýt (bus)' },
+        { value: 'van', label: '🚐 Xe van / Bán tải' },
+        { value: 'bicycle', label: '🚲 Xe đạp (bicycle)' },
+        { value: 'person', label: '🚶 Người đi bộ (person)' },
+        { value: 'tuktuk', label: '🛺 Xe lam / Tuk-tuk' },
+        { value: 'cyclo', label: '🚲 Xích lô (cyclo)' },
+        { optgroup: 'Khung xương (Human Pose VF17)' },
+        { value: 'person_vf17', label: '🦴 Khung xương VF17' },
+        { optgroup: 'Khuôn mặt (Face Landmarks 7 vùng)' },
+        { value: 'longmaytrai', label: '🤨 Lông mày trái' },
+        { value: 'longmayphai', label: '🤨 Lông mày phải' },
+        { value: 'songmui', label: '👃 Sống mũi' },
+        { value: 'mattrai', label: '👁️ Mắt trái' },
+        { value: 'matphai', label: '👁️ Mắt phải' },
+        { value: 'moingoai', label: '👄 Môi ngoài' },
+        { value: 'moitrong', label: '👄 Môi trong' },
+        { value: 'face', label: '👤 Khuôn mặt (Face BBox)' },
+        { optgroup: 'Bỏ qua (Ignore)' },
+        { value: 'ignore', label: '🚫 Bỏ qua (Không gán)' }
+    ];
+
+    function getSavedLabelMappings() {
+        try {
+            const raw = localStorage.getItem('autocvat_label_mappings');
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveLabelMappings() {
+        try {
+            const map = {};
+            CONFIG.cvatLabels.forEach(l => {
+                if (l.target_ref) map[l.name] = l.target_ref;
+            });
+            localStorage.setItem('autocvat_label_mappings', JSON.stringify(map));
+        } catch (e) {}
+    }
+
+    function applyTargetRefToLabel(l, targetRef) {
+        l.target_ref = targetRef;
+        if (targetRef === 'ignore') {
+            l.enabled = false;
+        } else if (targetRef === 'person_vf17') {
+            l.category = 'pose';
+            l.yolo_cls = 0;
+            l.enabled = true;
+        } else if (['longmaytrai', 'longmayphai', 'songmui', 'mattrai', 'matphai', 'moingoai', 'moitrong', 'face'].includes(targetRef)) {
+            l.category = 'face';
+            l.yolo_cls = 0;
+            l.enabled = true;
+        } else if (['motorcycle', 'tuktuk'].includes(targetRef)) {
+            l.category = 'detect';
+            l.yolo_cls = 3;
+            l.enabled = true;
+        } else if (['bicycle', 'cyclo'].includes(targetRef)) {
+            l.category = 'detect';
+            l.yolo_cls = 1;
+            l.enabled = true;
+        } else if (['car'].includes(targetRef)) {
+            l.category = 'detect';
+            l.yolo_cls = 2;
+            l.enabled = true;
+        } else if (['truck', 'van'].includes(targetRef)) {
+            l.category = 'detect';
+            l.yolo_cls = 7;
+            l.enabled = true;
+        } else if (['bus'].includes(targetRef)) {
+            l.category = 'detect';
+            l.yolo_cls = 5;
+            l.enabled = true;
+        } else if (['person'].includes(targetRef)) {
+            l.category = 'detect';
+            l.yolo_cls = 0;
+            l.enabled = true;
+        }
+    }
+
+    // =========================================================================
     // HỆ THỐNG NẠP NHÃN ĐA TẦNG (7-LAYER MULTI-SOURCE LABEL LOADER)
     // =========================================================================
-    async function fetchCvatJobLabels(jobId) {
+        async function fetchCvatJobLabels(jobId) {
         statusMsg.textContent = 'Đang đồng bộ nhãn từ CVAT...';
         let rawLabels = [];
+        const taskId = getTaskIdFromUrl();
 
         // Nguồn 1: window.cvat.job
         if (window.cvat && window.cvat.job && Array.isArray(window.cvat.job.labels) && window.cvat.job.labels.length > 0) {
             rawLabels = window.cvat.job.labels;
         }
 
-        // Nguồn 2: React Fiber jobInstance
+        // Nguồn 2: React Fiber jobInstance & Task
         if (!rawLabels.length) {
             const ctx = getCvatInternalContext();
-            if (ctx.jobInstance && Array.isArray(ctx.jobInstance.labels) && ctx.jobInstance.labels.length > 0) {
-                rawLabels = ctx.jobInstance.labels;
+            if (ctx.jobInstance) {
+                if (Array.isArray(ctx.jobInstance.labels) && ctx.jobInstance.labels.length > 0) {
+                    rawLabels = ctx.jobInstance.labels;
+                } else if (ctx.jobInstance.task && Array.isArray(ctx.jobInstance.task.labels) && ctx.jobInstance.task.labels.length > 0) {
+                    rawLabels = ctx.jobInstance.task.labels;
+                }
             }
             // Nguồn 3: Redux Store
             if (!rawLabels.length && ctx.reduxStore) {
                 try {
                     const st = ctx.reduxStore.getState();
-                    const rLabels = st?.annotation?.job?.labels || st?.annotation?.job?.instance?.labels || st?.tasks?.current?.[0]?.labels;
+                    const rLabels = st?.annotation?.job?.labels ||
+                                    st?.annotation?.job?.instance?.labels ||
+                                    st?.annotation?.job?.instance?.task?.labels ||
+                                    st?.tasks?.current?.[0]?.labels ||
+                                    (taskId && st?.tasks?.items?.[taskId]?.labels);
                     if (Array.isArray(rLabels) && rLabels.length > 0) rawLabels = rLabels;
                 } catch (e) {}
             }
         }
 
-        // Nguồn 4 & 5: CVAT REST API
+        // Nguồn 4: REST API /api/tasks/{taskId} (Đặc biệt cho cvat.edufun.ai và link /tasks/359/jobs/1407)
+        if (!rawLabels.length && taskId) {
+            try {
+                const tResp = await fetch(`/api/tasks/${taskId}`, { credentials: 'include' });
+                if (tResp.ok) {
+                    const tData = await tResp.json();
+                    if (Array.isArray(tData.labels) && tData.labels.length > 0) rawLabels = tData.labels;
+                }
+            } catch (e) {}
+        }
+
+        // Nguồn 5: CVAT REST API /api/jobs/{jobId}
         if (!rawLabels.length && jobId) {
             try {
                 const resp = await fetch(`/api/jobs/${jobId}`, { credentials: 'include' });
@@ -2218,9 +2439,10 @@
         }
 
         // Nguồn 6: /api/labels endpoint
-        if (!rawLabels.length && jobId) {
+        if (!rawLabels.length && (jobId || taskId)) {
             try {
-                const lResp = await fetch(`/api/labels?job_id=${jobId}`, { credentials: 'include' });
+                const q = jobId ? `job_id=${jobId}` : `task_id=${taskId}`;
+                const lResp = await fetch(`/api/labels?${q}`, { credentials: 'include' });
                 if (lResp.ok) {
                     const lData = await lResp.json();
                     const list = Array.isArray(lData) ? lData : (Array.isArray(lData.results) ? lData.results : []);
@@ -2229,7 +2451,7 @@
             } catch (e) {}
         }
 
-        // Nguồn 7: DOM Scraping từ sidebar
+        // Nguồn 7: DOM Scraping từ sidebar CVAT
         if (!rawLabels.length) {
             const domItems = document.querySelectorAll('.cvat-objects-sidebar-labels-list-header, .cvat-objects-sidebar-label-item, .cvat-label-selector');
             if (domItems.length > 0) {
@@ -2256,7 +2478,7 @@
                 lblCountSpan.textContent = '0';
                 activeLabelsText.textContent = 'Chưa nhận được nhãn. Bấm nút màu cam bên dưới để nạp nhanh!';
                 activeLabelsText.style.color = '#d97706';
-                labelsTbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color: #b45309; padding: 12px;">Chưa nhận được nhãn tự động từ CVAT.<br><strong>Hãy bấm nút "Nạp Bộ Nhãn Giao Thông VN" bên trên!</strong></td></tr>';
+                labelsTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: #b45309; padding: 12px;">Chưa nhận được nhãn tự động từ CVAT.<br><strong>Hãy bấm nút "Nạp Bộ Nhãn Giao Thông VN" bên trên!</strong></td></tr>';
                 statusMsg.textContent = 'Chưa nạp được nhãn CVAT. Hãy dùng bộ nhãn mẫu!';
                 return;
             }
@@ -2270,6 +2492,8 @@
     }
 
     function populateLabels(rawLabels) {
+        const savedMaps = getSavedLabelMappings();
+
         CONFIG.cvatLabels = rawLabels.map(l => {
             const cleanName = (l.name || '').toLowerCase().trim().replace(/[-_]/g, ' ');
             const noSpace = cleanName.replace(/\s+/g, '');
@@ -2277,39 +2501,70 @@
             let matchedYoloCls = 0;
             let category = 'detect';
             let enabled = !isIgnore;
+            let targetRef = 'auto';
 
             // Nhận diện Pose & Skeleton (VF17, 17 Keypoints)
             if (noSpace.includes('vf17') || cleanName.includes('pose') || cleanName.includes('skeleton') || l.type === 'skeleton') {
                 category = 'pose';
                 matchedYoloCls = 0;
+                targetRef = 'person_vf17';
             }
             // Nhận diện Face Landmarks (7 bộ phận khuôn mặt: lông mày, sống mũi, mắt, môi)
-            else if (noSpace.includes('longmay') || noSpace.includes('songmui') || noSpace.includes('mattrai') || noSpace.includes('matphai') || noSpace.includes('moingoai') || noSpace.includes('moitrong') || noSpace.includes('khuonmat') || cleanName.includes('face') || cleanName.includes('head')) {
-                category = 'face';
-                matchedYoloCls = 0;
+            else if (noSpace.includes('longmaytrai') || (cleanName.includes('eyebrow') && cleanName.includes('left'))) {
+                category = 'face'; targetRef = 'longmaytrai';
+            } else if (noSpace.includes('longmayphai') || (cleanName.includes('eyebrow') && cleanName.includes('right'))) {
+                category = 'face'; targetRef = 'longmayphai';
+            } else if (noSpace.includes('songmui') || cleanName.includes('nose')) {
+                category = 'face'; targetRef = 'songmui';
+            } else if (noSpace.includes('mattrai') || (cleanName.includes('eye') && cleanName.includes('left'))) {
+                category = 'face'; targetRef = 'mattrai';
+            } else if (noSpace.includes('matphai') || (cleanName.includes('eye') && cleanName.includes('right'))) {
+                category = 'face'; targetRef = 'matphai';
+            } else if (noSpace.includes('moingoai') || cleanName.includes('outer_lip') || cleanName.includes('outer lip')) {
+                category = 'face'; targetRef = 'moingoai';
+            } else if (noSpace.includes('moitrong') || cleanName.includes('inner_lip') || cleanName.includes('inner lip')) {
+                category = 'face'; targetRef = 'moitrong';
+            } else if (noSpace.includes('khuonmat') || cleanName.includes('face') || cleanName.includes('head')) {
+                category = 'face'; targetRef = 'face';
             }
             // Nhận diện các lớp phương tiện giao thông
             else if (cleanName.includes('motorcycle') || cleanName.includes('may') || cleanName.includes('moto') || cleanName.includes('scooter')) {
-                matchedYoloCls = 3;
+                matchedYoloCls = 3; targetRef = 'motorcycle';
             } else if (cleanName.includes('tut kuk') || cleanName.includes('tut_kuk') || cleanName.includes('tuktuk') || cleanName.includes('tuk tuk') || cleanName.includes('lam') || cleanName.includes('ba gac') || cleanName.includes('bagac')) {
-                matchedYoloCls = 3;
+                matchedYoloCls = 3; targetRef = 'tuktuk';
             } else if (cleanName.includes('cyclo') || cleanName.includes('xich lo') || cleanName.includes('xichlo')) {
-                matchedYoloCls = 1;
+                matchedYoloCls = 1; targetRef = 'cyclo';
             } else if (cleanName.includes('van') || cleanName.includes('ban tai') || cleanName.includes('bantai')) {
-                matchedYoloCls = 7;
+                matchedYoloCls = 7; targetRef = 'van';
             } else if (cleanName.includes('bus') || cleanName.includes('buyt')) {
-                matchedYoloCls = 5;
+                matchedYoloCls = 5; targetRef = 'bus';
             } else if (cleanName.includes('truck') || cleanName.includes('tai')) {
-                matchedYoloCls = 7;
+                matchedYoloCls = 7; targetRef = 'truck';
             } else if (cleanName.includes('bicycle') || cleanName.includes('dap') || cleanName.includes('bike')) {
-                matchedYoloCls = 1;
+                matchedYoloCls = 1; targetRef = 'bicycle';
             } else if (cleanName.includes('car') || cleanName.includes('oto') || cleanName.includes('vehicle')) {
-                matchedYoloCls = 2;
+                matchedYoloCls = 2; targetRef = 'car';
             } else if (cleanName.includes('person') || cleanName.includes('nguoi') || cleanName.includes('pedestrian')) {
-                matchedYoloCls = 0;
+                matchedYoloCls = 0; targetRef = 'person';
             } else {
                 category = 'custom';
             }
+
+            // Phục hồi cấu hình Mapping người dùng đã từng chọn nếu có
+            if (savedMaps[l.name]) {
+                targetRef = savedMaps[l.name];
+                applyTargetRefToLabel(l, targetRef);
+            }
+
+            // Chuẩn hóa danh sách thuộc tính CVAT (trích xuất đầy đủ name, values, input_type, id)
+            const rawAttrs = Array.isArray(l.attributes) ? l.attributes : [];
+            const parsedAttrs = rawAttrs.map(a => ({
+                id: a.id,
+                name: a.name || 'attr',
+                input_type: a.inputType || a.input_type || 'text',
+                values: Array.isArray(a.values) ? a.values : (typeof a.values === 'string' ? a.values.split('\n') : []),
+                default_value: a.defaultValue !== undefined ? a.defaultValue : (a.default_value !== undefined ? a.default_value : '')
+            }));
 
             return {
                 id: l.id,
@@ -2320,7 +2575,8 @@
                 enabled: enabled,
                 category: category,
                 yolo_cls: matchedYoloCls,
-                attributes: l.attributes || []
+                target_ref: targetRef,
+                attributes: parsedAttrs
             };
         });
 
@@ -2332,92 +2588,66 @@
         statusMsg.textContent = `Đã đồng bộ ${CONFIG.cvatLabels.length} nhãn thành công.`;
     }
 
-    // Nạp nhanh bộ nhãn Giao thông Việt Nam mẫu (Fallback 1-Click)
-    btnLoadPreset.addEventListener('click', () => {
-        const preset = [
-            { id: 25, name: 'MOTORCYCLE', color: '#10b981', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 8, name: 'truck', color: '#3b82f6', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 2, name: 'car', color: '#6366f1', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 5, name: 'bus', color: '#f59e0b', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 7, name: 'van', color: '#8b5cf6', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 3, name: 'bicycle', color: '#14b8a6', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 9, name: 'cyclo', color: '#06b6d4', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 10, name: 'tut_kuk', color: '#eab308', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] },
-            { id: 1, name: 'person', color: '#ec4899', attributes: [{ id: 1, name: 'occluded_level', default_value: '0' }, { id: 2, name: 'truncated', default_value: 'no' }, { id: 3, name: 'can_review', default_value: 'false' }] }
-        ];
-        populateLabels(preset);
-        alert('Đã nạp thành công bộ 9 nhãn Giao thông Việt Nam (MOTORCYCLE, car, truck, bus, van, bicycle, cyclo, tut_kuk, person)!');
-    });
-
-    // Thêm nhãn thủ công
-    btnAddCustomLabel.addEventListener('click', () => {
-        const name = (customLabelNameInput.value || '').trim();
-        const idVal = parseInt(customLabelIdInput.value) || (CONFIG.cvatLabels.length + 1);
-        if (!name) return alert('Vui lòng nhập tên nhãn.');
-
-        CONFIG.cvatLabels.push({
-            id: idVal,
-            name: name,
-            color: '#2563eb',
-            enabled: true,
-            yolo_cls: 0,
-            attributes: [
-                { id: 1, name: 'occluded_level', default_value: '0' },
-                { id: 2, name: 'truncated', default_value: 'no' },
-                { id: 3, name: 'can_review', default_value: 'false' }
-            ]
-        });
-
-        customLabelNameInput.value = '';
-        customLabelIdInput.value = '';
-        lblCountSpan.textContent = `${CONFIG.cvatLabels.length}`;
-        updateActiveLabelsSummary();
-        renderLabelsTable();
-        updateModelRecommendationCard();
-        labelsAlert.style.display = 'none';
-    });
-
-    function updateActiveLabelsSummary() {
-        const enabled = CONFIG.cvatLabels.filter(l => l.enabled);
-        if (!enabled.length) {
-            activeLabelsText.textContent = 'Chưa chọn nhãn nào (Sẽ không phát hiện)';
-            activeLabelsText.style.color = '#ef4444';
-        } else {
-            activeLabelsText.textContent = enabled.map(l => l.name).join(', ');
-            activeLabelsText.style.color = '#16a34a';
-        }
-    }
-
     function renderLabelsTable() {
         labelsTbody.innerHTML = '';
         CONFIG.cvatLabels.forEach((l, index) => {
             const tr = document.createElement('tr');
-            const attrNames = (l.attributes || []).map(a => a.name).join(', ') || 'Mặc định';
-            const catBadge = l.category === 'pose' ? '<span style="background:#fef3c7; color:#b45309; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">🦴 Pose (VF17)</span>' :
-                             l.category === 'face' ? '<span style="background:#e0e7ff; color:#4338ca; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">👤 Face Landmark</span>' :
-                             l.category === 'detect' ? '<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">🚗 Detection</span>' :
-                             '<span style="background:#f1f5f9; color:#475569; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600;">🏷️ Custom</span>';
+            
+            // Generate Mapping options HTML
+            const currentRef = l.target_ref || 'auto';
+            let optionsHtml = '';
+            MODEL_TARGET_OPTIONS.forEach(opt => {
+                if (opt.optgroup) {
+                    optionsHtml += `<optgroup label="${opt.optgroup}">`;
+                } else {
+                    const sel = (opt.value === currentRef) ? 'selected' : '';
+                    optionsHtml += `<option value="${opt.value}" ${sel}>${opt.label}</option>`;
+                }
+            });
+
+            // Format attributes cleanly from actual CVAT definition
+            let attrHtml = '';
+            if (Array.isArray(l.attributes) && l.attributes.length > 0) {
+                attrHtml = l.attributes.map(a => {
+                    const vals = Array.isArray(a.values) && a.values.length > 0 ? ` (${a.values.join('/')})` : '';
+                    return `<span class="autocvat-chip" style="background:#e0f2fe; color:#0369a1; border-color:#0284c7;" title="Loại: ${a.input_type}">${a.name}${vals}</span>`;
+                }).join(' ');
+            } else {
+                attrHtml = '<span style="color:#94a3b8; font-size:10px;">Không có</span>';
+            }
 
             tr.innerHTML = `
                 <td style="text-align: center;">
                     <input type="checkbox" class="autocvat-label-chk" data-idx="${index}" ${l.enabled ? 'checked' : ''}>
                 </td>
-                <td style="font-weight: 600; color: #64748b;">
+                <td style="font-weight: 800; font-size: 10px; color: #64748b;">
                     #${l.id}
                 </td>
                 <td>
-                    <span class="autocvat-badge" style="background-color: ${l.color}; color: #ffffff; margin-right: 4px;">
+                    <span class="autocvat-badge" style="background-color: ${l.color}; color: #ffffff;">
                         ${l.name}
                     </span>
-                    ${catBadge}
                 </td>
-                <td style="font-size: 10px; color: #64748b;">
-                    ${attrNames}
+                <td>
+                    <select class="autocvat-select-mapping" data-idx="${index}">
+                        ${optionsHtml}
+                    </select>
+                </td>
+                <td style="font-size: 10px; line-height: 1.4;">
+                    ${attrHtml}
                 </td>
             `;
 
             tr.querySelector('.autocvat-label-chk').addEventListener('change', (e) => {
                 CONFIG.cvatLabels[index].enabled = e.target.checked;
+                updateActiveLabelsSummary();
+                updateModelRecommendationCard();
+            });
+
+            tr.querySelector('.autocvat-select-mapping').addEventListener('change', (e) => {
+                const val = e.target.value;
+                applyTargetRefToLabel(CONFIG.cvatLabels[index], val);
+                saveLabelMappings();
                 updateActiveLabelsSummary();
                 updateModelRecommendationCard();
             });

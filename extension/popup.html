@@ -4,11 +4,13 @@
     <meta charset="UTF-8">
     <title>AutoCVAT - Team A-005 Crack The Egg</title>
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap');
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         body {
             width: 330px;
@@ -18,13 +20,31 @@
             background-size: 14px 14px;
             color: #000000;
         }
+
+        /* Slim Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4.5px;
+            height: 4.5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border: 1px solid #000000;
+            border-radius: 2px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #fbbf24;
+        }
+
         .header {
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 8px 10px;
             background: #fbbf24;
-            border: 2px solid #000000;
+            border: 2.5px solid #000000;
             border-radius: 4px;
             box-shadow: 3px 3px 0px #000000;
             margin-bottom: 10px;
@@ -40,6 +60,7 @@
             border-radius: 4px;
             border: 1.5px solid #000000;
             background: #fbbf24;
+            box-shadow: 1px 1px 0px #000000;
         }
         .title-group {
             display: flex;
@@ -57,16 +78,6 @@
             font-weight: 800;
             color: #1e3a8a;
             letter-spacing: 0.3px;
-        }
-        .version {
-            background: #000000;
-            color: #fbbf24;
-            border: 1px solid #000000;
-            border-radius: 3px;
-            padding: 2px 5px;
-            font-size: 9.5px;
-            font-weight: 900;
-            letter-spacing: 0.5px;
         }
         .motto-banner {
             background: #0f172a;
@@ -96,8 +107,8 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            font-size: 11.5px;
-            font-weight: 700;
+            font-size: 11px;
+            font-weight: 800;
         }
         .status-dot {
             width: 9px;
@@ -156,8 +167,28 @@
             transform: translate(1px, 1px);
             box-shadow: 1px 1px 0px #000000;
         }
+        .footer-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1.5px solid #e2e8f0;
+            font-size: 10px;
+            font-weight: 800;
+        }
+        .badge-version {
+            background: #000000;
+            color: #fbbf24;
+            border: 1px solid #000000;
+            border-radius: 3px;
+            padding: 2px 5px;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+        }
         .tips {
-            font-size: 10.5px;
+            font-size: 10px;
             color: #78350f;
             line-height: 1.4;
             margin-top: 6px;
@@ -179,7 +210,6 @@
                 <span class="subtitle">CRACK THE EGG • 2026</span>
             </div>
         </div>
-        <span class="version">v2.8</span>
     </div>
 
     <div class="motto-banner">
@@ -188,26 +218,31 @@
 
     <div class="card">
         <div class="status-row">
-            <span style="color: #475569; text-transform: uppercase; font-size: 10.5px;">AI SERVER ENGINE:</span>
+            <span style="color: #475569; text-transform: uppercase; font-size: 10px;">AI SERVER ENGINE:</span>
             <span id="server-status" style="font-weight: 800; display: flex; align-items: center;">
                 <span class="status-dot" id="server-dot"></span>
                 <span id="server-text">Đang kiểm tra...</span>
             </span>
         </div>
-        <div style="font-size: 10px; font-weight: 600; color: #64748b; margin-top: 5px;">
-            Endpoint: <code style="color: #000000; font-weight: 700;">127.0.0.1:5000</code> • Bypassed HTTPS Mixed Content
+        <div style="font-size: 9.5px; font-weight: 600; color: #64748b; margin-top: 5px;">
+            Hỗ trợ: <code style="color: #000000; font-weight: 700;">cvat.edufun.ai</code> & <code style="color: #000000; font-weight: 700;">localhost:8080</code>
         </div>
     </div>
 
     <button class="btn btn-primary" id="btn-open-cvat">
-        🚀 Mở CVAT (localhost:8080)
+        🚀 Mở CVAT (cvat.edufun.ai)
     </button>
     <button class="btn btn-secondary" id="btn-check-server">
         🔄 Kiểm tra kết nối AI Server
     </button>
 
     <div class="tips">
-        💡 <strong>Tự động 100%:</strong> Khi mở bất kỳ trang CVAT nào (Local hoặc Online HTTPS cvat.ai), thanh công cụ Team A-005 sẽ tự động xuất hiện trên màn hình, không bao giờ mất khi F5!
+        💡 <strong>Tự động 100%:</strong> Khi mở trang CVAT (kể cả <code>cvat.edufun.ai/tasks/359/jobs/1407</code>), widget Team A-005 sẽ tự động hiển thị và đồng bộ nhãn!
+    </div>
+
+    <div class="footer-bar">
+        <span class="badge-version">v2.8</span>
+        <span style="color: #64748b;">TEAM A-005 CVAT ENGINE</span>
     </div>
 
     <script src="popup.js"></script>
