@@ -1,13 +1,46 @@
 /**
- * AutoCVAT Extension Content Bridge (Manifest V3 - v2.8.0)
+ * AutoCVAT Extension Content Bridge (Manifest V3 - v2.8.8)
  * Chạy trong world: "ISOLATED" trên mọi trang web.
  * 
  * 1. Tự động tiêm bundle.js của AutoCVAT an toàn vào trang CVAT (hỗ trợ cả localhost và cvat.edufun.ai / cvat.ai).
  * 2. Cầu nối PROXY_FETCH vượt rào cản Mixed-Content (HTTPS CVAT gọi HTTP 127.0.0.1:5000 backend).
+ * 3. Tự động phát hiện và dọn dẹp khi Extension Reload/Update để triệt tiêu lỗi "Extension context invalidated".
  */
 
 (function () {
     'use strict';
+
+    let isTerminated = false;
+    let navTimerId = null;
+
+    /**
+     * Kiểm tra xem runtime context của Extension còn hợp lệ không.
+     * Khi người dùng reload/update extension trên chrome://extensions, chrome.runtime.id sẽ trở thành undefined.
+     */
+    function isExtensionContextValid() {
+        if (isTerminated) return false;
+        try {
+            return Boolean(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * Dọn dẹp listener và timer khi phát hiện context bị hủy để không spam console.
+     */
+    function cleanUpBridge() {
+        if (isTerminated) return;
+        isTerminated = true;
+
+        if (navTimerId) {
+            clearInterval(navTimerId);
+            navTimerId = null;
+        }
+        window.removeEventListener('message', onBridgeMessage);
+
+        console.warn('[AutoCVAT Extension] Extension vừa được cập nhật/nạp lại. Vui lòng F5 lại trang CVAT để tiếp tục sử dụng cầu nối.');
+    }
 
     // =========================================================================
     // 1. TỰ ĐỘNG TIÊM BUNDLE VÀO TRANG CVAT
@@ -30,6 +63,11 @@
         if (!checkIsCvatPage()) return;
         if (document.getElementById('autocvat-injected-bundle')) return;
 
+        if (!isExtensionContextValid()) {
+            cleanUpBridge();
+            return;
+        }
+
         try {
             const bundleUrl = chrome.runtime.getURL('bundle.js');
             const script = document.createElement('script');
@@ -40,7 +78,7 @@
             };
             (document.head || document.documentElement).appendChild(script);
         } catch (err) {
-            console.error('[AutoCVAT Extension] Lỗi khi tiêm bundle:', err);
+            cleanUpBridge();
         }
     }
 
@@ -50,9 +88,13 @@
         setTimeout(injectBundleScript, 50);
     }
 
-    // Lắng nghe đổi URL (SPA Navigation)
+    // Lắng nghe đổi URL (SPA Navigation) an toàn
     let lastUrl = window.location.href;
-    setInterval(() => {
+    navTimerId = setInterval(() => {
+        if (!isExtensionContextValid()) {
+            cleanUpBridge();
+            return;
+        }
         if (window.location.href !== lastUrl) {
             lastUrl = window.location.href;
             if (checkIsCvatPage() && !document.getElementById('autocvat-injected-bundle')) {
@@ -62,28 +104,62 @@
     }, 1000);
 
     // =========================================================================
-    // 2. CẦU NỐI PROXY FETCH (VƯỢT LỖI MIXED CONTENT HTTPS)
+    // 2. CẦU NỐI PROXY FETCH (VƯỢT LỖI MIXED CONTENT HTTPS & CHỐNG LỖI CONTEXT)
     // =========================================================================
-    window.addEventListener('message', (event) => {
+    function onBridgeMessage(event) {
         if (event.source !== window || !event.data || event.data.type !== 'AUTOCVAT_PROXY_REQUEST') {
             return;
         }
 
         const { reqId, url, options } = event.data;
 
-        chrome.runtime.sendMessage({
-            action: 'PROXY_FETCH',
-            url: url,
-            options: options
-        }, (response) => {
-            const lastErr = chrome.runtime.lastError;
+        // Nếu context đã chết -> báo ngay về cho widget và tự hủy bridge
+        if (!isExtensionContextValid()) {
+            cleanUpBridge();
             window.postMessage({
                 type: 'AUTOCVAT_PROXY_RESPONSE',
                 reqId: reqId,
-                response: response || { ok: false, error: lastErr ? lastErr.message : 'Extension background error' }
+                response: {
+                    ok: false,
+                    status: 499,
+                    error: 'EXTENSION_CONTEXT_INVALIDATED',
+                    message: 'Extension vừa được nạp lại hoặc cập nhật. Vui lòng F5 trang CVAT để kết nối lại.'
+                }
             }, '*');
-        });
-    });
+            return;
+        }
 
-    window.postMessage({ type: 'AUTOCVAT_EXTENSION_BRIDGE_READY' }, '*');
+        try {
+            chrome.runtime.sendMessage({
+                action: 'PROXY_FETCH',
+                url: url,
+                options: options
+            }, (response) => {
+                const lastErr = (typeof chrome !== 'undefined' && chrome.runtime) ? chrome.runtime.lastError : null;
+                window.postMessage({
+                    type: 'AUTOCVAT_PROXY_RESPONSE',
+                    reqId: reqId,
+                    response: response || { ok: false, error: lastErr ? lastErr.message : 'Extension background error' }
+                }, '*');
+            });
+        } catch (err) {
+            cleanUpBridge();
+            window.postMessage({
+                type: 'AUTOCVAT_PROXY_RESPONSE',
+                reqId: reqId,
+                response: {
+                    ok: false,
+                    status: 499,
+                    error: 'EXTENSION_CONTEXT_INVALIDATED',
+                    message: 'Extension context invalidated. Vui lòng F5 trang CVAT.'
+                }
+            }, '*');
+        }
+    }
+
+    window.addEventListener('message', onBridgeMessage);
+
+    if (isExtensionContextValid()) {
+        window.postMessage({ type: 'AUTOCVAT_EXTENSION_BRIDGE_READY' }, '*');
+    }
 })();

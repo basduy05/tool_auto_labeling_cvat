@@ -13,6 +13,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.8] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Fix Extension context invalidated error with lifecycle safety, self-cleanup, and smart fallback
+
 ## [2.8.7] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

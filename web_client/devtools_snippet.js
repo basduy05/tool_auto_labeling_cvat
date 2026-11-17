@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.8.7 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8.8 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Skeleton Human Pose (17 keypoints - person_vf17) theo cấu trúc elements chuẩn CVAT.
@@ -1183,7 +1183,7 @@ const ICONS = {
 
             <div class="autocvat-footer">
                 <div style="display: flex; align-items: center; gap: 4px;">
-                    <span class="autocvat-badge-version">v2.8.7</span>
+                    <span class="autocvat-badge-version">v2.8.8</span>
                     <span id="autocvat-status-msg">SẴN SÀNG</span>
                 </div>
                 <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 1px 5px; border-radius: 3px;">CPU</span>
@@ -2016,6 +2016,11 @@ const ICONS = {
                         const r = e.data.response;
                         if (!r) {
                             reject(new Error('Extension proxy không phản hồi.'));
+                            return;
+                        }
+                        if (r.error === 'EXTENSION_CONTEXT_INVALIDATED') {
+                            console.warn('[AutoCVAT] Cầu nối Extension vừa được nạp lại/reload. Đang chuyển sang fetch trực tiếp...');
+                            fetch(url, options).then(resolve).catch(reject);
                             return;
                         }
                         const mockResp = {
