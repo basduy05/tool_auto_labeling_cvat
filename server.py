@@ -787,6 +787,19 @@ def calculate_attributes(
 
 
 @app.get("/")
+def get_current_version() -> str:
+    """Đọc động phiên bản từ file VERSION."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    ver_path = os.path.join(base_dir, "VERSION")
+    if os.path.exists(ver_path):
+        try:
+            with open(ver_path, "r", encoding="utf-8") as f:
+                return f.read().strip()
+        except Exception:
+            pass
+    return "2.8.15"
+
+
 @app.get("/health")
 @app.get("/status")
 def health_check():
@@ -796,7 +809,7 @@ def health_check():
     return {
         "status": "online",
         "service": "AutoCVAT Assistant API Server v2.8",
-        "version": "2.8.13",
+        "version": get_current_version(),
         "device": device,
         "device_name": device_name,
         "available_models": get_available_models(),
