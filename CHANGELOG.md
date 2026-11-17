@@ -1,0 +1,42 @@
+# Changelog - AutoCVAT Assistant
+
+Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant** sẽ được ghi chép lại tại tài liệu này.
+Định dạng dựa trên [Keep a Changelog](https://keepachangelog.com/vi/1.0.0/) và tuân thủ [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+
+## [2.8.0] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Test versioning system verification
+
+## [2.8.0] - 2026-11-17
+
+### Thêm Mới (Added)
+- **Hỗ trợ Khung xương người Skeleton Pose (VF17)**: Tích hợp mô hình `yolo11n-pose.pt` trích xuất 17 khớp xương người theo cấu trúc `elements: [...]` chuẩn của CVAT.
+- **Hỗ trợ 7 vùng giải phẫu khuôn mặt (Face Landmarks)**: Tích hợp MediaPipe FaceMesh nhận diện `longmaytrai`, `longmayphai`, `songmui`, `mattrai`, `matphai`, `moingoai`, `moitrong` và `face`.
+- **Hỗ trợ tên miền CVAT tùy biến & Online**: Hỗ trợ đầy đủ `https://cvat.edufun.ai/tasks/359/jobs/1407` và các hệ thống CVAT Online chạy HTTPS.
+- **Cột Tham Chiếu Nhãn Model (Model Label Mapping)**: Thêm menu chọn tham chiếu trực tiếp giữa nhãn CVAT và danh mục model (Detection, Pose VF17, Face Landmarks, hoặc Bỏ qua), tự động lưu vào `localStorage`.
+- **Đọc chính xác Thuộc tính từ CVAT**: Trích xuất chi tiết `spec_id`, `input_type`, `values`, `default_value` từ API thay vì hiển thị giá trị mặc định.
+- **Kéo thả khi thu nhỏ (Badge Draggable)**: Nút huy hiệu góc màn hình có thể kéo thả tự do khắp màn hình với cơ chế phân biệt thông minh giữa click và drag.
+- **Bộ nhận diện Team A-005 Crack The Egg**: Logo vector quả trứng pixel xanh nứt vỏ kèm ngôi sao vàng, búa thợ rèn và tia sét từ hình ảnh nguyên bản 100%.
+
+### Cải Tiến (Changed)
+- **Thiết kế Neo-Brutalist & Technical Blueprint**: Viền đen đậm `2.5px`, đổ bóng góc cứng `3px - 6px #000`, họa tiết lưới vi điểm (micro-dot grid) và bảng màu an toàn lao động (`#fbbf24`, `#2563eb`).
+- **Font chữ Việt hóa Be Vietnam Pro**: Nhúng Google Font `Be Vietnam Pro` hiển thị hoàn hảo dấu tiếng Việt, chống gãy dòng tab (`white-space: nowrap !important`).
+- **Thanh cuộn siêu mảnh (Custom Slim Scrollbar)**: Thay thế thanh cuộn mặc định bằng thanh cuộn $4.5\text{px}$ bo góc nhẹ.
+- **Bố cục Header/Footer**: Chuyển nhãn `v2.8` từ header xuống góc dưới bên trái của footer.
+
+### Sửa Lỗi (Fixed)
+- Sửa lỗi Chrome Extension Manifest V3 không nạp được `bundle.js` trên trang HTTPS: chuyển cơ chế tiêm tự động qua `content_bridge.js` (world: `ISOLATED`).
+- Sửa lỗi mixed content khi CVAT Online gọi backend server local thông qua Extension Background Proxy.
+- Sửa lỗi nhảy dòng tiêu đề nhãn `NHÃN ( 10 )` trên thanh navigation.
+
+---
+
+## [2.7.0] - 2026-11-16
+- Tích hợp mô hình VinAI Vehicle chuyên sâu xe cộ giao thông Việt Nam.
+- Hệ thống thử nghiệm và so sánh A/B giữa 2 model trên frame hiện tại.
+- Bổ sung cửa sổ xem trước (Preview Modal) và SVG Overlay bám dính thời gian thực.
+- Cơ chế đồng bộ RAM in-memory tức thì không cần F5 trình duyệt.

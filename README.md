@@ -88,21 +88,52 @@ AutoCVAT/
 ├── AutoCvat.py                      # CLI gán nhãn offline hàng loạt (truyền thống)
 ├── config.yaml                      # Cấu hình ngưỡng conf, iou, mapping lớp CLI
 ├── requirements.txt                 # Danh sách thư viện Python cần thiết
+├── VERSION                          # Phiên bản hiện tại (Single Source of Truth)
+├── CHANGELOG.md                     # Lịch sử chi tiết các bản phát hành
+├── VERSIONING_RULES.md              # Quy tắc cập nhật phiên bản chuẩn SemVer
+│
+├── tools/                           # Công cụ tự động hóa
+│   └── bump_version.py              # Script nâng phiên bản tự động 1-Click
 │
 ├── extension/                       # TRỌN BỘ CHROME EXTENSION ĐỘC LẬP (Manifest V3)
-│   ├── manifest.json                # Khai báo cấu hình Extension (world: "MAIN")
-│   ├── content_loader.js            # Dynamic Loader kéo widget mới nhất từ backend
-│   ├── bundle.js                    # Bản widget dự phòng offline
+│   ├── manifest.json                # Khai báo cấu hình Extension
+│   ├── content_bridge.js            # Bridge tiêm tự động và vượt lỗi Mixed-Content
+│   ├── bundle.js                    # Bản widget tích hợp sẵn của Extension
 │   ├── popup.html & popup.js        # Giao diện kiểm tra trạng thái AI Server
-│   └── icons/                       # Bộ icon nhận diện (16x16, 48x48, 128x128)
-├── AutoCVAT_Extension_v2.7.zip      # File ZIP nén sẵn để chia sẻ cài đặt 1-Click
+│   └── icons/                       # Bộ icon pixel egg (16x16, 48x48, 128x128)
+├── AutoCVAT_Extension_v2.8.zip      # File ZIP nén sẵn để cài đặt vào Chrome
 │
 ├── web_client/                      # Client Scripts
-│   ├── devtools_snippet.js          # Mã nguồn widget hoàn chỉnh v2.7
+│   ├── devtools_snippet.js          # Mã nguồn widget hoàn chỉnh v2.8 (Console)
 │   └── autocvat_widget.user.js      # Bản UserScript cho Tampermonkey
 │
 └── weights/                         # Thư mục lưu trữ trọng số mô hình YOLO & VinAI
 ```
+
+---
+
+## 🏷️ Quy Tắc Cập Nhật Phiên Bản (Versioning Workflow)
+
+Dự án tuân thủ nghiêm ngặt quy tắc **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`). Chi tiết xem tại [VERSIONING_RULES.md](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/VERSIONING_RULES.md).
+
+Khi nâng cấp tính năng hoặc sửa lỗi, sử dụng công cụ tự động hóa để đồng bộ toàn bộ 8 vị trí trong dự án:
+
+```bash
+# Nâng bản vá sửa lỗi (Bug Fix / UI tweak: 2.8.0 -> 2.8.1)
+python tools/bump_version.py patch -m "Sửa lỗi font chữ và thanh cuộn"
+
+# Nâng phiên bản tính năng mới (New Feature: 2.8.0 -> 2.9.0)
+python tools/bump_version.py minor -m "Thêm mô hình nhận diện mới"
+
+# Nâng phiên bản kiến trúc đột phá (Breaking Change: 2.8.0 -> 3.0.0)
+python tools/bump_version.py major -m "Tái cấu trúc API Engine v3"
+```
+
+Lệnh trên sẽ tự động:
+1. Cập nhật `VERSION`, `server.py`, `manifest.json`, `popup.html`, `devtools_snippet.js`, `bundle.js`, `autocvat_widget.user.js`.
+2. Ghi chép nhật ký vào `CHANGELOG.md`.
+3. Đóng gói lại tệp nén `AutoCVAT_Extension_vX.Y.zip`.
+4. Kiểm tra cú pháp JavaScript bảo đảm không có lỗi.
 
 ---
 
