@@ -2,24 +2,29 @@ import os
 import shutil
 import zipfile
 
-with open('server.py', 'r', encoding='utf-8') as f:
-    text = f.read()
+# Đọc version đầy đủ hiện tại từ file VERSION
+ver_file = 'VERSION'
+version = '2.8.11'
+if os.path.exists(ver_file):
+    with open(ver_file, 'r', encoding='utf-8') as f:
+        version = f.read().strip()
 
-text = text.replace('Backend Server v2.7', 'Backend Server v2.8.1')
+zip_name = f'AutoCVAT_Extension_v{version}.zip'
 
-with open('server.py', 'w', encoding='utf-8') as f:
-    f.write(text)
+# Xóa bất kỳ tệp zip nào không phải bản full version hiện tại
+for f in os.listdir('.'):
+    if f.startswith('AutoCVAT_Extension_v') and f.endswith('.zip') and f != zip_name:
+        try:
+            os.remove(f)
+            print(f"Đã dọn dẹp tệp zip cũ: {f}")
+        except Exception:
+            pass
 
-if os.path.exists('AutoCVAT_Extension_v2.8'):
-    shutil.copy2('extension/bundle.js', 'AutoCVAT_Extension_v2.8/bundle.js')
-    shutil.copy2('extension/manifest.json', 'AutoCVAT_Extension_v2.8/manifest.json')
-    shutil.copy2('extension/popup.html', 'AutoCVAT_Extension_v2.8/popup.html')
-
-with zipfile.ZipFile('AutoCVAT_Extension_v2.8.zip', 'w', zipfile.ZIP_DEFLATED) as zipf:
+with zipfile.ZipFile(zip_name, 'w', zipfile.ZIP_DEFLATED) as zipf:
     for root, dirs, files in os.walk('extension'):
         for file in files:
             file_path = os.path.join(root, file)
             arcname = os.path.relpath(file_path, 'extension')
             zipf.write(file_path, arcname)
 
-print('Sync completed successfully')
+print(f'Sync completed successfully: {zip_name}')

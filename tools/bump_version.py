@@ -68,9 +68,9 @@ def update_file(path, replacements):
 
 def rebuild_extension_zip(new_ver, new_ver_short=None):
     zip_name = f"AutoCVAT_Extension_v{new_ver}.zip"
-    # Xóa file zip cũ nếu có
+    # Xóa tất cả tệp zip phiên bản cũ hoặc không đầy đủ (ví dụ AutoCVAT_Extension_v2.8.zip)
     for f in os.listdir('.'):
-        if f.startswith('AutoCVAT_Extension_v') and f.endswith('.zip'):
+        if f.startswith('AutoCVAT_Extension_v') and f.endswith('.zip') and f != zip_name:
             try:
                 os.remove(f)
                 print(f"  [Xóa] Tệp zip cũ: {f}")
@@ -87,14 +87,6 @@ def rebuild_extension_zip(new_ver, new_ver_short=None):
                 zf.write(file_path, arcname)
 
     print(f"  [OK] Đã tạo thành công {zip_name} ({os.path.getsize(zip_name)} bytes)")
-
-    # Đồng thời tạo bản alias ngắn để tương thích ngược nếu cần
-    if new_ver_short:
-        legacy_zip = f"AutoCVAT_Extension_v{new_ver_short}.zip"
-        if legacy_zip != zip_name:
-            import shutil
-            shutil.copy2(zip_name, legacy_zip)
-            print(f"  [OK] Đã tạo bản alias tương thích: {legacy_zip}")
 
 def update_changelog(new_version, message):
     changelog_path = 'CHANGELOG.md'
@@ -172,6 +164,8 @@ def main():
     # 6. Cập nhật web_client/devtools_snippet.js
     update_file('web_client/devtools_snippet.js', [
         (re.compile(r'\*\s*AutoCVAT v[\d\.]+'), f'* AutoCVAT v{new_ver}'),
+        (re.compile(r'const\s+APP_VERSION\s*=\s*[\'"][^\'"]+[\'"]'), f"const APP_VERSION = '{new_ver}'"),
+        (re.compile(r'(<span[^>]*id="autocvat-header-version"[^>]*>)\s*v?[\d\.]+(\s*</span>)'), rf'\g<1>v{new_ver}\g<2>'),
         (re.compile(r'<span class="autocvat-badge-version">v[\d\.]+</span>'), f'<span class="autocvat-badge-version">v{new_ver}</span>')
     ])
 

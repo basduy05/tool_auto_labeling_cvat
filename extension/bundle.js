@@ -25,6 +25,7 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
+    const APP_VERSION = '2.8.11';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -887,7 +888,7 @@ const ICONS = {
                     <span>TEAM A-005 • CRACK THE EGG</span>
                 </div>
                 <div class="autocvat-header-actions" style="display: flex; align-items: center; gap: 6px;">
-                    <span class="autocvat-badge-version" id="autocvat-header-version" style="margin: 0; padding: 2px 6px; font-size: 9.5px; font-weight: 900; background: #000000; color: #fbbf24; border: 1.5px solid #000000; border-radius: 3px; box-shadow: 1.5px 1.5px 0px #000000; display: inline-flex; align-items: center;">v2.8.9</span>
+                    <span class="autocvat-badge-version" id="autocvat-header-version" style="margin: 0; padding: 2px 6px; font-size: 9.5px; font-weight: 900; background: #000000; color: #fbbf24; border: 1.5px solid #000000; border-radius: 3px; box-shadow: 1.5px 1.5px 0px #000000; display: inline-flex; align-items: center;">v${APP_VERSION}</span>
                     <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 2px 6px; border-radius: 3px; border: 1.5px solid #000000; font-size: 9.5px; font-weight: 900; box-shadow: 1.5px 1.5px 0px #000000; display: inline-flex; align-items: center;">CPU</span>
                     <button class="autocvat-icon-btn" id="autocvat-btn-min" title="Thu nhỏ">${ICONS.minimize}</button>
                     <button class="autocvat-icon-btn" id="autocvat-btn-close" title="Đóng">${ICONS.close}</button>
@@ -3684,14 +3685,14 @@ const ICONS = {
                 } else {
                     if (updateBanner) updateBanner.style.display = 'none';
                     if (updateStatusPill) {
-                        updateStatusPill.textContent = `Bản mới nhất (v${data.current_version || '2.8.10'})`;
+                        updateStatusPill.textContent = `Bản mới nhất (v${data.current_version || APP_VERSION})`;
                         updateStatusPill.style.background = '#dcfce7';
                         updateStatusPill.style.color = '#15803d';
                     }
                     if (!silent && updateLog) {
                         updateLog.style.display = 'block';
                         updateLog.style.color = '#15803d';
-                        updateLog.textContent = `✅ AutoCVAT đang ở phiên bản mới nhất (v${data.current_version || '2.8.10'}).`;
+                        updateLog.textContent = `✅ AutoCVAT đang ở phiên bản mới nhất (v${data.current_version || APP_VERSION}).`;
                         setTimeout(() => { updateLog.style.display = 'none'; }, 5000);
                     }
                 }
@@ -3706,7 +3707,7 @@ const ICONS = {
                 const rawResp = await fetch('https://raw.githubusercontent.com/basduy05/tool_auto_labeling_cvat/main/VERSION?t=' + Date.now());
                 if (rawResp.ok) {
                     remoteVerFound = (await rawResp.text()).trim();
-                    const localVer = '2.8.11';
+                    const localVer = APP_VERSION;
                     if (remoteVerFound && remoteVerFound !== localVer) {
                         githubHasUpdate = true;
                     }
@@ -3785,7 +3786,7 @@ const ICONS = {
             if (resp.ok) {
                 const data = await resp.json();
                 if (updateStatusPill) {
-                    updateStatusPill.textContent = `Hoàn tất (v${data.new_version || '2.8.10'})`;
+                    updateStatusPill.textContent = `Hoàn tất (v${data.new_version || APP_VERSION})`;
                     updateStatusPill.style.background = '#dcfce7';
                     updateStatusPill.style.color = '#15803d';
                 }
@@ -3806,7 +3807,7 @@ const ICONS = {
                     window.postMessage({ type: 'AUTOCVAT_RELOAD_EXTENSION_REQUEST' }, '*');
                 } catch (e) {}
 
-                alert(`🎉 CẬP NHẬT THÀNH CÔNG!\n\nPhiên bản mới: v${data.new_version || '2.8.10'}\nToàn bộ thư mục tạm đã được tự động xóa bỏ sạch sẽ.\n\nTrang CVAT sẽ tự động tải lại (Reload) sau 2 giây để nạp giao diện mới!`);
+                alert(`🎉 CẬP NHẬT THÀNH CÔNG!\n\nPhiên bản mới: v${data.new_version || APP_VERSION}\nToàn bộ thư mục tạm đã được tự động xóa bỏ sạch sẽ.\n\nTrang CVAT sẽ tự động tải lại (Reload) sau 2 giây để nạp giao diện mới!`);
 
                 setTimeout(() => {
                     window.location.reload();
@@ -3858,6 +3859,10 @@ const ICONS = {
                 badgeDot.classList.add('online');
                 statusMsg.textContent = 'Đã kết nối AI Server';
                 deviceInfo.textContent = data.device_name || data.device || 'CPU';
+                if (data.version) {
+                    const hv = document.getElementById('autocvat-header-version');
+                    if (hv) hv.textContent = data.version.startsWith('v') ? data.version : `v${data.version}`;
+                }
                 if (Array.isArray(data.available_models)) {
                     CONFIG.availableModels = data.available_models;
                 }

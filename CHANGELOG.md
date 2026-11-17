@@ -19,15 +19,15 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
-## [2.8.11] - 2026-11-17
-
-### Cải Tiến / Sửa Lỗi
-- Auto start server on install, direct GitHub version check on server offline, autostart tools
 
 ## [2.8.11] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
-- Sync icons in persistence box, improve auto-updater with raw version check and extension auto-reload
+- Đồng bộ hiển thị huy hiệu version động trên thanh Header (`v2.8.11`) gắn kết với `APP_VERSION` và dữ liệu từ backend AI server.
+- Loại bỏ hoàn toàn tệp nén phiên bản rút gọn (`AutoCVAT_Extension_v2.8.zip`), chỉ duy nhất phát hành tệp zip đầy đủ phiên bản chuẩn (`AutoCVAT_Extension_v2.8.11.zip`).
+- Tự động bật server AI ngay sau khi cài đặt 1-Click launcher.
+- Hỗ trợ kiểm tra phiên bản trực tiếp từ GitHub CDN khi server đang offline để thông báo kịp thời cho người dùng.
+- Đồng bộ toàn diện hệ thống biểu tượng SVG và chuẩn hóa kích thước các tab giao diện.
 
 ## [2.8.10] - 2026-11-17
 
