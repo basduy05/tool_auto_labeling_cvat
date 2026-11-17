@@ -1622,7 +1622,7 @@ async def predict_ab_models(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="AutoCVAT Assistant Backend Server v2.7")
+    parser = argparse.ArgumentParser(description="AutoCVAT Assistant Backend Server v2.8.1")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Host address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=5000, help="Port (default: 5000)")
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload on code change")
