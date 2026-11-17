@@ -24,6 +24,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.3] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- fix(v2.9.3): filter mirror false faces, deduplicate points/boxes, and add DMS training pipeline
+
 ## [2.9.2] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

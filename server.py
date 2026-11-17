@@ -415,7 +415,7 @@ class FaceLandmarkDetector:
                 if cascade is not None and not cascade.empty():
                     candidates = cascade.detectMultiScale(
                         cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY),
-                        scaleFactor=1.1, minNeighbors=3, minSize=(30, 30)
+                        scaleFactor=1.1, minNeighbors=5, minSize=(60, 60)
                     )
                     for x, y, box_w, box_h in candidates:
                         padding = int(max(box_w, box_h) * 0.5)
@@ -457,12 +457,28 @@ class FaceLandmarkDetector:
                 ys = [p[1] for p in all_pts]
                 min_x, max_x = max(0.0, min(xs)), min(float(w), max(xs))
                 min_y, max_y = max(0.0, min(ys)), min(float(h), max(ys))
+                face_w = max_x - min_x
+                face_h = max_y - min_y
+                face_area = face_w * face_h
+                center_y = (min_y + max_y) / 2.0
+                center_x = (min_x + max_x) / 2.0
+
+                # Lọc bỏ ảo ảnh trần xe / gương chiếu hậu ô tô
+                if center_y < h * 0.22 and face_w < w * 0.35:
+                    continue
+                if face_area < (w * h * 0.005):
+                    continue
+
                 duplicate = False
                 for existing_face in faces_data:
                     ex1, ey1, ex2, ey2 = existing_face['box']
                     intersection = max(0, min(max_x, ex2) - max(min_x, ex1)) * max(0, min(max_y, ey2) - max(min_y, ey1))
                     union = (max_x - min_x) * (max_y - min_y) + (ex2 - ex1) * (ey2 - ey1) - intersection
-                    if union > 0 and intersection / union > 0.5:
+                    iou = intersection / union if union > 0 else 0
+                    ecx = (ex1 + ex2) / 2.0
+                    ecy = (ey1 + ey2) / 2.0
+                    center_dist = ((center_x - ecx)**2 + (center_y - ecy)**2)**0.5
+                    if iou > 0.30 or center_dist < (0.25 * max(face_w, face_h)):
                         duplicate = True
                         break
                 if duplicate:
@@ -481,8 +497,20 @@ class FaceLandmarkDetector:
 
                 def to_flat(indices):
                     flat = []
+                    last_pt = None
                     for idx in indices:
                         if idx < len(all_pts):
+                            px, py = round(all_pts[idx][0], 1), round(all_pts[idx][1], 1)
+                            # Kiểm tra chống trùng điểm hoàn toàn: Không cho phép 2 điểm liên tiếp cách nhau < 2.0px
+                            if last_pt is not None:
+                                dist = ((px - last_pt[0])**2 + (py - last_pt[1])**2)**0.5
+                                if dist < 2.0:
+                                    continue
+                            flat.extend([px, py])
+                            last_pt = (px, py)
+                    if len(flat) < 4 and len(indices) >= 2:
+                        flat = []
+                        for idx in indices[:2]:
                             flat.extend([round(all_pts[idx][0], 1), round(all_pts[idx][1], 1)])
                     return flat
 
@@ -516,6 +544,12 @@ class FaceLandmarkDetector:
                     face_dict = apply_face_calibration(face_dict, self.calibration)
                 faces_data.append(face_dict)
 
+            # Sắp xếp theo diện tích giảm dần: Khuôn mặt tài xế luôn có diện tích lớn nhất
+            faces_data.sort(key=lambda f: (f['box'][2] - f['box'][0]) * (f['box'][3] - f['box'][1]), reverse=True)
+            # Trong môi trường giám sát cabin DMS, giữ lại khuôn mặt tài xế chính diện rõ nhất
+            if len(faces_data) > 1:
+                faces_data = [faces_data[0]]
+
             return faces_data
         except Exception as e:
             print(f"[AutoCVAT AI Server] FaceLandmark extract error: {e}")
@@ -523,7 +557,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.9.2"
+    version="2.9.3"
 )
 
 app.add_middleware(

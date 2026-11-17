@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.9.2 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.3 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.2';
-    const APP_COMMIT_SHA = '87d0099';
+    const APP_VERSION = '2.9.3';
+    const APP_COMMIT_SHA = '3396afc';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -2589,6 +2589,7 @@ const ICONS = {
         if (targetType === 'skeleton') {
             const elements = [];
             const sublabels = Array.isArray(labelDef?.sublabels) ? labelDef.sublabels : [];
+            const usedCoords = new Set();
 
             // 1A. Nếu rawShape có sẵn mảng elements (từ YOLO Pose hoặc Face Landmarker)
             if (Array.isArray(rawShape.elements) && rawShape.elements.length > 0) {
@@ -2603,6 +2604,16 @@ const ICONS = {
                         let pt = Array.isArray(el.points) && el.points.length >= 2 
                             ? [Math.round(el.points[0] * 10) / 10, Math.round(el.points[1] * 10) / 10]
                             : [0, 0];
+                        
+                        // Chống trùng điểm hoàn toàn: Nếu toạ độ đã xuất hiện trong skeleton này, nudge 0.5px
+                        let key = `${pt[0]},${pt[1]}`;
+                        if (usedCoords.has(key)) {
+                            pt[0] = Math.round((pt[0] + 0.5) * 10) / 10;
+                            pt[1] = Math.round((pt[1] + 0.5) * 10) / 10;
+                            key = `${pt[0]},${pt[1]}`;
+                        }
+                        usedCoords.add(key);
+
                         elements.push({
                             type: 'points',
                             frame: rawShape.frame,
@@ -2626,6 +2637,14 @@ const ICONS = {
                         ptX = Math.round(rawShape.points[srcIdx * 2] * 10) / 10;
                         ptY = Math.round(rawShape.points[srcIdx * 2 + 1] * 10) / 10;
                     }
+                    let key = `${ptX},${ptY}`;
+                    if (usedCoords.has(key)) {
+                        ptX = Math.round((ptX + 0.5) * 10) / 10;
+                        ptY = Math.round((ptY + 0.5) * 10) / 10;
+                        key = `${ptX},${ptY}`;
+                    }
+                    usedCoords.add(key);
+
                     elements.push({
                         type: 'points',
                         frame: rawShape.frame,
@@ -2691,6 +2710,26 @@ const ICONS = {
             finalPoints = [x1, y1, x2, y1, x2, y2, x1, y2].map(p => Math.round(Number(p) * 10) / 10);
         }
 
+        // Lọc bỏ các điểm liên tiếp trùng tọa độ hoàn toàn (distance < 1.5px) cho polygon / polyline / points
+        if (['polygon', 'polyline', 'points'].includes(targetType) && finalPoints.length > 2) {
+            const clean = [];
+            for (let i = 0; i < finalPoints.length; i += 2) {
+                const px = Math.round(finalPoints[i] * 10) / 10;
+                const py = Math.round(finalPoints[i + 1] * 10) / 10;
+                if (clean.length >= 2) {
+                    const lx = clean[clean.length - 2];
+                    const ly = clean[clean.length - 1];
+                    if (Math.hypot(px - lx, py - ly) < 1.5) {
+                        continue; // Bỏ qua điểm trùng lặp liền kề
+                    }
+                }
+                clean.push(px, py);
+            }
+            if (clean.length >= 4 || (targetType === 'points' && clean.length >= 2)) {
+                finalPoints = clean;
+            }
+        }
+
         return {
             type: targetType,
             frame: rawShape.frame,
@@ -2702,12 +2741,71 @@ const ICONS = {
         };
     }
 
+    // =========================================================================
+    // HỆ THỐNG LỌC TRÙNG LẶP HÌNH HỌC VÀ NHÃN (SHAPES & BOXES DEDUPLICATION)
+    // =========================================================================
+    function deduplicateShapes(rawShapes) {
+        if (!Array.isArray(rawShapes) || rawShapes.length <= 1) return rawShapes || [];
+        const deduped = [];
+        for (const shape of rawShapes) {
+            let isDuplicate = false;
+            for (const existing of deduped) {
+                // Kiểm tra cùng label_id
+                if (String(shape.label_id) === String(existing.label_id)) {
+                    // 1. Kiểm tra BBox trùng lặp (IoU > 0.80 hoặc tâm cách nhau < 5px)
+                    const b1 = shape.box || (shape.type === 'rectangle' ? shape.points : null);
+                    const b2 = existing.box || (existing.type === 'rectangle' ? existing.points : null);
+                    if (Array.isArray(b1) && Array.isArray(b2) && b1.length >= 4 && b2.length >= 4) {
+                        const interW = Math.max(0, Math.min(b1[2], b2[2]) - Math.max(b1[0], b2[0]));
+                        const interH = Math.max(0, Math.min(b1[3], b2[3]) - Math.max(b1[1], b2[1]));
+                        const inter = interW * interH;
+                        const area1 = Math.max(1, (b1[2] - b1[0]) * (b1[3] - b1[1]));
+                        const area2 = Math.max(1, (b2[2] - b2[0]) * (b2[3] - b2[1]));
+                        const union = area1 + area2 - inter;
+                        const iou = union > 0 ? inter / union : 0;
+                        const c1 = [(b1[0] + b1[2]) / 2, (b1[1] + b1[3]) / 2];
+                        const c2 = [(b2[0] + b2[2]) / 2, (b2[1] + b2[3]) / 2];
+                        const centerDist = Math.hypot(c1[0] - c2[0], c1[1] - c2[1]);
+                        if (iou > 0.80 || centerDist < 5.0) {
+                            isDuplicate = true;
+                            break;
+                        }
+                    }
+                    // 2. Kiểm tra Skeleton trùng lặp
+                    if (shape.type === 'skeleton' && existing.type === 'skeleton') {
+                        const pts1 = Array.isArray(shape.elements) ? shape.elements : [];
+                        const pts2 = Array.isArray(existing.elements) ? existing.elements : [];
+                        if (pts1.length > 0 && pts1.length === pts2.length) {
+                            let closePoints = 0;
+                            for (let i = 0; i < pts1.length; i++) {
+                                const p1 = pts1[i].points || [];
+                                const p2 = pts2[i].points || [];
+                                if (p1.length >= 2 && p2.length >= 2 && Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) < 3.0) {
+                                    closePoints++;
+                                }
+                            }
+                            if (closePoints / pts1.length > 0.80) {
+                                isDuplicate = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if (!isDuplicate) {
+                deduped.push(shape);
+            }
+        }
+        return deduped;
+    }
+
     async function pushShapesToCvat(jobId, shapes) {
+        const cleanShapes = deduplicateShapes(shapes);
         const csrfToken = getCsrfToken();
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRFToken'] = csrfToken;
 
-        const formattedShapes = shapes.map(s => {
+        const formattedShapes = cleanShapes.map(s => {
             const labelDef = CONFIG.cvatLabels.find(l => String(l.id) === String(s.label_id));
             return formatCvatShape(s, labelDef);
         });
@@ -3857,7 +3955,7 @@ const ICONS = {
             if (!predictResp.ok) throw new Error(`Inference lỗi: ${await predictResp.text()}`);
 
             const result = await predictResp.json();
-            const shapes = result.shapes || [];
+            const shapes = deduplicateShapes(result.shapes || []);
             const timeInfo = result.timing ? `(${result.timing.inference_ms}ms)` : '';
 
             if (shapes.length === 0) {

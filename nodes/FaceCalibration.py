@@ -59,18 +59,24 @@ def calibrate_common_points(points,model):
     return result
 
 
-def apply_face_calibration(face,model):
-    common=np.concatenate([np.asarray(face[name],dtype=float).reshape(-1,2)[indices] for name,(_,indices) in LAYOUT.items()])
-    frame=eye_frame(common)
-    if frame is None: return face
-    result={**face}
-    for name,(_,indices) in LAYOUT.items():
-        parameters=model.get('parts',{}).get(name)
+def apply_face_calibration(face, model, max_displacement: float = 4.0):
+    common = np.concatenate([np.asarray(face[name], dtype=float).reshape(-1, 2)[indices] for name, (_, indices) in LAYOUT.items()])
+    frame = eye_frame(common)
+    if frame is None:
+        return face
+    result = {**face}
+    for name, (_, indices) in LAYOUT.items():
+        parameters = model.get('parts', {}).get(name)
         if parameters:
-            points=np.asarray(face[name],dtype=float).reshape(-1,2)
-            corrected=transform_part(points,points[indices].mean(axis=0),frame,parameters)
-            result[name]=np.round(corrected,1).reshape(-1).tolist()
-    result['calibration_applied']=True
+            points = np.asarray(face[name], dtype=float).reshape(-1, 2)
+            corrected = transform_part(points, points[indices].mean(axis=0), frame, parameters)
+            # Khống chế độ dịch tối đa (clamped displacement) để mốc không bị giật lệch khỏi vùng giải phẫu
+            disp = corrected - points
+            norm = np.linalg.norm(disp, axis=1, keepdims=True)
+            scale = np.where(norm > max_displacement, max_displacement / np.maximum(norm, 1e-6), 1.0)
+            clamped = points + disp * scale
+            result[name] = np.round(clamped, 1).reshape(-1).tolist()
+    result['calibration_applied'] = True
     return result
 
 
