@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.8
+// @version      2.8.9
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.8.8 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8.9 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Skeleton Human Pose (17 keypoints - person_vf17) theo cấu trúc elements chuẩn CVAT.
@@ -70,7 +70,9 @@ const ICONS = {
         check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
         trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`,
         plus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
-        bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
+        bolt: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
+        play: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`,
+        stop: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>`
     };
 
     const CONFIG = {
@@ -395,7 +397,8 @@ const ICONS = {
 
         .autocvat-body {
             padding: 12px;
-            max-height: 520px;
+            height: 510px;
+            box-sizing: border-box;
             overflow-y: auto;
         }
 
@@ -574,8 +577,7 @@ const ICONS = {
         }
 
         .autocvat-table-container {
-            max-height: 340px;
-            min-height: 230px;
+            height: 350px;
             overflow-y: auto;
             border: 2px solid #000000;
             border-radius: 4px;
@@ -901,7 +903,9 @@ const ICONS = {
                     <span class="autocvat-status-dot" id="autocvat-header-dot"></span>
                     <span>TEAM A-005 • CRACK THE EGG</span>
                 </div>
-                <div class="autocvat-header-actions">
+                <div class="autocvat-header-actions" style="display: flex; align-items: center; gap: 6px;">
+                    <span class="autocvat-badge-version" id="autocvat-header-version" style="margin: 0; padding: 2px 6px; font-size: 9.5px; font-weight: 900; background: #000000; color: #fbbf24; border: 1.5px solid #000000; border-radius: 3px; box-shadow: 1.5px 1.5px 0px #000000; display: inline-flex; align-items: center;">v2.8.9</span>
+                    <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 2px 6px; border-radius: 3px; border: 1.5px solid #000000; font-size: 9.5px; font-weight: 900; box-shadow: 1.5px 1.5px 0px #000000; display: inline-flex; align-items: center;">CPU</span>
                     <button class="autocvat-icon-btn" id="autocvat-btn-min" title="Thu nhỏ">${ICONS.minimize}</button>
                     <button class="autocvat-icon-btn" id="autocvat-btn-close" title="Đóng">${ICONS.close}</button>
                 </div>
@@ -1119,28 +1123,32 @@ const ICONS = {
                     <!-- TRÌNH QUẢN LÝ SERVER BACKEND AI 1-CLICK -->
                     <div style="background: #ffffff; border: 2.5px solid #000000; border-radius: 6px; box-shadow: 3px 3px 0px #000000; padding: 10px; margin-bottom: 12px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <div style="font-weight: 800; font-size: 11.5px; color: #0f172a; display: flex; align-items: center; gap: 5px;">
-                                <span>⚡</span> Trình Quản Lý Server Backend AI
+                            <div style="font-weight: 800; font-size: 11.5px; color: #0f172a; display: flex; align-items: center; gap: 6px;">
+                                <span style="display: inline-flex; align-items: center; color: #000000;">${ICONS.bolt}</span>
+                                <span>Trình Quản Lý Server Backend AI</span>
                             </div>
-                            <span id="autocvat-server-status-pill" style="background: #fee2e2; color: #991b1b; border: 1.5px solid #000000; border-radius: 3px; font-size: 9.5px; font-weight: 800; padding: 1.5px 6px;">
-                                🔴 Chưa bật server
+                            <span id="autocvat-server-status-pill" style="background: #fee2e2; color: #991b1b; border: 1.5px solid #000000; border-radius: 3px; font-size: 9.5px; font-weight: 800; padding: 2px 7px; display: inline-flex; align-items: center; gap: 5px;">
+                                <span class="autocvat-status-dot" id="autocvat-server-status-dot" style="width: 7px; height: 7px; background-color: #ef4444; border: 1px solid #000;"></span>
+                                <span id="autocvat-server-status-text">Chưa bật server</span>
                             </span>
                         </div>
                         <div style="font-size: 10.5px; color: #475569; margin-bottom: 8px; line-height: 1.4;">
                             Khởi chạy server trực tiếp từ trình duyệt mà không cần gõ lệnh terminal:
                         </div>
                         <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-start-server" style="flex: 1; padding: 7px 10px; font-size: 11px; justify-content: center;">
-                                🚀 Tự động Khởi động Server AI
+                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-start-server" style="flex: 1; padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px;">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.play}</span>
+                                <span class="autocvat-btn-start-text">Tự động Khởi động Server AI</span>
                             </button>
-                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-stop-server" style="padding: 7px 10px; font-size: 11px; justify-content: center; display: none;" title="Dừng tiến trình server backend">
-                                🛑 Dừng Server
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-stop-server" style="padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px; display: none;" title="Dừng tiến trình server backend">
+                                <span style="display: inline-flex; align-items: center; color: #dc2626;">${ICONS.stop}</span>
+                                <span>Dừng Server</span>
                             </button>
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #64748b; padding-top: 5px; border-top: 1px dashed #cbd5e1;">
                             <span>Chưa cài đặt 1-Click?</span>
-                            <a href="javascript:void(0)" id="autocvat-link-setup-protocol" style="color: #2563eb; font-weight: 800; text-decoration: underline;" title="Xem hướng dẫn cài đặt">
-                                ⚙️ Cài đặt tự khởi động (1 lần)
+                            <a href="javascript:void(0)" id="autocvat-link-setup-protocol" style="color: #2563eb; font-weight: 800; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;" title="Xem hướng dẫn cài đặt">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.settings}</span> Cài đặt tự khởi động (1 lần)
                             </a>
                         </div>
                     </div>
@@ -1162,7 +1170,7 @@ const ICONS = {
                         <label>Ngưỡng tin cậy (Confidence):</label>
                         <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
                             <input type="range" id="autocvat-conf-slider" min="0.05" max="0.90" step="0.05" value="0.20" style="flex: 1; margin: 0; cursor: pointer;">
-                            <span id="autocvat-conf-val" style="font-family: var(--autocvat-font-pixel); font-size: 18px; font-weight: 900; color: #1e293b; min-width: 44px; text-align: right;">0.20</span>
+                            <span id="autocvat-conf-val" style="font-family: var(--autocvat-font-pixel); font-size: 20px; font-weight: 900; color: #1e293b; min-width: 44px; text-align: right; transform: translateY(-3px); display: inline-block; line-height: 1;">0.20</span>
                         </div>
                     </div>
                     
@@ -1200,13 +1208,8 @@ const ICONS = {
                 </div>
             </div>
 
-            <div class="autocvat-footer">
-                <div style="display: flex; align-items: center; gap: 4px;">
-                    <span class="autocvat-badge-version">v2.8.8</span>
-                    <span id="autocvat-status-msg">SẴN SÀNG</span>
-                </div>
-                <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 1px 5px; border-radius: 3px;">CPU</span>
-            </div>
+            <!-- FOOTER ĐÃ ĐƯỢC CHUYỂN TOÀN BỘ LÊN HEADER -->
+            <span id="autocvat-status-msg" style="display: none;">SẴN SÀNG</span>
         </div>
 
         <!-- CỬA SỔ XEM TRƯỚC & XÁC NHẬN (REVIEW & CONFIRM MODAL) -->
@@ -3536,23 +3539,24 @@ const ICONS = {
 
     function updateServerStatusUI(isOnline, info = '') {
         if (!serverStatusPill) return;
+        const sDot = document.getElementById('autocvat-server-status-dot');
+        const sText = document.getElementById('autocvat-server-status-text');
+        const startText = btnStartServer?.querySelector('.autocvat-btn-start-text');
         if (isOnline) {
             serverStatusPill.style.background = '#dcfce7';
             serverStatusPill.style.color = '#15803d';
-            serverStatusPill.textContent = `🟢 Đang chạy (${info || 'Port 5000'})`;
-            if (btnStartServer) {
-                btnStartServer.textContent = '🔄 Khởi động lại Server';
-                btnStartServer.disabled = false;
-            }
+            if (sDot) sDot.style.backgroundColor = '#10b981';
+            if (sText) sText.textContent = `Đang chạy (${info || 'Port 5000'})`;
+            if (startText) startText.textContent = 'Khởi động lại Server';
+            if (btnStartServer) btnStartServer.disabled = false;
             if (btnStopServer) btnStopServer.style.display = 'inline-flex';
         } else {
             serverStatusPill.style.background = '#fee2e2';
             serverStatusPill.style.color = '#991b1b';
-            serverStatusPill.textContent = '🔴 Chưa bật server';
-            if (btnStartServer) {
-                btnStartServer.textContent = '🚀 Tự động Khởi động Server AI';
-                btnStartServer.disabled = false;
-            }
+            if (sDot) sDot.style.backgroundColor = '#ef4444';
+            if (sText) sText.textContent = 'Chưa bật server';
+            if (startText) startText.textContent = 'Tự động Khởi động Server AI';
+            if (btnStartServer) btnStartServer.disabled = false;
             if (btnStopServer) btnStopServer.style.display = 'none';
         }
     }

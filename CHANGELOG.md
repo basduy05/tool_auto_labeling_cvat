@@ -14,6 +14,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.9] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Move version & CPU to header, remove footer, unify SVG icons in server manager, fix widget height to 510px based on settings tab, lift confidence value
+
 ## [2.8.8] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
