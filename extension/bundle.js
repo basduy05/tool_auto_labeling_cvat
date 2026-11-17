@@ -29,6 +29,7 @@
 
     window.__AUTOCVAT_LOADED__ = true;
     const APP_VERSION = '2.8.12';
+    const APP_COMMIT_SHA = '5f60302';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1240,6 +1241,10 @@ const ICONS = {
                             <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-check-update" style="padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px; display: inline-flex; align-items: center;" title="Kiểm tra xem có commit mới trên GitHub không">
                                 <span id="autocvat-btn-check-update-icon" style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
                                 <span>Kiểm tra</span>
+                            </button>
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-test-update-banner" style="padding: 7px 9px; font-size: 10.5px; justify-content: center; gap: 4px; display: inline-flex; align-items: center; background: #fef08a; color: #854d0e; font-weight: 800; border-color: #000000;" title="Mô phỏng thông báo cập nhật / bản vá để kiểm thử giao diện">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.sparkles}</span>
+                                <span>Thử thông báo</span>
                             </button>
                         </div>
                         <div id="autocvat-update-log" style="font-size: 10px; color: #15803d; font-weight: 700; display: none; padding-top: 4px;">
@@ -3779,8 +3784,17 @@ const ICONS = {
     }
 
     if (linkSetupProtocol) {
-        linkSetupProtocol.addEventListener('click', () => {
-            alert('[HƯỚNG DẪN CÀI ĐẶT TỰ KHỞI ĐỘNG 1-CLICK]\n\n1. Mở thư mục AutoCVAT.\n2. Nhấp đúp chuột vào file: "tools\\register_protocol.bat".\n3. Hoàn tất! Từ các lần sau bạn chỉ cần bấm nút "Tự động Khởi động Server AI" trực tiếp trên giao diện này.');
+        linkSetupProtocol.addEventListener('click', async () => {
+            try {
+                const resp = await smartFetch(`${CONFIG.serverUrl}/api/system/autostart`, { method: 'POST' });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    alert(`[CÀI ĐẶT THÀNH CÔNG!]\n\n${data.message}\n\nMỗi khi bạn khởi động máy tính, Server AI sẽ tự động chạy ngầm trên port 5000 mà không bao giờ cần gõ lệnh hay bật thủ công.`);
+                    return;
+                }
+            } catch (e) {}
+
+            alert('[CÀI ĐẶT TỰ ĐỘNG KHỞI ĐỘNG CÙNG WINDOWS]\n\n1. Mở thư mục AutoCVAT.\n2. Nhấp đúp chuột vào file: "tools\\enable_autostart.bat".\n3. Hoàn tất! Từ bây giờ, mỗi khi bạn mở máy tính, Server AutoCVAT sẽ tự động chạy ngầm trên port 5000 (chạy ẩn hoàn toàn).\n\n(Hoặc sau khi Server AI đang chạy, bạn bấm nút này sẽ tự động cài đặt 1-Click ngay lập tức).');
         });
     }
 
@@ -3793,11 +3807,36 @@ const ICONS = {
     const btnAutoUpdate = document.getElementById('autocvat-btn-auto-update');
     const btnAutoUpdateText = document.getElementById('autocvat-btn-auto-update-text');
     const btnCheckUpdate = document.getElementById('autocvat-btn-check-update');
+    const btnTestUpdateBanner = document.getElementById('autocvat-btn-test-update-banner');
     const updateStatusPill = document.getElementById('autocvat-update-status-pill');
     const updateDesc = document.getElementById('autocvat-update-desc');
     const updateLog = document.getElementById('autocvat-update-log');
 
-    async function checkForUpdates(silent = false) {
+    async function checkForUpdates(silent = false, simulated = false) {
+        if (simulated) {
+            if (updateBanner) {
+                updateBanner.style.display = 'flex';
+                if (updateBannerText) {
+                    updateBannerText.textContent = '⚡ [Mô phỏng bản vá] Phát hiện commit abc1234: Sửa animation & tự động cập nhật bản vá. Bấm Cập nhật ngay!';
+                }
+            }
+            if (updateStatusPill) {
+                updateStatusPill.innerHTML = `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#d97706;margin-right:4px;"></span> Có bản vá (+1)`;
+                updateStatusPill.style.background = '#fef3c7';
+                updateStatusPill.style.color = '#92400e';
+            }
+            if (updateDesc) {
+                updateDesc.textContent = '[Mô phỏng] Có bản vá mới trên GitHub (Commit abc1234: Sửa lỗi hiển thị & tối ưu giao diện). Bấm "Cập nhật tự động ngay" để kiểm tra.';
+            }
+            if (updateLog) {
+                updateLog.style.display = 'block';
+                updateLog.style.color = '#854d0e';
+                updateLog.textContent = '🧪 Đang mô phỏng giao diện thông báo cập nhật! Bạn có thể nhấn [⚡ Cập nhật ngay] trên banner hoặc nút bên dưới.';
+                setTimeout(() => { updateLog.style.display = 'none'; }, 8000);
+            }
+            return;
+        }
+
         if (!silent && updateStatusPill) {
             updateStatusPill.textContent = 'Đang kiểm tra...';
             updateStatusPill.style.background = '#fef08a';
@@ -3812,23 +3851,35 @@ const ICONS = {
                     if (updateBanner) {
                         updateBanner.style.display = 'flex';
                         if (updateBannerText) {
-                            const count = data.commits_behind || 1;
-                            updateBannerText.textContent = `Có bản cập nhật mới trên GitHub (v${data.remote_version || data.current_version})!`;
+                            if (data.is_patch || data.update_type === 'patch') {
+                                const patchMsg = (data.commit_messages && data.commit_messages[0]) ? ` - ${data.commit_messages[0]}` : '';
+                                updateBannerText.textContent = `⚡ Có bản vá mới trên GitHub (Commit ${data.latest_commit || ''}${patchMsg})! Bấm Cập nhật ngay.`;
+                            } else {
+                                updateBannerText.textContent = `🚀 Có bản cập nhật mới v${data.remote_version || data.current_version} trên GitHub! Bấm Cập nhật ngay.`;
+                            }
                         }
                     }
                     if (updateStatusPill) {
-                        updateStatusPill.textContent = `Có bản mới (${data.remote_version ? 'v' + data.remote_version : '+' + (data.commits_behind || 1)})`;
-                        updateStatusPill.style.background = '#fef08a';
-                        updateStatusPill.style.color = '#854d0e';
+                        if (data.is_patch || data.update_type === 'patch') {
+                            updateStatusPill.innerHTML = `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#d97706;margin-right:4px;"></span> Có bản vá (${data.latest_commit || '+1'})`;
+                            updateStatusPill.style.background = '#fef3c7';
+                            updateStatusPill.style.color = '#92400e';
+                        } else {
+                            updateStatusPill.innerHTML = `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#2563eb;margin-right:4px;"></span> Có bản v${data.remote_version}`;
+                            updateStatusPill.style.background = '#dbeafe';
+                            updateStatusPill.style.color = '#1e40af';
+                        }
                     }
                     if (updateDesc) {
                         const commitMsg = (data.commit_messages && data.commit_messages.length > 0) ? ` - ${data.commit_messages[0]}` : '';
-                        updateDesc.textContent = `Bản mới trên GitHub: v${data.remote_version || 'mới nhất'}${commitMsg}. Bấm "Cập nhật tự động ngay" để kéo code về.`;
+                        const updateTitle = (data.is_patch || data.update_type === 'patch') ? `Bản vá commit ${data.latest_commit || ''}` : `Phiên bản v${data.remote_version || ''}`;
+                        updateDesc.textContent = `Phát hiện trên GitHub: ${updateTitle}${commitMsg}. Bấm "Cập nhật tự động ngay" để kéo code về.`;
                     }
                 } else {
                     if (updateBanner) updateBanner.style.display = 'none';
                     if (updateStatusPill) {
-                        updateStatusPill.textContent = `Bản mới nhất (v${data.current_version || APP_VERSION})`;
+                        const commitStr = data.local_commit ? ` • ${data.local_commit}` : (APP_COMMIT_SHA ? ` • ${APP_COMMIT_SHA}` : '');
+                        updateStatusPill.textContent = `Bản mới nhất (v${data.current_version || APP_VERSION}${commitStr})`;
                         updateStatusPill.style.background = '#dcfce7';
                         updateStatusPill.style.color = '#15803d';
                     }
@@ -3843,36 +3894,66 @@ const ICONS = {
                 throw new Error('HTTP ' + resp.status);
             }
         } catch (e) {
-            // NẾU SERVER OFFLINE: Vẫn tự kiểm tra trực tiếp qua GitHub Raw CDN!
+            // NẾU SERVER OFFLINE: Vẫn tự kiểm tra trực tiếp qua GitHub Raw VERSION & Commits API!
             let githubHasUpdate = false;
+            let isPatchUpdate = false;
             let remoteVerFound = null;
+            let remoteCommitFound = null;
+            let remoteCommitMsg = '';
+
             try {
                 const rawResp = await fetch('https://raw.githubusercontent.com/basduy05/tool_auto_labeling_cvat/main/VERSION?t=' + Date.now());
                 if (rawResp.ok) {
                     remoteVerFound = (await rawResp.text()).trim();
-                    const localVer = APP_VERSION;
-                    if (remoteVerFound && remoteVerFound !== localVer) {
+                    if (remoteVerFound && remoteVerFound !== APP_VERSION) {
                         githubHasUpdate = true;
+                        isPatchUpdate = false;
                     }
                 }
             } catch (netErr) {}
+
+            if (!githubHasUpdate) {
+                try {
+                    const commitResp = await fetch('https://api.github.com/repos/basduy05/tool_auto_labeling_cvat/commits/main');
+                    if (commitResp.ok) {
+                        const commitData = await commitResp.json();
+                        const fullSha = commitData.sha || '';
+                        remoteCommitFound = fullSha.slice(0, 7);
+                        remoteCommitMsg = (commitData.commit && commitData.commit.message) ? commitData.commit.message.split('\n')[0] : '';
+                        if (remoteCommitFound && APP_COMMIT_SHA && !APP_COMMIT_SHA.startsWith(remoteCommitFound) && !remoteCommitFound.startsWith(APP_COMMIT_SHA)) {
+                            githubHasUpdate = true;
+                            isPatchUpdate = true;
+                        }
+                    }
+                } catch (apiErr) {}
+            }
 
             if (githubHasUpdate) {
                 if (updateBanner) {
                     updateBanner.style.display = 'flex';
                     if (updateBannerText) {
-                        updateBannerText.textContent = `Có bản cập nhật mới v${remoteVerFound} trên GitHub! Hãy bật Server để Cập nhật.`;
+                        if (isPatchUpdate) {
+                            updateBannerText.textContent = `⚡ Có bản vá mới trên GitHub (Commit ${remoteCommitFound}: ${remoteCommitMsg})! Hãy bật Server để Cập nhật.`;
+                        } else {
+                            updateBannerText.textContent = `🚀 Có bản cập nhật mới v${remoteVerFound} trên GitHub! Hãy bật Server để Cập nhật.`;
+                        }
                     }
                 }
                 if (updateStatusPill) {
-                    updateStatusPill.textContent = `Có bản v${remoteVerFound} (Cần bật Server)`;
-                    updateStatusPill.style.background = '#fef08a';
-                    updateStatusPill.style.color = '#854d0e';
+                    if (isPatchUpdate) {
+                        updateStatusPill.innerHTML = `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#d97706;margin-right:4px;"></span> Có bản vá (${remoteCommitFound}) (Cần bật Server)`;
+                        updateStatusPill.style.background = '#fef3c7';
+                        updateStatusPill.style.color = '#92400e';
+                    } else {
+                        updateStatusPill.textContent = `Có bản v${remoteVerFound} (Cần bật Server)`;
+                        updateStatusPill.style.background = '#fef08a';
+                        updateStatusPill.style.color = '#854d0e';
+                    }
                 }
                 if (!silent && updateLog) {
                     updateLog.style.display = 'block';
                     updateLog.style.color = '#b45309';
-                    updateLog.textContent = `Đã phát hiện bản v${remoteVerFound} trên GitHub! Vui lòng bấm "Khởi động Server AI" trước rồi bấm Cập nhật.`;
+                    updateLog.textContent = `Đã phát hiện ${isPatchUpdate ? 'bản vá mới (' + remoteCommitFound + ')' : 'bản v' + remoteVerFound} trên GitHub! Vui lòng bấm "Khởi động Server AI" trước rồi bấm Cập nhật.`;
                     setTimeout(() => { updateLog.style.display = 'none'; }, 8000);
                 }
             } else {
@@ -4011,6 +4092,9 @@ const ICONS = {
     }
     if (btnBannerUpdate) {
         btnBannerUpdate.addEventListener('click', applyAutoUpdate);
+    }
+    if (btnTestUpdateBanner) {
+        btnTestUpdateBanner.addEventListener('click', () => checkForUpdates(false, true));
     }
 
     async function checkServerHealth() {

@@ -807,7 +807,7 @@ def shutdown_server():
 
 @app.get("/api/update/check")
 def check_for_updates():
-    """Kiểm tra xem có commit hoặc code mới trên GitHub Remote không (kết hợp cả raw VERSION và git fetch)."""
+    """Kiểm tra xem có commit hoặc code mới trên GitHub Remote không (kết hợp cả raw VERSION, git fetch và commit SHA)."""
     import subprocess
     import urllib.request
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -821,12 +821,25 @@ def check_for_updates():
             pass
 
     has_update = False
+    is_patch = False
+    update_type = "none"
     remote_ver = None
+    local_commit = ""
     latest_commit = ""
     commit_messages = []
     commits_behind = 0
 
-    # 1. Kiểm tra siêu tốc tệp VERSION trực tiếp qua GitHub Raw CDN (không bị rate limit, tốc độ cao)
+    # 1. Lấy mã Git Commit SHA cục bộ nếu có
+    git_dir = os.path.join(base_dir, ".git")
+    if os.path.exists(git_dir):
+        try:
+            head_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=4)
+            if head_res.returncode == 0:
+                local_commit = head_res.stdout.strip()
+        except Exception:
+            pass
+
+    # 2. Kiểm tra siêu tốc tệp VERSION trực tiếp qua GitHub Raw CDN (không bị rate limit, tốc độ cao)
     try:
         req = urllib.request.Request(
             "https://raw.githubusercontent.com/basduy05/tool_auto_labeling_cvat/main/VERSION",
@@ -836,32 +849,30 @@ def check_for_updates():
             if resp.status == 200:
                 remote_ver = resp.read().decode("utf-8").strip()
                 if remote_ver and remote_ver != current_ver:
-                    # So sánh phiên bản SemVer đơn giản
                     try:
-                        cur_parts = [int(p) for p in current_ver.split(".")]
-                        rem_parts = [int(p) for p in remote_ver.split(".")]
+                        cur_parts = [int(p) for p in current_ver.split(".") if p.isdigit()]
+                        rem_parts = [int(p) for p in remote_ver.split(".") if p.isdigit()]
                         if rem_parts > cur_parts:
                             has_update = True
+                            update_type = "version"
                             commits_behind = 1
                             commit_messages = [f"Phát hiện bản phát hành mới v{remote_ver} trên GitHub!"]
                     except Exception:
                         if remote_ver != current_ver:
                             has_update = True
+                            update_type = "version"
     except Exception:
         pass
 
-    # 2. Thử qua git cục bộ nếu có thư mục .git
-    git_dir = os.path.join(base_dir, ".git")
+    # 3. Kiểm tra qua git fetch cục bộ để so sánh chính xác Commit SHA (phát hiện cả bản vá nhỏ không đổi version)
     if os.path.exists(git_dir):
         try:
             subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, timeout=12)
-            head_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=4)
             remote_res = subprocess.run(["git", "rev-parse", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=4)
-            if head_res.returncode == 0 and remote_res.returncode == 0:
-                head_sha = head_res.stdout.strip()
+            if remote_res.returncode == 0:
                 remote_sha = remote_res.stdout.strip()
                 latest_commit = remote_sha[:7]
-                if head_sha != remote_sha:
+                if local_commit and remote_sha and local_commit != remote_sha:
                     log_res = subprocess.run(["git", "log", "HEAD..origin/main", "--oneline"], cwd=base_dir, capture_output=True, text=True, timeout=4)
                     if log_res.returncode == 0:
                         lines = [line.strip() for line in log_res.stdout.strip().split("\n") if line.strip()]
@@ -872,7 +883,7 @@ def check_for_updates():
         except Exception:
             pass
 
-    # 3. Dự phòng qua GitHub Commits API nếu git fetch không ra
+    # 4. Dự phòng qua GitHub Commits API nếu git fetch không ra hoặc không có .git
     if not has_update and not latest_commit:
         try:
             req = urllib.request.Request(
@@ -885,25 +896,103 @@ def check_for_updates():
                     remote_sha = data.get("sha", "")
                     commit_msg = data.get("commit", {}).get("message", "").split("\n")[0]
                     latest_commit = remote_sha[:7] if remote_sha else ""
-                    try:
-                        local_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=3).stdout.strip()
-                        if local_sha and remote_sha and not local_sha.startswith(remote_sha[:7]) and not remote_sha.startswith(local_sha[:7]):
-                            has_update = True
-                            commit_messages = [f"{latest_commit} {commit_msg}"]
-                            commits_behind = 1
-                    except Exception:
-                        pass
+                    if local_commit and remote_sha and not local_commit.startswith(latest_commit) and not remote_sha.startswith(local_commit[:7]):
+                        has_update = True
+                        commit_messages = [f"{latest_commit} {commit_msg}"]
+                        commits_behind = 1
         except Exception:
             pass
 
+    # 5. Phân loại chuẩn xác: Version mới vs Bản vá nhỏ (Patch)
+    if has_update:
+        if remote_ver and remote_ver != current_ver:
+            try:
+                cur_parts = [int(p) for p in current_ver.split(".") if p.isdigit()]
+                rem_parts = [int(p) for p in remote_ver.split(".") if p.isdigit()]
+                if rem_parts > cur_parts:
+                    update_type = "version"
+                    is_patch = False
+                else:
+                    update_type = "patch"
+                    is_patch = True
+            except Exception:
+                update_type = "version"
+                is_patch = False
+        else:
+            # Phiên bản giữ nguyên nhưng mã nguồn trên GitHub đã có commit mới -> Bản vá (Patch)
+            update_type = "patch"
+            is_patch = True
+
     return {
         "has_update": has_update,
+        "is_patch": is_patch,
+        "update_type": update_type,
         "current_version": current_ver,
         "remote_version": remote_ver or current_ver,
+        "local_commit": local_commit[:7] if local_commit else "",
         "latest_commit": latest_commit,
         "commits_behind": commits_behind,
         "commit_messages": commit_messages
     }
+
+
+@app.post("/api/system/autostart")
+def configure_system_autostart(enable: bool = True):
+    """Cấu hình tự động khởi động ngầm Server AutoCVAT cùng Windows (chạy ẩn bằng VBScript) và đăng ký giao thức autocvat://."""
+    import winreg
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    startup_dir = os.path.expandvars(r"%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup")
+    vbs_startup_file = os.path.join(startup_dir, "AutoCVAT_Silent_Startup.vbs")
+    old_cmd_file = os.path.join(startup_dir, "AutoCVAT_AutoStart.cmd")
+
+    vbs_launcher = os.path.join(base_dir, "Start_AutoCVAT_Silent.vbs")
+    bat_launcher = os.path.join(base_dir, "Start_AutoCVAT_Server.bat")
+
+    if enable:
+        try:
+            if os.path.exists(old_cmd_file):
+                try: os.remove(old_cmd_file)
+                except Exception: pass
+
+            target_script = vbs_launcher if os.path.exists(vbs_launcher) else bat_launcher
+            vbs_content = (
+                'Set WshShell = CreateObject("WScript.Shell")\r\n'
+                f'WshShell.CurrentDirectory = "{base_dir}"\r\n'
+                f'WshShell.Run Chr(34) & "{target_script}" & Chr(34), 0, False\r\n'
+            )
+            with open(vbs_startup_file, "w", encoding="utf-8") as f:
+                f.write(vbs_content)
+
+            # Đăng ký giao thức autocvat:// vào Registry trỏ tới wscript.exe chạy ngầm
+            key_path = r'Software\Classes\autocvat'
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                winreg.SetValue(key, '', winreg.REG_SZ, 'URL:AutoCVAT Server Protocol')
+                winreg.SetValueEx(key, 'URL Protocol', 0, winreg.REG_SZ, '')
+
+            cmd_target = f'wscript.exe "{vbs_launcher}" "%1"' if os.path.exists(vbs_launcher) else f'"{bat_launcher}" "%1"'
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path + r'\shell\open\command') as cmd_key:
+                winreg.SetValue(cmd_key, '', winreg.REG_SZ, cmd_target)
+
+            return {
+                "status": "success",
+                "enabled": True,
+                "message": "Đã kích hoạt tự động chạy ngầm cùng Windows và đăng ký giao thức mở nhanh autocvat:// thành công!"
+            }
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Lỗi khi cấu hình tự khởi động: {e}")
+    else:
+        try:
+            if os.path.exists(vbs_startup_file):
+                os.remove(vbs_startup_file)
+            if os.path.exists(old_cmd_file):
+                os.remove(old_cmd_file)
+            return {
+                "status": "success",
+                "enabled": False,
+                "message": "Đã tắt tự động khởi động ngầm cùng Windows."
+            }
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Lỗi khi tắt tự khởi động: {e}")
 
 
 @app.post("/api/update/apply")
@@ -976,7 +1065,7 @@ def apply_update(restart: bool = False):
         except Exception:
             pass
 
-        # Đọc lại phiên bản mới
+        # Đọc lại phiên bản mới và commit SHA mới
         new_ver = "2.8.12"
         ver_path = os.path.join(base_dir, "VERSION")
         if os.path.exists(ver_path):
@@ -986,12 +1075,23 @@ def apply_update(restart: bool = False):
             except Exception:
                 pass
 
-        # Tự động lập lịch khởi động lại server nếu có yêu cầu
+        new_commit = ""
+        try:
+            head_res = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=3)
+            if head_res.returncode == 0:
+                new_commit = head_res.stdout.strip()
+        except Exception:
+            pass
+
+        # Tự động lập lịch khởi động lại server nếu có yêu cầu (chạy ngầm không hiện cửa sổ)
         if restart:
             def schedule_restart():
                 time.sleep(1.2)
+                vbs_path = os.path.join(base_dir, "Start_AutoCVAT_Silent.vbs")
                 bat_path = os.path.join(base_dir, "Start_AutoCVAT_Server.bat")
-                if os.path.exists(bat_path):
+                if os.path.exists(vbs_path):
+                    subprocess.Popen(["wscript.exe", vbs_path], cwd=base_dir)
+                elif os.path.exists(bat_path):
                     subprocess.Popen(["cmd.exe", "/c", bat_path], cwd=base_dir, shell=True)
                 else:
                     subprocess.Popen([sys.executable, "server.py"], cwd=base_dir)
@@ -1002,6 +1102,7 @@ def apply_update(restart: bool = False):
         return {
             "status": "success",
             "new_version": new_ver,
+            "new_commit": new_commit,
             "message": "Cập nhật thành công! Toàn bộ thư mục tạm đã được tự động dọn dẹp.",
             "details": details
         }
