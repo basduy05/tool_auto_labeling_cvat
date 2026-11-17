@@ -20,6 +20,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.13] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Tự động hóa toàn diện cài đặt máy mới (winget Python, PyTorch CPU nhẹ, MediaPipe an toàn) và tối ưu cập nhật
+
 ## [2.8.11] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi

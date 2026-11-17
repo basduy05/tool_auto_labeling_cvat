@@ -1,9 +1,8 @@
-ultralytics>8.3.0
-click
-opencv-python
-PyYAML
-tqdm
 fastapi
 uvicorn
 python-multipart
-mediapipe
+ultralytics>=8.3.0
+opencv-python-headless
+PyYAML
+tqdm
+mediapipe; python_version < "3.13"

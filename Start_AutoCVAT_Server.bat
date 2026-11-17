@@ -13,11 +13,17 @@ echo.
 :: 1. Kiem tra xem Server da dang chay tren port 5000 chua
 netstat -ano | findstr :5000 | findstr LISTENING >nul
 if %errorlevel% equ 0 (
-    color 0A
-    echo [INFO] AutoCVAT Server DANG CHAY tren port 5000!
-    echo Moi thu da san sang de phuc vu tren CVAT.
-    timeout /t 3 >nul
-    exit /b 0
+    powershell -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/health' -TimeoutSec 1; exit 0 } catch { exit 1 }" >nul 2>&1
+    if !errorlevel! equ 0 (
+        color 0A
+        echo [INFO] AutoCVAT Server DANG CHAY va san sang tren port 5000!
+        timeout /t 2 >nul
+        exit /b 0
+    ) else (
+        echo [CANH BAO] Cong 5000 dang bi chiem boi tien trinh cu. Dang khoi dong lai...
+        for /f "tokens=5" %%a in ('netstat -ano ^| findstr :5000 ^| findstr LISTENING') do taskkill /f /pid %%a >nul 2>&1
+        timeout /t 1 >nul
+    )
 )
 
 :: 2. Kiem tra va lua chon trinh thong dich Python

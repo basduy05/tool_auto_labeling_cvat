@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.12
+// @version      2.8.13
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.8.12 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8.13 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -47,7 +47,7 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.8.12';
+    const APP_VERSION = '2.8.13';
     const APP_COMMIT_SHA = '5f60302';
 
     // =========================================================================
@@ -1260,10 +1260,6 @@ const ICONS = {
                             <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-check-update" style="padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px; display: inline-flex; align-items: center;" title="Kiểm tra xem có commit mới trên GitHub không">
                                 <span id="autocvat-btn-check-update-icon" style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
                                 <span>Kiểm tra</span>
-                            </button>
-                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-test-update-banner" style="padding: 7px 9px; font-size: 10.5px; justify-content: center; gap: 4px; display: inline-flex; align-items: center; background: #fef08a; color: #854d0e; font-weight: 800; border-color: #000000;" title="Mô phỏng thông báo cập nhật / bản vá để kiểm thử giao diện">
-                                <span style="display: inline-flex; align-items: center;">${ICONS.sparkles}</span>
-                                <span>Thử thông báo</span>
                             </button>
                         </div>
                         <div id="autocvat-update-log" style="font-size: 10px; color: #15803d; font-weight: 700; display: none; padding-top: 4px;">
@@ -3826,36 +3822,11 @@ const ICONS = {
     const btnAutoUpdate = document.getElementById('autocvat-btn-auto-update');
     const btnAutoUpdateText = document.getElementById('autocvat-btn-auto-update-text');
     const btnCheckUpdate = document.getElementById('autocvat-btn-check-update');
-    const btnTestUpdateBanner = document.getElementById('autocvat-btn-test-update-banner');
     const updateStatusPill = document.getElementById('autocvat-update-status-pill');
     const updateDesc = document.getElementById('autocvat-update-desc');
     const updateLog = document.getElementById('autocvat-update-log');
 
-    async function checkForUpdates(silent = false, simulated = false) {
-        if (simulated) {
-            if (updateBanner) {
-                updateBanner.style.display = 'flex';
-                if (updateBannerText) {
-                    updateBannerText.textContent = '⚡ [Mô phỏng bản vá] Phát hiện commit abc1234: Sửa animation & tự động cập nhật bản vá. Bấm Cập nhật ngay!';
-                }
-            }
-            if (updateStatusPill) {
-                updateStatusPill.innerHTML = `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#d97706;margin-right:4px;"></span> Có bản vá (+1)`;
-                updateStatusPill.style.background = '#fef3c7';
-                updateStatusPill.style.color = '#92400e';
-            }
-            if (updateDesc) {
-                updateDesc.textContent = '[Mô phỏng] Có bản vá mới trên GitHub (Commit abc1234: Sửa lỗi hiển thị & tối ưu giao diện). Bấm "Cập nhật tự động ngay" để kiểm tra.';
-            }
-            if (updateLog) {
-                updateLog.style.display = 'block';
-                updateLog.style.color = '#854d0e';
-                updateLog.textContent = '🧪 Đang mô phỏng giao diện thông báo cập nhật! Bạn có thể nhấn [⚡ Cập nhật ngay] trên banner hoặc nút bên dưới.';
-                setTimeout(() => { updateLog.style.display = 'none'; }, 8000);
-            }
-            return;
-        }
-
+    async function checkForUpdates(silent = false) {
         if (!silent && updateStatusPill) {
             updateStatusPill.textContent = 'Đang kiểm tra...';
             updateStatusPill.style.background = '#fef08a';
@@ -4111,9 +4082,6 @@ const ICONS = {
     }
     if (btnBannerUpdate) {
         btnBannerUpdate.addEventListener('click', applyAutoUpdate);
-    }
-    if (btnTestUpdateBanner) {
-        btnTestUpdateBanner.addEventListener('click', () => checkForUpdates(false, true));
     }
 
     async function checkServerHealth() {
