@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.8.9
+// @version      2.8.10
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.8.9 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.8.10 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Skeleton Human Pose (17 keypoints - person_vf17) theo cấu trúc elements chuẩn CVAT.
@@ -918,6 +918,17 @@ const ICONS = {
                 <button class="autocvat-tab-btn" data-tab="settings">${ICONS.settings} Cấu hình</button>
             </div>
 
+            <!-- NOTIFICATION BANNER CẬP NHẬT TỰ ĐỘNG KHI CÓ CODE MỚI -->
+            <div id="autocvat-update-banner" style="display: none; background: #fef08a; border-bottom: 2px solid #000000; padding: 6px 10px; font-size: 11px; font-weight: 800; color: #000000; justify-content: space-between; align-items: center; box-shadow: inset 0 -1px 0 #000;">
+                <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                    <span style="display: inline-flex; align-items: center; color: #b45309;">${ICONS.bolt}</span>
+                    <span id="autocvat-update-banner-text">Đã có bản cập nhật mới trên GitHub!</span>
+                </div>
+                <button type="button" class="autocvat-btn-primary" id="autocvat-btn-banner-update" style="padding: 3px 8px; font-size: 10px; width: auto; flex-shrink: 0; box-shadow: 1.5px 1.5px 0 #000;">
+                    Cập nhật ngay
+                </button>
+            </div>
+
             <div class="autocvat-body">
                 <!-- TAB 1: GÁN NHÃN -->
                 <div id="autocvat-tab-annotate">
@@ -1150,6 +1161,34 @@ const ICONS = {
                             <a href="javascript:void(0)" id="autocvat-link-setup-protocol" style="color: #2563eb; font-weight: 800; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;" title="Xem hướng dẫn cài đặt">
                                 <span style="display: inline-flex; align-items: center;">${ICONS.settings}</span> Cài đặt tự khởi động (1 lần)
                             </a>
+                        </div>
+                    </div>
+
+                    <!-- CẬP NHẬT HỆ THỐNG TỰ ĐỘNG (AUTO-UPDATE) -->
+                    <div style="background: #ffffff; border: 2.5px solid #000000; border-radius: 6px; box-shadow: 3px 3px 0px #000000; padding: 10px; margin-bottom: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <div style="font-weight: 800; font-size: 11.5px; color: #0f172a; display: flex; align-items: center; gap: 6px;">
+                                <span style="display: inline-flex; align-items: center; color: #000000;">${ICONS.reload}</span>
+                                <span>Cập Nhật Hệ Thống Tự Động</span>
+                            </div>
+                            <span id="autocvat-update-status-pill" style="background: #f1f5f9; color: #475569; border: 1.5px solid #000000; border-radius: 3px; font-size: 9.5px; font-weight: 800; padding: 2px 7px;">
+                                Sẵn sàng
+                            </span>
+                        </div>
+                        <div id="autocvat-update-desc" style="font-size: 10.5px; color: #475569; margin-bottom: 8px; line-height: 1.4;">
+                            Tự động kiểm tra và kéo mã nguồn mới nhất từ GitHub. Sau khi cập nhật sẽ tự động dọn sạch toàn bộ thư mục tạm:
+                        </div>
+                        <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-auto-update" style="flex: 1; padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px;">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.bolt}</span>
+                                <span id="autocvat-btn-auto-update-text">Cập nhật tự động ngay</span>
+                            </button>
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-check-update" style="padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px;" title="Kiểm tra xem có commit mới trên GitHub không">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
+                                <span>Kiểm tra</span>
+                            </button>
+                        </div>
+                        <div id="autocvat-update-log" style="font-size: 10px; color: #15803d; font-weight: 700; display: none; padding-top: 4px;">
                         </div>
                     </div>
 
@@ -3616,6 +3655,154 @@ const ICONS = {
         });
     }
 
+    // =========================================================================
+    // QUẢN LÝ CẬP NHẬT TỰ ĐỘNG & THÔNG BÁO CODE MỚI
+    // =========================================================================
+    const updateBanner = document.getElementById('autocvat-update-banner');
+    const updateBannerText = document.getElementById('autocvat-update-banner-text');
+    const btnBannerUpdate = document.getElementById('autocvat-btn-banner-update');
+    const btnAutoUpdate = document.getElementById('autocvat-btn-auto-update');
+    const btnAutoUpdateText = document.getElementById('autocvat-btn-auto-update-text');
+    const btnCheckUpdate = document.getElementById('autocvat-btn-check-update');
+    const updateStatusPill = document.getElementById('autocvat-update-status-pill');
+    const updateDesc = document.getElementById('autocvat-update-desc');
+    const updateLog = document.getElementById('autocvat-update-log');
+
+    async function checkForUpdates(silent = false) {
+        if (!silent && updateStatusPill) {
+            updateStatusPill.textContent = 'Đang kiểm tra...';
+            updateStatusPill.style.background = '#fef08a';
+            updateStatusPill.style.color = '#854d0e';
+        }
+        try {
+            const resp = await smartFetch(`${CONFIG.serverUrl}/api/update/check`);
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data.has_update) {
+                    // Kích hoạt banner nhắc nhở người dùng trên header
+                    if (updateBanner) {
+                        updateBanner.style.display = 'flex';
+                        if (updateBannerText) {
+                            const count = data.commits_behind || 1;
+                            updateBannerText.textContent = `🔔 Có code mới trên GitHub (+${count} cập nhật)!`;
+                        }
+                    }
+                    if (updateStatusPill) {
+                        updateStatusPill.textContent = `Có code mới (+${data.commits_behind || 1})`;
+                        updateStatusPill.style.background = '#fef08a';
+                        updateStatusPill.style.color = '#854d0e';
+                    }
+                    if (updateDesc && data.commit_messages && data.commit_messages.length > 0) {
+                        updateDesc.textContent = `Bản mới: ${data.commit_messages[0]} (Tự xóa bỏ thư mục tạm sau khi tải)`;
+                    }
+                } else {
+                    if (updateBanner) updateBanner.style.display = 'none';
+                    if (updateStatusPill) {
+                        updateStatusPill.textContent = 'Đang là bản mới nhất';
+                        updateStatusPill.style.background = '#dcfce7';
+                        updateStatusPill.style.color = '#15803d';
+                    }
+                    if (!silent && updateLog) {
+                        updateLog.style.display = 'block';
+                        updateLog.style.color = '#15803d';
+                        updateLog.textContent = `✅ AutoCVAT đang ở phiên bản mới nhất (${data.current_version || 'v2.8'}).`;
+                        setTimeout(() => { updateLog.style.display = 'none'; }, 5000);
+                    }
+                }
+            }
+        } catch (e) {
+            if (!silent && updateStatusPill) {
+                updateStatusPill.textContent = 'Không kết nối được';
+                updateStatusPill.style.background = '#fee2e2';
+                updateStatusPill.style.color = '#991b1b';
+            }
+        }
+    }
+
+    async function applyAutoUpdate() {
+        if (!confirm('Hệ thống sẽ kéo mã nguồn mới nhất từ GitHub và tự động dọn dẹp các thư mục tạm sau khi hoàn tất.\n\nBạn có muốn tiếp tục không?')) {
+            return;
+        }
+
+        if (btnAutoUpdate) {
+            btnAutoUpdate.disabled = true;
+            if (btnAutoUpdateText) btnAutoUpdateText.textContent = '⏳ Đang kéo code & cập nhật...';
+        }
+        if (btnBannerUpdate) {
+            btnBannerUpdate.disabled = true;
+            btnBannerUpdate.textContent = '⏳ Đang cập nhật...';
+        }
+        if (updateStatusPill) {
+            updateStatusPill.textContent = 'Đang cập nhật...';
+            updateStatusPill.style.background = '#fef08a';
+            updateStatusPill.style.color = '#854d0e';
+        }
+        if (updateLog) {
+            updateLog.style.display = 'block';
+            updateLog.style.color = '#1d4ed8';
+            updateLog.textContent = '🔄 Đang tải code mới từ GitHub và dọn dẹp tệp tạm...';
+        }
+
+        try {
+            const resp = await smartFetch(`${CONFIG.serverUrl}/api/update/apply`, { method: 'POST' });
+            if (resp.ok) {
+                const data = await resp.json();
+                if (updateStatusPill) {
+                    updateStatusPill.textContent = `Hoàn tất (${data.new_version || 'v2.8'})`;
+                    updateStatusPill.style.background = '#dcfce7';
+                    updateStatusPill.style.color = '#15803d';
+                }
+                if (updateLog) {
+                    updateLog.style.display = 'block';
+                    updateLog.style.color = '#15803d';
+                    updateLog.textContent = `✅ ${data.message || 'Cập nhật thành công!'}`;
+                }
+                if (updateBanner) updateBanner.style.display = 'none';
+
+                const headerVer = document.getElementById('autocvat-header-version');
+                if (headerVer && data.new_version) {
+                    headerVer.textContent = data.new_version.startsWith('v') ? data.new_version : `v${data.new_version}`;
+                }
+
+                alert(`🎉 CẬP NHẬT THÀNH CÔNG!\n\nPhiên bản mới: ${data.new_version || 'v2.8'}\nToàn bộ thư mục code tạm thời đã được tự động xóa bỏ sạch sẽ.\n\nVui lòng F5 trang hoặc khởi động lại Server để áp dụng trọn vẹn.`);
+            } else {
+                const err = await resp.json().catch(() => ({}));
+                throw new Error(err.detail || 'Lỗi từ máy chủ khi cập nhật.');
+            }
+        } catch (e) {
+            if (updateStatusPill) {
+                updateStatusPill.textContent = 'Lỗi cập nhật';
+                updateStatusPill.style.background = '#fee2e2';
+                updateStatusPill.style.color = '#991b1b';
+            }
+            if (updateLog) {
+                updateLog.style.display = 'block';
+                updateLog.style.color = '#dc2626';
+                updateLog.textContent = `❌ ${e.message}`;
+            }
+            alert(`Lỗi khi cập nhật tự động: ${e.message}`);
+        } finally {
+            if (btnAutoUpdate) {
+                btnAutoUpdate.disabled = false;
+                if (btnAutoUpdateText) btnAutoUpdateText.textContent = 'Cập nhật tự động ngay';
+            }
+            if (btnBannerUpdate) {
+                btnBannerUpdate.disabled = false;
+                btnBannerUpdate.textContent = 'Cập nhật ngay';
+            }
+        }
+    }
+
+    if (btnCheckUpdate) {
+        btnCheckUpdate.addEventListener('click', () => checkForUpdates(false));
+    }
+    if (btnAutoUpdate) {
+        btnAutoUpdate.addEventListener('click', applyAutoUpdate);
+    }
+    if (btnBannerUpdate) {
+        btnBannerUpdate.addEventListener('click', applyAutoUpdate);
+    }
+
     async function checkServerHealth() {
         try {
             const resp = await smartFetch(`${CONFIG.serverUrl}/health`);
@@ -3653,6 +3840,9 @@ const ICONS = {
                 const el = document.getElementById(`autocvat-tab-${t}`);
                 if (el) el.style.display = (t === targetTab) ? 'block' : 'none';
             });
+            if (targetTab === 'settings') {
+                checkForUpdates(true);
+            }
         });
     });
 
@@ -3708,7 +3898,10 @@ const ICONS = {
         console.log('[AutoCVAT v2.8] Job ID trích xuất:', jobId);
         await fetchCvatJobLabels(jobId);
         syncCvatJobFramesInfo();
-    updateLabelsCountBadge();
+        updateLabelsCountBadge();
+
+        // Tự động kiểm tra bản cập nhật mới trên GitHub sau 2.5s
+        setTimeout(() => checkForUpdates(true), 2500);
     }
 
     init();

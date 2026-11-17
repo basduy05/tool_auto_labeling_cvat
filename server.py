@@ -337,7 +337,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.8.9"
+    version="2.8.10"
 )
 
 app.add_middleware(
@@ -735,7 +735,7 @@ def health_check():
     return {
         "status": "online",
         "service": "AutoCVAT Assistant API Server v2.8",
-        "version": "2.8.9",
+        "version": "2.8.10",
         "device": device,
         "device_name": device_name,
         "available_models": get_available_models(),
@@ -752,6 +752,157 @@ def shutdown_server():
     import threading
     threading.Thread(target=kill_soon).start()
     return {"status": "shutting_down", "message": "AutoCVAT Server is shutting down."}
+
+
+@app.get("/api/update/check")
+def check_for_updates():
+    """Kiểm tra xem có commit hoặc code mới trên GitHub Remote không."""
+    import subprocess
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    current_ver = "2.8.9"
+    ver_path = os.path.join(base_dir, "VERSION")
+    if os.path.exists(ver_path):
+        try:
+            with open(ver_path, "r", encoding="utf-8") as f:
+                current_ver = f.read().strip()
+        except Exception:
+            pass
+
+    has_update = False
+    latest_commit = ""
+    commit_messages = []
+    commits_behind = 0
+
+    # 1. Thử qua git cục bộ
+    try:
+        subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, timeout=6)
+        head_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=3)
+        remote_res = subprocess.run(["git", "rev-parse", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=3)
+        if head_res.returncode == 0 and remote_res.returncode == 0:
+            head_sha = head_res.stdout.strip()
+            remote_sha = remote_res.stdout.strip()
+            if head_sha != remote_sha:
+                log_res = subprocess.run(["git", "log", "HEAD..origin/main", "--oneline"], cwd=base_dir, capture_output=True, text=True, timeout=3)
+                if log_res.returncode == 0:
+                    lines = [line.strip() for line in log_res.stdout.strip().split("\n") if line.strip()]
+                    commit_messages = lines[:5]
+                    commits_behind = len(lines)
+                    has_update = commits_behind > 0
+                    latest_commit = remote_sha[:7]
+    except Exception:
+        pass
+
+    # 2. Dự phòng qua GitHub API nếu git fetch không ra
+    if not has_update and not latest_commit:
+        try:
+            import urllib.request
+            req = urllib.request.Request(
+                "https://api.github.com/repos/basduy05/tool_auto_labeling_cvat/commits/main",
+                headers={"User-Agent": "AutoCVAT-Updater"}
+            )
+            with urllib.request.urlopen(req, timeout=4) as response:
+                if response.status == 200:
+                    data = json.loads(response.read().decode())
+                    remote_sha = data.get("sha", "")
+                    commit_msg = data.get("commit", {}).get("message", "").split("\n")[0]
+                    try:
+                        local_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=3).stdout.strip()
+                        if local_sha and remote_sha and not local_sha.startswith(remote_sha[:7]) and not remote_sha.startswith(local_sha[:7]):
+                            has_update = True
+                            latest_commit = remote_sha[:7]
+                            commit_messages = [f"{latest_commit} {commit_msg}"]
+                            commits_behind = 1
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    return {
+        "has_update": has_update,
+        "current_version": current_ver,
+        "latest_commit": latest_commit,
+        "commits_behind": commits_behind,
+        "commit_messages": commit_messages
+    }
+
+
+@app.post("/api/update/apply")
+def apply_update():
+    """Tự động kéo code mới, cập nhật hệ thống và tự động xóa bỏ toàn bộ thư mục tạm."""
+    import subprocess
+    import shutil
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    temp_dir = os.path.join(base_dir, "_autocvat_update_tmp")
+
+    success = False
+    details = ""
+
+    try:
+        # Chiến lược 1: Thử git pull
+        pull_res = subprocess.run(["git", "pull", "origin", "main"], cwd=base_dir, capture_output=True, text=True, timeout=15)
+        if pull_res.returncode == 0:
+            success = True
+            details = pull_res.stdout.strip()
+        else:
+            # Chiến lược 2: Tải zip từ GitHub nếu git pull gặp xung đột
+            os.makedirs(temp_dir, exist_ok=True)
+            zip_path = os.path.join(temp_dir, "repo.zip")
+            import urllib.request
+            urllib.request.urlretrieve("https://github.com/basduy05/tool_auto_labeling_cvat/archive/refs/heads/main.zip", zip_path)
+
+            import zipfile
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                zf.extractall(temp_dir)
+
+            extracted_subfolders = [os.path.join(temp_dir, d) for d in os.listdir(temp_dir) if os.path.isdir(os.path.join(temp_dir, d))]
+            if extracted_subfolders:
+                src_folder = extracted_subfolders[0]
+                for item in os.listdir(src_folder):
+                    s = os.path.join(src_folder, item)
+                    d = os.path.join(base_dir, item)
+                    if os.path.isdir(s):
+                        if not item.startswith("."):
+                            shutil.copytree(s, d, dirs_exist_ok=True)
+                    else:
+                        shutil.copy2(s, d)
+                success = True
+                details = "Đã cập nhật tệp mới từ GitHub zip."
+    except Exception as e:
+        success = False
+        details = str(e)
+    finally:
+        # ĐẢM BẢO 100% XÓA BỎ THƯ MỤC TẠM SAU KHI CẬP NHẬT
+        if os.path.exists(temp_dir):
+            try:
+                shutil.rmtree(temp_dir, ignore_errors=True)
+            except Exception:
+                pass
+
+    if success:
+        # Đồng bộ hóa extension & bundle
+        try:
+            subprocess.run([sys.executable, os.path.join(base_dir, "tools", "sync_and_clean.py")], cwd=base_dir, capture_output=True, timeout=10)
+        except Exception:
+            pass
+
+        # Đọc lại phiên bản mới
+        new_ver = "2.8.10"
+        ver_path = os.path.join(base_dir, "VERSION")
+        if os.path.exists(ver_path):
+            try:
+                with open(ver_path, "r", encoding="utf-8") as f:
+                    new_ver = f.read().strip()
+            except Exception:
+                pass
+
+        return {
+            "status": "success",
+            "new_version": new_ver,
+            "message": "Cập nhật thành công! Toàn bộ thư mục tạm đã được tự động dọn dẹp.",
+            "details": details
+        }
+    else:
+        raise HTTPException(status_code=500, detail=f"Không thể cập nhật tự động: {details}")
 
 
 @app.get("/models/evaluate")

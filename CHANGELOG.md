@@ -15,6 +15,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.10] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Auto-updater in settings tab, temp folder cleanup, automated update notification triggers
+
 ## [2.8.9] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
