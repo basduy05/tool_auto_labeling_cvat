@@ -2,27 +2,32 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>AutoCVAT Assistant</title>
+    <title>AutoCVAT - Team A-005 Crack The Egg</title>
     <style>
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         }
         body {
-            width: 320px;
+            width: 330px;
             padding: 14px;
-            background: #ffffff;
-            color: #0f172a;
+            background-color: #fafaf9;
+            background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+            background-size: 14px 14px;
+            color: #000000;
         }
         .header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding-bottom: 10px;
-            border-bottom: 1px solid #e2e8f0;
-            margin-bottom: 12px;
+            padding: 8px 10px;
+            background: #fbbf24;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px #000000;
+            margin-bottom: 10px;
         }
         .brand {
             display: flex;
@@ -30,28 +35,60 @@
             gap: 8px;
         }
         .brand img {
-            width: 24px;
-            height: 24px;
-            border-radius: 5px;
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            border: 1.5px solid #000000;
+            background: #fbbf24;
+        }
+        .title-group {
+            display: flex;
+            flex-direction: column;
         }
         .title {
-            font-size: 14px;
-            font-weight: 700;
-            color: #1e293b;
+            font-size: 12px;
+            font-weight: 900;
+            color: #000000;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+        .subtitle {
+            font-size: 9px;
+            font-weight: 800;
+            color: #1e3a8a;
+            letter-spacing: 0.3px;
         }
         .version {
-            background: #eff6ff;
-            color: #2563eb;
-            border: 1px solid #bfdbfe;
+            background: #000000;
+            color: #fbbf24;
+            border: 1px solid #000000;
+            border-radius: 3px;
+            padding: 2px 5px;
+            font-size: 9.5px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+        }
+        .motto-banner {
+            background: #0f172a;
+            color: #fbbf24;
+            border: 2px solid #000000;
+            box-shadow: 2.5px 2.5px 0px #000000;
             border-radius: 4px;
-            padding: 1px 6px;
-            font-size: 10px;
-            font-weight: 700;
+            padding: 6px 8px;
+            margin-bottom: 10px;
+            font-size: 9.5px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
         .card {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
+            background: #ffffff;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px #000000;
             padding: 10px;
             margin-bottom: 10px;
         }
@@ -59,57 +96,77 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            font-size: 12px;
+            font-size: 11.5px;
+            font-weight: 700;
         }
         .status-dot {
-            width: 8px;
-            height: 8px;
+            width: 9px;
+            height: 9px;
             border-radius: 50%;
             display: inline-block;
-            margin-right: 4px;
-            background: #94a3b8;
+            margin-right: 5px;
+            border: 1.5px solid #000000;
+            background: #eab308;
+            box-shadow: 1px 1px 0px #000000;
         }
-        .status-dot.online { background: #22c55e; }
+        .status-dot.online { background: #10b981; }
         .status-dot.offline { background: #ef4444; }
         .btn {
             width: 100%;
             padding: 8px 12px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 900;
             cursor: pointer;
-            border: none;
-            transition: all 0.15s ease;
+            border: 2px solid #000000;
+            transition: all 0.12s ease;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
         }
         .btn-primary {
-            background: #2563eb;
-            color: #ffffff;
+            background: #fbbf24;
+            color: #000000;
+            box-shadow: 3px 3px 0px #000000;
         }
         .btn-primary:hover {
-            background: #1d4ed8;
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px #000000;
+            background: #f59e0b;
+        }
+        .btn-primary:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px #000000;
         }
         .btn-secondary {
             background: #ffffff;
-            color: #334155;
-            border: 1px solid #cbd5e1;
+            color: #000000;
+            box-shadow: 2px 2px 0px #000000;
         }
         .btn-secondary:hover {
-            background: #f1f5f9;
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0px #000000;
+            background: #f4f4f5;
+        }
+        .btn-secondary:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px #000000;
         }
         .tips {
-            font-size: 11px;
-            color: #64748b;
+            font-size: 10.5px;
+            color: #78350f;
             line-height: 1.4;
-            margin-top: 8px;
+            margin-top: 6px;
             background: #fffbeb;
-            border: 1px solid #fde68a;
-            border-radius: 6px;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 2.5px 2.5px 0px #000000;
             padding: 8px;
+            font-weight: 600;
         }
     </style>
 </head>
@@ -117,21 +174,28 @@
     <div class="header">
         <div class="brand">
             <img src="icons/icon48.png" alt="logo">
-            <span class="title">AutoCVAT</span>
+            <div class="title-group">
+                <span class="title">TEAM A-005</span>
+                <span class="subtitle">CRACK THE EGG • 2026</span>
+            </div>
         </div>
         <span class="version">v2.8</span>
     </div>
 
+    <div class="motto-banner">
+        <span>⚡ AN TOÀN ĐỂ SẢN XUẤT • SẢN XUẤT PHẢI AN TOÀN</span>
+    </div>
+
     <div class="card">
         <div class="status-row">
-            <span style="color: #64748b;">AI Server (Local / Online):</span>
-            <span id="server-status" style="font-weight: 600; display: flex; align-items: center;">
+            <span style="color: #475569; text-transform: uppercase; font-size: 10.5px;">AI SERVER ENGINE:</span>
+            <span id="server-status" style="font-weight: 800; display: flex; align-items: center;">
                 <span class="status-dot" id="server-dot"></span>
                 <span id="server-text">Đang kiểm tra...</span>
             </span>
         </div>
-        <div style="font-size: 11px; color: #64748b; margin-top: 4px;">
-            Endpoint: <code style="color: #0f172a;">127.0.0.1:5000</code> • Hỗ trợ CVAT Online HTTPS
+        <div style="font-size: 10px; font-weight: 600; color: #64748b; margin-top: 5px;">
+            Endpoint: <code style="color: #000000; font-weight: 700;">127.0.0.1:5000</code> • Bypassed HTTPS Mixed Content
         </div>
     </div>
 
@@ -143,7 +207,7 @@
     </button>
 
     <div class="tips">
-        💡 <strong>Tự động 100%:</strong> Chỉ cần mở trang CVAT, thanh công cụ AutoCVAT sẽ tự động xuất hiện trên màn hình, không bao giờ mất khi F5!
+        💡 <strong>Tự động 100%:</strong> Khi mở bất kỳ trang CVAT nào (Local hoặc Online HTTPS cvat.ai), thanh công cụ Team A-005 sẽ tự động xuất hiện trên màn hình, không bao giờ mất khi F5!
     </div>
 
     <script src="popup.js"></script>

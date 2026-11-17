@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         AutoCVAT Assistant - Gán nhãn tự động CVAT
+// @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
 // @version      2.8.0
-// @description  Hỗ trợ gán nhãn tự động trực tiếp trên CVAT v2.8: Hỗ trợ Pose VF17 & Face Landmarks, Kết nối Online HTTPS chống Mixed Content, Zero-Reload in-memory RAM
-// @author       AutoCVAT DeepMind / VinAI
+// @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ Pose VF17 & Face Landmarks, Kết nối Online HTTPS chống Mixed Content, Zero-Reload in-memory RAM
+// @author       AutoCVAT Team A-005
 // @match        http://localhost:*/*
 // @match        http://127.0.0.1:*/*
 // @match        https://*.cvat.ai/*
@@ -45,6 +45,8 @@
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
     // =========================================================================
     const ICONS = {
+        pixelEgg: `<svg width="18" height="18" viewBox="0 0 32 32" fill="none" style="display:inline-block; vertical-align:middle; flex-shrink:0;"><polygon points="24,1 22,5 25,5 22,9 27,4 24,4" fill="#f59e0b" stroke="#000" stroke-width="0.8"/><rect x="22" y="8" width="10" height="3" rx="1" transform="rotate(45 22 8)" fill="#854d0e" stroke="#000" stroke-width="1"/><rect x="20" y="5" width="7" height="4" rx="1" transform="rotate(45 20 5)" fill="#cbd5e1" stroke="#000" stroke-width="1"/><path d="M12 4 C6 4 2 12 2 20 C2 27 6 30 13 30 C20 30 24 27 24 20 C24 12 20 4 12 4 Z" fill="#38bdf8" stroke="#000000" stroke-width="2"/><rect x="5" y="12" width="2" height="6" fill="#ffffff"/><rect x="7" y="9" width="3" height="3" fill="#ffffff"/><path d="M16 8 L18 12 L15 14 L19 18" stroke="#000000" stroke-width="1.8" fill="none" stroke-linejoin="round"/><polygon points="15,16 16.5,19 20,19.5 17.5,22 18,25 15,23.5 12,25 12.5,22 10,19.5 13.5,19" fill="#fbbf24" stroke="#000000" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
+
         grip: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>`,
         minimize: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
         close: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
@@ -91,67 +93,78 @@
     } catch (e) {}
 
     // Giao diện sáng màu (Light Theme)
+    // Giao diện Neo-Brutalist Technical Pixel Gaming & Safety Playbook (Team A-005 Crack The Egg)
     const styleElement = document.createElement('style');
     styleElement.id = 'autocvat-styles';
     styleElement.textContent = `
         #autocvat-widget-root {
             position: fixed;
             top: 70px;
-            right: 24px;
+            right: 20px;
             z-index: 2147483647;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            color: #1e293b;
+            color: #000000;
             user-select: none;
-            font-size: 12px;
+            font-size: 11.5px;
         }
 
         #autocvat-badge-btn {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 20px;
-            padding: 7px 14px;
-            color: #0f172a;
+            background: #fbbf24;
+            border: 2.5px solid #000000;
+            border-radius: 6px;
+            padding: 8px 14px;
+            color: #000000;
             cursor: pointer;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            box-shadow: 4px 4px 0px #000000;
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            transition: all 0.2s;
+            font-size: 11.5px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.15s ease;
         }
         #autocvat-badge-btn:hover {
-            border-color: #2563eb;
-            color: #2563eb;
-            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.15);
+            transform: translate(-1px, -1px);
+            box-shadow: 5px 5px 0px #000000;
+            background: #f59e0b;
+        }
+        #autocvat-badge-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: 2px 2px 0px #000000;
         }
 
         .autocvat-status-dot {
-            width: 8px;
-            height: 8px;
+            width: 9px;
+            height: 9px;
             border-radius: 50%;
+            border: 1.5px solid #000000;
             background-color: #eab308;
             flex-shrink: 0;
+            box-shadow: 1px 1px 0px #000000;
         }
         .autocvat-status-dot.online {
-            background-color: #16a34a;
+            background-color: #10b981;
         }
 
         #autocvat-panel {
-            width: 375px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            width: 385px;
+            background-color: #fafaf9;
+            background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+            background-size: 14px 14px;
+            border: 2.5px solid #000000;
+            border-radius: 6px;
+            box-shadow: 6px 6px 0px #000000;
             display: flex;
             flex-direction: column;
             overflow: hidden;
         }
 
         .autocvat-header {
-            padding: 9px 12px;
-            background: #f8fafc;
-            border-bottom: 1px solid #e2e8f0;
+            padding: 10px 12px;
+            background: #fbbf24;
+            border-bottom: 2.5px solid #000000;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -162,63 +175,107 @@
         }
 
         .autocvat-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: #0f172a;
+            font-size: 12.5px;
+            font-weight: 900;
+            color: #000000;
             display: flex;
             align-items: center;
             gap: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .autocvat-header-badge {
+            background: #000000;
+            color: #fbbf24;
+            border: 1.5px solid #000000;
+            border-radius: 3px;
+            padding: 1px 5px;
+            font-size: 9.5px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
         }
 
         .autocvat-header-actions {
             display: flex;
             align-items: center;
-            gap: 4px;
+            gap: 6px;
         }
 
         .autocvat-icon-btn {
-            background: none;
-            border: none;
-            color: #64748b;
+            background: #ffffff;
+            border: 1.5px solid #000000;
+            box-shadow: 2px 2px 0px #000000;
+            color: #000000;
             padding: 4px;
             border-radius: 4px;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: all 0.15s;
+            transition: all 0.12s ease;
         }
         .autocvat-icon-btn:hover {
-            background: #f1f5f9;
-            color: #0f172a;
+            background: #fef08a;
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0px #000000;
+        }
+        .autocvat-icon-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px #000000;
         }
 
         .autocvat-tabs {
             display: flex;
-            border-bottom: 1px solid #e2e8f0;
-            background: #ffffff;
+            border-bottom: 2.5px solid #000000;
+            background: #e2e8f0;
         }
         .autocvat-tab-btn {
             flex: 1;
-            padding: 8px 6px;
+            padding: 9px 5px;
             border: none;
-            background: none;
+            border-right: 1.5px solid #000000;
+            background: #e2e8f0;
             font-size: 11px;
-            font-weight: 500;
-            color: #64748b;
+            font-weight: 800;
+            color: #334155;
             cursor: pointer;
-            border-bottom: 2px solid transparent;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 5px;
-            transition: all 0.2s;
+            gap: 4px;
+            text-transform: uppercase;
+            transition: all 0.12s ease;
+        }
+        .autocvat-tab-btn:last-child {
+            border-right: none;
+        }
+        .autocvat-tab-btn:hover {
+            background: #cbd5e1;
+            color: #000000;
         }
         .autocvat-tab-btn.active {
-            color: #2563eb;
-            border-bottom-color: #2563eb;
-            font-weight: 600;
-            background: #eff6ff;
+            color: #000000;
+            background: #fbbf24;
+            font-weight: 900;
+            box-shadow: inset 0 -2px 0 #000000;
+        }
+
+        .autocvat-motto-banner {
+            background: #0f172a;
+            color: #fbbf24;
+            border: 2px solid #000000;
+            box-shadow: 3px 3px 0px #000000;
+            border-radius: 4px;
+            padding: 7px 10px;
+            margin-bottom: 12px;
+            font-size: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
 
         .autocvat-body {
@@ -233,33 +290,38 @@
         .autocvat-form-group label {
             display: block;
             margin-bottom: 4px;
-            color: #475569;
+            color: #0f172a;
             font-size: 11px;
-            font-weight: 500;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
         }
 
         .autocvat-select, .autocvat-input {
             width: 100%;
-            padding: 6px 9px;
-            border: 1px solid #cbd5e1;
-            border-radius: 5px;
+            padding: 6px 8px;
+            border: 2px solid #000000;
+            border-radius: 4px;
             font-size: 11px;
-            color: #0f172a;
+            font-weight: 600;
+            color: #000000;
             background: #ffffff;
             box-sizing: border-box;
             outline: none;
-            transition: border 0.15s;
+            box-shadow: 2px 2px 0px #000000;
+            transition: all 0.1s;
         }
         .autocvat-select:focus, .autocvat-input:focus {
             border-color: #2563eb;
-            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+            box-shadow: 3px 3px 0px #2563eb;
         }
 
         /* Thẻ khuyến nghị Model */
         #autocvat-model-eval-card {
             background: #f0fdf4;
-            border: 1px solid #bbf7d0;
-            border-radius: 6px;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 2px 2px 0px #000000;
             padding: 8px 10px;
             margin-top: 6px;
             font-size: 11px;
@@ -268,13 +330,15 @@
         }
         .autocvat-eval-badge {
             display: inline-block;
-            background: #22c55e;
-            color: #ffffff;
-            font-size: 10px;
-            font-weight: 700;
+            background: #10b981;
+            color: #000000;
+            border: 1.5px solid #000000;
+            font-size: 9.5px;
+            font-weight: 800;
             padding: 1px 6px;
-            border-radius: 10px;
+            border-radius: 3px;
             margin-left: 4px;
+            box-shadow: 1px 1px 0px #000000;
         }
 
         /* Tiến trình thời gian thực */
@@ -282,82 +346,106 @@
             display: none;
             margin-top: 10px;
             padding: 10px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
+            background: #fffbeb;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px #000000;
         }
         .autocvat-prog-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 6px;
-            font-weight: 600;
+            font-weight: 800;
             font-size: 11px;
-            color: #0f172a;
+            text-transform: uppercase;
+            color: #000000;
         }
         .autocvat-prog-track {
             width: 100%;
-            height: 7px;
+            height: 10px;
             background: #e2e8f0;
-            border-radius: 4px;
+            border: 2px solid #000000;
+            border-radius: 2px;
             overflow: hidden;
             margin-bottom: 6px;
         }
         .autocvat-prog-fill {
             width: 0%;
             height: 100%;
-            background: #2563eb;
+            background-color: #fbbf24;
+            background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,0,0,0.12) 10px, rgba(0,0,0,0.12) 20px);
             transition: width 0.2s ease-in-out;
         }
         .autocvat-prog-sub {
             display: flex;
             justify-content: space-between;
             font-size: 10px;
-            color: #64748b;
+            font-weight: 700;
+            color: #475569;
         }
 
         .autocvat-btn-primary {
-            background: #2563eb;
-            color: #ffffff;
-            border: none;
-            border-radius: 5px;
+            background: #fbbf24;
+            color: #000000;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px #000000;
             padding: 8px 12px;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 900;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
             width: 100%;
-            transition: background 0.15s;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            transition: all 0.12s ease;
         }
         .autocvat-btn-primary:hover {
-            background: #1d4ed8;
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px #000000;
+            background: #f59e0b;
+        }
+        .autocvat-btn-primary:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px #000000;
         }
         .autocvat-btn-primary:disabled {
-            background: #94a3b8;
+            background: #cbd5e1;
+            color: #64748b;
+            box-shadow: 2px 2px 0px #000000;
             cursor: not-allowed;
+            transform: none;
         }
 
         .autocvat-btn-secondary {
-            background: #f1f5f9;
-            color: #334155;
-            border: 1px solid #cbd5e1;
-            border-radius: 5px;
+            background: #ffffff;
+            color: #000000;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 2px 2px 0px #000000;
             padding: 7px 10px;
             font-size: 11px;
-            font-weight: 500;
+            font-weight: 700;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
-            transition: all 0.15s;
+            text-transform: uppercase;
+            transition: all 0.12s ease;
         }
         .autocvat-btn-secondary:hover {
-            background: #e2e8f0;
-            color: #0f172a;
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0px #000000;
+            background: #f4f4f5;
+        }
+        .autocvat-btn-secondary:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px #000000;
         }
 
         .autocvat-switch-label {
@@ -366,16 +454,18 @@
             gap: 8px;
             cursor: pointer;
             font-size: 11px;
-            color: #334155;
-            font-weight: 500;
+            color: #000000;
+            font-weight: 700;
         }
 
         .autocvat-table-container {
             max-height: 200px;
             overflow-y: auto;
-            border: 1px solid #e2e8f0;
-            border-radius: 5px;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 2px 2px 0px #000000;
             margin-top: 6px;
+            background: #ffffff;
         }
         .autocvat-table {
             width: 100%;
@@ -383,51 +473,61 @@
             font-size: 11px;
         }
         .autocvat-table th {
-            background: #f8fafc;
+            background: #e2e8f0;
             padding: 6px 8px;
             text-align: left;
-            border-bottom: 1px solid #e2e8f0;
-            color: #475569;
+            border-bottom: 2px solid #000000;
+            color: #000000;
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 10px;
             position: sticky;
             top: 0;
             z-index: 2;
         }
         .autocvat-table td {
             padding: 5px 8px;
-            border-bottom: 1px solid #f1f5f9;
-            color: #1e293b;
+            border-bottom: 1px solid #e2e8f0;
+            color: #000000;
+            font-weight: 600;
         }
         .autocvat-badge {
             display: inline-block;
             padding: 2px 6px;
-            border-radius: 4px;
+            border: 1.5px solid #000000;
+            border-radius: 3px;
             font-size: 10px;
-            font-weight: 600;
+            font-weight: 800;
+            box-shadow: 1px 1px 0px #000000;
+            text-transform: uppercase;
         }
 
         /* Banner thông báo nhãn */
         .autocvat-alert-box {
             background: #fffbeb;
-            border: 1px solid #fde68a;
-            border-radius: 6px;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px #000000;
             padding: 8px 10px;
             margin-bottom: 8px;
             font-size: 11px;
-            color: #92400e;
+            color: #78350f;
         }
 
         /* Modals Review & A/B */
         #autocvat-preview-modal, #autocvat-ab-modal {
             position: fixed;
-            top: 80px;
+            top: 75px;
             left: 50%;
             transform: translateX(-50%);
-            width: 580px;
+            width: 600px;
             max-width: 95vw;
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            background-color: #fafaf9;
+            background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+            background-size: 14px 14px;
+            border: 3px solid #000000;
+            border-radius: 6px;
+            box-shadow: 8px 8px 0px #000000;
             z-index: 2147483647;
             display: none;
             flex-direction: column;
@@ -437,8 +537,8 @@
 
         .autocvat-modal-header {
             padding: 10px 14px;
-            background: #f8fafc;
-            border-bottom: 1px solid #e2e8f0;
+            background: #fbbf24;
+            border-bottom: 2.5px solid #000000;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -449,11 +549,13 @@
         }
         .autocvat-modal-title {
             font-size: 13px;
-            font-weight: 600;
-            color: #0f172a;
+            font-weight: 900;
+            color: #000000;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .autocvat-modal-body {
             padding: 12px 14px;
@@ -462,8 +564,8 @@
         }
         .autocvat-modal-footer {
             padding: 10px 14px;
-            background: #f8fafc;
-            border-top: 1px solid #e2e8f0;
+            background: #e2e8f0;
+            border-top: 2.5px solid #000000;
             display: flex;
             align-items: center;
             justify-content: flex-end;
@@ -474,10 +576,12 @@
             display: inline-flex;
             align-items: center;
             padding: 1px 5px;
+            border: 1px solid #000000;
             border-radius: 3px;
             font-size: 10px;
-            font-weight: 600;
+            font-weight: 700;
             margin-right: 3px;
+            box-shadow: 1px 1px 0px #000000;
         }
         .autocvat-chip-occ0 { background: #dcfce7; color: #166534; }
         .autocvat-chip-occ1 { background: #fef3c7; color: #92400e; }
@@ -499,18 +603,19 @@
     root.id = 'autocvat-widget-root';
     root.innerHTML = `
         <div id="autocvat-badge-btn" style="display: none;">
+            ${ICONS.pixelEgg}
             <span class="autocvat-status-dot" id="autocvat-badge-dot"></span>
-            <span>AutoCVAT v2.7</span>
-            <span id="autocvat-badge-count" style="background: #2563eb; color: #fff; border-radius: 10px; padding: 1px 6px; font-size: 10px;">0</span>
+            <span>TEAM A-005 • CRACK THE EGG</span>
+            <span id="autocvat-badge-count" style="background: #000000; color: #fbbf24; border: 1.5px solid #000; border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 900;">0</span>
         </div>
 
         <div id="autocvat-panel">
             <div class="autocvat-header" id="autocvat-drag-handle">
                 <div class="autocvat-title">
-                    <span style="color: #64748b;">${ICONS.grip}</span>
+                    ${ICONS.pixelEgg}
                     <span class="autocvat-status-dot" id="autocvat-header-dot"></span>
-                    <span>AutoCVAT Assistant</span>
-                    <span style="background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; border-radius: 4px; padding: 1px 4px; font-size: 9px; font-weight: 700;">v2.7</span>
+                    <span>TEAM A-005 • CRACK THE EGG</span>
+                    <span class="autocvat-header-badge">v2.8 SPRINT</span>
                 </div>
                 <div class="autocvat-header-actions">
                     <button class="autocvat-icon-btn" id="autocvat-btn-min" title="Thu nhỏ">${ICONS.minimize}</button>
@@ -528,6 +633,11 @@
             <div class="autocvat-body">
                 <!-- TAB 1: GÁN NHÃN -->
                 <div id="autocvat-tab-annotate">
+                    <div class="autocvat-motto-banner">
+                        <span>⚡ AN TOÀN ĐỂ SẢN XUẤT • SẢN XUẤT PHẢI AN TOÀN</span>
+                        <span style="font-size: 9px; opacity: 0.85;">A-005</span>
+                    </div>
+
                     <div class="autocvat-form-group">
                         <label>Định dạng đầu ra:</label>
                         <select class="autocvat-select" id="autocvat-task-select">
@@ -540,7 +650,7 @@
                     <div class="autocvat-form-group">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                             <label style="margin: 0;">Mô hình AI:</label>
-                            <span id="autocvat-eval-refresh" style="font-size: 10px; color: #2563eb; cursor: pointer; display: flex; align-items: center; gap: 2px;">
+                            <span id="autocvat-eval-refresh" style="font-size: 10px; color: #2563eb; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 2px;">
                                 ${ICONS.sparkles} Đánh giá lại
                             </span>
                         </div>
@@ -555,11 +665,11 @@
                         </select>
 
                         <div id="autocvat-model-eval-card">
-                            <div style="font-weight: 600; display: flex; align-items: center; justify-content: space-between;">
+                            <div style="font-weight: 800; display: flex; align-items: center; justify-content: space-between;">
                                 <span id="autocvat-eval-title">Đang phân tích dữ liệu...</span>
                                 <span class="autocvat-eval-badge" id="autocvat-eval-badge">Auto</span>
                             </div>
-                            <div id="autocvat-eval-desc" style="font-size: 10.5px; margin-top: 3px; color: #15803d;">
+                            <div id="autocvat-eval-desc" style="font-size: 10.5px; margin-top: 3px; color: #166534; font-weight: 600;">
                                 Hệ thống tự động phân tích nhãn và phân vùng để chọn model chuẩn nhất.
                             </div>
                         </div>
@@ -584,7 +694,7 @@
                     <div id="autocvat-progress-box">
                         <div class="autocvat-prog-header">
                             <span id="autocvat-prog-phase">Khởi tạo...</span>
-                            <span id="autocvat-prog-pct" style="color: #2563eb;">0%</span>
+                            <span id="autocvat-prog-pct" style="color: #000;">0%</span>
                         </div>
                         <div class="autocvat-prog-track">
                             <div class="autocvat-prog-fill" id="autocvat-prog-bar"></div>
@@ -595,16 +705,16 @@
                         </div>
                     </div>
 
-                    <div style="border-top: 1px solid #f1f5f9; padding-top: 10px; margin-top: 10px;">
+                    <div style="border-top: 2px solid #000000; padding-top: 10px; margin-top: 10px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                            <label style="margin: 0; font-size: 11px; font-weight: 500;">Gán nhãn hàng loạt (Batch):</label>
+                            <label style="margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase;">Gán nhãn hàng loạt (Batch):</label>
                             <input type="number" class="autocvat-input" id="autocvat-batch-count" value="5" min="1" max="100" style="width: 55px; padding: 3px 6px;">
                         </div>
                         <div style="display: flex; gap: 6px;">
                             <button class="autocvat-btn-secondary" id="autocvat-btn-batch" style="flex: 1;">
                                 ${ICONS.batch} Chạy chuỗi liên tiếp
                             </button>
-                            <button class="autocvat-btn-secondary" id="autocvat-btn-stop" style="display: none; background: #fee2e2; color: #ef4444; border-color: #fca5a5;">
+                            <button class="autocvat-btn-secondary" id="autocvat-btn-stop" style="display: none; background: #fee2e2; color: #ef4444; border-color: #000000;">
                                 Dừng lại
                             </button>
                         </div>
@@ -613,7 +723,7 @@
 
                 <!-- TAB 2: SO SÁNH A/B MODEL -->
                 <div id="autocvat-tab-compare" style="display: none;">
-                    <div style="font-size: 11px; color: #64748b; margin-bottom: 8px;">
+                    <div style="font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 8px;">
                         Chạy thử nghiệm 2 model cùng lúc trên frame hiện tại để so sánh kết quả và chọn phương án tối ưu nhất.
                     </div>
                     <div class="autocvat-form-group">
@@ -640,18 +750,18 @@
                 <!-- TAB 3: DANH SÁCH NHÃN -->
                 <div id="autocvat-tab-labels" style="display: none;">
                     <div id="autocvat-labels-alert" style="display: none;" class="autocvat-alert-box">
-                        <div style="font-weight: 600; margin-bottom: 4px;">⚠️ Chưa tự động nhận diện được nhãn từ CVAT.</div>
-                        <div style="margin-bottom: 6px;">Bạn có thể nạp nhanh bộ nhãn chuẩn hoặc thêm nhãn bằng nút bên dưới:</div>
-                        <button class="autocvat-btn-primary" id="autocvat-btn-load-preset" style="background: #d97706; padding: 5px 10px; font-size: 10.5px;">
+                        <div style="font-weight: 800; margin-bottom: 4px;">⚠️ Chưa tự động nhận diện được nhãn từ CVAT.</div>
+                        <div style="margin-bottom: 6px; font-weight: 600;">Bạn có thể nạp nhanh bộ nhãn chuẩn hoặc thêm nhãn bằng nút bên dưới:</div>
+                        <button class="autocvat-btn-primary" id="autocvat-btn-load-preset" style="background: #f59e0b; padding: 6px 10px; font-size: 10.5px;">
                             ${ICONS.bolt} Nạp Bộ Nhãn Giao Thông VN (Xe máy, Ô tô, Xe tải, Người)
                         </button>
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span style="font-size: 11px; color: #64748b;">Đồng bộ từ CVAT Job</span>
+                        <span style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">Đồng bộ từ CVAT Job</span>
                         <div style="display: flex; gap: 4px;">
-                            <button class="autocvat-icon-btn" id="autocvat-btn-select-all" title="Bật tất cả" style="font-size: 10px; padding: 2px 5px;">Bật hết</button>
-                            <button class="autocvat-icon-btn" id="autocvat-btn-deselect-all" title="Tắt tất cả" style="font-size: 10px; padding: 2px 5px;">Tắt hết</button>
+                            <button class="autocvat-icon-btn" id="autocvat-btn-select-all" title="Bật tất cả" style="font-size: 10px; padding: 2px 6px; font-weight: 700;">Bật hết</button>
+                            <button class="autocvat-icon-btn" id="autocvat-btn-deselect-all" title="Tắt tất cả" style="font-size: 10px; padding: 2px 6px; font-weight: 700;">Tắt hết</button>
                         </div>
                     </div>
 
@@ -672,8 +782,8 @@
                     </div>
 
                     <!-- Thêm nhãn thủ công -->
-                    <div style="margin-top: 8px; padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px;">
-                        <label style="font-size: 10.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">
+                    <div style="margin-top: 8px; padding: 8px; background: #ffffff; border: 2px solid #000000; border-radius: 4px; box-shadow: 2px 2px 0px #000000;">
+                        <label style="font-size: 10.5px; font-weight: 800; color: #000000; display: block; margin-bottom: 4px; text-transform: uppercase;">
                             + Thêm nhãn thủ công nếu CVAT không tự nạp:
                         </label>
                         <div style="display: flex; gap: 4px;">
@@ -685,8 +795,8 @@
                         </div>
                     </div>
 
-                    <div id="autocvat-active-summary" style="margin-top: 8px; font-size: 10.5px; color: #64748b;">
-                        Đang chọn: <span id="autocvat-active-text" style="color: #16a34a; font-weight: 500;">...</span>
+                    <div id="autocvat-active-summary" style="margin-top: 8px; font-size: 10.5px; font-weight: 700; color: #475569;">
+                        Đang chọn: <span id="autocvat-active-text" style="color: #15803d; font-weight: 800;">...</span>
                     </div>
                 </div>
 
@@ -710,8 +820,8 @@
                         <input type="range" id="autocvat-conf-slider" min="0.05" max="0.90" step="0.05" value="0.20" style="width: 100%;">
                     </div>
                     
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; margin-top: 10px;">
-                        <div style="font-weight: 600; font-size: 11px; margin-bottom: 6px;">
+                    <div style="background: #ffffff; border: 2px solid #000000; border-radius: 4px; box-shadow: 2px 2px 0px #000000; padding: 8px; margin-top: 10px;">
+                        <div style="font-weight: 800; font-size: 11px; margin-bottom: 6px; text-transform: uppercase;">
                             Bộ Quy Chuẩn Dự Án (Guideline Rules)
                         </div>
                         <div class="autocvat-form-group" style="margin-bottom: 6px;">
@@ -725,14 +835,14 @@
                     </div>
 
                     <!-- GIỮ TOOL VĨNH VIỄN KHÔNG BỊ MẤT KHI F5 -->
-                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px; margin-top: 10px;">
-                        <div style="font-weight: 600; font-size: 11.5px; color: #1e40af; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
+                    <div style="background: #eff6ff; border: 2px solid #000000; border-radius: 4px; box-shadow: 3px 3px 0px #000000; padding: 10px; margin-top: 10px;">
+                        <div style="font-weight: 800; font-size: 11.5px; color: #1e3a8a; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; text-transform: uppercase;">
                             <span>${ICONS.bolt}</span> Giữ Tool Vĩnh Viễn Không Bị Mất Khi F5
                         </div>
-                        <div style="font-size: 10.5px; color: #3b82f6; margin-bottom: 8px; line-height: 1.4;">
-                            Nếu chạy qua Console, F5 trang sẽ làm mất tool. Hãy cài Tampermonkey hoặc dùng Bookmarklet để tự động nạp tool:
+                        <div style="font-size: 10.5px; font-weight: 600; color: #1e40af; margin-bottom: 8px; line-height: 1.4;">
+                            Nếu chạy qua Console, F5 trang sẽ làm mất tool. Hãy cài Tampermonkey hoặc dùng Extension để tự động nạp tool:
                         </div>
-                        <div style="display: flex; flex-direction: column; gap: 5px;">
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
                             <button class="autocvat-btn-primary" id="autocvat-btn-install-userscript" style="font-size: 11px; padding: 6px 10px; justify-content: center;">
                                 📥 Cài đặt Tampermonkey Userscript (Tự động nạp khi F5)
                             </button>
@@ -744,9 +854,9 @@
                 </div>
             </div>
 
-            <div style="padding: 6px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 10.5px; color: #64748b; display: flex; justify-content: space-between; align-items: center;">
-                <span id="autocvat-status-msg">Sẵn sàng.</span>
-                <span id="autocvat-device-info" style="font-weight: 500;">CPU</span>
+            <div style="padding: 7px 12px; background: #e2e8f0; border-top: 2px solid #000000; font-size: 10px; font-weight: 800; color: #000000; display: flex; justify-content: space-between; align-items: center; text-transform: uppercase;">
+                <span id="autocvat-status-msg">⚡ SẴN SÀNG SẢN XUẤT</span>
+                <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 1px 5px; border-radius: 3px;">CPU</span>
             </div>
         </div>
 
@@ -761,7 +871,7 @@
             </div>
             <div class="autocvat-modal-body">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <div id="autocvat-preview-meta" style="font-size: 11px; color: #475569;">Frame 0 • 0 đối tượng</div>
+                    <div id="autocvat-preview-meta" style="font-size: 11px; font-weight: 700; color: #000000;">Frame 0 • 0 đối tượng</div>
                     <label class="autocvat-switch-label" style="font-size: 10.5px;">
                         <input type="checkbox" id="autocvat-preview-select-all" checked>
                         <span>Chọn tất cả</span>
@@ -775,7 +885,7 @@
                                 <th>Nhãn</th>
                                 <th>Độ tin cậy</th>
                                 <th>Thuộc tính</th>
-                                <th>Toạ độ BBox</th>
+                                <th>Toạ độ</th>
                             </tr>
                         </thead>
                         <tbody id="autocvat-preview-tbody"></tbody>
