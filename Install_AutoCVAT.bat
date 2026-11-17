@@ -36,9 +36,9 @@ if "%PYTHON_EXEC%"=="" (
     echo He thong dang thu tu dong cai dat Python 3.11 qua Windows winget...
     where winget >nul 2>&1
     if !errorlevel! equ 0 (
-        echo [WINGET] Dang cai dat Python 3.11 chinh thuc (hoan toan tu dong)...
+        echo [WINGET] Dang cai dat Python 3.11 chinh thuc - hoan toan tu dong...
         winget install Python.Python.3.11 --silent --accept-source-agreements --accept-package-agreements
-        timeout /t 5 >nul
+        ping 127.0.0.1 -n 5 >nul 2>&1
         py --version >nul 2>&1
         if !errorlevel! equ 0 (
             set PYTHON_EXEC=py
@@ -55,14 +55,14 @@ if "%PYTHON_EXEC%"=="" (
     echo =====================================================================
     echo Ly do:
     echo 1. May ban chua cai dat Python, HOAC:
-    echo 2. Khi cai Python, ban CHUA TICH CHON vao o "Add python.exe to PATH".
+    echo 2. Khi cai Python, ban CHUA TICH CHON vao o Add python.exe to PATH.
     echo.
-    echo HUONG DAN KHAC PHUC CUC DE (Chi mat 1 phut):
+    echo HUONG DAN KHAC PHUC CUC DE - Chi mat 1 phut:
     echo 1. Tai Python 3.11 tai: https://www.python.org/downloads/
     echo 2. Khi chay file cai dat, BIEU TUONG DAU TIEN hay TICH VAO:
     echo       [X] Add python.exe to PATH
-    echo 3. Bam "Install Now" de hoan tat.
-    echo 4. Sau do, chay lai file "Install_AutoCVAT.bat" nay!
+    echo 3. Bam Install Now de hoan tat.
+    echo 4. Sau do, chay lai file Install_AutoCVAT.bat nay!
     echo =====================================================================
     echo.
     pause
@@ -184,4 +184,4 @@ if exist "Start_AutoCVAT_Silent.vbs" (
 
 echo [START] Da khoi dong Server AutoCVAT ngam tren port 5000.
 echo Ban co the dong cua so nay. Chuc ban lam viec hieu qua!
-timeout /t 6 >nul
+ping 127.0.0.1 -n 6 >nul 2>&1

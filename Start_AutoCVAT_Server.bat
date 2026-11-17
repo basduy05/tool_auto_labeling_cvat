@@ -17,12 +17,12 @@ if %errorlevel% equ 0 (
     if !errorlevel! equ 0 (
         color 0A
         echo [INFO] AutoCVAT Server DANG CHAY va san sang tren port 5000!
-        timeout /t 2 >nul
+        ping 127.0.0.1 -n 3 >nul 2>&1
         exit /b 0
     ) else (
         echo [CANH BAO] Cong 5000 dang bi chiem boi tien trinh cu. Dang khoi dong lai...
         for /f "tokens=5" %%a in ('netstat -ano ^| findstr :5000 ^| findstr LISTENING') do taskkill /f /pid %%a >nul 2>&1
-        timeout /t 1 >nul
+        ping 127.0.0.1 -n 2 >nul 2>&1
     )
 )
 
@@ -44,7 +44,7 @@ if exist "venv\Scripts\python.exe" (
         py --version >nul 2>&1
         if !errorlevel! equ 0 (
             set PYTHON_CMD=py
-            echo [ENV] Su dung Python he thong (py)
+            echo [ENV] Su dung Python he thong - py
         )
     )
 )
@@ -55,8 +55,8 @@ if "%PYTHON_CMD%"=="" (
     echo =====================================================================
     echo [LOI] KHONG TIM THAY PYTHON TREN MAY CUA BAN!
     echo =====================================================================
-    echo May ban chua cai Python hoac chua tich chon "Add python.exe to PATH".
-    echo Vui long chay file "Install_AutoCVAT.bat" de duoc huong dan cai dat!
+    echo May ban chua cai Python hoac chua tich chon Add python.exe to PATH.
+    echo Vui long chay file Install_AutoCVAT.bat de duoc huong dan cai dat!
     echo =====================================================================
     echo.
     pause
@@ -69,7 +69,7 @@ if %errorlevel% neq 0 (
     color 0B
     echo.
     echo =====================================================================
-    echo [THONG BAO] Phat hien chua cai dat cac thu vien AI (fastapi, ultralytics)...
+    echo [THONG BAO] Phat hien chua cai dat cac thu vien AI nhu fastapi, ultralytics...
     echo He thong se tu dong khoi chay trinh cai dat Install_AutoCVAT.bat ngay!
     echo =====================================================================
     echo.
@@ -79,7 +79,7 @@ if %errorlevel% neq 0 (
     )
 )
 
-:: 4. Tu dong dang ky giao thuc 1-Click (autocvat://) vao Windows Registry
+:: 4. Tu dong dang ky giao thuc 1-Click vao Windows Registry
 if exist "tools\register_protocol.py" (
     %PYTHON_CMD% tools\register_protocol.py >nul 2>&1
 )
@@ -98,7 +98,7 @@ if %errorlevel% neq 0 (
     echo.
     echo =====================================================================
     echo [ERROR] Server da thoat voi ma loi: %errorlevel%
-    echo Neu can tro giup, hay nhap dup chay lai file "Install_AutoCVAT.bat".
+    echo Neu can tro giup, hay nhap dup chay lai file Install_AutoCVAT.bat.
     echo =====================================================================
     echo.
     pause
