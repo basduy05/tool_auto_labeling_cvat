@@ -1071,7 +1071,15 @@ def get_coco_classes():
 def get_widget_script():
     snippet_path = os.path.join(os.path.dirname(__file__), "web_client", "devtools_snippet.js")
     if os.path.exists(snippet_path):
-        return FileResponse(snippet_path, media_type="application/javascript")
+        return FileResponse(
+            snippet_path,
+            media_type="application/javascript",
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
     raise HTTPException(status_code=404, detail="Widget script not found on server")
 
 
@@ -1080,7 +1088,15 @@ def get_widget_script():
 def get_userscript():
     user_script_path = os.path.join(os.path.dirname(__file__), "web_client", "autocvat_widget.user.js")
     if os.path.exists(user_script_path):
-        return FileResponse(user_script_path, media_type="application/javascript")
+        return FileResponse(
+            user_script_path,
+            media_type="application/javascript",
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
     raise HTTPException(status_code=404, detail="Userscript not found on server")
 
 

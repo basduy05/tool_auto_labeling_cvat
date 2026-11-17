@@ -84,6 +84,31 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 
+    if (request.action === 'GET_LIVE_WIDGET_CODE') {
+        const serverUrl = request.serverUrl || 'http://127.0.0.1:5000';
+        const controller = new AbortController();
+        const tId = setTimeout(() => controller.abort(), 3000);
+        fetch(`${serverUrl}/widget.js?t=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store',
+            signal: controller.signal
+        })
+            .then(async (r) => {
+                clearTimeout(tId);
+                if (r.ok) {
+                    const code = await r.text();
+                    sendResponse({ ok: true, code: code });
+                } else {
+                    sendResponse({ ok: false, status: r.status });
+                }
+            })
+            .catch(err => {
+                clearTimeout(tId);
+                sendResponse({ ok: false, error: err.message });
+            });
+        return true;
+    }
+
     if (request.action === 'RELOAD_EXTENSION') {
         console.log('[AutoCVAT Background] Nhận yêu cầu nạp lại Extension...');
         sendResponse({ ok: true });

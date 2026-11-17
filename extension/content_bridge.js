@@ -61,20 +61,44 @@
 
     function injectBundleScript() {
         if (!checkIsCvatPage()) return;
-        if (document.getElementById('autocvat-injected-bundle')) return;
+        if (document.getElementById('autocvat-injected-bundle') || document.getElementById('autocvat-widget-root')) return;
 
         if (!isExtensionContextValid()) {
             cleanUpBridge();
             return;
         }
 
+        // ƯU TIÊN 1: Thử lấy mã Live mới nhất trực tiếp từ Backend Server (127.0.0.1:5000/widget.js) qua Background Proxy
+        // Đảm bảo 100% người dùng luôn chạy phiên bản mới nhất ngay sau khi cập nhật mà không bị dính cache bundle cũ!
         try {
-            const bundleUrl = chrome.runtime.getURL('bundle.js');
+            chrome.runtime.sendMessage({ action: 'GET_LIVE_WIDGET_CODE' }, (res) => {
+                if (chrome.runtime.lastError || !res || !res.ok || !res.code) {
+                    fallbackInjectLocalBundle();
+                    return;
+                }
+
+                if (document.getElementById('autocvat-injected-bundle') || document.getElementById('autocvat-widget-root')) return;
+
+                const script = document.createElement('script');
+                script.id = 'autocvat-injected-bundle';
+                script.textContent = res.code;
+                (document.head || document.documentElement).appendChild(script);
+                console.log('[AutoCVAT Extension v2.8] Đã nạp thành công mã nguồn Live từ Backend AI Server!');
+            });
+        } catch (e) {
+            fallbackInjectLocalBundle();
+        }
+    }
+
+    function fallbackInjectLocalBundle() {
+        if (document.getElementById('autocvat-injected-bundle') || document.getElementById('autocvat-widget-root')) return;
+        try {
+            const bundleUrl = chrome.runtime.getURL('bundle.js?v=' + Date.now());
             const script = document.createElement('script');
             script.id = 'autocvat-injected-bundle';
             script.src = bundleUrl;
             script.onload = () => {
-                console.log('[AutoCVAT Extension v2.8] Đã nạp thành công bundle.js vào CVAT!');
+                console.log('[AutoCVAT Extension v2.8] Đã nạp thành công bundle.js nội bộ vào CVAT!');
             };
             (document.head || document.documentElement).appendChild(script);
         } catch (err) {

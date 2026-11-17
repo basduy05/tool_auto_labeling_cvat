@@ -1151,11 +1151,11 @@ const ICONS = {
                         </div>
                         <div style="display: flex; gap: 6px; margin-bottom: 6px;">
                             <button type="button" class="autocvat-btn-primary" id="autocvat-btn-start-server" style="flex: 1; padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px;">
-                                <span style="display: inline-flex; align-items: center;">${ICONS.play}</span>
+                                <span class="autocvat-btn-start-icon" style="display: inline-flex; align-items: center;">${ICONS.play}</span>
                                 <span class="autocvat-btn-start-text">Tự động Khởi động Server AI</span>
                             </button>
                             <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-stop-server" style="padding: 7px 10px; font-size: 11px; justify-content: center; gap: 6px; display: none;" title="Dừng tiến trình server backend">
-                                <span style="display: inline-flex; align-items: center; color: #dc2626;">${ICONS.stop}</span>
+                                <span class="autocvat-btn-stop-icon" style="display: inline-flex; align-items: center; color: #dc2626;">${ICONS.stop}</span>
                                 <span>Dừng Server</span>
                             </button>
                         </div>
@@ -3585,12 +3585,14 @@ const ICONS = {
         if (!serverStatusPill) return;
         const sDot = document.getElementById('autocvat-server-status-dot');
         const sText = document.getElementById('autocvat-server-status-text');
+        const startIcon = btnStartServer?.querySelector('.autocvat-btn-start-icon');
         const startText = btnStartServer?.querySelector('.autocvat-btn-start-text');
         if (isOnline) {
             serverStatusPill.style.background = '#dcfce7';
             serverStatusPill.style.color = '#15803d';
             if (sDot) sDot.style.backgroundColor = '#10b981';
             if (sText) sText.textContent = `Đang chạy (${info || 'Port 5000'})`;
+            if (startIcon) startIcon.innerHTML = ICONS.reload;
             if (startText) startText.textContent = 'Khởi động lại Server';
             if (btnStartServer) btnStartServer.disabled = false;
             if (btnStopServer) btnStopServer.style.display = 'inline-flex';
@@ -3599,6 +3601,7 @@ const ICONS = {
             serverStatusPill.style.color = '#991b1b';
             if (sDot) sDot.style.backgroundColor = '#ef4444';
             if (sText) sText.textContent = 'Chưa bật server';
+            if (startIcon) startIcon.innerHTML = ICONS.play;
             if (startText) startText.textContent = 'Tự động Khởi động Server AI';
             if (btnStartServer) btnStartServer.disabled = false;
             if (btnStopServer) btnStopServer.style.display = 'none';
@@ -3607,8 +3610,11 @@ const ICONS = {
 
     if (btnStartServer) {
         btnStartServer.addEventListener('click', async () => {
+            const startIcon = btnStartServer.querySelector('.autocvat-btn-start-icon');
+            const startText = btnStartServer.querySelector('.autocvat-btn-start-text');
             btnStartServer.disabled = true;
-            btnStartServer.textContent = '⏳ Đang khởi động Server...';
+            if (startIcon) startIcon.innerHTML = ICONS.reload;
+            if (startText) startText.textContent = 'Đang khởi động Server...';
             
             // Kích hoạt giao thức autocvat://start qua iframe ẩn
             let iframe = document.getElementById('autocvat-launcher-iframe');
@@ -3637,7 +3643,8 @@ const ICONS = {
                 if (attempts >= maxAttempts) {
                     clearInterval(interval);
                     btnStartServer.disabled = false;
-                    btnStartServer.textContent = '🚀 Tự động Khởi động Server AI';
+                    if (startIcon) startIcon.innerHTML = ICONS.play;
+                    if (startText) startText.textContent = 'Tự động Khởi động Server AI';
                     alert('Chưa thấy Server phản hồi sau 15 giây.\n\nNếu bạn chưa cài đặt 1-Click:\n1. Nhấp đúp file "tools\\register_protocol.bat" để kích hoạt mở tự động với Windows.\n2. Hoặc bạn có thể nhấp đúp chạy trực tiếp file "Start_AutoCVAT_Server.bat" trong thư mục AutoCVAT.');
                 }
             }, 1000);
@@ -3656,7 +3663,7 @@ const ICONS = {
 
     if (linkSetupProtocol) {
         linkSetupProtocol.addEventListener('click', () => {
-            alert('⚙️ HƯỚNG DẪN CÀI ĐẶT TỰ KHỞI ĐỘNG 1-CLICK:\n\n1. Mở thư mục AutoCVAT.\n2. Nhấp đúp chuột vào file: "tools\\register_protocol.bat".\n3. Hoàn tất! Từ các lần sau bạn chỉ cần bấm nút "Tự động Khởi động Server AI" trực tiếp trên giao diện này.');
+            alert('[HƯỚNG DẪN CÀI ĐẶT TỰ KHỞI ĐỘNG 1-CLICK]\n\n1. Mở thư mục AutoCVAT.\n2. Nhấp đúp chuột vào file: "tools\\register_protocol.bat".\n3. Hoàn tất! Từ các lần sau bạn chỉ cần bấm nút "Tự động Khởi động Server AI" trực tiếp trên giao diện này.');
         });
     }
 
@@ -3737,7 +3744,7 @@ const ICONS = {
                 if (updateBanner) {
                     updateBanner.style.display = 'flex';
                     if (updateBannerText) {
-                        updateBannerText.textContent = `🔔 Có bản mới v${remoteVerFound} trên GitHub! Hãy bật Server để Cập nhật.`;
+                        updateBannerText.textContent = `Có bản cập nhật mới v${remoteVerFound} trên GitHub! Hãy bật Server để Cập nhật.`;
                     }
                 }
                 if (updateStatusPill) {
@@ -3748,7 +3755,7 @@ const ICONS = {
                 if (!silent && updateLog) {
                     updateLog.style.display = 'block';
                     updateLog.style.color = '#b45309';
-                    updateLog.textContent = `🔔 Đã phát hiện bản v${remoteVerFound} trên GitHub! Vui lòng bấm "Khởi động Server AI" trước rồi bấm Cập nhật.`;
+                    updateLog.textContent = `Đã phát hiện bản v${remoteVerFound} trên GitHub! Vui lòng bấm "Khởi động Server AI" trước rồi bấm Cập nhật.`;
                     setTimeout(() => { updateLog.style.display = 'none'; }, 8000);
                 }
             } else {
@@ -3760,7 +3767,7 @@ const ICONS = {
                 if (!silent && updateLog) {
                     updateLog.style.display = 'block';
                     updateLog.style.color = '#dc2626';
-                    updateLog.textContent = `⚠️ Không kết nối được tới AI Server (Port 5000). Vui lòng bấm "Khởi động Server AI" trước.`;
+                    updateLog.textContent = `Không kết nối được tới AI Server (Port 5000). Vui lòng bấm "Khởi động Server AI" trước.`;
                     setTimeout(() => { updateLog.style.display = 'none'; }, 6000);
                 }
             }
@@ -3773,7 +3780,7 @@ const ICONS = {
             const ping = await smartFetch(`${CONFIG.serverUrl}/health`);
             if (!ping.ok) throw new Error();
         } catch (pingErr) {
-            alert('⚠️ Server AI (Port 5000) hiện chưa được bật!\n\nĐể hệ thống có thể kéo mã nguồn mới từ GitHub về máy, vui lòng:\n1. Bấm nút "Tự động Khởi động Server AI" ở trên.\n2. Hoặc nhấp đúp file "Start_AutoCVAT_Server.bat" trong thư mục AutoCVAT.\n\nSau khi Server hiện xanh "Đang chạy", hãy bấm lại nút Cập nhật này.');
+            alert('Server AI (Port 5000) hiện chưa được bật!\n\nĐể hệ thống có thể kéo mã nguồn mới từ GitHub về máy, vui lòng:\n1. Bấm nút "Tự động Khởi động Server AI" ở trên.\n2. Hoặc nhấp đúp file "Start_AutoCVAT_Server.bat" trong thư mục AutoCVAT.\n\nSau khi Server hiện xanh "Đang chạy", hãy bấm lại nút Cập nhật này.');
             return;
         }
 
@@ -3783,11 +3790,11 @@ const ICONS = {
 
         if (btnAutoUpdate) {
             btnAutoUpdate.disabled = true;
-            if (btnAutoUpdateText) btnAutoUpdateText.textContent = '⏳ Đang kéo code & cập nhật...';
+            if (btnAutoUpdateText) btnAutoUpdateText.textContent = 'Đang kéo mã nguồn & cập nhật...';
         }
         if (btnBannerUpdate) {
             btnBannerUpdate.disabled = true;
-            btnBannerUpdate.textContent = '⏳ Đang cập nhật...';
+            btnBannerUpdate.textContent = 'Đang cập nhật...';
         }
         if (updateStatusPill) {
             updateStatusPill.textContent = 'Đang cập nhật...';
@@ -3797,28 +3804,29 @@ const ICONS = {
         if (updateLog) {
             updateLog.style.display = 'block';
             updateLog.style.color = '#1d4ed8';
-            updateLog.textContent = '🔄 Đang kéo mã nguồn từ GitHub và dọn dẹp tệp tạm...';
+            updateLog.textContent = 'Đang kéo mã nguồn mới nhất từ GitHub và dọn dẹp thư mục tạm...';
         }
 
         try {
             const resp = await smartFetch(`${CONFIG.serverUrl}/api/update/apply?restart=true`, { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
+                const newV = data.new_version || APP_VERSION;
                 if (updateStatusPill) {
-                    updateStatusPill.textContent = `Hoàn tất (v${data.new_version || APP_VERSION})`;
+                    updateStatusPill.textContent = `Hoàn tất (v${newV})`;
                     updateStatusPill.style.background = '#dcfce7';
                     updateStatusPill.style.color = '#15803d';
                 }
                 if (updateLog) {
                     updateLog.style.display = 'block';
                     updateLog.style.color = '#15803d';
-                    updateLog.textContent = `✅ ${data.message || 'Cập nhật thành công!'}`;
+                    updateLog.textContent = `Đã cập nhật thành công lên bản v${newV}! Đang tự động nạp lại giao diện mới trong giây lát...`;
                 }
                 if (updateBanner) updateBanner.style.display = 'none';
 
                 const headerVer = document.getElementById('autocvat-header-version');
-                if (headerVer && data.new_version) {
-                    headerVer.textContent = data.new_version.startsWith('v') ? data.new_version : `v${data.new_version}`;
+                if (headerVer && newV) {
+                    headerVer.textContent = newV.startsWith('v') ? newV : `v${newV}`;
                 }
 
                 // Phát tín hiệu nạp lại Extension Chrome qua Content Bridge
@@ -3826,11 +3834,10 @@ const ICONS = {
                     window.postMessage({ type: 'AUTOCVAT_RELOAD_EXTENSION_REQUEST' }, '*');
                 } catch (e) {}
 
-                alert(`🎉 CẬP NHẬT THÀNH CÔNG!\n\nPhiên bản mới: v${data.new_version || APP_VERSION}\nToàn bộ thư mục tạm đã được tự động xóa bỏ sạch sẽ.\n\nTrang CVAT sẽ tự động tải lại (Reload) sau 2 giây để nạp giao diện mới!`);
-
+                // Đợi 2.5s để Server backend khởi động lại hoàn tất rồi nạp lại trang
                 setTimeout(() => {
                     window.location.reload();
-                }, 2000);
+                }, 2500);
             } else {
                 const err = await resp.json().catch(() => ({}));
                 throw new Error(err.detail || 'Lỗi từ máy chủ khi cập nhật.');
@@ -3844,7 +3851,7 @@ const ICONS = {
             if (updateLog) {
                 updateLog.style.display = 'block';
                 updateLog.style.color = '#dc2626';
-                updateLog.textContent = `❌ ${e.message}`;
+                updateLog.textContent = `Lỗi cập nhật: ${e.message}`;
             }
             alert(`Lỗi khi cập nhật tự động: ${e.message}`);
         } finally {
