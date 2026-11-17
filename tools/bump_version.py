@@ -66,8 +66,8 @@ def update_file(path, replacements):
     else:
         print(f"  [--] Không có thay đổi trong: {path}")
 
-def rebuild_extension_zip(new_ver_short):
-    zip_name = f"AutoCVAT_Extension_v{new_ver_short}.zip"
+def rebuild_extension_zip(new_ver, new_ver_short=None):
+    zip_name = f"AutoCVAT_Extension_v{new_ver}.zip"
     # Xóa file zip cũ nếu có
     for f in os.listdir('.'):
         if f.startswith('AutoCVAT_Extension_v') and f.endswith('.zip'):
@@ -87,6 +87,14 @@ def rebuild_extension_zip(new_ver_short):
                 zf.write(file_path, arcname)
 
     print(f"  [OK] Đã tạo thành công {zip_name} ({os.path.getsize(zip_name)} bytes)")
+
+    # Đồng thời tạo bản alias ngắn để tương thích ngược nếu cần
+    if new_ver_short:
+        legacy_zip = f"AutoCVAT_Extension_v{new_ver_short}.zip"
+        if legacy_zip != zip_name:
+            import shutil
+            shutil.copy2(zip_name, legacy_zip)
+            print(f"  [OK] Đã tạo bản alias tương thích: {legacy_zip}")
 
 def update_changelog(new_version, message):
     changelog_path = 'CHANGELOG.md'
@@ -153,7 +161,7 @@ def main():
     # 4. Cập nhật extension/manifest.json
     update_file('extension/manifest.json', [
         (re.compile(r'"version":\s*"[\d\.]+"'), f'"version": "{new_ver}"'),
-        (re.compile(r'"default_title":\s*"AutoCVAT Assistant v[\d\.]+(\s*\([^)]*\))?"'), f'"default_title": "AutoCVAT Assistant v{new_short} (Team A-005)"')
+        (re.compile(r'"default_title":\s*"AutoCVAT Assistant v[\d\.]+(\s*\([^)]*\))?"'), f'"default_title": "AutoCVAT Assistant v{new_ver} (Team A-005)"')
     ])
 
     # 5. Cập nhật extension/popup.html
@@ -201,7 +209,7 @@ def main():
         print("  [OK] Cập nhật và đồng bộ: web_client/autocvat_widget.user.js")
 
     # 9. Đóng gói lại tệp zip extension
-    rebuild_extension_zip(new_short)
+    rebuild_extension_zip(new_ver, new_short)
 
     # 10. Cập nhật CHANGELOG.md
     update_changelog(new_ver, args.message)

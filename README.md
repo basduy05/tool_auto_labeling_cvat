@@ -37,43 +37,63 @@ Tích hợp động cơ MediaPipe FaceMesh siêu nhẹ (~15ms trên CPU), tự �
 
 ---
 
-## 🛠️ Hướng Dẫn Cài Đặt & Sử Dụng (Quick Start)
+## 🛠️ Hướng Dẫn Cài Đặt & Chạy Trên Máy Mới (Từ A Đến Z Chỉ Với 3 Bước)
 
-### Bước 1: Khởi Động AI Backend Server
-Yêu cầu Python 3.8+ và cài đặt thư viện:
-```bash
-pip install -r requirements.txt
-```
-Khởi chạy server API (chạy tại port `5000`):
-```bash
-python server.py --host 127.0.0.1 --port 5000
-```
-> Server sẽ tự động quét và nạp các mô hình có sẵn trong thư mục weights (ví dụ: `vinai_vehicle_best.pt`, `yolo11m.pt`, `yolo11n-pose.pt`, `face_landmarker.task`).
+Dự án đã được tự động hóa hoàn toàn để bất kỳ ai khi tải hoặc clone về máy tính mới đều có thể chạy được ngay trong vòng 3 phút mà không cần gõ lệnh phức tạp.
 
 ---
 
-### Bước 2: Cài Đặt Chrome Extension (Khuyên Dùng - 30 Giây)
-Thư mục Extension đã được đóng gói sẵn tại:
-```
-autotools/AutoCVAT/extension
-```
-1. Mở Chrome (hoặc Edge / Cốc Cốc / Brave), truy cập:
+### Bước 1: Chuẩn Bị Python (Nếu máy mới chưa có)
+1. Tải bộ cài Python 3.10+ chính thức tại: [https://www.python.org/downloads/](https://www.python.org/downloads/)
+2. ⚠️ **CỰC KỲ QUAN TRỌNG:** Ở màn hình cài đặt đầu tiên, bạn **BẮT BUỘC TÍCH CHỌN** vào ô:
+   ```text
+   [X] Add python.exe to PATH
    ```
+3. Bấm **Install Now** để hoàn tất.
+
+---
+
+### Bước 2: Cài Đặt 1-Click Tự Động (Chỉ 1 Nhấp Chuột)
+Trong thư mục dự án AutoCVAT vừa tải về:
+1. Nhấp đúp chuột vào file: **`Install_AutoCVAT.bat`** (hoặc nhấp đúp file **`Start_AutoCVAT_Server.bat`**).
+2. Hệ thống sẽ **tự động làm toàn bộ mọi việc**:
+   * Tự động nhận diện Python trên máy.
+   * Tự động tạo môi trường ảo độc lập `venv\`.
+   * Tự động cài đặt đầy đủ tất cả các gói AI (`fastapi`, `uvicorn`, `torch`, `ultralytics`, `mediapipe`, `opencv-python`).
+   * Tự động đăng ký giao thức 1-Click `autocvat://` vào Windows Registry.
+3. Khi hoàn tất, nhấp đúp **`Start_AutoCVAT_Server.bat`** để khởi chạy Server AI tại địa chỉ `http://127.0.0.1:5000`.
+
+---
+
+### Bước 3: Nạp Tiện Ích (Extension) Vào Trình Duyệt Chrome (Chỉ Làm 1 Lần)
+1. Mở Google Chrome (hoặc Edge / Cốc Cốc / Brave), truy cập địa chỉ:
+   ```text
    chrome://extensions
    ```
 2. Gạt công tắc **"Chế độ dành cho nhà phát triển" (Developer mode)** ở góc trên bên phải sang **BẬT (ON)**.
 3. Bấm nút **"Tải tiện ích đã giải nén" (Load unpacked)** ở góc trên bên trái.
-4. Chọn thư mục `extension` trong thư mục dự án AutoCVAT.
-5. **Xong!** Mở CVAT (cả Local `http://localhost:8080` hoặc Online `https://app.cvat.ai`), công cụ AutoCVAT v2.8 sẽ tự động xuất hiện sẵn sàng trên màn hình.
-
-*(Ngoài ra bạn có thể giải nén file `AutoCVAT_Extension_v2.8.zip` để chia sẻ nhanh cho các thành viên trong đội).*
+4. Chọn thư mục **`extension`** trong thư mục dự án AutoCVAT (hoặc giải nén tệp **`AutoCVAT_Extension_v2.8.10.zip`** rồi chọn thư mục vừa giải nén).
+5. **Hoàn tất!** Mở bất kỳ trang Job CVAT nào (cả `https://cvat.edufun.ai`, `https://app.cvat.ai` hay `http://localhost:8080`), widget **AutoCVAT Team A-005 Crack The Egg** sẽ tự động hiển thị ngay trên màn hình gán nhãn!
 
 ---
 
-### Bước 3 (Dự Phòng): Sử Dụng Qua Console F12 (Không Cần Cài Extension)
-Nếu chưa tiện cài Extension, bạn có thể nạp nhanh bằng 1 dòng lệnh:
-1. Mở trang CVAT đang làm việc (`http://localhost:8080`), bấm **F12** -> chọn tab **Console**.
-2. Dán dòng lệnh sau và ấn **Enter**:
+### ❓ Khắc Phục Sự Cố Thường Gặp Khi Chạy Trên Máy Khác (Troubleshooting)
+
+* **Hỏi: Nhấp đúp file `.bat` thì cửa sổ nháy lên rồi tắt phụt ngay, hoặc báo `'python' is not recognized`?**
+  * *Trả lời:* Máy tính của bạn chưa có Python, hoặc khi cài Python bạn quên chưa tích chọn *"Add python.exe to PATH"*. Hãy gỡ Python ra hoặc tải lại Python từ python.org, chạy lại bộ cài và nhớ tích chọn `[X] Add python.exe to PATH`.
+* **Hỏi: Báo lỗi `ModuleNotFoundError: No module named 'fastapi'` hoặc `'ultralytics'`?**
+  * *Trả lời:* Môi trường chưa được cài đặt thư viện. Chỉ cần nhấp đúp chuột vào file **`Install_AutoCVAT.bat`** để máy tự cài đặt mọi thứ từ A-Z.
+* **Hỏi: Bấm nút "Tự động Khởi động Server AI" trên trình duyệt thì không thấy mở server?**
+  * *Trả lời:* Trình duyệt chưa nhận diện giao thức Windows. Hãy nhấp đúp file **`tools\register_protocol.bat`** (hoặc chạy `Install_AutoCVAT.bat`) để đăng ký 1-click. Ngoài ra bạn luôn có thể nhấp đúp trực tiếp file **`Start_AutoCVAT_Server.bat`** trên máy tính.
+* **Hỏi: Mở CVAT nhưng không thấy thanh công cụ AutoCVAT xuất hiện?**
+  * *Trả lời:* Hãy kiểm tra lại Bước 3: đảm bảo bạn đã bật Developer Mode và nạp thư mục `extension` vào `chrome://extensions/`. Nếu đã nạp, hãy ấn F5 tải lại trang CVAT.
+
+---
+
+### 💡 (Dự Phòng) Sử Dụng Nhanh Qua Console F12 (Không Cần Cài Extension)
+Nếu đang dùng máy lạ mượn tạm và chưa tiện cài Extension:
+1. Mở trang CVAT đang làm việc, bấm **F12** $\rightarrow$ chọn tab **Console**.
+2. Dán dòng mã sau và ấn **Enter**:
    ```javascript
    (function(){const s=document.createElement('script');s.src='http://127.0.0.1:5000/widget.js?t='+Date.now();document.body.appendChild(s);})();
    ```
@@ -84,7 +104,9 @@ Nếu chưa tiện cài Extension, bạn có thể nạp nhanh bằng 1 dòng l�
 
 ```text
 AutoCVAT/
-├── server.py                        # FastAPI / Flask Backend Model Server (Port 5000)
+├── Install_AutoCVAT.bat             # Trình cài đặt tự động 1-Click (tạo venv, cài packages, đăng ký protocol)
+├── Start_AutoCVAT_Server.bat        # Trình khởi động Server AI 1-Click thông minh
+├── server.py                        # FastAPI Backend Model Server (Port 5000)
 ├── AutoCvat.py                      # CLI gán nhãn offline hàng loạt (truyền thống)
 ├── config.yaml                      # Cấu hình ngưỡng conf, iou, mapping lớp CLI
 ├── requirements.txt                 # Danh sách thư viện Python cần thiết
@@ -93,21 +115,23 @@ AutoCVAT/
 ├── VERSIONING_RULES.md              # Quy tắc cập nhật phiên bản chuẩn SemVer
 │
 ├── tools/                           # Công cụ tự động hóa
-│   └── bump_version.py              # Script nâng phiên bản tự động 1-Click
+│   ├── bump_version.py              # Script nâng phiên bản tự động 1-Click
+│   ├── register_protocol.bat        # Đăng ký giao thức autocvat:// cho Windows
+│   └── register_protocol.py         # Script ghi Windows Registry
 │
 ├── extension/                       # TRỌN BỘ CHROME EXTENSION ĐỘC LẬP (Manifest V3)
-│   ├── manifest.json                # Khai báo cấu hình Extension
+│   ├── manifest.json                # Khai báo cấu hình Extension (v2.8.10)
 │   ├── content_bridge.js            # Bridge tiêm tự động và vượt lỗi Mixed-Content
 │   ├── bundle.js                    # Bản widget tích hợp sẵn của Extension
 │   ├── popup.html & popup.js        # Giao diện kiểm tra trạng thái AI Server
 │   └── icons/                       # Bộ icon pixel egg (16x16, 48x48, 128x128)
-├── AutoCVAT_Extension_v2.8.zip      # File ZIP nén sẵn để cài đặt vào Chrome
+├── AutoCVAT_Extension_v2.8.10.zip   # File ZIP nén sẵn mang đầy đủ phiên bản để cài vào Chrome
 │
 ├── web_client/                      # Client Scripts
-│   ├── devtools_snippet.js          # Mã nguồn widget hoàn chỉnh v2.8 (Console)
+│   ├── devtools_snippet.js          # Mã nguồn widget hoàn chỉnh v2.8.10 (Console)
 │   └── autocvat_widget.user.js      # Bản UserScript cho Tampermonkey
 │
-└── weights/                         # Thư mục lưu trữ trọng số mô hình YOLO & VinAI
+└── weights/                         # Thư mục lưu trữ trọng số mô hình YOLO & Face Landmarks
 ```
 
 ---

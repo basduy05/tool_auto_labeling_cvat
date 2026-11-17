@@ -15,7 +15,7 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     },
-    "default_title": "AutoCVAT Assistant v2.8 (Team A-005)"
+    "default_title": "AutoCVAT Assistant v2.8.10 (Team A-005)"
   },
   "background": {
     "service_worker": "background.js"

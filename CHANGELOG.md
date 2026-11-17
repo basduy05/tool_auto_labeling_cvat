@@ -16,6 +16,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.8.10] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Pack full version zip AutoCVAT_Extension_v2.8.10.zip and self-bootstrapping installer
+
 ## [2.8.10] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
