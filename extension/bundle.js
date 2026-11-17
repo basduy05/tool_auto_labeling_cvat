@@ -84,7 +84,7 @@ const ICONS = {
     const styleElement = document.createElement('style');
     styleElement.id = 'autocvat-styles';
     styleElement.textContent = `
-        @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap');
+        
 
         /* Custom Slim Scrollbars */
         #autocvat-widget-root ::-webkit-scrollbar,
@@ -116,7 +116,7 @@ const ICONS = {
             top: 70px;
             right: 20px;
             z-index: 2147483647;
-            font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             color: #000000;
             user-select: none;
             font-size: 11.5px;
@@ -135,7 +135,7 @@ const ICONS = {
             gap: 8px;
             font-size: 11.5px;
             font-weight: 900;
-            text-transform: uppercase;
+            
             letter-spacing: 0.5px;
             transition: all 0.15s ease;
         }
@@ -195,7 +195,7 @@ const ICONS = {
             display: flex;
             align-items: center;
             gap: 6px;
-            text-transform: uppercase;
+            
             letter-spacing: 0.5px;
         }
 
@@ -258,7 +258,7 @@ const ICONS = {
             align-items: center;
             justify-content: center;
             gap: 3px;
-            text-transform: uppercase;
+            
             white-space: nowrap !important;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -297,7 +297,7 @@ const ICONS = {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            text-transform: uppercase;
+            
         }
         .autocvat-badge-version {
             background: #000000;
@@ -333,7 +333,7 @@ const ICONS = {
             margin-bottom: 12px;
             font-size: 10px;
             font-weight: 900;
-            text-transform: uppercase;
+            
             letter-spacing: 0.5px;
             display: flex;
             align-items: center;
@@ -355,7 +355,7 @@ const ICONS = {
             color: #0f172a;
             font-size: 11px;
             font-weight: 700;
-            text-transform: uppercase;
+            
             letter-spacing: 0.3px;
         }
 
@@ -420,7 +420,7 @@ const ICONS = {
             margin-bottom: 6px;
             font-weight: 800;
             font-size: 11px;
-            text-transform: uppercase;
+            
             color: #000000;
         }
         .autocvat-prog-track {
@@ -462,7 +462,7 @@ const ICONS = {
             justify-content: center;
             gap: 6px;
             width: 100%;
-            text-transform: uppercase;
+            
             letter-spacing: 0.3px;
             transition: all 0.12s ease;
         }
@@ -497,7 +497,7 @@ const ICONS = {
             align-items: center;
             justify-content: center;
             gap: 6px;
-            text-transform: uppercase;
+            
             transition: all 0.12s ease;
         }
         .autocvat-btn-secondary:hover {
@@ -541,7 +541,7 @@ const ICONS = {
             border-bottom: 2px solid #000000;
             color: #000000;
             font-weight: 800;
-            text-transform: uppercase;
+            
             font-size: 10px;
             position: sticky;
             top: 0;
@@ -561,7 +561,7 @@ const ICONS = {
             font-size: 10px;
             font-weight: 800;
             box-shadow: 1px 1px 0px #000000;
-            text-transform: uppercase;
+            
         }
 
         /* Banner thông báo nhãn */
@@ -616,7 +616,7 @@ const ICONS = {
             display: flex;
             align-items: center;
             gap: 8px;
-            text-transform: uppercase;
+            
             letter-spacing: 0.5px;
         }
         .autocvat-modal-body {
@@ -768,7 +768,7 @@ const ICONS = {
 
                     <div style="border-top: 2px solid #000000; padding-top: 10px; margin-top: 10px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                            <label style="margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase;">Gán nhãn hàng loạt (Batch):</label>
+                            <label style="margin: 0; font-size: 11px; font-weight: 700; ">Gán nhãn hàng loạt (Batch):</label>
                             <input type="number" class="autocvat-input" id="autocvat-batch-count" value="5" min="1" max="100" style="width: 55px; padding: 3px 6px;">
                         </div>
                         <div style="display: flex; gap: 6px;">
@@ -819,7 +819,7 @@ const ICONS = {
                     </div>
 
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase;">Đồng bộ từ CVAT Job</span>
+                        <span style="font-size: 11px; font-weight: 700; color: #475569; ">Đồng bộ từ CVAT Job</span>
                         <div style="display: flex; gap: 4px;">
                             <button class="autocvat-icon-btn" id="autocvat-btn-select-all" title="Bật tất cả" style="font-size: 10px; padding: 2px 6px; font-weight: 700;">Bật hết</button>
                             <button class="autocvat-icon-btn" id="autocvat-btn-deselect-all" title="Tắt tất cả" style="font-size: 10px; padding: 2px 6px; font-weight: 700;">Tắt hết</button>
@@ -845,7 +845,7 @@ const ICONS = {
 
                     <!-- Thêm nhãn thủ công -->
                     <div style="margin-top: 8px; padding: 8px; background: #ffffff; border: 2px solid #000000; border-radius: 4px; box-shadow: 2px 2px 0px #000000;">
-                        <label style="font-size: 10.5px; font-weight: 800; color: #000000; display: block; margin-bottom: 4px; text-transform: uppercase;">
+                        <label style="font-size: 10.5px; font-weight: 800; color: #000000; display: block; margin-bottom: 4px; ">
                             + Thêm nhãn thủ công nếu CVAT không tự nạp:
                         </label>
                         <div style="display: flex; gap: 4px;">
@@ -883,7 +883,7 @@ const ICONS = {
                     </div>
                     
                     <div style="background: #ffffff; border: 2px solid #000000; border-radius: 4px; box-shadow: 2px 2px 0px #000000; padding: 8px; margin-top: 10px;">
-                        <div style="font-weight: 800; font-size: 11px; margin-bottom: 6px; text-transform: uppercase;">
+                        <div style="font-weight: 800; font-size: 11px; margin-bottom: 6px; ">
                             Bộ Quy Chuẩn Dự Án (Guideline Rules)
                         </div>
                         <div class="autocvat-form-group" style="margin-bottom: 6px;">
@@ -898,7 +898,7 @@ const ICONS = {
 
                     <!-- GIỮ TOOL VĨNH VIỄN KHÔNG BỊ MẤT KHI F5 -->
                     <div style="background: #eff6ff; border: 2px solid #000000; border-radius: 4px; box-shadow: 3px 3px 0px #000000; padding: 10px; margin-top: 10px;">
-                        <div style="font-weight: 800; font-size: 11.5px; color: #1e3a8a; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; text-transform: uppercase;">
+                        <div style="font-weight: 800; font-size: 11.5px; color: #1e3a8a; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; ">
                             <span>${ICONS.bolt}</span> Giữ Tool Vĩnh Viễn Không Bị Mất Khi F5
                         </div>
                         <div style="font-size: 10.5px; font-weight: 600; color: #1e40af; margin-bottom: 8px; line-height: 1.4;">
@@ -919,7 +919,7 @@ const ICONS = {
             <div class="autocvat-footer">
                 <div style="display: flex; align-items: center; gap: 4px;">
                     <span class="autocvat-badge-version">v2.8</span>
-                    <span id="autocvat-status-msg">⚡ SẴN SÀNG SẢN XUẤT</span>
+                    <span id="autocvat-status-msg">SẴN SÀNG</span>
                 </div>
                 <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 1px 5px; border-radius: 3px;">CPU</span>
             </div>
@@ -1756,7 +1756,7 @@ const ICONS = {
                 frame: rawShape.frame,
                 label_id: Number(rawShape.label_id),
                 elements: elements,
-                points: rawShape.points,
+                points: [], // Bắt buộc là mảng rỗng [] theo chuẩn CVAT REST API để tránh lỗi 400 invalid length
                 occluded: false,
                 attributes: attrList,
                 source: 'manual'
@@ -2491,6 +2491,21 @@ const ICONS = {
         }
     }
 
+        function updateActiveLabelsSummary() {
+        const enabled = CONFIG.cvatLabels.filter(l => l.enabled);
+        if (!enabled.length) {
+            if (activeLabelsText) {
+                activeLabelsText.textContent = 'Chưa chọn nhãn nào (Sẽ không phát hiện)';
+                activeLabelsText.style.color = '#ef4444';
+            }
+        } else {
+            if (activeLabelsText) {
+                activeLabelsText.textContent = enabled.map(l => l.name).join(', ');
+                activeLabelsText.style.color = '#15803d';
+            }
+        }
+    }
+
     function populateLabels(rawLabels) {
         const savedMaps = getSavedLabelMappings();
 
@@ -2880,7 +2895,7 @@ const ICONS = {
                 const data = await resp.json();
                 headerDot.classList.add('online');
                 badgeDot.classList.add('online');
-                statusMsg.textContent = 'Server v2.7 kết nối ổn định.';
+                statusMsg.textContent = 'Đã kết nối AI Server';
                 deviceInfo.textContent = data.device_name || data.device || 'CPU';
                 if (Array.isArray(data.available_models)) {
                     CONFIG.availableModels = data.available_models;
@@ -2927,10 +2942,7 @@ const ICONS = {
         panel.style.display = 'none';
         badgeBtn.style.display = 'flex';
     });
-    badgeBtn.addEventListener('click', () => {
-        badgeBtn.style.display = 'none';
-        panel.style.display = 'flex';
-    });
+    // badgeBtn click is now handled cleanly in makeDraggable to prevent conflict with dragging
     btnClose.addEventListener('click', () => {
         panel.style.display = 'none';
         badgeBtn.style.display = 'flex';
@@ -2956,12 +2968,12 @@ const ICONS = {
     }
 
     async function init() {
-        console.log('[AutoCVAT v2.7] Đang khởi động widget...');
+        console.log('[AutoCVAT v2.8] Đang khởi động widget...');
         await checkServerHealth();
         setInterval(checkServerHealth, 15000);
 
         const jobId = getJobIdFromUrl();
-        console.log('[AutoCVAT v2.7] Job ID trích xuất:', jobId);
+        console.log('[AutoCVAT v2.8] Job ID trích xuất:', jobId);
         await fetchCvatJobLabels(jobId);
     }
 

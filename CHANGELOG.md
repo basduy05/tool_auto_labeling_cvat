@@ -6,6 +6,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 ---
 
 
+
+## [2.8.1] - 2026-11-17
+
+### Cải Tiến / Sửa Lỗi
+- Fix skeleton points 400 error, restore label auto-rendering, remove v2.7 text, and clean Vietnamese fonts
+
 ## [2.8.0] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
