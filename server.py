@@ -806,6 +806,7 @@ def health_check():
     """Health check endpoint with hardware details and available models."""
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
     device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+    base_dir = os.path.dirname(os.path.abspath(__file__))
     return {
         "status": "online",
         "service": "AutoCVAT Assistant API Server v2.8",
