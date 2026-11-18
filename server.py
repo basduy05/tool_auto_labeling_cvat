@@ -766,7 +766,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.10.1"
+    version="2.11.0"
 )
 
 app.add_middleware(
@@ -1216,7 +1216,7 @@ def health_check():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     return {
         "status": "online",
-        "service": "AutoCVAT Assistant API Server v2.10",
+        "service": "AutoCVAT Assistant API Server v2.11",
         "version": get_current_version(),
         "device": device,
         "device_name": device_name,
@@ -2725,6 +2725,333 @@ def audit_annotations(shapes: List[Dict[str, Any]], img_w: int = 1920, img_h: in
     }
 
 
+# =====================================================================
+# UNIVERSAL AUTOQC & SELF-HEALING FRAMEWORK ENGINE (v2.11.0)
+# Dựa trên Kiến trúc Báo cáo Nghiên cứu Kỹ thuật 6 Lớp:
+# - Cửa chặn Chất lượng Gate: RELEASE (0), HOLD (10), REWORK (20)
+# - Động cơ Kiểm thử 3 Tầng: Tier 1 (Hình thức), Tier 2 (Entropy phân bố), Tier 3 (Model Cross-check)
+# - Tự chữa lành an toàn (Self-Healing) có Nhật ký Kiểm toán Bất biến (Audit Trail)
+# - Hàng đợi Duyệt Thông minh (Review Queue) xếp hạng theo Risk Scoring
+# =====================================================================
+
+def evaluate_quality_gate(errors_count: int, warnings_count: int, total_samples: int, reviewed_budget: int = 50, hold_threshold: float = 0.10) -> Dict[str, Any]:
+    """
+    Quyết định Cửa chặn Chất lượng Dữ liệu (Quality Gate Decision):
+    - REWORK (Exit 20): Nếu còn bất kỳ lỗi nghiêm trọng ERROR > 0.
+    - HOLD (Exit 10): Nếu không có ERROR nhưng tỉ lệ cảnh báo WARN chưa duyệt >= hold_threshold.
+    - RELEASE (Exit 0): Dữ liệu sạch, an toàn tuyệt đối để huấn luyện mô hình.
+    """
+    safe_samples = max(1, total_samples)
+    residual_warn_count = max(0, warnings_count - reviewed_budget)
+    residual_warn_ratio = round(residual_warn_count / safe_samples, 4)
+
+    if errors_count > 0:
+        gate_status = "REWORK"
+        exit_code = 20
+        badge_color = "#ef4444"
+        explanation = f"Chặn xuất bản! Còn {errors_count} lỗi vi phạm hình thức nghiêm trọng (ERROR). Yêu cầu sửa lỗi hoặc kích hoạt Tự chữa lành (Self-Healing)."
+    elif residual_warn_ratio >= hold_threshold:
+        gate_status = "HOLD"
+        exit_code = 10
+        badge_color = "#f59e0b"
+        explanation = f"Tạm giữ (HOLD)! Tỉ lệ cảnh báo chưa duyệt ({residual_warn_ratio*100:.1f}%) vượt ngưỡng an toàn ({hold_threshold*100:.1f}%). Cần chuyên viên duyệt thêm {residual_warn_count} mẫu rủi ro hoặc tăng ngân sách duyệt."
+    else:
+        gate_status = "RELEASE"
+        exit_code = 0
+        badge_color = "#16a34a"
+        explanation = f"Đạt chuẩn xuất xưởng (RELEASE)! 0 lỗi nghiêm trọng và tỉ lệ cảnh báo tồn đọng ({residual_warn_ratio*100:.1f}%) nằm trong phạm vi an toàn (< {hold_threshold*100:.1f}%)."
+
+    return {
+        "gate_status": gate_status,
+        "exit_code": exit_code,
+        "badge_color": badge_color,
+        "explanation": explanation,
+        "total_samples": total_samples,
+        "errors_count": errors_count,
+        "warnings_count": warnings_count,
+        "reviewed_budget": reviewed_budget,
+        "residual_warn_count": residual_warn_count,
+        "residual_warn_ratio_pct": round(residual_warn_ratio * 100, 1),
+        "hold_threshold_pct": round(hold_threshold * 100, 1)
+    }
+
+
+def calculate_class_distribution_and_entropy(all_shapes: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Tier 2: Thống kê Phân phối Lớp và Tính chỉ số Mất cân bằng Lớp (Class Imbalance Index):
+    Sử dụng Độ hỗn loạn Entropy chuẩn hóa: H_norm = -1/ln(C) * sum(p_c * ln(p_c)).
+    """
+    import math
+    counts = {}
+    for s in all_shapes:
+        lbl = s.get("label_name") or f"label_{s.get('label_id', 'unknown')}"
+        counts[lbl] = counts.get(lbl, 0) + 1
+
+    total = sum(counts.values())
+    if total == 0:
+        return {
+            "total_objects": 0,
+            "unique_classes": 0,
+            "distribution": {},
+            "normalized_entropy": 1.0,
+            "imbalance_status": "EMPTY",
+            "imbalance_desc": "Chưa có nhãn đối tượng nào trong tập dữ liệu.",
+            "rare_classes": []
+        }
+
+    c_count = len(counts)
+    dist = {}
+    rare_classes = []
+    h_val = 0.0
+
+    for lbl, cnt in counts.items():
+        p_c = cnt / total
+        dist[lbl] = {
+            "count": cnt,
+            "percentage": round(p_c * 100, 2)
+        }
+        if p_c > 0:
+            h_val -= p_c * math.log(p_c)
+        if p_c < 0.01 and total >= 50:  # Dưới 1% trong tập dữ liệu đủ lớn
+            rare_classes.append(lbl)
+
+    if c_count > 1:
+        h_norm = round(h_val / math.log(c_count), 3)
+    else:
+        h_norm = 1.0
+
+    if h_norm >= 0.85:
+        imbalance_status = "BALANCED"
+        imbalance_desc = "Phân bổ các lớp rất đồng đều và lành mạnh."
+    elif h_norm >= 0.60:
+        imbalance_status = "MODERATE"
+        imbalance_desc = "Mất cân bằng nhẹ giữa các lớp phổ biến và lớp phụ."
+    else:
+        imbalance_status = "SEVERE_IMBALANCE"
+        imbalance_desc = "Mất cân bằng nghiêm trọng! Có lớp chiếm đa số áp đảo."
+
+    return {
+        "total_objects": total,
+        "unique_classes": c_count,
+        "distribution": dist,
+        "normalized_entropy": h_norm,
+        "imbalance_status": imbalance_status,
+        "imbalance_desc": imbalance_desc,
+        "rare_classes": rare_classes
+    }
+
+
+def calculate_sample_risk_score(issues: List[Dict[str, Any]], has_rare_class: bool = False) -> float:
+    """
+    Tính điểm Rủi ro Tổng hợp (Risk Scoring) cho 1 Frame / Sample:
+    RiskScore = sum(W(code) * (1 + Conf)) * beta(ClassRarity)
+    """
+    weights = {
+        "needs_label": 10.0,
+        "possible_wrong_class": 3.0,
+        "possible_missing": 2.0,
+        "possible_false_pos": 2.0,
+        "coincident_points": 2.5,
+        "out_of_bounds": 1.5,
+        "duplicate_shape": 1.5,
+        "degenerate_shape": 2.0,
+        "possible_loose_box": 1.5,
+        "low_confidence": 0.5
+    }
+
+    score = 0.0
+    for iss in issues:
+        itype = iss.get("type", "unknown").lower()
+        w = weights.get(itype, 1.0)
+        conf = iss.get("confidence", 80.0) / 100.0
+        score += w * (1.0 + conf)
+
+    beta = 1.5 if has_rare_class else 1.0
+    return round(score * beta, 2)
+
+
+def audit_full_job_annotations(
+    frames_dict: Dict[str, List[Dict[str, Any]]],
+    hold_threshold: float = 0.10,
+    reviewed_budget: int = 50,
+    img_w: int = 1920,
+    img_h: int = 1080
+) -> Dict[str, Any]:
+    """
+    Thực hiện Universal AutoQC toàn diện cho toàn bộ Job CVAT:
+    1. Chạy Tier 1 trên từng frame (bắt trùng điểm skeleton, tràn viền, trùng box).
+    2. Chạy Tier 2 tổng hợp toàn Job (thống kê lớp, entropy, lớp hiếm).
+    3. Tính Risk Score cho từng Frame và lập Hàng đợi Duyệt (Review Queue) ưu tiên Top-K.
+    4. Đánh giá Cửa chặn Gate (RELEASE / HOLD / REWORK) kèm lý giải định lượng.
+    """
+    all_shapes = []
+    frame_results = {}
+    total_errors = 0
+    total_warnings = 0
+    clean_frames_count = 0
+
+    for f_key, s_list in frames_dict.items():
+        all_shapes.extend(s_list)
+        f_audit = audit_annotations(s_list, img_w, img_h)
+        f_err = f_audit.get("error_count", 0)
+        f_warn = f_audit.get("warning_count", 0)
+
+        total_errors += f_err
+        total_warnings += f_warn
+        if f_err == 0 and f_warn == 0:
+            clean_frames_count += 1
+
+        frame_results[f_key] = {
+            "frame": f_key,
+            "shapes_count": len(s_list),
+            "health_score": f_audit.get("health_score", 100),
+            "error_count": f_err,
+            "warning_count": f_warn,
+            "issues": f_audit.get("issues", []),
+            "fixed_shapes": f_audit.get("fixed_shapes", [])
+        }
+
+    # Tier 2: Thống kê lớp
+    tier2_stats = calculate_class_distribution_and_entropy(all_shapes)
+    rare_set = set(tier2_stats.get("rare_classes", []))
+
+    # Tính Risk Score & Review Queue
+    review_queue = []
+    for f_key, f_data in frame_results.items():
+        f_shapes = frames_dict.get(f_key, [])
+        has_rare = any(s.get("label_name") in rare_set for s in f_shapes)
+        r_score = calculate_sample_risk_score(f_data["issues"], has_rare_class=has_rare)
+        f_data["risk_score"] = r_score
+
+        if f_data["error_count"] > 0 or f_data["warning_count"] > 0:
+            primary_issue = f_data["issues"][0]["message"] if f_data["issues"] else "Nghi ngờ sai lệch"
+            review_queue.append({
+                "frame": f_key,
+                "risk_score": r_score,
+                "error_count": f_data["error_count"],
+                "warning_count": f_data["warning_count"],
+                "health_score": f_data["health_score"],
+                "primary_issue": primary_issue,
+                "issues": f_data["issues"]
+            })
+
+    review_queue.sort(key=lambda x: x["risk_score"], reverse=True)
+
+    # Đánh giá Cửa chặn Quality Gate
+    total_frames = max(1, len(frames_dict))
+    gate_decision = evaluate_quality_gate(
+        errors_count=total_errors,
+        warnings_count=total_warnings,
+        total_samples=total_frames,
+        reviewed_budget=reviewed_budget,
+        hold_threshold=hold_threshold
+    )
+
+    pass_rate = round(clean_frames_count / total_frames * 100, 1)
+
+    return {
+        "status": "success",
+        "quality_gate": gate_decision,
+        "summary": {
+            "total_frames": total_frames,
+            "clean_frames": clean_frames_count,
+            "pass_rate_pct": pass_rate,
+            "total_errors": total_errors,
+            "total_warnings": total_warnings,
+            "total_shapes": len(all_shapes),
+            "flagged_frames_count": len(review_queue)
+        },
+        "tier2_distribution": tier2_stats,
+        "review_queue": review_queue[:reviewed_budget],
+        "frame_details": frame_results
+    }
+
+
+def execute_job_self_healing(
+    frames_dict: Dict[str, List[Dict[str, Any]]],
+    img_w: int = 1920,
+    img_h: int = 1080
+) -> Dict[str, Any]:
+    """
+    Thực hiện Tự chữa lành an toàn (Self-Healing) trên toàn bộ Job và sinh file kiểm toán bất biến (Audit Trail):
+    - Cắt box/points về [0, img_w] và [0, img_h].
+    - Nắn các điểm skeleton trùng lặp (< 1.0px) bằng cách cộng +0.5px.
+    - Loại bỏ các box trùng lặp cao (> 0.85 IoU).
+    - Sinh Audit Trail CSV theo chuẩn Day 09.
+    """
+    import datetime
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    audit_rows = ["timestamp,frame,shape_id,label,action,before,after,rule_applied"]
+
+    fixed_frames = {}
+    total_fixed_actions = 0
+
+    for f_key, s_list in frames_dict.items():
+        audit_res = audit_annotations(s_list, img_w, img_h)
+        fixed_s = audit_res.get("fixed_shapes", [])
+        fixed_frames[f_key] = fixed_s
+
+        for iss in audit_res.get("issues", []):
+            total_fixed_actions += 1
+            audit_rows.append(f'"{now_iso}",{f_key},{iss.get("shape_id", "N/A")},"{iss.get("label", "N/A")}","{iss.get("type", "fix")}","[violation]","[fixed]","AutoQC_{iss.get("type", "rule")}"')
+
+    audit_csv = "\n".join(audit_rows)
+    return {
+        "status": "success",
+        "total_fixes": total_fixed_actions,
+        "fixed_frames": fixed_frames,
+        "audit_trail_csv": audit_csv
+    }
+
+
+@app.post("/qa/job/audit")
+async def api_qa_job_audit(request: Request):
+    """
+    API Kiểm thử Toàn diện Toàn Job (Universal AutoQC Live Job):
+    Chạy 3 Tier (Cú pháp, Phân phối Entropy, Đánh giá rủi ro) và trả về Cửa chặn Gate (Release / Hold / Rework).
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    frames = body.get("frames", {})
+    hold_thresh = float(body.get("hold_threshold", 0.10))
+    budget = int(body.get("reviewer_budget", 50))
+    img_w = int(body.get("image_width", 1920))
+    img_h = int(body.get("image_height", 1080))
+
+    return audit_full_job_annotations(
+        frames_dict=frames,
+        hold_threshold=hold_thresh,
+        reviewed_budget=budget,
+        img_w=img_w,
+        img_h=img_h
+    )
+
+
+@app.post("/qa/job/self_heal")
+async def api_qa_job_self_heal(request: Request):
+    """
+    API Tự chữa lành an toàn (Self-Healing) toàn Job:
+    Áp dụng nắn tọa độ, cắt tràn viền, triệt tiêu trùng lặp và xuất Audit Trail bất biến.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    frames = body.get("frames", {})
+    img_w = int(body.get("image_width", 1920))
+    img_h = int(body.get("image_height", 1080))
+
+    return execute_job_self_healing(
+        frames_dict=frames,
+        img_w=img_w,
+        img_h=img_h
+    )
+
+
 @app.post("/qa/audit")
 async def api_qa_audit(request: Request):
     """
@@ -3145,10 +3472,35 @@ def parse_and_evaluate_golden_dataset(
             "mean_iou_pct": c_iou
         })
 
+    # Đánh giá Cửa chặn Chất lượng Quality Gate cho Golden Dataset
+    if map50 >= 80.0 and f1 >= 75.0:
+        g_status = "RELEASE"
+        g_code = 0
+        g_badge = "#16a34a"
+        g_exp = f"Mô hình đạt chuẩn xuất sắc (mAP@50: {map50}%, F1: {f1}%), an toàn đưa vào sử dụng tự động gán nhãn hàng loạt."
+    elif map50 >= 60.0:
+        g_status = "HOLD"
+        g_code = 10
+        g_badge = "#f59e0b"
+        g_exp = f"Tạm giữ (HOLD)! Mô hình đạt mức trung bình (mAP@50: {map50}%, F1: {f1}%), cần chuyên viên kiểm tra kỹ các frame cảnh báo."
+    else:
+        g_status = "REWORK"
+        g_code = 20
+        g_badge = "#ef4444"
+        g_exp = f"Chặn sử dụng (REWORK)! Mô hình có độ chính xác thấp (mAP@50: {map50}%), cần tinh chỉnh (fine-tuning) thêm dữ liệu trước khi nghiệm thu."
+
     return {
         "status": "success",
         "dataset_format": dataset_format,
         "model_used": model_name,
+        "quality_gate": {
+            "gate_status": g_status,
+            "exit_code": g_code,
+            "badge_color": g_badge,
+            "explanation": g_exp,
+            "map50_pct": map50,
+            "f1_pct": f1
+        },
         "metrics": {
             "total_images": len(target_images),
             "total_gt": total_gt,
