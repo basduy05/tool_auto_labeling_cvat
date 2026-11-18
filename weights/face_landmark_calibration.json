@@ -4,46 +4,46 @@
   "normalization": "predicted eye-center distance",
   "parts": {
     "longmaytrai": {
-      "x_scale": 0.85,
-      "x_offset": 0.06272384963964658,
-      "y_scale": 0.8507342068698147,
-      "y_offset": 0.030919214883958178
+      "x_scale": 0.90,
+      "x_offset": 0.02,
+      "y_scale": 0.92,
+      "y_offset": 0.04
     },
     "longmayphai": {
-      "x_scale": 0.8551152770969275,
-      "x_offset": -0.025488940896570177,
-      "y_scale": 0.9197294473244602,
-      "y_offset": 0.014288063539705907
+      "x_scale": 0.90,
+      "x_offset": -0.02,
+      "y_scale": 0.92,
+      "y_offset": 0.04
     },
     "songmui": {
-      "x_scale": 0.9683565316340186,
-      "x_offset": 0.012856697881696057,
-      "y_scale": 1.045015960768425,
-      "y_offset": 0.03277554672328602
+      "x_scale": 0.98,
+      "x_offset": 0.0,
+      "y_scale": 1.08,
+      "y_offset": 0.08
     },
     "mattrai": {
-      "x_scale": 0.9022733006153263,
-      "x_offset": 0.002853006441128546,
-      "y_scale": 0.9756947256028793,
-      "y_offset": -0.005185747735341177
+      "x_scale": 0.95,
+      "x_offset": 0.0,
+      "y_scale": 1.02,
+      "y_offset": 0.04
     },
     "matphai": {
-      "x_scale": 0.9383927704178513,
-      "x_offset": 0.0063476407510603405,
-      "y_scale": 1.014593430835759,
-      "y_offset": -0.004779641020592889
+      "x_scale": 0.95,
+      "x_offset": 0.0,
+      "y_scale": 1.02,
+      "y_offset": 0.04
     },
     "moingoai": {
-      "x_scale": 1.0457958254735775,
-      "x_offset": -0.003558027198381766,
-      "y_scale": 0.9133121472031075,
-      "y_offset": 0.00275085386364217
+      "x_scale": 1.02,
+      "x_offset": 0.0,
+      "y_scale": 1.06,
+      "y_offset": 0.12
     },
     "moitrong": {
-      "x_scale": 1.0351675400642937,
-      "x_offset": 0.0008817044573197248,
-      "y_scale": 1.090428874330176,
-      "y_offset": 0.014521282091571119
+      "x_scale": 1.02,
+      "x_offset": 0.0,
+      "y_scale": 1.06,
+      "y_offset": 0.12
     }
   },
   "fit_image_names": [

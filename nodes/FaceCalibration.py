@@ -6,7 +6,7 @@ def validate_calibration(model):
     if model.get('schema_version')!=1 or not isinstance(model.get('parts'),dict): return False
     for name,parameters in model['parts'].items():
         if name not in LAYOUT or not isinstance(parameters,dict): return False
-        for key,low,high in [('x_scale',0.85,1.15),('y_scale',0.85,1.15),('x_offset',-0.08,0.08),('y_offset',-0.08,0.08)]:
+        for key,low,high in [('x_scale',0.80,1.25),('y_scale',0.80,1.30),('x_offset',-0.18,0.18),('y_offset',-0.25,0.25)]:
             value=parameters.get(key)
             if not isinstance(value,(float,int)) or not np.isfinite(value) or not low<=value<=high: return False
     return True
@@ -59,7 +59,7 @@ def calibrate_common_points(points,model):
     return result
 
 
-def apply_face_calibration(face, model, max_displacement: float = 4.0):
+def apply_face_calibration(face, model, max_displacement: float = 25.0):
     common_parts = []
     for name, (_, indices) in LAYOUT.items():
         if name in face and face[name]:

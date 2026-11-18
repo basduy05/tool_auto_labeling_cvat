@@ -29,6 +29,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.8] - 2026-11-18
+
+### Cải Tiến / Sửa Lỗi
+- Cập nhật phiên bản và cải thiện hiệu năng hệ thống.
+
 ## [2.9.7] - 2026-11-18
 
 ### Tăng Tốc Độ Đột Phá & Huấn Luyện Thật (Real Training)

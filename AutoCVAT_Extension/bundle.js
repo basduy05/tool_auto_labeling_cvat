@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.9.7 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.8 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.7';
-    const APP_COMMIT_SHA = 'b59e660';
+    const APP_VERSION = '2.9.8';
+    const APP_COMMIT_SHA = '74cf8a1';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)

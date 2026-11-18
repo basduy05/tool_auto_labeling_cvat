@@ -314,6 +314,85 @@ MODEL_PROFILES = {
     }
 }
 
+
+def reconstruct_face_from_yolo_keypoints(kpts: np.ndarray, img_shape: Tuple[int, int]) -> Dict[str, Any]:
+    """Tái cấu trúc 7 thành phần giải phẫu khuôn mặt từ 5 mốc đầu của YOLO Pose khi MediaPipe bị mất dấu."""
+    nose, leye, reye, lear, rear = kpts[:5]
+    eye_center = (leye + reye) / 2.0
+    eye_dist = max(8.0, float(np.linalg.norm(leye - reye)))
+    face_dir = nose - eye_center
+    face_len = max(6.0, float(np.linalg.norm(face_dir)))
+    u_face = face_dir / face_len
+    u_ortho = np.array([-u_face[1], u_face[0]])
+
+    # 1. songmui: 6 điểm từ giữa 2 mắt đến chóp mũi
+    songmui = []
+    for t in np.linspace(0.2, 1.0, 6):
+        pt = eye_center + t * face_dir
+        songmui.extend([round(float(pt[0]), 1), round(float(pt[1]), 1)])
+
+    # 2. mattrai (polygon 8 điểm quanh mắt trái)
+    r_eye = max(3.0, eye_dist * 0.18)
+    mattrai = []
+    for ang in np.linspace(0, 2 * np.pi, 8, endpoint=False):
+        pt = leye + r_eye * (np.cos(ang) * u_ortho + np.sin(ang) * 0.6 * u_face)
+        mattrai.extend([round(float(pt[0]), 1), round(float(pt[1]), 1)])
+
+    # 3. matphai (polygon 8 điểm quanh mắt phải)
+    matphai = []
+    for ang in np.linspace(0, 2 * np.pi, 8, endpoint=False):
+        pt = reye + r_eye * (np.cos(ang) * u_ortho + np.sin(ang) * 0.6 * u_face)
+        matphai.extend([round(float(pt[0]), 1), round(float(pt[1]), 1)])
+
+    # 4. longmaytrai (5 điểm)
+    brow_offset = -0.35 * face_len * u_face
+    longmaytrai = []
+    for t in np.linspace(-0.5, 0.5, 5):
+        pt = leye + brow_offset + t * eye_dist * 0.4 * u_ortho
+        longmaytrai.extend([round(float(pt[0]), 1), round(float(pt[1]), 1)])
+
+    # 5. longmayphai (5 điểm)
+    longmayphai = []
+    for t in np.linspace(-0.5, 0.5, 5):
+        pt = reye + brow_offset + t * eye_dist * 0.4 * u_ortho
+        longmayphai.extend([round(float(pt[0]), 1), round(float(pt[1]), 1)])
+
+    # 6. moingoai & moitrong
+    mouth_center = nose + 0.6 * face_dir
+    mouth_w = eye_dist * 0.55
+    mouth_h = face_len * 0.25
+    moingoai = []
+    for ang in np.linspace(0, 2 * np.pi, 10, endpoint=False):
+        pt = mouth_center + (np.cos(ang) * mouth_w * 0.5 * u_ortho + np.sin(ang) * mouth_h * 0.5 * u_face)
+        moingoai.extend([round(float(pt[0]), 1), round(float(pt[1]), 1)])
+
+    moitrong = []
+    for ang in np.linspace(0, 2 * np.pi, 8, endpoint=False):
+        pt = mouth_center + (np.cos(ang) * mouth_w * 0.3 * u_ortho + np.sin(ang) * mouth_h * 0.3 * u_face)
+        moitrong.extend([round(float(pt[0]), 1), round(float(pt[1]), 1)])
+
+    all_pts_flat = songmui + mattrai + matphai + longmaytrai + longmayphai + moingoai
+    xs = all_pts_flat[0::2]
+    ys = all_pts_flat[1::2]
+    pad = eye_dist * 0.3
+    box = [round(max(0.0, min(xs) - pad), 1), round(max(0.0, min(ys) - pad), 1),
+           round(min(img_shape[1], max(xs) + pad), 1), round(min(img_shape[0], max(ys) + pad), 1)]
+
+    return {
+        'needs_review': False,
+        'localization_disagreement_px': None,
+        'box': box,
+        'songmui': songmui,
+        'mattrai': mattrai,
+        'matphai': matphai,
+        'longmaytrai': longmaytrai,
+        'longmayphai': longmayphai,
+        'moingoai': moingoai,
+        'moitrong': moitrong,
+        'reconstructed_from_pose': True
+    }
+
+
 class FaceLandmarkDetector:
     _instance = None
 
@@ -608,6 +687,72 @@ class FaceLandmarkDetector:
 
                 faces_data.append(face_dict)
 
+            # YOLO-Guided Anchor Alignment: Neo chuẩn tọa độ mắt/mũi từ YOLO11 Face DMS
+            # Khắc phục triệt để lỗi MediaPipe bị trượt mốc lên trán do nếp nhăn trán hoặc kính mắt ban đêm IR
+            if faces_data:
+                try:
+                    available = get_available_models()
+                    pose_m_name = "yolo11_face_dms.pt" if "yolo11_face_dms.pt" in available else ("yolo11n-pose.pt" if "yolo11n-pose.pt" in available else None)
+                    if pose_m_name:
+                        pose_model = load_model(pose_m_name)
+                        p_res = pose_model.predict(source=img_bgr, conf=0.15, imgsz=640, verbose=False)
+                        if p_res and len(p_res[0].boxes) > 0:
+                            y_kpts = p_res[0].keypoints.xy[0].cpu().numpy()
+                            if len(y_kpts) >= 3 and y_kpts[0][0] > 0 and y_kpts[1][0] > 0 and y_kpts[2][0] > 0:
+                                y_eye_center = (y_kpts[1] + y_kpts[2]) / 2.0
+                                for fd in faces_data:
+                                    mp_eyes = []
+                                    if fd.get('mattrai'):
+                                        mp_eyes.extend(fd['mattrai'])
+                                    if fd.get('matphai'):
+                                        mp_eyes.extend(fd['matphai'])
+                                    if len(mp_eyes) >= 4:
+                                        mp_eye_arr = np.array(mp_eyes).reshape(-1, 2)
+                                        mp_eye_center = mp_eye_arr.mean(axis=0)
+                                        divergence = float(np.linalg.norm(mp_eye_center - y_eye_center))
+                                        mp_nose_tip = np.array(fd['songmui'][-2:]) if fd.get('songmui') and len(fd['songmui']) >= 2 else None
+                                        y_nose = y_kpts[0]
+                                        nose_divergence = float(np.linalg.norm(mp_nose_tip - y_nose)) if mp_nose_tip is not None else 0.0
+                                        # Nếu tâm mắt hoặc mốc mũi lệch so với YOLO DMS > 5px (trượt mốc lên trán do hồng ngoại / kính mắt)
+                                        if divergence > 5.0 or nose_divergence > 5.0:
+                                            if nose_divergence > 5.0 and divergence > 5.0:
+                                                delta = 0.5 * (y_eye_center - mp_eye_center) + 0.5 * (y_nose - mp_nose_tip)
+                                            elif divergence > 5.0:
+                                                delta = y_eye_center - mp_eye_center
+                                            else:
+                                                delta = y_nose - mp_nose_tip
+                                            for pk in ("longmaytrai", "longmayphai", "songmui", "mattrai", "matphai", "moingoai", "moitrong"):
+                                                if fd.get(pk) and isinstance(fd[pk], list):
+                                                    shifted_pts = []
+                                                    for i in range(0, len(fd[pk]), 2):
+                                                        shifted_pts.extend([round(fd[pk][i] + float(delta[0]), 1),
+                                                                            round(fd[pk][i+1] + float(delta[1]), 1)])
+                                                    fd[pk] = shifted_pts
+                                            bx = fd['box']
+                                            fd['box'] = [round(bx[0] + float(delta[0]), 1), round(bx[1] + float(delta[1]), 1),
+                                                         round(bx[2] + float(delta[0]), 1), round(bx[3] + float(delta[1]), 1)]
+                                            fd['yolo_aligned'] = True
+                except Exception as align_err:
+                    print(f"[AutoCVAT AI Server] YOLO Anchor Alignment warning: {align_err}")
+            else:
+                # Nếu MediaPipe không tìm thấy khuôn mặt (do tài xế nghiêng đầu góc lớn > 35° hoặc cúi gập)
+                # Kích hoạt Anatomical Prior Reconstruction: Tái cấu trúc 7 vùng giải phẫu từ 5 mốc đầu của YOLO DMS
+                try:
+                    available = get_available_models()
+                    pose_m_name = "yolo11_face_dms.pt" if "yolo11_face_dms.pt" in available else ("yolo11n-pose.pt" if "yolo11n-pose.pt" in available else None)
+                    if pose_m_name:
+                        pose_model = load_model(pose_m_name)
+                        p_res = pose_model.predict(source=img_bgr, conf=0.15, imgsz=640, verbose=False)
+                        if p_res and len(p_res[0].boxes) > 0:
+                            for pi in range(len(p_res[0].boxes)):
+                                kpts = p_res[0].keypoints.xy[pi].cpu().numpy() if p_res[0].keypoints is not None else None
+                                if kpts is not None and len(kpts) >= 5 and kpts[0][0] > 0 and kpts[0][1] > 0:
+                                    recon_face = reconstruct_face_from_yolo_keypoints(kpts, (h, w))
+                                    if recon_face:
+                                        faces_data.append(recon_face)
+                except Exception as recon_err:
+                    print(f"[AutoCVAT AI Server] Fallback face reconstruction warning: {recon_err}")
+
             # Sắp xếp theo diện tích giảm dần: Khuôn mặt tài xế luôn có diện tích lớn nhất
             faces_data.sort(key=lambda f: (f['box'][2] - f['box'][0]) * (f['box'][3] - f['box'][1]), reverse=True)
             # Trong môi trường giám sát cabin DMS, giữ lại khuôn mặt tài xế chính diện rõ nhất
@@ -621,7 +766,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.9.7"
+    version="2.9.8"
 )
 
 app.add_middleware(

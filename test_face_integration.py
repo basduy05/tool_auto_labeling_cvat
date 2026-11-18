@@ -88,6 +88,21 @@ class FaceIntegrationTests(unittest.TestCase):
         self.assertEqual(result['shapes'][0]['can_review'], 'true')
         self.assertEqual(result['shapes'][0]['localization_disagreement_px'], 8.5)
 
+    def test_reconstruct_face_from_yolo_keypoints_generates_all_seven_parts(self):
+        kpts = np.array([
+            [225.0, 270.0],  # nose
+            [235.0, 250.0],  # leye
+            [205.0, 275.0],  # reye
+            [250.0, 230.0],  # lear
+            [190.0, 280.0]   # rear
+        ])
+        face = server.reconstruct_face_from_yolo_keypoints(kpts, (600, 800))
+        for key in ('songmui', 'mattrai', 'matphai', 'longmaytrai', 'longmayphai', 'moingoai', 'moitrong'):
+            self.assertIn(key, face)
+            self.assertGreater(len(face[key]), 0)
+        self.assertTrue(face.get('reconstructed_from_pose'))
+        self.assertEqual(len(face['box']), 4)
+
 
 if __name__ == '__main__':
     unittest.main()
