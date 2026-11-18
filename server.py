@@ -766,7 +766,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.10.0"
+    version="2.10.1"
 )
 
 app.add_middleware(
@@ -1237,6 +1237,18 @@ def shutdown_server():
     return {"status": "shutting_down", "message": "AutoCVAT Server is shutting down."}
 
 
+def is_remote_newer(rem: str, cur: str) -> bool:
+    """So sánh phiên bản ngữ nghĩa (SemVer) giữa remote và current."""
+    if not rem or not cur:
+        return False
+    try:
+        r_parts = [int(p) for p in rem.replace("v", "").strip().split(".") if p.isdigit()]
+        c_parts = [int(p) for p in cur.replace("v", "").strip().split(".") if p.isdigit()]
+        return r_parts > c_parts
+    except Exception:
+        return False
+
+
 @app.get("/api/update/check")
 def check_for_updates():
     """Kiểm tra xem có commit hoặc code mới trên GitHub Remote không (kết hợp cả raw VERSION, git fetch và commit SHA)."""
@@ -1337,30 +1349,23 @@ def check_for_updates():
 
     # 5. Phân loại chuẩn xác: Version mới vs Bản vá nhỏ (Patch)
     if has_update:
-        if remote_ver and remote_ver != current_ver:
-            try:
-                cur_parts = [int(p) for p in current_ver.split(".") if p.isdigit()]
-                rem_parts = [int(p) for p in remote_ver.split(".") if p.isdigit()]
-                if rem_parts > cur_parts:
-                    update_type = "version"
-                    is_patch = False
-                else:
-                    update_type = "patch"
-                    is_patch = True
-            except Exception:
-                update_type = "version"
-                is_patch = False
-        else:
-            # Phiên bản giữ nguyên nhưng mã nguồn trên GitHub đã có commit mới -> Bản vá (Patch)
+        if remote_ver and is_remote_newer(remote_ver, current_ver):
+            update_type = "version"
+            is_patch = False
+        elif commits_behind > 0:
             update_type = "patch"
             is_patch = True
+        else:
+            has_update = False
+            update_type = "none"
+            is_patch = False
 
     return {
         "has_update": has_update,
         "is_patch": is_patch,
         "update_type": update_type,
         "current_version": current_ver,
-        "remote_version": remote_ver or current_ver,
+        "remote_version": remote_ver if is_remote_newer(remote_ver, current_ver) else current_ver,
         "local_commit": local_commit[:7] if local_commit else "",
         "latest_commit": latest_commit,
         "commits_behind": commits_behind,
@@ -2855,6 +2860,343 @@ async def api_qa_benchmark(
         "ground_truth_comparison": gt_comparison,
         "shapes": pred_shapes
     }
+
+
+def parse_and_evaluate_golden_dataset(
+    zip_bytes: bytes,
+    model_name: str = "yolo11_face_dms.pt",
+    task: str = "detect",
+    conf: float = 0.25,
+    iou_thresh: float = 0.50,
+    max_images: int = 100
+) -> Dict[str, Any]:
+    """
+    Giải nén và đánh giá mô hình dựa trên tệp Golden Dataset (.zip).
+    Tự động hỗ trợ các định dạng:
+    1. CVAT XML 1.1 (annotations.xml + images/ hoặc ảnh cùng cấp)
+    2. COCO JSON (annotations/*.json + images/)
+    3. YOLO Format (labels/*.txt + images/)
+    """
+    import zipfile
+    import io
+    import xml.etree.ElementTree as ET
+
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        namelist = zf.namelist()
+        dataset_format = "Unknown"
+        image_annotations = {}
+        image_bytes_map = {}
+
+        img_extensions = ('.jpg', '.jpeg', '.png', '.bmp', '.webp')
+        for name in namelist:
+            if name.lower().endswith(img_extensions) and not name.startswith("__MACOSX"):
+                base_img_name = os.path.basename(name)
+                content = zf.read(name)
+                image_bytes_map[base_img_name] = content
+                image_bytes_map[name] = content
+
+        has_cvat_xml = any(name.endswith("annotations.xml") for name in namelist)
+        coco_json_files = [n for n in namelist if n.endswith(".json") and not n.startswith("__MACOSX")]
+        has_coco_json = len(coco_json_files) > 0 and not has_cvat_xml
+
+        if has_cvat_xml:
+            dataset_format = "CVAT XML 1.1"
+            xml_path = [n for n in namelist if n.endswith("annotations.xml")][0]
+            xml_data = zf.read(xml_path).decode("utf-8", errors="ignore")
+            root = ET.fromstring(xml_data)
+            for img_tag in root.findall(".//image"):
+                img_name = img_tag.get("name", "")
+                base_name = os.path.basename(img_name)
+                gt_list = []
+                for box in img_tag.findall(".//box"):
+                    lbl = box.get("label", "object")
+                    xtl = float(box.get("xtl", 0))
+                    ytl = float(box.get("ytl", 0))
+                    xbr = float(box.get("xbr", 0))
+                    ybr = float(box.get("ybr", 0))
+                    gt_list.append({"label": lbl, "box": [xtl, ytl, xbr, ybr], "type": "rectangle"})
+                for poly in img_tag.findall(".//polygon"):
+                    lbl = poly.get("label", "object")
+                    pts_str = poly.get("points", "")
+                    pts = []
+                    for pair in pts_str.split(";"):
+                        if "," in pair:
+                            pts.extend([float(v) for v in pair.split(",")])
+                    if pts:
+                        xs = pts[0::2]
+                        ys = pts[1::2]
+                        box_equiv = [min(xs), min(ys), max(xs), max(ys)]
+                        gt_list.append({"label": lbl, "box": box_equiv, "poly_points": pts, "type": "polygon"})
+                for pts_tag in img_tag.findall(".//points"):
+                    lbl = pts_tag.get("label", "object")
+                    pts_str = pts_tag.get("points", "")
+                    pts = []
+                    for pair in pts_str.split(";"):
+                        if "," in pair:
+                            pts.extend([float(v) for v in pair.split(",")])
+                    if pts:
+                        xs = pts[0::2]
+                        ys = pts[1::2]
+                        box_equiv = [min(xs), min(ys), max(xs), max(ys)]
+                        gt_list.append({"label": lbl, "box": box_equiv, "raw_points": pts, "type": "points"})
+                for skel in img_tag.findall(".//skeleton"):
+                    lbl = skel.get("label", "object")
+                    all_pts = []
+                    for p in skel.findall(".//points"):
+                        pts_str = p.get("points", "")
+                        for pair in pts_str.split(";"):
+                            if "," in pair:
+                                all_pts.extend([float(v) for v in pair.split(",")])
+                    if all_pts:
+                        xs = all_pts[0::2]
+                        ys = all_pts[1::2]
+                        box_equiv = [min(xs), min(ys), max(xs), max(ys)]
+                        gt_list.append({"label": lbl, "box": box_equiv, "raw_points": all_pts, "type": "skeleton"})
+
+                image_annotations[base_name] = gt_list
+
+        elif has_coco_json:
+            dataset_format = "COCO JSON"
+            json_path = coco_json_files[0]
+            coco_data = json.loads(zf.read(json_path).decode("utf-8", errors="ignore"))
+            cat_map = {c["id"]: c.get("name", "object") for c in coco_data.get("categories", [])}
+            img_id_to_name = {img["id"]: os.path.basename(img.get("file_name", "")) for img in coco_data.get("images", [])}
+            for ann in coco_data.get("annotations", []):
+                i_id = ann.get("image_id")
+                b_name = img_id_to_name.get(i_id)
+                if not b_name: continue
+                bbox = ann.get("bbox", [])
+                if len(bbox) == 4:
+                    x1, y1, w, h = bbox
+                    x2, y2 = x1 + w, y1 + h
+                    lbl = cat_map.get(ann.get("category_id"), "object")
+                    if b_name not in image_annotations:
+                        image_annotations[b_name] = []
+                    image_annotations[b_name].append({"label": lbl, "box": [x1, y1, x2, y2], "type": "rectangle"})
+
+        else:
+            txt_files = [n for n in namelist if n.endswith(".txt") and not n.startswith("__MACOSX") and not n.endswith("classes.txt")]
+            if txt_files:
+                dataset_format = "YOLO TXT"
+                classes = []
+                for cf in namelist:
+                    if cf.endswith("classes.txt") or cf.endswith("obj.names"):
+                        classes = [c.strip() for c in zf.read(cf).decode("utf-8", errors="ignore").splitlines() if c.strip()]
+                        break
+                for tf in txt_files:
+                    stem = Path(tf).stem
+                    txt_lines = zf.read(tf).decode("utf-8", errors="ignore").splitlines()
+                    gt_list = []
+                    for line in txt_lines:
+                        parts = line.strip().split()
+                        if len(parts) >= 5:
+                            cls_id = int(parts[0])
+                            lbl = classes[cls_id] if cls_id < len(classes) else f"class_{cls_id}"
+                            xc, yc, w, h = [float(v) for v in parts[1:5]]
+                            gt_list.append({"label": lbl, "norm_box": [xc, yc, w, h], "type": "rectangle"})
+                    for ext in img_extensions:
+                        candidate = f"{stem}{ext}"
+                        if candidate in image_bytes_map:
+                            image_annotations[candidate] = gt_list
+                            break
+            else:
+                dataset_format = "Folder of Images"
+
+    target_images = [img_name for img_name in image_annotations.keys() if img_name in image_bytes_map]
+    if not target_images:
+        target_images = list(image_bytes_map.keys())[:max_images]
+    else:
+        target_images = target_images[:max_images]
+
+    if not target_images:
+        raise ValueError("Không tìm thấy tệp ảnh nào hợp lệ trong file zip Golden Dataset.")
+
+    class_stats = {}
+    latencies = []
+    total_gt = 0
+    total_pred = 0
+    worst_cases = []
+
+    for img_name in target_images:
+        raw_bytes = image_bytes_map[img_name]
+        img = decode_image_bytes(raw_bytes)
+        h_img, w_img = img.shape[:2]
+
+        t0 = time.time()
+        inference_res = execute_model_inference(
+            img=img,
+            model_name=model_name,
+            task=task,
+            conf=conf,
+            iou=iou_thresh
+        )
+        lat_ms = (time.time() - t0) * 1000.0
+        latencies.append(lat_ms)
+
+        pred_shapes = inference_res.get("shapes", [])
+        total_pred += len(pred_shapes)
+
+        gt_raw = image_annotations.get(img_name, [])
+        gt_shapes = []
+        for g in gt_raw:
+            lbl = g["label"].lower()
+            if "norm_box" in g:
+                xc, yc, w_b, h_b = g["norm_box"]
+                x1 = (xc - w_b / 2.0) * w_img
+                y1 = (yc - h_b / 2.0) * h_img
+                x2 = (xc + w_b / 2.0) * w_img
+                y2 = (yc + h_b / 2.0) * h_img
+                gt_shapes.append({"label": lbl, "box": [x1, y1, x2, y2]})
+            elif "box" in g:
+                gt_shapes.append({"label": lbl, "box": g["box"]})
+            else:
+                gt_shapes.append({"label": lbl, "box": [0, 0, 0, 0]})
+
+        total_gt += len(gt_shapes)
+
+        for g in gt_shapes:
+            lbl = g["label"]
+            if lbl not in class_stats:
+                class_stats[lbl] = {"gt": 0, "pred": 0, "tp": 0, "fp": 0, "fn": 0, "ious": []}
+            class_stats[lbl]["gt"] += 1
+
+        matched_gt_indices = set()
+        img_tp = 0
+        img_fp = 0
+
+        for p in pred_shapes:
+            p_lbl = (p.get("label_name") or "object").lower()
+            if p_lbl not in class_stats:
+                class_stats[p_lbl] = {"gt": 0, "pred": 0, "tp": 0, "fp": 0, "fn": 0, "ious": []}
+            class_stats[p_lbl]["pred"] += 1
+
+            p_box = p.get("points") or []
+            best_iou = 0.0
+            best_gt_idx = -1
+
+            if len(p_box) == 4:
+                for g_idx, g in enumerate(gt_shapes):
+                    if g_idx in matched_gt_indices:
+                        continue
+                    iou_val = box_iou(p_box, g["box"])
+                    if iou_val > best_iou:
+                        best_iou = iou_val
+                        best_gt_idx = g_idx
+
+            if best_iou >= iou_thresh and best_gt_idx != -1:
+                matched_gt_indices.add(best_gt_idx)
+                class_stats[p_lbl]["tp"] += 1
+                class_stats[p_lbl]["ious"].append(best_iou)
+                img_tp += 1
+            else:
+                class_stats[p_lbl]["fp"] += 1
+                img_fp += 1
+
+        img_fn = 0
+        for g_idx, g in enumerate(gt_shapes):
+            if g_idx not in matched_gt_indices:
+                lbl = g["label"]
+                class_stats[lbl]["fn"] += 1
+                img_fn += 1
+
+        if (img_fn + img_fp) > 0 and len(worst_cases) < 5:
+            worst_cases.append({
+                "image": img_name,
+                "gt_count": len(gt_shapes),
+                "pred_count": len(pred_shapes),
+                "false_positives": img_fp,
+                "false_negatives": img_fn,
+                "latency_ms": round(lat_ms, 1)
+            })
+
+    all_tp = sum(st["tp"] for st in class_stats.values())
+    all_fp = sum(st["fp"] for st in class_stats.values())
+    all_fn = sum(st["fn"] for st in class_stats.values())
+
+    precision = round(all_tp / (all_tp + all_fp) * 100, 1) if (all_tp + all_fp) > 0 else 0.0
+    recall = round(all_tp / (all_tp + all_fn) * 100, 1) if (all_tp + all_fn) > 0 else 0.0
+    f1 = round(2 * precision * recall / (precision + recall), 1) if (precision + recall) > 0 else 0.0
+
+    all_ious = [val for st in class_stats.values() for val in st["ious"]]
+    mean_iou = round(float(np.mean(all_ious)) * 100, 1) if all_ious else 0.0
+    valid_precisions = [st["tp"] / max(1, st["tp"] + st["fp"]) * 100 for st in class_stats.values() if st["gt"] > 0]
+    map50 = round(float(np.mean(valid_precisions)), 1) if valid_precisions else precision
+
+    mean_lat = round(float(np.mean(latencies)), 1) if latencies else 0.0
+    fps = round(1000.0 / max(1.0, mean_lat), 1)
+
+    per_class_table = []
+    for cls_name, st in sorted(class_stats.items()):
+        c_tp = st["tp"]
+        c_fp = st["fp"]
+        c_fn = st["fn"]
+        c_prec = round(c_tp / (c_tp + c_fp) * 100, 1) if (c_tp + c_fp) > 0 else 0.0
+        c_rec = round(c_tp / (c_tp + c_fn) * 100, 1) if (c_tp + c_fn) > 0 else 0.0
+        c_iou = round(float(np.mean(st["ious"])) * 100, 1) if st["ious"] else 0.0
+        per_class_table.append({
+            "class": cls_name,
+            "gt": st["gt"],
+            "pred": st["pred"],
+            "tp": c_tp,
+            "fp": c_fp,
+            "fn": c_fn,
+            "precision_pct": c_prec,
+            "recall_pct": c_rec,
+            "mean_iou_pct": c_iou
+        })
+
+    return {
+        "status": "success",
+        "dataset_format": dataset_format,
+        "model_used": model_name,
+        "metrics": {
+            "total_images": len(target_images),
+            "total_gt": total_gt,
+            "total_pred": total_pred,
+            "precision_pct": precision,
+            "recall_pct": recall,
+            "f1_pct": f1,
+            "map50_pct": map50,
+            "mean_iou_pct": mean_iou,
+            "mean_latency_ms": mean_lat,
+            "fps_equivalent": fps
+        },
+        "per_class": per_class_table,
+        "worst_cases": worst_cases
+    }
+
+
+@app.post("/qa/golden_dataset/evaluate")
+async def api_evaluate_golden_dataset(
+    file: UploadFile = File(...),
+    model_name: str = Form("yolo11_face_dms.pt"),
+    task: str = Form("detect"),
+    conf: float = Form(0.25),
+    iou_thresh: float = Form(0.50),
+    max_images: int = Form(100)
+):
+    """
+    API Kiểm thử mô hình toàn diện dựa trên Golden Dataset (Dataset chuẩn đã gán nhãn, nén tệp zip):
+    Giải nén, tự động nhận diện định dạng (CVAT XML, YOLO, COCO), chạy mô hình và tính toán
+    mAP@50, Precision, Recall, F1, Mean IoU và bảng per-class metrics.
+    """
+    try:
+        zip_bytes = await file.read()
+        if not zip_bytes or len(zip_bytes) < 22:
+            raise HTTPException(status_code=400, detail="Tệp tải lên không phải là file .zip hợp lệ.")
+
+        res = parse_and_evaluate_golden_dataset(
+            zip_bytes=zip_bytes,
+            model_name=model_name,
+            task=task,
+            conf=conf,
+            iou_thresh=iou_thresh,
+            max_images=max_images
+        )
+        return res
+    except Exception as e:
+        print(f"[AutoCVAT Server] Golden Dataset evaluation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Lỗi kiểm thử Golden Dataset: {str(e)}")
 
 
 def check_or_free_port(host: str, port: int, force_restart: bool = False) -> bool:

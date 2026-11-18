@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.10.0
+// @version      2.10.1
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.10.0 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.10.1 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -47,8 +47,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.10.0';
-    const APP_COMMIT_SHA = '774fa32';
+    const APP_VERSION = '2.10.1';
+    const APP_COMMIT_SHA = 'cc8f718';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1178,95 +1178,149 @@ const ICONS = {
                     </button>
                 </div>
 
-                <!-- TAB KIỂM THỬ: KIỂM THỬ DỮ LIỆU & ĐO KIỂM MÔ HÌNH -->
+                <!-- TAB KIỂM THỬ: KIỂM THỬ GOLDEN DATASET (DATASET ĐÃ GÁN NHÃN) -->
                 <div id="autocvat-tab-qa" style="display: none;">
                     <div class="autocvat-motto-banner" style="background: #0f172a; color: #f8fafc; border-bottom: 2px solid #000;">
-                        <span>🧪 KIỂM THỬ CHẤT LƯỢNG DỮ LIỆU & NĂNG LỰC MÔ HÌNH</span>
-                        <span style="font-size: 9px; opacity: 0.85;">QA ENGINE</span>
+                        <span>🧪 KIỂM THỬ GOLDEN DATASET (FILE .ZIP)</span>
+                        <span style="font-size: 9px; opacity: 0.85;">EVALUATION SUITE</span>
                     </div>
 
-                    <!-- CARD 1: AUDIT CHẤT LƯỢNG NHÃN FRAME HIỆN TẠI -->
+                    <!-- CARD KIỂM THỬ GOLDEN DATASET -->
                     <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 2px 2px 0 #000;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <span style="font-weight: 800; font-size: 11px; text-transform: uppercase; color: #1e293b;">1. Kiểm định dữ liệu nhãn</span>
-                            <span id="autocvat-qa-health-badge" style="font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: #e2e8f0; color: #475569; border: 1px solid #000;">Chưa quét</span>
+                            <span style="font-weight: 800; font-size: 11px; text-transform: uppercase; color: #1e293b;">Đo kiểm mô hình với Ground Truth</span>
+                            <span style="font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;">Tự động phân tích</span>
                         </div>
 
-                        <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-qa-scan" style="flex: 1; padding: 6px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
-                                <span>${ICONS.sparkles}</span> Quét & Kiểm thử Frame này
-                            </button>
-                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-qa-autofix" style="display: none; padding: 6px 10px; font-size: 11px; font-weight: 800; background: #22c55e; color: #fff; border: 1.5px solid #000; box-shadow: 1.5px 1.5px 0 #000; align-items: center; gap: 4px;" title="Tự động dịch chuyển điểm trùng lặp +0.5px, cắt tràn khung và loại bỏ box trùng lặp">
-                                <span>${ICONS.bolt}</span> Sửa nhanh (Auto-Fix)
-                            </button>
-                        </div>
-
-                        <!-- KẾT QUẢ AUDIT -->
-                        <div id="autocvat-qa-audit-results" style="display: none;">
-                            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-bottom: 8px; text-align: center;">
-                                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px;">
-                                    <div style="font-size: 9px; color: #64748b; font-weight: 700;">ĐIỂM CHẤT LƯỢNG</div>
-                                    <div id="autocvat-qa-score-num" style="font-size: 14px; font-weight: 900; color: #0284c7;">--/100</div>
-                                </div>
-                                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px;">
-                                    <div style="font-size: 9px; color: #64748b; font-weight: 700;">LỖI NGHIÊM TRỌNG</div>
-                                    <div id="autocvat-qa-err-num" style="font-size: 14px; font-weight: 900; color: #ef4444;">0</div>
-                                </div>
-                                <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px;">
-                                    <div style="font-size: 9px; color: #64748b; font-weight: 700;">CẢNH BÁO</div>
-                                    <div id="autocvat-qa-warn-num" style="font-size: 14px; font-weight: 900; color: #f59e0b;">0</div>
-                                </div>
+                        <!-- DROPZONE / FILE SELECTOR -->
+                        <input type="file" id="autocvat-qa-golden-file" accept=".zip" style="display: none;" />
+                        <div id="autocvat-qa-golden-dropzone" style="border: 2px dashed #94a3b8; border-radius: 6px; padding: 12px 10px; text-align: center; background: #f8fafc; cursor: pointer; transition: all 0.2s ease; margin-bottom: 8px;">
+                            <div style="font-size: 20px; margin-bottom: 4px;">📦</div>
+                            <div style="font-size: 11px; font-weight: 800; color: #1e293b;" id="autocvat-qa-golden-dropzone-text">
+                                Kéo thả hoặc bấm để chọn tệp Golden Dataset (.zip)
                             </div>
-                            <div id="autocvat-qa-issues-list" style="max-height: 120px; overflow-y: auto; font-size: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px;"></div>
-                        </div>
-                    </div>
-
-                    <!-- CARD 2: KIỂM THỬ NĂNG LỰC MÔ HÌNH (BENCHMARK) -->
-                    <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 10px; margin-bottom: 10px; box-shadow: 2px 2px 0 #000;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <span style="font-weight: 800; font-size: 11px; text-transform: uppercase; color: #1e293b;">2. Đo kiểm năng lực mô hình</span>
-                            <span style="font-size: 9px; color: #64748b; font-weight: 700;">Benchmark thực nghiệm</span>
+                            <div style="font-size: 9.5px; color: #64748b; margin-top: 3px;">
+                                Hỗ trợ: CVAT XML 1.1, COCO JSON, YOLO TXT (kèm ảnh)
+                            </div>
                         </div>
 
+                        <!-- THÔNG TIN TỆP ĐÃ CHỌN -->
+                        <div id="autocvat-qa-golden-file-info" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; font-size: 10px; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700; color: #1e40af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px;" id="autocvat-qa-golden-filename">dataset.zip</span>
+                            <span style="color: #64748b;" id="autocvat-qa-golden-filesize">0 KB</span>
+                        </div>
+
+                        <!-- CẤU HÌNH KIỂM THỬ -->
                         <div class="autocvat-form-group" style="margin-bottom: 6px;">
-                            <label style="font-size: 10px;">Chọn mô hình đo kiểm:</label>
-                            <select class="autocvat-select" id="autocvat-qa-model-select" style="font-size: 11px; padding: 4px 6px;">
+                            <label style="font-size: 10px; font-weight: 700;">Chọn mô hình cần đo kiểm:</label>
+                            <select class="autocvat-select" id="autocvat-qa-golden-model" style="font-size: 11px; padding: 4px 6px;">
                                 <option value="auto">Tự động chọn mô hình theo nhãn</option>
-                                <option value="yolo11_face_dms.pt">YOLO11 Face DMS (Mặt tài xế chuyên dụng)</option>
-                                <option value="mediapipe-face">MediaPipe Face Landmarker (478 mốc chi tiết)</option>
+                                <option value="yolo11_face_dms.pt" selected>YOLO11 Face DMS (Mặt tài xế chuyên dụng)</option>
+                                <option value="mediapipe-face">MediaPipe Face Landmarker (478 mốc khuôn mặt)</option>
                                 <option value="yolo26m.pt">YOLO26m (Closed-set 80 lớp COCO)</option>
                                 <option value="yoloe-26s.pt">YOLOE-26s (Open-Vocab Đông Nam Á)</option>
-                                <option value="vinai_vehicle_best.pt">Xe cộ VN (VinAI Model)</option>
+                                <option value="vinai_vehicle_best.pt">Xe cộ VN (VinAI Model - Car/Truck/Bus/Van)</option>
                                 <option value="sam2.1_b.pt">SAM 2.1 Base (Pixel Mask SOTA)</option>
                             </select>
                         </div>
 
-                        <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-qa-benchmark" style="flex: 1; padding: 6px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
-                                <span>${ICONS.play}</span> Chạy Benchmark trên Frame này
-                            </button>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+                            <div>
+                                <label style="font-size: 9.5px; font-weight: 700; color: #475569;">Ngưỡng IoU khớp GT:</label>
+                                <input type="number" id="autocvat-qa-golden-iou" class="autocvat-input" value="0.50" min="0.1" max="0.95" step="0.05" style="font-size: 11px; padding: 3px 6px;" />
+                            </div>
+                            <div>
+                                <label style="font-size: 9.5px; font-weight: 700; color: #475569;">Ngưỡng Tin cậy (Conf):</label>
+                                <input type="number" id="autocvat-qa-golden-conf" class="autocvat-input" value="0.25" min="0.05" max="0.95" step="0.05" style="font-size: 11px; padding: 3px 6px;" />
+                            </div>
                         </div>
 
-                        <!-- KẾT QUẢ BENCHMARK -->
-                        <div id="autocvat-qa-bench-results" style="display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px; font-size: 10px;">
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px;">
-                                <div>⏱️ Độ trễ: <strong id="autocvat-qa-bench-latency" style="color: #0284c7;">-- ms</strong> (<span id="autocvat-qa-bench-fps">--</span> FPS)</div>
-                                <div>🎯 Phát hiện: <strong id="autocvat-qa-bench-count">--</strong></div>
-                                <div>⭐ Độ tin cậy: <strong id="autocvat-qa-bench-conf">--%</strong></div>
-                                <div>📐 Khớp GT (IoU): <strong id="autocvat-qa-bench-iou" style="color: #16a34a;">--%</strong></div>
-                            </div>
+                        <!-- NÚT CHẠY KIỂM THỬ -->
+                        <button type="button" class="autocvat-btn-primary" id="autocvat-btn-qa-run-golden" style="width: 100%; padding: 7px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
+                            <span>${ICONS.play}</span> Bắt đầu Kiểm thử Golden Dataset
+                        </button>
+
+                        <!-- TIẾN TRÌNH ĐANG CHẠY -->
+                        <div id="autocvat-qa-golden-progress" style="display: none; margin-top: 8px; text-align: center; font-size: 10.5px; font-weight: 700; color: #0284c7; padding: 6px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 4px;">
+                            <span class="autocvat-spin" style="display: inline-block; margin-right: 4px;">${ICONS.reload}</span>
+                            <span id="autocvat-qa-golden-progress-text">Đang phân tích Golden Dataset...</span>
                         </div>
                     </div>
 
-                    <!-- CARD 3: XUẤT BÁO CÁO KIỂM THỬ -->
-                    <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 10px; box-shadow: 2px 2px 0 #000;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <span style="font-weight: 800; font-size: 11px; text-transform: uppercase; color: #1e293b;">3. Báo cáo kiểm định chất lượng</span>
+                    <!-- KẾT QUẢ ĐO KIỂM GOLDEN DATASET -->
+                    <div id="autocvat-qa-golden-results" style="display: none;">
+                        <!-- EXECUTIVE DASHBOARD (4 KPI CARDS) -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+                            <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px; text-align: center; box-shadow: 2px 2px 0 #000;">
+                                <div style="font-size: 9px; font-weight: 800; color: #64748b; text-transform: uppercase;">mAP@50 (Độ chính xác)</div>
+                                <div id="autocvat-qa-res-map50" style="font-size: 18px; font-weight: 900; color: #16a34a; margin-top: 2px;">--%</div>
+                            </div>
+                            <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px; text-align: center; box-shadow: 2px 2px 0 #000;">
+                                <div style="font-size: 9px; font-weight: 800; color: #64748b; text-transform: uppercase;">F1-Score Tổng Hợp</div>
+                                <div id="autocvat-qa-res-f1" style="font-size: 18px; font-weight: 900; color: #2563eb; margin-top: 2px;">--%</div>
+                            </div>
+                            <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px; text-align: center; box-shadow: 2px 2px 0 #000;">
+                                <div style="font-size: 9px; font-weight: 800; color: #64748b; text-transform: uppercase;">Mean IoU (Độ khớp BBox)</div>
+                                <div id="autocvat-qa-res-iou" style="font-size: 18px; font-weight: 900; color: #0284c7; margin-top: 2px;">--%</div>
+                            </div>
+                            <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px; text-align: center; box-shadow: 2px 2px 0 #000;">
+                                <div style="font-size: 9px; font-weight: 800; color: #64748b; text-transform: uppercase;">Tốc độ / Độ trễ TB</div>
+                                <div id="autocvat-qa-res-speed" style="font-size: 18px; font-weight: 900; color: #d97706; margin-top: 2px;">-- ms</div>
+                            </div>
                         </div>
-                        <p style="font-size: 10px; color: #64748b; margin: 0 0 8px 0;">Xuất biên bản kiểm thử dữ liệu bao gồm kết quả kiểm tra hình học và độ trễ mô hình để lưu trữ kiểm toán.</p>
-                        <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-qa-export" style="width: 100%; padding: 6px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px solid #000; box-shadow: 1.5px 1.5px 0 #000;">
-                            <span>${ICONS.download}</span> Tải Báo Cáo Kiểm Định (JSON)
-                        </button>
+
+                        <!-- TỔNG KẾT SỐ LƯỢNG ĐỐI TƯỢNG -->
+                        <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; font-size: 10px; color: #334155;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+                                <span>📁 Định dạng: <strong id="autocvat-qa-res-fmt">--</strong></span>
+                                <span>🖼️ Tổng ảnh: <strong id="autocvat-qa-res-imgs">--</strong></span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; text-align: center; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 4px; margin-top: 4px;">
+                                <div>Khớp đúng (TP): <strong id="autocvat-qa-res-tp" style="color: #16a34a;">0</strong></div>
+                                <div>Báo thừa (FP): <strong id="autocvat-qa-res-fp" style="color: #ef4444;">0</strong></div>
+                                <div>Bỏ sót (FN): <strong id="autocvat-qa-res-fn" style="color: #ea580c;">0</strong></div>
+                            </div>
+                        </div>
+
+                        <!-- BẢNG PER-CLASS METRICS -->
+                        <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px; margin-bottom: 8px; box-shadow: 2px 2px 0 #000;">
+                            <div style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; margin-bottom: 6px; color: #1e293b;">Bảng Đánh Giá Theo Từng Lớp Nhãn</div>
+                            <div style="max-height: 140px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 4px;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 9.5px; text-align: center;">
+                                    <thead>
+                                        <tr style="background: #f1f5f9; border-bottom: 1px solid #cbd5e1; color: #475569; font-weight: 800;">
+                                            <th style="padding: 4px 6px; text-align: left;">Lớp</th>
+                                            <th style="padding: 4px;">GT</th>
+                                            <th style="padding: 4px;">TP</th>
+                                            <th style="padding: 4px;">FP</th>
+                                            <th style="padding: 4px;">FN</th>
+                                            <th style="padding: 4px;">Precision</th>
+                                            <th style="padding: 4px;">Recall</th>
+                                            <th style="padding: 4px;">IoU</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="autocvat-qa-perclass-tbody">
+                                        <!-- Rendered dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- CÁC TRƯỜNG HỢP LỆCH/BỎ SÓT (WORST CASES) -->
+                        <div id="autocvat-qa-worst-cases-card" style="display: none; background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px; margin-bottom: 8px; box-shadow: 2px 2px 0 #000;">
+                            <div style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; margin-bottom: 4px; color: #b91c1c;">Ảnh có nhiều sai lệch nhất (Cần kiểm tra lại)</div>
+                            <div id="autocvat-qa-worst-cases-list" style="max-height: 90px; overflow-y: auto; font-size: 9.5px; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 4px; padding: 4px 6px;"></div>
+                        </div>
+
+                        <!-- NÚT XUẤT BÁO CÁO -->
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-qa-export-json" style="padding: 6px; font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px solid #000; box-shadow: 1.5px 1.5px 0 #000;">
+                                <span>${ICONS.download}</span> Tải Báo Cáo JSON
+                            </button>
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-qa-export-csv" style="padding: 6px; font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px solid #000; box-shadow: 1.5px 1.5px 0 #000;">
+                                <span>${ICONS.download}</span> Tải Báo Cáo CSV
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -4410,6 +4464,21 @@ const ICONS = {
     const updateDesc = document.getElementById('autocvat-update-desc');
     const updateLog = document.getElementById('autocvat-update-log');
 
+    function isVersionNewer(remote, local) {
+        if (!remote || !local) return false;
+        const cleanR = remote.replace(/^v/i, '').trim();
+        const cleanL = local.replace(/^v/i, '').trim();
+        const pR = cleanR.split('.').map(x => parseInt(x, 10) || 0);
+        const pL = cleanL.split('.').map(x => parseInt(x, 10) || 0);
+        for (let i = 0; i < Math.max(pR.length, pL.length); i++) {
+            const rVal = pR[i] || 0;
+            const lVal = pL[i] || 0;
+            if (rVal > lVal) return true;
+            if (rVal < lVal) return false;
+        }
+        return false;
+    }
+
     async function checkForUpdates(silent = false) {
         if (!silent && updateStatusPill) {
             updateStatusPill.textContent = 'Đang kiểm tra...';
@@ -4479,14 +4548,17 @@ const ICONS = {
                 const rawResp = await fetch('https://raw.githubusercontent.com/basduy05/tool_auto_labeling_cvat/main/VERSION?t=' + Date.now());
                 if (rawResp.ok) {
                     remoteVerFound = (await rawResp.text()).trim();
-                    if (remoteVerFound && remoteVerFound !== APP_VERSION) {
+                    if (remoteVerFound && isVersionNewer(remoteVerFound, APP_VERSION)) {
                         githubHasUpdate = true;
                         isPatchUpdate = false;
                     }
                 }
             } catch (netErr) {}
 
-            if (!githubHasUpdate) {
+            // Nếu remote version nhỏ hơn hoặc bằng local version, tuyệt đối không báo update commit cũ
+            const remoteIsOlderOrEqual = remoteVerFound ? !isVersionNewer(remoteVerFound, APP_VERSION) : false;
+
+            if (!githubHasUpdate && !remoteIsOlderOrEqual) {
                 try {
                     const commitResp = await fetch('https://api.github.com/repos/basduy05/tool_auto_labeling_cvat/commits/main');
                     if (commitResp.ok) {
@@ -4531,10 +4603,11 @@ const ICONS = {
                     setTimeout(() => { updateLog.style.display = 'none'; }, 8000);
                 }
             } else {
+                if (updateBanner) updateBanner.style.display = 'none';
                 if (!silent && updateStatusPill) {
-                    updateStatusPill.textContent = 'Chưa bật server';
-                    updateStatusPill.style.background = '#fee2e2';
-                    updateStatusPill.style.color = '#991b1b';
+                    updateStatusPill.textContent = remoteIsOlderOrEqual ? `Bản mới nhất (v${APP_VERSION})` : 'Chưa bật server';
+                    updateStatusPill.style.background = remoteIsOlderOrEqual ? '#dcfce7' : '#fee2e2';
+                    updateStatusPill.style.color = remoteIsOlderOrEqual ? '#15803d' : '#991b1b';
                 }
                 if (!silent && updateLog) {
                     updateLog.style.display = 'block';
@@ -4916,184 +4989,68 @@ const ICONS = {
         return [];
     }
 
-    async function runFrameQAAudit() {
-        const jobId = getJobIdFromUrl();
-        const frameNo = getCurrentFrameNumber();
-        const btnScan = document.getElementById('autocvat-btn-qa-scan');
-        const badge = document.getElementById('autocvat-qa-health-badge');
-        const resultsBox = document.getElementById('autocvat-qa-audit-results');
-        const scoreNum = document.getElementById('autocvat-qa-score-num');
-        const errNum = document.getElementById('autocvat-qa-err-num');
-        const warnNum = document.getElementById('autocvat-qa-warn-num');
-        const issuesList = document.getElementById('autocvat-qa-issues-list');
-        const btnFix = document.getElementById('autocvat-btn-qa-autofix');
+    // ----------------------------------------------------
+    // KIỂM THỬ NĂNG LỰC MÔ HÌNH VỚI GOLDEN DATASET (.ZIP)
+    // ----------------------------------------------------
+    let selectedGoldenZipFile = null;
+    let lastGoldenEvaluationResult = null;
 
-        if (btnScan) {
-            btnScan.disabled = true;
-            btnScan.innerHTML = `<span class="autocvat-spin">${ICONS.reload}</span> Đang quét dữ liệu...`;
-        }
-
-        try {
-            const shapes = await getAnnotationsForCurrentFrame(jobId, frameNo);
-            if (!shapes || shapes.length === 0) {
-                if (badge) {
-                    badge.textContent = 'Frame trống (0 nhãn)';
-                    badge.style.background = '#fef3c7';
-                    badge.style.color = '#92400e';
-                }
-                alert('Chưa có nhãn (shapes) nào trên Frame này để kiểm thử.\n\nVui lòng gán nhãn trước (tab Gán nhãn) rồi quay lại bấm Quét kiểm thử!');
-                return;
-            }
-
-            let imgW = 1920, imgH = 1080;
-            const cvatImg = document.querySelector('#cvat_canvas_background') || document.querySelector('canvas') || document.querySelector('img[id*="frame"]');
-            if (cvatImg && cvatImg.naturalWidth) {
-                imgW = cvatImg.naturalWidth;
-                imgH = cvatImg.naturalHeight;
-            } else if (cvatImg && cvatImg.width) {
-                imgW = cvatImg.width;
-                imgH = cvatImg.height;
-            }
-
-            let auditData = null;
-            try {
-                const resp = await smartFetch(`${CONFIG.serverUrl}/qa/audit`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ shapes, image_width: imgW, image_height: imgH, frame_number: frameNo })
-                });
-                if (resp.ok) auditData = await resp.json();
-            } catch (netErr) {}
-
-            if (!auditData) {
-                auditData = auditAnnotationsClient(shapes, imgW, imgH);
-            }
-
-            lastQAAuditResult = { ...auditData, frame: frameNo, job_id: jobId, timestamp: new Date().toISOString() };
-
-            if (resultsBox) resultsBox.style.display = 'block';
-            if (scoreNum) {
-                scoreNum.textContent = `${auditData.health_score}/100`;
-                scoreNum.style.color = auditData.health_score >= 85 ? '#16a34a' : (auditData.health_score >= 60 ? '#f59e0b' : '#ef4444');
-            }
-            if (errNum) errNum.textContent = auditData.error_count;
-            if (warnNum) warnNum.textContent = auditData.warning_count;
-            if (badge) {
-                badge.textContent = `${auditData.grade} (${auditData.health_score}%)`;
-                badge.style.background = auditData.health_score >= 85 ? '#dcfce7' : (auditData.health_score >= 60 ? '#fef3c7' : '#fee2e2');
-                badge.style.color = auditData.health_score >= 85 ? '#15803d' : (auditData.health_score >= 60 ? '#b45309' : '#b91c1c');
-            }
-
-            if (issuesList) {
-                if (auditData.issues && auditData.issues.length > 0) {
-                    issuesList.innerHTML = auditData.issues.map(iss => {
-                        const isErr = iss.severity === 'error';
-                        const color = isErr ? '#ef4444' : '#f59e0b';
-                        const tagBg = isErr ? '#fee2e2' : '#fef3c7';
-                        const tagText = isErr ? 'LỖI' : 'CẢNH BÁO';
-                        return `
-                            <div style="display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px dashed #e2e8f0;">
-                                <span style="background: ${tagBg}; color: ${color}; font-weight: 800; font-size: 8.5px; padding: 1px 4px; border-radius: 3px; border: 1px solid ${color};">${tagText}</span>
-                                <span style="flex: 1; color: #334155;">${iss.message}</span>
-                            </div>
-                        `;
-                    }).join('');
-                } else {
-                    issuesList.innerHTML = `<div style="text-align: center; color: #16a34a; font-weight: 700; padding: 4px;">🎉 Tuyệt vời! Không phát hiện lỗi sai hình học hay trùng lặp nào trên Frame này.</div>`;
-                }
-            }
-
-            if (btnFix) {
-                if (auditData.error_count > 0 || auditData.warning_count > 0) {
-                    btnFix.style.display = 'inline-flex';
-                } else {
-                    btnFix.style.display = 'none';
-                }
-            }
-        } catch (err) {
-            console.error('[AutoCVAT QA] Audit error:', err);
-            alert(`Lỗi khi quét kiểm thử dữ liệu: ${err.message}`);
-        } finally {
-            if (btnScan) {
-                btnScan.disabled = false;
-                btnScan.innerHTML = `<span>${ICONS.sparkles}</span> Quét & Kiểm thử Frame này`;
-            }
-        }
-    }
-
-    async function applyQAFixToCVAT() {
-        if (!lastQAAuditResult || !lastQAAuditResult.fixed_shapes) {
-            alert('Chưa có dữ liệu sửa lỗi. Vui lòng quét kiểm thử trước!');
+    function handleGoldenZipSelect(file) {
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith('.zip')) {
+            alert('Vui lòng chọn hoặc kéo thả tệp nén định dạng .zip chứa annotations và ảnh!');
             return;
         }
-        const btnFix = document.getElementById('autocvat-btn-qa-autofix');
-        if (btnFix) {
-            btnFix.disabled = true;
-            btnFix.innerHTML = `<span class="autocvat-spin">${ICONS.reload}</span> Đang tự động sửa...`;
-        }
+        selectedGoldenZipFile = file;
+        const goldenFileInfo = document.getElementById('autocvat-qa-golden-file-info');
+        const goldenFilename = document.getElementById('autocvat-qa-golden-filename');
+        const goldenFilesize = document.getElementById('autocvat-qa-golden-filesize');
+        const goldenDropzoneText = document.getElementById('autocvat-qa-golden-dropzone-text');
 
-        try {
-            const jobId = getJobIdFromUrl();
-            const frameNo = getCurrentFrameNumber();
-            const fixedShapes = lastQAAuditResult.fixed_shapes.map(s => ({
-                ...s,
-                frame: frameNo
-            }));
-
-            await saveAnnotationsToCvat(jobId, fixedShapes);
-            triggerCvatCanvasRefresh();
-            alert('🎉 Đã tự động sửa xong các lỗi dữ liệu vi phạm trên Frame!\n\n• Đã nắn các điểm trùng lặp +0.5px (chống lỗi 400)\n• Đã cắt các điểm/box tràn khung về viền an toàn\n• Đã loại bỏ các đối tượng bị trùng lặp');
-            if (btnFix) btnFix.style.display = 'none';
-            await runFrameQAAudit();
-        } catch (err) {
-            console.error('[AutoCVAT QA] Auto-fix error:', err);
-            alert(`Lỗi khi áp dụng sửa lỗi tự động: ${err.message}`);
-        } finally {
-            if (btnFix) {
-                btnFix.disabled = false;
-                btnFix.innerHTML = `<span>${ICONS.bolt}</span> Sửa nhanh (Auto-Fix)`;
-            }
-        }
+        if (goldenFileInfo) goldenFileInfo.style.display = 'flex';
+        if (goldenFilename) goldenFilename.textContent = file.name;
+        if (goldenFilesize) goldenFilesize.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+        if (goldenDropzoneText) goldenDropzoneText.textContent = `Đã chọn: ${file.name}`;
     }
 
-    async function runModelBenchmarkTest() {
-        const jobId = getJobIdFromUrl();
-        const frameNo = getCurrentFrameNumber();
-        const btnBench = document.getElementById('autocvat-btn-qa-benchmark');
-        const benchResults = document.getElementById('autocvat-qa-bench-results');
-        const latVal = document.getElementById('autocvat-qa-bench-latency');
-        const fpsVal = document.getElementById('autocvat-qa-bench-fps');
-        const countVal = document.getElementById('autocvat-qa-bench-count');
-        const confVal = document.getElementById('autocvat-qa-bench-conf');
-        const iouVal = document.getElementById('autocvat-qa-bench-iou');
-        const modelSelect = document.getElementById('autocvat-qa-model-select');
-
-        const chosenModel = modelSelect ? modelSelect.value : 'auto';
-
-        if (btnBench) {
-            btnBench.disabled = true;
-            btnBench.innerHTML = `<span class="autocvat-spin">${ICONS.reload}</span> Đang đo kiểm mô hình...`;
+    async function runGoldenDatasetEvaluation() {
+        if (!selectedGoldenZipFile) {
+            alert('Vui lòng chọn hoặc kéo thả tệp Golden Dataset (.zip) trước khi bắt đầu kiểm thử!');
+            return;
         }
 
+        const btnRunGolden = document.getElementById('autocvat-btn-qa-run-golden');
+        const goldenProgress = document.getElementById('autocvat-qa-golden-progress');
+        const goldenProgressText = document.getElementById('autocvat-qa-golden-progress-text');
+        const goldenResults = document.getElementById('autocvat-qa-golden-results');
+        const modelSelect = document.getElementById('autocvat-qa-golden-model');
+        const iouInput = document.getElementById('autocvat-qa-golden-iou');
+        const confInput = document.getElementById('autocvat-qa-golden-conf');
+
+        const chosenModel = modelSelect ? modelSelect.value : 'yolo11_face_dms.pt';
+        const chosenIou = iouInput ? parseFloat(iouInput.value) || 0.50 : 0.50;
+        const chosenConf = confInput ? parseFloat(confInput.value) || 0.25 : 0.25;
+
+        if (btnRunGolden) {
+            btnRunGolden.disabled = true;
+            btnRunGolden.innerHTML = `<span class="autocvat-spin">${ICONS.reload}</span> Đang kiểm thử Golden Dataset...`;
+        }
+        if (goldenProgress) {
+            goldenProgress.style.display = 'block';
+            if (goldenProgressText) goldenProgressText.textContent = 'Đang giải nén và đánh giá từng ảnh với Ground Truth...';
+        }
+        if (goldenResults) goldenResults.style.display = 'none';
+
         try {
-            const frameBlob = await fetchCvatFrameImage(jobId, frameNo);
-            if (!frameBlob) throw new Error('Không thể chụp hình ảnh từ Frame hiện tại.');
-
-            const gtShapes = await getAnnotationsForCurrentFrame(jobId, frameNo);
-
             const formData = new FormData();
-            formData.append('file', frameBlob, `frame_${frameNo}.jpg`);
+            formData.append('file', selectedGoldenZipFile, selectedGoldenZipFile.name);
             formData.append('model_name', chosenModel);
             formData.append('task', CONFIG.task || 'detect');
-            formData.append('conf', (CONFIG.conf || 0.20).toString());
-            formData.append('iou', (CONFIG.iou || 0.65).toString());
-            formData.append('imgsz', (CONFIG.imgsz || 1280).toString());
-            formData.append('frame_number', frameNo.toString());
-            if (gtShapes && gtShapes.length > 0) {
-                formData.append('ground_truth', JSON.stringify(gtShapes));
-            }
+            formData.append('conf', chosenConf.toString());
+            formData.append('iou_thresh', chosenIou.toString());
+            formData.append('max_images', '100');
 
-            const resp = await smartFetch(`${CONFIG.serverUrl}/qa/benchmark`, {
+            const resp = await smartFetch(`${CONFIG.serverUrl}/qa/golden_dataset/evaluate`, {
                 method: 'POST',
                 body: formData
             });
@@ -5103,50 +5060,127 @@ const ICONS = {
                 throw new Error(`Server báo lỗi: ${errTxt}`);
             }
 
-            const benchData = await resp.json();
-            lastQABenchmarkResult = { ...benchData, frame: frameNo, job_id: jobId, timestamp: new Date().toISOString() };
-
-            if (benchResults) benchResults.style.display = 'block';
-            if (latVal) latVal.textContent = `${benchData.latency_ms} ms`;
-            if (fpsVal) fpsVal.textContent = benchData.fps_equivalent;
-            if (countVal) countVal.textContent = `${benchData.detected_count} đối tượng`;
-            if (confVal) confVal.textContent = `${benchData.confidence_summary?.avg || 0}%`;
-            if (iouVal) {
-                if (benchData.ground_truth_comparison) {
-                    iouVal.textContent = `${benchData.ground_truth_comparison.mean_iou_pct}% (P: ${benchData.ground_truth_comparison.precision_pct}%, R: ${benchData.ground_truth_comparison.recall_pct}%)`;
-                } else {
-                    iouVal.textContent = 'Chưa có Ground Truth';
-                }
-            }
+            const data = await resp.json();
+            lastGoldenEvaluationResult = data;
+            renderGoldenEvaluationResults(data);
         } catch (err) {
-            console.error('[AutoCVAT QA] Benchmark error:', err);
-            alert(`Lỗi khi chạy benchmark mô hình: ${err.message}\n\nHãy đảm bảo Server AI (Port 5000) đang chạy!`);
+            console.error('[AutoCVAT QA] Golden Dataset error:', err);
+            alert(`Lỗi khi kiểm thử Golden Dataset: ${err.message}\n\nHãy đảm bảo Server AI (Port 5000) đang chạy!`);
         } finally {
-            if (btnBench) {
-                btnBench.disabled = false;
-                btnBench.innerHTML = `<span>${ICONS.play}</span> Chạy Benchmark trên Frame này`;
+            if (btnRunGolden) {
+                btnRunGolden.disabled = false;
+                btnRunGolden.innerHTML = `<span>${ICONS.play}</span> Bắt đầu Kiểm thử Golden Dataset`;
             }
+            if (goldenProgress) goldenProgress.style.display = 'none';
         }
     }
 
-    function exportQAReportFile() {
-        const jobId = getJobIdFromUrl();
-        const frameNo = getCurrentFrameNumber();
-        const report = {
-            project: "AutoCVAT Data Quality & Model Benchmark Report",
-            version: APP_VERSION,
-            job_id: jobId,
-            frame_number: frameNo,
-            export_time: new Date().toISOString(),
-            qa_audit: lastQAAuditResult || "Chưa quét trên frame này",
-            qa_benchmark: lastQABenchmarkResult || "Chưa chạy benchmark trên frame này"
-        };
+    function renderGoldenEvaluationResults(data) {
+        if (!data || !data.metrics) return;
+        const m = data.metrics;
 
-        const jsonStr = JSON.stringify(report, null, 2);
+        const mapEl = document.getElementById('autocvat-qa-res-map50');
+        const f1El = document.getElementById('autocvat-qa-res-f1');
+        const iouEl = document.getElementById('autocvat-qa-res-iou');
+        const speedEl = document.getElementById('autocvat-qa-res-speed');
+
+        const fmtEl = document.getElementById('autocvat-qa-res-fmt');
+        const imgsEl = document.getElementById('autocvat-qa-res-imgs');
+        const tpEl = document.getElementById('autocvat-qa-res-tp');
+        const fpEl = document.getElementById('autocvat-qa-res-fp');
+        const fnEl = document.getElementById('autocvat-qa-res-fn');
+
+        if (mapEl) mapEl.textContent = `${m.map50_pct}%`;
+        if (f1El) f1El.textContent = `${m.f1_pct}%`;
+        if (iouEl) iouEl.textContent = `${m.mean_iou_pct}%`;
+        if (speedEl) speedEl.textContent = `${m.mean_latency_ms} ms (${m.fps_equivalent} FPS)`;
+
+        if (fmtEl) fmtEl.textContent = data.dataset_format || 'N/A';
+        if (imgsEl) imgsEl.textContent = `${m.total_images} ảnh (${m.total_gt} GT vs ${m.total_pred} Pred)`;
+
+        const allTp = (data.per_class || []).reduce((acc, c) => acc + (c.tp || 0), 0);
+        const allFp = (data.per_class || []).reduce((acc, c) => acc + (c.fp || 0), 0);
+        const allFn = (data.per_class || []).reduce((acc, c) => acc + (c.fn || 0), 0);
+        if (tpEl) tpEl.textContent = allTp;
+        if (fpEl) fpEl.textContent = allFp;
+        if (fnEl) fnEl.textContent = allFn;
+
+        const tbody = document.getElementById('autocvat-qa-perclass-tbody');
+        if (tbody) {
+            if (data.per_class && data.per_class.length > 0) {
+                tbody.innerHTML = data.per_class.map(c => `
+                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="padding: 4px 6px; text-align: left; font-weight: 700; color: #1e293b;">${c.class}</td>
+                        <td style="padding: 4px;">${c.gt}</td>
+                        <td style="padding: 4px; color: #16a34a; font-weight: 700;">${c.tp}</td>
+                        <td style="padding: 4px; color: #ef4444;">${c.fp}</td>
+                        <td style="padding: 4px; color: #ea580c;">${c.fn}</td>
+                        <td style="padding: 4px; font-weight: 700;">${c.precision_pct}%</td>
+                        <td style="padding: 4px; font-weight: 700;">${c.recall_pct}%</td>
+                        <td style="padding: 4px; color: #0284c7;">${c.mean_iou_pct}%</td>
+                    </tr>
+                `).join('');
+            } else {
+                tbody.innerHTML = `<tr><td colspan="8" style="padding: 8px; color: #64748b;">Không có dữ liệu lớp nhãn</td></tr>`;
+            }
+        }
+
+        const worstCard = document.getElementById('autocvat-qa-worst-cases-card');
+        const worstList = document.getElementById('autocvat-qa-worst-cases-list');
+        if (worstCard && worstList) {
+            if (data.worst_cases && data.worst_cases.length > 0) {
+                worstCard.style.display = 'block';
+                worstList.innerHTML = data.worst_cases.map(w => `
+                    <div style="display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dashed #fecdd3;">
+                        <span style="font-weight: 700; color: #991b1b;">${w.image}</span>
+                        <span>Bỏ sót: <strong>${w.false_negatives}</strong> | Báo thừa: <strong>${w.false_positives}</strong> (${w.latency_ms}ms)</span>
+                    </div>
+                `).join('');
+            } else {
+                worstCard.style.display = 'none';
+            }
+        }
+
+        const goldenResults = document.getElementById('autocvat-qa-golden-results');
+        if (goldenResults) goldenResults.style.display = 'block';
+    }
+
+    function exportGoldenReportJson() {
+        if (!lastGoldenEvaluationResult) {
+            alert('Chưa có kết quả kiểm thử để xuất báo cáo.');
+            return;
+        }
+        const jsonStr = JSON.stringify({
+            tool: "AutoCVAT Golden Dataset Evaluation",
+            version: APP_VERSION,
+            dataset_name: selectedGoldenZipFile ? selectedGoldenZipFile.name : "golden_dataset.zip",
+            timestamp: new Date().toISOString(),
+            ...lastGoldenEvaluationResult
+        }, null, 2);
+
         const blob = new Blob([jsonStr], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `AutoCVAT_QA_Report_job${jobId}_frame${frameNo}.json`;
+        a.download = `AutoCVAT_GoldenDataset_Report_${Date.now()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(a.href);
+    }
+
+    function exportGoldenReportCsv() {
+        if (!lastGoldenEvaluationResult || !lastGoldenEvaluationResult.per_class) {
+            alert('Chưa có kết quả kiểm thử để xuất báo cáo.');
+            return;
+        }
+        let csv = 'Class,GT,Pred,TP,FP,FN,Precision_pct,Recall_pct,Mean_IoU_pct\n';
+        lastGoldenEvaluationResult.per_class.forEach(c => {
+            csv += `"${c.class}",${c.gt},${c.pred},${c.tp},${c.fp},${c.fn},${c.precision_pct},${c.recall_pct},${c.mean_iou_pct}\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `AutoCVAT_GoldenDataset_PerClass_${Date.now()}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -5170,17 +5204,46 @@ const ICONS = {
         });
     });
 
-    const btnQAScan = document.getElementById('autocvat-btn-qa-scan');
-    if (btnQAScan) btnQAScan.addEventListener('click', () => runFrameQAAudit());
+    const goldenFileInput = document.getElementById('autocvat-qa-golden-file');
+    const goldenDropzone = document.getElementById('autocvat-qa-golden-dropzone');
+    if (goldenDropzone && goldenFileInput) {
+        goldenDropzone.addEventListener('click', () => goldenFileInput.click());
+        goldenFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleGoldenZipSelect(e.target.files[0]);
+            }
+        });
 
-    const btnQAFix = document.getElementById('autocvat-btn-qa-autofix');
-    if (btnQAFix) btnQAFix.addEventListener('click', () => applyQAFixToCVAT());
+        goldenDropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            goldenDropzone.style.borderColor = '#0284c7';
+            goldenDropzone.style.background = '#e0f2fe';
+        });
 
-    const btnQABench = document.getElementById('autocvat-btn-qa-benchmark');
-    if (btnQABench) btnQABench.addEventListener('click', () => runModelBenchmarkTest());
+        goldenDropzone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            goldenDropzone.style.borderColor = '#94a3b8';
+            goldenDropzone.style.background = '#f8fafc';
+        });
 
-    const btnQAExport = document.getElementById('autocvat-btn-qa-export');
-    if (btnQAExport) btnQAExport.addEventListener('click', () => exportQAReportFile());
+        goldenDropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            goldenDropzone.style.borderColor = '#94a3b8';
+            goldenDropzone.style.background = '#f8fafc';
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleGoldenZipSelect(e.dataTransfer.files[0]);
+            }
+        });
+    }
+
+    const btnRunGolden = document.getElementById('autocvat-btn-qa-run-golden');
+    if (btnRunGolden) btnRunGolden.addEventListener('click', () => runGoldenDatasetEvaluation());
+
+    const btnExportGoldenJson = document.getElementById('autocvat-btn-qa-export-json');
+    if (btnExportGoldenJson) btnExportGoldenJson.addEventListener('click', () => exportGoldenReportJson());
+
+    const btnExportGoldenCsv = document.getElementById('autocvat-btn-qa-export-csv');
+    if (btnExportGoldenCsv) btnExportGoldenCsv.addEventListener('click', () => exportGoldenReportCsv());
 
     btnAnnotateCurrent.addEventListener('click', () => annotateCurrentFrame());
     btnRefreshCvat.addEventListener('click', () => {
