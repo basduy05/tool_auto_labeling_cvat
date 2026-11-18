@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.11.0';
-    const APP_COMMIT_SHA = 'b0ec247';
+    const APP_VERSION = '2.11.1';
+    const APP_COMMIT_SHA = '13693cd';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1161,17 +1161,12 @@ const ICONS = {
 
                 <!-- TAB KIỂM THỬ: UNIVERSAL AUTOQC STUDIO -->
                 <div id="autocvat-tab-qa" style="display: none;">
-                    <div class="autocvat-motto-banner" style="background: #0f172a; color: #f8fafc; border-bottom: 2px solid #000; display: flex; justify-content: space-between; align-items: center;">
-                        <span>🧪 UNIVERSAL AUTOQC & QUALITY GATE</span>
-                        <span style="font-size: 9px; opacity: 0.85;">v2.11.0</span>
-                    </div>
-
-                    <!-- SUB-TABS NAVIGATION (2 CHẾ ĐỘ KIỂM THỬ) -->
-                    <div style="display: flex; gap: 4px; padding: 6px; background: #1e293b; border-bottom: 2px solid #000;">
-                        <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-job" style="flex: 1; padding: 6px 4px; font-size: 10px; font-weight: 800; border-radius: 4px; border: 1.5px solid #000; background: #fbbf24; color: #000; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
+                    <!-- SUB-TABS NAVIGATION (2 CHẾ ĐỘ KIỂM THỬ) - ĐỒNG BỘ THIẾT KẾ NEO-BRUTALIST -->
+                    <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+                        <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-job" style="flex: 1; padding: 6px 6px; font-size: 10.5px; font-weight: 800; border-radius: 4px; border: 2px solid #000000; background: #fbbf24; color: #000000; box-shadow: 2px 2px 0px #000000; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.15s ease;">
                             <span>🏢</span> Kiểm định Job CVAT (Live)
                         </button>
-                        <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-golden" style="flex: 1; padding: 6px 4px; font-size: 10px; font-weight: 800; border-radius: 4px; border: 1.5px solid #334155; background: #0f172a; color: #94a3b8; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;">
+                        <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-golden" style="flex: 1; padding: 6px 6px; font-size: 10.5px; font-weight: 700; border-radius: 4px; border: 2px solid #000000; background: #ffffff; color: #475569; box-shadow: 2px 2px 0px #000000; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.15s ease;">
                             <span>📦</span> Golden Dataset (.zip)
                         </button>
                     </div>
@@ -5664,12 +5659,14 @@ const ICONS = {
     if (btnModeJob && btnModeGolden && viewJob && viewGolden) {
         btnModeJob.addEventListener('click', () => {
             btnModeJob.style.background = '#fbbf24';
-            btnModeJob.style.color = '#000';
-            btnModeJob.style.borderColor = '#000';
+            btnModeJob.style.color = '#000000';
+            btnModeJob.style.fontWeight = '800';
+            btnModeJob.style.borderColor = '#000000';
 
-            btnModeGolden.style.background = '#0f172a';
-            btnModeGolden.style.color = '#94a3b8';
-            btnModeGolden.style.borderColor = '#334155';
+            btnModeGolden.style.background = '#ffffff';
+            btnModeGolden.style.color = '#475569';
+            btnModeGolden.style.fontWeight = '700';
+            btnModeGolden.style.borderColor = '#000000';
 
             viewJob.style.display = 'block';
             viewGolden.style.display = 'none';
@@ -5677,12 +5674,14 @@ const ICONS = {
 
         btnModeGolden.addEventListener('click', () => {
             btnModeGolden.style.background = '#fbbf24';
-            btnModeGolden.style.color = '#000';
-            btnModeGolden.style.borderColor = '#000';
+            btnModeGolden.style.color = '#000000';
+            btnModeGolden.style.fontWeight = '800';
+            btnModeGolden.style.borderColor = '#000000';
 
-            btnModeJob.style.background = '#0f172a';
-            btnModeJob.style.color = '#94a3b8';
-            btnModeJob.style.borderColor = '#334155';
+            btnModeJob.style.background = '#ffffff';
+            btnModeJob.style.color = '#475569';
+            btnModeJob.style.fontWeight = '700';
+            btnModeJob.style.borderColor = '#000000';
 
             viewGolden.style.display = 'block';
             viewJob.style.display = 'none';

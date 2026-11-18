@@ -1444,40 +1444,115 @@ def apply_update(restart: bool = False):
     success = False
     details = ""
 
-    try:
-        # Chiến lược 1: Nếu là git repo, dùng git fetch & reset hard để 100% không bao giờ bị xung đột
-        if os.path.exists(git_dir):
-            fetch_res = subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, text=True, timeout=20)
-            if fetch_res.returncode == 0:
-                reset_res = subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=10)
-                if reset_res.returncode == 0:
-                    success = True
-                    details = reset_res.stdout.strip() or "Đã đồng bộ sạch sẽ với origin/main."
+    def download_archive_resiliently(url: str, dest_path: str, timeout: int = 30) -> bool:
+        """Tải archive hoặc dữ liệu từ GitHub một cách bền bỉ (bảo vệ khỏi IncompleteRead, proxy, SSL timeout)."""
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AutoCVAT-Client/2.11.1",
+            "Accept": "*/*",
+            "Connection": "close",
+            "Accept-Encoding": "identity",
+            "Cache-Control": "no-cache"
+        }
+        # Thử nghiệm 1: Thư viện requests (hỗ trợ tốt nhất redirect & streaming)
+        try:
+            import requests
+            with requests.get(url, headers=headers, stream=True, timeout=timeout) as r:
+                if r.status_code == 200:
+                    with open(dest_path, "wb") as f:
+                        for chunk in r.iter_content(chunk_size=65536):
+                            if chunk:
+                                f.write(chunk)
+                    if os.path.exists(dest_path) and os.path.getsize(dest_path) > 1024:
+                        return True
+        except Exception as e_req:
+            logger.warning(f"[AutoCVAT-Update] requests stream failed: {e_req}")
 
-        # Chiến lược 2: Nếu không phải git hoặc git lỗi, tải zip từ GitHub
+        # Thử nghiệm 2: urllib.request với Request tùy biến + xử lý IncompleteRead
+        import urllib.request
+        import http.client
+        for attempt in range(1, 4):
+            try:
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest_path, "wb") as out_file:
+                    while True:
+                        try:
+                            chunk = resp.read(65536)
+                            if not chunk:
+                                break
+                            out_file.write(chunk)
+                        except http.client.IncompleteRead as ic_err:
+                            if ic_err.partial:
+                                out_file.write(ic_err.partial)
+                            # Nếu đã đọc được hơn 50KB, file zip có thể vẫn dùng được
+                            break
+                if os.path.exists(dest_path) and os.path.getsize(dest_path) > 1024:
+                    return True
+            except Exception as e_url:
+                logger.warning(f"[AutoCVAT-Update] urllib attempt {attempt} failed: {e_url}")
+                time.sleep(1.0 * attempt)
+
+        return False
+
+    try:
+        # Chiến lược 1: Nếu là git repo và có git CLI, dùng git fetch & reset hard
+        if os.path.exists(git_dir):
+            try:
+                fetch_res = subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, text=True, timeout=15)
+                if fetch_res.returncode == 0:
+                    reset_res = subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=10)
+                    if reset_res.returncode == 0:
+                        success = True
+                        details = reset_res.stdout.strip() or "Đã đồng bộ sạch sẽ với origin/main."
+            except Exception as e_git:
+                logger.warning(f"[AutoCVAT-Update] Git strategy failed: {e_git}")
+
+        # Chiến lược 2: Tải zip archive từ GitHub với bộ lọc chống IncompleteRead
         if not success:
             os.makedirs(temp_dir, exist_ok=True)
             zip_path = os.path.join(temp_dir, "repo.zip")
+            zip_url = "https://github.com/basduy05/tool_auto_labeling_cvat/archive/refs/heads/main.zip"
+            if download_archive_resiliently(zip_url, zip_path, timeout=35):
+                import zipfile
+                try:
+                    with zipfile.ZipFile(zip_path, "r") as zf:
+                        zf.extractall(temp_dir)
+
+                    extracted_subfolders = [os.path.join(temp_dir, d) for d in os.listdir(temp_dir) if os.path.isdir(os.path.join(temp_dir, d))]
+                    if extracted_subfolders:
+                        src_folder = extracted_subfolders[0]
+                        for item in os.listdir(src_folder):
+                            s = os.path.join(src_folder, item)
+                            d = os.path.join(base_dir, item)
+                            if os.path.isdir(s):
+                                if not item.startswith("."):
+                                    shutil.copytree(s, d, dirs_exist_ok=True)
+                            else:
+                                shutil.copy2(s, d)
+                        success = True
+                        details = "Đã cập nhật tệp mới từ GitHub zip qua kênh truyền bền vững."
+                except Exception as e_zip:
+                    logger.warning(f"[AutoCVAT-Update] Zip extract failed: {e_zip}")
+
+        # Chiến lược 3: Dự phòng đồng bộ trực tiếp các tệp cốt lõi từ GitHub Raw
+        if not success:
             import urllib.request
-            urllib.request.urlretrieve("https://github.com/basduy05/tool_auto_labeling_cvat/archive/refs/heads/main.zip", zip_path)
-
-            import zipfile
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                zf.extractall(temp_dir)
-
-            extracted_subfolders = [os.path.join(temp_dir, d) for d in os.listdir(temp_dir) if os.path.isdir(os.path.join(temp_dir, d))]
-            if extracted_subfolders:
-                src_folder = extracted_subfolders[0]
-                for item in os.listdir(src_folder):
-                    s = os.path.join(src_folder, item)
-                    d = os.path.join(base_dir, item)
-                    if os.path.isdir(s):
-                        if not item.startswith("."):
-                            shutil.copytree(s, d, dirs_exist_ok=True)
-                    else:
-                        shutil.copy2(s, d)
+            raw_base = "https://raw.githubusercontent.com/basduy05/tool_auto_labeling_cvat/main"
+            critical_files = ["VERSION", "server.py", "web_client/devtools_snippet.js"]
+            updated_any = False
+            for rel_path in critical_files:
+                try:
+                    file_url = f"{raw_base}/{rel_path}"
+                    dest_f = os.path.join(base_dir, rel_path.replace("/", os.sep))
+                    os.makedirs(os.path.dirname(dest_f), exist_ok=True)
+                    req = urllib.request.Request(file_url, headers={"User-Agent": "AutoCVAT-Updater", "Connection": "close"})
+                    with urllib.request.urlopen(req, timeout=10) as r, open(dest_f, "wb") as f:
+                        f.write(r.read())
+                    updated_any = True
+                except Exception as e_raw:
+                    logger.warning(f"[AutoCVAT-Update] Raw sync {rel_path} error: {e_raw}")
+            if updated_any:
                 success = True
-                details = "Đã cập nhật tệp mới từ GitHub zip."
+                details = "Đã cập nhật các tệp cốt lõi thành công qua GitHub Raw fallback."
     except Exception as e:
         success = False
         details = str(e)
