@@ -27,6 +27,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.6] - 2026-11-18
+
+### Cải Tiến / Sửa Lỗi
+- fix(v2.9.6): fix button lockup on empty detections and add multi-tier face detection
+
 ## [2.9.5] - 2026-11-18
 
 ### Cải Tiến / Sửa Lỗi

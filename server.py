@@ -439,6 +439,52 @@ class FaceLandmarkDetector:
                     enhanced_result = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=enhanced))
                     detected_faces.extend((landmarks, 0, 0, w, h) for landmarks in enhanced_result.face_landmarks)
 
+            # Tầng dự phòng: Dùng YOLO Pose để định vị đầu/mặt tài xế khi cúi đầu hoặc quay nghiêng
+            if not detected_faces:
+                try:
+                    available = get_available_models()
+                    pose_m_name = "yolo11n-pose.pt" if "yolo11n-pose.pt" in available else ("yolo11m-pose.pt" if "yolo11m-pose.pt" in available else None)
+                    if pose_m_name:
+                        pose_model = load_model(pose_m_name)
+                        p_res = pose_model.predict(source=img_bgr, conf=0.12, verbose=False)
+                        if p_res and len(p_res[0].boxes) > 0:
+                            for pi in range(len(p_res[0].boxes)):
+                                kpts = p_res[0].keypoints.xy[pi].cpu().numpy() if p_res[0].keypoints is not None else None
+                                head_pts = []
+                                if kpts is not None and len(kpts) >= 5:
+                                    head_pts = [pt for pt in kpts[:5] if pt[0] > 0 and pt[1] > 0]
+                                if head_pts:
+                                    hx_min = min(p[0] for p in head_pts)
+                                    hx_max = max(p[0] for p in head_pts)
+                                    hy_min = min(p[1] for p in head_pts)
+                                    hy_max = max(p[1] for p in head_pts)
+                                    hw = max(40.0, hx_max - hx_min)
+                                    hh = max(40.0, hy_max - hy_min)
+                                    pad = max(hw, hh) * 0.8
+                                    x0, y0 = max(0, int(hx_min - pad)), max(0, int(hy_min - pad))
+                                    x1, y1 = min(w, int(hx_max + pad)), min(h, int(hy_max + pad))
+                                else:
+                                    pb = p_res[0].boxes.xyxy[pi].cpu().numpy()
+                                    pw = pb[2] - pb[0]
+                                    ph = pb[3] - pb[1]
+                                    x0, y0 = max(0, int(pb[0] - pw * 0.1)), max(0, int(pb[1]))
+                                    x1, y1 = min(w, int(pb[2] + pw * 0.1)), min(h, int(pb[1] + ph * 0.45))
+
+                                crop = rgb[y0:y1, x0:x1].copy()
+                                if crop.size > 0:
+                                    c_res = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=crop))
+                                    if c_res.face_landmarks:
+                                        detected_faces.extend((landmarks, x0, y0, x1 - x0, y1 - y0) for landmarks in c_res.face_landmarks)
+                                    else:
+                                        c_lab = cv2.cvtColor(crop, cv2.COLOR_RGB2LAB)
+                                        c_lab[:, :, 0] = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8)).apply(c_lab[:, :, 0])
+                                        c_enh = cv2.cvtColor(c_lab, cv2.COLOR_LAB2RGB)
+                                        enh_res = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=c_enh))
+                                        if enh_res.face_landmarks:
+                                            detected_faces.extend((landmarks, x0, y0, x1 - x0, y1 - y0) for landmarks in enh_res.face_landmarks)
+                except Exception as pose_err:
+                    print(f"[AutoCVAT AI Server] YOLO Pose head proposal warning: {pose_err}")
+
             # Danh sách chỉ số MediaPipe cho từng thành phần
             SONG_MUI_IDX = [168, 6, 197, 195, 5, 4]
             EYEBROW_LEFT_ANAT = [336, 296, 334, 293, 300]
@@ -566,7 +612,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.9.5"
+    version="2.9.6"
 )
 
 app.add_middleware(

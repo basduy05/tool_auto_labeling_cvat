@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.9.5 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.6 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.5';
-    const APP_COMMIT_SHA = 'c1f273c';
+    const APP_VERSION = '2.9.6';
+    const APP_COMMIT_SHA = 'f88f805';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -3896,6 +3896,7 @@ const ICONS = {
     async function annotateCurrentFrame(targetFrameNo = null, isBatch = false) {
         if (CONFIG.isProcessing && !isBatch) return;
 
+        let awaitingReview = false;
         const jobId = getJobIdFromUrl();
         const enabledLabels = CONFIG.cvatLabels.filter(l => l.enabled);
         if (!enabledLabels.length) {
@@ -3959,15 +3960,21 @@ const ICONS = {
 
             if (shapes.length === 0) {
                 const hint = (activeModel === 'mediapipe-face')
-                    ? 'MediaPipe không tìm thấy khuôn mặt trong frame này (do tài xế cúi quá thấp hoặc bị che khuất).'
+                    ? 'MediaPipe không tìm thấy khuôn mặt trong frame này (do tài xế cúi quá thấp hoặc bị che khuất). Bạn có thể bấm gán lại ngay hoặc đổi model.'
                     : 'Không phát hiện đối tượng khớp nhãn đã chọn trong frame này.';
                 statusMsg.textContent = `Frame ${frameNo}: ${hint}`;
-                if (!isBatch) finishLiveProgress(true, `Frame ${frameNo}: Không tìm thấy đối tượng khớp.`);
+                if (!isBatch) {
+                    finishLiveProgress(true, `Frame ${frameNo}: Không tìm thấy đối tượng khớp.`);
+                    CONFIG.isProcessing = false;
+                    btnAnnotateCurrent.disabled = false;
+                    btnAnnotateCurrent.innerHTML = `${ICONS.annotate} Gán nhãn frame này`;
+                }
                 return [];
             }
 
             const shouldReview = reviewToggle.checked && !isBatch;
             if (shouldReview) {
+                awaitingReview = true;
                 finishLiveProgress(true, `Quét xong ${shapes.length} đối tượng. Chờ bạn kiểm tra & xác nhận...`);
                 openPreviewModal(
                     shapes,
