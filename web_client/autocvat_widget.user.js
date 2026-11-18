@@ -48,7 +48,7 @@
 
     window.__AUTOCVAT_LOADED__ = true;
     const APP_VERSION = '2.11.1';
-    const APP_COMMIT_SHA = '13693cd';
+    const APP_COMMIT_SHA = 'df9ad53';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
