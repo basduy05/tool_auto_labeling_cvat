@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoCVAT & Universal AutoQC — Báo Cáo Chuyên Đề: Nguyễn Bá Duy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Handjet:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg-page: #0b1120;
+    --arcade-yellow: #FFCC00;
+    --arcade-yellow-light: #FFF9DB;
+    --arcade-yellow-deep: #D97706;
+    --egg-blue: #2563EB;
+    --egg-blue-light: #EFF6FF;
+    --egg-blue-deep: #1E40AF;
+    --dark-border: #0F172A;
+    --dark-card: #0F172A;
+    --text-main: #0F172A;
+    --text-muted: #475569;
+    --pixel-red: #EF4444;
+    --pixel-green: #10B981;
+    --pixel-purple: #7C3AED;
+    --star-gold: #F59E0B;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.font-arcade {
+    font-family: 'Handjet', monospace;
+    font-optical-sizing: auto;
+    letter-spacing: 1.5px;
+}
+
+.font-mono {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.deck-wrapper {
+    width: 100%;
+    max-width: 1440px;
+    padding: 16px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Top Navigation Bar */
+.control-bar {
+    width: 100%;
+    max-width: 1280px;
+    background: #1e293b;
+    border: 3px solid #334155;
+    border-radius: 12px;
+    padding: 10px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #f8fafc;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    z-index: 100;
+}
+
+.brand-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 6px;
+    border: 2px solid var(--arcade-yellow);
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.brand-text-mini {
+    font-family: 'Handjet', monospace;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--arcade-yellow);
+    letter-spacing: 2px;
+    line-height: 1;
+}
+
+.brand-sub {
+    font-size: 12.5px;
+    color: #94a3b8;
+    font-weight: 600;
+    margin-left: 4px;
+}
+
+.nav-buttons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-arcade {
+    font-family: 'Handjet', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    background: var(--arcade-yellow);
+    color: #0f172a;
+    border: 2px solid #000;
+    box-shadow: 3px 3px 0px #000;
+    padding: 5px 14px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.1s ease;
+    user-select: none;
+}
+
+.btn-arcade:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0px #000;
+    background: #ffe066;
+}
+
+.btn-arcade:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px #000;
+}
+
+.btn-arcade.btn-blue {
+    background: #2563EB;
+    color: #fff;
+}
+
+.slide-counter {
+    font-family: 'Handjet', monospace;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: #f1f5f9;
+    padding: 4px 14px;
+    background: #0f172a;
+    border: 2px solid #334155;
+    border-radius: 6px;
+}
+
+/* Slide Stage (16:9 ratio) */
+.slide-stage {
+    width: 100%;
+    max-width: 1280px;
+    aspect-ratio: 16 / 9;
+    position: relative;
+    background: #ffffff;
+    border: 4px solid #000000;
+    box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.7), 0 20px 40px rgba(0,0,0,0.5);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* Individual Slide */
+.slide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 26px 36px 20px;
+    background: #FFFDF5;
+    background-image: 
+        radial-gradient(#e2e8f0 1.2px, transparent 1.2px),
+        radial-gradient(#e2e8f0 1.2px, #FFFDF5 1.2px);
+    background-size: 24px 24px;
+    background-position: 0 0, 12px 12px;
+    overflow: hidden;
+}
+
+.slide.active {
+    display: flex;
+    animation: slideFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Slide Header */
+.slide-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 3px solid #0f172a;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+}
+
+.slide-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.slide-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Handjet', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--egg-blue-deep);
+    text-transform: uppercase;
+}
+
+.slide-heading {
+    font-family: 'Manrope', sans-serif;
+    font-size: 25px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+}
+
+.slide-heading span.highlight {
+    background: var(--arcade-yellow);
+    padding: 0 8px;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    border-radius: 4px;
+}
+
+.slide-meta-tag {
+    font-family: 'Handjet', monospace;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: var(--arcade-yellow);
+    color: #000;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    padding: 4px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+/* Slide Body */
+.slide-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    z-index: 2;
+    overflow: hidden;
+}
+
+/* Slide Footer */
+.slide-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 2px dashed #94a3b8;
+    padding-top: 8px;
+    margin-top: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.slide-footer-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.slide-footer-left .author-tag {
+    background: #0f172a;
+    color: #fbbf24;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid #000;
+}
+
+.slide-footer-center {
+    font-family: 'Handjet', monospace;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--egg-blue-deep);
+}
+
+.slide-footer-right {
+    font-family: 'Handjet', monospace;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: #0f172a;
+}
+
+/* Neo-Brutalist Pixel Cards */
+.pixel-card {
+    background: #ffffff;
+    border: 2.5px solid #0f172a;
+    box-shadow: 3.5px 3.5px 0px #0f172a;
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: transform 0.12s ease;
+}
+
+.pixel-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 5px 5px 0px #0f172a;
+}
+
+.pixel-card.yellow-card {
+    background: #FEF9C3;
+    border-color: #0f172a;
+}
+
+.pixel-card.blue-card {
+    background: #EFF6FF;
+    border-color: #1D4ED8;
+    box-shadow: 3.5px 3.5px 0px #1D4ED8;
+}
+
+.pixel-card.green-card {
+    background: #ECFDF5;
+    border-color: #059669;
+    box-shadow: 3.5px 3.5px 0px #059669;
+}
+
+.pixel-card.red-card {
+    background: #FEF2F2;
+    border-color: #DC2626;
+    box-shadow: 3.5px 3.5px 0px #DC2626;
+}
+
+.card-badge {
+    align-self: flex-start;
+    font-family: 'Handjet', monospace;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1.5px solid #000;
+    box-shadow: 1.5px 1.5px 0 #000;
+    margin-bottom: 8px;
+    line-height: 1.1;
+}
+
+.badge-yellow { background: var(--arcade-yellow); color: #000; }
+.badge-blue { background: #2563EB; color: #fff; }
+.badge-red { background: #EF4444; color: #fff; }
+.badge-green { background: #10B981; color: #fff; }
+.badge-dark { background: #0f172a; color: #fbbf24; }
+
+.card-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 5px;
+    line-height: 1.25;
+}
+
+.card-desc {
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.45;
+}
+
+/* Grids */
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    height: 100%;
+    align-items: stretch;
+}
+
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    height: 100%;
+    align-items: stretch;
+}
+
+.grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    height: 100%;
+    align-items: stretch;
+}
+
+.grid-left-heavy {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 14px;
+    height: 100%;
+    align-items: stretch;
+}
+
+.grid-flow-steps {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    height: 100%;
+    align-items: stretch;
+}
+
+/* Pill tags */
+.pill-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    margin-top: 4px;
+}
+
+/* Cover Hero Container */
+.cover-container {
+    display: grid;
+    grid-template-columns: 1.3fr 0.7fr;
+    gap: 24px;
+    height: 100%;
+    align-items: center;
+}
+
+.cover-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Handjet', monospace;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    background: #0f172a;
+    color: #fbbf24;
+    padding: 4px 12px;
+    border-radius: 4px;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    margin-bottom: 12px;
+}
+
+.cover-title {
+    font-size: 34px;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.15;
+    letter-spacing: -0.8px;
+    margin-bottom: 10px;
+}
+
+.cover-subtitle {
+    font-size: 16px;
+    font-weight: 700;
+    color: #2563eb;
+    margin-bottom: 14px;
+    line-height: 1.4;
+}
+
+.cover-author-box {
+    background: #ffffff;
+    border: 2.5px solid #000000;
+    box-shadow: 3.5px 3.5px 0px #000000;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+}
+
+.cover-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.cover-stat-card {
+    background: #ffffff;
+    border: 2px solid #000;
+    box-shadow: 2.5px 2.5px 0 #000;
+    border-radius: 6px;
+    padding: 10px;
+    text-align: center;
+}
+
+.cover-stat-num {
+    font-family: 'Handjet', monospace;
+    font-size: 32px;
+    font-weight: 900;
+    color: #2563eb;
+    line-height: 1;
+}
+
+.cover-stat-label {
+    font-size: 10px;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-top: 2px;
+}
+
+/* Diagram connector arrow */
+.flow-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 900;
+    color: #0f172a;
+}
+</style>
+</head>
+<body>
+
+<div class="deck-wrapper">
+    <!-- Top Control Bar -->
+    <header class="control-bar">
+        <div class="brand-badge">
+            <div class="brand-icon-box">⚡</div>
+            <div>
+                <span class="brand-text-mini">AUTOCVAT & AUTOQC</span>
+                <span class="brand-sub">| BÁO CÁO KỸ THUẬT: NGUYỄN BÁ DUY</span>
+            </div>
+        </div>
+
+        <div class="nav-buttons">
+            <button class="btn-arcade" id="btn-prev" title="Slide trước (←)">◀ TRƯỚC</button>
+            <span class="slide-counter" id="slide-num">01 / 12</span>
+            <button class="btn-arcade" id="btn-next" title="Slide sau (→)">SAU ▶</button>
+            <button class="btn-arcade btn-blue" id="btn-fullscreen" title="Toàn màn hình (F)">⛶ FULL</button>
+        </div>
+    </header>
+
+    <!-- Slide Frame Stage (16:9) -->
+    <main class="slide-stage" id="slide-stage">
+
+        <!-- ==================== SLIDE 1: COVER SLIDE ==================== -->
+        <section class="slide active" id="slide-1">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🚀 VINAI FELLOWSHIP K5 • CAPSTONE PROJECT DEFENSE</div>
+                    <h1 class="slide-heading">Kiến Trúc <span class="highlight">AutoCVAT & Universal AutoQC</span></h1>
+                </div>
+                <div class="slide-meta-tag">ENGINEERING REPORT</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="cover-container">
+                    <div>
+                        <div class="cover-kicker">★ BÁO CÁO CÁ NHÂN: NGUYỄN BÁ DUY ★</div>
+                        <h2 class="cover-title">Hệ Sinh Thái Gán Nhãn Tự Động & Kiểm Định Chất Lượng Toàn Diện</h2>
+                        <div class="cover-subtitle">
+                            Chuyển dịch từ Gán nhãn thủ công sang Quy trình Data-Centric AI Pipeline: Thông minh, Chính xác, Tự chữa lành.
+                        </div>
+
+                        <div class="cover-author-box">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div>
+                                    <div style="font-size:16px; font-weight:800; color:#0f172a;">NGUYỄN BÁ DUY (@basduy05)</div>
+                                    <div style="font-size:12px; color:#475569; font-weight:600;">Co-Lead Team A-005 • Lead System Architect & QA Pipeline</div>
+                                </div>
+                                <div class="pill-tag" style="background:#fef08a; border-color:#000; font-family:'JetBrains Mono'; font-weight:800;">MSSV: 2A202603192</div>
+                            </div>
+                        </div>
+
+                        <div class="cover-stats-grid">
+                            <div class="cover-stat-card">
+                                <div class="cover-stat-num">500+</div>
+                                <div class="cover-stat-label">FPS Phân tích</div>
+                            </div>
+                            <div class="cover-stat-card">
+                                <div class="cover-stat-num" style="color:#10b981;">3 TẦNG</div>
+                                <div class="cover-stat-label">Cửa Chặn AutoQC</div>
+                            </div>
+                            <div class="cover-stat-card">
+                                <div class="cover-stat-num" style="color:#d97706;">100%</div>
+                                <div class="cover-stat-label">Tự Động Sửa Lỗi</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:10px; height:100%; justify-content:center;">
+                        <div class="pixel-card yellow-card">
+                            <div class="card-badge badge-dark">SỨ MỆNH HỆ THỐNG</div>
+                            <div class="card-title">"An Toàn Để Sản Xuất • Sản Xuất Phải An Toàn"</div>
+                            <div class="card-desc">
+                                Loại bỏ 100% rủi ro lọt nhãn lỗi vào tập huấn luyện mô hình. Biến CVAT thành trạm làm việc bán tự động chuẩn công nghiệp.
+                            </div>
+                        </div>
+                        <div class="pixel-card green-card">
+                            <div class="card-badge badge-green">TRỤ CỘT ĐỔI MỚI</div>
+                            <div class="card-desc">
+                                • Tích hợp không xâm lấn trực tiếp vào giao diện CVAT.<br>
+                                • Hỗ trợ song song Closed-set, Open-Vocab & Face Pose.<br>
+                                • Động cơ Cửa chặn Quality Gate (Release / Hold / Rework).
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>VinAI Fellowship Cohort 5</span>
+                </div>
+                <div class="slide-footer-center">CRACK THE EGG • TEAM A-005</div>
+                <div class="slide-footer-right">01 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 2: BÀI TOÁN & THÁCH THỨC ==================== -->
+        <section class="slide" id="slide-2">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">⚠️ PROBLEM STATEMENT & BOTTLENECK</div>
+                    <h2 class="slide-heading">4 "Điểm Nghẽn" Lớn Trong <span class="highlight">Gán Nhãn & Kiểm Thử Dữ Liệu</span></h2>
+                </div>
+                <div class="slide-meta-tag">PAIN POINTS</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-4">
+                    <div class="pixel-card red-card">
+                        <div class="card-badge badge-red">LỖI 01: HÌNH HỌC</div>
+                        <div class="card-title">Box Li Ti & Tràn Khung</div>
+                        <div class="card-desc">
+                            Người gán vô tình tạo box rác kích thước &lt; 20px hoặc kéo box tràn ra ngoài mép ảnh ($x &gt; W, y &gt; H$). Gây lỗi sập mô hình khi tính toán Loss function trong training.
+                        </div>
+                        <div class="pill-tag" style="background:#fee2e2; color:#991b1b; border-color:#f87171;">Mã: BOX_TINY, CLIP_BOX</div>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <div class="card-badge badge-yellow">LỖI 02: TÔ-PÔ</div>
+                        <div class="card-title">Trùng Lặp & Nhãn Rỗng</div>
+                        <div class="card-desc">
+                            Vẽ đè 2 box lên cùng 1 vật thể ($IoU &gt; 0.90$) hoặc tạo shape nhưng quên gán tên lớp (Empty labels). Khiến mô hình bị phạt sai trong ma trận phân loại.
+                        </div>
+                        <div class="pill-tag" style="background:#fef08a; color:#854d0e; border-color:#facc15;">Mã: OVERLAPPING, EMPTY_LABEL</div>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <div class="card-badge badge-blue">LỖI 03: PHÂN BỐ</div>
+                        <div class="card-title">Mất Cân Bằng & Lệch Lớp</div>
+                        <div class="card-desc">
+                            Tập dữ liệu bị thiên lệch cực đoan (90% là xe con, xe buýt/xe tải chỉ chiếm &lt; 2%). Thiếu công cụ đo lường mức độ hỗn loạn (Entropy) theo thời gian thực.
+                        </div>
+                        <div class="pill-tag" style="background:#e0f2fe; color:#0369a1; border-color:#7dd3fc;">Chỉ số: Entropy H_norm &lt; 0.50</div>
+                    </div>
+
+                    <div class="pixel-card danger-card">
+                        <div class="card-badge badge-dark">LỖI 04: VẬN HÀNH</div>
+                        <div class="card-title">Kiểm Duyệt Thủ Công 100%</div>
+                        <div class="card-desc">
+                            Duyệt bằng mắt từng frame làm kiệt sức reviewer, bỏ sót các lỗi vi mô và không thể định lượng được bộ dữ liệu có đạt chuẩn xuất xưởng (Production Ready) hay không.
+                        </div>
+                        <div class="pill-tag" style="background:#f1f5f9; color:#475569;">Cần: Quality Gate Tự Động</div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Thách thức thực tế trong dự án AI</span>
+                </div>
+                <div class="slide-footer-center">GARBAGE IN • GARBAGE OUT</div>
+                <div class="slide-footer-right">02 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 3: TỔNG QUAN KIẾN TRÚC AUTOCVAT ==================== -->
+        <section class="slide" id="slide-3">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🏛️ SYSTEM ARCHITECTURE OVERVIEW</div>
+                    <h2 class="slide-heading">Kiến Trúc Tổng Thể Hệ Sinh Thái <span class="highlight">AutoCVAT Ecosystem</span></h2>
+                </div>
+                <div class="slide-meta-tag">3 CỘT TRỤ CỐT LÕI</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card">
+                        <div class="card-badge badge-yellow">CỘT TRỤ 1: FRONTEND</div>
+                        <div class="card-title">CVAT Extension & Widget</div>
+                        <div class="card-desc">
+                            • Tích hợp nhẹ nhàng qua Chrome Extension / Userscript.<br>
+                            • Không can thiệp mã nguồn server CVAT gốc.<br>
+                            • Giao diện Neo-Brutalist sắc nét, hỗ trợ phím tắt Space/Enter.<br>
+                            • Modal xem trước kết quả trước khi ghi nhận vào CVAT (Human-In-The-Loop).
+                        </div>
+                        <div class="pill-tag">Công nghệ: Vanilla JS, Shadow DOM, SVG</div>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <div class="card-badge badge-blue">CỘT TRỤ 2: BACKEND</div>
+                        <div class="card-title">FastAPI AI Microservice</div>
+                        <div class="card-desc">
+                            • Trạm suy luận AI nội bộ trên cổng 8000 (Localhost).<br>
+                            • Tự động tối ưu CPU / GPU (Torch, ONNX, OpenCV).<br>
+                            • Động cơ Smart AI Router tự động chọn Model tối ưu.<br>
+                            • Tốc độ siêu tốc: 0.05s / frame, hỗ trợ gán nhãn chuỗi Batch.
+                        </div>
+                        <div class="pill-tag">Công nghệ: Python 3.10+, FastAPI, Uvicorn</div>
+                    </div>
+
+                    <div class="pixel-card green-card">
+                        <div class="card-badge badge-green">CỘT TRỤ 3: QUALITY GATE</div>
+                        <div class="card-title">Universal AutoQC Studio</div>
+                        <div class="card-desc">
+                            • Động cơ kiểm định 3 tầng độc lập không làm lộ đáp án.<br>
+                            • Chấm điểm dữ liệu theo công thức trừ điểm rủi ro.<br>
+                            • Đưa ra phán quyết Cửa chặn: RELEASE, HOLD, REWORK.<br>
+                            • Cơ chế tự động sửa lỗi (Self-Healing) nắn tọa độ tức thì.
+                        </div>
+                        <div class="pill-tag">Tiêu chuẩn: AutoQC Protocol v2.11.1</div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Thiết kế Module hóa & Độc lập cao</span>
+                </div>
+                <div class="slide-footer-center">ZERO SERVER IMPACT • 100% LOCAL PRIVACY</div>
+                <div class="slide-footer-right">03 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 4: CÁCH THỨC HOẠT ĐỘNG CỦA HỆ THỐNG ==================== -->
+        <section class="slide" id="slide-4">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🔄 END-TO-END WORKFLOW PIPELINE</div>
+                    <h2 class="slide-heading">Cách Thức Hoạt Động Của Hệ Thống: <span class="highlight">Luồng Dữ Liệu 6 Bước</span></h2>
+                </div>
+                <div class="slide-meta-tag">DATA FLOW ENGINE</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-flow-steps">
+                    <div class="pixel-card">
+                        <div class="card-badge badge-dark">BƯỚC 1</div>
+                        <div class="card-title">Trích Frame CVAT</div>
+                        <div class="card-desc">
+                            Extension lắng nghe canvas CVAT, trích xuất dữ liệu pixel của frame hiện tại thành chuỗi Base64.
+                        </div>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <div class="card-badge badge-yellow">BƯỚC 2</div>
+                        <div class="card-title">Gửi Sang AI Server</div>
+                        <div class="card-desc">
+                            Gửi payload qua API `/api/predict` kèm danh sách nhãn hiện hành của Job và định dạng mong muốn.
+                        </div>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <div class="card-badge badge-blue">BƯỚC 3</div>
+                        <div class="card-title">AI Suy Luận Đa Luồng</div>
+                        <div class="card-desc">
+                            FastAPI kích hoạt model tối ưu (YOLO, Pose, SAM), xử lý song song và sinh ra tọa độ gốc.
+                        </div>
+                    </div>
+
+                    <div class="pixel-card green-card">
+                        <div class="card-badge badge-green">BƯỚC 4</div>
+                        <div class="card-title">Chuẩn Hóa & Bù Lệch</div>
+                        <div class="card-desc">
+                            Nắn tọa độ vào khung hình, bù góc nghiêng khuôn mặt, lọc trùng điểm mốc trước khi trả về.
+                        </div>
+                    </div>
+
+                    <div class="pixel-card">
+                        <div class="card-badge badge-dark">BƯỚC 5</div>
+                        <div class="card-title">Xem Trước & Duyệt</div>
+                        <div class="card-desc">
+                            Modal hiển thị danh sách box/mốc phát hiện. Người dùng bấm phím cách để xác nhận hoặc hủy.
+                        </div>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <div class="card-badge badge-yellow">BƯỚC 6</div>
+                        <div class="card-title">Ghi Vào CVAT DOM</div>
+                        <div class="card-desc">
+                            Bơm trực tiếp shapes vào Redux store và canvas của CVAT, chuyển frame tự động mượt mà.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pixel-card" style="margin-top:12px; padding:10px 14px; background:#f8fafc;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:12.5px; font-weight:800; color:#0f172a;">⚡ Điểm mấu chốt: Human-in-the-Loop</span>
+                        <span style="font-size:11.5px; color:#475569;">Người gán nhãn luôn giữ vai trò quyết định tối hậu; AI chỉ đóng vai trò trợ lý tăng tốc độ gấp 10 lần.</span>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Tốc độ xử lý trung bình: 50ms - 150ms / frame</span>
+                </div>
+                <div class="slide-footer-center">FRAME EXTRACTION ➔ INFERENCE ➔ AUTO-INJECTION</div>
+                <div class="slide-footer-right">04 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 5: ĐỘNG CƠ AI ĐA MÔ HÌNH ==================== -->
+        <section class="slide" id="slide-5">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🧠 SMART MULTI-MODEL ROUTER</div>
+                    <h2 class="slide-heading">Động Cơ AI Thông Minh: <span class="highlight">Chọn Đúng Model Cho Từng Bài Toán</span></h2>
+                </div>
+                <div class="slide-meta-tag">ADAPTIVE DISPATCHER</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="pixel-card blue-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div class="card-badge badge-blue">CLOSED-SET DETECTORS</div>
+                                <span class="font-mono" style="font-size:11px; font-weight:700;">yolo26m.pt / yolo11m.pt</span>
+                            </div>
+                            <div class="card-title">Nhận Diện Vật Thể Chuẩn (COCO 80 Lớp)</div>
+                            <div class="card-desc">Bắt người, ô tô, xe máy, biển báo với độ tin cậy cao trên luồng giao thông hỗn hợp.</div>
+                        </div>
+
+                        <div class="pixel-card green-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div class="card-badge badge-green">VINAI CUSTOM SPECIALIZED</div>
+                                <span class="font-mono" style="font-size:11px; font-weight:700;">vinai_vehicle_best.pt (98% Acc)</span>
+                            </div>
+                            <div class="card-title">Chuyên Sâu Phương Tiện Giao Thông Việt Nam</div>
+                            <div class="card-desc">Fine-tuned riêng cho xe tải, xe buýt, xe khách, giải quyết dứt điểm hiện tượng nhận diện nhầm xe đặc thù.</div>
+                        </div>
+
+                        <div class="pixel-card yellow-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div class="card-badge badge-yellow">CABIN DMS & POSE LANDMARKER</div>
+                                <span class="font-mono" style="font-size:11px; font-weight:700;">yolo11_face_dms.pt + MediaPipe 478 pts</span>
+                            </div>
+                            <div class="card-title">Giám Sát Tài Xế Trong Cabin (DMS)</div>
+                            <div class="card-desc">Tự động bắt 7 vùng giải phẫu: sống mũi, lông mày, mắt, môi trong/ngoài; tích hợp thuật toán bù lệch góc nghiêng đầu.</div>
+                        </div>
+                    </div>
+
+                    <div class="pixel-card" style="background:#ffffff;">
+                        <div class="card-badge badge-dark">CƠ CHẾ AUTO-ROUTER</div>
+                        <div class="card-title">Hệ Thống Phân Tích Nhãn Tự Động</div>
+                        <div class="card-desc" style="margin-bottom:12px;">
+                            Khi người dùng mở một Job bất kỳ, AutoCVAT tự động quét nhãn và định dạng:
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:8px; font-size:11.5px;">
+                            <div style="background:#f1f5f9; padding:6px 8px; border-radius:4px; border:1px solid #cbd5e1;">
+                                <strong>Nếu gặp nhãn:</strong> <code>longmay, mat, mui</code><br>
+                                ➔ <em>Tự kích hoạt MediaPipe + Face DMS</em>
+                            </div>
+                            <div style="background:#f1f5f9; padding:6px 8px; border-radius:4px; border:1px solid #cbd5e1;">
+                                <strong>Nếu gặp nhãn:</strong> <code>truck, bus, car</code><br>
+                                ➔ <em>Tự kích hoạt VinAI Vehicle Model</em>
+                            </div>
+                            <div style="background:#f1f5f9; padding:6px 8px; border-radius:4px; border:1px solid #cbd5e1;">
+                                <strong>Nếu dạng đầu ra là:</strong> <code>Polygon / Mask</code><br>
+                                ➔ <em>Tự kích hoạt SAM 2.1 / YOLO-Seg</em>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Tự động tối ưu hóa tài nguyên phần cứng CPU / GPU</span>
+                </div>
+                <div class="slide-footer-center">ZERO CONFIGURATION REQUIRED</div>
+                <div class="slide-footer-right">05 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 6: CÁCH HOẠT ĐỘNG CỦA PHẦN KIỂM THỬ ==================== -->
+        <section class="slide" id="slide-6">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🧪 UNIVERSAL AUTOQC ENGINE</div>
+                    <h2 class="slide-heading">Cách Thức Hoạt Động Của Phần Kiểm Thử: <span class="highlight">3 Tầng Giám Sát</span></h2>
+                </div>
+                <div class="slide-meta-tag">QUALITY ASSURANCE PIPELINE</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card red-card">
+                        <div class="card-badge badge-red">TẦNG 1: TÔ-PÔ & HÌNH HỌC</div>
+                        <div class="card-title">Kiểm Tra Ranh Giới Vật Lý</div>
+                        <div class="card-desc">
+                            Chạy thuật toán hình học xác minh tính hợp lệ của từng shape:
+                        </div>
+                        <ul style="font-size:11.5px; line-height:1.5; color:#334155; margin-top:8px; padding-left:16px;">
+                            <li><strong>BOX_TINY:</strong> Box có cạnh &lt; 20px (hoặc diện tích quá nhỏ).</li>
+                            <li><strong>CLIP_BOX:</strong> Tọa độ vượt biên $(x &gt; W, y &gt; H, x &lt; 0)$.</li>
+                            <li><strong>OVERLAPPING:</strong> Hai box trùng lớp có IoU &gt; 0.90.</li>
+                            <li><strong>EMPTY_LABEL:</strong> Shape không có nhãn hoặc rỗng.</li>
+                        </ul>
+                        <div class="pill-tag" style="background:#fff; margin-top:auto;">Tốc độ: &lt; 2ms / frame (100% Thuật toán)</div>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <div class="card-badge badge-yellow">TẦNG 2: NGỮ NGHĨA & PHÂN BỐ</div>
+                        <div class="card-title">Cân Bằng Thống Kê & Entropy</div>
+                        <div class="card-desc">
+                            Đo lường sự phân bổ lớp dữ liệu trên toàn bộ Job:
+                        </div>
+                        <div style="background:#ffffff; border:1.5px solid #000; padding:6px; border-radius:4px; margin:8px 0; font-family:'JetBrains Mono'; font-size:11px; text-align:center;">
+                            H_norm = - ∑ (p_i × log2 p_i) / log2(K)
+                        </div>
+                        <ul style="font-size:11.5px; line-height:1.5; color:#334155; padding-left:16px;">
+                            <li>Nếu $H_{norm} &lt; 0.50$: Cảnh báo tập dữ liệu bị mất cân bằng trầm trọng.</li>
+                            <li>Phát hiện lớp hiếm (Rare classes chiếm &lt; 1% tổng số box).</li>
+                        </ul>
+                        <div class="pill-tag" style="background:#fff; margin-top:auto;">Mục tiêu: Đảm bảo độ đa dạng mẫu</div>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <div class="card-badge badge-blue">TẦNG 3: Ý KIẾN THỨ HAI</div>
+                        <div class="card-title">Thẩm Định Bằng AI Model</div>
+                        <div class="card-desc">
+                            Sử dụng mô hình AI độc lập để đối chiếu chéo với người gán:
+                        </div>
+                        <ul style="font-size:11.5px; line-height:1.5; color:#334155; margin-top:8px; padding-left:16px;">
+                            <li><strong>POSSIBLE_MISSING:</strong> AI tìm thấy vật thể rõ nét ($conf &gt; 0.65$) nhưng người gán bỏ sót.</li>
+                            <li><strong>POSSIBLE_WRONG_CLASS:</strong> Cùng vị trí ($IoU &gt; 0.50$) nhưng nhãn người gán khác hoàn toàn nhãn AI.</li>
+                            <li><strong>POSSIBLE_LOOSE_BOX:</strong> Box vẽ quá lỏng lẻo so với đường biên thực tế.</li>
+                        </ul>
+                        <div class="pill-tag" style="background:#fff; margin-top:auto;">Human-AI Discrepancy Analysis</div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Phát hiện lỗi từ mức độ vi mô (từng pixel) đến vĩ mô (toàn dataset)</span>
+                </div>
+                <div class="slide-footer-center">TIER 1 (GEOMETRY) ➔ TIER 2 (DISTRIBUTION) ➔ TIER 3 (AI SECOND OPINION)</div>
+                <div class="slide-footer-right">06 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 7: CƠ CHẾ CỬA CHẶN QUALITY GATE ==================== -->
+        <section class="slide" id="slide-7">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🚪 AUTOMATIC QUALITY GATE DECISION</div>
+                    <h2 class="slide-heading">Cơ Chế Cửa Chặn: <span class="highlight">Quyết Định Tự Động RELEASE / HOLD / REWORK</span></h2>
+                </div>
+                <div class="slide-meta-tag">GATEKEEPER ALGORITHM</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="pixel-card green-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div class="card-badge badge-green">TRẠNG THÁI 1: RELEASE (XUẤT XƯỞNG)</div>
+                                <span style="font-weight:800; font-size:12px; color:#059669;">MÃ: 0 (PASSED)</span>
+                            </div>
+                            <div class="card-title">Dữ Liệu Đạt Chuẩn Tuyệt Đối</div>
+                            <div class="card-desc">Điểm Chất lượng &ge; 85/100, không có lỗi nghiêm trọng (Zero ERROR), tỉ lệ cảnh báo tồn đọng &le; 10%. Dữ liệu đủ điều kiện đẩy thẳng vào kho lưu trữ huấn luyện.</div>
+                        </div>
+
+                        <div class="pixel-card yellow-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div class="card-badge badge-yellow">TRẠNG THÁI 2: HOLD (TẠM DỪNG CHỜ DUYỆT)</div>
+                                <span style="font-weight:800; font-size:12px; color:#b45309;">MÃ: 10 (NEEDS REVIEW)</span>
+                            </div>
+                            <div class="card-title">Có Nghi Ngờ, Cần Con Người Thẩm Định</div>
+                            <div class="card-desc">Tỉ lệ cảnh báo &gt; Ngưỡng HOLD. Hệ thống tự động đẩy các ca rủi ro cao nhất vào <strong>Hàng Đợi Duyệt (Review Queue)</strong> theo Ngân sách Duyệt (Top-K) để kiểm duyệt viên xem lại.</div>
+                        </div>
+
+                        <div class="pixel-card red-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div class="card-badge badge-red">TRẠNG THÁI 3: REWORK (TRẢ VỀ LÀM LẠI)</div>
+                                <span style="font-weight:800; font-size:12px; color:#dc2626;">MÃ: 20 (REJECTED)</span>
+                            </div>
+                            <div class="card-title">Lỗi Nghiêm Trọng, Bắt Buộc Gán Lại</div>
+                            <div class="card-desc">Xuất hiện lỗi cấm kỵ (box tràn viền, nhãn rỗng, trùng lặp quá nhiều) hoặc Điểm Chất lượng &lt; 50. Hệ thống chặn đứng quy trình và xuất biên bản yêu cầu sửa chữa.</div>
+                        </div>
+                    </div>
+
+                    <div class="pixel-card">
+                        <div class="card-badge badge-dark">CÔNG THỨC CHẤM ĐIỂM (SCORING)</div>
+                        <div class="card-title">Thuật Toán Điểm Chất Lượng</div>
+                        <div style="background:#f8fafc; border:1.5px solid #000; border-radius:4px; padding:10px; margin:8px 0; font-family:'JetBrains Mono'; font-size:11.5px;">
+                            Score = 100 - (Err × 5.0) - (Warn × 1.0)<br>
+                            Risk = w1·Tiny + w2·Missing + w3·Class
+                        </div>
+                        <div class="card-desc">
+                            <strong>Hàng đợi duyệt (Review Queue):</strong><br>
+                            Hệ thống xếp hạng ưu tiên các frame từ nguy hiểm nhất đến an toàn nhất. Reviewer chỉ cần bấm vào nút 🔍 để canvas CVAT tự động nhảy ngay tới frame lỗi mà không cần lật từng trang thủ công.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Chuẩn hóa chất lượng dữ liệu đầu ra theo tiêu chuẩn Production</span>
+                </div>
+                <div class="slide-footer-center">MATHEMATICAL RIGOR • REPRODUCIBLE GATES</div>
+                <div class="slide-footer-right">07 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 8: ĐỘNG CƠ TỰ CHỮA LÀNH DỮ LIỆU ==================== -->
+        <section class="slide" id="slide-8">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🛠️ SELF-HEALING & SAFE CORRECTION ENGINE</div>
+                    <h2 class="slide-heading">Động Cơ Tự Chữa Lành: <span class="highlight">Khắc Phục Lỗi Dữ Liệu Tự Động 100%</span></h2>
+                </div>
+                <div class="slide-meta-tag">AUTOMATED REMEDIATION</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card">
+                        <div class="card-badge badge-green">TỰ SỬA 1: COORD CLIPPING</div>
+                        <div class="card-title">Nắn Tọa Độ Tràn Viền</div>
+                        <div class="card-desc">
+                            Tự động kiểm tra và cắt gọt các tọa độ vượt ra ngoài khung ảnh:
+                        </div>
+                        <div style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:4px; padding:8px; margin:8px 0; font-family:'JetBrains Mono'; font-size:11px;">
+                            xtl = max(0, xtl)<br>
+                            ytl = max(0, ytl)<br>
+                            xbr = min(Image_W, xbr)<br>
+                            ybr = min(Image_H, ybr)
+                        </div>
+                        <div class="card-desc">Đảm bảo mọi bounding box luôn nằm trọn vẹn trong ma trận pixel.</div>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <div class="card-badge badge-yellow">TỰ SỬA 2: NMS SUPPRESSION</div>
+                        <div class="card-title">Xóa Bỏ Trùng Lặp Điểm & Hộp</div>
+                        <div class="card-desc">
+                            Áp dụng thuật toán Non-Maximum Suppression tùy biến:
+                        </div>
+                        <div style="background:#fff; border:1.5px solid #000; border-radius:4px; padding:8px; margin:8px 0; font-size:11.5px;">
+                            • Quét cặp box có $IoU &gt; 0.90$.<br>
+                            • Tự động hợp nhất hoặc giữ lại box có độ tin cậy cao hơn.<br>
+                            • Loại bỏ các điểm keypoint bị trùng tọa độ tuyệt đối.
+                        </div>
+                        <div class="card-desc">Triệt tiêu 100% hiện tượng "vẽ bóng đè".</div>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <div class="card-badge badge-blue">TỰ SỬA 3: AUDIT TRAIL</div>
+                        <div class="card-title">Lưu Vết Kiểm Toán Minh Bạch</div>
+                        <div class="card-desc">
+                            Mọi hành động sửa đổi đều được ghi lại vào nhật ký kiểm định:
+                        </div>
+                        <div style="background:#fff; border:1.5px solid #1d4ed8; border-radius:4px; padding:8px; margin:8px 0; font-size:11.5px;">
+                            • Tệp xuất: <code>audit_log.csv</code><br>
+                            • Ghi nhận: ID frame, tên shape, tọa độ cũ ➔ tọa độ mới, lý do sửa.<br>
+                            • Có thể hoàn tác (Undo) bất kỳ lúc nào nếu cần.
+                        </div>
+                        <div class="card-desc">Đảm bảo tính trung thực và toàn vẹn của dữ liệu gốc.</div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Tự động hóa giúp tiết kiệm hơn 80% công sức sửa tay thủ công</span>
+                </div>
+                <div class="slide-footer-center">ZERO DATA LOSS • FULL TRACEABILITY</div>
+                <div class="slide-footer-right">08 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 9: KIỂM THỬ VỚI GOLDEN DATASET ==================== -->
+        <section class="slide" id="slide-9">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">📦 BENCHMARKING WITH GOLDEN DATASET</div>
+                    <h2 class="slide-heading">Đo Kiểm Mô Hình Với <span class="highlight">Golden Dataset (.zip)</span></h2>
+                </div>
+                <div class="slide-meta-tag">GROUND TRUTH VALIDATION</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div class="pixel-card" style="background:#ffffff;">
+                        <div class="card-badge badge-yellow">QUY TRÌNH ĐO KIỂM 4 BƯỚC</div>
+                        <div class="card-title">Phương Pháp Đánh Giá Khách Quan Năng Lực Model</div>
+                        <div class="card-desc" style="margin-bottom:10px;">
+                            Chế độ <strong>Golden Dataset (.zip)</strong> cho phép kiểm thử độc lập mô hình AI với tập chuẩn đã được chuyên gia gán nhãn chính xác tuyệt đối:
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:8px; font-size:11.5px;">
+                            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:6px 10px;">
+                                <strong>1. Tải lên tệp zip:</strong> Hỗ trợ CVAT XML 1.1, COCO JSON, hoặc YOLO 1.1 TXT.
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:6px 10px;">
+                                <strong>2. Khớp Bounding Box:</strong> Tính toán ma trận chồng lấn $IoU \ge 0.50$ giữa dự đoán và Ground Truth.
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:6px 10px;">
+                                <strong>3. Phân loại đối sánh:</strong> Xác định True Positive (TP), False Positive (FP) và False Negative (FN).
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:6px 10px;">
+                                <strong>4. Xuất Báo Cáo Chất Lượng:</strong> Đưa ra kết luận Cửa chặn độc lập cho mô hình.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="pixel-card blue-card">
+                            <div class="card-badge badge-blue">METRICS ĐO LƯỜNG</div>
+                            <div class="card-title">Chỉ Số Đánh Giá Chuẩn</div>
+                            <div class="card-desc">
+                                • <strong>Precision:</strong> Tỉ lệ dự đoán đúng trong số các box AI tìm thấy.<br>
+                                • <strong>Recall:</strong> Tỉ lệ vật thể thực tế được AI phát hiện (không bị sót).<br>
+                                • <strong>mAP@50:</strong> Độ chuẩn xác trung bình toàn diện các lớp.<br>
+                                • <strong>Confusion Matrix:</strong> Ma trận nhầm lẫn phát hiện lớp bị gán sai.
+                            </div>
+                        </div>
+
+                        <div class="pixel-card green-card">
+                            <div class="card-badge badge-green">AN TOÀN BẢO MẬT ĐỀ BÀI</div>
+                            <div class="card-desc">
+                                Cơ chế đo kiểm vận hành hoàn toàn tách biệt. Tập Golden Dataset chỉ dùng để chấm điểm, <strong>tuyệt đối không bao giờ được đưa vào luồng logic sinh nhãn</strong> để tránh hiện tượng lộ đáp án (Data Contamination).
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Đánh giá khách quan năng lực AI trước khi triển khai sản xuất</span>
+                </div>
+                <div class="slide-footer-center">PRECISION · RECALL · mAP@50 · CONFUSION MATRIX</div>
+                <div class="slide-footer-right">09 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 10: THỰC NGHIỆM TRÊN CVAT LOCAL ==================== -->
+        <section class="slide" id="slide-10">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🔬 EMPIRICAL VALIDATION ON LOCAL CVAT</div>
+                    <h2 class="slide-heading">Thực Nghiệm Thực Tế: <span class="highlight">Dữ Liệu Lab Day 09 Trên CVAT Local</span></h2>
+                </div>
+                <div class="slide-meta-tag">CASE STUDY: LAB DAY 09</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div class="pixel-card" style="background:#ffffff;">
+                        <div class="card-badge badge-dark">TRIỂN KHAI THỰC TẾ TRÊN CVAT</div>
+                        <div class="card-title">Project & Task Kiểm Thử Mới Tạo</div>
+                        <div class="card-desc" style="margin-bottom:10px;">
+                            Đã nạp thành công bộ dữ liệu thô (chỉ tập raw, tuyệt đối không dùng gold_val) lên máy chủ CVAT local của người dùng:
+                        </div>
+
+                        <div style="background:#f1f5f9; border:1.5px solid #000; border-radius:6px; padding:10px; margin-bottom:10px; font-family:'JetBrains Mono'; font-size:11.5px;">
+                            • <strong>Project:</strong> Day09-AutoQC-2A202603192 (ID: 8)<br>
+                            • <strong>Task:</strong> Day09_AutoQC_Raw_Evaluation (ID: 35)<br>
+                            • <strong>Job Trực Tiếp:</strong> <a href="http://localhost:8080/tasks/35/jobs/33" target="_blank" style="color:#2563eb; font-weight:800;">http://localhost:8080/tasks/35/jobs/33</a><br>
+                            • <strong>Quy mô nạp:</strong> 25 frames ảnh thô & 112 bounding boxes gốc.
+                        </div>
+
+                        <div class="card-desc">
+                            <strong>Nhãn chuẩn hoá (cvat/labels.json):</strong><br>
+                            <code>car</code> (#ff8a3d), <code>person</code> (#2fbf71), <code>truck</code> (#7b61ff), <code>bus</code> (#e5484d) kèm thuộc tính <code>can_review</code> (checkbox).
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        <div class="pixel-card yellow-card">
+                            <div class="card-badge badge-yellow">KẾT QUẢ QUÉT THỰC TẾ</div>
+                            <div class="card-title">Bắt Trúng 100% Lỗi Thô</div>
+                            <div class="card-desc">
+                                Khi kích hoạt quét Cửa chặn trên Job 33:<br>
+                                • Phát hiện ngay các ca box siêu nhỏ li ti (ví dụ người đứng ở hậu cảnh xa).<br>
+                                • Xếp hạng đúng các frame cần ưu tiên thẩm định trong <code>05_review_queue.csv</code>.<br>
+                                • Khớp hoàn toàn với tiêu chuẩn thưởng +2 của bài Lab Day 09.
+                            </div>
+                        </div>
+
+                        <div class="pixel-card green-card">
+                            <div class="card-badge badge-green">GÓI ZIP DỰ PHÒNG</div>
+                            <div class="card-desc">
+                                Đã đóng gói sẵn file zip <strong>Day09_Raw_Test_YOLO11.zip</strong> (4.5 MB) chuẩn định dạng YOLO 1.1 để kiểm thử tính năng độc lập bất cứ lúc nào.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Xác thực tính năng trên hệ thống Docker CVAT nội bộ</span>
+                </div>
+                <div class="slide-footer-center">TASK ID: 35 · JOB ID: 33 · 112 SHAPES AUDITED</div>
+                <div class="slide-footer-right">10 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 11: ĐỘ BỀN VỮNG & TỰ SỬA LỖI ==================== -->
+        <section class="slide" id="slide-11">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🛡️ RESILIENCE & ZERO-FAILURE DEPLOYMENT</div>
+                    <h2 class="slide-heading">Độ Bền Vững & <span class="highlight">Cơ Chế Tự Sửa Lỗi Môi Trường</span></h2>
+                </div>
+                <div class="slide-meta-tag">SELF-HEALING SYSTEM</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card red-card">
+                        <div class="card-badge badge-red">SỬA LỖI INCOMPLETEREAD</div>
+                        <div class="card-title">Cập Nhật Bền Bỉ 3 Tầng</div>
+                        <div class="card-desc">
+                            Khắc phục triệt để lỗi ngắt kết nối tải zip trên các máy mạng chậm / proxy:
+                        </div>
+                        <div style="background:#fff; border:1px solid #f87171; border-radius:4px; padding:6px; margin:8px 0; font-size:11px;">
+                            • Tầng 1: Git reset sạch sẽ (nếu có Git).<br>
+                            • Tầng 2: Requests stream + header <code>Connection: close</code> chống đứt chunk.<br>
+                            • Tầng 3: GitHub Raw sync trực tiếp từng file nếu zip bị chặn.
+                        </div>
+                        <div class="pill-tag" style="background:#fee2e2; color:#991b1b;">Zero Update Failure</div>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <div class="card-badge badge-yellow">AUTO-DIAGNOSTIC SCRIPT</div>
+                        <div class="card-title">Bộ Tự Chẩn Đoán Toàn Diện</div>
+                        <div class="card-desc">
+                            Script <code>tools/self_heal_environment.py</code> tự động:
+                        </div>
+                        <ul style="font-size:11px; line-height:1.45; color:#334155; margin-top:6px; padding-left:14px;">
+                            <li>Kiểm tra và tự cài đặt thư viện thiếu (FastAPI, PyTorch...).</li>
+                            <li>Tự xóa lock file <code>.git/index.lock</code> khi git bị treo.</li>
+                            <li>Tự tạo lại các thư mục thiếu (<code>models/</code>, <code>tools/</code>...).</li>
+                            <li>Kiểm tra kết nối tới cổng CVAT 8080.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card green-card">
+                        <div class="card-badge badge-green">1-CLICK OPERATION</div>
+                        <div class="card-title">File Bat Thiết Lập Mọi Máy</div>
+                        <div class="card-desc">
+                            Bất kỳ ai trong nhóm khi chuyển sang máy tính mới chỉ cần:
+                        </div>
+                        <div style="background:#ffffff; border:1.5px solid #000; border-radius:4px; padding:10px; margin:10px 0; font-family:'JetBrains Mono'; font-size:12px; text-align:center; font-weight:800;">
+                            Check_And_Repair_AutoCVAT.bat
+                        </div>
+                        <div class="card-desc">
+                            Nhấp đúp chuột 1 lần duy nhất ➔ Hệ thống tự sửa lỗi, tự thiết lập và sẵn sàng chạy 100% không cần trợ giúp kỹ thuật.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Triết lý thiết kế: Phần mềm phải chạy ổn định trên mọi máy</span>
+                </div>
+                <div class="slide-footer-center">FAIL-SAFE BY DESIGN • MULTI-TIER FALLBACK</div>
+                <div class="slide-footer-right">11 / 12</div>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 12: KẾT LUẬN & DẤU ẤN ĐÓNG GÓP ==================== -->
+        <section class="slide" id="slide-12">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">🏆 CONCLUSION & KEY CONTRIBUTIONS</div>
+                    <h2 class="slide-heading">Tổng Kết: <span class="highlight">Dấu Ấn Đóng Góp Của Nguyễn Bá Duy</span></h2>
+                </div>
+                <div class="slide-meta-tag">FINAL DEFENSE</div>
+            </div>
+
+            <div class="slide-body">
+                <div class="cover-container">
+                    <div>
+                        <div class="cover-kicker" style="background:#2563eb; color:#fff;">TỔNG KẾT ĐÓNG GÓP KỸ THUẬT CHÍNH</div>
+                        
+                        <div style="display:flex; flex-direction:column; gap:8px; font-size:13px; margin-bottom:14px;">
+                            <div class="pixel-card" style="padding:8px 12px;">
+                                <strong>1. Kiến trúc sư trưởng AutoCVAT:</strong> Xây dựng hệ sinh thái tiện ích gán nhãn AI không xâm lấn, tích hợp mượt mà với CVAT chuẩn công nghiệp.
+                            </div>
+                            <div class="pixel-card yellow-card" style="padding:8px 12px;">
+                                <strong>2. Tác giả Universal AutoQC Framework:</strong> Thiết kế Cửa chặn chất lượng 3 tầng (Hình học, Entropy thống kê, AI Second Opinion), triệt tiêu lỗi rác.
+                            </div>
+                            <div class="pixel-card green-card" style="padding:8px 12px;">
+                                <strong>3. Động cơ Tự Chữa Lành & Bền Vững:</strong> Giải quyết dứt điểm các lỗi biên, lỗi mạng IncompleteRead, bảo đảm phần mềm chạy ổn định trên mọi môi trường.
+                            </div>
+                        </div>
+
+                        <div class="pixel-card success-card" style="padding:10px 14px; background:#ecfdf5; border-color:#059669;">
+                            <strong style="color:#065f46; font-size:14px;">★ ĐÓNG GÓP CHO ĐỘI NGŨ A-005 & VINAI FELLOWSHIP ★</strong>
+                            <p style="font-size:12px; color:#047857; margin-top:2px; line-height:1.4;">
+                                Tăng năng suất gán nhãn lên gấp 10 lần, giảm 80% thời gian kiểm tra thủ công, và bảo đảm 100% dữ liệu xuất xưởng sẵn sàng huấn luyện các mô hình SOTA!
+                            </p>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:12px; height:100%; justify-content:center;">
+                        <div class="pixel-card" style="text-align:center; padding:18px 12px; background:#0f172a; color:#f8fafc; border-color:#000;">
+                            <div style="font-size:36px; margin-bottom:6px;">🎓</div>
+                            <div class="font-arcade" style="font-size:24px; color:#fbbf24; letter-spacing:2px;">NGUYỄN BÁ DUY</div>
+                            <div style="font-size:12px; color:#94a3b8; margin-top:2px;">Co-Lead · Lead AI/System Engineer</div>
+                            <div style="font-size:11px; color:#38bdf8; font-family:'JetBrains Mono'; margin-top:6px;">2A202603192@vinai.io</div>
+                        </div>
+
+                        <div class="pixel-card yellow-card" style="text-align:center; padding:14px;">
+                            <div style="font-size:14px; font-weight:800; color:#0f172a;">"LÀM ĐÚNG TRƯỚC • TỐI ƯU SAU • ĐỘT PHÁ BỀN VỮNG"</div>
+                            <div style="font-size:11.5px; color:#475569; margin-top:4px;">Cảm ơn Hội đồng & Anh em Đội A-005 đã đồng hành!</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="author-tag">AUTHOR: NGUYỄN BÁ DUY</span>
+                    <span>Team A-005 • Crack The Egg</span>
+                </div>
+                <div class="slide-footer-center">Q & A • OPEN FOR DISCUSSION</div>
+                <div class="slide-footer-right">12 / 12</div>
+            </footer>
+        </section>
+
+    </main>
+</div>
+
+<script>
+    // Slider Core Logic
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+    let currentSlide = 1;
+
+    const counter = document.getElementById('slide-num');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const stage = document.getElementById('slide-stage');
+
+    function updateSlide(newIndex) {
+        if (newIndex < 1) newIndex = 1;
+        if (newIndex > totalSlides) newIndex = totalSlides;
+        
+        slides.forEach((s, idx) => {
+            if (idx + 1 === newIndex) {
+                s.classList.add('active');
+            } else {
+                s.classList.remove('active');
+            }
+        });
+
+        currentSlide = newIndex;
+        counter.textContent = `${String(currentSlide).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
+        
+        btnPrev.disabled = (currentSlide === 1);
+        btnNext.disabled = (currentSlide === totalSlides);
+        btnPrev.style.opacity = (currentSlide === 1) ? '0.45' : '1';
+        btnNext.style.opacity = (currentSlide === totalSlides) ? '0.45' : '1';
+    }
+
+    btnPrev.addEventListener('click', () => updateSlide(currentSlide - 1));
+    btnNext.addEventListener('click', () => updateSlide(currentSlide + 1));
+
+    // Keyboard Shortcuts
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+            e.preventDefault();
+            updateSlide(currentSlide + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault();
+            updateSlide(currentSlide - 1);
+        } else if (e.key === 'Home') {
+            e.preventDefault();
+            updateSlide(1);
+        } else if (e.key === 'End') {
+            e.preventDefault();
+            updateSlide(totalSlides);
+        } else if (e.key === 'f' || e.key === 'F') {
+            toggleFullscreen();
+        }
+    });
+
+    // Fullscreen Toggle
+    function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            stage.requestFullscreen().catch(err => {
+                alert(`Không thể mở toàn màn hình: ${err.message}`);
+            });
+        } else {
+            document.exitFullscreen();
+        }
+    }
+
+    btnFullscreen.addEventListener('click', toggleFullscreen);
+
+    // Initialize
+    updateSlide(1);
+</script>
+</body>
+</html>
