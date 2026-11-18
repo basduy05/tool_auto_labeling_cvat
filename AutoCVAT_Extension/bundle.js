@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.9.4 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.5 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.4';
-    const APP_COMMIT_SHA = '0b13d15';
+    const APP_VERSION = '2.9.5';
+    const APP_COMMIT_SHA = 'c1f273c';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -944,7 +944,6 @@ const ICONS = {
                 <div class="autocvat-header-actions" style="display: flex; align-items: center; gap: 6px;">
                     <span class="autocvat-badge-version" id="autocvat-header-version" style="margin: 0; padding: 2px 6px; font-size: 9.5px; font-weight: 900; background: #000000; color: #fbbf24; border: 1.5px solid #000000; border-radius: 3px; box-shadow: 1.5px 1.5px 0px #000000; display: inline-flex; align-items: center;">v${APP_VERSION}</span>
                     <span id="autocvat-device-info" style="background: #000000; color: #fbbf24; padding: 2px 6px; border-radius: 3px; border: 1.5px solid #000000; font-size: 9.5px; font-weight: 900; box-shadow: 1.5px 1.5px 0px #000000; display: inline-flex; align-items: center;">CPU</span>
-                    <button class="autocvat-icon-btn" id="autocvat-btn-min" title="Thu nhỏ">${ICONS.minimize}</button>
                     <button class="autocvat-icon-btn" id="autocvat-btn-close" title="Đóng">${ICONS.close}</button>
                 </div>
             </div>
@@ -4614,11 +4613,13 @@ const ICONS = {
         try { localStorage.setItem('autocvat_review_before_save', CONFIG.reviewBeforeSave.toString()); } catch (err) {}
     });
 
-    btnMin.addEventListener('click', () => {
-        updateLabelsCountBadge();
-        panel.style.display = 'none';
-        badgeBtn.style.display = 'flex';
-    });
+    if (btnMin) {
+        btnMin.addEventListener('click', () => {
+            updateLabelsCountBadge();
+            panel.style.display = 'none';
+            badgeBtn.style.display = 'flex';
+        });
+    }
     // badgeBtn click is now handled cleanly in makeDraggable to prevent conflict with dragging
     btnClose.addEventListener('click', () => {
         updateLabelsCountBadge();

@@ -26,6 +26,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.5] - 2026-11-18
+
+### Cải Tiến / Sửa Lỗi
+- ui(v2.9.5): remove redundant minimize button from header
+
 ## [2.9.4] - 2026-11-17
 
 ### Cải Tiến / Sửa Lỗi
