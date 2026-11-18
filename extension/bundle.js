@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.11.1';
-    const APP_COMMIT_SHA = 'df9ad53';
+    const APP_VERSION = '2.11.2';
+    const APP_COMMIT_SHA = '1baee62';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -5084,18 +5084,74 @@ const ICONS = {
     function jumpToCvatFrame(targetFrame) {
         const frameNum = parseInt(targetFrame, 10);
         if (isNaN(frameNum)) return;
+        console.log(`[AutoCVAT AutoQC] Điều hướng tới Frame ${frameNum}...`);
+
+        // TẦNG 1: Sử dụng hàm changeFrame nội bộ từ React Fiber Context của CVAT Player
+        try {
+            const ctx = getCvatInternalContext();
+            if (ctx && typeof ctx.changeFrameFn === 'function') {
+                ctx.changeFrameFn(frameNum);
+                console.log(`[AutoCVAT AutoQC] Nhảy tới Frame ${frameNum} thành công qua changeFrameFn.`);
+            }
+        } catch (ctxErr) {
+            console.warn('[AutoCVAT AutoQC] changeFrameFn cảnh báo:', ctxErr);
+        }
+
+        // TẦNG 2 & 3: Thao tác giả lập trên phần tử input frame của CVAT (React Controlled + Ant Design)
         const input = document.querySelector('.cvat-player-frame-selector input') ||
+                      document.querySelector('.cvat-player-frame-selector .ant-input-number-input') ||
                       document.querySelector('input[aria-label="Frame"]') ||
                       document.querySelector('.ant-input-number-input');
         if (input) {
-            input.focus();
-            input.value = frameNum;
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
-            input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true }));
-            input.blur();
+            try {
+                input.focus();
+
+                // React Property Descriptor Setter
+                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+                if (nativeSetter) {
+                    nativeSetter.call(input, frameNum);
+                } else {
+                    input.value = frameNum;
+                }
+
+                // Phát sinh sự kiện input và change cho React SyntheticEvent System
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+
+                // Bắn trực tiếp vào React Props nếu có (__reactProps$)
+                for (const key in input) {
+                    if (key.startsWith('__reactProps$')) {
+                        const props = input[key];
+                        if (props) {
+                            if (typeof props.onChange === 'function') {
+                                try { props.onChange(frameNum); } catch (e) {}
+                                try { props.onChange({ target: { value: frameNum } }); } catch (e) {}
+                            }
+                            if (typeof props.onPressEnter === 'function') {
+                                try { props.onPressEnter({ target: input, currentTarget: input, key: 'Enter', keyCode: 13 }); } catch (e) {}
+                            }
+                        }
+                    }
+                }
+
+                // Gửi Enter Keyboard Events để Ant Design InputNumber xác nhận giá trị
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                input.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+                input.blur();
+            } catch (domErr) {
+                console.warn('[AutoCVAT AutoQC] Lỗi mô phỏng DOM input:', domErr);
+            }
         }
+
+        // TẦNG 4: Đồng bộ query param trên URL (?frame=X)
+        try {
+            const url = new URL(window.location.href);
+            if (url.searchParams.get('frame') !== String(frameNum)) {
+                url.searchParams.set('frame', frameNum);
+                window.history.replaceState(null, '', url.toString());
+            }
+        } catch (urlErr) {}
     }
 
     async function runLiveJobAutoQCAudit() {
@@ -5512,6 +5568,16 @@ const ICONS = {
         }
     }
 
+    function extractFrameNumberFromName(filename) {
+        if (!filename) return null;
+        const base = filename.replace(/\.[^/.]+$/, "");
+        const m = base.match(/(\d+)/g);
+        if (m && m.length > 0) {
+            return parseInt(m[m.length - 1], 10);
+        }
+        return null;
+    }
+
     function renderGoldenEvaluationResults(data) {
         if (!data || !data.metrics) return;
         const m = data.metrics;
@@ -5593,12 +5659,29 @@ const ICONS = {
         if (worstCard && worstList) {
             if (data.worst_cases && data.worst_cases.length > 0) {
                 worstCard.style.display = 'block';
-                worstList.innerHTML = data.worst_cases.map(w => `
-                    <div style="display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dashed #fecdd3;">
-                        <span style="font-weight: 700; color: #991b1b;">${w.image}</span>
-                        <span>Bỏ sót: <strong>${w.false_negatives}</strong> | Báo thừa: <strong>${w.false_positives}</strong> (${w.latency_ms}ms)</span>
-                    </div>
-                `).join('');
+                worstList.innerHTML = data.worst_cases.map(w => {
+                    const fNum = extractFrameNumberFromName(w.image);
+                    return `
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px dashed #fecdd3;">
+                            <span style="font-weight: 700; color: #991b1b; font-size: 9.5px;">${w.image}</span>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <span style="font-size: 9px; color: #475569;">Bỏ sót: <strong style="color: #ea580c;">${w.false_negatives}</strong> | Báo thừa: <strong style="color: #ef4444;">${w.false_positives}</strong> (${w.latency_ms}ms)</span>
+                                ${fNum !== null ? `
+                                    <button type="button" class="autocvat-qa-worst-jump-btn" data-frame="${fNum}" style="padding: 1px 6px; font-size: 8.5px; font-weight: 700; background: #fee2e2; color: #991b1b; border: 1px solid #f87171; border-radius: 3px; cursor: pointer;">
+                                        🔍 Frame ${fNum}
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                worstList.querySelectorAll('.autocvat-qa-worst-jump-btn').forEach(b => {
+                    b.addEventListener('click', () => {
+                        const f = b.getAttribute('data-frame');
+                        jumpToCvatFrame(f);
+                    });
+                });
             } else {
                 worstCard.style.display = 'none';
             }

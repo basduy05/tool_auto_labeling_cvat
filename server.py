@@ -7,6 +7,7 @@ import base64
 import argparse
 import unicodedata
 from typing import Optional, List, Dict, Any
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -766,7 +767,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.11.0"
+    version="2.11.2"
 )
 
 app.add_middleware(
@@ -3386,7 +3387,7 @@ def parse_and_evaluate_golden_dataset(
                         classes = [c.strip() for c in zf.read(cf).decode("utf-8", errors="ignore").splitlines() if c.strip()]
                         break
                 for tf in txt_files:
-                    stem = Path(tf).stem
+                    stem = Path(tf).stem if 'Path' in globals() else os.path.splitext(os.path.basename(tf))[0]
                     txt_lines = zf.read(tf).decode("utf-8", errors="ignore").splitlines()
                     gt_list = []
                     for line in txt_lines:
