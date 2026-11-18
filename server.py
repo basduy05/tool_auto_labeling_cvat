@@ -766,7 +766,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.9.8"
+    version="2.10.0"
 )
 
 app.add_middleware(
@@ -1216,7 +1216,7 @@ def health_check():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     return {
         "status": "online",
-        "service": "AutoCVAT Assistant API Server v2.9",
+        "service": "AutoCVAT Assistant API Server v2.10",
         "version": get_current_version(),
         "device": device,
         "device_name": device_name,
@@ -2510,6 +2510,350 @@ async def predict_ab_models(
             "detected_count": len(ensemble_shapes),
             "shapes": ensemble_shapes
         }
+    }
+
+
+# ==============================================================================
+# HÀM KIỂM THỬ CHẤT LƯỢNG DỮ LIỆU & CÁC ENDPOINT DATA QA
+# ==============================================================================
+def audit_annotations(shapes: List[Dict[str, Any]], img_w: int = 1920, img_h: int = 1080) -> Dict[str, Any]:
+    """
+    Kiểm thử chất lượng dữ liệu nhãn (Data QA Audit):
+    1. Phát hiện điểm trùng lặp (< 1.0px) - ngăn chặn lỗi CVAT API 400 invalid length
+    2. Phát hiện mốc/box tràn viền (< 0 hoặc > W, H)
+    3. Phát hiện đối tượng trùng lặp (IoU > 0.85)
+    4. Phát hiện hình dị tật / diện tích siêu nhỏ (< 16px²)
+    5. Đánh giá điểm chất lượng Data Health Score (0 - 100%)
+    6. Tạo danh sách fixed_shapes đã tự động sửa lỗi
+    """
+    issues = []
+    coincident_count = 0
+    oob_count = 0
+    dup_count = 0
+    degen_count = 0
+    low_conf_count = 0
+
+    processed_shapes = []
+    for s_idx, shape in enumerate(shapes):
+        s_id = shape.get("id", s_idx + 1)
+        stype = shape.get("type", "rectangle")
+        pts = list(shape.get("points") or [])
+        lbl = shape.get("label_name", f"label_{shape.get('label_id', 0)}")
+        conf = shape.get("confidence")
+
+        shape_has_error = False
+        new_pts = []
+
+        if conf is not None and conf < 30:
+            low_conf_count += 1
+            issues.append({
+                "shape_id": s_id,
+                "label": lbl,
+                "type": "low_confidence",
+                "severity": "warning",
+                "message": f"Đối tượng '{lbl}' (ID: {s_id}) có độ tin cậy thấp ({conf}% < 30%)."
+            })
+
+        if stype == "rectangle" and len(pts) == 4:
+            x1, y1, x2, y2 = pts
+            w_box = abs(x2 - x1)
+            h_box = abs(y2 - y1)
+            area = w_box * h_box
+
+            if area < 16.0 or w_box < 3.0 or h_box < 3.0:
+                degen_count += 1
+                shape_has_error = True
+                issues.append({
+                    "shape_id": s_id,
+                    "label": lbl,
+                    "type": "degenerate_shape",
+                    "severity": "error",
+                    "message": f"Hộp bao '{lbl}' (ID: {s_id}) có kích thước dị tật ({w_box:.1f}x{h_box:.1f}px, diện tích < 16px²)."
+                })
+
+            clipped_x1 = max(0.0, min(float(img_w), x1))
+            clipped_y1 = max(0.0, min(float(img_h), y1))
+            clipped_x2 = max(0.0, min(float(img_w), x2))
+            clipped_y2 = max(0.0, min(float(img_h), y2))
+
+            if clipped_x1 != x1 or clipped_y1 != y1 or clipped_x2 != x2 or clipped_y2 != y2:
+                oob_count += 1
+                issues.append({
+                    "shape_id": s_id,
+                    "label": lbl,
+                    "type": "out_of_bounds",
+                    "severity": "warning",
+                    "message": f"Hộp bao '{lbl}' (ID: {s_id}) bị tràn ra ngoài khung ảnh [{img_w}x{img_h}]."
+                })
+            new_pts = [round(clipped_x1, 1), round(clipped_y1, 1), round(clipped_x2, 1), round(clipped_y2, 1)]
+
+        elif stype in ("polygon", "polyline", "skeleton", "points") and len(pts) >= 2:
+            if stype == "polygon" and len(pts) < 6:
+                degen_count += 1
+                shape_has_error = True
+                issues.append({
+                    "shape_id": s_id,
+                    "label": lbl,
+                    "type": "degenerate_shape",
+                    "severity": "error",
+                    "message": f"Đa giác '{lbl}' (ID: {s_id}) có dưới 3 đỉnh ({len(pts)//2} điểm)."
+                })
+
+            clean_pts = []
+            has_coincident = False
+            has_oob = False
+
+            for i in range(0, len(pts), 2):
+                px = float(pts[i])
+                py = float(pts[i+1]) if i+1 < len(pts) else 0.0
+
+                cx = max(0.0, min(float(img_w), px))
+                cy = max(0.0, min(float(img_h), py))
+                if cx != px or cy != py:
+                    has_oob = True
+                    px, py = cx, cy
+
+                if clean_pts:
+                    lx, ly = clean_pts[-2], clean_pts[-1]
+                    dist = ((px - lx)**2 + (py - ly)**2)**0.5
+                    if dist < 1.0:
+                        has_coincident = True
+                        px = round(px + 0.5, 1)
+                        py = round(py + 0.5, 1)
+
+                clean_pts.extend([round(px, 1), round(py, 1)])
+
+            if has_coincident:
+                coincident_count += 1
+                issues.append({
+                    "shape_id": s_id,
+                    "label": lbl,
+                    "type": "coincident_points",
+                    "severity": "error",
+                    "message": f"Hình {stype} '{lbl}' (ID: {s_id}) có các điểm trùng lặp (< 1.0px) gây lỗi CVAT API 400."
+                })
+
+            if has_oob:
+                oob_count += 1
+                issues.append({
+                    "shape_id": s_id,
+                    "label": lbl,
+                    "type": "out_of_bounds",
+                    "severity": "warning",
+                    "message": f"Hình {stype} '{lbl}' (ID: {s_id}) có điểm nằm ngoài biên ảnh [{img_w}x{img_h}]."
+                })
+
+            new_pts = clean_pts
+        else:
+            new_pts = pts
+
+        s_fixed = dict(shape)
+        s_fixed["points"] = new_pts
+        processed_shapes.append((s_fixed, shape_has_error))
+
+    surviving_shapes = []
+    for i, (s1, err1) in enumerate(processed_shapes):
+        if err1 and s1.get("type") == "rectangle" and len(s1.get("points") or []) == 4:
+            continue
+        is_dup = False
+        pts1 = s1.get("points") or []
+        stype1 = s1.get("type", "rectangle")
+        if stype1 == "rectangle" and len(pts1) == 4:
+            for s2 in surviving_shapes:
+                stype2 = s2.get("type", "rectangle")
+                pts2 = s2.get("points") or []
+                if stype2 == "rectangle" and len(pts2) == 4:
+                    iou_val = box_iou(pts1, pts2)
+                    if iou_val > 0.85:
+                        is_dup = True
+                        dup_count += 1
+                        issues.append({
+                            "shape_id": s1.get("id", i + 1),
+                            "label": s1.get("label_name", ""),
+                            "type": "duplicate_shape",
+                            "severity": "warning",
+                            "message": f"Hình '{s1.get('label_name')}' trùng lặp cao (IoU: {iou_val*100:.1f}%) với hình ID: {s2.get('id')}."
+                        })
+                        break
+        if not is_dup:
+            surviving_shapes.append(s1)
+
+    fixed_shapes = surviving_shapes
+    penalty = coincident_count * 15 + oob_count * 15 + dup_count * 10 + degen_count * 10 + low_conf_count * 5
+    health_score = max(0, min(100, 100 - penalty))
+
+    if health_score >= 90:
+        grade = "EXCELLENT"
+        grade_desc = "Dữ liệu xuất sắc, hoàn toàn sẵn sàng huấn luyện & nghiệm thu!"
+    elif health_score >= 75:
+        grade = "GOOD"
+        grade_desc = "Dữ liệu tốt, có một số cảnh báo nhỏ có thể tự động sửa."
+    elif health_score >= 50:
+        grade = "NEEDS_FIX"
+        grade_desc = "Dữ liệu có nhiều lỗi vi phạm (trùng điểm/tràn viền), cần chạy Auto-Fix."
+    else:
+        grade = "POOR"
+        grade_desc = "Dữ liệu chất lượng thấp, cần kiểm tra và gán lại."
+
+    error_count = coincident_count + degen_count
+    warning_count = oob_count + dup_count + low_conf_count
+
+    return {
+        "status": "success",
+        "health_score": health_score,
+        "grade": grade,
+        "grade_desc": grade_desc,
+        "total_shapes": len(shapes),
+        "valid_shapes": max(0, len(shapes) - error_count),
+        "error_count": error_count,
+        "warning_count": warning_count,
+        "metrics": {
+            "coincident_points": coincident_count,
+            "out_of_bounds": oob_count,
+            "duplicate_shapes": dup_count,
+            "degenerate_shapes": degen_count,
+            "low_confidence": low_conf_count
+        },
+        "issues": issues,
+        "fixed_shapes": fixed_shapes,
+        "summary": f"Điểm chất lượng: {health_score}/100 ({grade}). Phát hiện {error_count} lỗi và {warning_count} cảnh báo."
+    }
+
+
+@app.post("/qa/audit")
+async def api_qa_audit(request: Request):
+    """
+    API Kiểm thử chất lượng dữ liệu nhãn (Data QA Audit):
+    Quét và phát hiện các lỗi sai hình học, trùng lặp, tràn biên và trả về phiên bản fixed.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    shapes = body.get("shapes", [])
+    img_w = int(body.get("image_width", 1920))
+    img_h = int(body.get("image_height", 1080))
+    return audit_annotations(shapes, img_w, img_h)
+
+
+@app.post("/qa/benchmark")
+async def api_qa_benchmark(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    model_name: str = Form("auto"),
+    task: str = Form("detect"),
+    conf: float = Form(0.20),
+    iou: float = Form(0.65),
+    imgsz: int = Form(1280),
+    frame_number: int = Form(0),
+    ground_truth: Optional[str] = Form(None)
+):
+    """
+    API Chạy kiểm thử đo benchmark năng lực mô hình trên frame dữ liệu:
+    Đo tốc độ phản hồi (Latency ms, FPS), đếm số đối tượng, và so sánh với Ground Truth.
+    """
+    t_start = time.time()
+    img = None
+    if file is not None:
+        file_bytes = await file.read()
+        img = decode_image_bytes(file_bytes)
+    else:
+        try:
+            body = await request.json()
+            if "image" in body:
+                img = decode_base64_image(body["image"])
+            model_name = body.get("model_name", model_name)
+            task = body.get("task", task)
+            conf = float(body.get("conf", conf))
+            iou = float(body.get("iou", iou))
+            imgsz = int(body.get("imgsz", imgsz))
+            ground_truth = body.get("ground_truth", ground_truth)
+        except Exception:
+            pass
+
+    if img is None:
+        raise HTTPException(status_code=400, detail="No valid image provided for benchmark")
+
+    inference_res = execute_model_inference(
+        img=img,
+        model_name=model_name,
+        task=task,
+        conf=conf,
+        iou=iou,
+        imgsz=imgsz,
+        frame_number=frame_number
+    )
+    t_end = time.time()
+    total_ms = round((t_end - t_start) * 1000, 1)
+    latency_ms = inference_res.get("timing", {}).get("inference_ms", total_ms)
+    fps = round(1000.0 / max(latency_ms, 1.0), 1)
+
+    pred_shapes = inference_res.get("shapes", [])
+
+    confs = [s.get("confidence") for s in pred_shapes if s.get("confidence") is not None]
+    conf_summary = {
+        "min": min(confs) if confs else 0,
+        "max": max(confs) if confs else 0,
+        "avg": round(sum(confs) / len(confs), 1) if confs else 0
+    }
+
+    gt_comparison = None
+    if ground_truth:
+        try:
+            gt_shapes = json.loads(ground_truth) if isinstance(ground_truth, str) else ground_truth
+            if isinstance(gt_shapes, list) and gt_shapes:
+                ious = []
+                tp, fp, fn = 0, 0, 0
+                matched_gt = set()
+
+                for ps in pred_shapes:
+                    pb = ps.get("points") or []
+                    best_iou = 0.0
+                    best_gt_idx = -1
+                    if ps.get("type") == "rectangle" and len(pb) == 4:
+                        for g_idx, gs in enumerate(gt_shapes):
+                            gb = gs.get("points") or []
+                            if gs.get("type") == "rectangle" and len(gb) == 4:
+                                i_val = box_iou(pb, gb)
+                                if i_val > best_iou:
+                                    best_iou = i_val
+                                    best_gt_idx = g_idx
+                    if best_iou >= 0.5:
+                        tp += 1
+                        matched_gt.add(best_gt_idx)
+                        ious.append(best_iou)
+                    else:
+                        fp += 1
+
+                fn = len(gt_shapes) - len(matched_gt)
+                precision = round(tp / (tp + fp) * 100, 1) if (tp + fp) > 0 else 0.0
+                recall = round(tp / (tp + fn) * 100, 1) if (tp + fn) > 0 else 0.0
+                mean_iou = round(float(np.mean(ious)) * 100, 1) if ious else 0.0
+
+                gt_comparison = {
+                    "ground_truth_count": len(gt_shapes),
+                    "true_positives": tp,
+                    "false_positives": fp,
+                    "false_negatives": fn,
+                    "precision_pct": precision,
+                    "recall_pct": recall,
+                    "mean_iou_pct": mean_iou
+                }
+        except Exception as comp_err:
+            print(f"[AutoCVAT Server] Benchmark GT comparison notice: {comp_err}")
+
+    return {
+        "status": "success",
+        "model_used": inference_res.get("model_used", model_name),
+        "task": task,
+        "latency_ms": latency_ms,
+        "fps_equivalent": fps,
+        "total_ms": total_ms,
+        "detected_count": len(pred_shapes),
+        "confidence_summary": conf_summary,
+        "ground_truth_comparison": gt_comparison,
+        "shapes": pred_shapes
     }
 
 
