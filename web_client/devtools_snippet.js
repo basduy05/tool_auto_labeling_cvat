@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.9.6 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.9.7 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.9.6';
-    const APP_COMMIT_SHA = 'f88f805';
+    const APP_VERSION = '2.9.7';
+    const APP_COMMIT_SHA = 'b59e660';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -80,6 +80,7 @@ const ICONS = {
             'yolo11m.pt', 'yolo11s.pt', 'yolo11n.pt',
             'yolo26m.pt', 'yoloe-26s.pt',
             'vinai_vehicle_best.pt',
+            'yolo11_face_dms.pt',
             'yolo11n-pose.pt', 'yolo11m-pose.pt',
             'yolov8m-seg.pt', 'yolo11n-seg.pt',
             'sam2.1_b.pt', 'mobile_sam.pt'
@@ -1013,6 +1014,7 @@ const ICONS = {
                                 <option value="yolo11n-seg.pt">YOLO11 Nano Seg (Polygon nhanh)</option>
                             </optgroup>
                             <optgroup label="Khung Xương Skeleton & Khuôn Mặt (Pose)">
+                                <option value="yolo11_face_dms.pt">YOLO11 Face DMS (Fine-tuned In-Cabin Pose - Khuyên dùng)</option>
                                 <option value="yolo11n-pose.pt">YOLO11 Nano Pose (Khớp xương Skeleton & Face)</option>
                                 <option value="yolo11m-pose.pt">YOLO11 Medium Pose (Skeleton chuẩn cao)</option>
                                 <option value="mediapipe-face">MediaPipe Face Landmarker (7 vùng khuôn mặt + Hiệu chỉnh)</option>
@@ -1866,10 +1868,10 @@ const ICONS = {
             strength = 'Trích xuất 7 vùng giải phẫu khuôn mặt chi tiết (sống mũi, lông mày, mắt, môi trong/ngoài) chuẩn xác mốc tọa độ.';
             return { model: targetModel, title, badge, strength };
         } else if (task === 'pose') {
-            targetModel = 'yolo11n-pose.pt';
-            title = 'YOLO11 Nano Pose';
-            badge = 'Skeleton & Face';
-            strength = 'Trích xuất 17 khớp xương người và vùng khuôn mặt (Face) chuẩn xác.';
+            targetModel = (CONFIG.supportedModels && CONFIG.supportedModels.includes('yolo11_face_dms.pt')) ? 'yolo11_face_dms.pt' : 'yolo11n-pose.pt';
+            title = targetModel === 'yolo11_face_dms.pt' ? 'YOLO11 Face DMS (In-Cabin Pose)' : 'YOLO11 Nano Pose';
+            badge = targetModel === 'yolo11_face_dms.pt' ? 'Fine-tuned DMS' : 'Skeleton & Face';
+            strength = 'Trích xuất 17 khớp xương người và vùng khuôn mặt (Face) chuẩn xác trong cabin xe.';
         } else if (task === 'segment') {
             if (CONFIG.availableModels.includes('sam2.1_b.pt')) {
                 targetModel = 'sam2.1_b.pt';

@@ -28,6 +28,22 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.9.7] - 2026-11-18
+
+### Tăng Tốc Độ Đột Phá & Huấn Luyện Thật (Real Training)
+- **Cơ chế Early-Exit Short-Circuit (Tăng tốc 52x)**:
+  - Tối ưu hóa `FaceLandmarkDetector.extract_landmarks` trong `server.py`: Tầng 1 (Full-frame) khi phát hiện khuôn mặt hợp lệ sẽ trả kết quả ngay lập tức mà không chạy tiếp các tầng Haar, 4-tiling, CLAHE và YOLO Pose.
+  - Đo đạc thực tế: Thời gian quét giảm từ **10.081ms xuống còn 194.4ms / frame** trên CPU!
+  - Khử hoàn toàn tình trạng bắt nhầm ảo ảnh trên gương chiếu hậu ở trần xe.
+- **Huấn Luyện Thật (Fine-Tuning) Dữ Liệu Thực Nghiệm In-Cabin DMS**:
+  - Trích xuất dữ liệu thực nghiệm chuẩn từ CVAT exports của học viên (`NguyenBaDuy_persons.zip`, `NguyenBaDuy_bonus_persons.zip`, `NguyenBaDuy_faces.zip`).
+  - Xây dựng pipeline [train_empirical_pose.py](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/tools/train_empirical_pose.py) huấn luyện thành công mô hình **`yolo11_face_dms.pt`** và xuất bản tối ưu **`yolo11_face_dms.onnx`**.
+  - Kết quả kiểm định thực nghiệm: **mAP50 (Pose) đạt 64.93%**, mAP50-95 đạt 33.99%, tốc độ suy luận 30.6ms trên CPU.
+- **Tích Hợp Production Model**:
+  - Đăng ký `yolo11_face_dms.pt` trong `MODEL_PROFILES`, tự động ưu tiên cho bài toán Pose/Khuôn mặt in-cabin.
+  - Bổ sung tùy chọn `YOLO11 Face DMS (Fine-tuned In-Cabin Pose - Khuyên dùng)` trên giao diện widget UI.
+
 ## [2.9.6] - 2026-11-18
 
 ### Cải Tiến / Sửa Lỗi

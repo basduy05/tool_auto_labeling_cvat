@@ -8,6 +8,7 @@
 *.JPG
 *.pt
 *.pth
+*.onnx
 *.txt
 # Игнорировать директории и их содержимое
 **/test_images/
@@ -20,3 +21,7 @@ AutoCVAT_Extension_v*/
 !extension/**
 !AutoCVAT_Extension/**
 !AutoCVAT_Extension.zip
+runs/
+dataset_empirical_pose/
+dataset_face_dms/
+
