@@ -1,0 +1,26 @@
+# Open Data Contract Standard (ODCS) v3.2.0 Specification
+# Hợp đồng Nghiệm thu Dữ liệu Nghiêm ngặt Trước khi Release Model
+version: "3.2.0"
+info:
+  title: "Mission-Critical Production Contract"
+  version: "2.0.0"
+  description: "Hợp đồng nghiệm thu dữ liệu nghiêm ngặt trước khi release lên môi trường Production"
+  owner: "Nguyen Ba Duy"
+  environment: "Production Release"
+
+dataset:
+  name: "production_release_dataset"
+  format: "cvat_shapes"
+
+quality_sla:
+  max_error_rate_pct: 1.0          # Lỗi tối đa 1.0%
+  max_warning_rate_pct: 5.0
+  allow_out_of_bounds: false
+  allow_duplicate_points: false
+  min_mean_iou: 0.85
+  min_map50_pct: 85.0
+  min_f1_pct: 85.0
+
+quality_gate_policy:
+  on_violation: "REWORK"
+  auto_heal_eligible: true

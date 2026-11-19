@@ -29,7 +29,7 @@
 
     window.__AUTOCVAT_LOADED__ = true;
     const APP_VERSION = '2.13.1';
-    const APP_COMMIT_SHA = '98a2158';
+    const APP_COMMIT_SHA = 'b13bfad';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1172,6 +1172,9 @@ const ICONS = {
                                 <option value="strict_production">Mission-Critical Production Contract (Khắt khe)</option>
                                 <option value="custom">📁 Tải lên tệp Data Contract (.yaml)...</option>
                             </select>
+                            <button type="button" id="autocvat-qa-contract-download-btn" class="autocvat-btn" title="Tải tệp hợp đồng ODCS v3.2 (.yaml) mẫu về máy" style="padding: 4px 8px; font-size: 10px; font-weight: 800; background: #ffffff; color: #000; border: 1.5px solid #000; border-radius: 4px; box-shadow: 1.5px 1.5px 0 #000; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 4px;">
+                                <span>📥 Tải .yaml</span>
+                            </button>
                             <input type="file" id="autocvat-qa-contract-file" accept=".yaml,.yml" style="display: none;" />
                         </div>
                         <div id="autocvat-qa-contract-summary" style="font-size: 9px; color: #475569; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 3px 6px; line-height: 1.3;">
@@ -6083,6 +6086,56 @@ const ICONS = {
                 currentCustomContractYaml = null;
                 if (contractSummaryEl) contractSummaryEl.textContent = 'SLA: Lỗi <= 1% | Cảnh báo <= 5% | mAP >= 85% | IoU >= 85% | Nghiêm ngặt';
             }
+        });
+    }
+
+    // Nút Tải Hợp Đồng Mẫu (.yaml) về máy
+    const contractDownloadBtn = document.getElementById('autocvat-qa-contract-download-btn');
+    if (contractDownloadBtn) {
+        contractDownloadBtn.addEventListener('click', async () => {
+            const presetId = (currentContractPreset && currentContractPreset !== 'custom') ? currentContractPreset : 'job33_traffic';
+            try {
+                const resp = await smartFetch(`${CONFIG.serverUrl}/qa/contract/download/${presetId}`);
+                if (resp && resp.ok) {
+                    const text = await resp.text();
+                    const blob = new Blob([text], { type: 'application/x-yaml;charset=utf-8;' });
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = `datacontract_${presetId}.yaml`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(a.href);
+                    return;
+                }
+            } catch (err) {
+                console.warn('Lỗi tải từ Server, dùng fallback template...', err);
+            }
+            // Fallback tải tệp mẫu mặc định nếu server AI chưa bật
+            const fallbackYaml = `# Open Data Contract Standard (ODCS) v3.2.0 Specification
+version: "3.2.0"
+info:
+  title: "VinAI Data Quality Contract (${presetId})"
+  version: "1.0.0"
+  owner: "Nguyen Ba Duy"
+quality_sla:
+  max_error_rate_pct: 3.0
+  max_warning_rate_pct: 10.0
+  allow_out_of_bounds: false
+  allow_degenerate_boxes: false
+  min_mean_iou: 0.70
+quality_gate_policy:
+  on_violation: "REWORK"
+  auto_heal_eligible: true
+`;
+            const blob = new Blob([fallbackYaml], { type: 'application/x-yaml;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `datacontract_${presetId}.yaml`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
         });
     }
 

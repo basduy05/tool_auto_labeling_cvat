@@ -3161,6 +3161,21 @@ async def api_get_contract_presets():
     }
 
 
+@app.get("/qa/contract/download/{preset_id}")
+async def api_download_contract_preset(preset_id: str):
+    """Tải tệp hợp đồng dữ liệu chuẩn ODCS v3.2 dạng .yaml về máy."""
+    from fastapi.responses import PlainTextResponse
+    preset = PRESET_CONTRACTS.get(preset_id, PRESET_CONTRACTS.get("job33_traffic"))
+    if not preset:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy preset '{preset_id}'")
+    filename = f"datacontract_{preset_id}.yaml"
+    return PlainTextResponse(
+        content=preset["yaml"],
+        media_type="application/x-yaml",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
 @app.post("/qa/contract/validate")
 async def api_validate_contract(request: Request):
     """Thẩm định tính hợp lệ của tệp YAML hợp đồng ODCS v3.2 tải lên."""

@@ -1,0 +1,45 @@
+# Open Data Contract Standard (ODCS) v3.2.0 Specification
+# Hợp đồng Kiểm định Độ an toàn và Chất lượng Cabin Xe Thông Minh (ASIL-B)
+version: "3.2.0"
+info:
+  title: "VinAI Driver Monitoring System (DMS) Contract"
+  version: "1.2.0"
+  description: "Hợp đồng kiểm định độ an toàn và chất lượng nhãn cho hệ thống camera cabin xe thông minh"
+  owner: "Nguyen Ba Duy"
+  environment: "Automotive Safety (ASIL-B)"
+
+dataset:
+  name: "dms_driver_cabin_dataset"
+  format: "cvat_shapes"
+
+schema:
+  classes:
+    - name: "face"
+      type: "rectangle"
+      required: true
+      constraints:
+        min_width: 20
+        min_height: 20
+        max_aspect_ratio: 2.8
+    - name: "phone"
+      type: "rectangle"
+      required: false
+      constraints:
+        min_width: 12
+        min_height: 12
+    - name: "seatbelt"
+      type: "polygon"
+      required: false
+
+quality_sla:
+  max_error_rate_pct: 3.0          # Tiêu chuẩn an toàn xe hơi: Lỗi < 3%
+  max_warning_rate_pct: 8.0
+  allow_out_of_bounds: false
+  allow_duplicate_points: false
+  min_mean_iou: 0.75               # IoU tối thiểu 75%
+  min_map50_pct: 80.0              # mAP@50 tối thiểu 80%
+  min_f1_pct: 80.0
+
+quality_gate_policy:
+  on_violation: "REWORK"
+  auto_heal_eligible: true
