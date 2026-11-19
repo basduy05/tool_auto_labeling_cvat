@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, FileResponse
 import uvicorn
 from ultralytics import YOLO
 from nodes.FaceCalibration import apply_face_calibration, validate_calibration
+from nodes.DataContractEngine import DataContractEngine, PRESET_CONTRACTS, HAS_PANDERA
 
 # Standard 80 COCO classes
 COCO_CLASSES = [
@@ -767,7 +768,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.11.2"
+    version="2.12.0"
 )
 
 app.add_middleware(
@@ -2951,20 +2952,26 @@ def audit_full_job_annotations(
     hold_threshold: float = 0.10,
     reviewed_budget: int = 50,
     img_w: int = 1920,
-    img_h: int = 1080
+    img_h: int = 1080,
+    contract_preset: str = "day10_standard",
+    contract_yaml: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Thực hiện Universal AutoQC toàn diện cho toàn bộ Job CVAT:
     1. Chạy Tier 1 trên từng frame (bắt trùng điểm skeleton, tràn viền, trùng box).
     2. Chạy Tier 2 tổng hợp toàn Job (thống kê lớp, entropy, lớp hiếm).
-    3. Tính Risk Score cho từng Frame và lập Hàng đợi Duyệt (Review Queue) ưu tiên Top-K.
-    4. Đánh giá Cửa chặn Gate (RELEASE / HOLD / REWORK) kèm lý giải định lượng.
+    3. Thẩm định theo chuẩn ODCS v3.2 Data Contract & Pandera Schema Engine.
+    4. Tính Risk Score cho từng Frame và lập Hàng đợi Duyệt (Review Queue) ưu tiên Top-K.
+    5. Đánh giá Cửa chặn Gate (RELEASE / HOLD / REWORK) kèm lý giải định lượng SLA.
     """
     all_shapes = []
     frame_results = {}
     total_errors = 0
     total_warnings = 0
     clean_frames_count = 0
+
+    # Khởi tạo Động cơ Hợp đồng Dữ liệu ODCS v3.2
+    contract_engine = DataContractEngine(contract_yaml_or_dict=contract_yaml, preset_id=contract_preset)
 
     for f_key, s_list in frames_dict.items():
         all_shapes.extend(s_list)
@@ -2986,6 +2993,31 @@ def audit_full_job_annotations(
             "issues": f_audit.get("issues", []),
             "fixed_shapes": f_audit.get("fixed_shapes", [])
         }
+
+    # Thẩm định nâng cao bằng Pandera Schema Engine & ODCS SLA
+    is_compliant, contract_violations, contract_summary = contract_engine.validate_shapes_with_pandera(
+        all_shapes, img_w, img_h
+    )
+
+    # Đưa các vi phạm contract vào frame_results tương ứng nếu chưa có
+    for cv in contract_violations:
+        f_str = str(cv.get("frame", 0))
+        if f_str in frame_results:
+            existing_msgs = [it.get("message") for it in frame_results[f_str]["issues"]]
+            msg = cv.get("message", cv.get("description", "Vi phạm Data Contract"))
+            if msg not in existing_msgs:
+                frame_results[f_str]["issues"].append({
+                    "severity": cv.get("severity", "WARNING"),
+                    "rule": cv.get("rule", "ODCS_CONTRACT"),
+                    "message": msg,
+                    "shape_id": cv.get("shape_id")
+                })
+                if cv.get("severity") == "ERROR":
+                    frame_results[f_str]["error_count"] += 1
+                    total_errors += 1
+                else:
+                    frame_results[f_str]["warning_count"] += 1
+                    total_warnings += 1
 
     # Tier 2: Thống kê lớp
     tier2_stats = calculate_class_distribution_and_entropy(all_shapes)
@@ -3013,21 +3045,30 @@ def audit_full_job_annotations(
 
     review_queue.sort(key=lambda x: x["risk_score"], reverse=True)
 
-    # Đánh giá Cửa chặn Quality Gate
+    # Đánh giá Cửa chặn Quality Gate dựa trên ODCS v3.2 Contract Engine
     total_frames = max(1, len(frames_dict))
-    gate_decision = evaluate_quality_gate(
-        errors_count=total_errors,
-        warnings_count=total_warnings,
-        total_samples=total_frames,
-        reviewed_budget=reviewed_budget,
-        hold_threshold=hold_threshold
-    )
-
     pass_rate = round(clean_frames_count / total_frames * 100, 1)
+
+    gate_decision = contract_engine.evaluate_quality_gate({
+        "error_rate_pct": contract_summary.get("error_rate_pct", round(total_errors / max(1, len(all_shapes)) * 100, 2)),
+        "warning_rate_pct": contract_summary.get("warning_rate_pct", round(total_warnings / max(1, len(all_shapes)) * 100, 2)),
+        "total_frames": total_frames,
+        "clean_frames": clean_frames_count,
+        "reviewed_budget": reviewed_budget
+    })
 
     return {
         "status": "success",
         "quality_gate": gate_decision,
+        "data_contract": {
+            "title": contract_engine.info.get("title", "ODCS v3.2 Data Contract"),
+            "version": contract_engine.info.get("version", "1.0.0"),
+            "owner": contract_engine.info.get("owner", "Team A-005"),
+            "engine": contract_summary.get("engine", "Pandera + ODCS v3.2"),
+            "is_compliant": is_compliant,
+            "sla_checks": gate_decision.get("sla_checks", []),
+            "contract_violations_count": len(contract_violations)
+        },
         "summary": {
             "total_frames": total_frames,
             "clean_frames": clean_frames_count,
@@ -3080,11 +3121,44 @@ def execute_job_self_healing(
     }
 
 
+@app.get("/qa/contract/presets")
+async def api_get_contract_presets():
+    """Lấy danh sách các preset hợp đồng dữ liệu chuẩn ODCS v3.2."""
+    return {
+        "status": "success",
+        "presets": list(PRESET_CONTRACTS.values()),
+        "has_pandera": HAS_PANDERA
+    }
+
+
+@app.post("/qa/contract/validate")
+async def api_validate_contract(request: Request):
+    """Thẩm định tính hợp lệ của tệp YAML hợp đồng ODCS v3.2 tải lên."""
+    try:
+        body = await request.json()
+        raw_yaml = body.get("yaml", "")
+        engine = DataContractEngine(contract_yaml_or_dict=raw_yaml)
+        return {
+            "status": "success",
+            "is_valid": True,
+            "info": engine.info,
+            "quality_sla": engine.quality_sla,
+            "policy": engine.quality_gate_policy
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "is_valid": False,
+            "message": str(e)
+        }
+
+
 @app.post("/qa/job/audit")
 async def api_qa_job_audit(request: Request):
     """
     API Kiểm thử Toàn diện Toàn Job (Universal AutoQC Live Job):
-    Chạy 3 Tier (Cú pháp, Phân phối Entropy, Đánh giá rủi ro) và trả về Cửa chặn Gate (Release / Hold / Rework).
+    Chạy 3 Tier (Cú pháp, Phân phối Entropy, Đánh giá rủi ro) kết hợp
+    ODCS v3.2 Data Contract & Pandera Schema Engine để trả về Cửa chặn Gate (Release / Hold / Rework).
     """
     try:
         body = await request.json()
@@ -3096,13 +3170,17 @@ async def api_qa_job_audit(request: Request):
     budget = int(body.get("reviewer_budget", 50))
     img_w = int(body.get("image_width", 1920))
     img_h = int(body.get("image_height", 1080))
+    contract_preset = str(body.get("contract_preset", "day10_standard"))
+    contract_yaml = body.get("contract_yaml", None)
 
     return audit_full_job_annotations(
         frames_dict=frames,
         hold_threshold=hold_thresh,
         reviewed_budget=budget,
         img_w=img_w,
-        img_h=img_h
+        img_h=img_h,
+        contract_preset=contract_preset,
+        contract_yaml=contract_yaml
     )
 
 
@@ -3271,7 +3349,9 @@ def parse_and_evaluate_golden_dataset(
     task: str = "detect",
     conf: float = 0.25,
     iou_thresh: float = 0.50,
-    max_images: int = 100
+    max_images: int = 100,
+    contract_preset: str = "day10_standard",
+    contract_yaml: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Giải nén và đánh giá mô hình dựa trên tệp Golden Dataset (.zip).
@@ -3548,47 +3628,38 @@ def parse_and_evaluate_golden_dataset(
             "mean_iou_pct": c_iou
         })
 
-    # Đánh giá Cửa chặn Chất lượng Quality Gate cho Golden Dataset
-    if map50 >= 80.0 and f1 >= 75.0:
-        g_status = "RELEASE"
-        g_code = 0
-        g_badge = "#16a34a"
-        g_exp = f"Mô hình đạt chuẩn xuất sắc (mAP@50: {map50}%, F1: {f1}%), an toàn đưa vào sử dụng tự động gán nhãn hàng loạt."
-    elif map50 >= 60.0:
-        g_status = "HOLD"
-        g_code = 10
-        g_badge = "#f59e0b"
-        g_exp = f"Tạm giữ (HOLD)! Mô hình đạt mức trung bình (mAP@50: {map50}%, F1: {f1}%), cần chuyên viên kiểm tra kỹ các frame cảnh báo."
-    else:
-        g_status = "REWORK"
-        g_code = 20
-        g_badge = "#ef4444"
-        g_exp = f"Chặn sử dụng (REWORK)! Mô hình có độ chính xác thấp (mAP@50: {map50}%), cần tinh chỉnh (fine-tuning) thêm dữ liệu trước khi nghiệm thu."
+    # Đánh giá Cửa chặn Chất lượng Quality Gate dựa trên ODCS v3.2 Data Contract Engine
+    contract_engine = DataContractEngine(contract_yaml_or_dict=contract_yaml, preset_id=contract_preset)
+    metrics_summary = {
+        "total_images": len(target_images),
+        "total_gt": total_gt,
+        "total_pred": total_pred,
+        "precision_pct": precision,
+        "recall_pct": recall,
+        "f1_pct": f1,
+        "map50_pct": map50,
+        "mean_iou_pct": mean_iou,
+        "mean_latency_ms": mean_lat,
+        "fps_equivalent": fps
+    }
+    gate_decision = contract_engine.evaluate_quality_gate(
+        audit_summary={"error_rate_pct": round(all_fn / max(1, total_gt) * 100, 1) if total_gt > 0 else 0.0},
+        golden_metrics=metrics_summary
+    )
 
     return {
         "status": "success",
         "dataset_format": dataset_format,
         "model_used": model_name,
-        "quality_gate": {
-            "gate_status": g_status,
-            "exit_code": g_code,
-            "badge_color": g_badge,
-            "explanation": g_exp,
-            "map50_pct": map50,
-            "f1_pct": f1
+        "quality_gate": gate_decision,
+        "data_contract": {
+            "title": contract_engine.info.get("title", "ODCS v3.2 Data Contract"),
+            "version": contract_engine.info.get("version", "1.0.0"),
+            "owner": contract_engine.info.get("owner", "Team A-005"),
+            "status": gate_decision.get("status", "COMPLIANT"),
+            "sla_checks": gate_decision.get("sla_checks", [])
         },
-        "metrics": {
-            "total_images": len(target_images),
-            "total_gt": total_gt,
-            "total_pred": total_pred,
-            "precision_pct": precision,
-            "recall_pct": recall,
-            "f1_pct": f1,
-            "map50_pct": map50,
-            "mean_iou_pct": mean_iou,
-            "mean_latency_ms": mean_lat,
-            "fps_equivalent": fps
-        },
+        "metrics": metrics_summary,
         "per_class": per_class_table,
         "worst_cases": worst_cases
     }
@@ -3601,12 +3672,14 @@ async def api_evaluate_golden_dataset(
     task: str = Form("detect"),
     conf: float = Form(0.25),
     iou_thresh: float = Form(0.50),
-    max_images: int = Form(100)
+    max_images: int = Form(100),
+    contract_preset: str = Form("day10_standard"),
+    contract_yaml: Optional[str] = Form(None)
 ):
     """
     API Kiểm thử mô hình toàn diện dựa trên Golden Dataset (Dataset chuẩn đã gán nhãn, nén tệp zip):
     Giải nén, tự động nhận diện định dạng (CVAT XML, YOLO, COCO), chạy mô hình và tính toán
-    mAP@50, Precision, Recall, F1, Mean IoU và bảng per-class metrics.
+    mAP@50, Precision, Recall, F1, Mean IoU và bảng per-class metrics thẩm định theo ODCS v3.2 Data Contract.
     """
     try:
         zip_bytes = await file.read()
@@ -3619,7 +3692,9 @@ async def api_evaluate_golden_dataset(
             task=task,
             conf=conf,
             iou_thresh=iou_thresh,
-            max_images=max_images
+            max_images=max_images,
+            contract_preset=contract_preset,
+            contract_yaml=contract_yaml
         )
         return res
     except Exception as e:

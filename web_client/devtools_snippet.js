@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.11.2';
-    const APP_COMMIT_SHA = '7c7cb0b';
+    const APP_VERSION = '2.12.0';
+    const APP_COMMIT_SHA = '5026997';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -1161,6 +1161,26 @@ const ICONS = {
 
                 <!-- TAB KIỂM THỬ: UNIVERSAL AUTOQC STUDIO -->
                 <div id="autocvat-tab-qa" style="display: none;">
+                    <!-- CẤU HÌNH HỢP ĐỒNG DỮ LIỆU (ODCS v3.2 & PANDERA SCHEMA) -->
+                    <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; box-shadow: 2px 2px 0 #000;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                            <span style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; color: #1e293b;">📜 Hợp Đồng Dữ Liệu (ODCS v3.2)</span>
+                            <span style="font-size: 8.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #e0f2fe; color: #0284c7; border: 1px solid #38bdf8;">Pandera Engine</span>
+                        </div>
+                        <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 4px;">
+                            <select id="autocvat-qa-contract-preset" class="autocvat-select" style="flex: 1; font-size: 10px; padding: 4px 6px; font-weight: 700;">
+                                <option value="day10_standard" selected>VinAI Day 10 - Standard Quality Contract (Khuyên dùng)</option>
+                                <option value="dms_face_pose">VinAI DMS Driver Monitoring (ASIL-B Safety)</option>
+                                <option value="strict_production">Mission-Critical Production Contract (Khắt khe)</option>
+                                <option value="custom">📁 Tải lên tệp Data Contract (.yaml)...</option>
+                            </select>
+                            <input type="file" id="autocvat-qa-contract-file" accept=".yaml,.yml" style="display: none;" />
+                        </div>
+                        <div id="autocvat-qa-contract-summary" style="font-size: 9px; color: #475569; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 3px 6px; line-height: 1.3;">
+                            SLA: Lỗi &le; 5% | Cảnh báo &le; 10% | mAP &ge; 70% | IoU &ge; 70% | Cấm trùng toạ độ
+                        </div>
+                    </div>
+
                     <!-- SUB-TABS NAVIGATION (2 CHẾ ĐỘ KIỂM THỬ) - ĐỒNG BỘ THIẾT KẾ NEO-BRUTALIST -->
                     <div style="display: flex; gap: 6px; margin-bottom: 10px;">
                         <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-job" style="flex: 1; padding: 6px 6px; font-size: 10.5px; font-weight: 800; border-radius: 4px; border: 2px solid #000000; background: #fbbf24; color: #000000; box-shadow: 2px 2px 0px #000000; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.15s ease;">
@@ -5076,10 +5096,12 @@ const ICONS = {
     }
 
     // ----------------------------------------------------
-    // UNIVERSAL AUTOQC & SELF-HEALING FRAMEWORK (v2.11.0)
+    // UNIVERSAL AUTOQC & DATA CONTRACT FRAMEWORK (v2.12.0)
     // ----------------------------------------------------
     let lastJobAuditResult = null;
     let latestJobAuditCsv = null;
+    let currentContractPreset = 'day10_standard';
+    let currentCustomContractYaml = null;
 
     function jumpToCvatFrame(targetFrame) {
         const frameNum = parseInt(targetFrame, 10);
@@ -5220,7 +5242,7 @@ const ICONS = {
                 });
             });
 
-            // Gửi dữ liệu toàn Job lên AutoQC Engine trên Server AI
+            // Gửi dữ liệu toàn Job lên AutoQC Engine trên Server AI kèm ODCS v3.2 Data Contract
             const qcResp = await smartFetch(`${CONFIG.serverUrl}/qa/job/audit`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -5229,7 +5251,9 @@ const ICONS = {
                     hold_threshold: holdThresh,
                     reviewer_budget: budget,
                     image_width: imgW,
-                    image_height: imgH
+                    image_height: imgH,
+                    contract_preset: currentContractPreset,
+                    contract_yaml: currentCustomContractYaml
                 })
             });
 
@@ -5241,7 +5265,7 @@ const ICONS = {
             const qcData = await qcResp.json();
             lastJobAuditResult = qcData;
 
-            // 1. Hiển thị Quality Gate Banner
+            // 1. Hiển thị Quality Gate Banner & Data Contract Status
             if (gateBanner && qcData.quality_gate) {
                 const gate = qcData.quality_gate;
                 gateBanner.style.display = 'block';
@@ -5258,7 +5282,22 @@ const ICONS = {
                     gateCode.style.borderColor = gate.badge_color;
                 }
                 if (gateDesc) {
-                    gateDesc.textContent = gate.explanation;
+                    let contractHtml = '';
+                    if (qcData.data_contract) {
+                        const dc = qcData.data_contract;
+                        const slaRows = (dc.sla_checks || []).map(c => `
+                            <span style="display: inline-block; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 8.5px; background: ${c.passed ? '#dcfce7' : '#fee2e2'}; color: ${c.passed ? '#15803d' : '#b91c1c'}; border: 1px solid ${c.passed ? '#86efac' : '#fca5a5'};">
+                                ${c.passed ? '✓' : '✗'} ${c.name}: <strong>${c.actual}</strong> (${c.target})
+                            </span>
+                        `).join('');
+
+                        contractHtml = `<div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed ${gate.badge_color}66; font-size: 9.5px;">` +
+                            `📜 <strong>Hợp đồng:</strong> ${dc.title} (v${dc.version}) &bull; ` +
+                            `<span style="font-weight: 800; color: ${dc.is_compliant ? '#16a34a' : '#ef4444'};">${dc.is_compliant ? '✅ TUÂN THỦ' : '❌ VI PHẠM SLA'}</span>` +
+                            `<div style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px;">${slaRows}</div>` +
+                            `</div>`;
+                    }
+                    gateDesc.innerHTML = `${gate.explanation}${contractHtml}`;
                     gateDesc.style.color = '#1e293b';
                 }
             }
@@ -5542,6 +5581,10 @@ const ICONS = {
             formData.append('conf', chosenConf.toString());
             formData.append('iou_thresh', chosenIou.toString());
             formData.append('max_images', '100');
+            formData.append('contract_preset', currentContractPreset);
+            if (currentCustomContractYaml) {
+                formData.append('contract_yaml', currentCustomContractYaml);
+            }
 
             const resp = await smartFetch(`${CONFIG.serverUrl}/qa/golden_dataset/evaluate`, {
                 method: 'POST',
@@ -5603,7 +5646,22 @@ const ICONS = {
                 gateCode.style.borderColor = g.badge_color;
             }
             if (gateDesc) {
-                gateDesc.textContent = g.explanation;
+                let contractHtml = '';
+                if (data.data_contract) {
+                    const dc = data.data_contract;
+                    const slaRows = (dc.sla_checks || []).map(c => `
+                        <span style="display: inline-block; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 8.5px; background: ${c.passed ? '#dcfce7' : '#fee2e2'}; color: ${c.passed ? '#15803d' : '#b91c1c'}; border: 1px solid ${c.passed ? '#86efac' : '#fca5a5'};">
+                            ${c.passed ? '✓' : '✗'} ${c.name}: <strong>${c.actual}</strong> (${c.target})
+                        </span>
+                    `).join('');
+
+                    contractHtml = `<div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed ${g.badge_color}66; font-size: 9.5px;">` +
+                        `📜 <strong>Hợp đồng:</strong> ${dc.title} (v${dc.version}) &bull; ` +
+                        `<span style="font-weight: 800; color: ${dc.status === 'COMPLIANT' ? '#16a34a' : '#ef4444'};">${dc.status === 'COMPLIANT' ? '✅ TUÂN THỦ' : '❌ VI PHẠM SLA'}</span>` +
+                        `<div style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px;">${slaRows}</div>` +
+                        `</div>`;
+                }
+                gateDesc.innerHTML = `${g.explanation}${contractHtml}`;
                 gateDesc.style.color = '#1e293b';
             }
         }
@@ -5731,6 +5789,59 @@ const ICONS = {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(a.href);
+    }
+
+    // Lắng nghe chọn Hợp đồng Dữ liệu (ODCS v3.2 Data Contract & Pandera Engine)
+    const contractSelect = document.getElementById('autocvat-qa-contract-preset');
+    const contractFileInput = document.getElementById('autocvat-qa-contract-file');
+    const contractSummaryEl = document.getElementById('autocvat-qa-contract-summary');
+
+    if (contractSelect) {
+        contractSelect.addEventListener('change', async (e) => {
+            const val = e.target.value;
+            currentContractPreset = val;
+
+            if (val === 'custom') {
+                if (contractFileInput) contractFileInput.click();
+            } else if (val === 'day10_standard') {
+                currentCustomContractYaml = null;
+                if (contractSummaryEl) contractSummaryEl.textContent = 'SLA: Lỗi <= 5% | Cảnh báo <= 10% | mAP >= 70% | IoU >= 70% | Cấm trùng toạ độ';
+            } else if (val === 'dms_face_pose') {
+                currentCustomContractYaml = null;
+                if (contractSummaryEl) contractSummaryEl.textContent = 'SLA: Lỗi <= 3% | Cảnh báo <= 8% | mAP >= 80% | IoU >= 75% | Ràng buộc face, phone, seatbelt';
+            } else if (val === 'strict_production') {
+                currentCustomContractYaml = null;
+                if (contractSummaryEl) contractSummaryEl.textContent = 'SLA: Lỗi <= 1% | Cảnh báo <= 5% | mAP >= 85% | IoU >= 85% | Nghiêm ngặt';
+            }
+        });
+    }
+
+    if (contractFileInput) {
+        contractFileInput.addEventListener('change', async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const text = await f.text();
+            try {
+                const resp = await smartFetch(`${CONFIG.serverUrl}/qa/contract/validate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ yaml: text })
+                });
+                const resData = await resp.json();
+                if (resData.is_valid) {
+                    currentCustomContractYaml = text;
+                    if (contractSummaryEl) {
+                        contractSummaryEl.innerHTML = `✅ <strong>${resData.info.title || f.name}</strong> (v${resData.info.version || '1.0'}) &bull; Lỗi &le; ${resData.quality_sla.max_error_rate_pct}% | Cảnh báo &le; ${resData.quality_sla.max_warning_rate_pct}%`;
+                    }
+                } else {
+                    alert(`Tệp Data Contract không hợp lệ: ${resData.message}`);
+                    if (contractSelect) contractSelect.value = 'day10_standard';
+                    currentContractPreset = 'day10_standard';
+                }
+            } catch (err) {
+                alert(`Lỗi khi thẩm định Data Contract: ${err.message}`);
+            }
+        });
     }
 
     // Lắng nghe chuyển đổi Chế độ con (Sub-tabs) trong Tab Kiểm thử
