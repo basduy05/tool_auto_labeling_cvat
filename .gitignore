@@ -21,6 +21,8 @@ AutoCVAT_Extension_v*/
 !extension/**
 !AutoCVAT_Extension/**
 !AutoCVAT_Extension.zip
+!configs/**
+!odcspandera(docs)/**
 runs/
 dataset_empirical_pose/
 dataset_face_dms/

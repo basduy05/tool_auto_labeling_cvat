@@ -768,7 +768,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.12.0"
+    version="2.13.0"
 )
 
 app.add_middleware(
@@ -2954,15 +2954,17 @@ def audit_full_job_annotations(
     img_w: int = 1920,
     img_h: int = 1080,
     contract_preset: str = "day10_standard",
-    contract_yaml: Optional[str] = None
+    contract_yaml: Optional[str] = None,
+    frame_dimensions: Optional[Dict[str, Dict[str, int]]] = None
 ) -> Dict[str, Any]:
     """
     Thực hiện Universal AutoQC toàn diện cho toàn bộ Job CVAT:
-    1. Chạy Tier 1 trên từng frame (bắt trùng điểm skeleton, tràn viền, trùng box).
+    1. Chạy Tier 1 trên từng frame theo kích thước chuẩn xác từng frame (frame_dimensions).
     2. Chạy Tier 2 tổng hợp toàn Job (thống kê lớp, entropy, lớp hiếm).
     3. Thẩm định theo chuẩn ODCS v3.2 Data Contract & Pandera Schema Engine.
     4. Tính Risk Score cho từng Frame và lập Hàng đợi Duyệt (Review Queue) ưu tiên Top-K.
     5. Đánh giá Cửa chặn Gate (RELEASE / HOLD / REWORK) kèm lý giải định lượng SLA.
+    6. Xuất cấu trúc dữ liệu biểu đồ trực quan (visual_charts) cho giao diện người dùng.
     """
     all_shapes = []
     frame_results = {}
@@ -2975,7 +2977,13 @@ def audit_full_job_annotations(
 
     for f_key, s_list in frames_dict.items():
         all_shapes.extend(s_list)
-        f_audit = audit_annotations(s_list, img_w, img_h)
+        f_w = img_w
+        f_h = img_h
+        if frame_dimensions and str(f_key) in frame_dimensions:
+            f_w = int(frame_dimensions[str(f_key)].get("width", img_w))
+            f_h = int(frame_dimensions[str(f_key)].get("height", img_h))
+
+        f_audit = audit_annotations(s_list, f_w, f_h)
         f_err = f_audit.get("error_count", 0)
         f_warn = f_audit.get("warning_count", 0)
 
@@ -2996,7 +3004,7 @@ def audit_full_job_annotations(
 
     # Thẩm định nâng cao bằng Pandera Schema Engine & ODCS SLA
     is_compliant, contract_violations, contract_summary = contract_engine.validate_shapes_with_pandera(
-        all_shapes, img_w, img_h
+        all_shapes, img_w, img_h, frame_dimensions=frame_dimensions
     )
 
     # Đưa các vi phạm contract vào frame_results tương ứng nếu chưa có
@@ -3079,6 +3087,21 @@ def audit_full_job_annotations(
             "flagged_frames_count": len(review_queue)
         },
         "tier2_distribution": tier2_stats,
+        "visual_charts": {
+            "class_distribution": contract_summary.get("class_distribution", []),
+            "frame_trends": [
+                {
+                    "frame": int(f_k),
+                    "error_count": frame_results[str(f_k)]["error_count"],
+                    "warning_count": frame_results[str(f_k)]["warning_count"],
+                    "health_score": frame_results[str(f_k)]["health_score"],
+                    "shapes_count": frame_results[str(f_k)]["shapes_count"]
+                }
+                for f_k in sorted([int(k) for k in frame_results.keys()])
+            ],
+            "entropy": tier2_stats.get("normalized_entropy", 1.0),
+            "imbalance_status": tier2_stats.get("imbalance_status", "BALANCED")
+        },
         "review_queue": review_queue[:reviewed_budget],
         "frame_details": frame_results
     }
@@ -3087,11 +3110,12 @@ def audit_full_job_annotations(
 def execute_job_self_healing(
     frames_dict: Dict[str, List[Dict[str, Any]]],
     img_w: int = 1920,
-    img_h: int = 1080
+    img_h: int = 1080,
+    frame_dimensions: Optional[Dict[str, Dict[str, int]]] = None
 ) -> Dict[str, Any]:
     """
     Thực hiện Tự chữa lành an toàn (Self-Healing) trên toàn bộ Job và sinh file kiểm toán bất biến (Audit Trail):
-    - Cắt box/points về [0, img_w] và [0, img_h].
+    - Cắt box/points về biên an toàn của từng frame [0, f_w] và [0, f_h].
     - Nắn các điểm skeleton trùng lặp (< 1.0px) bằng cách cộng +0.5px.
     - Loại bỏ các box trùng lặp cao (> 0.85 IoU).
     - Sinh Audit Trail CSV theo chuẩn Day 09.
@@ -3104,7 +3128,13 @@ def execute_job_self_healing(
     total_fixed_actions = 0
 
     for f_key, s_list in frames_dict.items():
-        audit_res = audit_annotations(s_list, img_w, img_h)
+        f_w = img_w
+        f_h = img_h
+        if frame_dimensions and str(f_key) in frame_dimensions:
+            f_w = int(frame_dimensions[str(f_key)].get("width", img_w))
+            f_h = int(frame_dimensions[str(f_key)].get("height", img_h))
+
+        audit_res = audit_annotations(s_list, f_w, f_h)
         fixed_s = audit_res.get("fixed_shapes", [])
         fixed_frames[f_key] = fixed_s
 
@@ -3170,8 +3200,9 @@ async def api_qa_job_audit(request: Request):
     budget = int(body.get("reviewer_budget", 50))
     img_w = int(body.get("image_width", 1920))
     img_h = int(body.get("image_height", 1080))
-    contract_preset = str(body.get("contract_preset", "day10_standard"))
+    contract_preset = str(body.get("contract_preset", "job33_traffic"))
     contract_yaml = body.get("contract_yaml", None)
+    frame_dimensions = body.get("frame_dimensions", None)
 
     return audit_full_job_annotations(
         frames_dict=frames,
@@ -3180,7 +3211,8 @@ async def api_qa_job_audit(request: Request):
         img_w=img_w,
         img_h=img_h,
         contract_preset=contract_preset,
-        contract_yaml=contract_yaml
+        contract_yaml=contract_yaml,
+        frame_dimensions=frame_dimensions
     )
 
 
@@ -3198,11 +3230,13 @@ async def api_qa_job_self_heal(request: Request):
     frames = body.get("frames", {})
     img_w = int(body.get("image_width", 1920))
     img_h = int(body.get("image_height", 1080))
+    frame_dimensions = body.get("frame_dimensions", None)
 
     return execute_job_self_healing(
         frames_dict=frames,
         img_w=img_w,
-        img_h=img_h
+        img_h=img_h,
+        frame_dimensions=frame_dimensions
     )
 
 

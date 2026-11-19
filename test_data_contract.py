@@ -47,6 +47,39 @@ class TestDataContractEngine(unittest.TestCase):
         self.assertEqual(bad_gate["gate_status"], "REWORK")
         self.assertEqual(bad_gate["exit_code"], 20)
 
+    def test_job33_traffic_contract_and_defects(self):
+        engine = DataContractEngine(preset_id="job33_traffic")
+        self.assertIn("Job 33", engine.info.get("title", ""))
+
+        # Giả lập đúng 3 lỗi thực tế phát hiện trong Job 33
+        job33_shapes = [
+            # Frame 14: Degenerate zero-width box car
+            {"id": 1401, "frame": 14, "type": "rectangle", "label_name": "car", "points": [471.53, 243.23, 471.53, 285.64]},
+            # Frame 1: Degenerate zero-height box person
+            {"id": 101, "frame": 1, "type": "rectangle", "label_name": "person", "points": [161.54, 257.25, 256.11, 257.25]},
+            # Frame 18: Out-of-bounds person box (x2 = 678.4 > 640)
+            {"id": 1801, "frame": 18, "type": "rectangle", "label_name": "person", "points": [417.15, 24.4, 678.4, 407.17]},
+            # Box chuẩn
+            {"id": 201, "frame": 2, "type": "rectangle", "label_name": "truck", "points": [50.0, 50.0, 150.0, 180.0]}
+        ]
+
+        frame_dims = {
+            "1": {"width": 640, "height": 480},
+            "2": {"width": 640, "height": 480},
+            "14": {"width": 427, "height": 640},
+            "18": {"width": 640, "height": 436}
+        }
+
+        is_compliant, violations, summary = engine.validate_shapes_with_pandera(
+            job33_shapes, frame_dimensions=frame_dims
+        )
+        self.assertFalse(is_compliant)
+        self.assertGreaterEqual(summary["errors"], 3)
+
+        rules_triggered = [v["rule"] for v in violations]
+        self.assertIn("ODCS_SLA_DEGENERATE_BOX", rules_triggered)
+        self.assertIn("ODCS_SLA_OUT_OF_BOUNDS", rules_triggered)
+
     def test_audit_full_job_with_contract(self):
         from server import audit_full_job_annotations
         frames = {
@@ -59,6 +92,9 @@ class TestDataContractEngine(unittest.TestCase):
         self.assertIn("data_contract", res)
         self.assertEqual(res["data_contract"]["is_compliant"], True)
         self.assertEqual(res["quality_gate"]["gate_status"], "RELEASE")
+        self.assertIn("visual_charts", res)
+        self.assertIn("class_distribution", res["visual_charts"])
+        self.assertIn("frame_trends", res["visual_charts"])
 
 if __name__ == '__main__':
     unittest.main()

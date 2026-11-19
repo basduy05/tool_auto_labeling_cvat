@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoCVAT v2.12.0 — Hợp Đồng Dữ Liệu ODCS v3.2 & Động Cơ Pandera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Handjet:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg-page: #0b1120;
+    --arcade-yellow: #FFCC00;
+    --arcade-yellow-light: #FFF9DB;
+    --arcade-yellow-deep: #D97706;
+    --egg-blue: #2563EB;
+    --egg-blue-light: #EFF6FF;
+    --egg-blue-deep: #1E40AF;
+    --dark-border: #0F172A;
+    --dark-card: #0F172A;
+    --text-main: #0F172A;
+    --text-muted: #475569;
+    --pixel-red: #EF4444;
+    --pixel-green: #10B981;
+    --pixel-purple: #7C3AED;
+    --star-gold: #F59E0B;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.font-arcade {
+    font-family: 'Handjet', monospace;
+    font-optical-sizing: auto;
+    letter-spacing: 1.5px;
+}
+
+.font-mono {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.deck-wrapper {
+    width: 100%;
+    max-width: 1440px;
+    padding: 20px 20px 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+/* Navigation Bar */
+.control-bar {
+    width: 100%;
+    max-width: 1280px;
+    background: #1e293b;
+    border: 3px solid #334155;
+    border-radius: 12px;
+    padding: 10px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #f8fafc;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    z-index: 100;
+}
+
+.brand-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-logo-mini {
+    width: 38px;
+    height: 38px;
+    border-radius: 6px;
+    border: 2px solid var(--arcade-yellow);
+    background: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.brand-text-mini {
+    font-family: 'Handjet', monospace;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--arcade-yellow);
+    letter-spacing: 2px;
+    line-height: 1;
+}
+
+.brand-sub {
+    font-size: 13px;
+    color: #94a3b8;
+    font-weight: 600;
+    margin-left: 6px;
+}
+
+.nav-buttons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-arcade {
+    font-family: 'Handjet', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    background: var(--arcade-yellow);
+    color: #0f172a;
+    border: 2px solid #000;
+    box-shadow: 3px 3px 0px #000;
+    padding: 6px 14px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.1s ease;
+    user-select: none;
+}
+
+.btn-arcade:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0px #000;
+    background: #ffe066;
+}
+
+.btn-arcade:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px #000;
+}
+
+.btn-arcade.btn-blue {
+    background: #2563EB;
+    color: #fff;
+}
+
+.slide-counter {
+    font-family: 'Handjet', monospace;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: #f1f5f9;
+    padding: 4px 14px;
+    background: #0f172a;
+    border: 2px solid #334155;
+    border-radius: 6px;
+}
+
+/* 16:9 Slide Stage */
+.slide-stage {
+    width: 100%;
+    max-width: 1280px;
+    aspect-ratio: 16 / 9;
+    position: relative;
+    background: #ffffff;
+    border: 4px solid #000000;
+    box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.7), 0 20px 40px rgba(0,0,0,0.5);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* Individual Slide */
+.slide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 40px 22px;
+    background: #FFFDF5;
+    background-image: 
+        radial-gradient(#e2e8f0 1.2px, transparent 1.2px),
+        radial-gradient(#e2e8f0 1.2px, #FFFDF5 1.2px);
+    background-size: 24px 24px;
+    background-position: 0 0, 12px 12px;
+    overflow: hidden;
+}
+
+.slide.active {
+    display: flex;
+    animation: slideFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.99);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Slide Header */
+.slide-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 3px solid #0f172a;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+}
+
+.slide-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.slide-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Handjet', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--egg-blue-deep);
+    text-transform: uppercase;
+}
+
+.slide-heading {
+    font-family: 'Manrope', sans-serif;
+    font-size: 25px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+}
+
+.slide-heading span.highlight {
+    background: var(--arcade-yellow);
+    padding: 0 8px;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    border-radius: 4px;
+}
+
+.slide-meta-tag {
+    font-family: 'Handjet', monospace;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: var(--arcade-yellow);
+    color: #000;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    padding: 3px 9px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+/* Slide Body */
+.slide-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    z-index: 2;
+    overflow: hidden;
+}
+
+/* Slide Footer */
+.slide-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 2px dashed #94a3b8;
+    padding-top: 8px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.slide-footer-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.slide-footer-left .team-tag {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.slide-footer-center {
+    font-family: 'Handjet', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--egg-blue-deep);
+}
+
+.slide-footer-right {
+    font-family: 'Handjet', monospace;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: #0f172a;
+}
+
+/* Grids */
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    height: 100%;
+    align-items: stretch;
+}
+
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    height: 100%;
+    align-items: stretch;
+}
+
+.grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    height: 100%;
+    align-items: stretch;
+}
+
+.grid-left-heavy {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 18px;
+    height: 100%;
+    align-items: center;
+}
+
+.grid-right-heavy {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 18px;
+    height: 100%;
+    align-items: center;
+}
+
+/* Cards */
+.pixel-card {
+    background: #ffffff;
+    border: 3px solid #0f172a;
+    box-shadow: 4px 4px 0px #0f172a;
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: transform 0.15s ease;
+}
+
+.pixel-card.yellow-card {
+    background: #FEF9C3;
+    border-color: #0f172a;
+}
+
+.pixel-card.blue-card {
+    background: #EFF6FF;
+    border-color: #1D4ED8;
+    box-shadow: 4px 4px 0px #1D4ED8;
+}
+
+.pixel-card.danger-card {
+    background: #FEF2F2;
+    border-color: #DC2626;
+    box-shadow: 4px 4px 0px #DC2626;
+}
+
+.pixel-card.success-card {
+    background: #ECFDF5;
+    border-color: #059669;
+    box-shadow: 4px 4px 0px #059669;
+}
+
+.pixel-card.dark-card {
+    background: #0F172A;
+    color: #F8FAFC;
+    border-color: #334155;
+    box-shadow: 4px 4px 0px #000;
+}
+
+.card-badge {
+    align-self: flex-start;
+    font-family: 'Handjet', monospace;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    margin-bottom: 8px;
+    line-height: 1.2;
+}
+
+.badge-yellow { background: var(--arcade-yellow); color: #000; }
+.badge-blue { background: #2563EB; color: #fff; }
+.badge-red { background: #EF4444; color: #fff; }
+.badge-green { background: #10B981; color: #fff; }
+.badge-dark { background: #0f172a; color: #fff; }
+.badge-purple { background: #7C3AED; color: #fff; }
+
+.card-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 5px;
+    line-height: 1.3;
+}
+
+.pixel-card.dark-card .card-title {
+    color: #F8FAFC;
+}
+
+.card-desc {
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.45;
+    margin-bottom: 8px;
+}
+
+.pixel-card.dark-card .card-desc {
+    color: #94A3B8;
+}
+
+.rule-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    color: #1e293b;
+}
+
+.pixel-card.dark-card .rule-list {
+    color: #E2E8F0;
+}
+
+.rule-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    line-height: 1.35;
+}
+
+.rule-list li strong {
+    color: #0f172a;
+}
+
+.pixel-card.dark-card .rule-list li strong {
+    color: #FDE047;
+}
+
+.bullet {
+    flex-shrink: 0;
+    font-size: 13px;
+}
+
+/* Stat Banner */
+.stat-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0f172a;
+    color: #ffffff;
+    border: 3px solid #000;
+    box-shadow: 4px 4px 0 #000;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 12px;
+}
+
+.stat-item {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+}
+
+.stat-num {
+    font-family: 'Handjet', monospace;
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--arcade-yellow);
+}
+
+.stat-num.green { color: #34D399; }
+.stat-num.blue { color: #60A5FA; }
+.stat-num.red { color: #F87171; }
+
+.stat-label {
+    font-size: 11px;
+    color: #94A3B8;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Table Style */
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #ffffff;
+    border: 3px solid #0f172a;
+    box-shadow: 4px 4px 0 #0f172a;
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 11.5px;
+}
+
+.data-table th {
+    background: #0f172a;
+    color: #ffffff;
+    font-family: 'Handjet', monospace;
+    font-size: 16px;
+    letter-spacing: 1.5px;
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 2px solid #334155;
+}
+
+.data-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #E2E8F0;
+    color: #1E293B;
+    vertical-align: middle;
+}
+
+.data-table tr:last-child td {
+    border-bottom: none;
+}
+
+.data-table tr:nth-child(even) {
+    background: #F8FAFC;
+}
+
+.table-tag {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1.5px solid #000;
+    box-shadow: 1.5px 1.5px 0 #000;
+    line-height: 1.1;
+}
+
+.tag-p0 { background: #FDE047; color: #713F12; }
+.tag-p1 { background: #BAE6FD; color: #075985; }
+.tag-p2 { background: #E9D5FF; color: #6B21A8; }
+.tag-green { background: #BBF7D0; color: #166534; }
+.tag-red { background: #FECACA; color: #991B1B; }
+
+/* Image Visual Box */
+.img-box {
+    border: 3px solid #0f172a;
+    box-shadow: 4px 4px 0 #0f172a;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+
+.img-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+/* Callout Box */
+.pixel-callout {
+    background: #FFFBEB;
+    border: 2px solid #D97706;
+    box-shadow: 3px 3px 0px #92400E;
+    border-radius: 6px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.callout-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.callout-text {
+    font-size: 11.5px;
+    color: #78350F;
+    line-height: 1.4;
+    font-weight: 600;
+}
+
+/* Cover Slide Specifics */
+.cover-container {
+    display: grid;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 24px;
+    height: 100%;
+    align-items: center;
+}
+
+.cover-badge-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #0f172a;
+    color: var(--arcade-yellow);
+    border: 3px solid #000;
+    box-shadow: 3px 3px 0 #000;
+    padding: 4px 12px;
+    font-family: 'Handjet', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+}
+
+.cover-title {
+    font-size: 34px;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.15;
+    margin-bottom: 10px;
+    letter-spacing: -0.6px;
+}
+
+.cover-slogan {
+    font-family: 'Handjet', monospace;
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    line-height: 1.3;
+    color: #1E3A8A;
+    background: var(--arcade-yellow);
+    border: 3px solid #000;
+    box-shadow: 3px 3px 0 #000;
+    padding: 8px 14px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+
+.cover-desc {
+    font-size: 13.5px;
+    color: #334155;
+    line-height: 1.55;
+    margin-bottom: 14px;
+    font-weight: 500;
+}
+
+.cover-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.member-chip {
+    background: #ffffff;
+    border: 2px solid #0f172a;
+    box-shadow: 2px 2px 0 #0f172a;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.member-chip.lead {
+    background: #FEF08A;
+    border-color: #B45309;
+    color: #78350F;
+}
+
+.cover-visual-box {
+    background: #0f172a;
+    border: 4px solid #000;
+    box-shadow: 6px 6px 0 #000;
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+}
+
+.cover-icon-big {
+    font-size: 64px;
+    filter: drop-shadow(4px 4px 0 #FFCC00);
+}
+
+.cover-visual-title {
+    font-family: 'Handjet', monospace;
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--arcade-yellow);
+    letter-spacing: 2px;
+}
+
+.cover-visual-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: #94A3B8;
+    line-height: 1.5;
+}
+
+/* Code Preview Box */
+.code-box {
+    background: #0f172a;
+    color: #38BDF8;
+    border: 2px solid #000;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    line-height: 1.45;
+    overflow-x: auto;
+    box-shadow: 3px 3px 0 #000;
+}
+
+.code-box .c-yellow { color: #FDE047; }
+.code-box .c-green { color: #4ADE80; }
+.code-box .c-pink { color: #F472B6; }
+.code-box .c-gray { color: #64748B; }
+
+/* Flow Container */
+.flow-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+}
+
+.flow-step {
+    flex: 1;
+    background: #ffffff;
+    border: 3px solid #0f172a;
+    box-shadow: 4px 4px 0 #0f172a;
+    border-radius: 8px;
+    padding: 10px 8px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.flow-arrow {
+    font-size: 20px;
+    font-weight: 900;
+    color: #0f172a;
+}
+</style>
+</head>
+<body>
+
+<div class="deck-wrapper">
+    <!-- Top Controller -->
+    <div class="control-bar">
+        <div class="brand-badge">
+            <div class="brand-logo-mini">⚡</div>
+            <div>
+                <span class="brand-text-mini">AUTOCVAT v2.12.0</span>
+                <span class="brand-sub">ODCS v3.2 & Pandera Quality Engine</span>
+            </div>
+        </div>
+
+        <div class="nav-buttons">
+            <button class="btn-arcade" onclick="prevSlide()" title="Phím mũi tên Trái / PageUp">◀ TRƯỚC</button>
+            <div class="slide-counter" id="slideCounter">SLIDE 01 / 14</div>
+            <button class="btn-arcade" onclick="nextSlide()" title="Phím mũi tên Phải / Space">SAU ▶</button>
+            <button class="btn-arcade btn-blue" onclick="toggleFullscreen()" title="Phím F">⛶ TOÀN MÀN HÌNH</button>
+        </div>
+    </div>
+
+    <!-- 16:9 Presentation Stage -->
+    <div class="slide-stage" id="slideStage">
+
+        <!-- ==================== SLIDE 1 ==================== -->
+        <div class="slide active" id="slide-1">
+            <div class="slide-body">
+                <div class="cover-container">
+                    <div>
+                        <div class="cover-badge-top">
+                            <span>★ VINAI AI20K & VINUNIVERSITY MODULE 04 ★</span>
+                        </div>
+                        <h1 class="cover-title">
+                            AUTOCVAT <span style="background:var(--arcade-yellow); padding:0 8px; border:2px solid #000; border-radius:6px;">v2.12.0</span>
+                        </h1>
+                        <div class="cover-slogan">
+                            "HỢP ĐỒNG DỮ LIỆU ODCS v3.2 & ĐỘNG CƠ PANDERA"
+                        </div>
+                        <p class="cover-desc">
+                            Chuyển dịch đột phá từ <em>"công cụ hỗ trợ vẽ box đơn thuần"</em> thành <strong>Nền Tảng Quản Trị Chất Lượng Dữ Liệu Thị Giác Máy Tính Tự Động Hóa (Enterprise Data Governance Platform)</strong>. Triệt tiêu hoàn toàn lỗi ngầm, tự chữa lành toạ độ và bảo vệ 100% cụm GPU huấn luyện mô hình.
+                        </p>
+                        <div class="cover-members">
+                            <span class="member-chip lead">👑 Tác Giả & Lead: Nguyễn Bá Duy</span>
+                            <span class="member-chip">🏢 Team A-005 (Crack The Egg)</span>
+                            <span class="member-chip">🚀 Data-Centric AI 2026</span>
+                            <span class="member-chip">🛡️ ASIL-B DMS Standards</span>
+                        </div>
+                    </div>
+                    <div class="cover-visual-box">
+                        <div class="cover-icon-big">🛡️</div>
+                        <div class="cover-visual-title">DATA AS CODE</div>
+                        <div class="cover-visual-sub">
+                            • Open Data Contract Standard (ODCS v3.2)<br>
+                            • Pandera Strict Schema Enforcement<br>
+                            • 34.7x Speedup | 100% Catch Rate<br>
+                            • Safe Self-Healing in 0.83 ms
+                        </div>
+                        <div class="pixel-card success-card" style="padding:6px 12px; margin-top:8px;">
+                            <strong style="font-size:12px; color:#065F46;">✓ CERTIFIED REPOSITORY: v2.12.0 PASS</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left">
+                    <span class="team-tag">TEAM A-005</span>
+                    <span>VINAI RESEARCH & EDUCATION</span>
+                </div>
+                <div class="slide-footer-center">SLIDE 01 / 14 — GIỚI THIỆU HỆ THỐNG</div>
+                <div class="slide-footer-right">CRACK THE EGG</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 2 ==================== -->
+        <div class="slide" id="slide-2">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 1 — ĐẶT VẤN ĐỀ</div>
+                    <div class="slide-heading">Cuộc Khủng Hoảng Trong Chuỗi Cung Ứng <span class="highlight">Data-Centric AI 2026</span></div>
+                </div>
+                <div class="slide-meta-tag">THE PROBLEM</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card danger-card">
+                        <span class="card-badge badge-red">NỖI ĐAU 1</span>
+                        <div class="card-title">Xung Đột Đội Ngũ (Team Disconnect)</div>
+                        <div class="card-desc">Sự đứt gãy giữa Data Ops (làm nhãn) và AI Engineers (huấn luyện).</div>
+                        <ul class="rule-list">
+                            <li><span class="bullet">✖</span> Thiếu cam kết kỹ thuật hình thức (formal agreement).</li>
+                            <li><span class="bullet">✖</span> Tranh cãi khi model sụt giảm mAP: do thuật toán hay do nhãn bẩn?</li>
+                            <li><span class="bullet">✖</span> Quy trình kiểm duyệt thủ công bằng mắt: chậm và cảm tính.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <span class="card-badge badge-yellow">NỖI ĐAU 2</span>
+                        <div class="card-title">Lỗi Ngầm (Silent Data Corruption)</div>
+                        <div class="card-desc">Những dị tật hình học mắt thường không thể phát hiện.</div>
+                        <ul class="rule-list">
+                            <li><span class="bullet">⚠</span> <strong>Tọa độ trùng lặp 0.0px:</strong> Mắt không thấy nhưng gây crash CVAT 400 Bad Request.</li>
+                            <li><span class="bullet">⚠</span> <strong>Tràn viền 1-3px:</strong> Vượt canvas gây lỗi ma trận tensor.</li>
+                            <li><span class="bullet">⚠</span> <strong>Box suy biến $w=0$ hoặc $h=0$:</strong> Phá hỏng hàm loss IoU.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card danger-card">
+                        <span class="card-badge badge-red">NỖI ĐAU 3</span>
+                        <div class="card-title">Lãng Phí GPU (Defect Escape)</div>
+                        <div class="card-desc">Hậu quả thảm khốc khi dữ liệu bẩn lọt qua khâu kiểm duyệt.</div>
+                        <ul class="rule-list">
+                            <li><span class="bullet">🔥</span> Cháy hàng chục giờ GPU đắt đỏ (A100/H100) trên tập dữ liệu rác.</li>
+                            <li><span class="bullet">🔥</span> Model hội tụ sai hướng, phải rollback toàn bộ pipeline.</li>
+                            <li><span class="bullet">🔥</span> Rủi ro tử thần đối với hệ thống an toàn tự hành (ADAS/DMS).</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="pixel-callout" style="margin-top:10px;">
+                    <span class="callout-icon">💡</span>
+                    <span class="callout-text"><strong>Nhu Cầu Bức Thiết:</strong> Phải biến dữ liệu thành một tài sản kỹ thuật hạng nhất (First-Class Asset) có <strong>Hợp Đồng Dữ Liệu (Data Contract)</strong> và <strong>Cửa Chặn Tự Động (Quality Gate)</strong> trước khi đưa vào GPU!</span>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>DATA CRISIS</span></div>
+                <div class="slide-footer-center">SLIDE 02 / 14 — BỐI CẢNH & ĐẶT VẤN ĐỀ</div>
+                <div class="slide-footer-right">AI SUPPLY CHAIN</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 3 ==================== -->
+        <div class="slide" id="slide-3">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 2 — NGHIÊN CỨU CÔNG NGHỆ</div>
+                    <div class="slide-heading">Toàn Cảnh Tooling Map 2026: <span class="highlight">6 Trụ Cột Công Cụ Hiện Đại</span></div>
+                </div>
+                <div class="slide-meta-tag">TOOLING MAP 2026</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card">
+                        <span class="card-badge badge-dark">TRỤ CỘT 1 — SOURCING</span>
+                        <div class="card-title">1. CVAT / Datumaro</div>
+                        <div class="card-desc">Thu thập, gán nhãn & chuyển đổi định dạng thị giác máy tính.</div>
+                        <ul class="rule-list">
+                            <li><strong>Chức năng:</strong> Hợp nhất, chia tập (split), lọc và convert 30+ format (COCO, YOLO, VOC).</li>
+                            <li><strong>Giải quyết:</strong> Xóa bỏ phân mảnh định dạng dữ liệu giữa các tool.</li>
+                            <li><strong>Điểm chạm:</strong> AutoCVAT nhúng trực tiếp in-browser vào CVAT REST DOM.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <span class="card-badge badge-yellow">TRỤ CỘT 2 — GOVERNANCE</span>
+                        <div class="card-title">2. ODCS v3.2 & Pandera</div>
+                        <div class="card-desc">Khai báo hợp đồng SLA & Thẩm định Schema toạ độ tự động.</div>
+                        <ul class="rule-list">
+                            <li><strong>ODCS v3.2:</strong> Đặc tả cam kết kỹ thuật (Taxonomy, Min Size, SLA Thresholds).</li>
+                            <li><strong>Pandera:</strong> Kiểm định schema siêu tốc độ mili-giây, bắt 100% lỗi ngầm.</li>
+                            <li><strong>Điểm chạm:</strong> Nạp trực tiếp vào Tab Kiểm Thử AutoCVAT Quality Gate.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <span class="card-badge badge-blue">TRỤ CỘT 3 — VERSIONING</span>
+                        <div class="card-title">3. DVC, OpenLineage, MLflow</div>
+                        <div class="card-desc">Quản lý phiên bản dữ liệu lớn, dòng dõi DAG & Experiment.</div>
+                        <ul class="rule-list">
+                            <li><strong>DVC:</strong> Quản lý con trỏ hash `.dvc` đồng bộ Git, cache pipeline.</li>
+                            <li><strong>OpenLineage:</strong> Thu thập metadata dòng dõi (Job, Run, Dataset).</li>
+                            <li><strong>MLflow:</strong> Gắn digest dữ liệu vào Run huấn luyện (Model-Data Coupling).</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flow-container" style="margin-top:12px;">
+                    <div class="flow-step">
+                        <strong style="font-size:12px;">CVAT + Datumaro</strong>
+                        <span style="font-size:10px; color:#475569;">Gán Nhãn & Export</span>
+                    </div>
+                    <div class="flow-arrow">➔</div>
+                    <div class="flow-step" style="background:#FEF9C3; border-color:#CA8A04;">
+                        <strong style="font-size:12px; color:#713F12;">ODCS v3.2 + Pandera</strong>
+                        <span style="font-size:10px; color:#854D0E;">Quality Gate Thẩm Định</span>
+                    </div>
+                    <div class="flow-arrow">➔</div>
+                    <div class="flow-step">
+                        <strong style="font-size:12px;">DVC Snapshot</strong>
+                        <span style="font-size:10px; color:#475569;">Git Pointer & Release</span>
+                    </div>
+                    <div class="flow-arrow">➔</div>
+                    <div class="flow-step">
+                        <strong style="font-size:12px;">MLflow Registry</strong>
+                        <span style="font-size:10px; color:#475569;">Train GPU An Toàn</span>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>6 PILLARS</span></div>
+                <div class="slide-footer-center">SLIDE 03 / 14 — PHÂN TÍCH HỆ THÁI CÔNG CỤ 2026</div>
+                <div class="slide-footer-right">TOOLING MAP</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 4 ==================== -->
+        <div class="slide" id="slide-4">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 2 — NGHIÊN CỨU CÔNG NGHỆ</div>
+                    <div class="slide-heading">Ma Trận Đối Chiếu Chi Tiết <span class="highlight">6 Công Cụ Hiện Đại</span></div>
+                </div>
+                <div class="slide-meta-tag">BENCHMARK MATRIX</div>
+            </div>
+            <div class="slide-body">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Công Cụ</th>
+                            <th>Vị Trí Pipeline</th>
+                            <th>Vấn Đề Giải Quyết</th>
+                            <th>Chi Phí Hạ Tầng</th>
+                            <th>Độ Phức Tạp</th>
+                            <th>Ưu Tiên Nâng Cấp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>1. CVAT / Datumaro</strong></td>
+                            <td>Data Sourcing</td>
+                            <td>Đồng bộ 30+ định dạng, merge & split</td>
+                            <td>Thấp (RAM máy cục bộ)</td>
+                            <td>Trung bình</td>
+                            <td><span class="table-tag tag-p1">Ưu Tiên 2 (P1)</span></td>
+                        </tr>
+                        <tr style="background:#FEF9C3;">
+                            <td><strong>2. ODCS v3.2 (Data Contract)</strong></td>
+                            <td>Data Governance</td>
+                            <td>Minh bạch hóa tiêu chuẩn bàn giao, dứt điểm cãi vã</td>
+                            <td><strong>Zero (1 tệp YAML)</strong></td>
+                            <td>Thấp - Trung bình</td>
+                            <td><span class="table-tag tag-p0">🏆 CAO NHẤT (P0)</span></td>
+                        </tr>
+                        <tr style="background:#FEF9C3;">
+                            <td><strong>3. Pandera / GX</strong></td>
+                            <td>Data Guardrails</td>
+                            <td>Bắt 100% lỗi tọa độ âm, tràn viền, trùng điểm skeleton</td>
+                            <td><strong>Zero (Lib Python siêu nhẹ)</strong></td>
+                            <td>Thấp</td>
+                            <td><span class="table-tag tag-p0">🏆 CAO NHẤT (P0)</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>4. DVC (Data Version Control)</strong></td>
+                            <td>Storage & Version</td>
+                            <td>Chấm dứt đặt tên folder rác, tái lập pipeline qua Git</td>
+                            <td>Thấp (Local/NAS/S3)</td>
+                            <td>Trung bình</td>
+                            <td><span class="table-tag tag-p1">Ưu Tiên 2 (P1)</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>5. OpenLineage</strong></td>
+                            <td>Data Lineage</td>
+                            <td>Kiểm toán dòng dõi dữ liệu, điều tra nguyên nhân tai nạn</td>
+                            <td>Cao (Marquez Server)</td>
+                            <td>Cao</td>
+                            <td><span class="table-tag tag-p2">Ưu Tiên 3 (P2)</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>6. MLflow Tracking</strong></td>
+                            <td>Model-Data Coupling</td>
+                            <td>Gắn mã băm dataset vào model run, chặn train nhầm</td>
+                            <td>Thấp - Trung bình</td>
+                            <td>Trung bình</td>
+                            <td><span class="table-tag tag-p1">Ưu Tiên 2 (P1)</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="pixel-callout" style="margin-top:8px;">
+                    <span class="callout-icon">🎯</span>
+                    <span class="callout-text"><strong>Quyết Định Chiến Lược:</strong> Chọn cặp bài trùng <strong>ODCS v3.2 + Pandera</strong> làm mũi nhọn <strong>P0</strong> vì <strong>Zero-Infra Footprint</strong> (hoạt động mượt mà trên laptop sinh viên), giải quyết triệt để lỗi ngầm và nâng cấp trực tiếp Tab Kiểm Thử của AutoCVAT.</span>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>EVALUATION</span></div>
+                <div class="slide-footer-center">SLIDE 04 / 14 — BẢNG ĐỐI CHIẾU CÔNG NGHỆ</div>
+                <div class="slide-footer-right">COMPARISON</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 5 ==================== -->
+        <div class="slide" id="slide-5">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 3 — KIẾN TRÚC AUTOCVAT v2.12.0</div>
+                    <div class="slide-heading">Đột Phá Kiến Trúc: <span class="highlight">Động Cơ Khép Kín 3-Tier</span></div>
+                </div>
+                <div class="slide-meta-tag">ARCHITECTURE</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card">
+                        <span class="card-badge badge-yellow">TIER 1 — CONTRACT INPUT</span>
+                        <div class="card-title">ODCS v3.2 Parser Engine</div>
+                        <div class="card-desc">nodes/DataContractEngine.py</div>
+                        <ul class="rule-list">
+                            <li>Nạp tệp YAML đặc tả hợp đồng: Preset hoặc Upload tùy chỉnh.</li>
+                            <li>Tách biệt hoàn toàn luật kiểm định ra khỏi mã nguồn cứng.</li>
+                            <li>Biên dịch các ràng buộc hình học (bounds, aspect ratio, min size).</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <span class="card-badge badge-blue">TIER 2 — SCHEMA VALIDATOR</span>
+                        <div class="card-title">Pandera Schema Engine</div>
+                        <div class="card-desc">Thẩm định Vector Hóa DataFrame</div>
+                        <ul class="rule-list">
+                            <li>Chuyển toàn bộ shapes trong Job thành DataFrame trong bộ nhớ.</li>
+                            <li>Thẩm định song song 100% đối tượng chỉ trong vài mili-giây.</li>
+                            <li>Bắt sạch lỗi toạ độ âm, $x_2 \le x_1$, $y_2 \le y_1$, tràn canvas, trùng điểm skeleton.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card danger-card">
+                        <span class="card-badge badge-red">TIER 3 — QUALITY GATE</span>
+                        <div class="card-title">SLA Phán Quyết 3 Trạng Thái</div>
+                        <div class="card-desc">Universal AutoQC Evaluator</div>
+                        <ul class="rule-list">
+                            <li><strong style="color:#059669;">RELEASE (0):</strong> Đạt 100% SLA, cho phép xuất dữ liệu sang GPU.</li>
+                            <li><strong style="color:#D97706;">HOLD (10):</strong> Cảnh báo nhẹ, yêu cầu reviewer rà soát hoặc tự chữa lành.</li>
+                            <li><strong style="color:#DC2626;">REWORK (20):</strong> Chặn cứng pipeline, bắt buộc làm lại!</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="pixel-card dark-card" style="margin-top:10px; padding:10px 14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#FDE047;">
+                            ⚙️ Backend REST APIs: /qa/contract/presets | /qa/contract/validate | /qa/job/audit | /qa/golden_dataset/evaluate
+                        </span>
+                        <span class="table-tag tag-green">TEST SUITE: 32/32 PASS (100%)</span>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>3-TIER ENGINE</span></div>
+                <div class="slide-footer-center">SLIDE 05 / 14 — THIẾT KẾ KIẾN TRÚC HỆ THỐNG</div>
+                <div class="slide-footer-right">FASTAPI + PANDERA</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 6 ==================== -->
+        <div class="slide" id="slide-6">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 3 — KIẾN TRÚC AUTOCVAT v2.12.0</div>
+                    <div class="slide-heading">Thiết Kế Chuẩn Hóa <span class="highlight">Hợp Đồng Dữ Liệu ODCS v3.2</span></div>
+                </div>
+                <div class="slide-meta-tag">DATA CONTRACT SPEC</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div class="code-box">
+<span class="c-pink">version:</span> <span class="c-yellow">"3.2.0"</span>
+<span class="c-pink">info:</span>
+  <span class="c-pink">title:</span> <span class="c-yellow">"VinAI Driver Monitoring System (DMS) Contract"</span>
+  <span class="c-pink">owner:</span> <span class="c-yellow">"Nguyen Ba Duy (Team A-005)"</span>
+<span class="c-pink">schema:</span>
+  <span class="c-pink">classes:</span>
+    - <span class="c-pink">name:</span> <span class="c-yellow">"face"</span>
+      <span class="c-pink">type:</span> <span class="c-yellow">"rectangle"</span>
+      <span class="c-pink">constraints:</span> { <span class="c-pink">min_width:</span> <span class="c-green">20</span>, <span class="c-pink">min_height:</span> <span class="c-green">20</span>, <span class="c-pink">max_aspect_ratio:</span> <span class="c-green">2.8</span> }
+    - <span class="c-pink">name:</span> <span class="c-yellow">"phone"</span>; <span class="c-pink">name:</span> <span class="c-yellow">"seatbelt"</span>
+<span class="c-pink">quality_sla:</span>
+  <span class="c-pink">max_error_rate_pct:</span> <span class="c-green">3.0</span>       <span class="c-gray"># Tỷ lệ lỗi hình học tối đa</span>
+  <span class="c-pink">max_warning_rate_pct:</span> <span class="c-green">10.0</span>    <span class="c-gray"># Ngưỡng giữ lại kiểm tra</span>
+  <span class="c-pink">min_mean_iou:</span> <span class="c-green">0.80</span>            <span class="c-gray"># IoU tối thiểu đối chiếu Golden</span>
+  <span class="c-pink">allow_out_of_bounds:</span> <span class="c-pink">false</span>    <span class="c-gray"># Cấm tuyệt đối tràn viền canvas</span>
+  <span class="c-pink">allow_duplicate_points:</span> <span class="c-pink">false</span> <span class="c-gray"># Cấm trùng điểm (tránh lỗi 400)</span>
+<span class="c-pink">quality_gate_policy:</span>
+  <span class="c-pink">on_violation:</span> <span class="c-yellow">"REWORK"</span>; <span class="c-pink">auto_heal_eligible:</span> <span class="c-pink">true</span>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div class="pixel-card yellow-card" style="padding:10px 12px;">
+                            <strong style="font-size:13px; color:#713F12;">PRESET 1: day10_standard</strong>
+                            <div style="font-size:11.5px; color:#854D0E; margin-top:2px;">
+                                Chuẩn nghiệm thu bài tập Lab: Lỗi ≤ 5%, Warning ≤ 10%, mAP@50 ≥ 70%, IoU ≥ 70%.
+                            </div>
+                        </div>
+
+                        <div class="pixel-card blue-card" style="padding:10px 12px;">
+                            <strong style="font-size:13px; color:#1E40AF;">PRESET 2: dms_face_pose (ASIL-B)</strong>
+                            <div style="font-size:11.5px; color:#1E3A8A; margin-top:2px;">
+                                Ràng buộc khắt khe xe tự hành: face ≥ 20x20px, tỷ lệ aspect ratio ≤ 2.8, Lỗi ≤ 3%.
+                            </div>
+                        </div>
+
+                        <div class="pixel-card danger-card" style="padding:10px 12px;">
+                            <strong style="font-size:13px; color:#991B1B;">PRESET 3: strict_production</strong>
+                            <div style="font-size:11.5px; color:#7F1D1D; margin-top:2px;">
+                                Cực kỳ nghiêm ngặt: Lỗi ≤ 1%, Warning ≤ 5%, mAP ≥ 85%. Chặn đứng 100% rác.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>ODCS SPEC</span></div>
+                <div class="slide-footer-center">SLIDE 06 / 14 — ĐẶC TẢ HỢP ĐỒNG DỮ LIỆU</div>
+                <div class="slide-footer-right">DECLARATIVE YAML</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 7 ==================== -->
+        <div class="slide" id="slide-7">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 4 — CHẾ NGỰ EDGE CASES THỰC TẾ</div>
+                    <div class="slide-heading">Chẩn Đoán Sâu & Giải Mã <span class="highlight">Edge Cases Tại Job 33</span></div>
+                </div>
+                <div class="slide-meta-tag">EDGE CASES SOLVED</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-2">
+                    <div class="pixel-card">
+                        <span class="card-badge badge-dark">BUG 1 — CVAT API DISCONNECT</span>
+                        <div class="card-title">Hiện Tượng Nhãn 0 & Hyperlink API</div>
+                        <div class="card-desc">Khắc phục hiện tượng "ảo giác" khi Task gắn với Project.</div>
+                        <ul class="rule-list">
+                            <li><strong>Gốc rễ:</strong> CVAT 2.74 REST API trả về đối tượng hyperlink <code>labels: {"url": "..."}</code> thay vì mảng trực tiếp.</li>
+                            <li><strong>Hệ quả:</strong> Fallback sinh nhãn <code>label_112</code> làm sai lệch kiểm định.</li>
+                            <li><strong>Khắc phục:</strong> Nâng cấp cơ chế đồng bộ nhãn 8-Layer đọc trực tiếp <code>/api/labels?job_id=33</code>. Map chuẩn 100% nhãn thật: <code>car, person, truck, bus</code>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <span class="card-badge badge-yellow">BUG 2 — MULTI-RESOLUTION</span>
+                        <div class="card-title">Đa Độ Phân Giải Từng Frame Ảnh</div>
+                        <div class="card-desc">Heterogeneous Image Dimensions (Job 33).</div>
+                        <ul class="rule-list">
+                            <li><strong>Thực trạng:</strong> Job 33 có 25 ảnh nhưng kích thước biến thiên liên tục: $640\times 480$, $403\times 640$ (ảnh dọc), $612\times 612$ (vuông).</li>
+                            <li><strong>Khắc phục:</strong> Nạp <code>/api/tasks/35/data/meta</code> truyền chính xác <code>frame_dimensions</code> từng frame lên backend.</li>
+                            <li><strong>Bắt chuẩn:</strong> Bắt chính xác lỗi tràn viền tại Frame 18 ($x_2 = 678.4 > 640$) và chặn sai số trên ảnh dọc.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="pixel-card success-card" style="margin-top:10px; padding:10px 14px;">
+                    <div class="card-title" style="margin-bottom:2px; font-size:14px; color:#065F46;">
+                        🛡️ Bắt Trọn 100% Lỗi Suy Biến (Degenerate Zero-Area Boxes) Hiện Hữu Tại Job 33:
+                    </div>
+                    <div style="font-size:11.5px; color:#047857;">
+                        • <strong>Frame 14:</strong> Car box suy biến chiều rộng: $[471.53, 243.23, 471.53, 285.64]$ ($w=0.0\text{px}, h=42.4\text{px}$) ➔ <strong>Bắt lỗi tức thì!</strong><br>
+                        • <strong>Frame 1:</strong> Person box suy biến chiều cao: $[161.54, 257.25, 256.11, 257.25]$ ($w=94.6\text{px}, h=0.0\text{px}$) ➔ <strong>Bắt lỗi tức thì!</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>JOB 33 REALITY</span></div>
+                <div class="slide-footer-center">SLIDE 07 / 14 — CHẾ NGỰ TOÀN BỘ EDGE CASES</div>
+                <div class="slide-footer-right">100% ROBUST</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 8 ==================== -->
+        <div class="slide" id="slide-8">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 5 — THỰC NGHIỆM ĐỊNH LƯỢNG</div>
+                    <div class="slide-heading">Benchmark Ca 1: <span class="highlight">Tốc Độ Gán Nhãn & Thông Lượng AI</span></div>
+                </div>
+                <div class="slide-meta-tag">SPEEDUP 34.7X</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div class="img-box">
+                        <img src="fig1_speedup_and_throughput.png" alt="Biểu đồ tốc độ và thông lượng">
+                    </div>
+                    <div>
+                        <div class="stat-banner">
+                            <div class="stat-item">
+                                <div class="stat-num green">34.7x</div>
+                                <div class="stat-label">Hệ Số Tăng Tốc</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-num yellow">423 ms</div>
+                                <div class="stat-label">AutoCVAT / Ảnh</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-num blue">2.40</div>
+                                <div class="stat-label">Thông Lượng (FPS)</div>
+                            </div>
+                        </div>
+
+                        <div class="pixel-card" style="padding:10px 12px;">
+                            <div class="card-title" style="font-size:14px;">Ý Nghĩa Kinh Tế & Vận Hành:</div>
+                            <ul class="rule-list">
+                                <li><strong>Thủ công (Baseline):</strong> $15.0\text{ s}$ / ảnh ($0.067\text{ FPS}$), annotator mất 285s cho 19 ảnh.</li>
+                                <li><strong>AutoCVAT v2.12.0:</strong> Toàn bộ 19 ảnh xong trong <strong>8.21 giây</strong>.</li>
+                                <li><strong>Độ chuẩn xác (112 GT):</strong> Mean IoU đạt <strong>89.2%</strong> (ôm sát giải phẫu khuôn mặt).</li>
+                                <li><strong>Bài toán 10,000 ảnh:</strong> Thủ công mất <strong>41.6 giờ</strong> ➔ AutoCVAT rút ngắn còn <strong>1.17 giờ</strong> (Tiết kiệm <strong>97.1%</strong> chi phí nhân công!).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>BENCHMARK CA 1</span></div>
+                <div class="slide-footer-center">SLIDE 08 / 14 — HIỆU QUẢ TĂNG TỐC VÀ THÔNG LƯỢNG</div>
+                <div class="slide-footer-right">FIGURE 1</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 9 ==================== -->
+        <div class="slide" id="slide-9">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 5 — THỰC NGHIỆM ĐỊNH LƯỢNG</div>
+                    <div class="slide-heading">Benchmark Ca 2: <span class="highlight">Thẩm Định Lỗi Ngầm Bằng Pandera</span></div>
+                </div>
+                <div class="slide-meta-tag">CATCH RATE 100%</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div class="img-box">
+                        <img src="fig2_error_detection_and_healing.png" alt="Biểu đồ thẩm định lỗi và tự chữa lành">
+                    </div>
+                    <div>
+                        <div class="stat-banner">
+                            <div class="stat-item">
+                                <div class="stat-num green">100%</div>
+                                <div class="stat-label">Bắt Sạch Lỗi Ngầm</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-num yellow">359 ms</div>
+                                <div class="stat-label">Thời Gian Quét Job</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-num red">1,391x</div>
+                                <div class="stat-label">Nhanh Hơn Mắt Người</div>
+                            </div>
+                        </div>
+
+                        <div class="pixel-card" style="padding:10px 12px;">
+                            <div class="card-title" style="font-size:14px;">Thử Thách 100 Đối Tượng Chứa 75 Vi Phạm:</div>
+                            <ul class="rule-list">
+                                <li><strong>Mắt người rà soát:</strong> Mất <strong>500 giây</strong>, chỉ bắt được <strong>41.3%</strong> lỗi (bỏ sót 44 lỗi ngầm do mỏi mắt và mù trước lỗi số thực).</li>
+                                <li><strong>Động cơ Pandera:</strong> Bắt trọn <strong>75/75 lỗi vi phạm (100.0%)</strong> chỉ trong <strong>359.36 ms</strong>.</li>
+                                <li><strong>Lỗi bắt được:</strong> 25 box tràn viền ($x_2 > 1920$), 25 skeleton trùng toạ độ $0.0\text{px}$, 25 micro-box rác ($w=4\text{px} < 15\text{px}$).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>BENCHMARK CA 2</span></div>
+                <div class="slide-footer-center">SLIDE 09 / 14 — THẨM ĐỊNH LỖI NGẦM TOÀN DIỆN</div>
+                <div class="slide-footer-right">FIGURE 2</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 10 ==================== -->
+        <div class="slide" id="slide-10">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 5 — THỰC NGHIỆM ĐỊNH LƯỢNG</div>
+                    <div class="slide-heading">Benchmark Ca 3: <span class="highlight">Năng Lực Tự Chữa Lành An Toàn</span></div>
+                </div>
+                <div class="slide-meta-tag">SAFE SELF-HEALING</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-2">
+                    <div class="pixel-card success-card">
+                        <span class="card-badge badge-green">TỰ ĐỘNG HÓA TỨC THÌ</span>
+                        <div class="card-title">Cơ Chế Safe Self-Healing</div>
+                        <div class="card-desc">Nắn sửa toạ độ vi phạm về vùng an toàn toán học.</div>
+                        <ul class="rule-list">
+                            <li><strong>Tràn viền:</strong> Cắt nắn $x_2, y_2$ về biên hợp lệ $[0, W]$ và $[0, H]$.</li>
+                            <li><strong>Trùng toạ độ skeleton:</strong> Dời tịnh tiến các điểm trùng nhau $+0.5\text{px}$ để tránh lỗi CVAT 400 Bad Request.</li>
+                            <li><strong>Thời gian xử lý:</strong> Sửa 50 lỗi nghiêm trọng chỉ trong <strong>0.83 mili-giây</strong> (Thao tác chuột thủ công mất <strong>1,000 giây ~ 16.7 phút</strong>).</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card">
+                        <span class="card-badge badge-dark">KIỂM TOÁN DỮ LIỆU</span>
+                        <div class="card-title">Hậu Kiểm & Nhật Ký Kiểm Toán (Audit Log)</div>
+                        <div class="card-desc">fixes_audit.csv — Minh bạch 100% thay đổi.</div>
+                        <ul class="rule-list">
+                            <li><strong>Thẩm định lại bằng Pandera:</strong> Ghi nhận <strong>0 lỗi nghiêm trọng còn lại (Tỷ lệ an toàn: 100%)</strong>.</li>
+                            <li><strong>Truy vết pháp lý:</strong> Tự động xuất file CSV ghi nhận frame, shape_id, toạ độ cũ, toạ độ mới và lý do sửa.</li>
+                            <li><strong>Zero Regression:</strong> Không làm biến dạng hình học hay lệch cấu trúc giải phẫu ban đầu.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="pixel-callout" style="margin-top:12px;">
+                    <span class="callout-icon">⚡</span>
+                    <span class="callout-text"><strong>Đột Phá Kỹ Thuật:</strong> Tốc độ sửa lỗi nhanh hơn <strong>1,200,000 lần</strong> so với thao tác người, biến quá trình dọn rác dữ liệu từ "nỗi ám ảnh hàng giờ" thành "một cú click chuột vô hình"!</span>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>BENCHMARK CA 3</span></div>
+                <div class="slide-footer-center">SLIDE 10 / 14 — NĂNG LỰC TỰ CHỮA LÀNH AN TOÀN</div>
+                <div class="slide-footer-right">SELF-HEALING</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 11 ==================== -->
+        <div class="slide" id="slide-11">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 5 — THỰC NGHIỆM ĐỊNH LƯỢNG</div>
+                    <div class="slide-heading">Benchmark Ca 4: <span class="highlight">Đánh Giá Đa Diện Qua Biểu Đồ Radar</span></div>
+                </div>
+                <div class="slide-meta-tag">RADAR 6-D EVALUATION</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-left-heavy">
+                    <div class="img-box">
+                        <img src="fig3_multi_dimensional_radar.png" alt="Biểu đồ Radar đánh giá đa diện">
+                    </div>
+                    <div>
+                        <div class="pixel-card yellow-card" style="padding:10px 12px; margin-bottom:8px;">
+                            <strong style="font-size:13px; color:#713F12;">Thực Nghiệm Đối Soát 2 Hợp Đồng SLA:</strong>
+                            <div style="font-size:11.5px; color:#854D0E; margin-top:2px;">
+                                • <strong>Hợp đồng day10_standard:</strong> Đạt 3/4 tiêu chí ➔ Phán quyết: <strong>HOLD (10)</strong>. Yêu cầu reviewer rà soát.<br>
+                                • <strong>Hợp đồng strict_production:</strong> Chỉ đạt 2/4 tiêu chí ➔ Phán quyết: <strong>REWORK (20)</strong>. Chặn đứng 100% rác lọt GPU!
+                            </div>
+                        </div>
+
+                        <div class="pixel-card" style="padding:10px 12px;">
+                            <div class="card-title" style="font-size:13.5px;">6 Chiều Đột Phá Trên Radar Thang Điểm 100:</div>
+                            <ul class="rule-list">
+                                <li><strong>1. Tốc độ gán nhãn:</strong> 100/100 (AutoCVAT) vs 2.8/100 (Thủ công).</li>
+                                <li><strong>2. Bắt lỗi ngầm:</strong> 100/100 (Bắt 75/75) vs 41.3/100 (Mắt người).</li>
+                                <li><strong>3. Tốc độ kiểm định:</strong> 100/100 (359ms) vs 0.1/100 (500s).</li>
+                                <li><strong>4. Tự chữa lành:</strong> 100/100 (0.83ms) vs 0.1/100 (1,000s).</li>
+                                <li><strong>5. Quản trị SLA:</strong> 100/100 (ODCS v3.2) vs 0/100 (Không có).</li>
+                                <li><strong>6. Độ chính xác ôm sát:</strong> 89.2% IoU (Đạt chuẩn).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>BENCHMARK CA 4</span></div>
+                <div class="slide-footer-center">SLIDE 11 / 14 — BIỂU ĐỒ RADAR ĐA DIỆN HỌC THUẬT</div>
+                <div class="slide-footer-right">FIGURE 3</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 12 ==================== -->
+        <div class="slide" id="slide-12">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 6 — TRỰC QUAN HÓA & TRẢI NGHIỆM</div>
+                    <div class="slide-heading">Visual Quality Dashboard: <span class="highlight">Trực Quan Hóa In-Browser</span></div>
+                </div>
+                <div class="slide-meta-tag">ANALYTICS UI</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card">
+                        <span class="card-badge badge-blue">BIỂU ĐỒ 1</span>
+                        <div class="card-title">Phân Bố Nhãn & Mất Cân Bằng</div>
+                        <div class="card-desc">Class Distribution Bar Chart</div>
+                        <ul class="rule-list">
+                            <li>Trực quan hoá số lượng bounding box từng class: <code>car: 72, person: 26, truck: 8, bus: 6</code>.</li>
+                            <li>Tự động tính Entropy và đưa ra <strong>Cảnh Báo Mất Cân Bằng (Class Imbalance Warning)</strong>.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card yellow-card">
+                        <span class="card-badge badge-yellow">BIỂU ĐỒ 2</span>
+                        <div class="card-title">Xu Hướng Lỗi Từng Frame</div>
+                        <div class="card-desc">Frame Risk & Error Trend</div>
+                        <ul class="rule-list">
+                            <li>Biểu đồ cột chồng thể hiện Error & Warning dọc theo 25 frame của Job.</li>
+                            <li>Nhìn thấy ngay các đỉnh rủi ro tại <strong>Frame 1, Frame 14, Frame 18</strong>.</li>
+                            <li>Hỗ trợ click chuột để <strong>Jump-to-Frame</strong> tức thì.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card">
+                        <span class="card-badge badge-purple">BIỂU ĐỒ 3</span>
+                        <div class="card-title">Tỉ Lệ Khung Hình Dị Biệt</div>
+                        <div class="card-desc">Aspect Ratio & Geometry Scatter</div>
+                        <ul class="rule-list">
+                            <li>Phân tích tương quan chiều rộng / chiều cao ($w/h$).</li>
+                            <li>Phát hiện tức thì các box quá dẹt, quá mỏng hoặc có toạ độ suy biến $w=0, h=0$.</li>
+                            <li>Đối soát tự động với ngưỡng Aspect Ratio cho phép trong hợp đồng YAML.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="pixel-callout" style="margin-top:12px;">
+                    <span class="callout-icon">🎨</span>
+                    <span class="callout-text"><strong>Ngôn Ngữ Neo-Brutalist:</strong> Toàn bộ biểu đồ được render trực tiếp bằng Canvas/SVG mini siêu nhẹ, không cần nạp thêm thư viện ngoài nặng nề, tương thích 100% với React DOM của CVAT 2.x!</span>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>VISUAL DASHBOARD</span></div>
+                <div class="slide-footer-center">SLIDE 12 / 14 — TRỰC QUAN HÓA CHẤT LƯỢNG IN-BROWSER</div>
+                <div class="slide-footer-right">NEO-BRUTALISM</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 13 ==================== -->
+        <div class="slide" id="slide-13">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 7 — LỘ TRÌNH MỞ RỘNG</div>
+                    <div class="slide-heading">Lộ Trình Hoàn Thiện MLOps: <span class="highlight">Tầm Nhìn 2026 - 2027</span></div>
+                </div>
+                <div class="slide-meta-tag">MLOPS ROADMAP</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-3">
+                    <div class="pixel-card success-card">
+                        <span class="card-badge badge-green">PHASE 1 (P0) — HOÀN TẤT</span>
+                        <div class="card-title">Contract & Schema Engine</div>
+                        <div class="card-desc">AutoCVAT v2.12.0 (Hiện tại)</div>
+                        <ul class="rule-list">
+                            <li>✓ Tích hợp ODCS v3.2 Data Contract Parser.</li>
+                            <li>✓ Tích hợp Pandera Strict Schema Validation.</li>
+                            <li>✓ Xử lý 100% edge cases: Project label, Dynamic dimension, Zero-area.</li>
+                            <li>✓ Safe Self-Healing nắn toạ độ và sinh audit log.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card blue-card">
+                        <span class="card-badge badge-blue">PHASE 2 (P1) — TIẾP THEO</span>
+                        <div class="card-title">Data Versioning & MLflow</div>
+                        <div class="card-desc">Đồng bộ Git & Experiment Tracking</div>
+                        <ul class="rule-list">
+                            <li>➔ <strong>DVC Snapshot Hook:</strong> Tự động sinh mã con trỏ <code>.dvc</code> khi Quality Gate phán quyết <code>RELEASE</code>.</li>
+                            <li>➔ <strong>Datumaro Module:</strong> 1-click export sang COCO, YOLO, VOC.</li>
+                            <li>➔ <strong>MLflow Data Digest:</strong> Gắn SHA256 mã băm dữ liệu vào Run huấn luyện.</li>
+                        </ul>
+                    </div>
+
+                    <div class="pixel-card">
+                        <span class="card-badge badge-dark">PHASE 3 (P2) — TẦM NHÌN</span>
+                        <div class="card-title">Enterprise Governance</div>
+                        <div class="card-desc">Data Observability Toàn Diện</div>
+                        <ul class="rule-list">
+                            <li>➔ Tích hợp OpenLineage Event Emitter.</li>
+                            <li>➔ Vẽ đồ thị DAG truy vết dòng dõi: Raw Image ➔ Model ➔ Label ➔ Training.</li>
+                            <li>➔ Sẵn sàng tích hợp cụm Kubernetes/Slurm quy mô lớn.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>FUTURE ROADMAP</span></div>
+                <div class="slide-footer-center">SLIDE 13 / 14 — LỘ TRÌNH PHÁT TRIỂN DÀI HẠN</div>
+                <div class="slide-footer-right">VISION 2027</div>
+            </div>
+        </div>
+
+        <!-- ==================== SLIDE 14 ==================== -->
+        <div class="slide" id="slide-14">
+            <div class="slide-top-bar">
+                <div class="slide-title-wrap">
+                    <div class="slide-eyebrow">CHƯƠNG 8 — KẾT LUẬN & BÀN GIAO</div>
+                    <div class="slide-heading">Tuyên Ngôn "Data As Code" & <span class="highlight">Kết Luận Bàn Giao</span></div>
+                </div>
+                <div class="slide-meta-tag">CONCLUSION & Q&A</div>
+            </div>
+            <div class="slide-body">
+                <div class="cover-container">
+                    <div>
+                        <div class="cover-slogan" style="font-size:22px; margin-bottom:12px;">
+                            "DATA AS CODE — AN TOÀN ĐỂ SẢN XUẤT<br>SẢN XUẤT PHẢI TUÂN THỦ HỢP ĐỒNG!"
+                        </div>
+                        <p class="cover-desc">
+                            Với việc tích hợp <strong>ODCS v3.2 & Pandera Engine</strong>, AutoCVAT v2.12.0 đã chứng minh tính ưu việt tuyệt đối qua các con số thực nghiệm khách quan trên localhost: <strong>Tăng tốc 34.7 lần</strong>, <strong>Bắt sạch 100% lỗi ngầm</strong> và <strong>Tự chữa lành trong chưa đầy 1 mili-giây</strong>.
+                        </p>
+                        <div class="pixel-card success-card" style="padding:10px 14px;">
+                            <strong style="color:#065F46; font-size:13.5px;">★ SẴN SÀNG TRIỂN KHAI VÀO CÁC PIPELINE MLOPS CỦA VINAI ★</strong>
+                            <p style="font-size:11.5px; color:#047857; margin-top:3px;">
+                                Mã nguồn mở, Zero-Infra Overhead, 32/32 Test Suite Passed, Đồng bộ 8 Distribution Targets.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="cover-visual-box">
+                        <div class="cover-icon-big">💬</div>
+                        <div class="cover-visual-title">HỎI ĐÁP & PHẢN BIỆN</div>
+                        <div class="cover-visual-sub">
+                            Cảm ơn Thầy Cô & Hội Đồng Đã Lắng Nghe!<br>
+                            Team A-005 Sẵn Sàng Trả Lời Mọi Câu Hỏi Kỹ Thuật.
+                        </div>
+                        <div class="member-chip lead" style="margin-top:6px;">
+                            NGUYỄN BÁ DUY — CRACK THE EGG 2026
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <div class="slide-footer-left"><span class="team-tag">TEAM A-005</span><span>FINAL SUMMARY</span></div>
+                <div class="slide-footer-center">SLIDE 14 / 14 — PHIÊN THẢO LUẬN & HỎI ĐÁP</div>
+                <div class="slide-footer-right">THANK YOU!</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let currentSlide = 1;
+    const totalSlides = 14;
+
+    function updateSlide() {
+        for (let i = 1; i <= totalSlides; i++) {
+            const el = document.getElementById('slide-' + i);
+            if (el) {
+                el.classList.remove('active');
+            }
+        }
+
+        const activeEl = document.getElementById('slide-' + currentSlide);
+        if (activeEl) {
+            activeEl.classList.add('active');
+        }
+
+        const counter = document.getElementById('slideCounter');
+        if (counter) {
+            const padCurrent = currentSlide < 10 ? '0' + currentSlide : currentSlide;
+            const padTotal = totalSlides < 10 ? '0' + totalSlides : totalSlides;
+            counter.textContent = `SLIDE ${padCurrent} / ${padTotal}`;
+        }
+    }
+
+    function nextSlide() {
+        if (currentSlide < totalSlides) {
+            currentSlide++;
+            updateSlide();
+        }
+    }
+
+    function prevSlide() {
+        if (currentSlide > 1) {
+            currentSlide--;
+            updateSlide();
+        }
+    }
+
+    function toggleFullscreen() {
+        const stage = document.getElementById('slideStage');
+        if (!document.fullscreenElement) {
+            if (stage.requestFullscreen) {
+                stage.requestFullscreen();
+            } else if (stage.webkitRequestFullscreen) {
+                stage.webkitRequestFullscreen();
+            }
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+    }
+
+    window.addEventListener('keydown', function(e) {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+            e.preventDefault();
+            nextSlide();
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault();
+            prevSlide();
+        } else if (e.key === 'Home') {
+            e.preventDefault();
+            currentSlide = 1;
+            updateSlide();
+        } else if (e.key === 'End') {
+            e.preventDefault();
+            currentSlide = totalSlides;
+            updateSlide();
+        } else if (e.key === 'f' || e.key === 'F') {
+            toggleFullscreen();
+        }
+    });
+</script>
+
+</body>
+</html>

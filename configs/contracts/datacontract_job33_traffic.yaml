@@ -1,0 +1,71 @@
+# Open Data Contract Standard (ODCS) v3.2.0 Specification
+# Hợp đồng Kiểm định Chất lượng Dữ liệu Chuẩn Công nghiệp cho VinAI Day 09 Traffic Detection Lab
+# Job ID: 33 | Task ID: 35 | Project ID: 8 (Day09_AutoQC_Raw_Evaluation)
+version: "3.2.0"
+info:
+  title: "VinAI Day 09 Traffic Surveillance Data Contract"
+  version: "1.0.0"
+  description: "Hợp đồng kiểm định chất lượng gán nhãn cho tập dữ liệu giám sát giao thông (Autonomous Vehicles / Traffic Surveillance)"
+  owner: "Nguyen Ba Duy (Team A-005)"
+  environment: "Production / Lab Day 09"
+  dataset_ref: "cvat:tasks/35/jobs/33"
+
+dataset:
+  name: "traffic_surveillance_raw_dataset"
+  format: "cvat_shapes"
+  total_frames: 25
+  dynamic_resolution: true
+
+schema:
+  classes:
+    - name: "car"
+      type: "rectangle"
+      required: true
+      constraints:
+        min_width: 15.0
+        min_height: 12.0
+        min_aspect_ratio: 0.35
+        max_aspect_ratio: 4.2
+        min_area: 180.0
+    - name: "person"
+      type: "rectangle"
+      required: true
+      constraints:
+        min_width: 8.0
+        min_height: 15.0
+        min_aspect_ratio: 0.15
+        max_aspect_ratio: 2.5
+        min_area: 120.0
+    - name: "truck"
+      type: "rectangle"
+      required: false
+      constraints:
+        min_width: 20.0
+        min_height: 20.0
+        min_aspect_ratio: 0.4
+        max_aspect_ratio: 3.8
+        min_area: 400.0
+    - name: "bus"
+      type: "rectangle"
+      required: false
+      constraints:
+        min_width: 25.0
+        min_height: 20.0
+        min_aspect_ratio: 0.5
+        max_aspect_ratio: 4.0
+        min_area: 500.0
+
+quality_sla:
+  max_error_rate_pct: 3.0          # Ngưỡng lỗi hình học tối đa cho phép 3.0%
+  max_warning_rate_pct: 10.0       # Tỷ lệ warning (Hold threshold) tối đa 10.0%
+  allow_out_of_bounds: false       # Nghiêm cấm box vượt quá biên canvas của từng frame
+  allow_degenerate_boxes: false    # Nghiêm cấm box diện tích = 0 hoặc w=0, h=0
+  allow_inverted_coords: false     # Nghiêm cấm toạ độ ngược x1 > x2 hoặc y1 > y2
+  max_duplicate_iou: 0.95          # Nghiêm cấm trùng lặp hình học IoU >= 95%
+  min_mean_iou: 0.70               # IoU tối thiểu đối với Golden Dataset (70%)
+  min_map50_pct: 70.0              # mAP@50 tối thiểu (70%)
+  min_f1_pct: 70.0                 # F1-score tối thiểu (70%)
+
+quality_gate_policy:
+  on_violation: "REWORK"           # Chặn xuất bản nếu còn lỗi ERROR
+  auto_heal_eligible: true         # Cho phép kích hoạt Self-Healing để nắn viền và loại bỏ lỗi suy biến
