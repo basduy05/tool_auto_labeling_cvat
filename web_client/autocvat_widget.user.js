@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.12.0
+// @version      2.13.1
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -47,8 +47,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.12.0';
-    const APP_COMMIT_SHA = 'fab471f';
+    const APP_VERSION = '2.13.1';
+    const APP_COMMIT_SHA = '318866e';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -118,15 +118,14 @@ const ICONS = {
         if (savedReview !== null) CONFIG.reviewBeforeSave = (savedReview === 'true');
     } catch (e) {}
 
-    // Tải & Tiêm Google Fonts: VT323 & Readex Pro chuẩn tiếng Việt (Latin)
-    let fontLink = document.getElementById('autocvat-google-fonts');
-    if (!fontLink) {
-        fontLink = document.createElement('link');
-        fontLink.id = 'autocvat-google-fonts';
-        fontLink.rel = 'stylesheet';
-        fontLink.href = 'https://fonts.googleapis.com/css2?family=Handjet:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap';
-        document.head.appendChild(fontLink);
-    }
+    // Tiêm Fonts: Sử dụng System Font Fallbacks chuẩn Neo-Brutalist & Monospace,
+    // hoàn toàn tuân thủ Content Security Policy (CSP - style-src) và tương thích 100% môi trường offline/intranet.
+    // Nếu trang mẹ cho phép và chưa nạp, thử nạp an toàn không gây block
+    try {
+        if (!document.getElementById('autocvat-google-fonts') && !window.__AUTOCVAT_NO_REMOTE_FONTS__) {
+            // Không tiêm link stylesheet ngoài để triệt tiêu vi phạm CSP style-src
+        }
+    } catch (e) {}
 
     // Giao diện sáng màu (Light Theme)
     // Giao diện Neo-Brutalist Technical Pixel Gaming & Safety Playbook (Team A-005 Crack The Egg)
@@ -173,11 +172,9 @@ const ICONS = {
             background: #fbbf24;
         }
 
-        @import url('https://fonts.googleapis.com/css2?family=Handjet:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap');
-
         :root {
-            --autocvat-font-pixel: 'Handjet', monospace;
-            --autocvat-font-body: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --autocvat-font-pixel: 'Handjet', 'Courier New', Consolas, Monaco, monospace;
+            --autocvat-font-body: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
         }
 
         @keyframes autocvat-spin {
@@ -3886,10 +3883,6 @@ const ICONS = {
                 { id: 114, name: 'truck', color: '#7b61ff' },
                 { id: 115, name: 'bus', color: '#e5484d' }
             ];
-        }
-                    }
-                });
-            }
         }
 
         // Nếu tất cả các nguồn tự động đều không tìm thấy

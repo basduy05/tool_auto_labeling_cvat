@@ -1,7 +1,7 @@
 # KỊCH BẢN THUYẾT TRÌNH BẢO VỆ ĐỀ TÀI & HỆ THỐNG AUTOCVAT v2.12.0
 ## "Quản Trị Chất Lượng Dữ Liệu Thị Giác Máy Tính Tự Động Hóa Dẫn Dắt Bởi Hợp Đồng ODCS v3.2 & Động Cơ Pandera"
 
-* **Tác giả & Người trình bày:** Nguyễn Bá Duy (Lead - Team A-005 Crack The Egg)
+* **Tác giả & Người trình bày:** Nguyễn Bá Duy (VinAI AI20K - VinUniversity)
 * **Đơn vị đào tạo & Nghiên cứu:** VinAI Research & Education / VinUniversity (AI20K - Module 04)
 * **Thời lượng đề xuất:** 15 – 20 phút (Bao gồm 14 slides và 5 phút Q&A)
 * **Slide trình chiếu:** [autocvat_odcs_pandera_presentation.html](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/odcspandera(docs)/autocvat_odcs_pandera_presentation.html)
@@ -40,9 +40,9 @@
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
 > "Kính thưa quý Thầy Cô trong Hội đồng phản biện, các chuyên gia VinAI và toàn thể các bạn đồng nghiệp!
 >
-> Tôi là **Nguyễn Bá Duy**, đại diện Team A-005 Crack The Egg. Hôm nay, tôi vô cùng tự hào được trình bày trước Hội đồng một công trình nâng cấp mang tính bước ngoặt của chúng tôi trong chuỗi cung ứng dữ liệu học máy: **Hệ Thống AutoCVAT Phiên Bản v2.12.0 — Tích Hợp Chuẩn Open Data Contract Standard (ODCS v3.2) Và Động Cơ Kiểm Định Pandera Schema**.
+> Tôi là **Nguyễn Bá Duy**, học viên chương trình AI20K / VinUniversity. Hôm nay, tôi vô cùng tự hào được trình bày trước Hội đồng một công trình nâng cấp mang tính bước ngoặt do chính tôi nghiên cứu và phát triển trong chuỗi cung ứng dữ liệu học máy: **Hệ Thống AutoCVAT Phiên Bản v2.12.0 — Tích Hợp Chuẩn Open Data Contract Standard (ODCS v3.2) Và Động Cơ Kiểm Định Pandera Schema**.
 >
-> Trong thế giới AI hiện đại năm 2026, câu nói kinh điển *'Garbage in, Garbage out'* không còn là một lời cảnh báo mang tính lý thuyết nữa — nó đã trở thành một bài toán kinh tế và kỹ thuật sống còn. Với AutoCVAT v2.12.0, chúng tôi không đơn thuần phát triển một công cụ vẽ bounding box nhanh hơn, mà chúng tôi kiến tạo nên một **Nền tảng Quản trị Dữ liệu Dẫn dắt bởi Hợp đồng Kỹ thuật (Contract-Driven Data Quality & Governance Platform)**, mang triết lý **'Data as Code'** vào trực tiếp môi trường gắn nhãn CVAT.
+> Trong thế giới AI hiện đại năm 2026, câu nói kinh điển *'Garbage in, Garbage out'* không còn là một lời cảnh báo mang tính lý thuyết nữa — nó đã trở thành một bài toán kinh tế và kỹ thuật sống còn. Với AutoCVAT v2.12.0, tôi không đơn thuần phát triển một công cụ vẽ bounding box nhanh hơn, mà tôi kiến tạo nên một **Nền tảng Quản trị Dữ liệu Dẫn dắt bởi Hợp đồng Kỹ thuật (Contract-Driven Data Quality & Governance Platform)**, mang triết lý **'Data as Code'** vào trực tiếp môi trường gắn nhãn CVAT.
 >
 > Ngay sau đây, tôi xin phép được đưa quý vị đi qua 4 chương nội dung cốt lõi: từ bài toán khủng hoảng dữ liệu, nghiên cứu 6 công cụ hiện đại, giải mã các edge cases thực tế, cho đến các con số đo kiểm benchmark 100% khách quan trên localhost!"
 
@@ -54,7 +54,7 @@
 ---
 
 ### SLIDE 02: Cuộc Khủng Hoảng Trong Chuỗi Cung Ứng Data-Centric AI 2026
-* **Mục tiêu slide:** Đánh trúng 3 nỗi đau (Pain Points) nhức nhối nhất của các dự án AI thực tế: Xung đột nhóm, Lỗi ngầm hình học, và Lãng phí tài nguyên GPU.
+* **Mục tiêu slide:** Đánh trúng 3 nỗi đau (Pain Points) nhức nhối nhất của các dự án AI thực tế: Xung đột giữa các khâu làm AI (Data Ops vs AI Engineers), Lỗi ngầm hình học, và Lãng phí tài nguyên GPU.
 * **Thời gian:** `01:15 - 02:45` (1 phút 30 giây)
 
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
@@ -80,15 +80,15 @@
 * **Thời gian:** `02:45 - 04:15` (1 phút 30 giây)
 
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
-> "Để giải quyết bài toán trên, chúng tôi đã tiến hành nghiên cứu kỹ lưỡng bản đồ công nghệ **Tooling Map 2026** và phân rã thành **3 Nhóm Trụ Cột Kỹ Thuật**:
+> "Để giải quyết bài toán trên, tôi đã tiến hành nghiên cứu kỹ lưỡng bản đồ công nghệ **Tooling Map 2026** và phân rã thành **3 Cụm Trụ Cột Kỹ Thuật**:
 >
-> **Nhóm 1 — Thu Thập & Chuẩn Hóa Dữ Liệu (Data Sourcing):** Đại diện là **CVAT và Datumaro**. Datumaro đóng vai trò hạt nhân chuyển đổi, merge, split và chuẩn hóa hơn 30 định dạng từ COCO, YOLO sang Pascal VOC. Điểm chạm của chúng tôi là nhúng trực tiếp giao diện AutoCVAT vào React DOM của CVAT để can thiệp thời gian thực.
+> **Cụm 1 — Thu Thập & Chuẩn Hóa Dữ Liệu (Data Sourcing):** Đại diện là **CVAT và Datumaro**. Datumaro đóng vai trò hạt nhân chuyển đổi, merge, split và chuẩn hóa hơn 30 định dạng từ COCO, YOLO sang Pascal VOC. Điểm chạm của hệ thống là nhúng trực tiếp giao diện AutoCVAT vào React DOM của CVAT để can thiệp thời gian thực.
 >
-> **Nhóm 2 — Quản Trị & Ràng Buộc Kỹ Thuật (Data Governance):** Đây là trái tim của hệ thống, bao gồm **ODCS v3.2 (Open Data Contract Standard)** và **Pandera Schema Validation**. ODCS định nghĩa bản cam kết kỹ thuật hình thức (Taxonomy, Min Size, Error SLA), còn Pandera là động cơ kiểm tra kiểu dữ liệu, miền giá trị và logic hình học trên DataFrame với tốc độ mili-giây.
+> **Cụm 2 — Quản Trị & Ràng Buộc Kỹ Thuật (Data Governance):** Đây là trái tim của hệ thống, bao gồm **ODCS v3.2 (Open Data Contract Standard)** và **Pandera Schema Validation**. ODCS định nghĩa bản cam kết kỹ thuật hình thức (Taxonomy, Min Size, Error SLA), còn Pandera là động cơ kiểm tra kiểu dữ liệu, miền giá trị và logic hình học trên DataFrame với tốc độ mili-giây.
 >
-> **Nhóm 3 — Lưu Trữ, Phiên Bản & Truy Vết (Versioning & Lineage):** Gồm **DVC** để quản lý phiên bản dữ liệu lớn qua Git pointer; **OpenLineage** phát ra siêu dữ liệu đồ thị DAG nhằm kiểm toán truy vết; và **MLflow** gắn mã băm dataset digest trực tiếp vào phiên chạy của mô hình.
+> **Cụm 3 — Lưu Trữ, Phiên Bản & Truy Vết (Versioning & Lineage):** Gồm **DVC** để quản lý phiên bản dữ liệu lớn qua Git pointer; **OpenLineage** phát ra siêu dữ liệu đồ thị DAG nhằm kiểm toán truy vết; và **MLflow** gắn mã băm dataset digest trực tiếp vào phiên chạy của mô hình.
 >
-> Quy trình 4 bước khép kín hiển thị bên dưới slide chính là chuỗi giá trị hoàn hảo mà chúng tôi hướng tới!"
+> Quy trình 4 bước khép kín hiển thị bên dưới slide chính là chuỗi giá trị hoàn hảo mà tôi hướng tới!"
 
 * **Chỉ dẫn hành động (Action Cues):**
   - Đi theo sơ đồ mũi tên ở đáy slide: *Gán nhãn ➔ Thẩm định Quality Gate ➔ DVC Snapshot ➔ MLflow Registry*.
@@ -103,13 +103,13 @@
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
 > "Bảng ma trận trên slide thể hiện phép đối chiếu 6 chiều giữa 6 công cụ: từ vị trí trong pipeline, vấn đề giải quyết, chi phí hạ tầng, độ phức tạp cho đến độ ưu tiên nâng cấp.
 >
-> Một câu hỏi lớn được đặt ra: **Tại sao AutoCVAT lại chọn ODCS v3.2 và Pandera làm Ưu Tiên Cao Nhất (P0) để nâng cấp ngay lập tức?**
+> Một câu hỏi lớn được đặt ra: **Tại sao tôi lại chọn ODCS v3.2 và Pandera làm Ưu Tiên Cao Nhất (P0) để nâng cấp ngay lập tức?**
 >
 > Câu trả lời nằm ở hai yếu tố sống còn:
 > 1. **Zero-Infrastructure Footprint (Chi phí hạ tầng bằng 0):** Cả ODCS v3.2 và Pandera đều không đòi hỏi phải dựng cụm server Docker nặng nề hay trả phí cloud đắt đỏ như OpenLineage hay các nền tảng thương mại. ODCS chỉ là một tệp khai báo YAML, còn Pandera là thư viện Python siêu nhẹ chạy trực tiếp trong RAM. Điều này cho phép hệ thống hoạt động mượt mà ngay trên laptop cá nhân của học viên và sinh viên lab.
 > 2. **Giải quyết trực tiếp 'nỗi đau' tại Tab Kiểm Thử:** Thay vì hardcode các luật kiểm tra cố định trong code Python, ODCS v3.2 cho phép người dùng tùy biến toàn bộ luật kiểm thử từ bên ngoài.
 >
-> Trong khi đó, Datumaro, DVC và MLflow được chúng tôi xếp vào **P1 (Ưu tiên 2)** cho giai đoạn mở rộng tiếp theo, còn OpenLineage là **P2 (Ưu tiên 3)** dành cho quy mô doanh nghiệp lớn."
+> Trong khi đó, Datumaro, DVC và MLflow được tôi xếp vào **P1 (Ưu tiên 2)** cho giai đoạn mở rộng tiếp theo, còn OpenLineage là **P2 (Ưu tiên 3)** dành cho quy mô doanh nghiệp lớn."
 
 * **Chỉ dẫn hành động (Action Cues):**
   - Chỉ vào hàng số 2 và 3 được highlight màu vàng nổi bật.
@@ -151,12 +151,12 @@
 > "Trên màn hình là cấu trúc thực tế của tệp `datacontract_day10.yaml` tuân thủ 100% đặc tả quốc tế Open Data Contract Standard v3.2.
 >
 > Quý vị có thể thấy, hợp đồng được chia làm 4 khối rõ ràng:
-> 1. **Info Block:** Khai báo phiên bản, tên dự án và chủ sở hữu (`Nguyen Ba Duy - Team A-005`).
+> 1. **Info Block:** Khai báo phiên bản, tên dự án và chủ sở hữu (`Nguyen Ba Duy`).
 > 2. **Schema Constraints:** Ràng buộc chặt chẽ từng lớp đối tượng. Ví dụ, nhãn `face` bắt buộc phải có chiều rộng tối thiểu $20\text{px}$, chiều cao tối thiểu $20\text{px}$ và tỷ lệ aspect ratio không được vượt quá $2.8$.
 > 3. **Quality SLA:** Cam kết tỷ lệ lỗi hình học tối đa không quá $3.0\%$, tỷ lệ cảnh báo dưới $10.0\%$, Mean IoU tối thiểu đạt $80\%$, nghiêm cấm tràn viền và cấm trùng điểm skeleton.
 > 4. **Gate Policy:** Tự động trả về phán quyết `REWORK` nếu vi phạm và cho phép kích hoạt chế độ tự chữa lành `auto_heal_eligible: true`.
 >
-> Để phục vụ đa dạng nhu cầu thực tế, chúng tôi đã tích hợp sẵn **3 Bộ Hợp Đồng Mẫu (Presets)**:
+> Để phục vụ đa dạng nhu cầu thực tế, tôi đã tích hợp sẵn **3 Bộ Hợp Đồng Mẫu (Presets)**:
 > - `day10_standard`: Cho các bài kiểm tra lab tiêu chuẩn.
 > - `dms_face_pose`: Thiết kế riêng cho hệ thống an toàn giám sát người lái của VinAI theo chuẩn ASIL-B.
 > - `strict_production`: Dành cho các đợt phát hành mô hình thương mại khắt khe với tỷ lệ lỗi dưới $1\%$."
@@ -173,9 +173,9 @@
 * **Thời gian:** `08:45 - 10:15` (1 phút 30 giây)
 
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
-> "Thưa Hội đồng, một hệ thống dù lý thuyết hay đến đâu nhưng nếu gặp môi trường thực tế bị lỗi thì cũng vô nghĩa. Khi kiểm thử trên **Job 33 thực tế của CVAT**, chúng tôi đã phát hiện và xử lý triệt để **2 Edge Cases cực kỳ hiểm hóc**:
+> "Thưa Hội đồng, một hệ thống dù lý thuyết hay đến đâu nhưng nếu gặp môi trường thực tế bị lỗi thì cũng vô nghĩa. Khi kiểm thử trên **Job 33 thực tế của CVAT**, tôi đã phát hiện và xử lý triệt để **2 Edge Cases cực kỳ hiểm hóc**:
 >
-> **Edge Case 1 — Hiện Tượng Nhãn 0 Do Lỗi Hyperlink API:** Task 35 được gắn vào Project 8 của CVAT. Khi đó, REST API của CVAT không trả về danh sách nhãn dạng mảng mà trả về một đường link: `labels: {"url": "..."}`. Các phiên bản tool trước đây bị crash logic, rơi vào fallback sinh ra nhãn rác `label_112, label_113`, gây ra hiện tượng 'ảo giác' cho người dùng. Chúng tôi đã nâng cấp cơ chế lấy nhãn 8-Layer, tự động phân giải URL và map chuẩn xác 100% 4 nhãn thật của bài toán: `car, person, truck, bus`.
+> **Edge Case 1 — Hiện Tượng Nhãn 0 Do Lỗi Hyperlink API:** Task 35 được gắn vào Project 8 của CVAT. Khi đó, REST API của CVAT không trả về danh sách nhãn dạng mảng mà trả về một đường link: `labels: {"url": "..."}`. Các phiên bản tool trước đây bị crash logic, rơi vào fallback sinh ra nhãn rác `label_112, label_113`, gây ra hiện tượng 'ảo giác' cho người dùng. Tôi đã nâng cấp cơ chế lấy nhãn 8-Layer, tự động phân giải URL và map chuẩn xác 100% 4 nhãn thật của bài toán: `car, person, truck, bus`.
 >
 > **Edge Case 2 — Đa Độ Phân Giải Từng Frame Ảnh:** Job 33 chứa 25 ảnh nhưng kích thước biến thiên liên tục: từ ảnh ngang $640\times 480$, ảnh dọc $403\times 640$, đến ảnh vuông $612\times 612$. Nếu dùng kích thước cố định, hệ thống sẽ báo lỗi sai. AutoCVAT v2.12.0 tự động kéo metadata `frame_dimensions` từng frame để thẩm định toạ độ riêng biệt.
 >
@@ -194,7 +194,7 @@
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
 > "Bây giờ, tôi xin bước vào phần thuyết phục nhất của buổi báo cáo: **Kết Quả Đo Kiểm Thực Nghiệm 100% Dữ Liệu Thật Trên Localhost**.
 >
-> Tại **Ca Thử Nghiệm Số 1**, chúng tôi đo đạc tốc độ gán nhãn và thông lượng suy luận AI trên bộ dữ liệu `Day09_Raw_Test_YOLO11.zip` gồm 19 ảnh và 112 bounding boxes Ground Truth:
+> Tại **Ca Thử Nghiệm Số 1**, tôi đo đạc tốc độ gán nhãn và thông lượng suy luận AI trên bộ dữ liệu `Day09_Raw_Test_YOLO11.zip` gồm 19 ảnh và 112 bounding boxes Ground Truth:
 > - **Với phương pháp thủ công:** Theo tiêu chuẩn công nghiệp Data Ops, annotator mất trung bình $15.0\text{ giây}$ cho một ảnh có khuôn mặt. Để hoàn thành 19 ảnh, người làm nhãn mất $285\text{ giây}$ (gần 5 phút), thông lượng chỉ đạt $0.067\text{ FPS}$ (4 ảnh/phút).
 > - **Với AutoCVAT v2.12.0:** Hệ thống xử lý toàn bộ 19 ảnh chỉ trong **8.21 giây**, đạt tốc độ trung bình **423 mili-giây / ảnh**, tương đương thông lượng **2.40 FPS** (144 ảnh/phút).
 >
@@ -215,7 +215,7 @@
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
 > "Chuyển sang **Ca Thử Nghiệm Số 2: Khả Năng Thẩm Định Lỗi Ngầm & Vi Phạm Schema**.
 >
-> Chúng tôi tạo ra một tập thử thách gồm 100 đối tượng chứa đúng 75 vi phạm hình học phức tạp: 25 box tràn mép canvas, 25 skeleton có toạ độ trùng lặp $0.0\text{px}$, và 25 micro-box rác kích thước dưới $15\text{px}$.
+> Tôi tạo ra một tập thử thách gồm 100 đối tượng chứa đúng 75 vi phạm hình học phức tạp: 25 box tràn mép canvas, 25 skeleton có toạ độ trùng lặp $0.0\text{px}$, và 25 micro-box rác kích thước dưới $15\text{px}$.
 >
 > Kết quả thực nghiệm cho thấy sự chênh lệch một trời một vực:
 > - **Reviewer dùng mắt thường kiểm tra:** Mất ước tính $500\text{ giây}$. Mắt người có thể thấy box quá nhỏ, nhưng thường xuyên bỏ qua các box tràn mép vài pixel, và **hoàn toàn mù trước lỗi trùng toạ độ số thực (0.0px duplicates)**. Tỷ lệ phát hiện của người chỉ đạt **41.3%**, tức là bỏ lọt tới 44 lỗi ngầm vào tập dữ liệu!
@@ -255,7 +255,7 @@
 * **Thời gian:** `14:00 - 15:15` (1 phút 15 giây)
 
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
-> "Tại **Ca Thử Nghiệm Số 4**, chúng tôi kiểm tra cơ chế phán quyết cửa chặn SLA. Khi đưa dữ liệu qua hai bản hợp đồng:
+> "Tại **Ca Thử Nghiệm Số 4**, tôi kiểm tra cơ chế phán quyết cửa chặn SLA. Khi đưa dữ liệu qua hai bản hợp đồng:
 > - Hợp đồng `day10_standard` phát hiện một số vi phạm nhẹ ➔ Cửa chặn ra phán quyết **HOLD (Mã 10)**, yêu cầu người kiểm tra rà soát.
 > - Hợp đồng `strict_production` đòi hỏi tỷ lệ lỗi dưới 1% ➔ Cửa chặn lập tức ra phán quyết **REWORK (Mã 20)**, kiên quyết từ chối release để bảo vệ đường ống huấn luyện mô hình!
 >
@@ -276,7 +276,7 @@
 * **Thời gian:** `15:15 - 16:15` (1 phút)
 
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
-> "Để reviewer không phải nhìn vào những dòng JSON thô cứng, chúng tôi đã phát triển **Visual Quality Dashboard** tích hợp ngay trong widget AutoCVAT theo phong cách thiết kế **Neo-Brutalist**:
+> "Để reviewer không phải nhìn vào những dòng JSON thô cứng, tôi đã phát triển **Visual Quality Dashboard** tích hợp ngay trong widget AutoCVAT theo phong cách thiết kế **Neo-Brutalist**:
 >
 > 1. **Biểu Đồ Cột Phân Bố Nhãn:** Hiển thị trực quan cơ cấu số lượng box giữa các class. Tại Job 33, biểu đồ chỉ rõ `car` chiếm 72 box trong khi `bus` chỉ có 6 box, lập tức kích hoạt **Cảnh Báo Mất Cân Bằng (Class Imbalance Warning)** để kỹ sư bổ sung dữ liệu lớp hiếm.
 > 2. **Biểu Đồ Xu Hướng Rủi Ro Theo Frame:** Biểu diễn số lượng lỗi và cảnh báo từ Frame 0 đến Frame 24 dưới dạng cột chồng. Reviewer nhìn thấy ngay các đỉnh nhọn bất thường tại Frame 1, 14 và 18, đồng thời có thể click chuột để **Jump-to-Frame** tức thì trên giao diện CVAT.
@@ -295,7 +295,7 @@
 * **Thời gian:** `16:15 - 17:15` (1 phút)
 
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
-> "Về lộ trình phát triển trong tương lai, chúng tôi xây dựng kế hoạch 3 giai đoạn rõ ràng:
+> "Về lộ trình phát triển trong tương lai, tôi xây dựng kế hoạch 3 giai đoạn rõ ràng:
 >
 > - **Giai Đoạn 1 (P0) — Đã Hoàn Tất:** Nâng cấp thành công phiên bản v2.12.0 với ODCS v3.2 Parser, Pandera Schema Engine, giải quyết 100% edge cases và Safe Self-Healing.
 > - **Giai Đoạn 2 (P1) — MLOps Integration (Sprint Tiếp Theo):**
@@ -315,7 +315,7 @@
 * **Thời gian:** `17:15 - 18:00` (45 giây)
 
 #### Lời Thoại Diễn Thuyết (Verbatim Script):
-> "Kính thưa Hội đồng, để kết lại bài thuyết trình hôm nay, Team A-005 xin gửi gắm một thông điệp mạnh mẽ:
+> "Kính thưa Hội đồng, để kết lại bài thuyết trình hôm nay, tôi xin gửi gắm một thông điệp mạnh mẽ:
 >
 > **'DATA AS CODE — AN TOÀN ĐỂ SẢN XUẤT, SẢN XUẤT PHẢI TUÂN THỦ HỢP ĐỒNG!'**
 >
@@ -335,9 +335,9 @@
 
 ---
 
-### Câu Hỏi 1: Tại sao nhóm lại chọn Pandera thay vì Great Expectations (GX) hay Pydantic?
+### Câu Hỏi 1: Tại sao bạn lại chọn Pandera thay vì Great Expectations (GX) hay Pydantic?
 * **Kịch bản trả lời kỹ thuật:**
-  > "Dạ thưa Thầy/Cô, đây là một quyết định kiến trúc then chốt mà nhóm đã cân nhắc rất kỹ dựa trên 3 tiêu chí:
+  > "Dạ thưa Thầy/Cô, đây là một quyết định kiến trúc then chốt mà tôi đã cân nhắc rất kỹ dựa trên 3 tiêu chí:
   > 1. **Hiệu năng Vector Hóa trên Dữ Liệu Lớn:** Pandera được xây dựng tối ưu hóa trực tiếp trên nền tảng Pandas DataFrame. Khi kiểm tra một Job CVAT có hàng nghìn bounding boxes, Pandera thực thi các phép kiểm toán vector hóa song song trên C-backend của NumPy/Pandas, đạt tốc độ **359 mili-giây cho 100 mẫu**. Trong khi đó, Pydantic kiểm tra từng đối tượng Python tuần tự qua vòng lặp `for`, overhead khởi tạo class sẽ làm tăng độ trễ lên gấp nhiều lần.
   > 2. **Độ Nhẹ (Zero-Infra Footprint):** So với Great Expectations (GX) vốn là một framework rất cồng kềnh, yêu cầu cấu hình context phức tạp và lưu trữ Data Docs nặng nề, Pandera chỉ là một thư viện Python độc lập siêu nhẹ, không tạo ra bất kỳ gánh nặng hạ tầng nào cho server FastAPI.
   > 3. **Tính Biểu Cảm Của Schema:** Cú pháp của Pandera cho phép định nghĩa các `Check` liên cột (cross-column) cực kỳ tự nhiên, ví dụ kiểm tra quan hệ hình học: `Check(lambda df: df['x2'] > df['x1'])` hay kiểm tra kích thước tối thiểu theo từng nhãn cụ thể."
@@ -346,7 +346,7 @@
 
 ### Câu Hỏi 2: Cơ chế Safe Self-Healing nắn toạ độ +0.5px có làm thay đổi bản chất Ground Truth không?
 * **Kịch bản trả lời kỹ thuật:**
-  > "Dạ thưa Thầy/Cô, thuật toán Safe Self-Healing của nhóm được thiết kế theo nguyên lý **Bảo Toàn Ý Nghĩa Hình Học (Geometry Invariance)**:
+  > "Dạ thưa Thầy/Cô, thuật toán Safe Self-Healing do tôi thiết kế theo nguyên lý **Bảo Toàn Ý Nghĩa Hình Học (Geometry Invariance)**:
   > 1. Với lỗi tràn viền (Out of Bounds), thuật toán chỉ cắt gọn các toạ độ vượt quá mép canvas về đúng biên an toàn $[0, W]$ và $[0, H]$. Đây là thao tác chuẩn hóa bắt buộc vì về mặt vật lý, một vật thể trong ảnh không thể tồn tại toạ độ pixel lớn hơn độ phân giải của cảm biến máy ảnh.
   > 2. Với lỗi trùng toạ độ $0.0\text{px}$ của skeleton, nguyên nhân gốc rễ là do annotator click đúp chuột tại cùng một điểm, khiến CVAT coi đây là hình học suy biến và ném lỗi HTTP 400 Bad Request khi lưu. Độ dịch chuyển $+0.5\text{px}$ là một giá trị vi mô (sub-pixel), mắt người hoàn toàn không phân biệt được và không làm sai lệch đặc trưng học của mạng neural, nhưng lại giải quyết triệt để lỗi xung đột toạ độ của REST API.
   > 3. Mọi thao tác tự sửa đều được ghi nhận minh bạch vào tệp `fixes_audit.csv` để kỹ sư có thể hoàn tác (rollback) bất cứ lúc nào nếu cần."
