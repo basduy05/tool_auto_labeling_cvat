@@ -768,7 +768,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.13.1"
+    version="2.13.2"
 )
 
 app.add_middleware(
@@ -840,10 +840,21 @@ def load_model(model_name: str):
                 target_path = p
                 break
 
-        # Tự động dự phòng thông minh sang model local (yolo11m.pt) nếu tệp weights chưa được tải về máy
+        # Tự động dự phòng thông minh sang model local phù hợp nếu tệp weights chưa được tải về máy
         if not target_path or not os.path.exists(target_path):
-            fallback_model = "yolo11m.pt"
-            local_fallback = os.path.join(base_dir, fallback_model)
+            is_seg_req = "-seg" in model_name.lower() or "sam" in model_name.lower()
+            is_pose_req = "-pose" in model_name.lower()
+            if is_seg_req:
+                fallback_model = "yolo11n-seg.pt"
+            elif is_pose_req:
+                fallback_model = "yolo11n-pose.pt"
+            else:
+                fallback_model = "yolo11m.pt"
+
+            local_fallback = os.path.join(base_dir, "weights", fallback_model)
+            if not os.path.exists(local_fallback):
+                local_fallback = os.path.join(base_dir, fallback_model)
+
             if os.path.exists(local_fallback):
                 print(f"[AutoCVAT Server] Cảnh báo: Tệp weights '{model_name}' chưa có trên máy. Tự động chuyển tiếp sang model có sẵn '{fallback_model}'.")
                 target_path = local_fallback
@@ -910,6 +921,53 @@ def simplify_mask_to_polygon(mask_np: np.ndarray, img_w: int, img_h: int, epsilo
     if len(flat_points) < 6:
         return []
     return [round(float(p), 1) for p in flat_points]
+
+
+def mask_to_cvat_rle(mask_np: np.ndarray, box: List[float], img_w: int, img_h: int) -> List[int]:
+    """
+    Chuyển đổi binary mask thành chuỗi RLE chuẩn CVAT 2.x/3.x REST API:
+    [rle_1, rle_2, ..., xtl, ytl, xbr, ybr]
+    """
+    try:
+        mask_uint8 = (mask_np * 255).astype(np.uint8) if mask_np.dtype != np.uint8 else mask_np
+        if mask_uint8.shape[:2] != (img_h, img_w):
+            mask_uint8 = cv2.resize(mask_uint8, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
+
+        xtl, ytl, xbr, ybr = [int(round(b)) for b in box]
+        xtl = max(0, min(img_w - 1, xtl))
+        ytl = max(0, min(img_h - 1, ytl))
+        xbr = max(0, min(img_w - 1, xbr))
+        ybr = max(0, min(img_h - 1, ybr))
+
+        if xtl >= xbr or ytl >= ybr:
+            return [0, xtl, ytl, xbr, ybr]
+
+        roi = mask_uint8[ytl:ybr + 1, xtl:xbr + 1]
+        flattened = roi.flatten()
+        if flattened.size == 0:
+            return [xtl, ytl, xbr, ybr]
+
+        rle = []
+        current_val = 0
+        run_length = 0
+        if flattened[0] != 0:
+            rle.append(0)
+            current_val = 1
+
+        for val in flattened:
+            v = int(bool(val))
+            if v == current_val:
+                run_length += 1
+            else:
+                rle.append(run_length)
+                current_val = v
+                run_length = 1
+        rle.append(run_length)
+        rle.extend([xtl, ytl, xbr, ybr])
+        return rle
+    except Exception as e:
+        print(f"[AutoCVAT Server] Warning: mask_to_cvat_rle error: {e}")
+        return []
 
 
 # ==============================================================================
@@ -1846,24 +1904,52 @@ def execute_model_inference(
         model = load_model(model_name)
         model_names_map = model.names if hasattr(model, "names") else {}
 
-        is_segmentation = (task == "segment")
+        is_segmentation = (
+            task in ("segment", "mask", "polygon")
+            or "-seg" in model_name.lower()
+            or "sam" in model_name.lower()
+            or (model_name in MODEL_PROFILES and MODEL_PROFILES[model_name].get("task") == "segment")
+            or getattr(model, "task", None) == "segment"
+        )
         is_pose = (task in ("pose", "skeleton") or "pose" in model_name)
 
         t_before = time.time()
         try:
-            results = model.predict(
-                source=img,
-                conf=conf,
-                iou=iou,
-                imgsz=imgsz,
-                retina_masks=is_segmentation,
-                verbose=False
-            )
+            if "sam" in model_name.lower():
+                # Pipeline Promptable Segmentation cho SAM:
+                # 1. Chạy detector nhanh (yolo11n.pt) để bắt các Bounding Boxes & Class labels
+                det_model = load_model("yolo11n.pt")
+                det_res = det_model.predict(
+                    source=img,
+                    conf=conf,
+                    iou=iou,
+                    imgsz=imgsz,
+                    verbose=False
+                )[0]
+
+                # 2. Nếu có box, truyền prompt bboxes vào SAM để sinh pixel mask chuẩn xác
+                if hasattr(det_res, "boxes") and det_res.boxes is not None and len(det_res.boxes) > 0:
+                    raw_boxes = det_res.boxes.xyxy.cpu().numpy()
+                    sam_res = model.predict(source=img, bboxes=raw_boxes, verbose=False)[0]
+                    sam_res.boxes = det_res.boxes
+                    predictions = sam_res
+                    model_names_map = det_model.names if hasattr(det_model, "names") else {}
+                else:
+                    predictions = det_res
+                    model_names_map = det_model.names if hasattr(det_model, "names") else {}
+            else:
+                results = model.predict(
+                    source=img,
+                    conf=conf,
+                    iou=iou,
+                    imgsz=imgsz,
+                    retina_masks=is_segmentation,
+                    verbose=False
+                )
+                predictions = results[0]
         except Exception as e:
             raise RuntimeError(f"Inference failed with model '{model_name}': {e}")
         t_after = time.time()
-
-        predictions = results[0]
         raw_detections = []
 
         has_masks = (is_segmentation and hasattr(predictions, "masks") and predictions.masks is not None)
@@ -1926,13 +2012,14 @@ def execute_model_inference(
         box = d["box"]
         conf_pct = int(d["conf"] * 100)
 
-        # Polygon mask
+        # Polygon mask & CVAT native RLE mask
         if is_segmentation and masks_data is not None and d["mask_index"] is not None:
             idx = d["mask_index"]
             if idx < len(masks_data):
                 epsilon = 0.0015 if minimize_points else 0.0005
                 poly = simplify_mask_to_polygon(masks_data[idx], img_w, img_h, epsilon_factor=epsilon)
-                if len(poly) >= 6:
+                rle_pts = mask_to_cvat_rle(masks_data[idx], box, img_w, img_h)
+                if len(poly) >= 6 or len(rle_pts) >= 5:
                     shapes.append({
                         "type": "polygon",
                         "frame": frame_number,
@@ -1940,6 +2027,8 @@ def execute_model_inference(
                         "label_name": d["label_name"],
                         "confidence": conf_pct,
                         "points": poly,
+                        "box": box,
+                        "mask_rle": rle_pts,
                         "occluded": d["occluded"],
                         "occluded_level": d["occluded_level"],
                         "truncated": d["truncated"],
@@ -2245,8 +2334,8 @@ async def predict_frame(
             model_name = "mediapipe-face"
         elif task in ("pose", "skeleton"):
             model_name = "yolo11_face_dms.pt" if "yolo11_face_dms.pt" in available else ("yolo11n-pose.pt" if "yolo11n-pose.pt" in available else "yolo11m-pose.pt")
-        elif task == "segment":
-            model_name = "yolov8m-seg.pt" if "yolov8m-seg.pt" in available else "yolo11n-seg.pt"
+        elif task in ("segment", "mask", "polygon"):
+            model_name = "yolo11n-seg.pt" if "yolo11n-seg.pt" in available else ("yolov8m-seg.pt" if "yolov8m-seg.pt" in available else "mobile_sam.pt")
         else:
             has_vehicle_label = any(any(k in n for k in ["car", "truck", "bus", "van", "oto", "tai", "buyt"]) for n in name_to_cvat_id)
             has_moto_or_person = any(any(k in n for k in ["motor", "moto", "bike", "cycle", "pedestrian", "person", "nguoi", "face", "mat", "dau"]) for n in name_to_cvat_id)

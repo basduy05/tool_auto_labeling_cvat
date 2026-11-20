@@ -28,8 +28,8 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.13.1';
-    const APP_COMMIT_SHA = 'b13bfad';
+    const APP_VERSION = '2.13.2';
+    const APP_COMMIT_SHA = '6808c68';
 
     // =========================================================================
     // HỆ THỐNG BIỂU TƯỢNG VECTOR SVG (100% SVG)
@@ -2176,21 +2176,26 @@ const ICONS = {
             badge = targetModel === 'yolo11_face_dms.pt' ? 'Fine-tuned DMS' : 'Skeleton & Face';
             strength = 'Trích xuất 17 khớp xương người và vùng khuôn mặt (Face) chuẩn xác trong cabin xe.';
         } else if (task === 'segment') {
-            if (CONFIG.availableModels.includes('sam2.1_b.pt')) {
-                targetModel = 'sam2.1_b.pt';
-                title = 'SAM 2.1 Base (Promptable Pixel Mask)';
-                badge = 'Pixel Mask SOTA';
-                strength = 'Promptable segmentation: Chuyển bounding box hoặc point clicks thành pixel polygon mask mượt mà chuẩn xác pixel.';
-            } else if (CONFIG.availableModels.includes('mobile_sam.pt')) {
-                targetModel = 'mobile_sam.pt';
-                title = 'MobileSAM (Promptable Mask Siêu nhẹ)';
-                badge = 'MobileSAM Nhẹ';
-                strength = 'Promptable segmentation nhẹ cho CPU & GPU: Chuyển bounding box thành polygon mask chuẩn xác tức thì.';
+            if (CONFIG.availableModels.includes('yolo11n-seg.pt')) {
+                targetModel = 'yolo11n-seg.pt';
+                title = 'YOLO11 Nano Seg (Polygon Mask Siêu Tốc)';
+                badge = 'Mask Khuyên Dùng';
+                strength = 'Phân vùng đa giác sắc nét, nhận diện tự động 80 lớp COCO với tốc độ siêu nhanh (~25ms).';
             } else if (CONFIG.availableModels.includes('yolov8m-seg.pt')) {
                 targetModel = 'yolov8m-seg.pt';
-                title = 'YOLOv8 Medium Seg';
-                badge = 'Polygon mịn màng';
-                strength = 'Phân vùng đa giác sắc nét và chuẩn xác theo đường bao của xe và người.';
+                title = 'YOLOv8 Medium Seg (Mask Chuẩn Cao)';
+                badge = 'Mask Chi Tiết';
+                strength = 'Phân vùng đa giác độ nét cao theo đường bao xe cộ và người đi bộ.';
+            } else if (CONFIG.availableModels.includes('mobile_sam.pt')) {
+                targetModel = 'mobile_sam.pt';
+                title = 'MobileSAM (Promptable Mask)';
+                badge = 'MobileSAM';
+                strength = 'Promptable segmentation: Tự động chuyển bounding box thành pixel mask chuẩn xác tức thì.';
+            } else if (CONFIG.availableModels.includes('sam2.1_b.pt')) {
+                targetModel = 'sam2.1_b.pt';
+                title = 'SAM 2.1 Base (Pixel Mask SOTA)';
+                badge = 'Pixel Mask SOTA';
+                strength = 'Promptable segmentation: Chuyển bounding box hoặc point clicks thành pixel polygon mask mượt mà với độ chuẩn xác pixel cực cao.';
             } else {
                 targetModel = 'yolo11n-seg.pt';
                 title = 'YOLO11 Nano Seg';
@@ -2279,7 +2284,21 @@ const ICONS = {
         }
     }
 
-    modelSelect.addEventListener('change', updateModelRecommendationCard);
+    modelSelect.addEventListener('change', () => {
+        const selectedModel = modelSelect.value || '';
+        if (selectedModel.includes('-seg') || selectedModel.includes('sam')) {
+            if (taskSelect && taskSelect.value !== 'segment') {
+                taskSelect.value = 'segment';
+                CONFIG.task = 'segment';
+            }
+        } else if (selectedModel.includes('-pose') || selectedModel.includes('face_dms')) {
+            if (taskSelect && taskSelect.value !== 'pose') {
+                taskSelect.value = 'pose';
+                CONFIG.task = 'pose';
+            }
+        }
+        updateModelRecommendationCard();
+    });
     taskSelect.addEventListener('change', (e) => {
         CONFIG.task = e.target.value;
         updateModelRecommendationCard();
@@ -2806,6 +2825,70 @@ const ICONS = {
     }
 
     // =========================================================================
+    // HỆ THỐNG MÃ HOÁ CVAT MASK RLE (RUN-LENGTH ENCODING CHO SEGMENTATION MASK)
+    // =========================================================================
+    function polygonToCvatRle(points, box) {
+        if (!Array.isArray(points) || points.length < 6) return [];
+        let b = box;
+        if (!b || b.length < 4) {
+            const xs = [];
+            const ys = [];
+            for (let i = 0; i < points.length; i += 2) {
+                xs.push(points[i]);
+                ys.push(points[i + 1]);
+            }
+            b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+        }
+        const xtl = Math.max(0, Math.floor(b[0]));
+        const ytl = Math.max(0, Math.floor(b[1]));
+        const xbr = Math.max(xtl + 1, Math.ceil(b[2]));
+        const ybr = Math.max(ytl + 1, Math.ceil(b[3]));
+        const w = Math.max(1, xbr - xtl + 1);
+        const h = Math.max(1, ybr - ytl + 1);
+
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return [xtl, ytl, xbr, ybr];
+
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.moveTo(points[0] - xtl, points[1] - ytl);
+            for (let i = 2; i < points.length; i += 2) {
+                ctx.lineTo(points[i] - xtl, points[i + 1] - ytl);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            const imgData = ctx.getImageData(0, 0, w, h).data;
+            const rle = [];
+            let currentVal = 0;
+            let runLength = 0;
+            if (imgData[3] > 0) {
+                rle.push(0);
+                currentVal = 1;
+            }
+            for (let i = 3; i < imgData.length; i += 4) {
+                const v = imgData[i] > 0 ? 1 : 0;
+                if (v === currentVal) {
+                    runLength++;
+                } else {
+                    rle.push(runLength);
+                    currentVal = v;
+                    runLength = 1;
+                }
+            }
+            rle.push(runLength);
+            rle.push(xtl, ytl, xbr, ybr);
+            return rle;
+        } catch (e) {
+            return [xtl, ytl, xbr, ybr];
+        }
+    }
+
+    // =========================================================================
     // HỆ THỐNG ĐỒNG BỘ THUỘC TÍNH (ATTRIBUTES FORMATTER) CHUẨN XÁC CHO CVAT
     // =========================================================================
     function formatCvatShape(rawShape, labelDef) {
@@ -2974,7 +3057,32 @@ const ICONS = {
         }
 
         // =========================================================================
-        // TRƯỜNG HỢP 2: RECTANGLE / POLYGON / POLYLINE / POINTS
+        // TRƯỜNG HỢP 2: MASK (Chuẩn CVAT 2.x/3.x RLE: [rle_1, ..., xtl, ytl, xbr, ybr])
+        // =========================================================================
+        if (targetType === 'mask') {
+            let maskPoints = [];
+            if (Array.isArray(rawShape.mask_rle) && rawShape.mask_rle.length >= 5) {
+                maskPoints = rawShape.mask_rle;
+            } else if (Array.isArray(rawShape.points) && rawShape.points.length >= 6) {
+                maskPoints = polygonToCvatRle(rawShape.points, rawShape.box);
+            }
+            if (maskPoints.length >= 5) {
+                return {
+                    type: 'mask',
+                    frame: rawShape.frame,
+                    label_id: Number(rawShape.label_id),
+                    points: maskPoints,
+                    occluded: (rawShape.occluded_level !== undefined && String(rawShape.occluded_level) !== '0') || !!rawShape.occluded,
+                    attributes: attrList,
+                    source: 'manual'
+                };
+            }
+            // Nếu không thể tạo mask RLE, hạ cấp xuống polygon hoặc rectangle
+            targetType = (Array.isArray(rawShape.points) && rawShape.points.length >= 6) ? 'polygon' : 'rectangle';
+        }
+
+        // =========================================================================
+        // TRƯỜNG HỢP 3: RECTANGLE / POLYGON / POLYLINE / POINTS
         // =========================================================================
         let finalPoints = Array.isArray(rawShape.points) ? [...rawShape.points] : [];
 
@@ -3315,7 +3423,7 @@ const ICONS = {
                     circle.setAttribute('stroke-width', '1');
                     svg.appendChild(circle);
                 }
-            } else if (s.type === 'polygon' && pts && pts.length >= 6) {
+            } else if ((s.type === 'polygon' || s.type === 'mask') && pts && pts.length >= 6) {
                 const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
                 const pointsStr = [];
                 for (let k = 0; k < pts.length; k += 2) {
@@ -3323,12 +3431,26 @@ const ICONS = {
                 }
                 poly.setAttribute('points', pointsStr.join(' '));
                 poly.setAttribute('fill', strokeColor);
-                poly.setAttribute('fill-opacity', '0.25');
+                poly.setAttribute('fill-opacity', '0.28');
                 poly.setAttribute('stroke', strokeColor);
-                poly.setAttribute('stroke-width', '3');
+                poly.setAttribute('stroke-width', '2.5');
                 poly.setAttribute('stroke-dasharray', '5,3');
                 poly.setAttribute('vector-effect', 'non-scaling-stroke');
                 svg.appendChild(poly);
+
+                if (pts.length >= 2) {
+                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', pts[0] + 4);
+                    text.setAttribute('y', Math.max(20, pts[1] - 6));
+                    text.setAttribute('fill', '#ffffff');
+                    text.setAttribute('font-size', '13');
+                    text.setAttribute('font-weight', 'bold');
+                    text.setAttribute('paint-order', 'stroke');
+                    text.setAttribute('stroke', '#000000');
+                    text.setAttribute('stroke-width', '3');
+                    text.textContent = `${s.label_name || 'Mask'} ${s.confidence ? s.confidence + '%' : ''}`;
+                    svg.appendChild(text);
+                }
             }
         });
 
