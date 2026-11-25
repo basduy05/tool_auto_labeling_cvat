@@ -2,6 +2,66 @@ document.addEventListener('DOMContentLoaded', () => {
     const serverDot = document.getElementById('server-dot');
     const serverText = document.getElementById('server-text');
     const btnShowWidget = document.getElementById('btn-show-widget');
+    const widgetEnabled = document.getElementById('widget-enabled');
+    const widgetEnabledStatus = document.getElementById('widget-enabled-status');
+    let savedWidgetEnabled = true;
+    async function updateOpenTabs(enabled) {
+        const tabs = await chrome.tabs.query({});
+        let failed = 0;
+        await Promise.all(tabs.filter(tab => tab.id && /^https?:/i.test(tab.url || '') &&
+            (/cvat|edufun\.ai|localhost:8080|127\.0\.0\.1:8080|\/tasks\/\d+\/jobs\/\d+/i.test(tab.url))).map(async tab => {
+            const send = async () => {
+                const response = await chrome.tabs.sendMessage(tab.id, { action: 'SET_WIDGET_ENABLED', enabled });
+                if (!response?.ok || response.enabled !== enabled) throw new Error('Chưa xác nhận được trạng thái widget.');
+            };
+            try {
+                try { await send(); }
+                catch {
+                    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content_bridge.js'] });
+                    await send();
+                }
+            } catch { failed++; }
+        }));
+        return failed;
+    }
+    function renderWidgetEnabled(enabled) {
+        savedWidgetEnabled = enabled;
+        widgetEnabled.checked = enabled;
+        btnShowWidget.disabled = !enabled;
+        widgetEnabledStatus.textContent = enabled ? 'Đang bật trên các trang CVAT' : 'Đã tắt trên các trang CVAT';
+    }
+    chrome.storage.local.get({ autocvat_widget_enabled: true }, settings => {
+        if (chrome.runtime.lastError) {
+            widgetEnabledStatus.textContent = 'Không đọc được cài đặt. Mở lại popup để thử lại.';
+            return;
+        }
+        renderWidgetEnabled(settings.autocvat_widget_enabled !== false);
+        widgetEnabled.disabled = false;
+    });
+    widgetEnabled.addEventListener('change', () => {
+        const enabled = widgetEnabled.checked;
+        widgetEnabled.disabled = true;
+        chrome.storage.local.set({ autocvat_widget_enabled: enabled }, async () => {
+            const error = chrome.runtime.lastError;
+            if (error) {
+                widgetEnabled.disabled = false;
+                widgetEnabled.checked = savedWidgetEnabled;
+                widgetEnabledStatus.textContent = 'Chưa lưu được cài đặt. Vui lòng thử lại.';
+                return;
+            }
+            renderWidgetEnabled(enabled);
+            widgetEnabledStatus.textContent = 'Đang áp dụng cho các tab CVAT…';
+            try {
+                const failed = await updateOpenTabs(enabled);
+                renderWidgetEnabled(enabled);
+                if (failed) widgetEnabledStatus.textContent = 'Đã lưu. Tải lại ' + failed + ' tab CVAT để áp dụng.';
+            } catch {
+                widgetEnabledStatus.textContent = 'Đã lưu. Tải lại tab CVAT để áp dụng.';
+            } finally {
+                widgetEnabled.disabled = false;
+            }
+        });
+    });
     const btnOpenCvat = document.getElementById('btn-open-cvat');
     const btnCheckServer = document.getElementById('btn-check-server');
     const popupCmdFallback = document.getElementById('popup-cmd-fallback');

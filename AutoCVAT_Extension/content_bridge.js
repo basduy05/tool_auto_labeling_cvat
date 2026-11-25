@@ -9,9 +9,51 @@
 
 (function () {
     'use strict';
+    if (globalThis.__autocvatSettingsBridgeInstalled) return;
+    globalThis.__autocvatSettingsBridgeInstalled = true;
 
     let isTerminated = false;
     let navTimerId = null;
+    let widgetEnabled = false;
+    const visibilityStyleId = 'autocvat-extension-widget-visibility';
+    const hiddenDialogs = new Set();
+
+    function applyWidgetEnabled(enabled) {
+        widgetEnabled = enabled;
+        let style = document.getElementById(visibilityStyleId);
+        if (enabled) {
+            style?.remove();
+            for (const dialog of hiddenDialogs) {
+                if (dialog.isConnected && !dialog.open) dialog.showModal();
+            }
+            hiddenDialogs.clear();
+            injectBundleScript();
+        } else {
+            if (!style) {
+                style = document.createElement('style');
+                style.id = visibilityStyleId;
+                style.textContent = '#autocvat-widget-root, #autocvat-widget-root *, #autocvat-preview-modal, #autocvat-ab-modal, #autocvat-global-popover, #autocvat-canvas-overlay, #autocvat-road-guide-dialog { display: none !important; }';
+                (document.head || document.documentElement).appendChild(style);
+            }
+            for (const dialog of document.querySelectorAll('dialog[id^="autocvat-"][open]')) {
+                hiddenDialogs.add(dialog);
+                dialog.addEventListener('close', event => event.stopImmediatePropagation(), { capture: true, once: true });
+                dialog.close();
+            }
+        }
+    }
+
+    chrome.storage.local.get({ autocvat_widget_enabled: true }, settings => {
+        if (chrome.runtime.lastError) return;
+        applyWidgetEnabled(settings.autocvat_widget_enabled !== false);
+    });
+    function onWidgetSettingChanged(changes, area) {
+        if (!isExtensionContextValid()) { cleanUpBridge(); return; }
+        if (area === 'local' && changes.autocvat_widget_enabled) {
+            applyWidgetEnabled(changes.autocvat_widget_enabled.newValue !== false);
+        }
+    }
+    chrome.storage.onChanged.addListener(onWidgetSettingChanged);
 
     /**
      * Kiểm tra xem runtime context của Extension còn hợp lệ không.
@@ -38,6 +80,8 @@
             navTimerId = null;
         }
         window.removeEventListener('message', onBridgeMessage);
+        chrome.storage.onChanged.removeListener(onWidgetSettingChanged);
+        globalThis.__autocvatSettingsBridgeInstalled = false;
 
         console.warn('[AutoCVAT Extension] Extension vừa được cập nhật/nạp lại. Vui lòng F5 lại trang CVAT để tiếp tục sử dụng cầu nối.');
     }
@@ -63,6 +107,7 @@
     }
 
     function injectBundleScript() {
+        if (!widgetEnabled) return;
         if (!checkIsCvatPage()) return;
         if (document.getElementById('autocvat-injected-bundle') || document.getElementById('autocvat-widget-root')) return;
 
@@ -99,7 +144,16 @@
     // Lắng nghe lệnh từ Extension Action Popup (nút "Mở/Hiện AutoCVAT")
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
         chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+            if (msg?.action === 'SET_WIDGET_ENABLED') {
+                applyWidgetEnabled(msg.enabled !== false);
+                sendResponse({ ok: true, enabled: widgetEnabled });
+                return;
+            }
             if (msg && msg.action === 'SHOW_OR_TOGGLE_WIDGET') {
+                if (!widgetEnabled) {
+                    sendResponse({ ok: false, disabled: true });
+                    return;
+                }
                 if (!document.getElementById('autocvat-widget-root')) {
                     injectBundleScript();
                 } else {
@@ -141,7 +195,14 @@
         if (event.data.type === 'AUTOCVAT_RELOAD_EXTENSION_REQUEST') {
             if (isExtensionContextValid()) {
                 try {
-                    chrome.runtime.sendMessage({ action: 'RELOAD_EXTENSION' }, () => {});
+                    chrome.runtime.sendMessage({ action: 'RELOAD_EXTENSION' }, response => {
+                        const ok = !chrome.runtime.lastError && response?.ok === true;
+                        if (event.data.requestId) window.postMessage({
+                            type: 'AUTOCVAT_RELOAD_EXTENSION_RESULT',
+                            requestId: event.data.requestId,
+                            ok
+                        }, '*');
+                    });
                 } catch (e) {}
             }
             return;

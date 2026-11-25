@@ -1,6 +1,7 @@
 import os
 import sys
 import glob
+import logging
 import time
 import json
 import base64
@@ -15,10 +16,14 @@ import torch
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
+from starlette.concurrency import run_in_threadpool
 import uvicorn
-from ultralytics import YOLO
+from ultralytics import SAM, YOLO
 from nodes.FaceCalibration import apply_face_calibration, validate_calibration
 from nodes.DataContractEngine import DataContractEngine, PRESET_CONTRACTS, HAS_PANDERA
+from nodes import RoadGuide, RoadScene
+
+logger = logging.getLogger(__name__)
 
 # Standard 80 COCO classes
 COCO_CLASSES = [
@@ -768,7 +773,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.13.2"
+    version="2.15.1"
 )
 
 app.add_middleware(
@@ -826,6 +831,8 @@ def load_model(model_name: str):
     """Loads a YOLO or SAM model, searching local paths first, caching it in memory."""
     global MODEL_CACHE
     if model_name not in MODEL_CACHE:
+        is_sam_req = "sam" in model_name.lower()
+        is_seg_req = "-seg" in model_name.lower() or is_sam_req
         base_dir = os.path.dirname(__file__)
         candidate_paths = [
             os.path.join(base_dir, "weights", model_name),
@@ -842,7 +849,6 @@ def load_model(model_name: str):
 
         # Tự động dự phòng thông minh sang model local phù hợp nếu tệp weights chưa được tải về máy
         if not target_path or not os.path.exists(target_path):
-            is_seg_req = "-seg" in model_name.lower() or "sam" in model_name.lower()
             is_pose_req = "-pose" in model_name.lower()
             if is_seg_req:
                 fallback_model = "yolo11n-seg.pt"
@@ -863,16 +869,11 @@ def load_model(model_name: str):
 
         print(f"[AutoCVAT Server] Loading model: {target_path} ...")
         try:
-            if "sam" in model_name.lower():
-                try:
-                    from ultralytics import SAM
-                    MODEL_CACHE[model_name] = SAM(target_path)
-                except Exception as e:
-                    print(f"[AutoCVAT Server] Fallback to YOLO for SAM '{model_name}': {e}")
-                    MODEL_CACHE[model_name] = YOLO(target_path)
-            else:
-                MODEL_CACHE[model_name] = YOLO(target_path)
+            model_loader = SAM if is_sam_req and "sam" in os.path.basename(target_path).lower() else YOLO
+            MODEL_CACHE[model_name] = model_loader(target_path)
         except Exception as e:
+            if is_seg_req:
+                raise
             print(f"[AutoCVAT Server] Không thể nạp '{target_path}': {e}. Đang dự phòng sang yolo11m.pt...")
             fallback_path = os.path.join(base_dir, "yolo11m.pt")
             if os.path.exists(fallback_path):
@@ -899,7 +900,7 @@ def decode_base64_image(base64_str: str) -> np.ndarray:
 
 
 def simplify_mask_to_polygon(mask_np: np.ndarray, img_w: int, img_h: int, epsilon_factor: float = 0.0015) -> List[float]:
-    mask_uint8 = (mask_np * 255).astype(np.uint8)
+    mask_uint8 = (mask_np != 0).astype(np.uint8)
     if mask_uint8.shape[:2] != (img_h, img_w):
         mask_uint8 = cv2.resize(mask_uint8, (img_w, img_h), interpolation=cv2.INTER_NEAREST)
 
@@ -908,12 +909,14 @@ def simplify_mask_to_polygon(mask_np: np.ndarray, img_w: int, img_h: int, epsilo
         return []
 
     max_contour = max(contours, key=cv2.contourArea)
-    if cv2.contourArea(max_contour) < 10:
+    if cv2.contourArea(max_contour) == 0:
         return []
 
     if epsilon_factor > 0:
         epsilon = epsilon_factor * cv2.arcLength(max_contour, True)
         approx = cv2.approxPolyDP(max_contour, epsilon, True)
+        if len(approx) < 3 or cv2.contourArea(approx) == 0:
+            approx = max_contour
     else:
         approx = max_contour
 
@@ -939,13 +942,13 @@ def mask_to_cvat_rle(mask_np: np.ndarray, box: List[float], img_w: int, img_h: i
         xbr = max(0, min(img_w - 1, xbr))
         ybr = max(0, min(img_h - 1, ybr))
 
-        if xtl >= xbr or ytl >= ybr:
-            return [0, xtl, ytl, xbr, ybr]
+        if xtl > xbr or ytl > ybr:
+            return []
 
         roi = mask_uint8[ytl:ybr + 1, xtl:xbr + 1]
         flattened = roi.flatten()
-        if flattened.size == 0:
-            return [xtl, ytl, xbr, ybr]
+        if not np.any(flattened):
+            return []
 
         rle = []
         current_val = 0
@@ -1492,6 +1495,48 @@ def configure_system_autostart(enable: bool = True):
             raise HTTPException(status_code=500, detail=f"Lỗi khi tắt tự khởi động: {e}")
 
 
+def apply_git_update(base_dir):
+    """Update a clean checkout without replacing local edits or commits."""
+    import subprocess
+
+    def git(*args, timeout=5):
+        return subprocess.run(
+            ["git", *args], cwd=base_dir, capture_output=True, text=True, timeout=timeout,
+        )
+
+    try:
+        status = git("status", "--porcelain", "--untracked-files=normal")
+        if status.returncode != 0:
+            raise HTTPException(status_code=500, detail="Không kiểm tra được trạng thái Git.")
+        if status.stdout.strip():
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Thư mục AutoCVAT có thay đổi cục bộ nên chưa thể kéo từ GitHub. "
+                    "Để dùng bản đã có trên máy, mở chrome://extensions, bấm Nạp lại ở AutoCVAT "
+                    "rồi tải lại tab CVAT."
+                ),
+            )
+
+        if git("fetch", "origin", "main", timeout=15).returncode != 0:
+            raise HTTPException(status_code=502, detail="Không tải được bản cập nhật từ GitHub.")
+        ancestry = git("merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD").returncode
+        if ancestry == 0:
+            raise HTTPException(status_code=409, detail="GitHub chưa có bản cập nhật mới cho bản hiện tại.")
+        if ancestry != 1:
+            raise HTTPException(status_code=502, detail="Không xác minh được lịch sử bản cập nhật.")
+        if git("merge", "--ff-only", "FETCH_HEAD", timeout=15).returncode != 0:
+            raise HTTPException(
+                status_code=409,
+                detail="Git không thể cập nhật fast-forward. Kiểm tra nhánh và các thay đổi cục bộ.",
+            )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("Git update failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Không hoàn tất được lệnh Git để cập nhật.") from exc
+
+    return "Đã cập nhật từ origin/main bằng Git fast-forward."
+
+
 @app.post("/api/update/apply")
 def apply_update(restart: bool = False):
     """Tự động kéo code mới nhất từ GitHub, cập nhật hệ thống và tự động xóa bỏ toàn bộ thư mục tạm."""
@@ -1499,10 +1544,13 @@ def apply_update(restart: bool = False):
     import shutil
     base_dir = os.path.dirname(os.path.abspath(__file__))
     temp_dir = os.path.join(base_dir, "_autocvat_update_tmp")
-    git_dir = os.path.join(base_dir, ".git")
+    is_git_checkout = os.path.exists(os.path.join(base_dir, ".git"))
 
     success = False
     details = ""
+    if is_git_checkout:
+        details = apply_git_update(base_dir)
+        success = True
 
     def download_archive_resiliently(url: str, dest_path: str, timeout: int = 30) -> bool:
         """Tải archive hoặc dữ liệu từ GitHub một cách bền bỉ (bảo vệ khỏi IncompleteRead, proxy, SSL timeout)."""
@@ -1525,7 +1573,7 @@ def apply_update(restart: bool = False):
                     if os.path.exists(dest_path) and os.path.getsize(dest_path) > 1024:
                         return True
         except Exception as e_req:
-            logger.warning(f"[AutoCVAT-Update] requests stream failed: {e_req}")
+            logger.warning("Update archive download via requests failed: %s", e_req)
 
         # Thử nghiệm 2: urllib.request với Request tùy biến + xử lý IncompleteRead
         import urllib.request
@@ -1548,24 +1596,12 @@ def apply_update(restart: bool = False):
                 if os.path.exists(dest_path) and os.path.getsize(dest_path) > 1024:
                     return True
             except Exception as e_url:
-                logger.warning(f"[AutoCVAT-Update] urllib attempt {attempt} failed: {e_url}")
+                logger.warning("Update archive download attempt %s failed: %s", attempt, e_url)
                 time.sleep(1.0 * attempt)
 
         return False
 
     try:
-        # Chiến lược 1: Nếu là git repo và có git CLI, dùng git fetch & reset hard
-        if os.path.exists(git_dir):
-            try:
-                fetch_res = subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, text=True, timeout=15)
-                if fetch_res.returncode == 0:
-                    reset_res = subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=10)
-                    if reset_res.returncode == 0:
-                        success = True
-                        details = reset_res.stdout.strip() or "Đã đồng bộ sạch sẽ với origin/main."
-            except Exception as e_git:
-                logger.warning(f"[AutoCVAT-Update] Git strategy failed: {e_git}")
-
         # Chiến lược 2: Tải zip archive từ GitHub với bộ lọc chống IncompleteRead
         if not success:
             os.makedirs(temp_dir, exist_ok=True)
@@ -1618,34 +1654,17 @@ def apply_update(restart: bool = False):
         details = str(e)
     finally:
         # ĐẢM BẢO 100% XÓA BỎ THƯ MỤC TẠM SAU KHI CẬP NHẬT
-        if os.path.exists(temp_dir):
+        if not is_git_checkout and os.path.exists(temp_dir):
             try:
                 shutil.rmtree(temp_dir, ignore_errors=True)
             except Exception:
                 pass
-        for item in os.listdir(base_dir):
-            if (item.startswith("AutoCVAT_Extension_v") or item == "_autocvat_update_tmp") and os.path.isdir(os.path.join(base_dir, item)):
-                try:
-                    shutil.rmtree(os.path.join(base_dir, item), ignore_errors=True)
-                except Exception:
-                    pass
-            elif item.startswith("AutoCVAT_Extension_v") and item.endswith(".zip"):
-                try:
-                    os.remove(os.path.join(base_dir, item))
-                except Exception:
-                    pass
 
     if success:
-        # Đồng bộ hóa extension & bundle và giải nén tại chỗ vào thư mục cố định AutoCVAT_Extension
-        try:
-            subprocess.run([sys.executable, os.path.join(base_dir, "tools", "sync_and_clean.py")], cwd=base_dir, capture_output=True, timeout=10)
-        except Exception:
-            pass
-
-        # Đảm bảo thư mục cố định AutoCVAT_Extension luôn được ghi đè tại chỗ 100%
         fixed_ext_dir = os.path.join(base_dir, "AutoCVAT_Extension")
         src_ext_dir = os.path.join(base_dir, "extension")
-        if os.path.exists(src_ext_dir):
+        # Git đã đồng bộ các bản extension được quản lý trong commit phát hành.
+        if not is_git_checkout and os.path.exists(src_ext_dir):
             try:
                 shutil.copytree(src_ext_dir, fixed_ext_dir, dirs_exist_ok=True)
             except Exception:
@@ -1694,7 +1713,7 @@ def apply_update(restart: bool = False):
             "details": details
         }
     else:
-        raise HTTPException(status_code=500, detail=f"Không thể cập nhật tự động: {details}")
+        raise HTTPException(status_code=500, detail=details or "Không tải được gói cập nhật từ GitHub.")
 
 
 @app.post("/api/restart")
@@ -1880,8 +1899,10 @@ def execute_model_inference(
     high_recall = guideline_rules.get("high_recall", True) is not False
 
     matched_face_labels = resolve_face_labels(name_to_cvat_id)
-    face_only = (task == "face" or model_name == "mediapipe-face") or (
-        bool(matched_face_labels) and not any(
+    wants_segmentation = task in ("segment", "mask", "polygon")
+    model_used = model_name
+    face_only = task == "face" or model_name == "mediapipe-face" or (
+        not wants_segmentation and bool(matched_face_labels) and not any(
             resolve_cvat_label_id(name, 0, parsed_mapping, name_to_cvat_id, True) is not None
             for name in name_to_cvat_id if name not in matched_face_labels
         )
@@ -1902,20 +1923,20 @@ def execute_model_inference(
     else:
         # Load model
         model = load_model(model_name)
+        if wants_segmentation and getattr(model, "task", None) != "segment":
+            model_used = "yolo11n-seg.pt"
+            model = load_model(model_used)
+        is_sam = isinstance(model, SAM)
         model_names_map = model.names if hasattr(model, "names") else {}
 
-        is_segmentation = (
-            task in ("segment", "mask", "polygon")
-            or "-seg" in model_name.lower()
-            or "sam" in model_name.lower()
-            or (model_name in MODEL_PROFILES and MODEL_PROFILES[model_name].get("task") == "segment")
-            or getattr(model, "task", None) == "segment"
-        )
+        is_segmentation = getattr(model, "task", None) == "segment"
+        if is_segmentation and getattr(model, "ckpt_path", None):
+            model_used = os.path.basename(model.ckpt_path)
         is_pose = (task in ("pose", "skeleton") or "pose" in model_name)
 
         t_before = time.time()
         try:
-            if "sam" in model_name.lower():
+            if is_sam:
                 # Pipeline Promptable Segmentation cho SAM:
                 # 1. Chạy detector nhanh (yolo11n.pt) để bắt các Bounding Boxes & Class labels
                 det_model = load_model("yolo11n.pt")
@@ -1948,7 +1969,7 @@ def execute_model_inference(
                 )
                 predictions = results[0]
         except Exception as e:
-            raise RuntimeError(f"Inference failed with model '{model_name}': {e}")
+            raise RuntimeError(f"Inference failed with model '{model_used}': {e}") from e
         t_after = time.time()
         raw_detections = []
 
@@ -2013,15 +2034,15 @@ def execute_model_inference(
         conf_pct = int(d["conf"] * 100)
 
         # Polygon mask & CVAT native RLE mask
-        if is_segmentation and masks_data is not None and d["mask_index"] is not None:
+        if is_segmentation:
             idx = d["mask_index"]
-            if idx < len(masks_data):
+            if masks_data is not None and idx is not None and idx < len(masks_data):
                 epsilon = 0.0015 if minimize_points else 0.0005
                 poly = simplify_mask_to_polygon(masks_data[idx], img_w, img_h, epsilon_factor=epsilon)
                 rle_pts = mask_to_cvat_rle(masks_data[idx], box, img_w, img_h)
                 if len(poly) >= 6 or len(rle_pts) >= 5:
                     shapes.append({
-                        "type": "polygon",
+                        "type": "polygon" if len(poly) >= 6 else "mask",
                         "frame": frame_number,
                         "label_id": cvat_id,
                         "label_name": d["label_name"],
@@ -2036,7 +2057,7 @@ def execute_model_inference(
                         "attributes": [],
                         "source": "manual"
                     })
-                    continue
+            continue
 
         # Skeleton & Face Keypoints
         if is_pose and keypoints_xy is not None and d["kp_index"] is not None:
@@ -2133,7 +2154,9 @@ def execute_model_inference(
 
     # Trích xuất Face Landmarks & Face Skeletons chi tiết (MediaPipe FaceMesh)
     # Tự động kích hoạt khi project có bất kỳ nhãn giải phẫu mặt nào (longmaytrai, songmui, moingoai,...)
-    should_run_face = face_only or bool(matched_face_labels) or (task in ("face", "pose", "skeleton", "all")) or ("pose" in model_name)
+    should_run_face = face_only or (not is_segmentation and (
+        bool(matched_face_labels) or task in ("face", "pose", "skeleton", "all") or "pose" in model_name
+    ))
     if should_run_face and img is not None:
         fl_detector = FaceLandmarkDetector.get_instance()
         if matched_face_labels and fl_detector.detector is None:
@@ -2206,7 +2229,7 @@ def execute_model_inference(
         "image_width": img_w,
         "image_height": img_h,
         "detected_count": len(shapes),
-        "model_used": "MediaPipe Face Landmarker" if face_only else model_name,
+        "model_used": "MediaPipe Face Landmarker" if face_only else model_used,
         "timing": {
             "inference_ms": round((t_after - t_before) * 1000, 1),
         },
@@ -2263,6 +2286,127 @@ def parse_label_mapping_data(label_mapping: Any):
     return parsed_mapping, name_to_cvat_id
 
 
+def predict_road_scene(img, frame, labels, conf, iou, imgsz, frame_name="", camera=None):
+    start = time.perf_counter()
+    shapes, warnings, models = [], [], []
+    tag_proposals, tag_reference = RoadScene.road_tag_suggestions(frame_name, img)
+    camera = tag_proposals.get("camera", camera if isinstance(camera, str) else None)
+
+    def add_shape(name, points, score=None, attributes=None):
+        shapes.append({
+            "type": RoadScene.ROAD_GEOMETRY[name],
+            "frame": frame,
+            "label_id": labels[name],
+            "label_name": name,
+            "points": [round(float(point), 1) for point in points],
+            "confidence": round(score * 100) if score is not None else None,
+            **(attributes or {}),
+        })
+
+    surface = labels.keys() & {"lane", "drivable"}
+    objects = labels.keys() & RoadScene.ROAD_OBJECT_NAMES.keys()
+    covered = set()
+    control_candidates = []
+    if objects and (RoadScene.ROAD_WEIGHTS / RoadScene.ROAD_OBJECT_MODEL).is_file():
+        try:
+            detections, covered = RoadScene.predict_road_objects(img, objects, conf, iou, imgsz)
+            for name, points, score, *category in detections:
+                if name in RoadScene.TRAFFIC_CONTROLS:
+                    control_candidates.append((name, points, score, category[0] if category else ""))
+                else:
+                    add_shape(name, points, score)
+            models.append("YOLOE-26")
+        except Exception as exc:
+            print(f"[AutoCVAT] YOLOE-26 road objects: {exc}")
+            warnings.append("Không chạy được checkpoint YOLOE-26 cho đối tượng đường bộ.")
+
+    controls = objects & RoadScene.TRAFFIC_CONTROLS
+    occluders = []
+    if controls or "lane" in surface:
+        try:
+            coco_controls, occluders = RoadScene.predict_coco_road_objects(
+                img, controls, load_model("yolo11n.pt"), conf, iou, "lane" in surface,
+            )
+            control_candidates.extend(coco_controls)
+            models.append("YOLO11")
+            if "traffic_sign" in controls and "traffic_sign" not in covered:
+                warnings.append("Mô hình dự phòng chỉ nhận diện biển STOP cho traffic_sign.")
+            covered.update(controls)
+        except Exception as exc:
+            logger.warning("Road scene COCO controls: %s", exc)
+    for name, box, score, category in RoadScene.traffic_boxes(control_candidates, img.shape[1], img.shape[0]):
+        add_shape(name, box, score, {"attribute_values": RoadScene.traffic_attributes(img, name, box, camera, category)})
+    found_controls = {shape["label_name"] for shape in shapes}
+    for name, title in (("traffic_light", "đèn giao thông"), ("traffic_sign", "biển báo")):
+        if name in controls and name not in found_controls:
+            warnings.append(f"Chưa dò được {title}. Nếu thấy trên ảnh, có thể vẽ BBox trong Công cụ gán nhãn đường.")
+
+    if surface:
+        try:
+            masks = RoadScene.predict_surface_masks(img)
+            crosswalks = [shape["points"] for shape in shapes
+                          if shape["label_name"] == "crosswalk" and shape["confidence"] >= 43]
+            lanes, corridors = RoadScene.road_lanes(img, masks, camera, occluders, crosswalks)
+            for name, candidates in (("lane", lanes), ("drivable", corridors)):
+                if name in surface:
+                    for points, attributes in candidates:
+                        add_shape(name, points, attributes=attributes)
+            if "drivable" in surface and not corridors:
+                warnings.append("Chưa thấy đủ ranh giới để tách vùng xe chạy theo làn.")
+            models.append("YOLOPv2")
+        except Exception as exc:
+            logger.warning("Road scene YOLOPv2: %s", exc)
+            warnings.append("Chưa tạo được vạch làn hoặc vùng xe chạy từ YOLOPv2.")
+
+    missing = objects - covered
+    if missing:
+        warnings.append("Chưa có bộ nhận diện phù hợp cho: " + ", ".join(sorted(missing)) + ".")
+
+    elapsed = round((time.perf_counter() - start) * 1000, 1)
+    return {
+        "status": "success", "frame_number": frame, "detected_count": len(shapes),
+        "image_width": img.shape[1], "image_height": img.shape[0],
+        "model_used": " + ".join(models) or "Road Scene",
+        "timing": {"inference_ms": elapsed, "total_ms": elapsed},
+        "shapes": shapes, "warnings": warnings,
+        "tag_proposals": {name: value for name, value in tag_proposals.items() if name in labels},
+        "tag_reference": tag_reference,
+    }
+
+
+@app.post("/road/tags")
+async def suggest_road_tags(frame_name: str = Form(""), file: Optional[UploadFile] = File(None)):
+    try:
+        image = decode_image_bytes(await file.read()) if file is not None else None
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Không đọc được ảnh của frame.") from error
+    proposals, reference = RoadScene.road_tag_suggestions(frame_name, image)
+    return {"tag_proposals": proposals, "tag_reference": reference}
+
+
+@app.post("/road/guide")
+async def guide_road_annotation(file: UploadFile = File(...), guide: str = Form(...)):
+    try:
+        photo = decode_image_bytes(await file.read())
+        data = json.loads(guide)
+        if not isinstance(data, dict) or data.get("action") not in ("trace", "region"):
+            raise ValueError("Thao tác hướng dẫn không hợp lệ.")
+        if data["action"] == "trace":
+            points = RoadGuide.image_points(data.get("points"), photo.shape, 16)
+        else:
+            left = RoadGuide.image_points(data.get("left"), photo.shape, 256)
+            right = RoadGuide.image_points(data.get("right"), photo.shape, 256)
+            between = data.get("between", [])
+            if not isinstance(between, list) or len(between) > 24:
+                raise ValueError("Có quá nhiều vạch để kiểm tra vùng xe chạy.")
+        masks = await run_in_threadpool(RoadScene.predict_surface_masks, photo)
+        if data["action"] == "trace":
+            return RoadGuide.trace_guided_lane(photo, masks["lane"], points)
+        return {"points": RoadGuide.guided_drivable_region(masks["drivable"], left, right, between)}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
 @app.post("/predict")
 async def predict_frame(
     request: Request,
@@ -2276,7 +2420,8 @@ async def predict_frame(
     frame_number: int = Form(0),
     default_label_id: Optional[int] = Form(None),
     label_mapping: Optional[str] = Form(None),
-    guideline: Optional[str] = Form(None)
+    guideline: Optional[str] = Form(None),
+    parallel_pass: bool = Form(False),
 ):
     """
     Standard single-model inference with full attributes calculation, 
@@ -2326,16 +2471,27 @@ async def predict_frame(
 
     parsed_mapping, name_to_cvat_id = parse_label_mapping_data(label_mapping)
 
+    if task == "road" or model_name == "road-scene":
+        if parallel_pass is True:
+            return await run_in_threadpool(
+                predict_road_scene, img, frame_number, name_to_cvat_id, conf, iou, imgsz,
+                frame_name=guideline_rules.get("frame_name", ""), camera=guideline_rules.get("camera"),
+            )
+        return predict_road_scene(
+            img, frame_number, name_to_cvat_id, conf, iou, imgsz,
+            frame_name=guideline_rules.get("frame_name", ""), camera=guideline_rules.get("camera"),
+        )
+
     # Auto model resolution & Hybrid Dual-Head Execution
     available = get_available_models()
     matched_face_labels = resolve_face_labels(name_to_cvat_id)
     if model_name in ("auto", "hybrid", "hybrid_dual_head", "hybrid-dual-head", "hybrid_ensemble", "") or not model_name:
-        if task in ("face", "landmark", "facelandmark") or bool(matched_face_labels):
+        if task in ("segment", "mask", "polygon"):
+            model_name = "yolo11n-seg.pt" if "yolo11n-seg.pt" in available else ("yolov8m-seg.pt" if "yolov8m-seg.pt" in available else "mobile_sam.pt")
+        elif task in ("face", "landmark", "facelandmark") or bool(matched_face_labels):
             model_name = "mediapipe-face"
         elif task in ("pose", "skeleton"):
             model_name = "yolo11_face_dms.pt" if "yolo11_face_dms.pt" in available else ("yolo11n-pose.pt" if "yolo11n-pose.pt" in available else "yolo11m-pose.pt")
-        elif task in ("segment", "mask", "polygon"):
-            model_name = "yolo11n-seg.pt" if "yolo11n-seg.pt" in available else ("yolov8m-seg.pt" if "yolov8m-seg.pt" in available else "mobile_sam.pt")
         else:
             has_vehicle_label = any(any(k in n for k in ["car", "truck", "bus", "van", "oto", "tai", "buyt"]) for n in name_to_cvat_id)
             has_moto_or_person = any(any(k in n for k in ["motor", "moto", "bike", "cycle", "pedestrian", "person", "nguoi", "face", "mat", "dau"]) for n in name_to_cvat_id)
@@ -2538,7 +2694,7 @@ async def predict_frame(
             else:
                 model_name = "yolo11n.pt"
 
-    res = execute_model_inference(
+    inference_args = dict(
         img=img,
         model_name=model_name,
         task=task,
@@ -2551,6 +2707,8 @@ async def predict_frame(
         name_to_cvat_id=name_to_cvat_id,
         guideline_rules=guideline_rules
     )
+    res = (await run_in_threadpool(execute_model_inference, **inference_args)
+           if parallel_pass is True else execute_model_inference(**inference_args))
 
     t_end = time.time()
     res["timing"]["total_ms"] = round((t_end - t_start) * 1000, 1)

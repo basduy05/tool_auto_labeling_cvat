@@ -5,6 +5,53 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 ---
 
+## [2.15.1] - 2026-11-20
+
+- Tách thao tác nạp lại extension cục bộ khỏi thao tác kéo bản mới từ GitHub.
+
+## [2.15.0] - 2026-11-20
+
+### Thêm mới
+
+- Vẽ vạch theo điểm mốc trong ảnh, duyệt từng vạch và tạo polygon vùng xe chạy giữa hai vạch kề nhau.
+- Mở, sửa và xác nhận tag ảnh độc lập với nhận diện hình. Đối chiếu thêm nội dung ảnh Road v1.0 khi CVAT trả tên frame chung.
+
+## [2.14.3] - 2026-11-20
+
+### Sửa lỗi
+
+- Giữ riêng các polyline vạch sơn chạm nhau trong mask và giảm điểm thừa dọc theo vạch.
+- Phân biệt bóng đèn đang sáng với vỏ màu và phản xạ. Gợi ý hướng đèn từ dấu hiệu trên bóng và vỏ.
+
+## [2.14.2] - 2026-11-20
+
+### Sửa lỗi
+
+- Đối chiếu bốn tag theo bảng 28 ảnh Road v1.0 Ngày 11 và hiển thị chênh lệch với giá trị đã lưu.
+- Giữ tâm vệt sơn, chiều gần xe ra xa và quy tắc vị trí lane cho camera fisheye phía sau.
+- Kết hợp nhận diện đèn và biển ở nhiều độ phân giải, giữ hình chữ nhật độc lập với thuộc tính loại đèn.
+
+## [2.14.1] - 2026-11-20
+
+### Sửa lỗi
+
+- Tách vùng xe chạy thành polygon theo từng làn và gợi ý thuộc tính vạch làn từ hình học và màu sơn.
+- Đọc tag hiện có, gợi ý tag từ tên frame và lưu thay đổi vào đúng tag CVAT.
+- Sửa lỗi logger của updater và dùng Git fast-forward để giữ an toàn cho thay đổi cục bộ.
+
+## [2.14.0] - 2026-11-20
+
+### Thêm mới
+
+- Tự nhận diện schema cảnh đường bộ trong CVAT. Tạo đề xuất polyline, polygon và khung chữ nhật, cho phép chỉnh thuộc tính và chọn tag theo từng frame.
+
+## [2.13.3] - 2026-11-20
+
+### Sửa lỗi
+
+- Tự chọn mô hình phân vùng cho nhãn Polygon và Mask, đồng bộ lựa chọn tác vụ với mô hình và giữ đường viền hợp lệ khi lưu vào CVAT.
+- Khôi phục Handjet và Manrope có dấu tiếng Việt bằng font đóng gói cục bộ.
+
 
 
 
