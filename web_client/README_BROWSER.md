@@ -43,6 +43,24 @@ Với bộ Road v1.0 Ngày 11, danh sách [28 ảnh trong lab](../configs/road_d
 
 Lane đi theo tâm từng vệt sơn từ gần xe ra xa. Các vệt cạnh nhau giữ polyline riêng, kể cả hai nét của vạch đôi. Đoạn thẳng dùng ít điểm, đoạn cong giữ đủ điểm để bám hình. Vùng `drivable` vẫn được tách thành các polygon theo ranh giới làn xác định được.
 
+### Review bằng tay và báo cáo plain text
+
+Trong **Kiểm thử → Review bằng tay**, điền tên Reviewer, bấm **Bắt đầu**, **Tạm dừng** hoặc **Kết thúc**. Đồng hồ và nội dung lưu riêng theo máy chủ/job trên trình duyệt; tải lại trang vẫn tiếp tục phiên đang chạy. Time là thời điểm báo cáo (cập nhật khi kết thúc), Duration là thời gian đã chạy, trừ các khoảng tạm dừng. Có thể chỉnh cả hai trước khi xuất.
+
+**Thu thập / cập nhật tất cả issues của job** đọc mọi trang issues, cả đang mở và đã xử lý, cùng toàn bộ bình luận của mọi người mà tài khoản hiện tại có quyền đọc. Lỗi có cùng nội dung đầu tiên được gom thành một nhóm với danh sách tên ảnh. Mặc định báo cáo kèm mã issue, người tạo, trạng thái và các bình luận; có thể tắt phần chi tiết. Đồng bộ lại giữ các sửa đổi nội dung/ảnh và lựa chọn đưa vào báo cáo. Nếu đọc API không đầy đủ, giữ nguyên bản nháp cũ và báo lỗi.
+
+Thêm ghi chú bằng tay với một tên ảnh hoặc URL mỗi dòng; **Thêm ảnh đang xem** lấy tên frame hiện tại. Link CVAT có `?frame=N` thuộc cùng job được đổi thành tên ảnh khi đọc được metadata; link ảnh trực tiếp hoặc link job khác được giữ nguyên. Bấm **Thêm nhóm lỗi**, nhập kết luận, rồi **Copy plain text**. Báo cáo theo cấu trúc `Reviewer`, `Time`, `Duration`, `Job id`, `Job link`, `Các issues`, danh sách ảnh đánh số và kết luận `->`. Đây là bản review cục bộ, không tạo/sửa issues hay bình luận trên CVAT.
+
+### Chiếu cuboid 3D lên ảnh camera
+
+Box được chiếu trực tiếp trên các ô camera đang mở trong CVAT (cam01, cam03, cam05…), không cần mở cửa sổ riêng. Khi tạo, di chuyển, xoay, đổi kích thước hoặc ẩn cuboid, lớp chiếu cập nhật từ trạng thái CVAT trong bộ nhớ, kể cả trước khi lưu. Trong tab **Bộ lọc**, dùng **Chiếu trực tiếp trên các ô camera** và **Hiện tên nhãn trên camera** để bật/tắt. Frame chưa có cuboid sẽ không có box.
+
+**Tự chuyển camera theo box đang chọn / vừa đặt** mặc định bật. Khi chọn, đặt hoặc sửa một cuboid, ô camera đầu tiên của frame hiện tại tự đổi sang góc thấy box rõ hơn, xét cả camera chưa mở trong các ô. Công cụ ưu tiên kích thước box và vị trí gần tâm ảnh, giữ góc hiện tại nếu chênh lệch nhỏ để tránh nhảy liên tục. Các ô camera khác giữ nguyên. Box ngoài tầm nhìn hoặc camera thiếu hiệu chuẩn sẽ không gây chuyển góc. Tắt công tắc này để chọn camera thủ công; thư viện chọn camera đang mở bằng tay cũng được giữ nguyên.
+
+Ưu tiên calibration JSON đã nhập, sau đó metadata camera của CVAT. Với bộ VF có tên frame `s01f18.pcd` (sequence 01–05), công cụ có sẵn calibration của từng sequence/camera. Hỗ trợ `cam_intrinsic`, đảo `cam_to_velo` sang LiDAR → camera và tính méo ống kính Brown–Conrady trên ảnh gốc. Kích thước lớp chiếu bám theo phần ảnh thật, kể cả khi ô camera có khoảng trống hai bên hoặc trên/dưới.
+
+Với bộ dữ liệu khác, mở **Hiệu chuẩn camera** trong Bộ lọc và nhập JSON cho camera đang chọn, hoặc cả file VF `calib.json`. JSON tổng quát nhận `intrinsic_matrix` 3×3 và `extrinsic_matrix` 3×4 hoặc 4×4 theo chiều LiDAR → camera; `image_width`, `image_height` là kích thước ảnh dùng để hiệu chuẩn. Có thể thêm `distortion: [k1,k2,p1,p2,k3]`; ảnh đã khử méo dùng hệ số 0. Calibration được nhớ theo task/camera. Camera thiếu hiệu chuẩn sẽ báo rõ trong trạng thái; không tự dùng ma trận của camera khác.
+
 Hộp đèn và biển dùng đề xuất kết hợp YOLOE và YOLO11, lọc chiều cao hộp từ 8 px và gợi ý `edge_zone` cho fisheye. AutoCVAT gợi ý màu đèn từ bóng đang sáng và hướng đèn từ bóng hoặc hình dạng vỏ. Hướng khó xác định, màu không rõ và các thuộc tính biển còn thiếu được hiển thị để duyệt.
 
 Đặt hai checkpoint chính thức vào thư mục `weights/` của AI Server. YOLOE-26 cần Ultralytics 8.4.0 trở lên.

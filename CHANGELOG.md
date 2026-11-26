@@ -5,6 +5,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 ---
 
+
+## [2.16.0] - 2026-11-26
+
+### Cải Tiến / Sửa Lỗi
+- Thêm chiếu cuboid 3D lên ảnh camera, tự chuyển camera và review bằng tay xuất báo cáo plain text
+
 ## [2.15.1] - 2026-11-20
 
 - Tách thao tác nạp lại extension cục bộ khỏi thao tác kéo bản mới từ GitHub.

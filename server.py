@@ -773,7 +773,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.15.1"
+    version="2.16.0"
 )
 
 app.add_middleware(
@@ -1279,7 +1279,7 @@ def health_check():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     return {
         "status": "online",
-        "service": "AutoCVAT Assistant API Server v2.11",
+        "service": "AutoCVAT Assistant API Server v2.16",
         "version": get_current_version(),
         "device": device,
         "device_name": device_name,

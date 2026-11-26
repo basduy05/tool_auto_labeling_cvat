@@ -32,7 +32,7 @@
             if (!style) {
                 style = document.createElement('style');
                 style.id = visibilityStyleId;
-                style.textContent = '#autocvat-widget-root, #autocvat-widget-root *, #autocvat-preview-modal, #autocvat-ab-modal, #autocvat-global-popover, #autocvat-canvas-overlay, #autocvat-road-guide-dialog { display: none !important; }';
+                style.textContent = '#autocvat-widget-root, #autocvat-widget-root *, #autocvat-preview-modal, #autocvat-ab-modal, #autocvat-global-popover, #autocvat-canvas-overlay, #autocvat-road-guide-dialog, [id^="autocvat-camera-layer-"] { display: none !important; }';
                 (document.head || document.documentElement).appendChild(style);
             }
             for (const dialog of document.querySelectorAll('dialog[id^="autocvat-"][open]')) {

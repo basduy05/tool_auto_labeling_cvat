@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AutoCVAT Assistant - Team A-005 Crack The Egg
 // @namespace    http://tampermonkey.net/
-// @version      2.15.1
+// @version      2.16.0
 // @description  Gán nhãn tự động chuẩn Team A-005 Crack The Egg: Hỗ trợ cvat.edufun.ai & CVAT Online HTTPS, Pose VF17 & Face Landmarks, Zero-Reload in-memory RAM
 // @author       AutoCVAT Team A-005
 // @match        https://cvat.edufun.ai/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 
 /**
- * AutoCVAT v2.15.1 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.16.0 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -47,7 +47,7 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.15.1';
+    const APP_VERSION = '2.16.0';
     const APP_COMMIT_SHA = 'faab501';
 
     // =========================================================================
@@ -695,6 +695,11 @@ const ICONS = {
             border-color: #2563eb;
             box-shadow: 3px 3px 0px #2563eb;
         }
+        #autocvat-qa-view-manual { font-size: 12px; line-height: 1.5; }
+        #autocvat-qa-view-manual label { display: block; margin-bottom: 8px; min-width: 0; }
+        #autocvat-qa-view-manual textarea { font-size: 12px; font-weight: 500; line-height: 1.5; resize: vertical; }
+        #autocvat-qa-view-manual button { min-height: 34px; }
+        #autocvat-review-groups > section > label { display: flex; align-items: center; gap: 6px; }
 
         /* Thẻ khuyến nghị Model */
         #autocvat-model-eval-card {
@@ -1395,12 +1400,32 @@ const ICONS = {
                     <div data-display-controls></div>
                     <button type="button" class="autocvat-btn-secondary" id="autocvat-display-reset">Khôi phục tất cả</button>
                     <p id="autocvat-display-status" role="status" style="margin:8px 0;"></p>
+                    <section style="border-top:1px solid #cbd5e1;padding-top:12px;margin-top:12px;">
+                        <strong>Box 3D trên ảnh camera</strong>
+                        <label class="autocvat-switch-label" style="margin-top:10px;">
+                            <input type="checkbox" id="autocvat-camera-enabled" checked> Chiếu trực tiếp trên các ô camera
+                        </label>
+                        <label class="autocvat-switch-label" style="margin-top:8px;">
+                            <input type="checkbox" id="autocvat-camera-names" checked> Hiện tên nhãn trên camera
+                        </label>
+                        <label class="autocvat-switch-label" style="margin-top:8px;">
+                            <input type="checkbox" id="autocvat-camera-follow" checked> Tự chuyển camera theo box đang chọn / vừa đặt
+                        </label>
+                        <p style="margin:6px 0;font-size:12px;">Đổi góc ở ô camera đầu tiên. Các ô còn lại giữ nguyên.</p>
+                        <p id="autocvat-camera-status" role="status"></p>
+                        <details><summary>Hiệu chuẩn camera</summary>
+                            <p>Tự đọc metadata CVAT hoặc calibration VF theo tên frame sXXfYY.</p>
+                            <label>Camera <select class="autocvat-select" id="autocvat-camera-choice"></select></label>
+                            <label>Nhập JSON <input type="file" id="autocvat-camera-file" accept=".json,application/json"></label>
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-camera-clear">Dùng lại hiệu chuẩn tự động</button>
+                        </details>
+                    </section>
                 </div>
 
                 <!-- TAB KIỂM THỬ: UNIVERSAL AUTOQC STUDIO -->
                 <div id="autocvat-tab-qa" style="display: none;">
                     <!-- CẤU HÌNH HỢP ĐỒNG DỮ LIỆU (ODCS v3.2 & PANDERA SCHEMA) -->
-                    <div style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; box-shadow: 2px 2px 0 #000;">
+                    <div id="autocvat-qa-contract-panel" style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; box-shadow: 2px 2px 0 #000;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
                             <span style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; color: #1e293b;">📜 Hợp Đồng Dữ Liệu (ODCS v3.2)</span>
                             <span style="font-size: 8.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #e0f2fe; color: #0284c7; border: 1px solid #38bdf8;">Pandera Engine</span>
@@ -1431,6 +1456,45 @@ const ICONS = {
                         <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-golden" style="flex: 1; padding: 6px 6px; font-size: 10.5px; font-weight: 700; border-radius: 4px; border: 2px solid #000000; background: #ffffff; color: #475569; box-shadow: 2px 2px 0px #000000; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.15s ease;">
                             <span>📦</span> Golden Dataset (.zip)
                         </button>
+                        <button type="button" class="autocvat-qa-subtab-btn autocvat-btn-secondary" id="autocvat-qa-btn-mode-manual" style="flex:1;">Review bằng tay</button>
+                    </div>
+
+                    <div id="autocvat-qa-view-manual" style="display:none;">
+                        <p style="margin:0 0 10px;">Review job đang mở, lưu nháp trên trình duyệt và copy báo cáo plain text.</p>
+                        <label>Reviewer <input id="autocvat-review-name" class="autocvat-input" autocomplete="name" placeholder="Họ và tên người review"></label>
+                        <p id="autocvat-review-job" style="overflow-wrap:anywhere;"></p>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;">
+                            <output id="autocvat-review-clock" aria-label="Thời gian review" style="font:700 24px var(--autocvat-font-body);font-variant-numeric:tabular-nums;">00:00</output>
+                            <button type="button" id="autocvat-review-start" class="autocvat-btn-secondary">Bắt đầu</button>
+                            <button type="button" id="autocvat-review-pause" class="autocvat-btn-secondary">Tạm dừng</button>
+                            <button type="button" id="autocvat-review-finish" class="autocvat-btn-secondary">Kết thúc</button>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                            <label>Time (thời điểm báo cáo)<input type="datetime-local" id="autocvat-review-time" class="autocvat-input"></label>
+                            <label>Duration (mm:ss / hh:mm:ss)<input id="autocvat-review-duration" class="autocvat-input" value="00:00" inputmode="numeric"></label>
+                        </div>
+                        <p style="font-size:12px;">Đồng hồ tiếp tục khi tải lại trang; bấm Tạm dừng khi nghỉ. Mỗi job có bản nháp riêng.</p>
+                        <button type="button" id="autocvat-review-sync" class="autocvat-btn-secondary">Thu thập / cập nhật tất cả issues của job</button>
+                        <p style="font-size:12px;">Gồm mọi người tạo, cả đang mở và đã xử lý, cùng các bình luận mà tài khoản hiện tại có quyền đọc. Bản sửa trong báo cáo không ghi ngược lên CVAT.</p>
+                        <label><input type="checkbox" id="autocvat-review-details" checked> Kèm mã issue, người tạo, trạng thái và toàn bộ bình luận</label>
+                        <div id="autocvat-review-groups" style="display:grid;gap:10px;margin:12px 0;"></div>
+                        <fieldset style="border:1px solid #cbd5e1;border-radius:6px;padding:10px;margin:12px 0;min-width:0;">
+                            <legend>Thêm nhóm lỗi bằng tay</legend>
+                            <label>Nội dung lỗi<textarea id="autocvat-review-note" class="autocvat-input" rows="3" placeholder="Kiểm tra lại point 4, nội suy chưa chính xác…"></textarea></label>
+                            <label>ID frame / tên ảnh / link ảnh<textarea id="autocvat-review-images" class="autocvat-input" rows="4" placeholder="61,64,65&#10;66-70&#10;week2-human-pose/G01/G01_061.jpg&#10;https://…/tasks/359/jobs/1408?frame=61"></textarea></label>
+                            <p style="font-size:12px;">ID là số Frame hiển thị trong CVAT (bắt đầu từ 0). Nhận số lẻ, danh sách cách nhau bởi dấu phẩy hoặc dải 61-68; bấm Thêm nhóm lỗi để đổi thành tên ảnh.</p>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                                <button type="button" id="autocvat-review-current" class="autocvat-btn-secondary">Thêm ảnh đang xem</button>
+                                <button type="button" id="autocvat-review-add" class="autocvat-btn-secondary">Thêm nhóm lỗi</button>
+                            </div>
+                        </fieldset>
+                        <label>Kết luận / yêu cầu chỉnh sửa<textarea id="autocvat-review-conclusion" class="autocvat-input" rows="3" placeholder="Kiểm tra lại tai và khớp vai… → duyệt sau khi chỉnh sửa"></textarea></label>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+                            <button type="button" id="autocvat-review-preview" class="autocvat-btn-secondary">Xem báo cáo</button>
+                            <button type="button" id="autocvat-review-copy" class="autocvat-btn-primary">Copy plain text</button>
+                        </div>
+                        <textarea id="autocvat-review-report" class="autocvat-input" rows="12" readonly aria-label="Báo cáo review plain text" style="white-space:pre-wrap;"></textarea>
+                        <p id="autocvat-review-status" role="status" style="overflow-wrap:anywhere;"></p>
                     </div>
 
                     <!-- CHẾ ĐỘ 1: KIỂM ĐỊNH JOB CVAT (LIVE JOB QC) -->
@@ -2826,6 +2890,10 @@ const ICONS = {
                         }
                         if (!reduxStore && fiber.stateNode && fiber.stateNode.store) {
                             reduxStore = fiber.stateNode.store;
+                        }
+                        if (!reduxStore && typeof fiber.memoizedProps?.store?.getState === 'function' &&
+                            typeof fiber.memoizedProps.store.subscribe === 'function') {
+                            reduxStore = fiber.memoizedProps.store;
                         }
                         if (!changeFrameFn && fiber.stateNode && typeof fiber.stateNode.changeFrame === 'function') {
                             changeFrameFn = fiber.stateNode.changeFrame.bind(fiber.stateNode);
@@ -8235,42 +8303,19 @@ quality_gate_policy:
         });
     }
 
-    // Lắng nghe chuyển đổi Chế độ con (Sub-tabs) trong Tab Kiểm thử
-    const btnModeJob = document.getElementById('autocvat-qa-btn-mode-job');
-    const btnModeGolden = document.getElementById('autocvat-qa-btn-mode-golden');
-    const viewJob = document.getElementById('autocvat-qa-view-job');
-    const viewGolden = document.getElementById('autocvat-qa-view-golden');
-
-    if (btnModeJob && btnModeGolden && viewJob && viewGolden) {
-        btnModeJob.addEventListener('click', () => {
-            btnModeJob.style.background = '#fbbf24';
-            btnModeJob.style.color = '#000000';
-            btnModeJob.style.fontWeight = '800';
-            btnModeJob.style.borderColor = '#000000';
-
-            btnModeGolden.style.background = '#ffffff';
-            btnModeGolden.style.color = '#475569';
-            btnModeGolden.style.fontWeight = '700';
-            btnModeGolden.style.borderColor = '#000000';
-
-            viewJob.style.display = 'block';
-            viewGolden.style.display = 'none';
-        });
-
-        btnModeGolden.addEventListener('click', () => {
-            btnModeGolden.style.background = '#fbbf24';
-            btnModeGolden.style.color = '#000000';
-            btnModeGolden.style.fontWeight = '800';
-            btnModeGolden.style.borderColor = '#000000';
-
-            btnModeJob.style.background = '#ffffff';
-            btnModeJob.style.color = '#475569';
-            btnModeJob.style.fontWeight = '700';
-            btnModeJob.style.borderColor = '#000000';
-
-            viewGolden.style.display = 'block';
-            viewJob.style.display = 'none';
-        });
+    // All QA modes share one navigation state.
+    for (const mode of ['job', 'golden', 'manual']) {
+        document.getElementById('autocvat-qa-btn-mode-' + mode).onclick = () => {
+            document.getElementById('autocvat-qa-contract-panel').style.display = mode === 'manual' ? 'none' : 'block';
+            for (const name of ['job', 'golden', 'manual']) {
+                const selected = name === mode;
+                const button = document.getElementById('autocvat-qa-btn-mode-' + name);
+                button.style.background = selected ? '#fbbf24' : '#ffffff';
+                button.style.color = selected ? '#000000' : '#475569';
+                button.setAttribute('aria-pressed', String(selected));
+                document.getElementById('autocvat-qa-view-' + name).style.display = selected ? 'block' : 'none';
+            }
+        };
     }
 
     const btnScanJob = document.getElementById('autocvat-btn-qa-scan-job');
@@ -8282,6 +8327,873 @@ quality_gate_policy:
     const btnJobAuditCsv = document.getElementById('autocvat-btn-qa-job-audit-csv');
     if (btnJobAuditCsv) btnJobAuditCsv.addEventListener('click', () => downloadLatestJobAuditCsv());
 
+
+    function parseManualReviewFrameIDs(value) {
+        let text = value.trim().replace(/^(?:(?:frame|id(?:\s*ảnh)?|ảnh|image)\s*[:=#]?\s*|#)/iu, '');
+        if (!/^[\d\s,;#\-–—]+$/.test(text)) return null;
+        text = text.replace(/[–—]/g, '-').replace(/\s*-\s*/g, '-');
+        const frames = [];
+        for (const token of text.split(/[,;\s]+/).filter(Boolean)) {
+            const match = /^#?(\d+)(?:-(\d+))?$/.exec(token);
+            if (!match) throw new Error('ID frame không hợp lệ: ' + value);
+            const first = Number(match[1]), last = Number(match[2] ?? match[1]);
+            if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || last < first || last - first >= 500) {
+                throw new Error('Dải frame phải tăng dần và tối đa 500 ảnh.');
+            }
+            for (let frame = first; frame <= last; frame++) frames.push(frame);
+            if (frames.length > 500) throw new Error('Mỗi nhóm tối đa 500 ID frame.');
+        }
+        return [...new Set(frames)];
+    }
+
+    function formatManualReviewDuration(milliseconds) {
+        const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
+        const two = n => String(n).padStart(2, '0');
+        return seconds >= 3600 ? [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(two).join(':') :
+            [Math.floor(seconds / 60), seconds % 60].map(two).join(':');
+    }
+
+    function buildManualReviewReport(draft, now = Date.now()) {
+        const two = n => String(n).padStart(2, '0');
+        const time = new Date(draft.reportAt || now);
+        const stamp = two(time.getHours()) + ':' + two(time.getMinutes()) + ' ' + two(time.getDate()) + '/' + two(time.getMonth() + 1);
+        const duration = (draft.elapsedMs || 0) + (draft.runningSince ? Math.max(0, now - draft.runningSince) : 0);
+        const lines = ['Reviewer: ' + (draft.reviewer || '').trim(), 'Time: ' + stamp,
+            'Duration: ' + formatManualReviewDuration(duration), 'Job id: ' + draft.jobId,
+            'Job link: ' + draft.jobLink, '', 'Các issues:'];
+        const groups = (draft.groups || []).filter(group => group.selected !== false);
+        for (const group of groups) {
+            lines.push('', '- ' + group.text.trim());
+            [...new Set(group.files.map(value => value.trim()).filter(Boolean))].forEach((file, i) => lines.push((i + 1) + '. ' + file));
+            if (draft.includeDetails !== false && group.details) lines.push('', group.details);
+        }
+        if (!groups.length) lines.push('', '(Chưa có issue được đưa vào báo cáo)');
+        if (draft.conclusion?.trim()) lines.push('', '-> ' + draft.conclusion.trim());
+        return lines.join('\n');
+    }
+
+    async function fetchManualReviewPages(path) {
+        const rows = [], seen = new Set();
+        let next = new URL(path, location.origin), expected = null;
+        while (next) {
+            if (next.origin !== location.origin || !next.pathname.startsWith('/api/') || seen.has(next.href)) {
+                throw new Error('Đường dẫn phân trang CVAT không hợp lệ.');
+            }
+            seen.add(next.href);
+            const response = await fetch(next.href, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('CVAT HTTP ' + response.status + '. Kiểm tra đăng nhập và quyền đọc issues.');
+            const page = await response.json();
+            if (Array.isArray(page)) { rows.push(...page); next = null; }
+            else {
+                if (!Array.isArray(page.results)) throw new Error('CVAT trả về danh sách không hợp lệ.');
+                if (expected === null && Number.isFinite(page.count)) expected = page.count;
+                rows.push(...page.results);
+                next = page.next ? new URL(page.next, next) : null;
+            }
+        }
+        if (expected !== null && rows.length < expected) throw new Error('Chưa tải đủ các trang dữ liệu. Bấm cập nhật lại.');
+        return rows;
+    }
+
+    function initializeManualReview() {
+        window.__autocvatManualReviewCleanup?.();
+        const el = name => document.getElementById('autocvat-review-' + name);
+        let draft = null, jobKey = '', revision = 0, stopped = false, busy = false, storageWarning = false;
+        const message = text => { el('status').textContent = text; };
+        const localDate = value => {
+            const date = new Date(value);
+            return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        };
+        const elapsed = () => (draft.elapsedMs || 0) + (draft.runningSince ? Math.max(0, Date.now() - draft.runningSince) : 0);
+        const save = () => {
+            if (!draft || !jobKey) return;
+            try { localStorage.setItem(jobKey, JSON.stringify(draft)); }
+            catch { storageWarning = true; message('Không lưu được bản nháp trên trình duyệt. Hãy copy báo cáo trước khi đóng trang.'); }
+        };
+        const preview = () => {
+            el('report').value = draft ? buildManualReviewReport(draft) : '';
+        };
+        const renderClock = () => {
+            if (!draft) return;
+            const duration = formatManualReviewDuration(elapsed());
+            el('clock').textContent = duration + (draft.runningSince ? ' · đang chạy' : '');
+            if (document.activeElement !== el('duration')) el('duration').value = duration;
+            el('duration').disabled = !!draft.runningSince;
+            el('start').textContent = draft.startedAt ? 'Tiếp tục' : 'Bắt đầu';
+            el('start').disabled = !!draft.runningSince || !draft.jobId;
+            el('pause').disabled = !draft.runningSince;
+            el('finish').disabled = !draft.startedAt;
+        };
+        const lines = value => [...new Set(value.split(/\r?\n/).map(text => text.trim().replace(/^(?:\d+[.)]|[-*])\s+/, '')).filter(Boolean))];
+        const renderGroups = () => {
+            const root = el('groups');
+            root.replaceChildren();
+            for (const group of draft.groups) {
+                const card = document.createElement('section');
+                card.style.cssText = 'padding:10px;border:1px solid #cbd5e1;border-radius:6px;min-width:0;background:white;';
+                const label = document.createElement('label'), selected = document.createElement('input');
+                selected.type = 'checkbox'; selected.checked = group.selected !== false;
+                label.append(selected, ' ' + (group.source === 'cvat' ? 'CVAT · ' + group.issueIds.length + ' issue' : 'Ghi chú thủ công'));
+                selected.onchange = () => { group.selected = selected.checked; save(); preview(); };
+                const text = document.createElement('textarea');
+                text.className = 'autocvat-input'; text.rows = 3; text.value = group.text; text.setAttribute('aria-label', 'Nội dung nhóm lỗi');
+                text.oninput = () => { group.text = text.value; group.editedText = true; save(); preview(); };
+                const files = document.createElement('textarea');
+                files.className = 'autocvat-input'; files.rows = Math.min(6, Math.max(2, group.files.length)); files.value = group.files.join('\n');
+                files.setAttribute('aria-label', 'Danh sách ảnh của nhóm lỗi');
+                files.oninput = () => { group.files = lines(files.value); group.editedFiles = true; save(); preview(); };
+                card.append(label, text, files);
+                if (group.details) {
+                    const details = document.createElement('details'), summary = document.createElement('summary'), content = document.createElement('pre');
+                    summary.textContent = 'Người tạo, trạng thái và bình luận';
+                    content.textContent = group.details; content.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;';
+                    details.append(summary, content); card.append(details);
+                }
+                if (group.source !== 'cvat') {
+                    const remove = document.createElement('button');
+                    remove.type = 'button'; remove.className = 'autocvat-btn-secondary'; remove.textContent = 'Bỏ nhóm ghi chú';
+                    remove.onclick = () => { draft.groups = draft.groups.filter(item => item !== group); save(); renderGroups(); preview(); };
+                    card.append(remove);
+                }
+                root.append(card);
+            }
+        };
+        const readJob = () => {
+            const job = getJobIdFromUrl();
+            const nextKey = job ? 'autocvat_manual_review:' + location.origin + ':' + job : '';
+            if (nextKey === jobKey && draft) return;
+            revision++;
+            busy = false; jobKey = nextKey;
+            let saved = null, reviewer = '';
+            try { saved = JSON.parse(localStorage.getItem(jobKey) || 'null'); reviewer = localStorage.getItem('autocvat_review_name') || ''; } catch {}
+            const task = getTaskIdFromUrl();
+            const path = task && job ? '/tasks/' + task + '/jobs/' + job : location.pathname;
+            draft = saved && String(saved.jobId) === String(job) && Array.isArray(saved.groups) ? saved : {
+                jobId: job || '', jobLink: location.origin + path, reviewer,
+                elapsedMs: 0, runningSince: null, startedAt: null, reportAt: Date.now(), groups: [], conclusion: '',
+                pendingNote: '', pendingImages: '', includeDetails: true
+            };
+            el('name').value = draft.reviewer;
+            el('time').value = localDate(draft.reportAt || Date.now());
+            el('conclusion').value = draft.conclusion || '';
+            el('note').value = draft.pendingNote || '';
+            el('images').value = draft.pendingImages || '';
+            el('details').checked = draft.includeDetails !== false;
+            el('job').textContent = 'Job ' + (job || '—') + ' · ' + draft.jobLink;
+            el('sync').disabled = !job; el('current').disabled = !job;
+            el('add').disabled = !job; el('copy').disabled = !job;
+            renderGroups(); renderClock(); preview();
+            message(job ? 'Bản nháp được lưu riêng cho job này.' : 'Mở một job CVAT để bắt đầu review.');
+        };
+        const filename = async (job, frame) => {
+            const ctx = getCvatInternalContext();
+            const instance = ctx.reduxStore?.getState()?.annotation?.job?.instance || ctx.jobInstance;
+            if (String(instance?.id) === String(job) && instance.frames?.get) {
+                const data = await instance.frames.get(frame, false, 1);
+                if (data.filename) return data.filename;
+            }
+            // Keep a usable frame link if this CVAT build does not expose frame metadata.
+            return draft.jobLink + '?frame=' + frame;
+        };
+        const captureJob = () => ({ key: jobKey, rev: revision, job: draft.jobId, link: draft.jobLink });
+        const current = context => !stopped && context.key === jobKey && context.rev === revision &&
+            String(getJobIdFromUrl()) === String(context.job);
+        const resolveImages = async (values, context) => {
+            const files = [];
+            for (const line of values) {
+                const frames = parseManualReviewFrameIDs(line);
+                if (frames) {
+                    for (const frame of frames) {
+                        try { files.push(await filename(context.job, frame)); }
+                        catch (error) { throw new Error('Không đọc được frame ' + frame + ': ' + error.message); }
+                        if (!current(context)) throw new Error('Job đã thay đổi.');
+                    }
+                    continue;
+                }
+                let file = line;
+                if (/^https?:\/\//i.test(line) || line.startsWith('/tasks/')) {
+                    const url = new URL(line, location.origin);
+                    const linkedJob = /\/jobs\/(\d+)/.exec(url.pathname)?.[1], frame = url.searchParams.get('frame');
+                    if (url.origin === location.origin && linkedJob === String(context.job) && /^\d+$/.test(frame || '')) {
+                        try { file = await filename(context.job, Number(frame)); } catch {}
+                    }
+                }
+                files.push(file);
+                if (!current(context)) throw new Error('Job đã thay đổi.');
+            }
+            return [...new Set(files)];
+        };
+        el('start').onclick = () => {
+            readJob(); if (!draft.jobId || draft.runningSince) return;
+            draft.startedAt ||= Date.now(); draft.runningSince = Date.now(); save(); renderClock(); preview();
+        };
+        const pause = () => { draft.elapsedMs = elapsed(); draft.runningSince = null; };
+        el('pause').onclick = () => { readJob(); pause(); save(); renderClock(); preview(); };
+        el('finish').onclick = () => {
+            readJob(); pause(); draft.reportAt = Date.now(); el('time').value = localDate(draft.reportAt);
+            save(); renderClock(); preview(); message('Đã kết thúc đồng hồ. Có thể sửa báo cáo rồi copy.');
+        };
+        el('name').oninput = () => {
+            draft.reviewer = el('name').value;
+            try { localStorage.setItem('autocvat_review_name', draft.reviewer); } catch {}
+            save(); preview();
+        };
+        el('time').onchange = () => {
+            const value = new Date(el('time').value).getTime();
+            if (Number.isFinite(value)) { draft.reportAt = value; save(); preview(); }
+        };
+        el('duration').onchange = () => {
+            const value = el('duration').value.trim(), parts = value.split(':').map(Number);
+            if (!/^\d+:\d{2}(:\d{2})?$/.test(value) || parts.at(-1) >= 60 || (parts.length === 3 && parts[1] >= 60)) {
+                message('Duration dùng mm:ss hoặc hh:mm:ss.'); return;
+            }
+            draft.elapsedMs = (parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1]) * 1000;
+            save(); renderClock(); preview();
+        };
+        for (const [field, prop] of [['note', 'pendingNote'], ['images', 'pendingImages'], ['conclusion', 'conclusion']]) {
+            el(field).oninput = () => { draft[prop] = el(field).value; save(); preview(); };
+        }
+        el('details').onchange = () => { draft.includeDetails = el('details').checked; save(); preview(); };
+        el('current').onclick = async () => {
+            readJob(); const context = captureJob(), frame = getCurrentFrameNumber();
+            try {
+                const file = await filename(context.job, frame);
+                if (!current(context)) return;
+                draft.pendingImages = [...new Set([...lines(el('images').value), file])].join('\n');
+                el('images').value = draft.pendingImages; save();
+                message('Đã thêm ảnh frame ' + frame + '.');
+            } catch (error) { if (current(context)) message('Không đọc được ảnh: ' + error.message); }
+        };
+        el('add').onclick = async () => {
+            readJob();
+            if (!el('note').value.trim()) { message('Nhập nội dung lỗi trước khi thêm nhóm.'); return; }
+            const context = captureJob(), note = el('note').value, images = el('images').value;
+            el('add').disabled = true;
+            try {
+                const files = await resolveImages(lines(images), context);
+                if (!current(context)) return;
+                draft.groups.push({ id: 'manual:' + Date.now() + ':' + Math.random().toString(36).slice(2), source: 'manual',
+                    selected: true, text: note.trim(), files: [...new Set(files)] });
+                // Preserve any new text typed while resolving pasted frame links.
+                if (el('note').value === note && el('images').value === images) {
+                    draft.pendingNote = ''; draft.pendingImages = ''; el('note').value = ''; el('images').value = '';
+                }
+                save(); renderGroups(); preview(); message('Đã thêm nhóm lỗi vào báo cáo.');
+            } catch (error) { if (current(context)) message('Không thêm được nhóm lỗi: ' + error.message); }
+            finally { if (current(context)) el('add').disabled = false; }
+        };
+        el('sync').onclick = async () => {
+            readJob(); if (busy || !draft.jobId) return;
+            const context = captureJob(); busy = true; el('sync').disabled = true;
+            message('Đang đọc tất cả issues và bình luận của mọi người…');
+            try {
+                const issues = await fetchManualReviewPages('/api/issues?job_id=' + encodeURIComponent(context.job) + '&page_size=100');
+                if (issues.some(issue => String(issue.job?.id ?? issue.job) !== String(context.job))) throw new Error('CVAT trả về issue của job khác.');
+                const names = new Map(), collected = [];
+                let cursor = 0, completed = 0;
+                const results = await Promise.allSettled(Array.from({ length: Math.min(4, issues.length) }, async () => {
+                    while (cursor < issues.length && current(context)) {
+                        const issue = issues[cursor++];
+                        const comments = Array.isArray(issue.comments) ? issue.comments :
+                            await fetchManualReviewPages('/api/comments?issue_id=' + encodeURIComponent(issue.id) + '&page_size=100');
+                        if (comments.some(comment => String(comment.issue?.id ?? comment.issue) !== String(issue.id))) throw new Error('Bình luận không khớp issue.');
+                        comments.sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')) || a.id - b.id);
+                        if (!names.has(issue.frame)) names.set(issue.frame, filename(context.job, issue.frame));
+                        const file = await names.get(issue.frame);
+                        collected.push({ issue, comments, file });
+                        completed++;
+                        if (current(context)) message('Đã đọc ' + completed + '/' + issues.length + ' issues…');
+                    }
+                }));
+                const failures = results.filter(result => result.status === 'rejected');
+                if (failures.length) throw new Error([...new Set(failures.map(result => result.reason.message))].join('; '));
+                if (!current(context)) return;
+                const author = user => [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || 'Không rõ người tạo';
+                const groups = new Map();
+                for (const { issue, comments, file } of collected.sort((a, b) => a.issue.id - b.issue.id)) {
+                    const text = comments[0]?.message || issue.message || '(Issue chưa có nội dung)';
+                    if (!groups.has(text)) groups.set(text, { id: 'cvat:' + issue.id, source: 'cvat', selected: true,
+                        text, files: [], details: '', issueIds: [] });
+                    const group = groups.get(text);
+                    group.issueIds.push(issue.id); group.files.push(file);
+                    group.details += (group.details ? '\n\n' : '') + 'Issue #' + issue.id + ' · ' + (issue.resolved ? 'Đã xử lý' : 'Đang mở') +
+                        ' · ' + author(issue.owner) + '\nẢnh: ' + file + '\n' +
+                        comments.map(comment => author(comment.owner) + ': ' + comment.message).join('\n');
+                }
+                const previous = new Map(draft.groups.filter(group => group.source === 'cvat').map(group => [group.id, group]));
+                const imported = [...groups.values()].map(group => {
+                    const old = previous.get(group.id);
+                    return { ...group, selected: old?.selected !== false,
+                        text: old?.editedText ? old.text : group.text, editedText: !!old?.editedText,
+                        files: old?.editedFiles ? old.files : [...new Set(group.files)], editedFiles: !!old?.editedFiles };
+                });
+                draft.groups = [...imported, ...draft.groups.filter(group => group.source !== 'cvat')];
+                save(); renderGroups(); preview();
+                message('Đã thu thập đủ ' + issues.length + ' issues (' + issues.filter(issue => issue.resolved).length +
+                    ' đã xử lý), gồm mọi người tạo. Các lỗi cùng nội dung được gom theo danh sách ảnh.' +
+                    (storageWarning ? ' Bản nháp chưa lưu được; hãy copy báo cáo.' : ''));
+            } catch (error) {
+                if (current(context)) message('Chưa thu thập đầy đủ: ' + error.message + ' Bản nháp trước được giữ nguyên.');
+            } finally {
+                if (current(context)) { busy = false; el('sync').disabled = false; }
+            }
+        };
+        el('preview').onclick = () => { readJob(); preview(); };
+        el('copy').onclick = async () => {
+            readJob(); preview();
+            if (!draft.reviewer.trim()) { message('Điền tên Reviewer trước khi copy.'); el('name').focus(); return; }
+            if (draft.pendingNote?.trim() || draft.pendingImages?.trim()) {
+                message('Còn ghi chú chưa thêm vào báo cáo. Bấm Thêm nhóm lỗi trước khi copy.'); return;
+            }
+            const context = captureJob();
+            try {
+                const resolved = [];
+                for (const group of draft.groups.filter(item => item.selected !== false)) {
+                    resolved.push([group, await resolveImages(group.files, context)]);
+                }
+                if (!current(context)) return;
+                for (const [group, files] of resolved) group.files = files;
+                save(); renderGroups(); preview();
+            } catch (error) { if (current(context)) message('Không đổi được ID ảnh: ' + error.message); return; }
+            const text = el('report').value;
+            try { await navigator.clipboard.writeText(text); message('Đã copy báo cáo plain text.'); }
+            catch {
+                el('report').focus(); el('report').select();
+                let copied = false;
+                try { copied = document.execCommand('copy'); } catch {}
+                message(copied ? 'Đã copy báo cáo plain text.' : 'Đã chọn toàn bộ báo cáo. Nhấn Ctrl+C để copy.');
+            }
+        };
+        const timer = setInterval(() => { readJob(); renderClock(); }, 1000);
+        window.__autocvatManualReviewCleanup = () => { stopped = true; revision++; clearInterval(timer); save(); };
+        readJob();
+        // Prefer the CVAT profile; never assume the example reviewer is the current account.
+        const profileRevision = revision;
+        fetch('/api/users/self', { credentials: 'same-origin' }).then(response => response.ok ? response.json() : null).then(user => {
+            if (stopped || profileRevision !== revision || draft.reviewer.trim() || !user) return;
+            draft.reviewer = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || '';
+            el('name').value = draft.reviewer; save(); preview();
+        }).catch(() => {});
+    }
+
+    initializeManualReview();
+
+    function cameraLensRadiusLimit(distortion) {
+        const [k1, k2, , , k3] = distortion;
+        const slope = r => 1 + 3 * k1 * r + 5 * k2 * r * r + 7 * k3 * r * r * r;
+        const a = 21 * k3, b = 10 * k2, c = 3 * k1;
+        let critical = [];
+        if (Math.abs(a) > 1e-15) {
+            const delta = b * b - 4 * a * c;
+            if (delta >= 0) critical = [(-b - Math.sqrt(delta)) / (2 * a), (-b + Math.sqrt(delta)) / (2 * a)];
+        } else if (Math.abs(b) > 1e-15) critical = [-c / b];
+        const ends = [...critical.filter(r => r > 0 && r < 10000), 10000].sort((x, y) => x - y);
+        let low = 0;
+        for (const end of ends) {
+            if (slope(end) <= 1e-12) {
+                let high = end;
+                for (let iteration = 0; iteration < 64; iteration++) {
+                    const middle = (low + high) / 2;
+                    if (slope(middle) > 1e-12) low = middle;
+                    else high = middle;
+                }
+                return low;
+            }
+            low = end;
+        }
+        return Infinity;
+    }
+
+    function parseCameraCalibration(value) {
+        if (!value || typeof value !== 'object') throw new Error('File calibration phải là một đối tượng JSON.');
+        const intrinsic = value.intrinsic_matrix || value.intrinsicMatrix || value.K || value.cam_intrinsic;
+        let raw = value.extrinsic_matrix || value.extrinsicMatrix || value.lidar_to_camera || value.cam_to_velo;
+        const matrix = (rows, height, width) => Array.isArray(rows) && rows.length === height &&
+            rows.every(row => Array.isArray(row) && row.length === width && row.every(Number.isFinite));
+        if (!matrix(intrinsic, 3, 3) || !(matrix(raw, 3, 4) || matrix(raw, 4, 4))) {
+            throw new Error('Cần intrinsic_matrix 3×3 và extrinsic_matrix 3×4 hoặc 4×4, từ LiDAR sang camera.');
+        }
+        if (intrinsic[0][0] <= 0 || intrinsic[1][1] <= 0 ||
+            intrinsic[2].some((n, index) => Math.abs(n - (index === 2 ? 1 : 0)) > 1e-8)) {
+            throw new Error('Ma trận nội tại camera không hợp lệ.');
+        }
+        if (raw.length === 4 && raw[3].some((n, index) => Math.abs(n - (index === 3 ? 1 : 0)) > 1e-8)) {
+            throw new Error('Hàng cuối extrinsic_matrix phải là [0, 0, 0, 1].');
+        }
+        if (value.cam_to_velo && raw === value.cam_to_velo) {
+            raw = [0, 1, 2].map(i => {
+                const row = [0, 1, 2].map(j => raw[j][i]);
+                return [...row, -row.reduce((sum, n, j) => sum + n * raw[j][3], 0)];
+            });
+        }
+        const extrinsic = raw.slice(0, 3);
+        const rows = extrinsic.map(row => row.slice(0, 3));
+        const dot = (a, b) => a.reduce((sum, n, i) => sum + n * b[i], 0);
+        const det = rows[0][0] * (rows[1][1] * rows[2][2] - rows[1][2] * rows[2][1]) -
+            rows[0][1] * (rows[1][0] * rows[2][2] - rows[1][2] * rows[2][0]) +
+            rows[0][2] * (rows[1][0] * rows[2][1] - rows[1][1] * rows[2][0]);
+        if (Math.abs(det - 1) > 0.02 || rows.some((row, i) => rows.some((other, j) =>
+            Math.abs(dot(row, other) - (i === j ? 1 : 0)) > 0.02))) {
+            throw new Error('Phần quay của extrinsic_matrix phải là ma trận quay trực chuẩn.');
+        }
+        const imageWidth = value.image_width, imageHeight = value.image_height;
+        if ((imageWidth !== undefined || imageHeight !== undefined) &&
+            (!Number.isFinite(imageWidth) || !Number.isFinite(imageHeight) || imageWidth <= 0 || imageHeight <= 0)) {
+            throw new Error('image_width và image_height phải là kích thước ảnh hiệu chuẩn.');
+        }
+        const distortion = value.distortion || [0, 0, 0, 0, 0];
+        if (!Array.isArray(distortion) || distortion.length !== 5 || !distortion.every(Number.isFinite)) {
+            throw new Error('distortion phải gồm 5 hệ số k1, k2, p1, p2, k3.');
+        }
+        return { intrinsic, extrinsic, imageWidth, imageHeight, distortion,
+            radiusLimit: cameraLensRadiusLimit(distortion) };
+    }
+
+    function clipCameraImageEdge(a, b, width, height) {
+        const delta = [b[0] - a[0], b[1] - a[1]];
+        let low = 0, high = 1;
+        const p = [-delta[0], delta[0], -delta[1], delta[1]];
+        const q = [a[0], width - 1 - a[0], a[1], height - 1 - a[1]];
+        for (let i = 0; i < 4; i++) {
+            if (Math.abs(p[i]) < 1e-12) { if (q[i] < 0) return null; continue; }
+            const t = q[i] / p[i];
+            if (p[i] < 0) low = Math.max(low, t);
+            else high = Math.min(high, t);
+            if (low > high) return null;
+        }
+        return [a.map((n, i) => n + low * delta[i]), a.map((n, i) => n + high * delta[i])];
+    }
+
+    function projectCameraCuboid(points, calibration, width, height) {
+        if (!Array.isArray(points) || points.length < 9 || !points.slice(0, 9).every(Number.isFinite) ||
+            points.slice(6, 9).some(n => n <= 0)) return [];
+        const [cx, cy, cz, rx, ry, rz, sx, sy, sz] = points;
+        const cos = [rx, ry, rz].map(Math.cos), sin = [rx, ry, rz].map(Math.sin);
+        const corners = [];
+        for (const xSign of [-1, 1]) for (const ySign of [-1, 1]) for (const zSign of [-1, 1]) {
+            // CVAT uses THREE.Euler XYZ. Apply Rz, then Ry, then Rx.
+            let x = xSign * sx / 2, y = ySign * sy / 2, z = zSign * sz / 2;
+            [x, y] = [cos[2] * x - sin[2] * y, sin[2] * x + cos[2] * y];
+            [x, z] = [cos[1] * x + sin[1] * z, -sin[1] * x + cos[1] * z];
+            [y, z] = [cos[0] * y - sin[0] * z, sin[0] * y + cos[0] * z];
+            corners.push(calibration.extrinsic.map(row => row[0] * (x + cx) + row[1] * (y + cy) + row[2] * (z + cz) + row[3]));
+        }
+        const project = point => {
+            const x = point[0] / point[2], y = point[1] / point[2], r2 = x * x + y * y;
+            if (r2 > calibration.radiusLimit) return null;
+            const [k1, k2, p1, p2, k3] = calibration.distortion;
+            const radial = 1 + k1 * r2 + k2 * r2 * r2 + k3 * r2 * r2 * r2;
+            const normalized = [x * radial + 2 * p1 * x * y + p2 * (r2 + 2 * x * x),
+                y * radial + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y, 1];
+            const v = calibration.intrinsic.map(row => row.reduce((sum, n, i) => sum + n * normalized[i], 0));
+            return [v[0] / v[2] * (calibration.imageWidth ? width / calibration.imageWidth : 1),
+                v[1] / v[2] * (calibration.imageHeight ? height / calibration.imageHeight : 1)];
+        };
+        const edges = [];
+        for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {
+            const j = i ^ bit;
+            if (j < i) continue;
+            let a = corners[i], b = corners[j];
+            if (a[2] < 0.1 && b[2] < 0.1) continue;
+            if (a[2] < 0.1 || b[2] < 0.1) {
+                const t = (0.1 - a[2]) / (b[2] - a[2]);
+                const cut = a.map((n, index) => n + (b[index] - n) * t);
+                if (a[2] < 0.1) a = cut;
+                else b = cut;
+            }
+            const steps = calibration.distortion.some(n => n !== 0) ? 20 : 1;
+            let previous = project(a);
+            for (let step = 1; step <= steps; step++) {
+                const current = project(a.map((n, index) => n + (b[index] - n) * step / steps));
+                if (previous && current && [...previous, ...current].every(Number.isFinite)) {
+                    const clipped = clipCameraImageEdge(previous, current, width, height);
+                    if (clipped) edges.push(clipped);
+                }
+                previous = current;
+            }
+        }
+        return edges;
+    }
+
+    // VF Day 13 calibration from the local sequence_01..05 calib.json files.
+    // Camera-to-LiDAR transforms are inverted by parseCameraCalibration.
+    const VF_CAMERA_CALIBRATIONS = {"sequence_01":{"cam01":{"cam_intrinsic":[[958.8315,-0.1807,934.9871],[0.0,962.3082,519.1207],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9999534974732871,-0.009643464521598512,8.051683924663496e-05,-0.1361792713644952],[-1.2307778763168131e-09,-0.008348949911626491,-0.9999651469103177,-0.37258354515466463],[0.009643800648122605,-0.9999186460044607,0.008348561652491204,-0.30314162226999714],[0.0,0.0,0.0,1.0]],"distortion":[-0.3121,0.1024,0.00032953,-0.00039793,-0.0158],"image_width":1920,"image_height":1020},"cam03":{"cam_intrinsic":[[1938.34597,0.0,959.5],[0.0,1937.09807,509.5],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9998287608014427,-0.015228841723035692,0.01051339402984839,0.04181118289529858],[-0.010210157080755415,-0.019854744273440694,-0.9997507398457992,-0.41499761434330606],[0.015433786529508064,-0.9996868867348472,0.019695855496793313,-0.3082907020726868],[0.0,0.0,0.0,1.0]],"distortion":[-0.58121,0.43896,0.00764,0.00029,0.0],"image_width":1920,"image_height":1020},"cam05":{"cam_intrinsic":[[956.1788,-0.0261,942.1158],[0.0,957.3191,534.9691],[0.0,0.0,1.0]],"cam_to_velo":[[0.6842090902109125,0.012757768318256146,0.729174300301576,0.9349271554284222],[-0.7291952147824502,-0.0037992814583245327,0.6842951879114569,-1.2496662959908535],[0.011500417867694623,-0.9999113984788539,0.00670340069892017,-0.9903790922932432],[0.0,0.0,0.0,1.0]],"distortion":[-0.3223,0.1121,0.00013163,-0.0006059,-0.0184],"image_width":1920,"image_height":1020},"cam06":{"cam_intrinsic":[[960.1722,0.0,930.9725],[0.0,961.0462,527.6315],[0.0,0.0,1.0]],"cam_to_velo":[[-0.525463591505783,0.0071184770899436756,0.850786307650613,0.8263699919401531],[-0.8508081951418305,-8.935304239132691e-05,-0.5254763620711543,1.6370361027886502],[-0.003664571099697145,-0.9999746593289022,0.006103410415620236,-0.7769119609339724],[0.0,0.0,0.0,1.0]],"distortion":[-0.341,0.1383,-0.00035166,0.00023264,-0.0284],"image_width":1920,"image_height":1020},"cam07":{"cam_intrinsic":[[958.7242,0.0,945.0733],[0.0,959.2743,541.1526],[0.0,0.0,1.0]],"cam_to_velo":[[-0.5273318034792174,-0.01631569334742189,-0.8495027764462861,-0.8282493982163052],[0.8492717132659491,-0.04032296151382653,-0.5264139206186268,1.6631609489815502],[-0.025665659657904794,-0.999053480513104,0.03512003685899612,-0.7729286642791661],[0.0,0.0,0.0,1.0]],"distortion":[-0.3242,0.1146,0.0002508,-0.00031052,-0.0195],"image_width":1920,"image_height":1020},"cam08":{"cam_intrinsic":[[961.418,-0.688,933.048],[0.0,961.514,538.496],[0.0,0.0,1.0]],"cam_to_velo":[[0.6132847181908445,-0.009673687973318135,-0.789802680544053,-0.9412443183374661],[0.78984828266435,0.0016348837624844403,0.6133001039680819,-1.2455806990314335],[-0.004641638261802694,-0.9999518722999012,0.008643395060306203,-0.9910797743882116],[0.0,0.0,0.0,1.0]],"distortion":[-0.3346,0.1279,0.0002404,0.00030117,-0.0239],"image_width":1920,"image_height":1020},"cam09":{"cam_intrinsic":[[957.3874,0.0,957.7912],[0.0,960.8491,565.3051],[0.0,0.0,1.0]],"cam_to_velo":[[0.9998517048167529,-0.003323376135220238,-0.016897441998615672,-0.0034352980838943292],[0.017026539610460134,0.04367488712155676,0.9989006963576573,0.7653180798050733],[-0.0025817288637973246,-0.9990402691613501,0.04372499594157453,-0.22627067796646783],[0.0,0.0,0.0,1.0]],"distortion":[-0.3152,0.1068,1.0109e-05,0.00014344,-0.0174],"image_width":1920,"image_height":1020}},"sequence_02":{"cam01":{"cam_intrinsic":[[958.8315,-0.1807,934.9871],[0.0,962.3082,519.1207],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9999534974732871,-0.009643464521598512,8.051683924663496e-05,-0.1361792713644952],[-1.2307778763168131e-09,-0.008348949911626491,-0.9999651469103177,-0.37258354515466463],[0.009643800648122605,-0.9999186460044607,0.008348561652491204,-0.30314162226999714],[0.0,0.0,0.0,1.0]],"distortion":[-0.3121,0.1024,0.00032953,-0.00039793,-0.0158],"image_width":1920,"image_height":1020},"cam03":{"cam_intrinsic":[[1938.34597,0.0,959.5],[0.0,1937.09807,509.5],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9998287608014427,-0.015228841723035692,0.01051339402984839,0.04181118289529858],[-0.010210157080755415,-0.019854744273440694,-0.9997507398457992,-0.41499761434330606],[0.015433786529508064,-0.9996868867348472,0.019695855496793313,-0.3082907020726868],[0.0,0.0,0.0,1.0]],"distortion":[-0.58121,0.43896,0.00764,0.00029,0.0],"image_width":1920,"image_height":1020},"cam05":{"cam_intrinsic":[[956.1788,-0.0261,942.1158],[0.0,957.3191,534.9691],[0.0,0.0,1.0]],"cam_to_velo":[[0.6842090902109125,0.012757768318256146,0.729174300301576,0.9349271554284222],[-0.7291952147824502,-0.0037992814583245327,0.6842951879114569,-1.2496662959908535],[0.011500417867694623,-0.9999113984788539,0.00670340069892017,-0.9903790922932432],[0.0,0.0,0.0,1.0]],"distortion":[-0.3223,0.1121,0.00013163,-0.0006059,-0.0184],"image_width":1920,"image_height":1020},"cam06":{"cam_intrinsic":[[960.1722,0.0,930.9725],[0.0,961.0462,527.6315],[0.0,0.0,1.0]],"cam_to_velo":[[-0.525463591505783,0.0071184770899436756,0.850786307650613,0.8263699919401531],[-0.8508081951418305,-8.935304239132691e-05,-0.5254763620711543,1.6370361027886502],[-0.003664571099697145,-0.9999746593289022,0.006103410415620236,-0.7769119609339724],[0.0,0.0,0.0,1.0]],"distortion":[-0.341,0.1383,-0.00035166,0.00023264,-0.0284],"image_width":1920,"image_height":1020},"cam07":{"cam_intrinsic":[[958.7242,0.0,945.0733],[0.0,959.2743,541.1526],[0.0,0.0,1.0]],"cam_to_velo":[[-0.5273318034792174,-0.01631569334742189,-0.8495027764462861,-0.8282493982163052],[0.8492717132659491,-0.04032296151382653,-0.5264139206186268,1.6631609489815502],[-0.025665659657904794,-0.999053480513104,0.03512003685899612,-0.7729286642791661],[0.0,0.0,0.0,1.0]],"distortion":[-0.3242,0.1146,0.0002508,-0.00031052,-0.0195],"image_width":1920,"image_height":1020},"cam08":{"cam_intrinsic":[[961.418,-0.688,933.048],[0.0,961.514,538.496],[0.0,0.0,1.0]],"cam_to_velo":[[0.6132847181908445,-0.009673687973318135,-0.789802680544053,-0.9412443183374661],[0.78984828266435,0.0016348837624844403,0.6133001039680819,-1.2455806990314335],[-0.004641638261802694,-0.9999518722999012,0.008643395060306203,-0.9910797743882116],[0.0,0.0,0.0,1.0]],"distortion":[-0.3346,0.1279,0.0002404,0.00030117,-0.0239],"image_width":1920,"image_height":1020},"cam09":{"cam_intrinsic":[[957.3874,0.0,957.7912],[0.0,960.8491,565.3051],[0.0,0.0,1.0]],"cam_to_velo":[[0.9998517048167529,-0.003323376135220238,-0.016897441998615672,-0.0034352980838943292],[0.017026539610460134,0.04367488712155676,0.9989006963576573,0.7653180798050733],[-0.0025817288637973246,-0.9990402691613501,0.04372499594157453,-0.22627067796646783],[0.0,0.0,0.0,1.0]],"distortion":[-0.3152,0.1068,1.0109e-05,0.00014344,-0.0174],"image_width":1920,"image_height":1020}},"sequence_03":{"cam01":{"cam_intrinsic":[[958.8315,-0.1807,934.9871],[0.0,962.3082,519.1207],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9999534974732871,-0.009643464521598512,8.051683924663496e-05,-0.1361792713644952],[-1.2307778763168131e-09,-0.008348949911626491,-0.9999651469103177,-0.37258354515466463],[0.009643800648122605,-0.9999186460044607,0.008348561652491204,-0.30314162226999714],[0.0,0.0,0.0,1.0]],"distortion":[-0.3121,0.1024,0.00032953,-0.00039793,-0.0158],"image_width":1920,"image_height":1020},"cam03":{"cam_intrinsic":[[1938.34597,0.0,959.5],[0.0,1937.09807,509.5],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9998287608014427,-0.015228841723035692,0.01051339402984839,0.04181118289529858],[-0.010210157080755415,-0.019854744273440694,-0.9997507398457992,-0.41499761434330606],[0.015433786529508064,-0.9996868867348472,0.019695855496793313,-0.3082907020726868],[0.0,0.0,0.0,1.0]],"distortion":[-0.58121,0.43896,0.00764,0.00029,0.0],"image_width":1920,"image_height":1020},"cam05":{"cam_intrinsic":[[956.1788,-0.0261,942.1158],[0.0,957.3191,534.9691],[0.0,0.0,1.0]],"cam_to_velo":[[0.6842090902109125,0.012757768318256146,0.729174300301576,0.9349271554284222],[-0.7291952147824502,-0.0037992814583245327,0.6842951879114569,-1.2496662959908535],[0.011500417867694623,-0.9999113984788539,0.00670340069892017,-0.9903790922932432],[0.0,0.0,0.0,1.0]],"distortion":[-0.3223,0.1121,0.00013163,-0.0006059,-0.0184],"image_width":1920,"image_height":1020},"cam06":{"cam_intrinsic":[[960.1722,0.0,930.9725],[0.0,961.0462,527.6315],[0.0,0.0,1.0]],"cam_to_velo":[[-0.525463591505783,0.0071184770899436756,0.850786307650613,0.8263699919401531],[-0.8508081951418305,-8.935304239132691e-05,-0.5254763620711543,1.6370361027886502],[-0.003664571099697145,-0.9999746593289022,0.006103410415620236,-0.7769119609339724],[0.0,0.0,0.0,1.0]],"distortion":[-0.341,0.1383,-0.00035166,0.00023264,-0.0284],"image_width":1920,"image_height":1020},"cam07":{"cam_intrinsic":[[958.7242,0.0,945.0733],[0.0,959.2743,541.1526],[0.0,0.0,1.0]],"cam_to_velo":[[-0.5273318034792174,-0.01631569334742189,-0.8495027764462861,-0.8282493982163052],[0.8492717132659491,-0.04032296151382653,-0.5264139206186268,1.6631609489815502],[-0.025665659657904794,-0.999053480513104,0.03512003685899612,-0.7729286642791661],[0.0,0.0,0.0,1.0]],"distortion":[-0.3242,0.1146,0.0002508,-0.00031052,-0.0195],"image_width":1920,"image_height":1020},"cam08":{"cam_intrinsic":[[961.418,-0.688,933.048],[0.0,961.514,538.496],[0.0,0.0,1.0]],"cam_to_velo":[[0.6132847181908445,-0.009673687973318135,-0.789802680544053,-0.9412443183374661],[0.78984828266435,0.0016348837624844403,0.6133001039680819,-1.2455806990314335],[-0.004641638261802694,-0.9999518722999012,0.008643395060306203,-0.9910797743882116],[0.0,0.0,0.0,1.0]],"distortion":[-0.3346,0.1279,0.0002404,0.00030117,-0.0239],"image_width":1920,"image_height":1020},"cam09":{"cam_intrinsic":[[957.3874,0.0,957.7912],[0.0,960.8491,565.3051],[0.0,0.0,1.0]],"cam_to_velo":[[0.9998517048167529,-0.003323376135220238,-0.016897441998615672,-0.0034352980838943292],[0.017026539610460134,0.04367488712155676,0.9989006963576573,0.7653180798050733],[-0.0025817288637973246,-0.9990402691613501,0.04372499594157453,-0.22627067796646783],[0.0,0.0,0.0,1.0]],"distortion":[-0.3152,0.1068,1.0109e-05,0.00014344,-0.0174],"image_width":1920,"image_height":1020}},"sequence_04":{"cam01":{"cam_intrinsic":[[958.8315,-0.1807,934.9871],[0.0,962.3082,519.1207],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9999534974732871,-0.009643464521598512,8.051683924663496e-05,-0.1361792713644952],[-1.2307778763168131e-09,-0.008348949911626491,-0.9999651469103177,-0.37258354515466463],[0.009643800648122605,-0.9999186460044607,0.008348561652491204,-0.30314162226999714],[0.0,0.0,0.0,1.0]],"distortion":[-0.3121,0.1024,0.00032953,-0.00039793,-0.0158],"image_width":1920,"image_height":1020},"cam03":{"cam_intrinsic":[[1938.34597,0.0,959.5],[0.0,1937.09807,509.5],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9998287608014427,-0.015228841723035692,0.01051339402984839,0.04181118289529858],[-0.010210157080755415,-0.019854744273440694,-0.9997507398457992,-0.41499761434330606],[0.015433786529508064,-0.9996868867348472,0.019695855496793313,-0.3082907020726868],[0.0,0.0,0.0,1.0]],"distortion":[-0.58121,0.43896,0.00764,0.00029,0.0],"image_width":1920,"image_height":1020},"cam05":{"cam_intrinsic":[[956.1788,-0.0261,942.1158],[0.0,957.3191,534.9691],[0.0,0.0,1.0]],"cam_to_velo":[[0.6842090902109125,0.012757768318256146,0.729174300301576,0.9349271554284222],[-0.7291952147824502,-0.0037992814583245327,0.6842951879114569,-1.2496662959908535],[0.011500417867694623,-0.9999113984788539,0.00670340069892017,-0.9903790922932432],[0.0,0.0,0.0,1.0]],"distortion":[-0.3223,0.1121,0.00013163,-0.0006059,-0.0184],"image_width":1920,"image_height":1020},"cam06":{"cam_intrinsic":[[960.1722,0.0,930.9725],[0.0,961.0462,527.6315],[0.0,0.0,1.0]],"cam_to_velo":[[-0.525463591505783,0.0071184770899436756,0.850786307650613,0.8263699919401531],[-0.8508081951418305,-8.935304239132691e-05,-0.5254763620711543,1.6370361027886502],[-0.003664571099697145,-0.9999746593289022,0.006103410415620236,-0.7769119609339724],[0.0,0.0,0.0,1.0]],"distortion":[-0.341,0.1383,-0.00035166,0.00023264,-0.0284],"image_width":1920,"image_height":1020},"cam07":{"cam_intrinsic":[[958.7242,0.0,945.0733],[0.0,959.2743,541.1526],[0.0,0.0,1.0]],"cam_to_velo":[[-0.5273318034792174,-0.01631569334742189,-0.8495027764462861,-0.8282493982163052],[0.8492717132659491,-0.04032296151382653,-0.5264139206186268,1.6631609489815502],[-0.025665659657904794,-0.999053480513104,0.03512003685899612,-0.7729286642791661],[0.0,0.0,0.0,1.0]],"distortion":[-0.3242,0.1146,0.0002508,-0.00031052,-0.0195],"image_width":1920,"image_height":1020},"cam08":{"cam_intrinsic":[[961.418,-0.688,933.048],[0.0,961.514,538.496],[0.0,0.0,1.0]],"cam_to_velo":[[0.6132847181908445,-0.009673687973318135,-0.789802680544053,-0.9412443183374661],[0.78984828266435,0.0016348837624844403,0.6133001039680819,-1.2455806990314335],[-0.004641638261802694,-0.9999518722999012,0.008643395060306203,-0.9910797743882116],[0.0,0.0,0.0,1.0]],"distortion":[-0.3346,0.1279,0.0002404,0.00030117,-0.0239],"image_width":1920,"image_height":1020},"cam09":{"cam_intrinsic":[[957.3874,0.0,957.7912],[0.0,960.8491,565.3051],[0.0,0.0,1.0]],"cam_to_velo":[[0.9998517048167529,-0.003323376135220238,-0.016897441998615672,-0.0034352980838943292],[0.017026539610460134,0.04367488712155676,0.9989006963576573,0.7653180798050733],[-0.0025817288637973246,-0.9990402691613501,0.04372499594157453,-0.22627067796646783],[0.0,0.0,0.0,1.0]],"distortion":[-0.3152,0.1068,1.0109e-05,0.00014344,-0.0174],"image_width":1920,"image_height":1020}},"sequence_05":{"cam01":{"cam_intrinsic":[[958.8315,-0.1807,934.9871],[0.0,962.3082,519.1207],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9999534974732871,-0.009643464521598512,8.051683924663496e-05,-0.1361792713644952],[-1.2307778763168131e-09,-0.008348949911626491,-0.9999651469103177,-0.37258354515466463],[0.009643800648122605,-0.9999186460044607,0.008348561652491204,-0.30314162226999714],[0.0,0.0,0.0,1.0]],"distortion":[-0.3121,0.1024,0.00032953,-0.00039793,-0.0158],"image_width":1920,"image_height":1020},"cam03":{"cam_intrinsic":[[1938.34597,0.0,959.5],[0.0,1937.09807,509.5],[0.0,0.0,1.0]],"cam_to_velo":[[-0.9998287608014427,-0.015228841723035692,0.01051339402984839,0.04181118289529858],[-0.010210157080755415,-0.019854744273440694,-0.9997507398457992,-0.41499761434330606],[0.015433786529508064,-0.9996868867348472,0.019695855496793313,-0.3082907020726868],[0.0,0.0,0.0,1.0]],"distortion":[-0.58121,0.43896,0.00764,0.00029,0.0],"image_width":1920,"image_height":1020},"cam05":{"cam_intrinsic":[[956.1788,-0.0261,942.1158],[0.0,957.3191,534.9691],[0.0,0.0,1.0]],"cam_to_velo":[[0.6842090902109125,0.012757768318256146,0.729174300301576,0.9349271554284222],[-0.7291952147824502,-0.0037992814583245327,0.6842951879114569,-1.2496662959908535],[0.011500417867694623,-0.9999113984788539,0.00670340069892017,-0.9903790922932432],[0.0,0.0,0.0,1.0]],"distortion":[-0.3223,0.1121,0.00013163,-0.0006059,-0.0184],"image_width":1920,"image_height":1020},"cam06":{"cam_intrinsic":[[960.1722,0.0,930.9725],[0.0,961.0462,527.6315],[0.0,0.0,1.0]],"cam_to_velo":[[-0.525463591505783,0.0071184770899436756,0.850786307650613,0.8263699919401531],[-0.8508081951418305,-8.935304239132691e-05,-0.5254763620711543,1.6370361027886502],[-0.003664571099697145,-0.9999746593289022,0.006103410415620236,-0.7769119609339724],[0.0,0.0,0.0,1.0]],"distortion":[-0.341,0.1383,-0.00035166,0.00023264,-0.0284],"image_width":1920,"image_height":1020},"cam07":{"cam_intrinsic":[[958.7242,0.0,945.0733],[0.0,959.2743,541.1526],[0.0,0.0,1.0]],"cam_to_velo":[[-0.5273318034792174,-0.01631569334742189,-0.8495027764462861,-0.8282493982163052],[0.8492717132659491,-0.04032296151382653,-0.5264139206186268,1.6631609489815502],[-0.025665659657904794,-0.999053480513104,0.03512003685899612,-0.7729286642791661],[0.0,0.0,0.0,1.0]],"distortion":[-0.3242,0.1146,0.0002508,-0.00031052,-0.0195],"image_width":1920,"image_height":1020},"cam08":{"cam_intrinsic":[[961.418,-0.688,933.048],[0.0,961.514,538.496],[0.0,0.0,1.0]],"cam_to_velo":[[0.6132847181908445,-0.009673687973318135,-0.789802680544053,-0.9412443183374661],[0.78984828266435,0.0016348837624844403,0.6133001039680819,-1.2455806990314335],[-0.004641638261802694,-0.9999518722999012,0.008643395060306203,-0.9910797743882116],[0.0,0.0,0.0,1.0]],"distortion":[-0.3346,0.1279,0.0002404,0.00030117,-0.0239],"image_width":1920,"image_height":1020},"cam09":{"cam_intrinsic":[[957.3874,0.0,957.7912],[0.0,960.8491,565.3051],[0.0,0.0,1.0]],"cam_to_velo":[[0.9998517048167529,-0.003323376135220238,-0.016897441998615672,-0.0034352980838943292],[0.017026539610460134,0.04367488712155676,0.9989006963576573,0.7653180798050733],[-0.0025817288637973246,-0.9990402691613501,0.04372499594157453,-0.22627067796646783],[0.0,0.0,0.0,1.0]],"distortion":[-0.3152,0.1068,1.0109e-05,0.00014344,-0.0174],"image_width":1920,"image_height":1020}}};
+
+    function cameraCuboidViewScore(points, calibration, width, height) {
+        if (!Array.isArray(points) || points.length < 9 || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 0;
+        const depth = calibration.extrinsic[2].slice(0, 3).reduce((sum, n, i) => sum + n * points[i], calibration.extrinsic[2][3]);
+        if (depth < 0.1) return 0;
+        const edges = projectCameraCuboid(points, calibration, width, height);
+        if (!edges.length) return 0;
+        const positions = edges.flat();
+        const xs = positions.map(p => p[0]), ys = positions.map(p => p[1]);
+        const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+        if (right - left < 3 || bottom - top < 3) return 0;
+        const area = (right - left) * (bottom - top) / (width * height);
+        const distance = Math.hypot((left + right) / width - 1, (top + bottom) / height - 1) / Math.SQRT2;
+        return (1 - distance) + Math.log1p(area * 100) * 0.2;
+    }
+
+    function initializeCameraProjection() {
+        window.__autocvatCameraProjectionCleanup?.();
+        const enabled = document.getElementById('autocvat-camera-enabled');
+        const names = document.getElementById('autocvat-camera-names');
+        const follow = document.getElementById('autocvat-camera-follow');
+        const status = document.getElementById('autocvat-camera-status');
+        const choice = document.getElementById('autocvat-camera-choice');
+        const upload = document.getElementById('autocvat-camera-file');
+        const layers = new Map(), overrides = new Map();
+        let boundStore = null, unsubscribe = null, context = null;
+        let key = '', epoch = 0, info = null, fallbackStates = [], loading = false, animation = 0, stopped = false;
+        let lastFallback = 0, serial = 0, notice = '', retryAfter = 0;
+        let imageChoices = null, choicesLoading = false, choicesRetry = 0;
+        let seenIDs = null, followID = null, lastActiveID, followSignature = '', followNotice = '', switching = false;
+        const optionKey = 'autocvat_camera_inline_options';
+        try {
+            const saved = JSON.parse(localStorage.getItem(optionKey) || '{}');
+            enabled.checked = saved.enabled !== false;
+            names.checked = saved.names !== false;
+            follow.checked = saved.follow !== false;
+        } catch {}
+        const saveOptions = () => {
+            try { localStorage.setItem(optionKey, JSON.stringify({ enabled: enabled.checked, names: names.checked, follow: follow.checked })); } catch {}
+            followSignature = '';
+            if (!follow.checked) followNotice = '';
+            schedule();
+        };
+        enabled.onchange = names.onchange = follow.onchange = saveOptions;
+        const basename = value => String(value || '').replace(/\\/g, '/').split('/').at(-1).replace(/\.[^.]+$/, '');
+        const overrideKey = camera => 'autocvat_camera_calibration:' + location.origin + ':' + getTaskIdFromUrl() + ':' + camera;
+        const resetLayers = () => {
+            for (const { svg } of layers.values()) svg.remove();
+            layers.clear();
+        };
+        const setStatus = text => { if (status.textContent !== text) status.textContent = text; };
+        const calibrationFor = camera => {
+            let manual = overrides.get(overrideKey(camera));
+            if (!manual) {
+                try { manual = JSON.parse(localStorage.getItem(overrideKey(camera)) || 'null'); } catch {}
+            }
+            if (manual) return { value: parseCameraCalibration(manual), source: 'JSON đã nhập' };
+            const metadata = info?.calibratedRelatedImagesMetadata || [];
+            const matches = metadata.filter(item => basename(item.name) === basename(camera));
+            if (matches.length === 1) return { value: parseCameraCalibration(matches[0]), source: 'Metadata CVAT' };
+            const sequence = /(?:^|\/)s(\d{2})f\d+\.pcd$/i.exec(String(info?.filename || '').replace(/\\/g, '/'));
+            const vf = sequence && VF_CAMERA_CALIBRATIONS['sequence_' + sequence[1]]?.[basename(camera)];
+            if (vf) return { value: parseCameraCalibration(vf), source: 'VF sequence_' + sequence[1] };
+            throw new Error('thiếu calibration');
+        };
+        const readOffset = wrapper => {
+            const prop = Object.keys(wrapper).find(name => name.startsWith('__reactFiber$'));
+            let fiber = prop && wrapper[prop];
+            for (let depth = 0; fiber && depth < 12; depth++, fiber = fiber.return) {
+                const offset = fiber.memoizedProps?.offset;
+                if (Array.isArray(offset) && offset.length === 2 && Number.isFinite(offset[0])) return offset[0];
+            }
+            return 0;
+        };
+        // Use CVAT's own camera selector, so its canvas, name and selected offset stay in sync.
+        // Hide only the selector opened by this operation; never interfere with a user's gallery.
+        const switchCamera = async (wrapper, camera, ticket) => {
+            const button = wrapper.querySelector('.cvat-context-image-setup-button');
+            if (!button || switching || document.querySelector('.cvat-context-image-overlay')) return false;
+            switching = true;
+            const hide = document.createElement('style');
+            hide.textContent = '.cvat-context-image-overlay { visibility: hidden !important; }';
+            document.head.append(hide);
+            let gallery = null;
+            try {
+                button.click();
+                for (let attempt = 0; attempt < 30; attempt++) {
+                    await new Promise(resolve => setTimeout(resolve, 16));
+                    gallery = document.querySelector('.cvat-context-image-overlay');
+                    if (stopped || ticket !== epoch || !follow.checked || !enabled.checked || !wrapper.isConnected) return false;
+                    if (!gallery) continue;
+                    const item = [...gallery.querySelectorAll('.cvat-context-image-gallery-item')].find(node =>
+                        basename(node.querySelector('.cvat-context-image-gallery-item-name')?.textContent.trim()) === basename(camera));
+                    const canvas = item?.querySelector('canvas');
+                    if (!canvas) return false;
+                    canvas.click();
+                    followNotice = 'Tự chuyển: ' + camera;
+                    return true;
+                }
+                return false;
+            } finally {
+                gallery?.querySelector('.cvat-context-image-close-button')?.click();
+                hide.remove();
+                switching = false;
+                schedule();
+            }
+        };
+        const loadImageChoices = async (instance, frame, ticket) => {
+            choicesLoading = true;
+            try {
+                const images = await instance.frames.contextImage(frame);
+                if (stopped || ticket !== epoch) return;
+                imageChoices = Object.entries(images).map(([camera, image]) => ({ camera, width: image.width, height: image.height }));
+            } catch {
+                if (ticket === epoch) { choicesRetry = Date.now() + 5000; followNotice = 'Chưa đọc được danh sách camera.'; }
+            } finally {
+                if (ticket === epoch) { choicesLoading = false; schedule(); }
+            }
+        };
+        const followCuboid = (cuboids, activeID, panels, instance, frame) => {
+            const id = item => item.clientID ?? item.id;
+            const ids = new Set(cuboids.map(id));
+            const added = seenIDs && cuboids.filter(item => !seenIDs.has(id(item)));
+            if (added?.length) followID = id(added.at(-1));
+            else if (activeID !== lastActiveID) followID = activeID;
+            lastActiveID = activeID;
+            seenIDs = ids;
+            const target = cuboids.find(item => id(item) === followID);
+            if (!target || !follow.checked || switching) return;
+            const signature = JSON.stringify([key, id(target), target.points, activeID]);
+            if (signature === followSignature) return;
+            const panel = panels.find(item => readOffset(item.wrapper) === 0);
+            if (!panel) return;
+            if (!imageChoices && typeof instance.frames.contextImage === 'function') {
+                if (!choicesLoading && Date.now() >= choicesRetry) loadImageChoices(instance, frame, epoch);
+                return;
+            }
+            const candidates = (imageChoices || panels.map(item => ({ camera: item.camera,
+                width: item.canvas.width, height: item.canvas.height }))).map(item => {
+                try { return { ...item, score: cameraCuboidViewScore(target.points, calibrationFor(item.camera).value, item.width, item.height) }; }
+                catch { return { ...item, score: 0 }; }
+            }).filter(item => item.score > 0).sort((a, b) => b.score - a.score);
+            const best = candidates[0];
+            if (!best) { followSignature = signature; followNotice = 'Box nằm ngoài các camera có hiệu chuẩn.'; return; }
+            const current = candidates.find(item => basename(item.camera) === basename(panel.camera));
+            // Keep the current view when almost as good, to avoid oscillating at camera overlaps.
+            if (basename(best.camera) === basename(panel.camera) || (current && best.score < current.score * 1.15)) {
+                followSignature = signature;
+                followNotice = 'Đang theo box: ' + panel.camera;
+                return;
+            }
+            // A failed or manually-open selector must not retry on every animation frame.
+            followSignature = signature;
+            switchCamera(panel.wrapper, best.camera, epoch).then(changed => {
+                if (!changed && !stopped && follow.checked) followNotice = 'Chưa đổi được camera; chọn lại box để thử.';
+            }).catch(() => { followNotice = 'CVAT chưa hỗ trợ đổi camera tự động ở ô này.'; });
+        };
+        const loadFrame = async (job, frame, instance, ticket) => {
+            loading = true;
+            try {
+                const frameInfo = await instance.frames.get(frame, false, 1);
+                let states = [];
+                if (!boundStore && typeof instance.annotations?.get === 'function') {
+                    states = await instance.annotations.get(frame, false, []);
+                }
+                if (stopped || ticket !== epoch || !isCurrentRoadFrame(job, frame)) return;
+                info = frameInfo;
+                fallbackStates = states;
+                notice = '';
+                retryAfter = 0;
+            } catch (error) {
+                if (ticket === epoch) { notice = error.message; retryAfter = Date.now() + 3000; }
+            } finally {
+                if (ticket === epoch) { loading = false; schedule(); }
+            }
+        };
+        const refreshFallback = async (instance, frame, ticket) => {
+            lastFallback = Date.now();
+            try {
+                const states = await instance.annotations.get(frame, false, []);
+                if (!stopped && ticket === epoch) { fallbackStates = states; schedule(); }
+            } catch {}
+        };
+        const svgNode = (name, attributes) => {
+            const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+            for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+            return node;
+        };
+        const redraw = (entry, cuboids, calibration, width, height, activeID) => {
+            const signature = JSON.stringify([names.checked, calibration, width, height, activeID,
+                cuboids.map(item => [item.clientID, item.id, item.points, item.occluded, item.label?.name, item.label?.color])]);
+            if (signature === entry.signature) return entry.count;
+            entry.signature = signature;
+            entry.svg.replaceChildren();
+            let count = 0;
+            for (const item of cuboids) {
+                const edges = projectCameraCuboid(item.points, calibration, width, height);
+                if (!edges.length) continue;
+                count++;
+                const label = item.label || CONFIG.cvatLabels.find(l => String(l.id) === String(item.label_id));
+                const active = item.clientID != null && item.clientID === activeID;
+                const path = svgNode('path', {
+                    d: edges.map(([a, b]) => 'M' + a.join(' ') + 'L' + b.join(' ')).join(' '),
+                    fill: 'none', stroke: label?.color || '#fbbf24',
+                    'stroke-width': active ? 3 : 1.7, 'vector-effect': 'non-scaling-stroke',
+                    'stroke-dasharray': item.occluded ? '5 4' : 'none'
+                });
+                entry.svg.append(path);
+                if (names.checked) {
+                    const [x, y] = edges[0][0];
+                    const text = svgNode('text', { x: Math.min(width - 5, x + 4), y: Math.max(18, y - 6),
+                        fill: label?.color || '#fbbf24', stroke: '#172132', 'stroke-width': 2,
+                        'paint-order': 'stroke', 'font-size': Math.max(16, width / 85), 'font-weight': 700 });
+                    text.textContent = (label?.name || 'cuboid') + ' #' + (item.clientID ?? item.id ?? '');
+                    entry.svg.append(text);
+                }
+            }
+            entry.count = count;
+            return count;
+        };
+        const render = () => {
+            animation = 0;
+            if (stopped) return;
+            const snapshot = boundStore?.getState()?.annotation;
+            const instance = snapshot?.job?.instance || context?.jobInstance;
+            const job = getJobIdFromUrl(), frame = snapshot?.player?.frame?.number ?? getCurrentFrameNumber();
+            const currentKey = job + ':' + frame;
+            if (currentKey !== key) {
+                key = currentKey;
+                epoch++;
+                info = null;
+                loading = false;
+                fallbackStates = [];
+                notice = '';
+                retryAfter = 0;
+                resetLayers();
+                imageChoices = null; choicesLoading = false; choicesRetry = 0;
+                seenIDs = null; followID = null; lastActiveID = undefined; followSignature = ''; followNotice = '';
+            }
+            if (!enabled.checked) {
+                resetLayers();
+                setStatus('Đã tắt chiếu box trên các ô camera.');
+                return;
+            }
+            if (snapshot?.player?.frame?.fetching) {
+                resetLayers();
+                setStatus('Đang chuyển frame, chờ ảnh camera đồng bộ…');
+                return;
+            }
+            const wrappers = [...document.querySelectorAll('.cvat-context-image-wrapper')];
+            const panels = wrappers.map(wrapper => ({
+                wrapper,
+                camera: wrapper.querySelector('.cvat-context-image-title')?.textContent.trim(),
+                canvas: wrapper.querySelector('canvas:not([id^="autocvat-"])')
+            })).filter(panel => panel.camera && panel.canvas && panel.canvas.width && panel.canvas.height);
+            const cameras = [...new Set(panels.map(panel => panel.camera))];
+            if ([...choice.options].map(option => option.value).join('|') !== cameras.join('|')) {
+                const previous = choice.value;
+                choice.replaceChildren(...cameras.map(camera => new Option(camera, camera)));
+                if (cameras.includes(previous)) choice.value = previous;
+            }
+            const live = new Set(panels.map(panel => panel.canvas));
+            for (const [canvas, entry] of layers) if (!live.has(canvas)) { entry.svg.remove(); layers.delete(canvas); }
+            if (!panels.length) { resetLayers(); setStatus('Mở các ô ảnh camera trong CVAT để hiển thị box.'); return; }
+            if (!instance?.frames?.get) { resetLayers(); setStatus('Đang chờ kết nối trạng thái job CVAT…'); return; }
+            if (instance.id != null && String(instance.id) !== String(job)) { resetLayers(); return; }
+            if (!info) {
+                if (!loading && Date.now() >= retryAfter) loadFrame(job, frame, instance, epoch);
+                setStatus(notice || 'Đang đọc hiệu chuẩn camera của frame ' + frame + '…');
+                return;
+            }
+            if (!boundStore && typeof instance.annotations?.get === 'function' && Date.now() - lastFallback > 500) {
+                refreshFallback(instance, frame, epoch);
+            }
+            const states = snapshot?.player?.frame?.number === frame ? snapshot.annotations?.states || [] : fallbackStates;
+            const cuboids = states.filter(item => (item.shapeType || item.type) === 'cuboid' && !item.outside && !item.hidden);
+            followCuboid(cuboids, snapshot?.annotations?.activatedStateID, panels, instance, frame);
+            const results = [];
+            for (const panel of panels) {
+                const { canvas, wrapper, camera } = panel;
+                let entry = layers.get(canvas);
+                if (!entry) {
+                    const svg = svgNode('svg', { id: 'autocvat-camera-layer-' + (++serial), 'aria-hidden': true });
+                    svg.style.cssText = 'position:fixed;pointer-events:none;z-index:1000;overflow:hidden;';
+                    document.body.append(svg);
+                    entry = { svg, signature: '', count: 0 };
+                    layers.set(canvas, entry);
+                }
+                const canvasRect = canvas.getBoundingClientRect(), panelRect = wrapper.getBoundingClientRect();
+                const style = getComputedStyle(canvas);
+                const scale = style.objectFit === 'contain' ? Math.min(canvasRect.width / canvas.width, canvasRect.height / canvas.height) : null;
+                const width = scale ? canvas.width * scale : canvasRect.width;
+                const height = scale ? canvas.height * scale : canvasRect.height;
+                const left = canvasRect.left + (canvasRect.width - width) / 2, top = canvasRect.top + (canvasRect.height - height) / 2;
+                entry.svg.style.left = left + 'px';
+                entry.svg.style.top = top + 'px';
+                entry.svg.style.width = width + 'px';
+                entry.svg.style.height = height + 'px';
+                entry.svg.style.clipPath = 'inset(' + [Math.max(0, panelRect.top - top),
+                    Math.max(0, left + width - panelRect.right), Math.max(0, top + height - panelRect.bottom),
+                    Math.max(0, panelRect.left - left)].map(n => n + 'px').join(' ') + ')';
+                entry.svg.setAttribute('viewBox', '0 0 ' + canvas.width + ' ' + canvas.height);
+                entry.svg.setAttribute('preserveAspectRatio', 'none');
+                if (readOffset(wrapper) !== 0 || wrapper.querySelector('.ant-spin-spinning') || !width || !height) {
+                    entry.svg.replaceChildren(); entry.signature = '';
+                    results.push(camera + ': đang chuyển ảnh');
+                    continue;
+                }
+                try {
+                    const calibration = calibrationFor(camera);
+                    const count = redraw(entry, cuboids, calibration.value, canvas.width, canvas.height, snapshot?.annotations?.activatedStateID);
+                    results.push(camera + ': ' + count + ' box · ' + calibration.source);
+                } catch (error) {
+                    entry.svg.replaceChildren(); entry.signature = '';
+                    results.push(camera + ': ' + error.message);
+                }
+            }
+            setStatus('Frame ' + frame + ' · ' + cuboids.length + ' cuboid. ' + results.join(' | ') +
+                (follow.checked && followNotice ? ' · ' + followNotice : ''));
+        };
+        function schedule() { if (!animation && !stopped) animation = requestAnimationFrame(render); }
+        const connect = () => {
+            context = getCvatInternalContext();
+            if (context.reduxStore && context.reduxStore !== boundStore) {
+                unsubscribe?.();
+                boundStore = context.reduxStore;
+                unsubscribe = boundStore.subscribe(schedule);
+            }
+            schedule();
+        };
+        upload.onchange = async () => {
+            const file = upload.files[0], job = getJobIdFromUrl(), camera = choice.value;
+            if (!file || !camera) return;
+            try {
+                if (file.size > 500000) throw new Error('File calibration quá lớn.');
+                const data = JSON.parse(await file.text());
+                if (job !== getJobIdFromUrl()) throw new Error('Job đã đổi. Chọn lại file.');
+                const map = data.calib || data.cameras || { [camera]: data };
+                const entries = Object.entries(map);
+                if (!entries.length || entries.length > 32) throw new Error('Danh sách camera không hợp lệ.');
+                const size = data.meta_info?.image_size;
+                const values = entries.map(([name, value]) => {
+                    const raw = size ? { ...value, image_width: size[0], image_height: size[1] } : value;
+                    parseCameraCalibration(raw);
+                    return [basename(name), raw];
+                });
+                for (const [name, value] of values) {
+                    overrides.set(overrideKey(name), value);
+                    try { localStorage.setItem(overrideKey(name), JSON.stringify(value)); } catch {}
+                }
+                schedule();
+            } catch (error) { setStatus(error.message); }
+            upload.value = '';
+        };
+        document.getElementById('autocvat-camera-clear').onclick = () => {
+            overrides.delete(overrideKey(choice.value));
+            try { localStorage.removeItem(overrideKey(choice.value)); } catch {}
+            schedule();
+        };
+        window.addEventListener('resize', schedule);
+        window.addEventListener('scroll', schedule, true);
+        const timer = setInterval(connect, 500);
+        window.__autocvatCameraProjectionCleanup = () => {
+            stopped = true;
+            clearInterval(timer);
+            cancelAnimationFrame(animation);
+            unsubscribe?.();
+            resetLayers();
+            window.removeEventListener('resize', schedule);
+            window.removeEventListener('scroll', schedule, true);
+        };
+        connect();
+    }
+
+    initializeCameraProjection();
+
     function initializeDisplayFilters() {
         const storageKey = 'autocvat_display_filters';
         const host = document.querySelector('[data-display-controls]');
@@ -8291,7 +9203,7 @@ quality_gate_policy:
         style.id = 'autocvat-display-filter-style';
         document.head.append(style);
         const selectors = {
-            image: '#cvat_canvas_background, img[id*="frame"], .cvat-context-image img, #autocvat-road-guide-dialog canvas',
+            image: '#cvat_canvas_background, img[id*="frame"], .cvat-context-image img, .cvat-context-image-wrapper > canvas, #autocvat-road-guide-dialog canvas',
             cloud: '[class*="cvat-canvas3d"] canvas, canvas[class*="cvat-canvas3d"], [id*="cvat_canvas3d"] canvas'
         };
         const neutral = () => ({ enabled: false, brightness: 100, contrast: 100, saturation: 100 });
