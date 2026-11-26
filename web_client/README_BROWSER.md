@@ -51,11 +51,25 @@ Trong **Kiểm thử → Review bằng tay**, điền tên Reviewer, bấm **B�
 
 Thêm ghi chú bằng tay với một tên ảnh hoặc URL mỗi dòng; **Thêm ảnh đang xem** lấy tên frame hiện tại. Link CVAT có `?frame=N` thuộc cùng job được đổi thành tên ảnh khi đọc được metadata; link ảnh trực tiếp hoặc link job khác được giữ nguyên. Bấm **Thêm nhóm lỗi**, nhập kết luận, rồi **Copy plain text**. Báo cáo theo cấu trúc `Reviewer`, `Time`, `Duration`, `Job id`, `Job link`, `Các issues`, danh sách ảnh đánh số và kết luận `->`. Đây là bản review cục bộ, không tạo/sửa issues hay bình luận trên CVAT.
 
+### Vòng bán kính LiDAR và lọc điểm theo khoảng cách
+
+Trong **Bộ lọc → Vòng khoảng cách LiDAR**, bật **Hiện vòng đo trên 3D và Top**. Vòng vàng là bán kính đang chọn; các vòng bên trong theo bước 5/10/20/50 m. Thanh kéo và ô số chỉnh bán kính từ 1 đến 200 m; các nút 10/30/50/100 m chọn nhanh. Khi bán kính lớn, công cụ giảm số vòng phụ để giữ tối đa 20 vòng phụ; vòng vàng luôn giữ đúng giá trị đã chọn.
+
+**Căn cứ đơn vị:** mặc định công cụ giả định 1 đơn vị tọa độ LiDAR = 1 m, chưa phải phép đo xác nhận độc lập. Guideline của bộ VF dùng kích thước theo mét, nhưng chỉ riêng các giá trị XYZ/định dạng PCD không chứng minh được đơn vị vật lý. Đối chiếu tài liệu cảm biến, quy trình xuất dữ liệu hoặc khoảng cách chuẩn đã biết. Ô **Quy đổi: 1 đơn vị tọa độ LiDAR bằng … mét** lưu riêng theo máy chủ/task: dữ liệu theo cm nhập `0.01`, theo mm nhập `0.001`. Vòng và lọc điểm đều dùng bán kính tọa độ = bán kính mét / tỷ lệ quy đổi. Khôi phục bộ lọc giữ lại tỷ lệ riêng của task.
+
+Bật **Ẩn điểm ngoài bán kính** để chỉ hiển thị điểm trong khoảng cách ngang XY tính từ gốc LiDAR `(0,0)`, không giới hạn chiều cao. Bộ lọc áp dụng cho các khung nhìn point cloud, không sửa tọa độ, nhãn hoặc cuboid. Điểm bị ẩn cũng không được dùng để bắt điểm đặt box. Vòng đo bám theo camera khi xoay/zoom; không thay đổi tiêu cự camera. Có thể tắt vòng và lọc điểm độc lập. Cài đặt lưu trên trình duyệt; **Khôi phục** hoặc **Khôi phục tất cả** tắt lọc và đưa bán kính về 50 m. Tắt widget sẽ khôi phục hiển thị điểm.
+
 ### Chiếu cuboid 3D lên ảnh camera
 
 Box được chiếu trực tiếp trên các ô camera đang mở trong CVAT (cam01, cam03, cam05…), không cần mở cửa sổ riêng. Khi tạo, di chuyển, xoay, đổi kích thước hoặc ẩn cuboid, lớp chiếu cập nhật từ trạng thái CVAT trong bộ nhớ, kể cả trước khi lưu. Trong tab **Bộ lọc**, dùng **Chiếu trực tiếp trên các ô camera** và **Hiện tên nhãn trên camera** để bật/tắt. Frame chưa có cuboid sẽ không có box.
 
-**Tự chuyển camera theo box đang chọn / vừa đặt** mặc định bật. Khi chọn, đặt hoặc sửa một cuboid, ô camera đầu tiên của frame hiện tại tự đổi sang góc thấy box rõ hơn, xét cả camera chưa mở trong các ô. Công cụ ưu tiên kích thước box và vị trí gần tâm ảnh, giữ góc hiện tại nếu chênh lệch nhỏ để tránh nhảy liên tục. Các ô camera khác giữ nguyên. Box ngoài tầm nhìn hoặc camera thiếu hiệu chuẩn sẽ không gây chuyển góc. Tắt công tắc này để chọn camera thủ công; thư viện chọn camera đang mở bằng tay cũng được giữ nguyên.
+Cuboid, dấu X nét đứt trên mặt trước theo trục +X và chữ nhãn đều dùng đúng màu label của CVAT; nền nhãn màu đen để dễ đọc. Thay đổi màu label trong CVAT được cập nhật trên lớp chiếu. SVG nằm trong chính ô camera; phóng to một ô chỉ giữ lớp chiếu của ô đó. Vòng đo LiDAR và mục chỉnh bán kính được ẩn khi phóng to camera 2D, rồi khôi phục khi trở lại bố cục. Thay đổi kích thước ô vẫn giữ lớp chiếu đúng phần ảnh thật.
+
+Bộ lọc sáng/tương phản/bão hòa màu chỉ áp dụng lên ảnh nền hoặc vật liệu điểm LiDAR. Không lọc toàn canvas 3D chứa cả cuboid, nên màu box/nhãn native CVAT không bị thay đổi. Trong công cụ gán nhãn đường, bộ lọc chỉ dùng lúc vẽ ảnh nền; hình và chữ được vẽ sau với màu gốc. Tắt bộ lọc khôi phục vật liệu điểm ban đầu, không sửa dữ liệu RGB/intensity hay màu label đã lưu.
+
+**Chỉ chiếu cuboid đang trỏ / chọn / chỉnh sửa** mặc định bật: lớp chiếu 2D chỉ hiện box đang được CVAT kích hoạt hoặc box vừa đặt. Khi bỏ chọn, các box hiện lại; tắt công tắc để luôn thấy tất cả. Chức năng không ẩn/xóa nhãn trong point cloud và không sửa dữ liệu CVAT.
+
+**Tự chuyển camera theo box đang chọn / vừa đặt** và **Tự chọn nhiều góc nhìn** mặc định bật. Các ô camera đang mở của frame hiện tại được gán các camera khác nhau có thấy box, xét cả camera chưa mở. Công cụ ưu tiên kích thước box chiếu và vị trí gần tâm ảnh, giữ góc hiện tại nếu chênh lệch nhỏ để tránh nhảy liên tục. Đây là xếp hạng hình học theo calibration, không phải nhận diện che khuất từ ảnh. Nếu số góc phù hợp ít hơn số ô, các ô dư giữ nguyên ảnh. Tắt nhiều góc để chỉ đổi ô đầu tiên; tắt tự chuyển để chọn camera thủ công. Không tự chuyển khi người dùng phóng to camera hoặc mở thư viện chọn ảnh bằng tay. Khi đổi box/frame trong lúc đang chọn camera, chuỗi chuyển cũ được hủy.
 
 Ưu tiên calibration JSON đã nhập, sau đó metadata camera của CVAT. Với bộ VF có tên frame `s01f18.pcd` (sequence 01–05), công cụ có sẵn calibration của từng sequence/camera. Hỗ trợ `cam_intrinsic`, đảo `cam_to_velo` sang LiDAR → camera và tính méo ống kính Brown–Conrady trên ảnh gốc. Kích thước lớp chiếu bám theo phần ảnh thật, kể cả khi ô camera có khoảng trống hai bên hoặc trên/dưới.
 

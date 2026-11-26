@@ -681,6 +681,8 @@ const ICONS = {
         #autocvat-qa-view-manual textarea { font-size: 12px; font-weight: 500; line-height: 1.5; resize: vertical; }
         #autocvat-qa-view-manual button { min-height: 34px; }
         #autocvat-review-groups > section > label { display: flex; align-items: center; gap: 6px; }
+        body:has(.cvat-canvas-grid-fullscreen-item) .cvat-canvas-grid-item:not(.cvat-canvas-grid-fullscreen-item) svg[data-autocvat-overlay] { display: none !important; }
+        body:has(.cvat-canvas-grid-fullscreen-item .cvat-context-image-wrapper) #autocvat-lidar-range-controls { display: none; }
 
         /* Thẻ khuyến nghị Model */
         #autocvat-model-eval-card {
@@ -1379,6 +1381,31 @@ const ICONS = {
                 <div id="autocvat-tab-filters" style="display:none;">
                     <p style="margin:0 0 12px;">Điều chỉnh hiển thị cho ảnh và point cloud của frame đang mở.</p>
                     <div data-display-controls></div>
+                    <section id="autocvat-lidar-range-controls" style="border-bottom:1px solid #cbd5e1;margin-bottom:12px;padding-bottom:12px;">
+                        <strong>Vòng khoảng cách LiDAR</strong>
+                        <label style="display:block;margin-top:8px;">Quy đổi: 1 đơn vị tọa độ LiDAR bằng
+                            <input id="autocvat-lidar-meters-per-unit" class="autocvat-input" type="number" min="0.000001" max="1000" step="any" value="1" aria-label="Mét trên một đơn vị tọa độ LiDAR"> mét
+                        </label>
+                        <p style="font-size:12px;">Mặc định giả định 1 đơn vị = 1 m, chưa xác nhận từ cảm biến. Đối chiếu metadata hoặc chiều dài chuẩn đã biết; không suy ra đơn vị chỉ từ file PCD. Tỷ lệ được nhớ riêng theo task.</p>
+                        <label class="autocvat-switch-label" style="margin-top:8px;"><input type="checkbox" id="autocvat-lidar-rings"> Hiện vòng đo trên 3D và Top</label>
+                        <label class="autocvat-switch-label" style="margin-top:8px;"><input type="checkbox" id="autocvat-lidar-enabled"> Ẩn điểm ngoài bán kính</label>
+                        <label style="display:grid;grid-template-columns:100px minmax(0,1fr) 72px;gap:8px;align-items:center;margin-top:10px;">Bán kính (m)
+                            <input id="autocvat-lidar-radius" type="range" min="1" max="200" step="1" value="50" aria-label="Bán kính LiDAR theo mét">
+                            <input id="autocvat-lidar-radius-number" class="autocvat-input" type="number" min="1" max="200" step="1" value="50" aria-label="Nhập bán kính LiDAR theo mét">
+                        </label>
+                        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;">Khoảng cách giữa các vòng
+                            <select id="autocvat-lidar-spacing" class="autocvat-select" style="width:auto;"><option value="5">5 m</option><option value="10" selected>10 m</option><option value="20">20 m</option><option value="50">50 m</option></select>
+                        </label>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+                            <button type="button" class="autocvat-btn-secondary" data-lidar-radius="10">10 m</button>
+                            <button type="button" class="autocvat-btn-secondary" data-lidar-radius="30">30 m</button>
+                            <button type="button" class="autocvat-btn-secondary" data-lidar-radius="50">50 m</button>
+                            <button type="button" class="autocvat-btn-secondary" data-lidar-radius="100">100 m</button>
+                            <button type="button" class="autocvat-btn-secondary" id="autocvat-lidar-reset">Khôi phục</button>
+                        </div>
+                        <p style="font-size:12px;">Khoảng cách ngang XY từ gốc LiDAR (0,0), không giới hạn chiều cao. Chỉ lọc điểm hiển thị; cuboid vẫn giữ nguyên.</p>
+                        <p id="autocvat-lidar-status" role="status"></p>
+                    </section>
                     <button type="button" class="autocvat-btn-secondary" id="autocvat-display-reset">Khôi phục tất cả</button>
                     <p id="autocvat-display-status" role="status" style="margin:8px 0;"></p>
                     <section style="border-top:1px solid #cbd5e1;padding-top:12px;margin-top:12px;">
@@ -1392,7 +1419,9 @@ const ICONS = {
                         <label class="autocvat-switch-label" style="margin-top:8px;">
                             <input type="checkbox" id="autocvat-camera-follow" checked> Tự chuyển camera theo box đang chọn / vừa đặt
                         </label>
-                        <p style="margin:6px 0;font-size:12px;">Đổi góc ở ô camera đầu tiên. Các ô còn lại giữ nguyên.</p>
+                        <label class="autocvat-switch-label" style="margin-top:8px;"><input type="checkbox" id="autocvat-camera-focus" checked> Chỉ chiếu cuboid đang trỏ / chọn / chỉnh sửa</label>
+                        <label class="autocvat-switch-label" style="margin-top:8px;"><input type="checkbox" id="autocvat-camera-multi" checked> Tự chọn nhiều góc nhìn trong các ô camera đang mở</label>
+                        <p style="margin:6px 0;font-size:12px;">Khi chưa chọn cuboid, hiện tất cả. Nhiều góc dùng các camera khác nhau có thấy box; tắt lựa chọn này để chỉ đổi ô đầu tiên.</p>
                         <p id="autocvat-camera-status" role="status"></p>
                         <details><summary>Hiệu chuẩn camera</summary>
                             <p>Tự đọc metadata CVAT hoặc calibration VF theo tên frame sXXfYY.</p>
@@ -4331,9 +4360,18 @@ const ICONS = {
         return result;
     }
 
+    function drawFilteredRoadImage(context, bitmap) {
+        const display = window.__autocvatImageDisplay;
+        context.save();
+        context.filter = display?.enabled ? 'brightness(' + display.brightness + '%) contrast(' + display.contrast +
+            '%) saturate(' + display.saturation + '%)' : 'none';
+        context.drawImage(bitmap, 0, 0);
+        context.restore();
+    }
+
     function drawRoadGuide(canvas, bitmap, anchors, traced, drafts, selected, box, decisions) {
         const context = canvas.getContext('2d');
-        context.drawImage(bitmap, 0, 0);
+        drawFilteredRoadImage(context, bitmap);
         context.lineJoin = 'round';
         context.lineCap = 'round';
         const width = Math.max(2, canvas.width / canvas.getBoundingClientRect().width * 2);
@@ -5456,8 +5494,11 @@ const ICONS = {
                 if (!event.repeat) action();
             });
             const resizeView = new ResizeObserver(() => { view.layout(); update(); });
+            const onImageDisplay = () => update();
+            window.addEventListener('autocvat-image-display', onImageDisplay);
             dialog.addEventListener('close', () => {
                 if (!dialog.open) {
+                    window.removeEventListener('autocvat-image-display', onImageDisplay);
                     resizeView.disconnect();
                     cancelAnimationFrame(viewFrame);
                     bitmap.close();
@@ -8659,6 +8700,50 @@ quality_gate_policy:
 
     initializeManualReview();
 
+
+    function attachCvatOverlay(svg, host) {
+        const hosts = window.__autocvatOverlayHosts ||= new WeakMap();
+        let record = hosts.get(host);
+        if (!record) {
+            record = { count: 0, position: host.style.position, changed: getComputedStyle(host).position === 'static' };
+            if (record.changed) host.style.position = 'relative';
+            hosts.set(host, record);
+        }
+        record.count++;
+        svg.__autocvatHost = host;
+        svg.setAttribute('data-autocvat-overlay', '');
+        svg.style.cssText = 'position:absolute;pointer-events:none;z-index:1;overflow:hidden;';
+        host.append(svg);
+    }
+
+    function removeCvatOverlay(svg) {
+        const host = svg.__autocvatHost, record = window.__autocvatOverlayHosts?.get(host);
+        svg.remove();
+        if (record && --record.count === 0) {
+            if (record.changed && host.style.position === 'relative') host.style.position = record.position;
+            window.__autocvatOverlayHosts.delete(host);
+        }
+        svg.__autocvatHost = null;
+    }
+
+    function layoutCvatOverlay(svg, canvas, bounds = canvas.getBoundingClientRect()) {
+        const full = document.querySelector('.cvat-canvas-grid-fullscreen-item'), nativeFull = document.fullscreenElement;
+        const visible = canvas.isConnected && (!full || full.contains(canvas)) && (!nativeFull || nativeFull.contains(canvas)) &&
+            !document.querySelector('.cvat-context-image-overlay') &&
+            (typeof canvas.checkVisibility !== 'function' || canvas.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) &&
+            bounds.width > 0 && bounds.height > 0;
+        svg.style.display = visible ? 'block' : 'none';
+        if (!visible) return false;
+        const host = svg.parentElement, rect = host.getBoundingClientRect();
+        const sx = host.offsetWidth ? rect.width / host.offsetWidth : 1, sy = host.offsetHeight ? rect.height / host.offsetHeight : 1;
+        Object.assign(svg.style, {
+            left: ((bounds.left - rect.left) / (sx || 1) + host.scrollLeft - host.clientLeft) + 'px',
+            top: ((bounds.top - rect.top) / (sy || 1) + host.scrollTop - host.clientTop) + 'px',
+            width: (bounds.width / (sx || 1)) + 'px', height: (bounds.height / (sy || 1)) + 'px'
+        });
+        return true;
+    }
+
     function cameraLensRadiusLimit(distortion) {
         const [k1, k2, , , k3] = distortion;
         const slope = r => 1 + 3 * k1 * r + 5 * k2 * r * r + 7 * k3 * r * r * r;
@@ -8745,7 +8830,7 @@ quality_gate_policy:
         return [a.map((n, i) => n + low * delta[i]), a.map((n, i) => n + high * delta[i])];
     }
 
-    function projectCameraCuboid(points, calibration, width, height) {
+    function projectCameraCuboid(points, calibration, width, height, frontFace = false) {
         if (!Array.isArray(points) || points.length < 9 || !points.slice(0, 9).every(Number.isFinite) ||
             points.slice(6, 9).some(n => n <= 0)) return [];
         const [cx, cy, cz, rx, ry, rz, sx, sy, sz] = points;
@@ -8771,9 +8856,14 @@ quality_gate_policy:
                 v[1] / v[2] * (calibration.imageHeight ? height / calibration.imageHeight : 1)];
         };
         const edges = [];
+        const pairs = [];
         for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {
             const j = i ^ bit;
             if (j < i) continue;
+            pairs.push([i, j]);
+        }
+        // +X is the object's front; show its two diagonals like CVAT's orientation marker.
+        for (const [i, j] of frontFace ? [[4, 7], [5, 6]] : pairs) {
             let a = corners[i], b = corners[j];
             if (a[2] < 0.1 && b[2] < 0.1) continue;
             if (a[2] < 0.1 || b[2] < 0.1) {
@@ -8820,6 +8910,8 @@ quality_gate_policy:
         const enabled = document.getElementById('autocvat-camera-enabled');
         const names = document.getElementById('autocvat-camera-names');
         const follow = document.getElementById('autocvat-camera-follow');
+        const focus = document.getElementById('autocvat-camera-focus');
+        const multi = document.getElementById('autocvat-camera-multi');
         const status = document.getElementById('autocvat-camera-status');
         const choice = document.getElementById('autocvat-camera-choice');
         const upload = document.getElementById('autocvat-camera-file');
@@ -8829,24 +8921,28 @@ quality_gate_policy:
         let lastFallback = 0, serial = 0, notice = '', retryAfter = 0;
         let imageChoices = null, choicesLoading = false, choicesRetry = 0;
         let seenIDs = null, followID = null, lastActiveID, followSignature = '', followNotice = '', switching = false;
+        let nativeActiveID = null, followGeneration = 0, targetSignature = '';
         const optionKey = 'autocvat_camera_inline_options';
         try {
             const saved = JSON.parse(localStorage.getItem(optionKey) || '{}');
             enabled.checked = saved.enabled !== false;
             names.checked = saved.names !== false;
             follow.checked = saved.follow !== false;
+            focus.checked = saved.focus !== false;
+            multi.checked = saved.multi !== false;
         } catch {}
         const saveOptions = () => {
-            try { localStorage.setItem(optionKey, JSON.stringify({ enabled: enabled.checked, names: names.checked, follow: follow.checked })); } catch {}
+            try { localStorage.setItem(optionKey, JSON.stringify({ enabled: enabled.checked, names: names.checked, follow: follow.checked, focus: focus.checked, multi: multi.checked })); } catch {}
             followSignature = '';
+            followGeneration++;
             if (!follow.checked) followNotice = '';
             schedule();
         };
-        enabled.onchange = names.onchange = follow.onchange = saveOptions;
+        enabled.onchange = names.onchange = follow.onchange = focus.onchange = multi.onchange = saveOptions;
         const basename = value => String(value || '').replace(/\\/g, '/').split('/').at(-1).replace(/\.[^.]+$/, '');
         const overrideKey = camera => 'autocvat_camera_calibration:' + location.origin + ':' + getTaskIdFromUrl() + ':' + camera;
         const resetLayers = () => {
-            for (const { svg } of layers.values()) svg.remove();
+            for (const { svg } of layers.values()) removeCvatOverlay(svg);
             layers.clear();
         };
         const setStatus = text => { if (status.textContent !== text) status.textContent = text; };
@@ -8875,7 +8971,7 @@ quality_gate_policy:
         };
         // Use CVAT's own camera selector, so its canvas, name and selected offset stay in sync.
         // Hide only the selector opened by this operation; never interfere with a user's gallery.
-        const switchCamera = async (wrapper, camera, ticket) => {
+        const switchCamera = async (wrapper, camera, ticket, generation) => {
             const button = wrapper.querySelector('.cvat-context-image-setup-button');
             if (!button || switching || document.querySelector('.cvat-context-image-overlay')) return false;
             switching = true;
@@ -8888,7 +8984,7 @@ quality_gate_policy:
                 for (let attempt = 0; attempt < 30; attempt++) {
                     await new Promise(resolve => setTimeout(resolve, 16));
                     gallery = document.querySelector('.cvat-context-image-overlay');
-                    if (stopped || ticket !== epoch || !follow.checked || !enabled.checked || !wrapper.isConnected) return false;
+                    if (stopped || ticket !== epoch || generation !== followGeneration || !follow.checked || !enabled.checked || !wrapper.isConnected) return false;
                     if (!gallery) continue;
                     const item = [...gallery.querySelectorAll('.cvat-context-image-gallery-item')].find(node =>
                         basename(node.querySelector('.cvat-context-image-gallery-item-name')?.textContent.trim()) === basename(camera));
@@ -8918,7 +9014,7 @@ quality_gate_policy:
                 if (ticket === epoch) { choicesLoading = false; schedule(); }
             }
         };
-        const followCuboid = (cuboids, activeID, panels, instance, frame) => {
+        const resolveTarget = (cuboids, activeID) => {
             const id = item => item.clientID ?? item.id;
             const ids = new Set(cuboids.map(id));
             const added = seenIDs && cuboids.filter(item => !seenIDs.has(id(item)));
@@ -8926,12 +9022,18 @@ quality_gate_policy:
             else if (activeID !== lastActiveID) followID = activeID;
             lastActiveID = activeID;
             seenIDs = ids;
-            const target = cuboids.find(item => id(item) === followID);
-            if (!target || !follow.checked || switching) return;
-            const signature = JSON.stringify([key, id(target), target.points, activeID]);
+            const target = cuboids.find(item => id(item) != null && followID != null && String(id(item)) === String(followID));
+            const signature = JSON.stringify(target ? [id(target), target.points] : null);
+            if (signature !== targetSignature) { targetSignature = signature; followGeneration++; }
+            return target;
+        };
+        const followCuboid = (target, activeID, panels, instance, frame) => {
+            if (!target || !follow.checked || switching || document.querySelector('.cvat-canvas-grid-fullscreen-item .cvat-context-image-wrapper')) return;
+            const targetID = target.clientID ?? target.id;
+            const signature = JSON.stringify([key, targetID, target.points, activeID, multi.checked, panels.length]);
             if (signature === followSignature) return;
-            const panel = panels.find(item => readOffset(item.wrapper) === 0);
-            if (!panel) return;
+            const eligible = panels.filter(item => readOffset(item.wrapper) === 0);
+            if (!eligible.length) return;
             if (!imageChoices && typeof instance.frames.contextImage === 'function') {
                 if (!choicesLoading && Date.now() >= choicesRetry) loadImageChoices(instance, frame, epoch);
                 return;
@@ -8941,20 +9043,31 @@ quality_gate_policy:
                 try { return { ...item, score: cameraCuboidViewScore(target.points, calibrationFor(item.camera).value, item.width, item.height) }; }
                 catch { return { ...item, score: 0 }; }
             }).filter(item => item.score > 0).sort((a, b) => b.score - a.score);
-            const best = candidates[0];
-            if (!best) { followSignature = signature; followNotice = 'Box nằm ngoài các camera có hiệu chuẩn.'; return; }
-            const current = candidates.find(item => basename(item.camera) === basename(panel.camera));
-            // Keep the current view when almost as good, to avoid oscillating at camera overlaps.
-            if (basename(best.camera) === basename(panel.camera) || (current && best.score < current.score * 1.15)) {
-                followSignature = signature;
-                followNotice = 'Đang theo box: ' + panel.camera;
-                return;
+            if (!candidates.length) { followSignature = signature; followNotice = 'Box nằm ngoài các camera có hiệu chuẩn.'; return; }
+            const remaining = [...candidates], assignments = [];
+            for (const panel of multi.checked ? eligible : eligible.slice(0, 1)) {
+                if (!remaining.length) break;
+                const best = remaining[0];
+                const current = remaining.find(item => basename(item.camera) === basename(panel.camera));
+                const chosen = current && best.score < current.score * 1.15 ? current : best;
+                assignments.push({ panel, camera: chosen.camera });
+                remaining.splice(remaining.indexOf(chosen), 1);
             }
-            // A failed or manually-open selector must not retry on every animation frame.
             followSignature = signature;
-            switchCamera(panel.wrapper, best.camera, epoch).then(changed => {
-                if (!changed && !stopped && follow.checked) followNotice = 'Chưa đổi được camera; chọn lại box để thử.';
-            }).catch(() => { followNotice = 'CVAT chưa hỗ trợ đổi camera tự động ở ô này.'; });
+            const generation = followGeneration, ticket = epoch;
+            (async () => {
+                const shown = [], used = new Set();
+                for (const { panel, camera } of assignments) {
+                    if (stopped || ticket !== epoch || generation !== followGeneration || !follow.checked) return;
+                    const actual = panel.wrapper.querySelector('.cvat-context-image-title')?.textContent.trim();
+                    const changed = basename(actual) === basename(camera) || await switchCamera(panel.wrapper, camera, ticket, generation);
+                    if (changed && !used.has(basename(camera))) { shown.push(camera); used.add(basename(camera)); }
+                }
+                if (ticket === epoch && generation === followGeneration && !stopped) {
+                    followNotice = 'Box #' + targetID + ': ' + shown.length + ' góc nhìn' + (shown.length ? ' · ' + shown.join(', ') : ' · Chọn lại box để thử chuyển camera.');
+                    schedule();
+                }
+            })().catch(() => { if (generation === followGeneration) followNotice = 'CVAT chưa hỗ trợ đổi camera tự động ở ô này.'; });
         };
         const loadFrame = async (job, frame, instance, ticket) => {
             loading = true;
@@ -8988,7 +9101,7 @@ quality_gate_policy:
             return node;
         };
         const redraw = (entry, cuboids, calibration, width, height, activeID) => {
-            const signature = JSON.stringify([names.checked, calibration, width, height, activeID,
+            const signature = JSON.stringify([names.checked, calibration, width, height, activeID, entry.labelScale,
                 cuboids.map(item => [item.clientID, item.id, item.points, item.occluded, item.label?.name, item.label?.color])]);
             if (signature === entry.signature) return entry.count;
             entry.signature = signature;
@@ -8999,20 +9112,30 @@ quality_gate_policy:
                 if (!edges.length) continue;
                 count++;
                 const label = item.label || CONFIG.cvatLabels.find(l => String(l.id) === String(item.label_id));
-                const active = item.clientID != null && item.clientID === activeID;
+                const labelColor = label?.color || '#ffffff';
+                const active = item.clientID != null && activeID != null && String(item.clientID) === String(activeID);
                 const path = svgNode('path', {
                     d: edges.map(([a, b]) => 'M' + a.join(' ') + 'L' + b.join(' ')).join(' '),
-                    fill: 'none', stroke: label?.color || '#fbbf24',
+                    fill: 'none', stroke: labelColor,
                     'stroke-width': active ? 3 : 1.7, 'vector-effect': 'non-scaling-stroke',
-                    'stroke-dasharray': item.occluded ? '5 4' : 'none'
+                    'data-cuboid-id': item.clientID ?? item.id ?? '',
+                    'stroke-dasharray': 'none'
                 });
                 entry.svg.append(path);
+                const front = projectCameraCuboid(item.points, calibration, width, height, true);
+                if (front.length) entry.svg.append(svgNode('path', {
+                    d: front.map(([a, b]) => 'M' + a.join(' ') + 'L' + b.join(' ')).join(' '),
+                    fill: 'none', stroke: labelColor, 'stroke-width': 1.5,
+                    'stroke-dasharray': '5 4', 'vector-effect': 'non-scaling-stroke', 'data-cuboid-front': ''
+                }));
                 if (names.checked) {
-                    const [x, y] = edges[0][0];
-                    const text = svgNode('text', { x: Math.min(width - 5, x + 4), y: Math.max(18, y - 6),
-                        fill: label?.color || '#fbbf24', stroke: '#172132', 'stroke-width': 2,
-                        'paint-order': 'stroke', 'font-size': Math.max(16, width / 85), 'font-weight': 700 });
+                    const positions = edges.flat(), fontSize = 12 * (entry.labelScale || 1);
+                    const x = Math.max(0, Math.min(...positions.map(p => p[0]))), y = Math.max(fontSize + 4, Math.min(...positions.map(p => p[1])) - 4);
+                    const text = svgNode('text', { x: Math.min(width - 5, x + 4), y,
+                        fill: labelColor, 'font-size': fontSize, 'font-family': 'sans-serif', 'font-weight': 700 });
                     text.textContent = (label?.name || 'cuboid') + ' #' + (item.clientID ?? item.id ?? '');
+                    entry.svg.append(svgNode('rect', { x, y: y - fontSize, width: Math.min(width - x, text.textContent.length * fontSize * 0.65 + 8),
+                        height: fontSize + 4, fill: '#111111', 'fill-opacity': 0.85 }));
                     entry.svg.append(text);
                 }
             }
@@ -9037,6 +9160,7 @@ quality_gate_policy:
                 resetLayers();
                 imageChoices = null; choicesLoading = false; choicesRetry = 0;
                 seenIDs = null; followID = null; lastActiveID = undefined; followSignature = ''; followNotice = '';
+                nativeActiveID = null; targetSignature = ''; followGeneration++;
             }
             if (!enabled.checked) {
                 resetLayers();
@@ -9061,7 +9185,7 @@ quality_gate_policy:
                 if (cameras.includes(previous)) choice.value = previous;
             }
             const live = new Set(panels.map(panel => panel.canvas));
-            for (const [canvas, entry] of layers) if (!live.has(canvas)) { entry.svg.remove(); layers.delete(canvas); }
+            for (const [canvas, entry] of layers) if (!live.has(canvas)) { removeCvatOverlay(entry.svg); layers.delete(canvas); }
             if (!panels.length) { resetLayers(); setStatus('Mở các ô ảnh camera trong CVAT để hiển thị box.'); return; }
             if (!instance?.frames?.get) { resetLayers(); setStatus('Đang chờ kết nối trạng thái job CVAT…'); return; }
             if (instance.id != null && String(instance.id) !== String(job)) { resetLayers(); return; }
@@ -9075,15 +9199,17 @@ quality_gate_policy:
             }
             const states = snapshot?.player?.frame?.number === frame ? snapshot.annotations?.states || [] : fallbackStates;
             const cuboids = states.filter(item => (item.shapeType || item.type) === 'cuboid' && !item.outside && !item.hidden);
-            followCuboid(cuboids, snapshot?.annotations?.activatedStateID, panels, instance, frame);
+            const activeID = snapshot?.annotations && 'activatedStateID' in snapshot.annotations ? snapshot.annotations.activatedStateID : nativeActiveID;
+            const target = resolveTarget(cuboids, activeID);
+            const projectedCuboids = focus.checked && (target || activeID != null) ? (target ? [target] : []) : cuboids;
+            followCuboid(target, activeID, panels, instance, frame);
             const results = [];
             for (const panel of panels) {
                 const { canvas, wrapper, camera } = panel;
                 let entry = layers.get(canvas);
                 if (!entry) {
                     const svg = svgNode('svg', { id: 'autocvat-camera-layer-' + (++serial), 'aria-hidden': true });
-                    svg.style.cssText = 'position:fixed;pointer-events:none;z-index:1000;overflow:hidden;';
-                    document.body.append(svg);
+                    attachCvatOverlay(svg, wrapper);
                     entry = { svg, signature: '', count: 0 };
                     layers.set(canvas, entry);
                 }
@@ -9093,10 +9219,8 @@ quality_gate_policy:
                 const width = scale ? canvas.width * scale : canvasRect.width;
                 const height = scale ? canvas.height * scale : canvasRect.height;
                 const left = canvasRect.left + (canvasRect.width - width) / 2, top = canvasRect.top + (canvasRect.height - height) / 2;
-                entry.svg.style.left = left + 'px';
-                entry.svg.style.top = top + 'px';
-                entry.svg.style.width = width + 'px';
-                entry.svg.style.height = height + 'px';
+                entry.labelScale = canvas.width / Math.max(width, 1);
+                if (!layoutCvatOverlay(entry.svg, canvas, { left, top, width, height })) continue;
                 entry.svg.style.clipPath = 'inset(' + [Math.max(0, panelRect.top - top),
                     Math.max(0, left + width - panelRect.right), Math.max(0, top + height - panelRect.bottom),
                     Math.max(0, panelRect.left - left)].map(n => n + 'px').join(' ') + ')';
@@ -9109,7 +9233,7 @@ quality_gate_policy:
                 }
                 try {
                     const calibration = calibrationFor(camera);
-                    const count = redraw(entry, cuboids, calibration.value, canvas.width, canvas.height, snapshot?.annotations?.activatedStateID);
+                    const count = redraw(entry, projectedCuboids, calibration.value, canvas.width, canvas.height, activeID);
                     results.push(camera + ': ' + count + ' box · ' + calibration.source);
                 } catch (error) {
                     entry.svg.replaceChildren(); entry.signature = '';
@@ -9117,6 +9241,7 @@ quality_gate_policy:
                 }
             }
             setStatus('Frame ' + frame + ' · ' + cuboids.length + ' cuboid. ' + results.join(' | ') +
+                (focus.checked && target ? ' · Chỉ chiếu box #' + (target.clientID ?? target.id) : '') +
                 (follow.checked && followNotice ? ' · ' + followNotice : ''));
         };
         function schedule() { if (!animation && !stopped) animation = requestAnimationFrame(render); }
@@ -9159,21 +9284,262 @@ quality_gate_policy:
             schedule();
         };
         window.addEventListener('resize', schedule);
+        document.addEventListener('fullscreenchange', schedule);
         window.addEventListener('scroll', schedule, true);
         const timer = setInterval(connect, 500);
+        const onNativeSelection = event => { nativeActiveID = event.detail?.clientID ?? null; schedule(); };
+        document.addEventListener('canvas.selected', onNativeSelection, true);
         window.__autocvatCameraProjectionCleanup = () => {
             stopped = true;
             clearInterval(timer);
             cancelAnimationFrame(animation);
             unsubscribe?.();
+            document.removeEventListener('canvas.selected', onNativeSelection, true);
             resetLayers();
             window.removeEventListener('resize', schedule);
+            document.removeEventListener('fullscreenchange', schedule);
             window.removeEventListener('scroll', schedule, true);
         };
         connect();
     }
 
     initializeCameraProjection();
+
+
+    function projectLidarRangeRing(camera, radius, width, height) {
+        const multiply = (matrix, point) => [0, 1, 2, 3].map(row =>
+            point.reduce((sum, value, col) => sum + matrix[col * 4 + row] * value, 0));
+        const view = camera.matrixWorldInverse?.elements, projection = camera.projectionMatrix?.elements;
+        if (!view || !projection) return { path: '', label: null };
+        const clip = (a, b) => {
+            let lo = 0, hi = 1;
+            for (const [axis, sign] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
+                const first = a[3] + sign * a[axis], last = b[3] + sign * b[axis];
+                if (first < 0 && last < 0) return null;
+                if ((first < 0) !== (last < 0)) {
+                    const t = first / (first - last);
+                    if (first < 0) lo = Math.max(lo, t); else hi = Math.min(hi, t);
+                }
+            }
+            if (lo > hi) return null;
+            return [lo, hi].map(t => a.map((n, i) => n + (b[i] - n) * t));
+        };
+        const positions = Array.from({ length: 129 }, (_, i) => {
+            const angle = i * Math.PI * 2 / 128;
+            return multiply(projection, multiply(view, [radius * Math.cos(angle), radius * Math.sin(angle), 0, 1]));
+        });
+        let path = '', label = null;
+        for (let i = 1; i < positions.length; i++) {
+            const pair = clip(positions[i - 1], positions[i]);
+            if (!pair || pair.some(p => p[3] <= 1e-8)) continue;
+            const [a, b] = pair.map(p => [(p[0] / p[3] + 1) * width / 2, (1 - p[1] / p[3]) * height / 2]);
+            path += 'M' + a.map(n => n.toFixed(2)).join(' ') + 'L' + b.map(n => n.toFixed(2)).join(' ');
+            if (!label && a[0] > 20 && a[0] < width - 50 && a[1] > 20 && a[1] < height - 20) label = a;
+        }
+        return { path, label };
+    }
+
+    function createLidarRadiusMaterial(original, radius) {
+        const material = original.clone(), uniform = { value: radius * radius };
+        const displayUniform = { value: [1, 1, 1] };
+        const priorCompile = original.onBeforeCompile;
+        material.onBeforeCompile = function (shader, renderer) {
+            priorCompile?.call(this, shader, renderer);
+            if (!shader.vertexShader.includes('#include <begin_vertex>') ||
+                !/void\s+main\s*\(\s*\)\s*\{/.test(shader.fragmentShader)) return;
+            shader.uniforms.autocvatLidarRadiusSquared = uniform;
+            shader.uniforms.autocvatPointDisplay = displayUniform;
+            shader.vertexShader = 'varying vec2 autocvatLidarXY;\n' + shader.vertexShader.replace(
+                '#include <begin_vertex>', '#include <begin_vertex>\nautocvatLidarXY = (modelMatrix * vec4(transformed, 1.0)).xy;');
+            shader.fragmentShader = 'varying vec2 autocvatLidarXY;\nuniform float autocvatLidarRadiusSquared;\n' +
+                shader.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, match =>
+                    match + '\nif (dot(autocvatLidarXY, autocvatLidarXY) > autocvatLidarRadiusSquared) discard;');
+            const colorStep = ['#include <colorspace_fragment>', '#include <encodings_fragment>', '#include <opaque_fragment>', '#include <output_fragment>']
+                .find(chunk => shader.fragmentShader.includes(chunk));
+            const adjust = '\nvec3 autocvatPointRGB = gl_FragColor.rgb * autocvatPointDisplay.x;\n' +
+                'autocvatPointRGB = (autocvatPointRGB - 0.5) * autocvatPointDisplay.y + 0.5;\n' +
+                'float autocvatPointLuma = dot(autocvatPointRGB, vec3(0.2126, 0.7152, 0.0722));\n' +
+                'gl_FragColor.rgb = clamp(mix(vec3(autocvatPointLuma), autocvatPointRGB, autocvatPointDisplay.z), 0.0, 1.0);\n';
+            shader.fragmentShader = 'uniform vec3 autocvatPointDisplay;\n' + shader.fragmentShader;
+            if (colorStep) shader.fragmentShader = shader.fragmentShader.replace(colorStep, colorStep + adjust);
+        };
+        const priorKey = original.customProgramCacheKey?.call(original) || '';
+        material.customProgramCacheKey = () => priorKey + '|autocvat-lidar-display-v2';
+        material.needsUpdate = true;
+        return { material, uniform, displayUniform };
+    }
+
+    function initializeLidarRangeFilter() {
+        window.__autocvatLidarRangeCleanup?.();
+        const field = name => document.getElementById('autocvat-lidar-' + name);
+        const storageKey = 'autocvat_lidar_range';
+        const neutral = () => ({ rings: true, enabled: false, radius: 50, spacing: 10 });
+        let settings = neutral(), stopped = false, animation = 0, context = null;
+        let unitKey = '', metersPerUnit = 1;
+        let cloudDisplay = { enabled: false, brightness: 100, contrast: 100, saturation: 100 };
+        try { cloudDisplay = { ...cloudDisplay, ...JSON.parse(localStorage.getItem('autocvat_display_filters') || '{}').cloud }; } catch {}
+        const patched = new Map(), layers = new Map();
+        try {
+            const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+            if (saved) settings = { rings: saved.rings === true, enabled: saved.enabled === true,
+                radius: Math.min(200, Math.max(1, Number(saved.radius) || 50)),
+                spacing: [5, 10, 20, 50].includes(Number(saved.spacing)) ? Number(saved.spacing) : 10 };
+        } catch {}
+        const status = text => { if (field('status').textContent !== text) field('status').textContent = text; };
+        const restore = object => {
+            const entry = patched.get(object);
+            if (!entry) return;
+            if (object.material === entry.material) {
+                // Keep point-size changes made through CVAT while our display filter was active.
+                entry.original.size = entry.material.size;
+                object.material = entry.original;
+            }
+            if (object.raycast === entry.raycast) {
+                if (entry.ownRaycast) object.raycast = entry.originalRaycast; else delete object.raycast;
+            }
+            entry.material.dispose();
+            patched.delete(object);
+        };
+        const removeLayers = () => { for (const entry of layers.values()) removeCvatOverlay(entry.svg); layers.clear(); };
+        const svgNode = (name, attributes) => {
+            const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+            for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+            return node;
+        };
+        const render = () => {
+            animation = 0;
+            if (stopped) return;
+            const nextUnitKey = 'autocvat_lidar_unit:' + location.origin + ':' + (getTaskIdFromUrl() || ('job-' + getJobIdFromUrl()));
+            if (unitKey !== nextUnitKey) {
+                unitKey = nextUnitKey; metersPerUnit = 1;
+                try { const value = Number(localStorage.getItem(unitKey)); if (value >= 0.000001 && value <= 1000) metersPerUnit = value; } catch {}
+                field('meters-per-unit').value = metersPerUnit;
+            }
+            const instance = context?.reduxStore?.getState()?.annotation?.canvas?.instance;
+            const views = instance?.view?.views;
+            const hidden = !!document.getElementById('autocvat-extension-widget-visibility');
+            const enabled = settings.enabled && !hidden;
+            const colorEnabled = cloudDisplay.enabled && !hidden;
+            const needsMaterial = enabled || colorEnabled;
+            const full = document.querySelector('.cvat-canvas-grid-fullscreen-item') || document.fullscreenElement;
+            const cameraFull = !!full?.querySelector('.cvat-context-image-wrapper');
+            document.getElementById('autocvat-lidar-range-controls').hidden = cameraFull;
+            const radiusUnits = settings.radius / metersPerUnit;
+            const entries = views ? Object.entries(views).filter(([, view]) => view.scene?.children && view.camera && view.renderer?.domElement?.isConnected) : [];
+            const clouds = new Set(entries.flatMap(([, view]) => view.scene.children.filter(child =>
+                child.isPoints && child.geometry?.attributes?.position && child.material?.isPointsMaterial)));
+            for (const object of patched.keys()) {
+                if (!needsMaterial || !clouds.has(object) || object.material !== patched.get(object).material) restore(object);
+            }
+            if (needsMaterial) for (const object of clouds) {
+                if (!patched.has(object)) {
+                    const original = object.material, data = createLidarRadiusMaterial(original, radiusUnits);
+                    const originalRaycast = object.raycast, ownRaycast = Object.hasOwn(object, 'raycast');
+                    const raycast = function (raycaster, intersects) {
+                        const start = intersects.length;
+                        originalRaycast?.call(this, raycaster, intersects);
+                        const visible = intersects.slice(start).filter(hit => hit.point &&
+                            hit.point.x * hit.point.x + hit.point.y * hit.point.y <= data.uniform.value);
+                        intersects.splice(start, intersects.length - start, ...visible);
+                    };
+                    patched.set(object, { ...data, original, originalRaycast, ownRaycast, raycast });
+                    object.material = data.material;
+                    object.raycast = raycast;
+                }
+                const entry = patched.get(object);
+                entry.uniform.value = enabled ? radiusUnits * radiusUnits : 1e30;
+                entry.displayUniform.value = colorEnabled ? ['brightness', 'contrast', 'saturation'].map(key =>
+                    Math.min(300, Math.max(25, Number(cloudDisplay[key]) || 100)) / 100) : [1, 1, 1];
+            }
+            const visibleViews = settings.rings && !hidden && !cameraFull ? entries.filter(([name]) => ['perspective', 'top'].includes(name)) : [];
+            const canvases = new Set(visibleViews.map(([, view]) => view.renderer.domElement));
+            for (const [canvas, entry] of layers) if (!canvases.has(canvas)) { removeCvatOverlay(entry.svg); layers.delete(canvas); }
+            for (const [name, view] of visibleViews) {
+                const canvas = view.renderer.domElement, rect = canvas.getBoundingClientRect();
+                if (!rect.width || !rect.height) continue;
+                let entry = layers.get(canvas);
+                if (!entry) {
+                    const svg = svgNode('svg', { id: 'autocvat-lidar-range-layer-' + name, 'aria-hidden': true });
+                    attachCvatOverlay(svg, canvas.parentElement); entry = { svg, signature: '' }; layers.set(canvas, entry);
+                }
+                if (!layoutCvatOverlay(entry.svg, canvas, rect)) continue;
+                const signature = JSON.stringify([rect.left, rect.top, rect.width, rect.height, settings.radius, settings.spacing, metersPerUnit,
+                    view.camera.matrixWorldInverse?.elements, view.camera.projectionMatrix?.elements]);
+                if (entry.signature === signature) continue;
+                entry.signature = signature;
+                entry.svg.setAttribute('viewBox', '0 0 ' + rect.width + ' ' + rect.height);
+                entry.svg.replaceChildren();
+                const radii = [];
+                // Bound the number of SVG rings at large distances while preserving the requested spacing.
+                const stride = Math.max(1, Math.ceil(settings.radius / settings.spacing / 20));
+                for (let radius = settings.spacing * stride; radius < settings.radius; radius += settings.spacing * stride) radii.push(radius);
+                radii.push(settings.radius);
+                for (const radius of radii) {
+                    const ring = projectLidarRangeRing(view.camera, radius / metersPerUnit, rect.width, rect.height);
+                    if (!ring.path) continue;
+                    const color = radius === settings.radius ? '#fbbf24' : '#67e8f9';
+                    entry.svg.append(svgNode('path', { d: ring.path, fill: 'none', stroke: color,
+                        'stroke-width': radius === settings.radius ? 2 : 1, 'stroke-opacity': radius === settings.radius ? 1 : 0.65 }));
+                    if (ring.label) {
+                        const text = svgNode('text', { x: ring.label[0] + 4, y: ring.label[1] - 5, fill: color, stroke: '#111827',
+                            'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 12, 'font-family': 'sans-serif' });
+                        text.textContent = radius + ' m'; entry.svg.append(text);
+                    }
+                }
+            }
+            if (hidden) { removeLayers(); status('Widget đang tắt. Đã khôi phục hiển thị điểm.'); }
+            else if (!entries.length) status('Mở job point cloud 3D để dùng vòng bán kính.');
+            else if (!clouds.size) status('Đang chờ point cloud của frame hiện tại…');
+            else status((settings.enabled ? 'Đang lọc điểm trong ' + settings.radius + ' m. ' : 'Đang hiển thị toàn bộ điểm. ') +
+                (settings.rings ? 'Vòng vàng: ' + settings.radius + ' m; tâm tại gốc LiDAR.' : 'Đã tắt vòng đo.') + ' Quy đổi: 1 đơn vị = ' + metersPerUnit + ' m.');
+            if (entries.length && !hidden && (settings.rings || needsMaterial)) animation = requestAnimationFrame(render);
+        };
+        const schedule = () => { if (!stopped && !animation) animation = requestAnimationFrame(render); };
+        const syncControls = () => {
+            field('rings').checked = settings.rings; field('enabled').checked = settings.enabled;
+            field('radius').value = field('radius-number').value = settings.radius;
+            field('spacing').value = settings.spacing;
+            try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch {}
+            schedule();
+        };
+        field('rings').onchange = () => { settings.rings = field('rings').checked; syncControls(); };
+        field('enabled').onchange = () => { settings.enabled = field('enabled').checked; syncControls(); };
+        field('meters-per-unit').onchange = () => {
+            const value = Number(field('meters-per-unit').value);
+            if (!Number.isFinite(value) || value < 0.000001 || value > 1000) {
+                field('meters-per-unit').value = metersPerUnit; status('Tỷ lệ quy đổi phải từ 0.000001 đến 1000 mét/đơn vị.'); return;
+            }
+            metersPerUnit = value;
+            try { localStorage.setItem(unitKey, String(value)); } catch {}
+            schedule();
+        };
+        for (const name of ['radius', 'radius-number']) field(name).oninput = () => {
+            const value = Number(field(name).value);
+            if (!Number.isFinite(value) || !field(name).value) return;
+            settings.radius = Math.min(200, Math.max(1, Math.round(value))); syncControls();
+        };
+        field('spacing').onchange = () => { settings.spacing = Number(field('spacing').value); syncControls(); };
+        for (const button of document.querySelectorAll('[data-lidar-radius]')) button.onclick = () => {
+            settings.radius = Number(button.dataset.lidarRadius); syncControls();
+        };
+        field('reset').onclick = () => { settings = neutral(); syncControls(); };
+        const connect = () => { context = getCvatInternalContext(); schedule(); };
+        const onPointDisplay = event => { cloudDisplay = { ...event.detail }; schedule(); };
+        window.addEventListener('autocvat-point-display', onPointDisplay);
+        const timer = setInterval(connect, 500);
+        window.addEventListener('resize', schedule);
+        window.addEventListener('scroll', schedule, true);
+        window.__autocvatLidarRangeCleanup = () => {
+            stopped = true; clearInterval(timer); cancelAnimationFrame(animation);
+            for (const object of [...patched.keys()]) restore(object);
+            removeLayers();
+            window.removeEventListener('autocvat-point-display', onPointDisplay);
+            window.removeEventListener('resize', schedule); window.removeEventListener('scroll', schedule, true);
+        };
+        syncControls(); connect();
+    }
+
+    initializeLidarRangeFilter();
 
     function initializeDisplayFilters() {
         const storageKey = 'autocvat_display_filters';
@@ -9184,8 +9550,7 @@ quality_gate_policy:
         style.id = 'autocvat-display-filter-style';
         document.head.append(style);
         const selectors = {
-            image: '#cvat_canvas_background, img[id*="frame"], .cvat-context-image img, .cvat-context-image-wrapper > canvas, #autocvat-road-guide-dialog canvas',
-            cloud: '[class*="cvat-canvas3d"] canvas, canvas[class*="cvat-canvas3d"], [id*="cvat_canvas3d"] canvas'
+            image: '#cvat_canvas_background, img[id*="frame"], .cvat-context-image img, .cvat-context-image-wrapper > canvas'
         };
         const neutral = () => ({ enabled: false, brightness: 100, contrast: 100, saturation: 100 });
         const settings = { image: neutral(), cloud: neutral() };
@@ -9205,7 +9570,7 @@ quality_gate_policy:
         const apply = () => {
             const rules = [];
             for (const [name, value] of Object.entries(settings)) {
-                if (value.enabled) rules.push(selectors[name] + ' { filter: brightness(' + value.brightness +
+                if (name === 'image' && value.enabled) rules.push(selectors[name] + ' { filter: brightness(' + value.brightness +
                     '%) contrast(' + value.contrast + '%) saturate(' + value.saturation + '%) !important; }');
                 const fields = controls.get(name);
                 if (fields) {
@@ -9218,11 +9583,15 @@ quality_gate_policy:
                 }
             }
             style.textContent = rules.join('\n');
+            window.__autocvatImageDisplay = { ...settings.image };
+            window.dispatchEvent(new CustomEvent('autocvat-image-display'));
+            window.dispatchEvent(new CustomEvent('autocvat-point-display', { detail: { ...settings.cloud } }));
             try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch {}
-            const cloudCount = document.querySelectorAll(selectors.cloud).length;
+            const cloudViews = getCvatInternalContext().reduxStore?.getState()?.annotation?.canvas?.instance?.view?.views;
+            const cloudCount = Object.values(cloudViews || {}).filter(view => view.renderer?.domElement?.isConnected).length;
             status.textContent = settings.cloud.enabled && !cloudCount ?
                 'Bộ lọc point cloud sẽ áp dụng khi mở khung nhìn 3D.' :
-                'Đã áp dụng cài đặt hiển thị.';
+                'Đã áp dụng lên ảnh / điểm LiDAR. Màu nhãn giữ nguyên theo CVAT.';
         };
         for (const [name, title] of Object.entries({ image: 'Ảnh', cloud: 'Point cloud 3D' })) {
             const section = document.createElement('section');
@@ -9275,6 +9644,7 @@ quality_gate_policy:
         document.getElementById('autocvat-display-reset').onclick = () => {
             settings.image = neutral();
             settings.cloud = neutral();
+            document.getElementById('autocvat-lidar-reset')?.click();
             apply();
         };
         apply();
