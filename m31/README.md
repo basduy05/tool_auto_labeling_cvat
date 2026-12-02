@@ -43,15 +43,15 @@ Các lệnh sau tồn tại thực tế trong `VINAI/autotools/AutoCVAT` và đ�
 
 ---
 
-## 2. Lệnh & Thành phần M31 SẼ XÂY (CHƯA TỒN TẠI ở T-01)
+## 2. Thành phần M31 đã dựng ở `T-05` vs Phần còn sẽ xây (`T-06`/`T-09`/`T-13`/`T-14`)
 
-Không được xem các lệnh/module dưới đây là đã chạy được cho đến khi hoàn thành T-05 / T-06 / T-09 / T-15:
+Đã có và đã kiểm chứng ở nhánh `feat/m31-t05`:
+- `detector_adapter.py` — Chuẩn hóa `xyxy` ảnh gốc, `confidence` `[0, 1]`, kiểm tra SHA-256 & `model.names`, fail-closed khi thiếu weights, đọc/ghi prediction cache.
+- `m31_core/` — `guards.py` (từ chối GT ở inference), `evaluator.py` (ghép cùng lớp + `COCOeval`/`N/A`), `estimator.py` (heuristic B0 scaffold + 3-way router + `qc_flag`), `exporter.py` (tái dùng `COCOConverter` + CVAT XML 1.1 + round-trip check), `cli.py` (`python -m m31_core.cli audit-cache|infer-and-audit|eval-offline`).
+- `server.py` — Vá evaluator (`:3845`), `load_model` trả `requested/resolved/hash/class_names` & fail-closed (`strict=True`), `/health` trả `installed_models` + `model_catalog`, thêm `POST /m31/audit`.
 
-- `m31_core/` — Lõi ước lượng chất lượng, edit-units (`B_full`), `N_GT_supported`, Conformal interval và 3-way router (`Full-assisted` / `Hybrid-assisted` / `Manual`) + `qc_flag` (dự kiến T-05, T-09, T-13, T-14).
-- `detector_adapter.py` — Adapter chuẩn hóa output về tọa độ `xyxy` ảnh gốc, `confidence` trong `[0.0, 1.0]`, trả đủ `model_requested`, `model_resolved`, `weights_sha256`, `class_names_source` và fail-closed khi thiếu weights (dự kiến T-05).
-- **M31 Audit Batch CLI** — Lệnh batch dùng chung `detector_adapter` + `m31_core` trên ảnh hoặc prediction cache (dự kiến T-05).
-- **Sửa lỗi evaluator & model identity trong `server.py`** — Vá ghép đúng lớp ở `:3845`, thay `map50` giả ở `:3894` bằng COCOeval (cần cài `pycocotools` vào Python 3.14), và bỏ silent fallback ở `:830` cho chế độ benchmark (dự kiến T-05).
-- **Endpoint M31 & Bảng M31 trong Widget** — Endpoint M31 trên FastAPI (từ chối GT ở inference) và bảng preview/apply/undo 3 chế độ trên `web_client/devtools_snippet.js` (dự kiến T-05, T-06, T-10).
+Chưa xây (thuộc các task sau):
+- Bảng M31 preview/apply/undo 3 chế độ trên widget (`T-06`), heuristic B1 đầy đủ (`T-09`), learned estimator (`T-13`), và Split Conformal 90% (`T-14`).
 
 ---
 

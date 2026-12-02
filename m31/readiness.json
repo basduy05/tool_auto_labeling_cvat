@@ -117,8 +117,21 @@
       ]
     },
     "m31_implementation": {
-      "status": "NOT_IMPLEMENTED",
-      "note": "T-01 locks schema and scope policy only. m31_core/, detector_adapter.py, M31 audit CLI, M31 API endpoint, and M31 widget panel do NOT exist yet and are scheduled for T-05/T-06/T-09."
+      "status": "T05_IMPLEMENTED_ON_BRANCH_FEAT_M31_T05",
+      "details": {
+        "branch": "feat/m31-t05",
+        "deliverables": [
+          "detector_adapter.py",
+          "m31_core/ (guards, evaluator, estimator, exporter, cli)",
+          "server.py T-05 patch (same-class evaluator, COCOeval/N/A, model identity fail-closed, /health catalog, POST /m31/audit)",
+          "nodes/DataContractEngine.py N/A guard",
+          "web_client/devtools_snippet.js dropdown [Installed]/[Not installed]",
+          "tests/test_m31_t05.py",
+          "m31/api_contract_t05.md"
+        ],
+        "pycocotools_installed": true
+      },
+      "note": "T-05 core, adapter, CLI, API endpoint, and evaluator/model identity fixes are implemented and passing tests. T-06 widget M31 panel, T-03 detector selection, T-09/T-13/T-14 ML & Conformal remain pending."
     }
   }
 }
