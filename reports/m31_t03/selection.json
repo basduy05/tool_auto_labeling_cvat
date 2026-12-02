@@ -1,0 +1,61 @@
+{
+  "schema_version": "m31.selection.v1",
+  "frozen_at_utc": "2026-12-02T15:49:39.533357+00:00",
+  "approved_by": [
+    "Do Huy Kien",
+    "Hoang Nhat Anh"
+  ],
+  "selection_rationale": "Selected bdd10_yolo26s_detectionbench over yolo11n_coco_baseline and yolo26s_coco: full 10-class BDD10 coverage (0 gap), highest Tune200 full_10 AP50 (54.00% vs 14.79%/23.87%) and common_scope AP50 (55.39% vs 22.19%/35.81%), lowest edit_units proxy (1807 vs 3012/2846), strong safety-class & night/rainy recall (pedestrian F1 63.18%, traffic sign F1 69.12%, night recall 64.39%), fast CPU latency (mean 270.17ms, p95 301.93ms, RSS peak 582.61 MiB), and documented BDD100K train-split provenance (HF DetectionBench README: trained on 85% official train + 15% train holdout val; official val kept untouched in training).",
+  "scope_id": "bdd10",
+  "scope_mode": "bdd10_full",
+  "has_scope_gap": false,
+  "supported_classes": [
+    "bicycle",
+    "bus",
+    "car",
+    "motorcycle",
+    "pedestrian",
+    "rider",
+    "traffic light",
+    "traffic sign",
+    "train",
+    "truck"
+  ],
+  "unsupported_classes_gap": [],
+  "provenance_status": "train_split_independent_verified",
+  "train_data_provenance": "dronefreak/bdd100k-yolo26s (DetectionBench, trained on 85% BDD100K official train + 15% train holdout val; BDD100K official val untouched during training)",
+  "final_qc_requirement": "Final Pilot & QC labels MUST cover all 10 BDD10 classes; any unsupported classes must be annotated manually across all assisted conditions.",
+  "selected_detector": {
+    "candidate_id": "bdd10_yolo26s_detectionbench",
+    "family": "BDD10",
+    "weights_path": "weights/bdd10_best.pt",
+    "model_requested": "weights/bdd10_best.pt",
+    "model_resolved": "bdd10_best.pt",
+    "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+    "scope_id": "bdd10",
+    "class_names_source": "explicit_mapping_verified",
+    "pred_aliases": {
+      "person": "pedestrian",
+      "bike": "bicycle",
+      "motor": "motorcycle"
+    },
+    "inference_config": {
+      "imgsz": 640,
+      "conf_threshold": 0.25,
+      "iou_threshold": 0.65,
+      "device": "cpu"
+    },
+    "precision": "fp32",
+    "dependency_versions": {
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "psutil": "7.2.2",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.220",
+      "pycocotools": "2.0.11",
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "jsonschema": "4.26.0"
+    }
+  }
+}

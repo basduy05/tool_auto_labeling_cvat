@@ -195,6 +195,11 @@ class FailClosedDetector:
 
         self.weights_file = weights_file
         self.model_resolved_path = str(weights_file)
+        repo_root = Path(__file__).resolve().parent.parent.parent
+        try:
+            self.weights_portable_path = weights_file.resolve().relative_to(repo_root.resolve()).as_posix()
+        except ValueError:
+            self.weights_portable_path = str(weights_file)
         self.model_resolved = weights_file.name
         self.sha256 = actual_sha
         self.fallback_used = fallback_used
@@ -234,7 +239,7 @@ class FailClosedDetector:
             "family": self.spec.family,
             "model_requested": self.spec.weights_path,
             "model_resolved": self.model_resolved,
-            "weights_path": self.model_resolved_path,
+            "weights_path": self.weights_portable_path,
             "weights_sha256": self.sha256,
             "scope_id": self.scope_id,
             "scope_mode": "bdd10_full" if not self.unsupported_target_classes else "coco_fallback_with_gap",

@@ -1,0 +1,118 @@
+{
+  "schema_version": "m31.scope.v1",
+  "target_classes": [
+    "pedestrian",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle",
+    "traffic light",
+    "traffic sign"
+  ],
+  "common_intersection_classes": [
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle",
+    "traffic light"
+  ],
+  "gt_aliases": {
+    "person": "pedestrian",
+    "pedestrian": "pedestrian",
+    "rider": "rider",
+    "car": "car",
+    "truck": "truck",
+    "bus": "bus",
+    "train": "train",
+    "motorcycle": "motorcycle",
+    "motorbike": "motorcycle",
+    "motor": "motorcycle",
+    "bicycle": "bicycle",
+    "bike": "bicycle",
+    "traffic light": "traffic light",
+    "traffic_light": "traffic light",
+    "traffic sign": "traffic sign",
+    "traffic_sign": "traffic sign"
+  },
+  "pred_aliases_by_scope": {
+    "coco7_bdd10_fallback": {},
+    "bdd10": {
+      "person": "pedestrian",
+      "bike": "bicycle",
+      "motor": "motorcycle"
+    }
+  },
+  "forbidden_pred_substitutions": {
+    "person": [
+      "pedestrian",
+      "rider"
+    ],
+    "stop sign": [
+      "traffic sign"
+    ]
+  },
+  "candidates": {
+    "yolo11n_coco_baseline": {
+      "scope_id": "coco7_bdd10_fallback",
+      "scope_mode": "coco_fallback_with_gap",
+      "supported_classes": [
+        "bicycle",
+        "bus",
+        "car",
+        "motorcycle",
+        "traffic light",
+        "train",
+        "truck"
+      ],
+      "unsupported_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ],
+      "has_scope_gap": true
+    },
+    "yolo26s_coco": {
+      "scope_id": "coco7_bdd10_fallback",
+      "scope_mode": "coco_fallback_with_gap",
+      "supported_classes": [
+        "bicycle",
+        "bus",
+        "car",
+        "motorcycle",
+        "traffic light",
+        "train",
+        "truck"
+      ],
+      "unsupported_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ],
+      "has_scope_gap": true
+    },
+    "bdd10_yolo26s_detectionbench": {
+      "scope_id": "bdd10",
+      "scope_mode": "bdd10_full",
+      "supported_classes": [
+        "bicycle",
+        "bus",
+        "car",
+        "motorcycle",
+        "pedestrian",
+        "rider",
+        "traffic light",
+        "traffic sign",
+        "train",
+        "truck"
+      ],
+      "unsupported_classes": [],
+      "has_scope_gap": false
+    }
+  },
+  "final_qc_policy": "Final Pilot & QC labels MUST cover all 10 BDD10 classes; unsupported detector classes require explicit gap logging and manual completion."
+}

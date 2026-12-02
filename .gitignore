@@ -28,6 +28,8 @@ AutoCVAT_Extension_v*/
 !m31/**
 !reports/
 !reports/data_validation.json
+!reports/m31_t03/
+!reports/m31_t03/*.json
 !data/
 !data/manifest.jsonl
 !data/split_registry.json

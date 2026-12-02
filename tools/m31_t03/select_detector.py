@@ -48,6 +48,16 @@ def create_selection_file(
     }
     pred_aliases = dict(scope_data.get("pred_aliases_by_scope", {}).get(scope_id, {}))
 
+    raw_wpath = cand.get("weights_path") or cand.get("model_requested")
+    if raw_wpath:
+        repo_root = Path(__file__).resolve().parent.parent.parent
+        try:
+            cand_wpath = Path(raw_wpath).resolve().relative_to(repo_root.resolve()).as_posix()
+        except Exception:
+            cand_wpath = str(raw_wpath)
+    else:
+        cand_wpath = cand.get("model_requested")
+
     selection_payload = {
         "schema_version": "m31.selection.v1",
         "frozen_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -67,7 +77,7 @@ def create_selection_file(
         "selected_detector": {
             "candidate_id": candidate_id,
             "family": cand.get("family"),
-            "weights_path": cand.get("weights_path") or cand.get("model_requested"),
+            "weights_path": cand_wpath,
             "model_requested": cand.get("model_requested"),
             "model_resolved": cand.get("model_resolved"),
             "weights_sha256": cand.get("weights_sha256") or cand.get("sha256"),

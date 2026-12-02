@@ -42,10 +42,16 @@ def load_selection_config(selection_path: Path) -> DetectorSpec:
         data = json.load(fh)
     selected = data.get("selected_detector") or data
     inf_cfg = selected.get("inference_config") or {}
+    primary_w = selected.get("weights_path")
+    req_w = selected.get("model_requested")
+    if primary_w and (not Path(str(primary_w)).is_absolute() or Path(str(primary_w)).is_file()):
+        chosen_w = str(primary_w)
+    else:
+        chosen_w = str(req_w or primary_w or selected.get("model_resolved"))
     return DetectorSpec(
         candidate_id=str(selected["candidate_id"]),
         family=str(selected.get("family", "unknown")),
-        weights_path=str(selected.get("weights_path") or selected["model_requested"]),
+        weights_path=chosen_w,
         expected_sha256=selected.get("weights_sha256") or selected.get("sha256") or selected.get("expected_sha256"),
         imgsz=int(inf_cfg.get("imgsz", selected.get("imgsz", 640))),
         conf=float(inf_cfg.get("conf_threshold", selected.get("conf", 0.25))),
