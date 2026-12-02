@@ -1,0 +1,43 @@
+{
+  "_comment": "T-03 allows at most 3 detector configurations for Gate G1 freeze on 02/12 21:00.",
+  "max_candidates": 3,
+  "timebox_seconds_per_candidate": 3600,
+  "candidates": [
+    {
+      "candidate_id": "yolo11m_coco_baseline",
+      "family": "YOLO11",
+      "weights_path": "yolo11m.pt",
+      "expected_sha256": null,
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.45,
+      "precision": "fp32",
+      "device": "cpu",
+      "scope_kind": "coco_mapped"
+    },
+    {
+      "candidate_id": "yolo26s_coco",
+      "family": "YOLO26",
+      "weights_path": "weights/yolo26s.pt",
+      "expected_sha256": null,
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.45,
+      "precision": "fp32",
+      "device": "cpu",
+      "scope_kind": "coco_mapped"
+    },
+    {
+      "candidate_id": "bdd10_pretrained",
+      "family": "BDD10",
+      "weights_path": "weights/bdd10_best.pt",
+      "expected_sha256": null,
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.45,
+      "precision": "fp32",
+      "device": "cpu",
+      "scope_kind": "bdd10_full"
+    }
+  ]
+}

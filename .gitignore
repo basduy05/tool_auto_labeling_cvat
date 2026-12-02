@@ -26,4 +26,9 @@ AutoCVAT_Extension_v*/
 runs/
 dataset_empirical_pose/
 dataset_face_dms/
+IMPLEMENTATION_PLAN_*.md
+scratch/yolo_cfg/
+.pytest_cache/
+
+
 
