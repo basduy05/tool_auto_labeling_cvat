@@ -1,0 +1,62 @@
+{
+  "_comment": "Frozen candidate configuration (max 3 candidates, T-05 default imgsz=640, conf=0.25, iou=0.65).",
+  "max_candidates": 3,
+  "timebox_seconds_per_candidate": 3600,
+  "candidates": [
+    {
+      "candidate_id": "yolo11n_coco_baseline",
+      "family": "YOLO11",
+      "weights_path": "weights/yolo11n.pt",
+      "expected_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.65,
+      "precision": "fp32",
+      "device": "cpu",
+      "scope_id": "coco7_bdd10_fallback",
+      "scope_kind": "coco_mapped",
+      "class_names_source": "model_weights_metadata",
+      "pred_aliases": {},
+      "train_data_provenance": "COCO80 pretrained (Ultralytics official release)",
+      "usage_status": "exploratory"
+    },
+    {
+      "candidate_id": "yolo26s_coco",
+      "family": "YOLO26",
+      "weights_path": "weights/yolo26s.pt",
+      "expected_sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.65,
+      "precision": "fp32",
+      "device": "cpu",
+      "scope_id": "coco7_bdd10_fallback",
+      "scope_kind": "coco_mapped",
+      "class_names_source": "model_weights_metadata",
+      "pred_aliases": {},
+      "train_data_provenance": "COCO80 pretrained (Ultralytics official release)",
+      "usage_status": "exploratory"
+    },
+    {
+      "candidate_id": "bdd10_yolo26s_detectionbench",
+      "family": "BDD10",
+      "weights_path": "weights/bdd10_best.pt",
+      "expected_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.65,
+      "precision": "fp32",
+      "device": "cpu",
+      "scope_id": "bdd10",
+      "scope_kind": "bdd10_full",
+      "class_names_source": "explicit_mapping_verified",
+      "pred_aliases": {
+        "person": "pedestrian",
+        "bike": "bicycle",
+        "motor": "motorcycle"
+      },
+      "train_data_provenance": "dronefreak/bdd100k-yolo26s (DetectionBench, trained on 85% BDD100K official train + 15% train holdout val; BDD100K official val untouched during training)",
+      "usage_status": "train_split_independent_verified"
+    }
+  ]
+}

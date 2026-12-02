@@ -1,38 +1,51 @@
-"""Fail-closed detector loading and CPU inference runner for M31 T-03."""
+"""Fail-closed detector loading and CPU inference runner for M31 T-03.
+
+Reuses T-05 detector_adapter and m31_core.guards to ensure identical weight resolution,
+SHA-256 verification, clamped xyxy coordinates, forbidden-substitution checks, and
+m31.prediction.v1 schema emission while adding CPU latency and psutil RSS telemetry.
+"""
 
 from __future__ import annotations
 
-import hashlib
 import os
 import platform
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 import cv2
+
+from detector_adapter import (
+    BDD10_CLASSES,
+    ModelIdentityMismatchError,
+    ModelWeightsNotFoundError,
+    _clamp_xyxy,
+    _normalize_confidence,
+    compute_file_sha256,
+    extract_model_class_names,
+    resolve_weights,
+    supported_classes_for_scope,
+)
+from m31_core.guards import validate_normalized_prediction
 
 try:
     import psutil
 except ImportError:  # pragma: no cover - fallback when psutil is absent
     psutil = None
 
+FORBIDDEN_COCO_SUBSTITUTIONS: Dict[str, tuple[str, ...]] = {
+    "person": ("pedestrian", "rider"),
+    "stop sign": ("traffic sign",),
+}
+
 
 def ensure_ultralytics_config_dir(config_dir: Optional[Path] = None) -> Path:
-    """Ensure YOLO_CONFIG_DIR points to a writable directory before importing ultralytics."""
+    """Point YOLO_CONFIG_DIR to a writable workspace folder before importing ultralytics."""
     target = config_dir or Path.cwd() / "scratch" / "yolo_cfg"
     target.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("YOLO_CONFIG_DIR", str(target.resolve()))
     return target
-
-
-def compute_sha256(file_path: Path) -> str:
-    """Compute lowercase SHA-256 hex digest of a file."""
-    digest = hashlib.sha256()
-    with open(file_path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def get_rss_memory_mb() -> Optional[float]:
@@ -44,7 +57,7 @@ def get_rss_memory_mb() -> Optional[float]:
 
 
 def get_dependency_versions() -> Dict[str, str]:
-    """Collect actual installed runtime and evaluation dependency versions without side effects."""
+    """Collect installed runtime and evaluation package versions."""
     import importlib.metadata
 
     versions: Dict[str, str] = {
@@ -52,7 +65,7 @@ def get_dependency_versions() -> Dict[str, str]:
         "opencv": getattr(cv2, "__version__", "unknown"),
         "psutil": getattr(psutil, "__version__", "unavailable") if psutil else "unavailable",
     }
-    for pkg in ("torch", "ultralytics", "pycocotools", "numpy", "pandas"):
+    for pkg in ("torch", "ultralytics", "pycocotools", "numpy", "pandas", "jsonschema"):
         try:
             versions[pkg] = importlib.metadata.version(pkg)
         except importlib.metadata.PackageNotFoundError:
@@ -60,21 +73,16 @@ def get_dependency_versions() -> Dict[str, str]:
     return versions
 
 
-def normalize_confidence(value: float, allow_legacy_percent: bool = False) -> float:
-    """Validate and normalize confidence score into [0.0, 1.0]."""
-    conf = float(value)
-    if 0.0 <= conf <= 1.0:
-        return conf
-    if allow_legacy_percent and 1.0 < conf <= 100.0:
-        return round(conf / 100.0, 6)
-    raise ValueError(f"Confidence score {conf} outside valid [0.0, 1.0] range.")
+def compute_sha256(file_path: Path | str) -> str:
+    """Delegate SHA-256 calculation to T-05 detector_adapter."""
+    return compute_file_sha256(file_path)
 
 
 def normalize_label_name(
     raw_label: str,
     aliases_to_target: Optional[Dict[str, str]] = None,
 ) -> str:
-    """Normalize a raw detector class name using explicit alias mapping."""
+    """Normalize a class name, optionally applying explicit alias overrides."""
     cleaned = str(raw_label).strip().lower()
     if not aliases_to_target:
         return cleaned
@@ -82,9 +90,46 @@ def normalize_label_name(
     return lower_map.get(cleaned, cleaned)
 
 
+def resolve_scope_id(scope_id: Optional[str], scope_kind: Optional[str] = None) -> str:
+    """Normalize scope identifier to canonical T-05 scope_id ('bdd10' or 'coco7_bdd10_fallback')."""
+    if scope_id in ("bdd10", "coco7_bdd10_fallback"):
+        return str(scope_id)
+    kind = str(scope_kind or "").strip().lower()
+    if kind in ("bdd10", "bdd10_full"):
+        return "bdd10"
+    if kind in ("coco7", "coco_mapped", "coco7_bdd10_fallback", "", "unknown"):
+        return "coco7_bdd10_fallback"
+    raise ValueError(f"Unsupported detector scope '{scope_id or scope_kind}'.")
+
+
+def validate_prediction_aliases(
+    scope_id: str,
+    raw_class_names: Dict[str, str],
+    pred_aliases: Dict[str, str],
+) -> None:
+    """Enforce m31/scope_policy.json: prohibit sneaky COCO->BDD10 class substitutions."""
+    lower_aliases = {str(k).strip().lower(): str(v).strip().lower() for k, v in pred_aliases.items()}
+    if scope_id == "coco7_bdd10_fallback":
+        for src, forbidden_targets in FORBIDDEN_COCO_SUBSTITUTIONS.items():
+            target = lower_aliases.get(src)
+            if target in forbidden_targets:
+                raise ValueError(
+                    f"POLICY VIOLATION: COCO scope forbids mapping '{src}' -> '{target}'."
+                )
+        return
+
+    raw_lower_values = {str(v).strip().lower() for v in raw_class_names.values()}
+    if lower_aliases.get("person") == "pedestrian":
+        if "rider" not in raw_lower_values or "traffic sign" not in raw_lower_values:
+            raise ValueError(
+                "POLICY VIOLATION: Mapping 'person' -> 'pedestrian' under scope 'bdd10' is only allowed "
+                "for checkpoints whose metadata defines separate 'rider' and 'traffic sign' classes."
+            )
+
+
 @dataclass
 class DetectorSpec:
-    """Configuration for one detector benchmark candidate."""
+    """Configuration for one detector candidate synced with T-05 defaults."""
 
     candidate_id: str
     family: str
@@ -92,90 +137,67 @@ class DetectorSpec:
     expected_sha256: Optional[str] = None
     imgsz: int = 640
     conf: float = 0.25
-    iou: float = 0.45
+    iou: float = 0.65
     precision: str = "fp32"
     device: str = "cpu"
-    scope_kind: str = "unknown"
+    scope_id: Optional[str] = None
+    scope_kind: str = "coco_mapped"
+    class_names_source: str = "model_weights_metadata"
+    pred_aliases: Dict[str, str] = field(default_factory=dict)
+    train_data_provenance: str = "unspecified"
+    usage_status: str = "exploratory"
     task: str = "detect"
 
 
 @dataclass
-class DetectionBox:
-    """Single detection prediction in original-image xyxy pixel coordinates."""
+class InferenceRunResult:
+    """Container pairing strict m31.prediction.v1 payload with CPU profiler telemetry."""
 
-    label: str
-    raw_label: str
-    raw_class_id: int
-    confidence: float
-    bbox_xyxy: List[float]
-    is_supported_target: bool = True
-
-
-@dataclass
-class InferenceRecord:
-    """Per-image inference output, preserving zero-box records explicitly."""
-
-    image_id: str
+    prediction: Dict[str, Any]
     split: str
     scene_id: str
-    image_path: str
-    width: int
-    height: int
     candidate_id: str
-    model_requested: str
-    model_resolved: str
-    sha256: str
-    inference_ms: float
+    image_path: str
     rss_mb: Optional[float]
-    num_detections: int
-    detections: List[Dict[str, Any]] = field(default_factory=list)
+    supported_box_count: int
+    total_box_count: int
     status: str = "ok"
     error: Optional[str] = None
 
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-
-def _extract_ultralytics_names(model: Any) -> Dict[int, str]:
-    raw_names = getattr(model, "names", None)
-    if isinstance(raw_names, dict):
-        return {int(k): str(v) for k, v in raw_names.items()}
-    if isinstance(raw_names, (list, tuple)):
-        return {idx: str(name) for idx, name in enumerate(raw_names)}
-    return {}
-
 
 class FailClosedDetector:
-    """Strict fail-closed detector wrapper with identity verification and CPU profiling."""
+    """Fail-closed YOLO detector wrapper delegating identity/normalization to T-05 detector_adapter."""
 
     def __init__(
         self,
         spec: DetectorSpec,
-        target_classes: Iterable[str],
-        aliases_to_target: Optional[Dict[str, str]] = None,
+        target_classes: Iterable[str] = BDD10_CLASSES,
+        pred_aliases: Optional[Dict[str, str]] = None,
         model_loader: Optional[Callable[[Path, DetectorSpec], Any]] = None,
     ) -> None:
         self.spec = spec
+        self.scope_id = resolve_scope_id(spec.scope_id, spec.scope_kind)
         self.target_classes = [str(c).strip().lower() for c in target_classes]
-        self.aliases_to_target = aliases_to_target or {}
+        self.pred_aliases = dict(pred_aliases if pred_aliases is not None else (spec.pred_aliases or {}))
 
-        weights_file = Path(spec.weights_path)
-        if not weights_file.exists() or not weights_file.is_file():
-            raise FileNotFoundError(
-                f"FAIL-CLOSED: Missing weights for '{spec.candidate_id}' at '{weights_file}'. "
-                "Silent fallback is strictly prohibited."
+        try:
+            weights_file, actual_sha, fallback_used = resolve_weights(
+                spec.weights_path,
+                allow_fallback=False,
+                expected_sha256=spec.expected_sha256,
             )
+        except ModelWeightsNotFoundError as exc:
+            raise FileNotFoundError(
+                f"FAIL-CLOSED: Missing weights for '{spec.candidate_id}' at '{spec.weights_path}'. {exc}"
+            ) from exc
+        except ModelIdentityMismatchError as exc:
+            raise ValueError(f"FAIL-CLOSED: SHA-256 mismatch for '{spec.candidate_id}': {exc}") from exc
 
-        self.model_resolved = str(weights_file.resolve())
-        self.sha256 = compute_sha256(weights_file)
-
-        if spec.expected_sha256:
-            expected_clean = spec.expected_sha256.strip().lower()
-            if self.sha256 != expected_clean:
-                raise ValueError(
-                    f"FAIL-CLOSED: SHA-256 mismatch for '{spec.candidate_id}'. "
-                    f"Expected {expected_clean}, got {self.sha256}."
-                )
+        self.weights_file = weights_file
+        self.model_resolved_path = str(weights_file)
+        self.model_resolved = weights_file.name
+        self.sha256 = actual_sha
+        self.fallback_used = fallback_used
 
         if model_loader is not None:
             self.model = model_loader(weights_file, spec)
@@ -183,37 +205,53 @@ class FailClosedDetector:
             ensure_ultralytics_config_dir()
             from ultralytics import YOLO
 
-            self.model = YOLO(self.model_resolved, task=spec.task)
+            self.model = YOLO(self.model_resolved_path, task=spec.task)
 
-        self.raw_class_names = _extract_ultralytics_names(self.model)
+        self.raw_class_names = extract_model_class_names(self.model)
+        validate_prediction_aliases(self.scope_id, self.raw_class_names, self.pred_aliases)
+
+        self.class_names_source = (
+            "explicit_mapping_verified"
+            if (self.pred_aliases or spec.class_names_source == "explicit_mapping_verified")
+            else "model_weights_metadata"
+        )
         self.mapped_class_names = {
-            cid: normalize_label_name(name, self.aliases_to_target)
+            cid: normalize_label_name(name, self.pred_aliases)
             for cid, name in self.raw_class_names.items()
         }
+
+        scope_supported = set(supported_classes_for_scope(self.scope_id))
         target_set = set(self.target_classes)
-        self.supported_target_classes = sorted(
-            {mapped for mapped in self.mapped_class_names.values() if mapped in target_set}
-        )
+        mapped_set = set(self.mapped_class_names.values())
+        self.supported_target_classes = sorted(target_set & scope_supported & mapped_set)
         self.unsupported_target_classes = sorted(target_set - set(self.supported_target_classes))
         self.dependency_versions = get_dependency_versions()
 
     def build_manifest(self) -> Dict[str, Any]:
-        """Return full model provenance and configuration manifest."""
+        """Build complete provenance and configuration manifest matching T-03 + T-05."""
         return {
             "candidate_id": self.spec.candidate_id,
             "family": self.spec.family,
             "model_requested": self.spec.weights_path,
             "model_resolved": self.model_resolved,
-            "sha256": self.sha256,
-            "imgsz": self.spec.imgsz,
-            "conf": self.spec.conf,
-            "iou": self.spec.iou,
+            "weights_path": self.model_resolved_path,
+            "weights_sha256": self.sha256,
+            "scope_id": self.scope_id,
+            "scope_mode": "bdd10_full" if not self.unsupported_target_classes else "coco_fallback_with_gap",
+            "class_names_source": self.class_names_source,
+            "inference_config": {
+                "imgsz": int(self.spec.imgsz),
+                "conf_threshold": float(self.spec.conf),
+                "iou_threshold": float(self.spec.iou),
+                "device": str(self.spec.device),
+            },
             "precision": self.spec.precision,
-            "device": self.spec.device,
             "raw_class_names": self.raw_class_names,
             "mapped_class_names": self.mapped_class_names,
             "supported_target_classes": self.supported_target_classes,
             "unsupported_target_classes": self.unsupported_target_classes,
+            "train_data_provenance": self.spec.train_data_provenance,
+            "usage_status": self.spec.usage_status,
             "dependency_versions": self.dependency_versions,
         }
 
@@ -223,16 +261,18 @@ class FailClosedDetector:
         image_id: str,
         split: str = "tune",
         scene_id: str = "unknown",
-        allow_legacy_percent: bool = False,
-    ) -> InferenceRecord:
-        """Run inference on a single image, returning normalized xyxy boxes or a valid zero-box record."""
-        if not image_path.exists() or not image_path.is_file():
-            raise FileNotFoundError(f"Image not found: '{image_path}'")
+        image_sha256: Optional[str] = None,
+    ) -> InferenceRunResult:
+        """Run inference and emit strict m31.prediction.v1 payload + profiler telemetry."""
+        img_p = Path(image_path)
+        if not img_p.is_file():
+            raise FileNotFoundError(f"Image not found: '{img_p}'")
 
-        img = cv2.imread(str(image_path))
+        img = cv2.imread(str(img_p))
         if img is None:
-            raise ValueError(f"Failed to decode image '{image_path}' with OpenCV.")
+            raise ValueError(f"Failed to decode image '{img_p}' with OpenCV.")
         height, width = img.shape[:2]
+        img_hash = image_sha256 or compute_file_sha256(img_p)
 
         t0 = time.perf_counter()
         predict_kwargs: Dict[str, Any] = {
@@ -246,49 +286,69 @@ class FailClosedDetector:
         if self.spec.precision.lower() == "fp16" and self.spec.device != "cpu":
             predict_kwargs["half"] = True
         results = self.model.predict(**predict_kwargs)
-        inference_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         rss_mb = get_rss_memory_mb()
 
-        detections: List[Dict[str, Any]] = []
-        target_set = set(self.target_classes)
+        supported_set = set(supported_classes_for_scope(self.scope_id))
+        norm_boxes: List[Dict[str, Any]] = []
         res0 = results[0] if results else None
-        boxes = getattr(res0, "boxes", None)
-        if boxes is not None and len(boxes) > 0:
-            xyxy_list = boxes.xyxy.cpu().tolist()
-            conf_list = boxes.conf.cpu().tolist()
-            cls_list = boxes.cls.cpu().int().tolist()
+        raw_boxes = getattr(res0, "boxes", None)
+        if raw_boxes is not None and len(raw_boxes) > 0:
+            xyxy_list = raw_boxes.xyxy.cpu().tolist()
+            conf_list = raw_boxes.conf.cpu().tolist()
+            cls_list = raw_boxes.cls.cpu().int().tolist()
 
-            for xyxy, raw_conf, raw_cls in zip(xyxy_list, conf_list, cls_list):
-                cid = int(raw_cls)
-                raw_lbl = self.raw_class_names.get(cid, f"class_{cid}")
-                mapped_lbl = normalize_label_name(raw_lbl, self.aliases_to_target)
-                conf_val = normalize_confidence(raw_conf, allow_legacy_percent=allow_legacy_percent)
-                x1, y1, x2, y2 = [round(float(v), 2) for v in xyxy]
-                det = DetectionBox(
-                    label=mapped_lbl,
-                    raw_label=raw_lbl,
-                    raw_class_id=cid,
-                    confidence=round(conf_val, 6),
-                    bbox_xyxy=[x1, y1, x2, y2],
-                    is_supported_target=(mapped_lbl in target_set),
+            for idx, (coords, raw_conf, raw_cls) in enumerate(zip(xyxy_list, conf_list, cls_list)):
+                clamped = _clamp_xyxy(coords, width, height)
+                if clamped is None:
+                    continue
+                cls_orig = self.raw_class_names.get(str(int(raw_cls)), f"class_{int(raw_cls)}")
+                cls_canon = normalize_label_name(cls_orig, self.pred_aliases)
+                norm_boxes.append(
+                    {
+                        "box_id": f"b{idx}",
+                        "xyxy": clamped,
+                        "confidence": _normalize_confidence(raw_conf, "0_1"),
+                        "class_canonical": cls_canon,
+                        "class_original": cls_orig,
+                        "in_supported_scope": cls_canon in supported_set,
+                        "raw_immutable": True,
+                    }
                 )
-                detections.append(asdict(det))
 
-        return InferenceRecord(
-            image_id=image_id,
+        prediction: Dict[str, Any] = {
+            "schema_version": "m31.prediction.v1",
+            "image_id": str(image_id),
+            "image_hash": img_hash,
+            "image_width": int(width),
+            "image_height": int(height),
+            "model_requested": self.spec.weights_path,
+            "model_resolved": self.model_resolved,
+            "weights_sha256": self.sha256,
+            "class_names_source": self.class_names_source,
+            "scope_id": self.scope_id,
+            "inference_config": {
+                "imgsz": int(self.spec.imgsz),
+                "conf_threshold": float(self.spec.conf),
+                "iou_threshold": float(self.spec.iou),
+                "device": str(self.spec.device),
+            },
+            "raw_confidence_scale": "0_1",
+            "latency_ms": latency_ms,
+            "boxes": norm_boxes,
+        }
+        validate_normalized_prediction(prediction)
+
+        supported_count = sum(1 for b in norm_boxes if b["in_supported_scope"])
+        return InferenceRunResult(
+            prediction=prediction,
             split=split,
             scene_id=scene_id,
-            image_path=str(image_path),
-            width=int(width),
-            height=int(height),
             candidate_id=self.spec.candidate_id,
-            model_requested=self.spec.weights_path,
-            model_resolved=self.model_resolved,
-            sha256=self.sha256,
-            inference_ms=inference_ms,
+            image_path=str(img_p),
             rss_mb=rss_mb,
-            num_detections=len(detections),
-            detections=detections,
+            supported_box_count=supported_count,
+            total_box_count=len(norm_boxes),
             status="ok",
             error=None,
         )

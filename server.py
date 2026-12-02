@@ -7,7 +7,7 @@ import json
 import base64
 import argparse
 import unicodedata
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
 
 import cv2
