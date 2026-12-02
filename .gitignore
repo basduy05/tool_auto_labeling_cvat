@@ -23,6 +23,23 @@ AutoCVAT_Extension_v*/
 !AutoCVAT_Extension.zip
 !configs/**
 !odcspandera(docs)/**
+# Allow M31 T-01/T-02 manifests, schemas, and validation reports (keep raw images/GT ignored)
+!m31/
+!m31/**
+!reports/
+!reports/data_validation.json
+!data/
+!data/manifest.jsonl
+!data/split_registry.json
+!data/pilot_manifest.jsonl
+!data/tune200_manifest.jsonl
+!data/development2000_inference.jsonl
+!data/BDD100K_DATA_LICENSE.rst
+!data/README_Tune200.txt
+!data/README_Development2000.txt
+data/raw/
+outputT02/
+outputT02.zip
 runs/
 dataset_empirical_pose/
 dataset_face_dms/

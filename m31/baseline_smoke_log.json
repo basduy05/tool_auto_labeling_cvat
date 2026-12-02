@@ -1,0 +1,97 @@
+{
+  "schema_version": "m31.baseline_smoke_log.v1",
+  "captured_at_utc": "2026-12-01T13:02:02Z",
+  "live_server": {
+    "/health": {
+      "status": 200,
+      "latency_ms": 27.72,
+      "bytes": 483,
+      "sha256": "a4968af4f8674bf67b6287c341ea0b536103f708ffd3456b733cea738507f5c5"
+    },
+    "/status": {
+      "status": 200,
+      "latency_ms": 4.15,
+      "bytes": 483,
+      "sha256": "a4968af4f8674bf67b6287c341ea0b536103f708ffd3456b733cea738507f5c5"
+    },
+    "/coco_classes": {
+      "status": 200,
+      "latency_ms": 26.19,
+      "bytes": 2144,
+      "sha256": "738aa7113fca607b36a40567037aa192e88b2d823814e50664fca8426e4c8d88"
+    },
+    "/widget.js": {
+      "status": 200,
+      "latency_ms": 20.24,
+      "bytes": 677438,
+      "sha256": "4527182e2795b4c7e38b78a2c50a00e65ace8f4a391d8ba7869aed9773a2b064"
+    }
+  },
+  "testclient_checks": {
+    "load_model_missing_silent_fallback": {
+      "status": 200,
+      "body": {
+        "status": "success",
+        "message": "Model 'nonexistent_bdd10_fake.pt' loaded successfully."
+      }
+    },
+    "predict_yolo11n_sample_01": {
+      "status": 200,
+      "latency_ms": 706.71,
+      "model_used": "yolo11n.pt",
+      "detected_count": 6,
+      "image_width": 960,
+      "image_height": 540,
+      "first_shape_confidence_scale_check": 39
+    },
+    "golden_eval_class_mismatch_repro": {
+      "status": 200,
+      "metrics": {
+        "total_images": 1,
+        "total_gt": 1,
+        "total_pred": 1,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0,
+        "map50_pct": 0.0,
+        "mean_iou_pct": 100.0,
+        "mean_latency_ms": 0.1,
+        "fps_equivalent": 1000.0
+      }
+    }
+  },
+  "cli_checks": {
+    "AutoCvat.py --help": {
+      "cmd": "C:\\Users\\basduy05\\AppData\\Local\\Programs\\Python\\Python314\\python.exe AutoCvat.py --help",
+      "returncode": 0,
+      "stdout": "Usage: AutoCvat.py [OPTIONS]\n\nOptions:\n  --img_folder TEXT               Folder with images (task from CVAT)\n  --weights TEXT                  Path to the Yolo model weights file with .pt\n                                  extension\n  --annotations_zip TEXT          Name of the COCO CVAT annotation zip archive\n  --yaml_pth TEXT                 The path to configuration yaml file\n  --save_images_to_annotations_zip BOOLEAN\n                                  Whether to create a zip file with photos to\n                                  upload to CVAT\n  --cvat_json BOOLEAN             Should I create a json file with classes for\n                                  CVAT\n  --all_conf FLOAT                The confidence parameter for all classes,\n                                  confidences from config don't use\n  --zero_shot_segmentation BOOLEAN\n                                  When set to True, it allows for zero-shot\n                                  instance segmentation using SAM from any\n                                  source detection network\n  --help                          Show this message and exit.",
+      "stderr": ""
+    }
+  },
+  "js_syntax_checks": {
+    "web_client/devtools_snippet.js": {
+      "cmd": "node -c web_client/devtools_snippet.js",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "extension/bundle.js": {
+      "cmd": "node -c extension/bundle.js",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "AutoCVAT_Extension/bundle.js": {
+      "cmd": "node -c AutoCVAT_Extension/bundle.js",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "pytest_core": {
+    "cmd": "C:\\Users\\basduy05\\AppData\\Local\\Programs\\Python\\Python314\\python.exe -m pytest test_qa_audit.py test_universal_autoqc.py test_golden_dataset.py -q",
+    "returncode": 0,
+    "stdout": "...............                                                          [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\anyio\\pytest_plugin.py:14\n  C:\\Users\\basduy05\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\anyio\\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.\n  The CallSpec2 alias will be removed in pytest 10.\n  Update imports to use CallSpec instead.\n  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed\n    from _pytest.python import CallSpec2\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n15 passed, 1 warning in 8.15s",
+    "stderr": ""
+  }
+}

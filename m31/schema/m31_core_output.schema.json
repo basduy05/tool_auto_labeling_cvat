@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/m31_core_output.schema.json",
+  "title": "M31 Core Evaluation Output",
+  "description": "Output emitted by m31_core for both AutoCVAT API and batch CLI.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "image_id",
+    "quality_score",
+    "score_kind",
+    "expected_edit_burden",
+    "estimated_n_gt_supported",
+    "interval",
+    "interval_status",
+    "route",
+    "qc_flag",
+    "reasons",
+    "box_decisions",
+    "artifact_versions"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "m31.core_output.v1" },
+    "image_id": { "type": "string", "minLength": 1 },
+    "quality_score": { "type": ["number", "null"], "minimum": 0.0, "maximum": 100.0 },
+    "score_kind": { "type": "string", "enum": ["heuristic", "ml_uncalibrated", "ml_calibrated"] },
+    "expected_edit_burden": { "type": "number", "minimum": 0.0 },
+    "estimated_n_gt_supported": { "type": "number", "minimum": 0.0 },
+    "interval": {
+      "type": ["array", "null"],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "type": "number", "minimum": 0.0 }
+    },
+    "interval_status": { "type": "string", "enum": ["calibrated", "uncalibrated", "unavailable"] },
+    "route": { "type": "string", "enum": ["Full-assisted", "Hybrid-assisted", "Manual"] },
+    "qc_flag": { "type": "boolean" },
+    "reasons": { "type": "array", "items": { "type": "string" } },
+    "box_decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["box_id", "action", "p_tp_or_score", "score_kind", "raw_preserved"],
+        "properties": {
+          "box_id": { "type": "string" },
+          "action": { "type": "string", "enum": ["keep", "review", "drop_candidate"] },
+          "p_tp_or_score": { "type": ["number", "null"], "minimum": 0.0, "maximum": 1.0 },
+          "score_kind": { "type": "string", "enum": ["heuristic", "ml_uncalibrated", "ml_calibrated"] },
+          "raw_preserved": { "type": "boolean", "const": true }
+        }
+      }
+    },
+    "artifact_versions": {
+      "type": "object",
+      "required": ["detector_id", "estimator_id", "calibration_id", "policy_id", "schema_version", "scope_id"],
+      "properties": {
+        "detector_id": { "type": "string" },
+        "estimator_id": { "type": "string" },
+        "calibration_id": { "type": "string" },
+        "policy_id": { "type": "string" },
+        "schema_version": { "type": "string" },
+        "scope_id": { "type": "string" },
+        "widget_bundle_sha256": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

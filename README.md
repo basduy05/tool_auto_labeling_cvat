@@ -188,3 +188,17 @@ python AutoCvat.py --img_folder=images --weights=yolo11m-seg.pt --annotations_zi
 ## 👥 Bản Quyền & Phát Triển
 * **Đội ngũ phát triển**: Đội A-005 & Cộng đồng Nghiên cứu AI Gán nhãn.
 * **Tương thích CVAT**: Hoạt động hoàn hảo với mọi phiên bản CVAT 2.x (bao gồm bản build nội bộ và `cvat.ai`).
+
+---
+
+## 🧩 M31 Baseline & Ranh giới Lệnh Hiện Có vs Sẽ Xây (T-01)
+
+Chi tiết hồ sơ baseline, kiểm kê runtime, schema và kế hoạch rollback xem tại [m31/README.md](m31/README.md).
+
+- **Lệnh hiện đã có (AutoCVAT `v2.16.0`, đã kiểm chứng runtime):**
+  - `Start_AutoCVAT_Server.bat` hoặc `python server.py` (FastAPI server cổng `5000`, 26 routes).
+  - `python AutoCvat.py --img_folder=... --weights=... --yaml_pth=config.yaml` (CLI batch xuất COCO ZIP).
+  - `python -m pytest test_qa_audit.py test_universal_autoqc.py test_golden_dataset.py -v` (15/15 PASS).
+  - `python tools/propagate_bundle.py` và `python tools/sync_and_clean.py` (đồng bộ widget từ `web_client/devtools_snippet.js`).
+- **Thành phần M31 sẽ xây (CHƯA tồn tại ở T-01 — dự kiến T-05 / T-06 / T-09):**
+  - `m31_core/`, `detector_adapter.py`, M31 audit batch CLI, endpoint M31 trên `server.py` (từ chối GT ở inference), bảng M31 trên widget, và bản vá evaluator/model identity trong `server.py`.

@@ -1,0 +1,277 @@
+{
+  "schema_version": "m31.baseline_manifest.v1",
+  "task_id": "T-01",
+  "captured_at_utc": "2026-12-01T13:02:02Z",
+  "repo_path": "C:\\Users\\basduy05\\Downloads\\VINAI\\autotools\\AutoCVAT",
+  "autocvat_version": "2.16.0",
+  "git": {
+    "head_commit": "e6b1077fe66b56e8f555f1dc60a1a8305f53e093",
+    "tag_release_v2_16_0": "1afe344",
+    "describe": "v2.16.0-1-ge6b1077-dirty",
+    "branch": "main",
+    "is_dirty": true,
+    "dirty_status_lines": [
+      "M AutoCVAT_Extension.zip",
+      " M AutoCVAT_Extension/bundle.js",
+      " M extension/bundle.js",
+      " M tools/check_lidar_range.py",
+      " M web_client/README_BROWSER.md",
+      " M web_client/autocvat_widget.user.js",
+      " M web_client/devtools_snippet.js",
+      "?? autocvat-inline-co6s9tha/",
+      "?? autocvat-range-4slf7dqj/",
+      "?? day16-thu-thap-nang-cao-v3.html",
+      "?? day16_poc/",
+      "?? m31/",
+      "?? scratch/road-server.stderr.log",
+      "?? scratch/road-server.stdout.log"
+    ],
+    "rollback_patch": "m31/baseline_dirty_working_tree.patch"
+  },
+  "widget_source_and_propagation": {
+    "canonical_source_file": "web_client/devtools_snippet.js",
+    "baseline_owner": "Nguyễn Bá Duy",
+    "widget_integration_owner_t06": "Nguyễn Đức Cường",
+    "propagate_bundle_script": "tools/propagate_bundle.py",
+    "propagate_bundle_targets": [
+      "extension/bundle.js",
+      "web_client/autocvat_widget.user.js"
+    ],
+    "propagate_bundle_gap": "tools/propagate_bundle.py does NOT update AutoCVAT_Extension/bundle.js or AutoCVAT_Extension.zip. Use tools/sync_and_clean.py to mirror extension/ -> AutoCVAT_Extension/ and rebuild AutoCVAT_Extension.zip.",
+    "full_sync_script": "tools/sync_and_clean.py",
+    "bundle_parity_sha256": {
+      "web_client/devtools_snippet.js": "4527182e2795b4c7e38b78a2c50a00e65ace8f4a391d8ba7869aed9773a2b064",
+      "extension/bundle.js": "4527182e2795b4c7e38b78a2c50a00e65ace8f4a391d8ba7869aed9773a2b064",
+      "AutoCVAT_Extension/bundle.js": "4527182e2795b4c7e38b78a2c50a00e65ace8f4a391d8ba7869aed9773a2b064"
+    },
+    "all_three_bundles_identical": true
+  },
+  "server_routes_count": 26,
+  "server_routes": [
+    {
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/status"
+    },
+    {
+      "method": "POST",
+      "path": "/shutdown"
+    },
+    {
+      "method": "GET",
+      "path": "/api/update/check"
+    },
+    {
+      "method": "POST",
+      "path": "/api/system/autostart"
+    },
+    {
+      "method": "POST",
+      "path": "/api/update/apply"
+    },
+    {
+      "method": "POST",
+      "path": "/api/restart"
+    },
+    {
+      "method": "GET",
+      "path": "/models/evaluate"
+    },
+    {
+      "method": "GET",
+      "path": "/coco_classes"
+    },
+    {
+      "method": "GET",
+      "path": "/widget.js"
+    },
+    {
+      "method": "GET",
+      "path": "/autocvat.user.js"
+    },
+    {
+      "method": "GET",
+      "path": "/widget.user.js"
+    },
+    {
+      "method": "POST",
+      "path": "/load_model"
+    },
+    {
+      "method": "POST",
+      "path": "/road/tags"
+    },
+    {
+      "method": "POST",
+      "path": "/road/guide"
+    },
+    {
+      "method": "POST",
+      "path": "/predict"
+    },
+    {
+      "method": "POST",
+      "path": "/predict_ab"
+    },
+    {
+      "method": "GET",
+      "path": "/qa/contract/presets"
+    },
+    {
+      "method": "GET",
+      "path": "/qa/contract/download/{preset_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/qa/contract/validate"
+    },
+    {
+      "method": "POST",
+      "path": "/qa/job/audit"
+    },
+    {
+      "method": "POST",
+      "path": "/qa/job/self_heal"
+    },
+    {
+      "method": "POST",
+      "path": "/qa/audit"
+    },
+    {
+      "method": "POST",
+      "path": "/qa/benchmark"
+    },
+    {
+      "method": "POST",
+      "path": "/qa/golden_dataset/evaluate"
+    }
+  ],
+  "core_files": [
+    {
+      "path": "VERSION",
+      "size_bytes": 8,
+      "sha256": "1235e7d5f438cdf6fe847edd3b242885b4e8933c46900bd03482d1de95200a8a"
+    },
+    {
+      "path": "server.py",
+      "size_bytes": 190868,
+      "sha256": "bcd1dead50f80f5960af498642209e0faac14a2801a425c4687fb7ea0d4736a9"
+    },
+    {
+      "path": "AutoCvat.py",
+      "size_bytes": 6038,
+      "sha256": "322dab8fbf46d8b6dc871597bb7338078e0eebf9d9dbb9e024c746adf618f657"
+    },
+    {
+      "path": "config.yaml",
+      "size_bytes": 193,
+      "sha256": "b9bb820644f61faf23e368b6d102189b26cec626ecda9b15428ac2064f01d975"
+    },
+    {
+      "path": "requirements.txt",
+      "size_bytes": 122,
+      "sha256": "00db8d5aa53ac1fac80dd52b80587b771e3d8a4d7ace48d64128036b199a66d1"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 13753,
+      "sha256": "eb72f709e7ccd9a568b29cb53d148b8d1c11b1852d660578acb59cc10b6fc15b"
+    },
+    {
+      "path": "tools/propagate_bundle.py",
+      "size_bytes": 827,
+      "sha256": "3811f089dfd1ec1ab52c6b64b514c4a4840b67bd34039872e76579440f66075b"
+    },
+    {
+      "path": "tools/sync_and_clean.py",
+      "size_bytes": 5717,
+      "sha256": "98709e02ba6dab8844aa50fe12928f516f01de76b49bc12e1b6efb86781a2ae4"
+    },
+    {
+      "path": "tools/bump_version.py",
+      "size_bytes": 9093,
+      "sha256": "cd828bc13d795030fc2fe0a86da303821210a508ffcff686d338f2a7fc114f2d"
+    },
+    {
+      "path": "tools/self_heal_environment.py",
+      "size_bytes": 6376,
+      "sha256": "316af05689e626a348fe28659fde16bde412d45bc0bf9784f37a4a9b79dcbe92"
+    },
+    {
+      "path": "web_client/devtools_snippet.js",
+      "size_bytes": 677438,
+      "sha256": "4527182e2795b4c7e38b78a2c50a00e65ace8f4a391d8ba7869aed9773a2b064"
+    },
+    {
+      "path": "web_client/autocvat_widget.user.js",
+      "size_bytes": 678212,
+      "sha256": "9eb7f1c72860d760de3d4676cfe4fcab13b26b892af6a496402b87d2157d1c51"
+    },
+    {
+      "path": "extension/bundle.js",
+      "size_bytes": 677438,
+      "sha256": "4527182e2795b4c7e38b78a2c50a00e65ace8f4a391d8ba7869aed9773a2b064"
+    },
+    {
+      "path": "extension/manifest.json",
+      "size_bytes": 1239,
+      "sha256": "07c68e6b545020a682e0d2841db63b1c7054d4ad46c60ce03e71a3c7f99d9a9e"
+    },
+    {
+      "path": "AutoCVAT_Extension/bundle.js",
+      "size_bytes": 677438,
+      "sha256": "4527182e2795b4c7e38b78a2c50a00e65ace8f4a391d8ba7869aed9773a2b064"
+    },
+    {
+      "path": "AutoCVAT_Extension/manifest.json",
+      "size_bytes": 1239,
+      "sha256": "07c68e6b545020a682e0d2841db63b1c7054d4ad46c60ce03e71a3c7f99d9a9e"
+    },
+    {
+      "path": "AutoCVAT_Extension.zip",
+      "size_bytes": 263159,
+      "sha256": "917b39ebbbc3c188434fc1e77f50d606d32ce32548f1e6779b9a2747d901b0d1"
+    },
+    {
+      "path": "m31/baseline_dirty_working_tree.patch",
+      "size_bytes": 238598,
+      "sha256": "a39c22a692d6f5a4e76194981e709d7660e875d4377f406ddf3a8b5d772c25e2"
+    }
+  ],
+  "known_baseline_defects": [
+    {
+      "id": "DEF-01",
+      "location": "server.py:3845-3873",
+      "summary": "Golden dataset evaluator matches predictions to GT by IoU without checking class equality; GT pedestrian vs Pred car yields precision/recall/F1=100%."
+    },
+    {
+      "id": "DEF-02",
+      "location": "server.py:3901-3902",
+      "summary": "map50_pct computes mean per-class precision at a single threshold rather than COCOeval AP50 over confidence ranking."
+    },
+    {
+      "id": "DEF-03",
+      "location": "server.py:830-865, 1867-1871",
+      "summary": "load_model silently falls back to local yolo11m.pt / yolo11n-seg.pt / yolo11n-pose.pt when requested weights are missing, and /load_model returns HTTP 200 claiming requested model succeeded."
+    },
+    {
+      "id": "DEF-04",
+      "location": "server.py:815-827",
+      "summary": "/health available_models advertises models not present on disk (sam2.1_b.pt, yolo11m-pose.pt, yolo11s.pt, yolo26m.pt, yoloe-26s.pt)."
+    },
+    {
+      "id": "DEF-05",
+      "location": "server.py (predict response)",
+      "summary": "/predict outputs integer confidence on 0..100 scale; M31 detector_adapter must normalize to 0..1."
+    }
+  ],
+  "m31_implementation_status": "NOT_IMPLEMENTED (T-01 baseline/schema/readiness only; M31 core, adapter, CLI, API, and widget changes scheduled for T-05/T-06/T-09).",
+  "rollback_plan_doc": "m31/rollback.md"
+}
