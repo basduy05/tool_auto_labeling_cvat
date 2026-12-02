@@ -1,0 +1,109 @@
+{
+  "schema_version": "m31.scope_policy.v1",
+  "revision": "M31-R2.1-2026-12-01",
+  "owner": "Nguyễn Bá Duy",
+  "reviewer": "Hoàng Nhật Anh",
+  "target_dataset": "BDD100K_Detection_10_Classes",
+  "bdd10_classes": [
+    "pedestrian",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle",
+    "traffic light",
+    "traffic sign"
+  ],
+  "detector_scope_modes": {
+    "preferred": {
+      "scope_id": "bdd10",
+      "supported_classes": [
+        "pedestrian",
+        "rider",
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light",
+        "traffic sign"
+      ],
+      "unsupported_manual_classes": [],
+      "condition": "Requires verified BDD10 checkpoint with documented training provenance, independent holdout split, and T-03 Tune benchmark completion before 2026-12-02T21:00+07:00."
+    },
+    "fallback": {
+      "scope_id": "coco7_bdd10_fallback",
+      "supported_classes": [
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light"
+      ],
+      "unsupported_manual_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ],
+      "forbidden_label_substitutions": [
+        {
+          "source": "person",
+          "forbidden_targets": ["pedestrian", "rider"],
+          "reason": "COCO person conflates pedestrian and rider; renaming without training breaks BDD10 taxonomy."
+        },
+        {
+          "source": "stop sign",
+          "forbidden_targets": ["traffic sign"],
+          "reason": "COCO stop sign is only a tiny subset of BDD10 traffic sign."
+        }
+      ],
+      "manual_completion_policy": "Annotators manually label all unsupported classes under all assisted Pilot conditions; final post-QC F1 is always evaluated across all 10 BDD10 classes."
+    }
+  },
+  "core_and_adapter_contract": {
+    "shared_architecture": "CVAT + Extension Widget -> AutoCVAT FastAPI -> detector_adapter -> normalized prediction -> m31_core -> widget/CSV/XML; Batch CLI shares detector_adapter + m31_core",
+    "coordinate_system": {
+      "format": "xyxy",
+      "units": "original_image_pixels",
+      "constraints": "0 <= x1 < x2 <= image_width and 0 <= y1 < y2 <= image_height"
+    },
+    "confidence_scale": {
+      "normalized_range": [0.0, 1.0],
+      "legacy_autocvat_predict_scale": "0..100 integer; detector_adapter must divide by 100.0 and record raw_confidence_scale"
+    },
+    "inference_gt_policy": {
+      "reject_ground_truth_at_inference": true,
+      "forbidden_request_fields": ["ground_truth", "gt", "gt_boxes", "targets", "annotations_gt"],
+      "enforcement": "Schema validation and runtime guard must fail closed (HTTP 400 / ValueError) if GT is passed to online inference or m31_core."
+    },
+    "zero_box_policy": {
+      "quality_score": null,
+      "reason": "no_predictions",
+      "route": "Manual",
+      "qc_flag": true
+    },
+    "model_identity_policy": {
+      "fail_closed_on_missing_weights": true,
+      "required_fields": ["model_requested", "model_resolved", "weights_sha256", "class_names_source", "inference_config"],
+      "prohibit_silent_fallback_in_benchmark": true
+    },
+    "score_kind_policy": {
+      "allowed_values": ["heuristic", "ml_uncalibrated", "ml_calibrated"],
+      "prohibit_heuristic_as_calibrated_probability": true
+    },
+    "raw_preservation_and_undo": {
+      "keep_raw_predictions_immutable": true,
+      "keep_gray_zone_boxes_for_review": true,
+      "support_undo_of_m31_actions": true
+    },
+    "ui_policy": {
+      "reuse_autocvat_widget": true,
+      "no_second_streamlit_app": true
+    }
+  }
+}

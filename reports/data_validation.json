@@ -1,0 +1,326 @@
+{
+  "plan": "M31-R2.1-2026-12-01",
+  "status": "exploratory",
+  "validation": {
+    "development_images": 2000,
+    "pilot_images": 30,
+    "split_counts": {
+      "MetaTrain": 1000,
+      "Tune": 400,
+      "Calib": 300,
+      "Test": 300,
+      "Pilot": 30
+    },
+    "tune_benchmark_images": 200,
+    "tune_smoke_images": 20,
+    "pairs_checked": 10,
+    "pairwise_overlap": [
+      {
+        "left": "MetaTrain",
+        "right": "Tune",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "MetaTrain",
+        "right": "Calib",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "MetaTrain",
+        "right": "Test",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "MetaTrain",
+        "right": "Pilot",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "Tune",
+        "right": "Calib",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "Tune",
+        "right": "Test",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "Tune",
+        "right": "Pilot",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "Calib",
+        "right": "Test",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "Calib",
+        "right": "Pilot",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      },
+      {
+        "left": "Test",
+        "right": "Pilot",
+        "scene_id_overlap": 0,
+        "image_sha256_overlap": 0
+      }
+    ]
+  },
+  "source_scan": {
+    "source_pairs_examined": 10000,
+    "previous_handoff_hash_matches": 277,
+    "duplicate_candidate_scene_or_hash": 2,
+    "eligible_by_local_checks": 9721
+  },
+  "data_stats": {
+    "MetaTrain": {
+      "images": 1000,
+      "classes_bbox_count": {
+        "pedestrian": 1341,
+        "rider": 74,
+        "car": 10097,
+        "truck": 422,
+        "bus": 160,
+        "train": 2,
+        "motorcycle": 56,
+        "bicycle": 134,
+        "traffic light": 2665,
+        "traffic sign": 3483
+      },
+      "other_bbox_categories": {},
+      "zero_count_classes": [],
+      "gt_boxes_nonpositive_extent_preserved": 4,
+      "scene_type": {
+        "city street": 612,
+        "highway": 253,
+        "residential": 121,
+        "parking lot": 3,
+        "undefined": 3,
+        "gas stations": 4,
+        "tunnel": 4
+      },
+      "timeofday": {
+        "night": 394,
+        "daytime": 525,
+        "dawn/dusk": 77,
+        "undefined": 4
+      },
+      "weather": {
+        "clear": 535,
+        "overcast": 124,
+        "undefined": 115,
+        "partly cloudy": 75,
+        "snowy": 78,
+        "rainy": 71,
+        "foggy": 2
+      },
+      "scene_id_source": {
+        "bdd100k_keyframe_name": 1000
+      }
+    },
+    "Tune": {
+      "images": 400,
+      "classes_bbox_count": {
+        "pedestrian": 491,
+        "rider": 21,
+        "car": 4035,
+        "truck": 164,
+        "bus": 64,
+        "train": 0,
+        "motorcycle": 15,
+        "bicycle": 29,
+        "traffic light": 1083,
+        "traffic sign": 1416
+      },
+      "other_bbox_categories": {},
+      "zero_count_classes": [
+        "train"
+      ],
+      "gt_boxes_nonpositive_extent_preserved": 0,
+      "scene_type": {
+        "city street": 242,
+        "highway": 95,
+        "residential": 59,
+        "undefined": 1,
+        "parking lot": 2,
+        "tunnel": 1
+      },
+      "timeofday": {
+        "night": 157,
+        "daytime": 210,
+        "dawn/dusk": 32,
+        "undefined": 1
+      },
+      "weather": {
+        "clear": 215,
+        "overcast": 49,
+        "undefined": 47,
+        "partly cloudy": 30,
+        "snowy": 31,
+        "rainy": 28
+      },
+      "scene_id_source": {
+        "bdd100k_keyframe_name": 400
+      }
+    },
+    "Calib": {
+      "images": 300,
+      "classes_bbox_count": {
+        "pedestrian": 370,
+        "rider": 26,
+        "car": 3143,
+        "truck": 121,
+        "bus": 47,
+        "train": 0,
+        "motorcycle": 10,
+        "bicycle": 38,
+        "traffic light": 773,
+        "traffic sign": 1084
+      },
+      "other_bbox_categories": {},
+      "zero_count_classes": [
+        "train"
+      ],
+      "gt_boxes_nonpositive_extent_preserved": 0,
+      "scene_type": {
+        "city street": 188,
+        "highway": 70,
+        "residential": 40,
+        "undefined": 1,
+        "tunnel": 1
+      },
+      "timeofday": {
+        "night": 117,
+        "daytime": 158,
+        "dawn/dusk": 24,
+        "undefined": 1
+      },
+      "weather": {
+        "clear": 160,
+        "overcast": 37,
+        "undefined": 35,
+        "partly cloudy": 22,
+        "snowy": 23,
+        "rainy": 23
+      },
+      "scene_id_source": {
+        "bdd100k_keyframe_name": 300
+      }
+    },
+    "Test": {
+      "images": 300,
+      "classes_bbox_count": {
+        "pedestrian": 348,
+        "rider": 24,
+        "car": 3227,
+        "truck": 155,
+        "bus": 45,
+        "train": 0,
+        "motorcycle": 24,
+        "bicycle": 41,
+        "traffic light": 694,
+        "traffic sign": 972
+      },
+      "other_bbox_categories": {},
+      "zero_count_classes": [
+        "train"
+      ],
+      "gt_boxes_nonpositive_extent_preserved": 3,
+      "scene_type": {
+        "city street": 179,
+        "highway": 72,
+        "residential": 45,
+        "undefined": 2,
+        "parking lot": 1,
+        "tunnel": 1
+      },
+      "timeofday": {
+        "night": 118,
+        "daytime": 158,
+        "dawn/dusk": 23,
+        "undefined": 1
+      },
+      "weather": {
+        "clear": 160,
+        "overcast": 37,
+        "undefined": 35,
+        "partly cloudy": 22,
+        "snowy": 23,
+        "rainy": 23
+      },
+      "scene_id_source": {
+        "bdd100k_keyframe_name": 300
+      }
+    },
+    "Pilot": {
+      "images": 30,
+      "classes_bbox_count": {
+        "pedestrian": 49,
+        "rider": 3,
+        "car": 325,
+        "truck": 20,
+        "bus": 3,
+        "train": 0,
+        "motorcycle": 1,
+        "bicycle": 3,
+        "traffic light": 92,
+        "traffic sign": 109
+      },
+      "other_bbox_categories": {},
+      "zero_count_classes": [
+        "train"
+      ],
+      "gt_boxes_nonpositive_extent_preserved": 0,
+      "scene_type": {
+        "residential": 5,
+        "city street": 20,
+        "highway": 5
+      },
+      "timeofday": {
+        "dawn/dusk": 2,
+        "daytime": 16,
+        "night": 12
+      },
+      "weather": {
+        "clear": 17,
+        "overcast": 4,
+        "partly cloudy": 2,
+        "rainy": 2,
+        "snowy": 2,
+        "undefined": 3
+      },
+      "scene_id_source": {
+        "bdd100k_keyframe_name": 30
+      }
+    }
+  },
+  "eligibility_to_lock": "pending_checkpoint_provenance_and_team_scene_rule",
+  "detector_provenance": {
+    "status": "unverified",
+    "scope": "unconfirmed",
+    "checkpoint": null,
+    "sha256": null,
+    "required_evidence": [
+      "resolved checkpoint name and SHA-256",
+      "source images used for training/validation/model selection",
+      "verified eligibility of the selected images and Pilot",
+      "team-approved scope.json and schema"
+    ]
+  },
+  "limitations": [
+    "No separate cross-clip physical-scene mapping was available",
+    "Exact SHA-256 detects byte duplicates; near-duplicate review was not run",
+    "Pilot assignment and blind GT handling belong to T-16/T-17"
+  ]
+}
