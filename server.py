@@ -7,7 +7,7 @@ import json
 import base64
 import argparse
 import unicodedata
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
 
 import cv2
@@ -22,6 +22,24 @@ from ultralytics import SAM, YOLO
 from nodes.FaceCalibration import apply_face_calibration, validate_calibration
 from nodes.DataContractEngine import DataContractEngine, PRESET_CONTRACTS, HAS_PANDERA
 from nodes import RoadGuide, RoadScene
+from detector_adapter import (
+    DEFAULT_MODEL_CATALOG,
+    ModelIdentityMismatchError,
+    ModelWeightsNotFoundError,
+    adapt_autocvat_predict_response,
+    compute_file_sha256,
+    extract_model_class_names,
+    get_installed_model_names,
+    inspect_model_catalog,
+    resolve_weights,
+)
+from m31_core import (
+    GroundTruthForbiddenError,
+    build_cvat_xml,
+    estimate_and_route,
+    evaluate_detections,
+    validate_inference_request,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -798,90 +816,79 @@ MODEL_CACHE: Dict[str, YOLO] = {}
 DEFAULT_MODEL_NAME = "yolo11m.pt"
 
 
+MODEL_IDENTITY_CACHE: Dict[str, Dict[str, Any]] = {}
+
+
 def get_available_models() -> List[str]:
-    """Finds all .pt model weights in current dir, weights/ subdir, and parent."""
-    base_dir = os.path.dirname(__file__)
-    found = []
-    search_dirs = [
-        base_dir,
-        os.path.join(base_dir, "weights"),
-        os.path.join(base_dir, "..")
-    ]
-    for d in search_dirs:
-        if os.path.exists(d):
-            found.extend(glob.glob(os.path.join(d, "*.pt")))
-
-    models = [os.path.basename(m) for m in found]
-    defaults = [
-        "yolo11m.pt", "yolo11s.pt", "yolo11n.pt",
-        "yolo26m.pt", "yoloe-26s.pt",
-        "vinai_vehicle_best.pt",
-        "yolo11_face_dms.pt",
-        "yolo11n-pose.pt", "yolo11m-pose.pt",
-        "yolov8m-seg.pt", "yolo11n-seg.pt",
-        "sam2.1_b.pt", "mobile_sam.pt"
-    ]
-    for d in defaults:
-        if d not in models:
-            models.append(d)
-    return sorted(list(set(models)))
+    """Return sorted list of catalog + discovered .pt models (available entries)."""
+    return [item["name"] for item in get_model_catalog()]
 
 
-def load_model(model_name: str):
+def get_installed_models() -> List[str]:
+    """Return sorted list of .pt model weights actually installed on disk."""
+    base_dir = Path(os.path.dirname(os.path.abspath(__file__)))
+    return get_installed_model_names(DEFAULT_MODEL_CATALOG, base_dir=base_dir)
+
+
+def get_model_catalog() -> List[Dict[str, Any]]:
+    """Return full model catalog distinguishing installed vs not-installed models."""
+    base_dir = Path(os.path.dirname(os.path.abspath(__file__)))
+    return inspect_model_catalog(DEFAULT_MODEL_CATALOG, base_dir=base_dir)
+
+
+def get_cached_model_identity(model_name: str) -> Dict[str, Any]:
+    """Return last recorded ModelIdentity metadata for model_name if available."""
+    return dict(MODEL_IDENTITY_CACHE.get(model_name, {}))
+
+
+def load_model_with_identity(
+    model_name: str,
+    *,
+    strict: bool = False,
+    expected_sha256: Optional[str] = None,
+) -> tuple:
+    """Resolve and load a YOLO/SAM model, returning (model_obj, identity_dict)."""
+    global MODEL_CACHE, MODEL_IDENTITY_CACHE
+    target_path, weights_sha, fallback_used = resolve_weights(
+        model_name,
+        allow_fallback=not strict,
+        expected_sha256=expected_sha256,
+    )
+    resolved_name = target_path.name
+    is_sam_req = "sam" in resolved_name.lower()
+
+    cache_key = str(target_path)
+    if cache_key not in MODEL_CACHE:
+        print(f"[AutoCVAT Server] Loading model: {target_path} (requested='{model_name}', strict={strict}) ...")
+        model_loader = SAM if is_sam_req else YOLO
+        MODEL_CACHE[cache_key] = model_loader(str(target_path))
+
+    model_obj = MODEL_CACHE[cache_key]
+    MODEL_CACHE[model_name] = model_obj
+    identity = {
+        "model_requested": model_name,
+        "model_resolved": resolved_name,
+        "resolved_path": str(target_path),
+        "weights_sha256": weights_sha,
+        "fallback_used": fallback_used,
+        "task": getattr(model_obj, "task", None),
+        "class_names": extract_model_class_names(model_obj),
+        "class_names_source": "model_weights_metadata",
+    }
+    MODEL_IDENTITY_CACHE[model_name] = identity
+    MODEL_IDENTITY_CACHE[resolved_name] = identity
+    print(f"[AutoCVAT Server] Model '{model_name}' -> '{resolved_name}' ({weights_sha[:12]}) ready.")
+    return model_obj, identity
+
+
+def load_model(model_name: str, strict: bool = False, expected_sha256: Optional[str] = None):
     """Loads a YOLO or SAM model, searching local paths first, caching it in memory."""
-    global MODEL_CACHE
-    if model_name not in MODEL_CACHE:
-        is_sam_req = "sam" in model_name.lower()
-        is_seg_req = "-seg" in model_name.lower() or is_sam_req
-        base_dir = os.path.dirname(__file__)
-        candidate_paths = [
-            os.path.join(base_dir, "weights", model_name),
-            os.path.join(base_dir, model_name),
-            os.path.join(base_dir, "..", model_name),
-            model_name,
-            os.path.join(os.getcwd(), model_name),
-        ]
-        target_path = None
-        for p in candidate_paths:
-            if os.path.exists(p):
-                target_path = p
-                break
-
-        # Tự động dự phòng thông minh sang model local phù hợp nếu tệp weights chưa được tải về máy
-        if not target_path or not os.path.exists(target_path):
-            is_pose_req = "-pose" in model_name.lower()
-            if is_seg_req:
-                fallback_model = "yolo11n-seg.pt"
-            elif is_pose_req:
-                fallback_model = "yolo11n-pose.pt"
-            else:
-                fallback_model = "yolo11m.pt"
-
-            local_fallback = os.path.join(base_dir, "weights", fallback_model)
-            if not os.path.exists(local_fallback):
-                local_fallback = os.path.join(base_dir, fallback_model)
-
-            if os.path.exists(local_fallback):
-                print(f"[AutoCVAT Server] Cảnh báo: Tệp weights '{model_name}' chưa có trên máy. Tự động chuyển tiếp sang model có sẵn '{fallback_model}'.")
-                target_path = local_fallback
-            else:
-                target_path = model_name
-
-        print(f"[AutoCVAT Server] Loading model: {target_path} ...")
-        try:
-            model_loader = SAM if is_sam_req and "sam" in os.path.basename(target_path).lower() else YOLO
-            MODEL_CACHE[model_name] = model_loader(target_path)
-        except Exception as e:
-            if is_seg_req:
-                raise
-            print(f"[AutoCVAT Server] Không thể nạp '{target_path}': {e}. Đang dự phòng sang yolo11m.pt...")
-            fallback_path = os.path.join(base_dir, "yolo11m.pt")
-            if os.path.exists(fallback_path):
-                MODEL_CACHE[model_name] = YOLO(fallback_path)
-            else:
-                raise e
-        print(f"[AutoCVAT Server] Model '{model_name}' loaded successfully.")
-    return MODEL_CACHE[model_name]
+    model_obj, _ = load_model_with_identity(
+        model_name,
+        strict=strict,
+        expected_sha256=expected_sha256,
+    )
+    return model_obj
 
 
 def decode_image_bytes(image_bytes: bytes) -> np.ndarray:
@@ -1273,18 +1280,22 @@ def get_current_version() -> str:
 @app.get("/health")
 @app.get("/status")
 def health_check():
-    """Health check endpoint with hardware details and available models."""
+    """Health check endpoint with hardware details and installed vs catalog models."""
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
     device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
     base_dir = os.path.dirname(os.path.abspath(__file__))
+    installed = get_installed_models()
+    available = get_available_models()
     return {
         "status": "online",
         "service": "AutoCVAT Assistant API Server v2.16",
         "version": get_current_version(),
         "device": device,
         "device_name": device_name,
-        "available_models": get_available_models(),
-        "loaded_models": list(MODEL_CACHE.keys()),
+        "installed_models": installed,
+        "available_models": available,
+        "model_catalog": get_model_catalog(),
+        "loaded_models": [k for k in MODEL_CACHE.keys() if not os.path.isabs(k)],
         "project_dir": os.path.abspath(base_dir)
     }
 
@@ -1865,10 +1876,26 @@ def get_userscript():
 
 
 @app.post("/load_model")
-def preload_model(model_name: str = Form(DEFAULT_MODEL_NAME)):
+def preload_model(
+    model_name: str = Form(DEFAULT_MODEL_NAME),
+    strict: bool = Form(False),
+    expected_sha256: Optional[str] = Form(None),
+):
     try:
-        load_model(model_name)
-        return {"status": "success", "message": f"Model '{model_name}' loaded successfully."}
+        _, identity = load_model_with_identity(
+            model_name,
+            strict=strict,
+            expected_sha256=expected_sha256,
+        )
+        return {
+            "status": "success",
+            "message": f"Model '{identity['model_resolved']}' loaded successfully.",
+            **identity,
+        }
+    except ModelWeightsNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ModelIdentityMismatchError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -2482,8 +2509,8 @@ async def predict_frame(
             frame_name=guideline_rules.get("frame_name", ""), camera=guideline_rules.get("camera"),
         )
 
-    # Auto model resolution & Hybrid Dual-Head Execution
-    available = get_available_models()
+    # Auto model resolution & Hybrid Dual-Head Execution (only pick installed weights)
+    available = get_installed_models()
     matched_face_labels = resolve_face_labels(name_to_cvat_id)
     if model_name in ("auto", "hybrid", "hybrid_dual_head", "hybrid-dual-head", "hybrid_ensemble", "") or not model_name:
         if task in ("segment", "mask", "polygon"):
@@ -3647,7 +3674,10 @@ def parse_and_evaluate_golden_dataset(
     iou_thresh: float = 0.50,
     max_images: int = 100,
     contract_preset: str = "day10_standard",
-    contract_yaml: Optional[str] = None
+    contract_yaml: Optional[str] = None,
+    strict: bool = True,
+    expected_sha256: Optional[str] = None,
+    use_cocoeval: bool = True,
 ) -> Dict[str, Any]:
     """
     Giải nén và đánh giá mô hình dựa trên tệp Golden Dataset (.zip).
@@ -3790,12 +3820,17 @@ def parse_and_evaluate_golden_dataset(
     if not target_images:
         raise ValueError("Không tìm thấy tệp ảnh nào hợp lệ trong file zip Golden Dataset.")
 
-    class_stats = {}
-    latencies = []
-    total_gt = 0
-    total_pred = 0
-    worst_cases = []
+    # Fail-closed model identity verification before benchmark execution.
+    load_model(model_name, strict=strict, expected_sha256=expected_sha256)
+    identity = get_cached_model_identity(model_name) or {
+        "model_requested": model_name,
+        "model_resolved": model_name,
+        "weights_sha256": None,
+        "class_names": {},
+        "fallback_used": False,
+    }
 
+    eval_records = []
     for img_name in target_images:
         raw_bytes = image_bytes_map[img_name]
         img = decode_image_bytes(raw_bytes)
@@ -3810,13 +3845,20 @@ def parse_and_evaluate_golden_dataset(
             iou=iou_thresh
         )
         lat_ms = (time.time() - t0) * 1000.0
-        latencies.append(lat_ms)
 
         pred_shapes = inference_res.get("shapes", [])
-        total_pred += len(pred_shapes)
+        pred_items = []
+        for p in pred_shapes:
+            p_box = p.get("points") or []
+            if len(p_box) == 4:
+                pred_items.append({
+                    "label": (p.get("label_name") or "object").lower(),
+                    "box": p_box,
+                    "score": p.get("confidence", 0.0),
+                })
 
         gt_raw = image_annotations.get(img_name, [])
-        gt_shapes = []
+        gt_items = []
         for g in gt_raw:
             lbl = g["label"].lower()
             if "norm_box" in g:
@@ -3825,119 +3867,30 @@ def parse_and_evaluate_golden_dataset(
                 y1 = (yc - h_b / 2.0) * h_img
                 x2 = (xc + w_b / 2.0) * w_img
                 y2 = (yc + h_b / 2.0) * h_img
-                gt_shapes.append({"label": lbl, "box": [x1, y1, x2, y2]})
+                gt_items.append({"label": lbl, "box": [x1, y1, x2, y2]})
             elif "box" in g:
-                gt_shapes.append({"label": lbl, "box": g["box"]})
+                gt_items.append({"label": lbl, "box": g["box"]})
             else:
-                gt_shapes.append({"label": lbl, "box": [0, 0, 0, 0]})
+                gt_items.append({"label": lbl, "box": [0, 0, 0, 0]})
 
-        total_gt += len(gt_shapes)
-
-        for g in gt_shapes:
-            lbl = g["label"]
-            if lbl not in class_stats:
-                class_stats[lbl] = {"gt": 0, "pred": 0, "tp": 0, "fp": 0, "fn": 0, "ious": []}
-            class_stats[lbl]["gt"] += 1
-
-        matched_gt_indices = set()
-        img_tp = 0
-        img_fp = 0
-
-        for p in pred_shapes:
-            p_lbl = (p.get("label_name") or "object").lower()
-            if p_lbl not in class_stats:
-                class_stats[p_lbl] = {"gt": 0, "pred": 0, "tp": 0, "fp": 0, "fn": 0, "ious": []}
-            class_stats[p_lbl]["pred"] += 1
-
-            p_box = p.get("points") or []
-            best_iou = 0.0
-            best_gt_idx = -1
-
-            if len(p_box) == 4:
-                for g_idx, g in enumerate(gt_shapes):
-                    if g_idx in matched_gt_indices:
-                        continue
-                    iou_val = box_iou(p_box, g["box"])
-                    if iou_val > best_iou:
-                        best_iou = iou_val
-                        best_gt_idx = g_idx
-
-            if best_iou >= iou_thresh and best_gt_idx != -1:
-                matched_gt_indices.add(best_gt_idx)
-                class_stats[p_lbl]["tp"] += 1
-                class_stats[p_lbl]["ious"].append(best_iou)
-                img_tp += 1
-            else:
-                class_stats[p_lbl]["fp"] += 1
-                img_fp += 1
-
-        img_fn = 0
-        for g_idx, g in enumerate(gt_shapes):
-            if g_idx not in matched_gt_indices:
-                lbl = g["label"]
-                class_stats[lbl]["fn"] += 1
-                img_fn += 1
-
-        if (img_fn + img_fp) > 0 and len(worst_cases) < 5:
-            worst_cases.append({
-                "image": img_name,
-                "gt_count": len(gt_shapes),
-                "pred_count": len(pred_shapes),
-                "false_positives": img_fp,
-                "false_negatives": img_fn,
-                "latency_ms": round(lat_ms, 1)
-            })
-
-    all_tp = sum(st["tp"] for st in class_stats.values())
-    all_fp = sum(st["fp"] for st in class_stats.values())
-    all_fn = sum(st["fn"] for st in class_stats.values())
-
-    precision = round(all_tp / (all_tp + all_fp) * 100, 1) if (all_tp + all_fp) > 0 else 0.0
-    recall = round(all_tp / (all_tp + all_fn) * 100, 1) if (all_tp + all_fn) > 0 else 0.0
-    f1 = round(2 * precision * recall / (precision + recall), 1) if (precision + recall) > 0 else 0.0
-
-    all_ious = [val for st in class_stats.values() for val in st["ious"]]
-    mean_iou = round(float(np.mean(all_ious)) * 100, 1) if all_ious else 0.0
-    valid_precisions = [st["tp"] / max(1, st["tp"] + st["fp"]) * 100 for st in class_stats.values() if st["gt"] > 0]
-    map50 = round(float(np.mean(valid_precisions)), 1) if valid_precisions else precision
-
-    mean_lat = round(float(np.mean(latencies)), 1) if latencies else 0.0
-    fps = round(1000.0 / max(1.0, mean_lat), 1)
-
-    per_class_table = []
-    for cls_name, st in sorted(class_stats.items()):
-        c_tp = st["tp"]
-        c_fp = st["fp"]
-        c_fn = st["fn"]
-        c_prec = round(c_tp / (c_tp + c_fp) * 100, 1) if (c_tp + c_fp) > 0 else 0.0
-        c_rec = round(c_tp / (c_tp + c_fn) * 100, 1) if (c_tp + c_fn) > 0 else 0.0
-        c_iou = round(float(np.mean(st["ious"])) * 100, 1) if st["ious"] else 0.0
-        per_class_table.append({
-            "class": cls_name,
-            "gt": st["gt"],
-            "pred": st["pred"],
-            "tp": c_tp,
-            "fp": c_fp,
-            "fn": c_fn,
-            "precision_pct": c_prec,
-            "recall_pct": c_rec,
-            "mean_iou_pct": c_iou
+        eval_records.append({
+            "image_id": img_name,
+            "width": w_img,
+            "height": h_img,
+            "gts": gt_items,
+            "preds": pred_items,
+            "latency_ms": lat_ms,
         })
+
+    eval_result = evaluate_detections(eval_records, iou_thresh=iou_thresh, use_cocoeval=use_cocoeval)
+    metrics_summary = eval_result["metrics"]
+    per_class_table = eval_result["per_class"]
+    worst_cases = eval_result["worst_cases"]
+    all_fn = metrics_summary.get("fn", 0)
+    total_gt = metrics_summary.get("total_gt", 0)
 
     # Đánh giá Cửa chặn Chất lượng Quality Gate dựa trên ODCS v3.2 Data Contract Engine
     contract_engine = DataContractEngine(contract_yaml_or_dict=contract_yaml, preset_id=contract_preset)
-    metrics_summary = {
-        "total_images": len(target_images),
-        "total_gt": total_gt,
-        "total_pred": total_pred,
-        "precision_pct": precision,
-        "recall_pct": recall,
-        "f1_pct": f1,
-        "map50_pct": map50,
-        "mean_iou_pct": mean_iou,
-        "mean_latency_ms": mean_lat,
-        "fps_equivalent": fps
-    }
     gate_decision = contract_engine.evaluate_quality_gate(
         audit_summary={"error_rate_pct": round(all_fn / max(1, total_gt) * 100, 1) if total_gt > 0 else 0.0},
         golden_metrics=metrics_summary
@@ -3946,7 +3899,12 @@ def parse_and_evaluate_golden_dataset(
     return {
         "status": "success",
         "dataset_format": dataset_format,
-        "model_used": model_name,
+        "model_used": identity.get("model_resolved", model_name),
+        "model_requested": identity.get("model_requested", model_name),
+        "model_resolved": identity.get("model_resolved", model_name),
+        "weights_sha256": identity.get("weights_sha256"),
+        "class_names": identity.get("class_names", {}),
+        "fallback_used": identity.get("fallback_used", False),
         "quality_gate": gate_decision,
         "data_contract": {
             "title": contract_engine.info.get("title", "ODCS v3.2 Data Contract"),
@@ -3970,12 +3928,14 @@ async def api_evaluate_golden_dataset(
     iou_thresh: float = Form(0.50),
     max_images: int = Form(100),
     contract_preset: str = Form("day10_standard"),
-    contract_yaml: Optional[str] = Form(None)
+    contract_yaml: Optional[str] = Form(None),
+    strict: bool = Form(True),
+    expected_sha256: Optional[str] = Form(None),
 ):
     """
     API Kiểm thử mô hình toàn diện dựa trên Golden Dataset (Dataset chuẩn đã gán nhãn, nén tệp zip):
     Giải nén, tự động nhận diện định dạng (CVAT XML, YOLO, COCO), chạy mô hình và tính toán
-    mAP@50, Precision, Recall, F1, Mean IoU và bảng per-class metrics thẩm định theo ODCS v3.2 Data Contract.
+    AP@50 (COCOeval hoặc N/A), Precision, Recall, F1, Mean IoU và bảng per-class metrics.
     """
     try:
         zip_bytes = await file.read()
@@ -3990,12 +3950,104 @@ async def api_evaluate_golden_dataset(
             iou_thresh=iou_thresh,
             max_images=max_images,
             contract_preset=contract_preset,
-            contract_yaml=contract_yaml
+            contract_yaml=contract_yaml,
+            strict=strict,
+            expected_sha256=expected_sha256,
         )
         return res
+    except HTTPException:
+        raise
+    except ModelWeightsNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ModelIdentityMismatchError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         print(f"[AutoCVAT Server] Golden Dataset evaluation error: {e}")
         raise HTTPException(status_code=500, detail=f"Lỗi kiểm thử Golden Dataset: {str(e)}")
+
+
+@app.post("/m31/audit")
+async def m31_audit_endpoint(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    model_name: str = Form("yolo11n.pt"),
+    image_id: Optional[str] = Form(None),
+    conf: float = Form(0.25),
+    iou: float = Form(0.65),
+    imgsz: int = Form(640),
+    scope_id: str = Form("coco7_bdd10_fallback"),
+    export_xml: bool = Form(False),
+):
+    """M31 pre-label audit endpoint.
+
+    Accepts either:
+      1) JSON matching m31.inference_request.v1 (strictly rejects GT fields with HTTP 400)
+      2) Multipart image upload -> fail-closed detector -> normalized xyxy/0..1 -> m31_core audit
+    """
+    if file is None:
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Provide either multipart 'file' or JSON m31.inference_request.v1 payload.")
+        try:
+            validate_inference_request(body)
+        except GroundTruthForbiddenError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+
+        pred = body["prediction"]
+        audit = estimate_and_route(pred)
+        return {"status": "success", "prediction": pred, "m31_audit": audit}
+
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+    try:
+        img = decode_image_bytes(file_bytes)
+        _, identity = load_model_with_identity(model_name, strict=True)
+    except ModelWeightsNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    import hashlib
+
+    img_hash = hashlib.sha256(file_bytes).hexdigest()
+    raw_pred = execute_model_inference(
+        img=img,
+        model_name=model_name,
+        task="detect",
+        conf=conf,
+        iou=iou,
+        imgsz=imgsz,
+    )
+    resolved_id = image_id or (Path(file.filename).stem if file.filename else img_hash[:12])
+    norm_pred = adapt_autocvat_predict_response(
+        raw_pred,
+        image_id=resolved_id,
+        image_hash=img_hash,
+        model_requested=identity["model_requested"],
+        model_resolved=identity["model_resolved"],
+        weights_sha256=identity["weights_sha256"],
+        scope_id=scope_id,
+        inference_config={
+            "imgsz": int(imgsz),
+            "conf_threshold": float(conf),
+            "iou_threshold": float(iou),
+            "device": "cuda:0" if torch.cuda.is_available() else "cpu",
+        },
+    )
+    audit = estimate_and_route(norm_pred)
+    resp: Dict[str, Any] = {
+        "status": "success",
+        "model_identity": identity,
+        "prediction": norm_pred,
+        "m31_audit": audit,
+    }
+    if export_xml:
+        resp["cvat_xml"] = build_cvat_xml([norm_pred], core_outputs={resolved_id: audit})
+    return resp
 
 
 def check_or_free_port(host: str, port: int, force_restart: bool = False) -> bool:

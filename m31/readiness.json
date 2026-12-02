@@ -1,0 +1,137 @@
+{
+  "schema_version": "m31.readiness.v1",
+  "task_id": "T-01",
+  "gate": "G0",
+  "assessed_at_utc": "2026-12-01T13:02:00Z",
+  "assessed_at_local": "2026-12-01T20:02:00+07:00",
+  "owner": "Nguyễn Bá Duy",
+  "reviewer": "Hoàng Nhật Anh",
+  "overall_status": "READY_WITH_OPEN_BLOCKERS",
+  "summary": "AutoCVAT v2.16.0 baseline, Python/CPU environment, weights inventory, schemas, and rollback plan are verified and locked. Open external blockers remain on CVAT test authenticated round-trip, BDD100K research dataset access/provenance, pycocotools installation, team availability confirmation, and BTC criteria confirmation. M31 core/adapter/CLI/API/widget code is NOT yet implemented (scheduled in T-05/T-06/T-09).",
+  "gates": {
+    "autocvat_source_and_core_tests": {
+      "status": "READY",
+      "evidence": [
+        "VERSION=2.16.0, git HEAD=e6b1077fe66b56e8f555f1dc60a1a8305f53e093 (v2.16.0-1-ge6b1077-dirty)",
+        "pytest test_qa_audit.py test_universal_autoqc.py test_golden_dataset.py -> 15 passed in 9.88s",
+        "node -c syntax check PASS on web_client/devtools_snippet.js, extension/bundle.js, AutoCVAT_Extension/bundle.js"
+      ]
+    },
+    "autocvat_runtime_server": {
+      "status": "READY",
+      "evidence": [
+        "Live server listening on 127.0.0.1:5000 (PID 9864, Python 3.14.4, CPU mode)",
+        "GET /health, /status, /coco_classes, /widget.js all returned HTTP 200; /widget.js SHA-256 matches web_client/devtools_snippet.js",
+        "TestClient POST /predict with yolo11n.pt on sample_01.jpg returned HTTP 200 with 6 shapes in 2965.61 ms (confidence scale 0..100)",
+        "TestClient POST /load_model and /qa/golden_dataset/evaluate reproduced known silent-fallback (:830) and class-agnostic matching (:3845) defects"
+      ]
+    },
+    "python_ultralytics_cpu": {
+      "status": "READY_WITH_GAP",
+      "details": {
+        "python": "3.14.4",
+        "ultralytics": "8.4.215",
+        "torch": "2.13.0+cpu",
+        "scikit_learn": "1.9.0",
+        "psutil": "7.2.2",
+        "cpu_cores": 12,
+        "ram_total_gb": 31.72,
+        "gpu_cuda": false
+      },
+      "gap": "pycocotools is NOT installed in active Python 3.14.4 environment (required by T-04/T-05 for COCOeval AP50/AP50:95; a cached copy exists in sibling ../../hackathon/work/sprint_test_dependencies but is not in sys.path)."
+    },
+    "weights_and_provenance": {
+      "status": "READY_FOR_BASELINE_NO_BDD10",
+      "details": {
+        "coco80_weights_verified": [
+          "yolo11m.pt",
+          "weights/yolo11n.pt",
+          "yolo11n-seg.pt",
+          "yolov8m-seg.pt"
+        ],
+        "domain_weights_verified": [
+          "weights/vinai_vehicle_best.pt (4 classes: car, truck, bus, van)",
+          "weights/yoloe-26s-seg-pf.pt (4585 classes segment)",
+          "weights/yolo11n-pose.pt (1 class: person)",
+          "weights/yolo11_face_dms.pt (1 class: person)"
+        ],
+        "bdd10_checkpoint_local": false,
+        "health_endpoint_mismatch_gap": "/health lists sam2.1_b.pt, yolo11m-pose.pt, yolo11s.pt, yolo26m.pt, yoloe-26s.pt which do NOT exist on disk."
+      }
+    },
+    "cvat_test_access": {
+      "status": "BLOCKED_PENDING_AUTH_TEST",
+      "details": {
+        "local_cvat_8080": "ConnectionRefusedError on http://localhost:8080/api/server/about",
+        "remote_cvat_edufun": "HTTP 200 reachable at https://cvat.edufun.ai/api/server/about",
+        "blocker": "Authenticated CVAT test task ID, credentials, and XML import/re-export round-trip not yet verified."
+      }
+    },
+    "bdd100k_data_access": {
+      "status": "PARTIAL_EXPLORATORY_MERGED",
+      "details": {
+        "local_bdd_dev_images": 2000,
+        "local_tune200_gt_labels": 200,
+        "local_non_tune200_gt_labels": 0,
+        "local_pilot_images_or_gt": 0,
+        "manifests_merged": [
+          "data/manifest.jsonl",
+          "data/split_registry.json",
+          "data/pilot_manifest.jsonl",
+          "data/tune200_manifest.jsonl",
+          "data/development2000_inference.jsonl",
+          "reports/data_validation.json"
+        ],
+        "pairwise_scene_and_hash_overlap": 0,
+        "source_split": "BDD100K val (status=exploratory until detector train/val provenance is verified in T-03)",
+        "remaining_gaps": [
+          "GT JSONs for MetaTrain (1000), remaining Tune (200), Calib (300), Test (300) not included in Development2000 zip — needed for T-04/T-13/T-14/T-16",
+          "30 Pilot images and blind GT JSONs not included locally (only pilot_manifest.jsonl present) — needed for T-16/T-17/T-20"
+        ],
+        "owner": "Phạm Mạnh Hùng (T-02)"
+      }
+    },
+    "team_availability_hours": {
+      "status": "PENDING_USER_CONFIRMATION",
+      "planned_budget_hours": {
+        "total": 139.0,
+        "delivery": 96.0,
+        "review": 10.0,
+        "meeting": 17.5,
+        "reserve": 15.5,
+        "nguyen_ba_duy": {
+          "delivery": 23.0,
+          "review": 3.0,
+          "meeting": 3.5,
+          "reserve": 4.5,
+          "total": 34.0
+        }
+      },
+      "action_required": "Confirm actual daily available hours (4-6h/day on core days) for all 5 members at 21:15 sync."
+    },
+    "btc_acceptance_criteria": {
+      "status": "PENDING_BTC_CONFIRMATION",
+      "open_questions": [
+        "Is pre-labeling required to cover all 10 BDD classes, or is COCO7 fallback + manual 3 classes (with 10-class post-QC) acceptable?",
+        "Is MAE correction time strictly required in seconds per image, or are offline edit-units MAE + Pilot batch human workflow time saved acceptable?"
+      ]
+    },
+    "m31_implementation": {
+      "status": "T05_IMPLEMENTED_ON_BRANCH_FEAT_M31_T05",
+      "details": {
+        "branch": "feat/m31-t05",
+        "deliverables": [
+          "detector_adapter.py",
+          "m31_core/ (guards, evaluator, estimator, exporter, cli)",
+          "server.py T-05 patch (same-class evaluator, COCOeval/N/A, model identity fail-closed, /health catalog, POST /m31/audit)",
+          "nodes/DataContractEngine.py N/A guard",
+          "web_client/devtools_snippet.js dropdown [Installed]/[Not installed]",
+          "tests/test_m31_t05.py",
+          "m31/api_contract_t05.md"
+        ],
+        "pycocotools_installed": true
+      },
+      "note": "T-05 core, adapter, CLI, API endpoint, and evaluator/model identity fixes are implemented and passing tests. T-06 widget M31 panel, T-03 detector selection, T-09/T-13/T-14 ML & Conformal remain pending."
+    }
+  }
+}

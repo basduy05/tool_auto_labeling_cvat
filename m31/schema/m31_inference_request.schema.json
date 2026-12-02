@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/m31_inference_request.schema.json",
+  "title": "M31 Online Inference Request",
+  "description": "Online M31 request payload. Strictly rejects any ground-truth fields at inference time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "image_id", "image_width", "image_height", "prediction"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "m31.inference_request.v1" },
+    "image_id": { "type": "string", "minLength": 1 },
+    "image_width": { "type": "integer", "minimum": 1 },
+    "image_height": { "type": "integer", "minimum": 1 },
+    "image_metadata": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "prediction": { "$ref": "prediction_normalized.schema.json" },
+    "ground_truth": false,
+    "gt": false,
+    "gt_boxes": false,
+    "targets": false,
+    "annotations_gt": false
+  },
+  "not": {
+    "anyOf": [
+      { "required": ["ground_truth"] },
+      { "required": ["gt"] },
+      { "required": ["gt_boxes"] },
+      { "required": ["targets"] },
+      { "required": ["annotations_gt"] }
+    ]
+  }
+}

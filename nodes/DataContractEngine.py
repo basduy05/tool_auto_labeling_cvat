@@ -621,18 +621,20 @@ class DataContractEngine:
             iou = golden_metrics.get("mean_iou_pct", 0.0)
             min_map = sla.get("min_map50_pct", 70.0)
             min_iou = sla.get("min_mean_iou", 0.70) * 100.0
+            map50_is_num = isinstance(map50, (int, float))
+            iou_is_num = isinstance(iou, (int, float))
 
             checks.append({
                 "name": "Độ chính xác mAP@50",
                 "target": f">= {min_map}%",
-                "actual": f"{map50}%",
-                "passed": bool(map50 >= min_map)
+                "actual": f"{map50}%" if map50_is_num else "N/A",
+                "passed": bool(map50 >= min_map) if map50_is_num else False
             })
             checks.append({
                 "name": "Chỉ số tương đồng trung bình (Mean IoU)",
                 "target": f">= {min_iou:.1f}%",
-                "actual": f"{iou}%",
-                "passed": bool(iou >= min_iou)
+                "actual": f"{iou}%" if iou_is_num else "N/A",
+                "passed": bool(iou >= min_iou) if iou_is_num else False
             })
 
         all_passed = all(c["passed"] for c in checks)

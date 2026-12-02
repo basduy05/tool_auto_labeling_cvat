@@ -1,0 +1,519 @@
+{
+  "schema_version": "m31.runtime_inventory.v1",
+  "captured_at_utc": "2026-12-01T13:02:02Z",
+  "python": {
+    "version": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+    "executable": "C:\\Users\\basduy05\\AppData\\Local\\Programs\\Python\\Python314\\python.exe"
+  },
+  "node": {
+    "cmd": "node --version",
+    "returncode": 0,
+    "stdout": "v24.14.1",
+    "stderr": ""
+  },
+  "platform": {
+    "os": "Windows-10-10.0.19045-SP0",
+    "machine": "AMD64",
+    "cpu_logical_cores": 12,
+    "cpu_freq_mhz": 2592.0,
+    "ram_total_gb": 31.72,
+    "ram_available_gb": 16.48,
+    "disk_free_gb": 125.51,
+    "cuda_available": false
+  },
+  "packages": {
+    "fastapi": {
+      "installed": true,
+      "version": "0.141.1"
+    },
+    "uvicorn": {
+      "installed": true,
+      "version": "0.52.4"
+    },
+    "ultralytics": {
+      "installed": true,
+      "version": "8.4.215"
+    },
+    "torch": {
+      "installed": true,
+      "version": "2.13.0+cpu"
+    },
+    "torchvision": {
+      "installed": true,
+      "version": "0.28.0+cpu"
+    },
+    "cv2": {
+      "installed": true,
+      "version": "5.0.0"
+    },
+    "numpy": {
+      "installed": true,
+      "version": "2.4.6"
+    },
+    "scipy": {
+      "installed": true,
+      "version": "1.18.1"
+    },
+    "sklearn": {
+      "installed": true,
+      "version": "1.9.0"
+    },
+    "pycocotools": {
+      "installed": false,
+      "error": "No module named 'pycocotools'"
+    },
+    "psutil": {
+      "installed": true,
+      "version": "7.2.2"
+    },
+    "pydantic": {
+      "installed": true,
+      "version": "2.13.5"
+    },
+    "yaml": {
+      "installed": true,
+      "version": "6.0.3"
+    },
+    "PIL": {
+      "installed": true,
+      "version": "12.2.0"
+    },
+    "openpyxl": {
+      "installed": true,
+      "version": "3.1.5"
+    },
+    "click": {
+      "installed": true,
+      "version": "8.5.0"
+    },
+    "requests": {
+      "installed": true,
+      "version": "2.34.2"
+    }
+  },
+  "weights_inventory": [
+    {
+      "path": "mobile_sam.pt",
+      "basename": "mobile_sam.pt",
+      "size_bytes": 40728226,
+      "sha256": "6dbb90523a35330fedd7f1d3dfc66f995213d81b29a5ca8108dbcdd4e37d6c2f",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "non_yolo_or_external_model"
+    },
+    {
+      "path": "weights/face_landmark_calibration.json",
+      "basename": "face_landmark_calibration.json",
+      "size_bytes": 1523,
+      "sha256": "53f6f823a9d99d928900d519f6b2e5bb5f5b72066e604b43c1c35004cc9efa50",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "non_yolo_or_external_model"
+    },
+    {
+      "path": "weights/face_landmarker.task",
+      "basename": "face_landmarker.task",
+      "size_bytes": 3758596,
+      "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "non_yolo_or_external_model"
+    },
+    {
+      "path": "weights/haarcascade_frontalface_default.xml",
+      "basename": "haarcascade_frontalface_default.xml",
+      "size_bytes": 930127,
+      "sha256": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "non_yolo_or_external_model"
+    },
+    {
+      "path": "weights/mobile_sam.pt",
+      "basename": "mobile_sam.pt",
+      "size_bytes": 40728226,
+      "sha256": "6dbb90523a35330fedd7f1d3dfc66f995213d81b29a5ca8108dbcdd4e37d6c2f",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "non_yolo_or_external_model"
+    },
+    {
+      "path": "weights/vinai_vehicle_best.pt",
+      "basename": "vinai_vehicle_best.pt",
+      "size_bytes": 5455109,
+      "sha256": "6e8876c718caff8c3400b282f5aac7bafb482562d1560de942e616510030498c",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "detect",
+      "num_classes": 4,
+      "class_names": {
+        "0": "car",
+        "1": "truck",
+        "2": "bus",
+        "3": "van"
+      }
+    },
+    {
+      "path": "weights/yolo11_face_dms.onnx",
+      "basename": "yolo11_face_dms.onnx",
+      "size_bytes": 11681387,
+      "sha256": "73214180494f83b7444ee39ae86174291af1e6509fecba00ad08c42ac5027fce",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "non_yolo_or_external_model"
+    },
+    {
+      "path": "weights/yolo11_face_dms.pt",
+      "basename": "yolo11_face_dms.pt",
+      "size_bytes": 6020424,
+      "sha256": "86e6f930b588815328195573d5c6187d98a5bacd69dcdc47cf76672706be027c",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "pose",
+      "num_classes": 1,
+      "class_names": {
+        "0": "person"
+      }
+    },
+    {
+      "path": "weights/yolo11n-pose.pt",
+      "basename": "yolo11n-pose.pt",
+      "size_bytes": 6255593,
+      "sha256": "869e83fcdffdc7371fa4e34cd8e51c838cc729571d1635e5141e3075e9319dc0",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "pose",
+      "num_classes": 1,
+      "class_names": {
+        "0": "person"
+      }
+    },
+    {
+      "path": "weights/yolo11n-seg.pt",
+      "basename": "yolo11n-seg.pt",
+      "size_bytes": 6182636,
+      "sha256": "55ed65c56c91713d23e8402371c6c49a6fd84f257f7dce452e8d70e41dcbe152",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "segment",
+      "num_classes": 80,
+      "class_names_sample": {
+        "0": "person",
+        "1": "bicycle",
+        "2": "car",
+        "3": "motorcycle",
+        "4": "airplane",
+        "5": "bus",
+        "6": "train",
+        "7": "truck",
+        "8": "boat",
+        "9": "traffic light",
+        "10": "fire hydrant",
+        "11": "stop sign",
+        "12": "parking meter",
+        "13": "bench",
+        "14": "bird"
+      },
+      "bdd10_exact_match_classes": [
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light"
+      ],
+      "bdd10_missing_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ]
+    },
+    {
+      "path": "weights/yolo11n.pt",
+      "basename": "yolo11n.pt",
+      "size_bytes": 5613764,
+      "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "detect",
+      "num_classes": 80,
+      "class_names_sample": {
+        "0": "person",
+        "1": "bicycle",
+        "2": "car",
+        "3": "motorcycle",
+        "4": "airplane",
+        "5": "bus",
+        "6": "train",
+        "7": "truck",
+        "8": "boat",
+        "9": "traffic light",
+        "10": "fire hydrant",
+        "11": "stop sign",
+        "12": "parking meter",
+        "13": "bench",
+        "14": "bird"
+      },
+      "bdd10_exact_match_classes": [
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light"
+      ],
+      "bdd10_missing_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ]
+    },
+    {
+      "path": "weights/yoloe-26s-seg-pf.pt",
+      "basename": "yoloe-26s-seg-pf.pt",
+      "size_bytes": 40003064,
+      "sha256": "01605da3f2e0e5325df45d5f5eef8e40b5b5c7d085399be3c33ac638258b150a",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "segment",
+      "num_classes": 4585,
+      "class_names_sample": {
+        "0": "3D CG rendering",
+        "1": "3D glasses",
+        "2": "abacus",
+        "3": "abalone",
+        "4": "monastery",
+        "5": "belly",
+        "6": "academy",
+        "7": "accessory",
+        "8": "accident",
+        "9": "accordion",
+        "10": "acorn",
+        "11": "acrylic paint",
+        "12": "act",
+        "13": "action",
+        "14": "action film"
+      },
+      "bdd10_exact_match_classes": [
+        "pedestrian",
+        "rider",
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light",
+        "traffic sign"
+      ],
+      "bdd10_missing_classes": []
+    },
+    {
+      "path": "weights/yolopv2.pt",
+      "basename": "yolopv2.pt",
+      "size_bytes": 156380200,
+      "sha256": "f2a8c8374203ae3e67ff9c184e931f763957de92a993b23269e4e721627f1f8c",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "non_yolo_or_external_model"
+    },
+    {
+      "path": "weights/yolov8m-seg.pt",
+      "basename": "yolov8m-seg.pt",
+      "size_bytes": 54921020,
+      "sha256": "51fa7e5ef385efa6d5b1d8e31b73399be6ed5d7ca71bda4bd4b2794bb445c4f4",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "segment",
+      "num_classes": 80,
+      "class_names_sample": {
+        "0": "person",
+        "1": "bicycle",
+        "2": "car",
+        "3": "motorcycle",
+        "4": "airplane",
+        "5": "bus",
+        "6": "train",
+        "7": "truck",
+        "8": "boat",
+        "9": "traffic light",
+        "10": "fire hydrant",
+        "11": "stop sign",
+        "12": "parking meter",
+        "13": "bench",
+        "14": "bird"
+      },
+      "bdd10_exact_match_classes": [
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light"
+      ],
+      "bdd10_missing_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ]
+    },
+    {
+      "path": "yolo11m.pt",
+      "basename": "yolo11m.pt",
+      "size_bytes": 40684120,
+      "sha256": "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "detect",
+      "num_classes": 80,
+      "class_names_sample": {
+        "0": "person",
+        "1": "bicycle",
+        "2": "car",
+        "3": "motorcycle",
+        "4": "airplane",
+        "5": "bus",
+        "6": "train",
+        "7": "truck",
+        "8": "boat",
+        "9": "traffic light",
+        "10": "fire hydrant",
+        "11": "stop sign",
+        "12": "parking meter",
+        "13": "bench",
+        "14": "bird"
+      },
+      "bdd10_exact_match_classes": [
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light"
+      ],
+      "bdd10_missing_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ]
+    },
+    {
+      "path": "yolo11n-seg.pt",
+      "basename": "yolo11n-seg.pt",
+      "size_bytes": 6182636,
+      "sha256": "55ed65c56c91713d23e8402371c6c49a6fd84f257f7dce452e8d70e41dcbe152",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "segment",
+      "num_classes": 80,
+      "class_names_sample": {
+        "0": "person",
+        "1": "bicycle",
+        "2": "car",
+        "3": "motorcycle",
+        "4": "airplane",
+        "5": "bus",
+        "6": "train",
+        "7": "truck",
+        "8": "boat",
+        "9": "traffic light",
+        "10": "fire hydrant",
+        "11": "stop sign",
+        "12": "parking meter",
+        "13": "bench",
+        "14": "bird"
+      },
+      "bdd10_exact_match_classes": [
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light"
+      ],
+      "bdd10_missing_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ]
+    },
+    {
+      "path": "yolov8m-seg.pt",
+      "basename": "yolov8m-seg.pt",
+      "size_bytes": 54921020,
+      "sha256": "51fa7e5ef385efa6d5b1d8e31b73399be6ed5d7ca71bda4bd4b2794bb445c4f4",
+      "provenance_note": "Verified by loading weights metadata directly (not inferred from filename).",
+      "task": "segment",
+      "num_classes": 80,
+      "class_names_sample": {
+        "0": "person",
+        "1": "bicycle",
+        "2": "car",
+        "3": "motorcycle",
+        "4": "airplane",
+        "5": "bus",
+        "6": "train",
+        "7": "truck",
+        "8": "boat",
+        "9": "traffic light",
+        "10": "fire hydrant",
+        "11": "stop sign",
+        "12": "parking meter",
+        "13": "bench",
+        "14": "bird"
+      },
+      "bdd10_exact_match_classes": [
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light"
+      ],
+      "bdd10_missing_classes": [
+        "pedestrian",
+        "rider",
+        "traffic sign"
+      ]
+    }
+  ],
+  "health_advertised_vs_disk": {
+    "advertised_in_health": [
+      "mobile_sam.pt",
+      "sam2.1_b.pt",
+      "vinai_vehicle_best.pt",
+      "yolo11_face_dms.pt",
+      "yolo11m-pose.pt",
+      "yolo11m.pt",
+      "yolo11n-pose.pt",
+      "yolo11n-seg.pt",
+      "yolo11n.pt",
+      "yolo11s.pt",
+      "yolo26m.pt",
+      "yoloe-26s-seg-pf.pt",
+      "yoloe-26s.pt",
+      "yolopv2.pt",
+      "yolov8m-seg.pt"
+    ],
+    "present_on_disk": [
+      "mobile_sam.pt",
+      "vinai_vehicle_best.pt",
+      "yolo11_face_dms.pt",
+      "yolo11m.pt",
+      "yolo11n-pose.pt",
+      "yolo11n-seg.pt",
+      "yolo11n.pt",
+      "yoloe-26s-seg-pf.pt",
+      "yolopv2.pt",
+      "yolov8m-seg.pt"
+    ],
+    "missing_on_disk_despite_health": [
+      "sam2.1_b.pt",
+      "yolo11m-pose.pt",
+      "yolo11s.pt",
+      "yolo26m.pt",
+      "yoloe-26s.pt"
+    ]
+  },
+  "cvat_reachability": {
+    "http://localhost:8080/api/server/about": {
+      "reachable": false,
+      "error": "URLError(ConnectionRefusedError(10061, 'No connection could be made because the target machine actively refused it', None, 10061, None))"
+    },
+    "https://cvat.edufun.ai/api/server/about": {
+      "reachable": true,
+      "status": 200,
+      "snippet": "{\"name\":\"Computer Vision Annotation Tool\",\"description\":\"CVAT is completely re-designed and re-implemented version of Video Annotation Tool from Irvine, Califor"
+    }
+  }
+}

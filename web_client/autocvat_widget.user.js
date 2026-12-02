@@ -1406,6 +1406,34 @@ const ICONS = {
                             <input id="autocvat-lidar-meters-per-unit" class="autocvat-input" type="number" min="0.000001" max="1000" step="any" value="1" aria-label="Mét trên một đơn vị tọa độ LiDAR"> mét
                         </label>
                         <p style="font-size:12px;">Mặc định giả định 1 đơn vị = 1 m, chưa xác nhận từ cảm biến. Đối chiếu metadata hoặc chiều dài chuẩn đã biết; không suy ra đơn vị chỉ từ file PCD. Tỷ lệ được nhớ riêng theo task.</p>
+                        <p id="autocvat-lidar-reference-summary" role="status" style="font-size:12px;overflow-wrap:anywhere;">Chưa có tham chiếu cho tỷ lệ khoảng cách.</p>
+                        <details id="autocvat-lidar-reference-panel" style="margin:10px 0;">
+                            <summary>Tham chiếu đơn vị và kiểm tra khoảng cách</summary>
+                            <label>Nguồn tham chiếu<input id="autocvat-lidar-reference-source" class="autocvat-input" placeholder="Tài liệu cảm biến / mã đoạn chuẩn / cách đo thực tế"></label>
+                            <button type="button" id="autocvat-lidar-reference-document" class="autocvat-btn-secondary">Ghi nguồn cho tỷ lệ hiện tại</button>
+                            <p style="font-size:12px;">Hoặc chọn A, B trên point cloud và nhập chiều dài thực đã đo. Có thể nhập trực tiếp XYZ, cách nhau bằng dấu phẩy. Không dùng kích thước xe ước lượng làm chuẩn chính xác.</p>
+                            <label>Điểm A (XYZ)<input id="autocvat-lidar-reference-a" class="autocvat-input" placeholder="0, 0, 0"></label>
+                            <label>Điểm B (XYZ)<input id="autocvat-lidar-reference-b" class="autocvat-input" placeholder="3, 4, 0"></label>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">
+                                <button type="button" id="autocvat-lidar-reference-pick-a" class="autocvat-btn-secondary">Chọn A trên LiDAR</button>
+                                <button type="button" id="autocvat-lidar-reference-pick-b" class="autocvat-btn-secondary">Chọn B trên LiDAR</button>
+                                <button type="button" id="autocvat-lidar-reference-cancel" class="autocvat-btn-secondary">Hủy chọn điểm</button>
+                            </div>
+                            <label>Kiểu đo<select id="autocvat-lidar-reference-mode" class="autocvat-select"><option value="xyz">Khoảng cách thẳng 3D</option><option value="xy">Khoảng cách ngang XY</option></select></label>
+                            <label>Chiều dài thực (m)<input id="autocvat-lidar-reference-known" class="autocvat-input" type="number" min="0.000001" step="any" placeholder="Nhập số đo chuẩn"></label>
+                            <label>Ngưỡng sai lệch cho phép (%)<input id="autocvat-lidar-reference-tolerance" class="autocvat-input" type="number" min="0.01" max="100" step="0.1" value="2"></label>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">
+                                <button type="button" id="autocvat-lidar-reference-calibrate" class="autocvat-btn-secondary">Tính và áp dụng tỷ lệ</button>
+                                <button type="button" id="autocvat-lidar-reference-validate" class="autocvat-btn-secondary">Kiểm tra bằng cặp điểm khác</button>
+                            </div>
+                            <p id="autocvat-lidar-reference-status" role="status" style="font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;"></p>
+                            <div id="autocvat-lidar-reference-evidence" style="font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">
+                                <button type="button" id="autocvat-lidar-reference-export" class="autocvat-btn-secondary">Xuất tham chiếu JSON</button>
+                                <label>Nhập cho task này<input id="autocvat-lidar-reference-import" type="file" accept=".json,application/json"></label>
+                            </div>
+                            <p style="font-size:12px;">Kiểm tra nhiều đoạn theo các hướng và khoảng cách khác nhau. Tham chiếu nhập từ dự án khác cần kiểm tra lại trên dữ liệu mới. Kết quả là sai lệch tại các mốc đã kiểm, không phải cam kết sai số tuyệt đối của cảm biến.</p>
+                        </details>
                         <label class="autocvat-switch-label" style="margin-top:8px;"><input type="checkbox" id="autocvat-lidar-rings"> Hiện vòng đo trên 3D và Top</label>
                         <label class="autocvat-switch-label" style="margin-top:8px;"><input type="checkbox" id="autocvat-lidar-enabled"> Ẩn điểm ngoài bán kính</label>
                         <label style="display:grid;grid-template-columns:100px minmax(0,1fr) 72px;gap:8px;align-items:center;margin-top:10px;">Bán kính (m)
@@ -7140,8 +7168,22 @@ const ICONS = {
                 const fallbackBox = document.getElementById('autocvat-server-cmd-fallback');
                 if (fallbackBox) fallbackBox.style.display = 'none';
 
-                if (Array.isArray(data.available_models)) {
-                    CONFIG.availableModels = data.available_models;
+                if (Array.isArray(data.installed_models || data.available_models)) {
+                    CONFIG.availableModels = data.installed_models || data.available_models;
+                }
+                if (Array.isArray(data.model_catalog) && modelSelect) {
+                    const catalogMap = new Map(data.model_catalog.map(m => [m.name, m]));
+                    for (const opt of modelSelect.querySelectorAll('option')) {
+                        if (!opt.value || opt.value === 'auto' || opt.value === 'mediapipe-face') continue;
+                        if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent.trim();
+                        const entry = catalogMap.get(opt.value);
+                        if (entry) {
+                            opt.disabled = !entry.installed;
+                            opt.textContent = entry.installed
+                                ? `${opt.dataset.baseLabel} [Installed]`
+                                : `${opt.dataset.baseLabel} [Available - Not installed]`;
+                        }
+                    }
                 }
                 updateModelRecommendationCard();
                 updateServerStatusUI(true, data.device_name || data.device);
@@ -9530,6 +9572,7 @@ quality_gate_policy:
             }
             metersPerUnit = value;
             try { localStorage.setItem(unitKey, String(value)); } catch {}
+            window.dispatchEvent(new CustomEvent('autocvat-lidar-unit-edited', { detail: { key: unitKey, scale: value } }));
             schedule();
         };
         for (const name of ['radius', 'radius-number']) field(name).oninput = () => {
@@ -9559,6 +9602,273 @@ quality_gate_policy:
     }
 
     initializeLidarRangeFilter();
+
+
+    function lidarReferenceScope() {
+        return location.origin + ':' + (getTaskIdFromUrl() || ('job-' + getJobIdFromUrl()));
+    }
+
+    function parseLidarReferencePoint(value) {
+        const point = Array.isArray(value) ? value : String(value).trim().split(/[,;\s]+/).map(Number);
+        if (point.length !== 3 || !point.every(Number.isFinite)) throw new Error('Mỗi điểm cần đúng ba tọa độ XYZ hữu hạn.');
+        return [...point];
+    }
+
+    function measureLidarReference(a, b, mode = 'xyz') {
+        a = parseLidarReferencePoint(a); b = parseLidarReferencePoint(b);
+        if (!['xyz', 'xy'].includes(mode)) throw new Error('Kiểu đo không hợp lệ.');
+        const length = Math.hypot(...a.slice(0, mode === 'xy' ? 2 : 3).map((n, i) => b[i] - n));
+        if (length <= 1e-9) throw new Error('Hai mốc đo phải khác nhau.');
+        return length;
+    }
+
+    function sameLidarReferencePair(first, second) {
+        const near = (a, b) => a.every((n, i) => Math.abs(n - b[i]) <= 1e-8 * Math.max(1, Math.abs(n), Math.abs(b[i])));
+        return (near(first.a, second.a) && near(first.b, second.b)) || (near(first.a, second.b) && near(first.b, second.a));
+    }
+
+    function normalizeLidarReferenceSample(sample) {
+        if (!['xyz', 'xy'].includes(sample.mode)) throw new Error('Mốc tham chiếu phải ghi kiểu đo XYZ hoặc XY.');
+        const a = parseLidarReferencePoint(sample.a), b = parseLidarReferencePoint(sample.b);
+        const rawLength = measureLidarReference(a, b, sample.mode);
+        const knownMeters = Number(sample.knownMeters);
+        if (!Number.isFinite(knownMeters) || knownMeters <= 0) throw new Error('Chiều dài thực phải lớn hơn 0.');
+        return { a, b, mode: sample.mode, rawLength, knownMeters, frame: sample.frame ?? null,
+            job: String(sample.job ?? ''), source: String(sample.source || ''), measuredAt: String(sample.measuredAt || new Date().toISOString()) };
+    }
+
+    function projectLidarReferencePoint(camera, point, width, height) {
+        const mul = (matrix, vector) => [0, 1, 2, 3].map(row => vector.reduce((sum, n, col) => sum + matrix[col * 4 + row] * n, 0));
+        if (!camera.matrixWorldInverse?.elements || !camera.projectionMatrix?.elements) return null;
+        const p = mul(camera.projectionMatrix.elements, mul(camera.matrixWorldInverse.elements, [...point, 1]));
+        if (p[3] <= 1e-8 || p.slice(0, 3).some(n => Math.abs(n) > p[3])) return null;
+        return [(p[0] / p[3] + 1) * width / 2, (1 - p[1] / p[3]) * height / 2];
+    }
+
+    function initializeLidarReference() {
+        window.__autocvatLidarReferenceCleanup?.();
+        const el = name => document.getElementById('autocvat-lidar-reference-' + name);
+        const unit = document.getElementById('autocvat-lidar-meters-per-unit');
+        let scope = '', record = null, sampleScope = '', picking = null, suppressClick = null, applying = false;
+        let context = null, stopped = false, animation = 0;
+        const layers = new Map(), number = n => Number(n.toPrecision(7)).toString();
+        const storageKey = () => 'autocvat_lidar_reference:' + scope;
+        const status = text => { el('status').textContent = text; };
+        const persist = () => {
+            try { localStorage.setItem(storageKey(), JSON.stringify(record)); }
+            catch { status('Không lưu được tham chiếu trên trình duyệt; hãy xuất JSON trước khi đóng.'); }
+        };
+        const evidence = () => {
+            if (!record) {
+                el('evidence').textContent = 'Chưa có nguồn tham chiếu cho task này. Các con số mét đang dùng tỷ lệ nhập tay.';
+                el('summary').textContent = 'Chưa có tham chiếu: khoảng cách theo tỷ lệ giả định / nhập tay.'; return;
+            }
+            const details = ['Nguồn: ' + record.source, 'Tỷ lệ: 1 đơn vị = ' + number(record.metersPerUnit) + ' m',
+                'Task/nguồn dữ liệu: ' + record.scope, 'Ghi nhận: ' + record.updatedAt];
+            if (record.method === 'manual') details.push('Tỷ lệ nhập tay; chỉ các mốc kiểm tra bên dưới thuộc tỷ lệ hiện tại.');
+            if (record.method === 'documented' && !record.checks.length) details.push('Có nguồn đơn vị; chưa kiểm tra độc lập bằng đoạn chuẩn.');
+            if (record.method === 'imported') details.push('Nhập từ ' + (record.importedFrom?.scope || 'dự án khác') + '; mốc kiểm tra của dự án cũ không xác nhận task mới.');
+            if (record.calibration) details.push('Mốc hiệu chuẩn: ' + number(record.calibration.rawLength) + ' đơn vị ↔ ' + number(record.calibration.knownMeters) + ' m · frame ' + record.calibration.frame);
+            if (!record.checks.length) details.push('Chưa có cặp mốc kiểm tra độc lập.');
+            let failures = 0;
+            for (const [i, sample] of record.checks.entries()) {
+                const predicted = sample.rawLength * record.metersPerUnit;
+                const error = Math.abs(predicted - sample.knownMeters), percent = error / sample.knownMeters * 100;
+                const passed = percent <= record.tolerancePct;
+                if (!passed) failures++;
+                details.push('Kiểm tra ' + (i + 1) + ': tính ' + number(predicted) + ' m / chuẩn ' + number(sample.knownMeters) +
+                    ' m · lệch ' + number(error) + ' m (' + number(percent) + '%) · ' + (passed ? 'TRONG NGƯỠNG' : 'VƯỢT NGƯỠNG') + ' · ' + (sample.source || record.source));
+            }
+            if (record.checks.length) details.push(failures ? 'Có mốc vượt ngưỡng. Cần kiểm tra lại tỷ lệ, mốc đo hoặc dữ liệu.' :
+                'Đã đối chiếu ' + record.checks.length + ' cặp mốc trong ngưỡng ' + record.tolerancePct + '%. Chỉ phản ánh các mốc đã đo.');
+            el('evidence').textContent = details.join('\n');
+            el('summary').textContent = 'Tham chiếu: ' + record.source + ' · ' + (record.method === 'manual' && !record.checks.length ? 'Đã sửa tỷ lệ; cần kiểm tra lại' :
+                failures ? 'Có mốc VƯỢT NGƯỠNG' : record.checks.length ? record.checks.length + ' mốc trong ngưỡng ' + record.tolerancePct + '%' : 'Chưa có mốc kiểm tra độc lập');
+        };
+        const syncScope = () => {
+            context = getCvatInternalContext();
+            const next = lidarReferenceScope();
+            if (next !== scope) {
+                scope = next; record = null; picking = null;
+                try {
+                    const saved = JSON.parse(localStorage.getItem(storageKey()) || 'null');
+                    if (saved?.schema === 'autocvat.lidar-reference.v1' && saved.scope === scope && Array.isArray(saved.checks)) record = saved;
+                    if (record) {
+                        const storedUnit = Number(localStorage.getItem('autocvat_lidar_unit:' + scope)) || 1;
+                        if (record.metersPerUnit !== storedUnit) record = { ...record, metersPerUnit: storedUnit, method: 'manual', calibration: null, checks: [] };
+                    }
+                } catch {}
+                el('source').value = record?.source || '';
+                el('tolerance').value = record?.tolerancePct || 2;
+                evidence();
+            }
+            const currentSampleScope = scope + ':' + getJobIdFromUrl() + ':' + getCurrentFrameNumber();
+            if (currentSampleScope !== sampleScope) {
+                sampleScope = currentSampleScope; picking = null; suppressClick = null;
+                el('a').value = ''; el('b').value = ''; el('known').value = '';
+            }
+            schedule();
+        };
+        const source = () => {
+            const value = el('source').value.trim();
+            if (!value) throw new Error('Nhập nguồn: tài liệu đơn vị hoặc cách đo đoạn chuẩn.');
+            return value;
+        };
+        const tolerance = () => {
+            const value = Number(el('tolerance').value);
+            if (!Number.isFinite(value) || value < 0.01 || value > 100) throw new Error('Ngưỡng sai lệch phải từ 0.01 đến 100%.');
+            return value;
+        };
+        const sample = () => normalizeLidarReferenceSample({ a: parseLidarReferencePoint(el('a').value),
+            b: parseLidarReferencePoint(el('b').value), mode: el('mode').value, knownMeters: el('known').value,
+            frame: getCurrentFrameNumber(), job: getJobIdFromUrl(), source: source() });
+        const saveRecord = (method, scale, calibration = null) => {
+            if (!Number.isFinite(scale) || scale < 0.000001 || scale > 1000) throw new Error('Tỷ lệ nằm ngoài khoảng hỗ trợ.');
+            record = { schema: 'autocvat.lidar-reference.v1', scope, source: source(), method, metersPerUnit: scale,
+                tolerancePct: tolerance(), updatedAt: new Date().toISOString(), calibration, checks: [] };
+            applying = true;
+            try { unit.value = scale; unit.dispatchEvent(new Event('change')); } finally { applying = false; }
+            persist(); evidence(); schedule();
+        };
+        const action = (id, work) => { el(id).onclick = () => { try { work(); } catch (error) { status(error.message); } }; };
+        action('document', () => { saveRecord('documented', Number(unit.value)); status('Đã lưu nguồn đơn vị. Dùng một đoạn chuẩn khác để kiểm tra.'); });
+        action('calibrate', () => {
+            const value = sample(); saveRecord('two-point', value.knownMeters / value.rawLength, value);
+            status('Đã áp dụng tỷ lệ từ A–B. Chọn cặp mốc khác để kiểm tra độc lập.');
+        });
+        action('validate', () => {
+            if (!record || record.metersPerUnit !== Number(unit.value)) throw new Error('Ghi nguồn hoặc hiệu chuẩn tỷ lệ trước khi kiểm tra.');
+            const value = sample();
+            if ([record.calibration, ...record.checks].filter(Boolean).some(old => sameLidarReferencePair(old, value))) {
+                throw new Error('Cặp mốc này đã dùng. Chọn cặp khác để kiểm tra độc lập.');
+            }
+            const allowed = tolerance();
+            if (record.checks.length >= 100) throw new Error('Tối đa 100 cặp mốc cho một tham chiếu.');
+            record.checks.push(value); record.tolerancePct = allowed; record.updatedAt = new Date().toISOString();
+            persist(); evidence(); status('Đã ghi mốc kiểm tra; xem sai lệch bên dưới.');
+        });
+        const onUnitEdit = event => {
+            if (applying || !record || event.detail?.key !== 'autocvat_lidar_unit:' + scope || event.detail.scale === record.metersPerUnit) return;
+            record = { ...record, method: 'manual', metersPerUnit: event.detail.scale, calibration: null, checks: [],
+                updatedAt: new Date().toISOString() };
+            persist(); evidence();
+        };
+        window.addEventListener('autocvat-lidar-unit-edited', onUnitEdit);
+        for (const key of ['a', 'b', 'mode']) el(key).addEventListener('input', () => schedule());
+        for (const key of ['a', 'b']) action('pick-' + key, () => { picking = key; status('Bấm vào một điểm LiDAR để đặt ' + key.toUpperCase() + '. Esc để hủy.'); });
+        action('cancel', () => { picking = null; suppressClick = null; status('Đã hủy chọn điểm.'); });
+        const views = () => context?.reduxStore?.getState()?.annotation?.canvas?.instance?.view?.views || {};
+        const onPick = event => {
+            if (!picking || event.button !== 0) return;
+            if (document.getElementById('autocvat-extension-widget-visibility')) { picking = null; suppressClick = null; return; }
+            const view = Object.values(views()).find(value => value.renderer?.domElement === event.target);
+            if (!view) return;
+            event.preventDefault(); event.stopImmediatePropagation(); suppressClick = event.target;
+            try {
+                const base = view.rayCaster?.renderer;
+                const frameState = context?.reduxStore?.getState()?.annotation?.player?.frame;
+                if (frameState?.fetching || (frameState?.number != null && frameState.number !== getCurrentFrameNumber())) throw new Error('Đợi point cloud của frame mới tải xong rồi chọn mốc.');
+                if (!base) throw new Error('Phiên bản CVAT này chưa cho bắt điểm. Có thể nhập XYZ thủ công.');
+                const ray = new base.constructor(), rect = event.target.getBoundingClientRect(), camera = view.camera;
+                const span = camera.isOrthographicCamera ? (camera.top - camera.bottom) / camera.zoom :
+                    2 * Math.max(1, camera.position.length()) * Math.tan(camera.fov * Math.PI / 360);
+                ray.params.Points.threshold = span / Math.max(1, rect.height) * 5;
+                ray.setFromCamera({ x: (event.clientX - rect.left) / rect.width * 2 - 1, y: 1 - (event.clientY - rect.top) / rect.height * 2 }, camera);
+                const clouds = view.scene.children.filter(child => child.isPoints && child.geometry?.attributes?.position);
+                const hits = ray.intersectObjects(clouds, false);
+                const hit = hits.find(item => Number.isInteger(item.index));
+                if (!hit) throw new Error('Chưa bắt được điểm. Zoom gần hơn hoặc mở rộng bán kính lọc.');
+                const attr = hit.object.geometry.attributes.position, m = hit.object.matrixWorld.elements;
+                const point = [attr.getX(hit.index), attr.getY(hit.index), attr.getZ(hit.index), 1];
+                const actual = [0, 1, 2].map(row => point.reduce((sum, n, col) => sum + m[col * 4 + row] * n, 0));
+                el(picking).value = actual.map(n => Number(n.toPrecision(12))).join(', ');
+                status('Đã chọn ' + picking.toUpperCase() + ' từ điểm LiDAR #' + hit.index + ' của frame ' + getCurrentFrameNumber() + '.');
+                picking = null; schedule();
+            } catch (error) { status(error.message); }
+        };
+        const onClick = event => { if (suppressClick === event.target) { event.preventDefault(); event.stopImmediatePropagation(); suppressClick = null; } };
+        const onKey = event => { if (picking && event.key === 'Escape') { picking = null; suppressClick = null; event.preventDefault(); event.stopImmediatePropagation(); status('Đã hủy chọn điểm.'); } };
+        document.addEventListener('pointerdown', onPick, true); document.addEventListener('click', onClick, true); document.addEventListener('keydown', onKey, true);
+        action('export', () => {
+            if (!record) throw new Error('Chưa có tham chiếu để xuất.');
+            const url = URL.createObjectURL(new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' }));
+            const link = document.createElement('a'); link.href = url; link.download = 'lidar-reference-task-' + (getTaskIdFromUrl() || getJobIdFromUrl()) + '.json';
+            link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+        el('import').onchange = async () => {
+            const file = el('import').files[0], ticket = scope;
+            if (!file) return;
+            try {
+                if (file.size > 500000) throw new Error('File tham chiếu quá lớn.');
+                const data = JSON.parse(await file.text());
+                if (data.schema !== 'autocvat.lidar-reference.v1' || !Number.isFinite(data.metersPerUnit) ||
+                    data.metersPerUnit < 0.000001 || data.metersPerUnit > 1000 || typeof data.source !== 'string' || !data.source.trim() ||
+                    !Array.isArray(data.checks) || data.checks.length > 100) throw new Error('File tham chiếu không hợp lệ.');
+                const calibration = data.calibration ? normalizeLidarReferenceSample(data.calibration) : null;
+                const previousChecks = data.checks.map(normalizeLidarReferenceSample);
+                if (stopped || ticket !== lidarReferenceScope()) return;
+                el('source').value = data.source;
+                saveRecord('imported', data.metersPerUnit);
+                record.importedFrom = { scope: String(data.scope || ''), updatedAt: String(data.updatedAt || ''), calibration, checks: previousChecks };
+                persist(); evidence(); status('Đã nhập tỷ lệ. Các kiểm tra của dự án cũ không xác nhận độ đúng cho task mới; hãy đo lại mốc chuẩn.');
+            } catch (error) { status(error.message); }
+            el('import').value = '';
+        };
+        const render = () => {
+            animation = 0; if (stopped) return;
+            let a = null, b = null;
+            try { a = parseLidarReferencePoint(el('a').value); } catch {}
+            try { b = parseLidarReferencePoint(el('b').value); } catch {}
+            const hidden = !!document.getElementById('autocvat-extension-widget-visibility');
+            const full = document.querySelector('.cvat-canvas-grid-fullscreen-item') || document.fullscreenElement;
+            const entries = !hidden && !full?.querySelector('.cvat-context-image-wrapper') && (a || b) ?
+                Object.entries(views()).filter(([name, view]) => ['perspective', 'top'].includes(name) && view.renderer?.domElement?.isConnected) : [];
+            const canvases = new Set(entries.map(([, view]) => view.renderer.domElement));
+            for (const [canvas, svg] of layers) if (!canvases.has(canvas)) { removeCvatOverlay(svg); layers.delete(canvas); }
+            for (const [name, view] of entries) {
+                const canvas = view.renderer.domElement, rect = canvas.getBoundingClientRect();
+                let svg = layers.get(canvas);
+                if (!svg) {
+                    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'autocvat-lidar-reference-layer-' + name;
+                    svg.setAttribute('aria-hidden', 'true'); attachCvatOverlay(svg, canvas.parentElement); layers.set(canvas, svg);
+                }
+                if (!layoutCvatOverlay(svg, canvas)) continue;
+                const signature = JSON.stringify([a, b, rect.left, rect.top, rect.width, rect.height, unit.value, el('mode').value, el('known').value,
+                    view.camera.matrixWorldInverse?.elements, view.camera.projectionMatrix?.elements]);
+                if (svg.__autocvatReferenceSignature === signature) continue;
+                svg.__autocvatReferenceSignature = signature;
+                svg.setAttribute('viewBox', '0 0 ' + rect.width + ' ' + rect.height); svg.replaceChildren();
+                const pa = a && projectLidarReferencePoint(view.camera, a, rect.width, rect.height);
+                const pb = b && projectLidarReferencePoint(view.camera, b, rect.width, rect.height);
+                const node = (tag, attrs) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); svg.append(n); return n; };
+                if (pa && pb) {
+                    node('path', { d: 'M' + pa.join(' ') + 'L' + pb.join(' '), stroke: '#a3e635', 'stroke-width': 2, fill: 'none', 'stroke-dasharray': '5 4' });
+                    let length = ''; try {
+                        length = 'Tính: ' + number(measureLidarReference(a, b, el('mode').value) * Number(unit.value)) + ' m';
+                        if (Number(el('known').value) > 0) length += ' · chuẩn: ' + number(Number(el('known').value)) + ' m';
+                        length += ' (' + el('mode').value.toUpperCase() + ')';
+                    } catch {}
+                    node('text', { x: (pa[0] + pb[0]) / 2, y: (pa[1] + pb[1]) / 2 - 8, fill: '#a3e635', stroke: '#111827', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 12 }).textContent = length;
+                }
+                for (const [point, title] of [[pa, 'A'], [pb, 'B']]) if (point) {
+                    node('circle', { cx: point[0], cy: point[1], r: 4, fill: '#a3e635', stroke: '#111827' });
+                    node('text', { x: point[0] + 6, y: point[1] - 6, fill: '#a3e635', stroke: '#111827', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 13 }).textContent = title;
+                }
+            }
+            if (entries.length) animation = requestAnimationFrame(render);
+        };
+        function schedule() { if (!stopped && !animation) animation = requestAnimationFrame(render); }
+        const timer = setInterval(syncScope, 500);
+        window.__autocvatLidarReferenceCleanup = () => {
+            stopped = true; clearInterval(timer); cancelAnimationFrame(animation);
+            document.removeEventListener('pointerdown', onPick, true); document.removeEventListener('click', onClick, true); document.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('autocvat-lidar-unit-edited', onUnitEdit);
+            for (const svg of layers.values()) removeCvatOverlay(svg); layers.clear();
+        };
+        syncScope();
+    }
+
+    initializeLidarReference();
 
     function initializeDisplayFilters() {
         const storageKey = 'autocvat_display_filters';

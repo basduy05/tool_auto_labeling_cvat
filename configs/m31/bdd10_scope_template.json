@@ -1,0 +1,82 @@
+{
+  "schema_version": "m31.scope.v1",
+  "revision": "M31-R2.1",
+  "status": "TEMPLATE_SYNCED_T02_T05",
+  "target_scope_name": "bdd10",
+  "target_classes": [
+    "pedestrian",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle",
+    "traffic light",
+    "traffic sign"
+  ],
+  "common_scope": {
+    "scope_id": "coco7_bdd10_fallback",
+    "classes": [
+      "car",
+      "truck",
+      "bus",
+      "train",
+      "motorcycle",
+      "bicycle",
+      "traffic light"
+    ]
+  },
+  "full_scope": {
+    "scope_id": "bdd10",
+    "classes": [
+      "pedestrian",
+      "rider",
+      "car",
+      "truck",
+      "bus",
+      "train",
+      "motorcycle",
+      "bicycle",
+      "traffic light",
+      "traffic sign"
+    ]
+  },
+  "gt_aliases": {
+    "person": "pedestrian",
+    "pedestrian": "pedestrian",
+    "rider": "rider",
+    "car": "car",
+    "truck": "truck",
+    "bus": "bus",
+    "train": "train",
+    "motorcycle": "motorcycle",
+    "motorbike": "motorcycle",
+    "motor": "motorcycle",
+    "bicycle": "bicycle",
+    "bike": "bicycle",
+    "traffic light": "traffic light",
+    "traffic_light": "traffic light",
+    "traffic sign": "traffic sign",
+    "traffic_sign": "traffic sign"
+  },
+  "pred_aliases_by_scope": {
+    "coco7_bdd10_fallback": {},
+    "bdd10": {}
+  },
+  "forbidden_pred_substitutions": {
+    "person": ["pedestrian", "rider"],
+    "stop sign": ["traffic sign"]
+  },
+  "inference_defaults": {
+    "imgsz": 640,
+    "conf_threshold": 0.25,
+    "iou_threshold": 0.65,
+    "device": "cpu"
+  },
+  "notes": [
+    "GT aliases apply strictly to BDD100K 2018 ground-truth annotations (person/bike/motor -> pedestrian/bicycle/motorcycle).",
+    "COCO predictions MUST NOT map 'person' -> 'pedestrian'/'rider' or 'stop sign' -> 'traffic sign' per m31/scope_policy.json.",
+    "Final Pilot & QC labels MUST always include all 10 target classes."
+  ]
+}

@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M31 × AutoCVAT — Architecture Brief &amp; Interactive Mentor Review (5 Slides)</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Handjet:wght@600;700;800&family=JetBrains+Mono:wght@500;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+
+:root {
+    --bg: #FFFDF5;
+    --ink: #0F172A;
+    --blue: #2563EB;
+    --blue-deep: #1E3A8A;
+    --yellow: #FFCC00;
+    --green: #059669;
+    --red: #DC2626;
+    --purple: #7C3AED;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Manrope', system-ui, sans-serif;
+    background: #1E293B;
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+}
+
+.deck-shell {
+    width: 100%;
+    max-width: 1280px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.top-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #0F172A;
+    color: #F8FAFC;
+    border: 3px solid #000;
+    box-shadow: 4px 4px 0 #000;
+    border-radius: 8px;
+    padding: 7px 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.brand-title {
+    font-family: 'Handjet', monospace;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: var(--yellow);
+}
+
+.nav-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+.pixel-btn {
+    font-family: 'Handjet', monospace;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    background: #FFFFFF;
+    color: var(--ink);
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    border-radius: 5px;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: transform 0.08s;
+}
+.pixel-btn:hover { background: #FEF08A; transform: translate(-1px, -1px); }
+.pixel-btn.primary { background: var(--yellow); }
+.pixel-btn.active-toggle { background: #2563EB; color: #FFFFFF; }
+
+.slide-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 800;
+    background: #1E293B;
+    color: #FFF;
+    padding: 4px 10px;
+    border-radius: 5px;
+    border: 1.5px solid #475569;
+}
+
+.stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--bg);
+    background-image: radial-gradient(#CBD5E1 1.1px, transparent 1.1px);
+    background-size: 18px 18px;
+    border: 4px solid #000;
+    box-shadow: 8px 8px 0 #000;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.slide {
+    display: none;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 18px 30px 12px;
+}
+.slide.active { display: flex; }
+
+.slide-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 3px solid var(--ink);
+    padding-bottom: 6px;
+    margin-bottom: 9px;
+}
+.eyebrow {
+    font-family: 'Handjet', monospace;
+    font-size: 16.5px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    color: var(--blue-deep);
+    text-transform: uppercase;
+}
+.heading {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.4px;
+    color: var(--ink);
+}
+.meta-pill {
+    font-family: 'Handjet', monospace;
+    font-size: 16.5px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    background: var(--yellow);
+    color: #000;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    padding: 4px 10px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.slide-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+    gap: 9px;
+}
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; align-items: stretch; }
+.grid-left { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 13px; align-items: stretch; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; align-items: stretch; }
+
+.card {
+    background: #FFFFFF;
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+    border-radius: 8px;
+    padding: 10px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.card.blue { background: #EFF6FF; border-color: #1D4ED8; box-shadow: 4px 4px 0 #1D4ED8; }
+.card.yellow { background: #FEF9C3; border-color: #0F172A; }
+.card.green { background: #ECFDF5; border-color: #059669; box-shadow: 4px 4px 0 #059669; }
+.card.red { background: #FEF2F2; border-color: #DC2626; box-shadow: 4px 4px 0 #DC2626; }
+
+.badge {
+    align-self: flex-start;
+    font-family: 'Handjet', monospace;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    padding: 2px 8px;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+    border-radius: 4px;
+    background: var(--ink);
+    color: #fff;
+}
+.badge.b-blue { background: #2563EB; }
+.badge.b-green { background: #10B981; }
+.badge.b-yellow { background: var(--yellow); color: #000; }
+.badge.b-red { background: #EF4444; }
+.badge.b-purple { background: #7C3AED; }
+
+ul.clean { list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 11.8px; line-height: 1.42; }
+ul.clean li strong { color: #0F172A; }
+
+code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88em;
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: #0F172A;
+}
+
+.tab-strip { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tab-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    background: #FFFFFF;
+    color: #334155;
+    border: 2px solid #0F172A;
+    box-shadow: 2px 2px 0 #0F172A;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.tab-btn.is-active { background: var(--yellow); color: #000; }
+.tab-btn:hover { background: #FEF08A; }
+
+.svg-box {
+    background: #FFFFFF;
+    border: 3px solid #0F172A;
+    box-shadow: 4px 4px 0 #0F172A;
+    border-radius: 8px;
+    padding: 6px;
+}
+
+.arch-node { cursor: pointer; transition: opacity 0.15s; }
+.arch-node:hover rect { stroke-width: 3.4; filter: brightness(0.97); }
+.arch-node.dimmed { opacity: 0.35; }
+.arch-arrow { transition: opacity 0.15s; }
+.arch-arrow.dimmed { opacity: 0.18; }
+
+.table-mini {
+    width: 100%;
+    border-collapse: collapse;
+    border: 2px solid #0F172A;
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 11px;
+    background: #FFF;
+}
+.table-mini th {
+    background: #0F172A;
+    color: #FFF;
+    font-family: 'Handjet', monospace;
+    font-size: 14.5px;
+    letter-spacing: 1px;
+    padding: 5px 8px;
+    text-align: left;
+}
+.table-mini td { padding: 5px 8px; border-bottom: 1px solid #E2E8F0; vertical-align: top; line-height: 1.35; }
+
+.callout {
+    background: #FFFBEB;
+    border: 2.5px solid #D97706;
+    box-shadow: 3px 3px 0 #92400E;
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 11.6px;
+    font-weight: 600;
+    color: #78350F;
+    line-height: 1.38;
+}
+
+.slide-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 2px dashed #94A3B8;
+    padding-top: 5px;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #64748B;
+    font-weight: 600;
+}
+.footer-page {
+    font-family: 'Handjet', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--ink);
+}
+
+/* Script drawer */
+.drawer {
+    position: absolute;
+    bottom: 14px;
+    left: 24px;
+    right: 24px;
+    max-height: 44%;
+    background: #FFFDF5;
+    border: 3px solid #000;
+    box-shadow: 6px 6px 0 #000;
+    border-radius: 8px;
+    display: none;
+    flex-direction: column;
+    z-index: 50;
+    overflow: hidden;
+}
+.drawer.open { display: flex; }
+.drawer-head {
+    background: #0F172A;
+    color: var(--yellow);
+    padding: 6px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Handjet', monospace;
+    font-size: 17px;
+    font-weight: 800;
+}
+.drawer-body {
+    padding: 10px 14px;
+    overflow-y: auto;
+    font-size: 13px;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+@media print {
+    body { background: none; padding: 0; }
+    .top-nav, .drawer { display: none !important; }
+    .stage { border: none; box-shadow: none; border-radius: 0; aspect-ratio: auto; height: auto; overflow: visible; }
+    .slide { display: flex !important; width: 100vw; height: 100vh; page-break-after: always; break-after: page; }
+}
+@page { size: 13.3333in 7.5in; margin: 0; }
+</style>
+</head>
+<body>
+<div class="deck-shell">
+    <header class="top-nav">
+        <div class="brand-title">🧠 M31 × AUTOCVAT — MENTOR ARCHITECTURE BRIEF</div>
+        <div class="nav-controls">
+            <button class="pixel-btn" onclick="goSlide(1)">01 Tổng quan</button>
+            <button class="pixel-btn" onclick="goSlide(2)">02 Sơ đồ tương tác</button>
+            <button class="pixel-btn" onclick="goSlide(3)">03 Vá 4 lỗi Evaluator</button>
+            <button class="pixel-btn" onclick="goSlide(4)">04 Router &amp; Pilot 3 nhánh</button>
+            <button class="pixel-btn" onclick="goSlide(5)">05 Hỏi Mentor</button>
+            <span class="slide-counter" id="counter">01 / 05</span>
+            <button class="pixel-btn primary" id="scriptBtn" onclick="toggleScript()">🎙 Lời nói (S)</button>
+            <button class="pixel-btn" onclick="toggleFS()">⛶ Full (F)</button>
+        </div>
+    </header>
+
+    <main class="stage" id="stage">
+        <aside class="drawer" id="drawer">
+            <div class="drawer-head">
+                <span id="drawerTitle">🎙 BẢN NÓI NGẮN GỌN HỎI Ý KIẾN MENTOR</span>
+                <button class="pixel-btn" style="background:#EF4444;color:#FFF;padding:1px 8px;" onclick="toggleScript()">✕ Đóng</button>
+            </div>
+            <div class="drawer-body" id="drawerBody"></div>
+        </aside>
+
+        <!-- ==================== SLIDE 01: TỔNG QUAN CHUYỂN HƯỚNG KIẾN TRÚC ==================== -->
+        <section class="slide active" id="slide-1">
+            <div class="slide-top">
+                <div>
+                    <div class="eyebrow">01 · BỐI CẢNH CẬP NHẬT KIẾN TRÚC · ĐỘI A-005 (M31 × AUTOCVAT)</div>
+                    <h1 class="heading">Tái sử dụng AutoCVAT v2.16.0, tách lõi M31 độc lập — xin ý kiến Mentor</h1>
+                </div>
+                <div class="meta-pill">M31-R2.1 · 2–3 PHÚT</div>
+            </div>
+            <div class="slide-body">
+                <div class="tab-strip">
+                    <span style="font-size:11.5px;font-weight:800;">Chọn góc nhìn R2 (bấm tương tác):</span>
+                    <button class="tab-btn is-active" onclick="setScopeMode('r2', this)">Core R2 (Bàn giao 10/12 · CPU)</button>
+                    <button class="tab-btn" onclick="setScopeMode('ext', this)">Mở rộng Cách 8 (Sau R2 / Có điều kiện)</button>
+                </div>
+
+                <div class="grid-2" id="scopeCards">
+                    <div class="card blue">
+                        <div class="badge b-blue">1. ĐIỂM CHỐT KIẾN TRÚC MỚI (SAU RÀ MÃ NGUỒN)</div>
+                        <ul class="clean">
+                            <li>• <strong>Không dựng app Streamlit thứ hai làm sản phẩm chính:</strong> Vì <code>VINAI/autotools/AutoCVAT (v2.16.0)</code> đã có sẵn FastAPI server (<code>26 routes</code>), Extension/Widget trên CVAT, AutoQC &amp; CLI exporter (<code>15/15 unit test</code> lõi vừa chạy PASS).</li>
+                            <li>• <strong>Tách rạch ròi 2 phần:</strong> <code>AutoCVAT</code> giữ thao tác CVAT &amp; ghi log; còn đánh giá pre-label, ước lượng công sửa (<code>Edit Burden</code>) và điều phối (<code>Full / Hybrid / Manual</code>) tách thành module <strong><code>m31_core</code></strong> dùng chung cho API &amp; Batch CLI.</li>
+                            <li>• <strong>Không bó buộc YOLO11 hay 7 lớp:</strong> Phân biệt kiến trúc với weights BDD10K 10 lớp; giữ <code>YOLO11</code> làm baseline, thử <code>YOLO26n/s</code> &amp; checkpoint <code>BDD10</code> (<code>COCO7</code> chỉ là fallback nếu thiếu 3 lớp).</li>
+                        </ul>
+                    </div>
+
+                    <div class="card yellow" id="scopeRightCard">
+                        <div class="badge b-yellow" id="scopeRightBadge">2. PHẠM VI CORE R2 ĐẾN 10/12 (ĐANG CHỐT)</div>
+                        <ul class="clean" id="scopeRightList">
+                            <li>• <strong>Lõi ước lượng CPU:</strong> <code>B0/B1 heuristic + scikit-learn</code> (chưa ép GPU/LightGBM hay DINOv2 nếu không cải thiện hơn B1).</li>
+                            <li>• <strong>Định nghĩa công sửa (Edit-Units):</strong> <code>B_full = N_del + N_relab + N_res + 2·N_both + N_add</code> (không suy giây trực tiếp từ click).</li>
+                            <li>• <strong>Conformal &amp; Pilot cô lập:</strong> Split Conformal độc lập trên <code>Calib</code> + Pilot <strong>3 điều kiện</strong> (<code>Manual</code> vs <code>AutoCVAT-base</code> vs <code>AutoCVAT+M31</code>) trên 30 ảnh × 3 người.</li>
+                            <li>• <strong>Ưu tiên vá trước khi đo:</strong> Chốt sửa 4 lỗ hổng trong <code>AutoCVAT/server.py</code> (khớp sai lớp <code>:3845</code>, <code>map50_pct</code> <code>:3894</code>, fallback ngầm <code>:830</code>) trước khi benchmark detector.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="callout">
+                    🎯 <strong>Mục tiêu xin ý kiến Mentor hôm nay:</strong> (1) Hướng giữ AutoCVAT + tách <code>m31_core</code> đã hợp lý chưa? (2) Chọn detector từ shortlist <code>YOLO11 / YOLO26n,s / BDD10</code> (và fallback <code>COCO7</code> nếu cần) có đạt kỳ vọng đề tài? (3) Cách tách Pilot 3 nhánh &amp; đo <code>Edit-Units</code> kết hợp <code>TimeSaved</code> cả lô có đủ thuyết phục hội đồng?
+                </div>
+            </div>
+            <footer class="slide-footer">
+                <span>M31 × AutoCVAT · Architecture Consultation</span>
+                <span>BẤM NÚT PHÍA TRÊN ĐỂ ĐỔI GÓC NHÌN R2 VS MỞ RỘNG</span>
+                <span class="footer-page">01 / 05</span>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 02: SƠ ĐỒ KIẾN TRÚC TƯƠNG TÁC ==================== -->
+        <section class="slide" id="slide-2">
+            <div class="slide-top">
+                <div>
+                    <div class="eyebrow">02 · KIẾN TRÚC TÍCH HỢP &amp; RANH GIỚI TRÁCH NHIỆM</div>
+                    <h2 class="heading">Sơ đồ luồng dữ liệu AutoCVAT + M31 Core (bấm vào từng khối để xem hợp đồng)</h2>
+                </div>
+                <div class="meta-pill">INTERACTIVE DIAGRAM</div>
+            </div>
+            <div class="slide-body">
+                <div class="tab-strip">
+                    <span style="font-size:11.2px;font-weight:800;">Chế độ luồng:</span>
+                    <button class="tab-btn is-active" onclick="setFlowMode('all', this)">Toàn hệ thống</button>
+                    <button class="tab-btn" onclick="setFlowMode('online', this)">Luồng Online CVAT</button>
+                    <button class="tab-btn" onclick="setFlowMode('batch', this)">Batch CLI &amp; Offline Eval</button>
+                    <button class="tab-btn" onclick="setFlowMode('fallback', this)">Fallback &lt;300ms khi M31 lỗi</button>
+                </div>
+
+                <div class="svg-box">
+                    <svg viewBox="0 0 980 214" style="width:100%;height:208px;display:block;">
+                        <defs>
+                            <marker id="arrK" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,1 7,4 0,7" fill="#0F172A"/></marker>
+                            <marker id="arrG" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,1 7,4 0,7" fill="#059669"/></marker>
+                            <marker id="arrB" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,1 7,4 0,7" fill="#2563EB"/></marker>
+                            <marker id="arrR" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,1 7,4 0,7" fill="#DC2626"/></marker>
+                        </defs>
+
+                        <g class="arch-node" data-node="cvat" data-flows="all online fallback" onclick="selectNode('cvat')">
+                            <rect x="14" y="14" width="152" height="72" rx="7" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.5"/>
+                            <text x="90" y="38" text-anchor="middle" fill="#1E40AF" font-size="11.5" font-weight="800">CVAT + Extension</text>
+                            <text x="90" y="55" text-anchor="middle" fill="#1E293B" font-size="9.5" font-family="JetBrains Mono">Widget v2.16 UI</text>
+                            <text x="90" y="72" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">[Bấm xem chi tiết]</text>
+                        </g>
+
+                        <g class="arch-node" data-node="api" data-flows="all online fallback" onclick="selectNode('api')">
+                            <rect x="192" y="14" width="136" height="72" rx="7" fill="#F8FAFC" stroke="#0F172A" stroke-width="2.5"/>
+                            <text x="260" y="38" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="800">AutoCVAT API</text>
+                            <text x="260" y="55" text-anchor="middle" fill="#475569" font-size="9.3" font-family="JetBrains Mono">server.py (FastAPI)</text>
+                            <text x="260" y="72" text-anchor="middle" fill="#059669" font-size="9" font-weight="700">AutoQC · &lt;300ms guard</text>
+                        </g>
+
+                        <g class="arch-node" data-node="adapter" data-flows="all online batch fallback" onclick="selectNode('adapter')">
+                            <rect x="354" y="14" width="148" height="72" rx="7" fill="#FEF9C3" stroke="#D97706" stroke-width="2.5"/>
+                            <text x="428" y="38" text-anchor="middle" fill="#92400E" font-size="11.5" font-weight="800">Detector Adapter</text>
+                            <text x="428" y="55" text-anchor="middle" fill="#1E293B" font-size="9.2" font-family="JetBrains Mono">YOLO11/26 · BDD10</text>
+                            <text x="428" y="72" text-anchor="middle" fill="#92400E" font-size="9" font-weight="700">RF-DETR / YOLOE26</text>
+                        </g>
+
+                        <g class="arch-node" data-node="norm" data-flows="all online batch" onclick="selectNode('norm')">
+                            <rect x="528" y="14" width="144" height="72" rx="7" fill="#FAF5FF" stroke="#7C3AED" stroke-width="2.5"/>
+                            <text x="600" y="38" text-anchor="middle" fill="#5B21B6" font-size="11.2" font-weight="800">Prediction Chuẩn Hóa</text>
+                            <text x="600" y="55" text-anchor="middle" fill="#1E293B" font-size="8.4" font-family="JetBrains Mono">xyxy · cls · conf · SHA256</text>
+                            <text x="600" y="72" text-anchor="middle" fill="#6D28D9" font-size="9" font-weight="700">requested vs resolved</text>
+                        </g>
+
+                        <g class="arch-node" data-node="m31" data-flows="all online batch" onclick="selectNode('m31')">
+                            <rect x="698" y="10" width="268" height="80" rx="7" fill="#FFCC00" stroke="#0F172A" stroke-width="3"/>
+                            <text x="832" y="36" text-anchor="middle" fill="#0F172A" font-size="14.5" font-weight="800" font-family="Handjet">🧠 M31 CORE (TÁCH ĐỘC LẬP)</text>
+                            <text x="832" y="55" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="800">Score · B̂ Edit-Units · Conformal C90</text>
+                            <text x="832" y="73" text-anchor="middle" fill="#1E3A8A" font-size="9.2" font-family="JetBrains Mono">Full / Hybrid / Manual + Trạng thái rõ</text>
+                        </g>
+
+                        <!-- Forward arrows -->
+                        <line class="arch-arrow" data-flows="all online fallback" x1="166" y1="50" x2="190" y2="50" stroke="#0F172A" stroke-width="2.3" marker-end="url(#arrK)"/>
+                        <line class="arch-arrow" data-flows="all online fallback" x1="328" y1="50" x2="352" y2="50" stroke="#0F172A" stroke-width="2.3" marker-end="url(#arrK)"/>
+                        <line class="arch-arrow" data-flows="all online batch" x1="502" y1="50" x2="526" y2="50" stroke="#0F172A" stroke-width="2.3" marker-end="url(#arrK)"/>
+                        <line class="arch-arrow" data-flows="all online batch" x1="672" y1="50" x2="696" y2="50" stroke="#0F172A" stroke-width="2.3" marker-end="url(#arrK)"/>
+
+                        <!-- Return arrow M31 -> CVAT -->
+                        <g class="arch-arrow" data-flows="all online">
+                            <path d="M832,90 L832,114 L90,114 L90,89" fill="none" stroke="#059669" stroke-width="2.4" marker-end="url(#arrG)"/>
+                            <rect x="498" y="104" width="320" height="20" rx="4" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
+                            <text x="658" y="118" text-anchor="middle" fill="#065F46" font-size="9.2" font-weight="800" font-family="JetBrains Mono">Trả score, cảnh báo, route &amp; box lọc sẵn về CVAT</text>
+                        </g>
+
+                        <!-- Fallback bypass arrow -->
+                        <g class="arch-arrow" data-flows="fallback">
+                            <path d="M260,86 L260,136 L124,136 L124,89" fill="none" stroke="#DC2626" stroke-width="2.6" stroke-dasharray="5,3" marker-end="url(#arrR)"/>
+                            <rect x="142" y="126" width="242" height="19" rx="4" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.4"/>
+                            <text x="263" y="139" text-anchor="middle" fill="#991B1B" font-size="8.9" font-weight="800" font-family="JetBrains Mono">Fallback &lt;300ms: trả prelabel thô/CVAT gốc</text>
+                        </g>
+
+                        <g class="arch-node" data-node="log" data-flows="all online fallback" onclick="selectNode('log')">
+                            <rect x="14" y="155" width="250" height="48" rx="6" fill="#ECFDF5" stroke="#059669" stroke-width="2.2"/>
+                            <text x="139" y="175" text-anchor="middle" fill="#065F46" font-size="10.8" font-weight="800">Log Thao Tác &amp; Nhãn Hoàn Thiện</text>
+                            <text x="139" y="192" text-anchor="middle" fill="#047857" font-size="9.2" font-family="JetBrains Mono">Pilot sessions · CVAT XML · QC Rework</text>
+                        </g>
+                        <line class="arch-arrow" data-flows="all online fallback" x1="56" y1="86" x2="56" y2="152" stroke="#059669" stroke-width="2.3" marker-end="url(#arrG)"/>
+
+                        <g class="arch-node" data-node="cli" data-flows="all batch" onclick="selectNode('cli')">
+                            <rect x="354" y="155" width="290" height="48" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.2"/>
+                            <text x="499" y="175" text-anchor="middle" fill="#1E40AF" font-size="10.8" font-weight="800">Batch CLI (CPU / Colab Artifact)</text>
+                            <text x="499" y="192" text-anchor="middle" fill="#334155" font-size="9.2" font-family="JetBrains Mono">Dùng chung Detector Adapter &amp; m31_core</text>
+                        </g>
+                        <g class="arch-arrow" data-flows="all batch">
+                            <path d="M460,155 L460,89" fill="none" stroke="#2563EB" stroke-width="2.1" marker-end="url(#arrB)"/>
+                            <path d="M644,167 L685,167 L685,72 L696,72" fill="none" stroke="#2563EB" stroke-width="2.1" marker-end="url(#arrB)"/>
+                            <line x1="644" y1="186" x2="695" y2="186" stroke="#DC2626" stroke-width="2.1" marker-end="url(#arrR)"/>
+                        </g>
+
+                        <g class="arch-node" data-node="eval" data-flows="all batch" onclick="selectNode('eval')">
+                            <rect x="698" y="155" width="268" height="48" rx="6" fill="#FEF2F2" stroke="#DC2626" stroke-width="2.2" stroke-dasharray="4,2"/>
+                            <text x="832" y="175" text-anchor="middle" fill="#991B1B" font-size="10.8" font-weight="800">Offline Evaluator (GT Độc Lập)</text>
+                            <text x="832" y="192" text-anchor="middle" fill="#DC2626" font-size="9.2" font-family="JetBrains Mono">COCOeval AP50 · Cấm đưa GT vào API online</text>
+                        </g>
+                    </svg>
+                </div>
+
+                <div class="card yellow" id="nodeInspector" style="padding:9px 13px;">
+                    <div class="badge b-yellow" id="inspTitle">CHI TIẾT KHỐI: 🧠 M31 CORE (BẤM VÀO KHỐI BẤT KỲ TRÊN SƠ ĐỒ)</div>
+                    <div id="inspBody" style="font-size:11.6px;line-height:1.45;">
+                        <strong>Đầu vào:</strong> Ảnh + <code>prediction chuẩn hóa</code> (<code>Zero GT</code> lúc suy đoán). · <strong>Đầu ra:</strong> <code>quality_score</code> (kèm <code>score_kind</code>), <code>B̂ edit-units [B̂-q, B̂+q]</code>, đề xuất route <code>Full / Hybrid / Manual</code> + lý do <code>uncalibrated / unsupported_class</code> thay vì trả số ảo. · <strong>Lợi ích tách module:</strong> Chạy được chung cho cả API, Widget CVAT, Batch CLI và unit test độc lập không làm phình <code>server.py</code>.
+                    </div>
+                </div>
+            </div>
+            <footer class="slide-footer">
+                <span>Architecture Contract · Zero GT in Online Path</span>
+                <span>CHỌN CHẾ ĐỘ LUỒNG HOẶC CLICK VÀO TỪNG KHỐI ĐỂ XEM CHI TIẾT</span>
+                <span class="footer-page">02 / 05</span>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 03: VÁ 4 LỖ HỔNG AUTOCVAT TRƯỚC KHI ĐO ==================== -->
+        <section class="slide" id="slide-3">
+            <div class="slide-top">
+                <div>
+                    <div class="eyebrow">03 · BẰNG CHỨNG KIỂM TOÁN MÃ NGUỒN AUTOCVAT v2.16.0</div>
+                    <h2 class="heading">4 lỗ hổng trong <code>server.py</code> cần vá trước khi benchmark &amp; Pilot</h2>
+                </div>
+                <div class="meta-pill">LIVE BUG REPRO</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-left">
+                    <div class="card" style="padding:9px 11px;">
+                        <div class="badge b-red">4 ĐIỂM ĐÃ TÁI HIỆN TRONG MÃ NGUỒN CỤC BỘ</div>
+                        <table class="table-mini" style="margin-top:2px;">
+                            <thead><tr><th style="width:27%;">Vị trí AutoCVAT</th><th style="width:37%;">Vấn đề hiện tại</th><th style="width:36%;">Cách vá (Task T-05)</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong><code>server.py:3845</code></strong><br>Golden Evaluator</td><td>Ghép GT theo IoU nhưng <strong>thiếu điều kiện cùng lớp</strong> (<code>pedestrian</code> vs <code>car</code> khớp = TP).</td><td>Ép kiểm tra khớp lớp trước khi tính TP; sai lớp = 1 FP + 1 FN.</td></tr>
+                                <tr><td><strong><code>server.py:3894</code></strong><br><code>map50_pct</code></td><td>Trung bình precision ở 1 ngưỡng conf cố định, <strong>chưa phải PR-AUC</strong>.</td><td>Thay bằng <code>COCOeval</code> chuẩn (AP50 / AP50:95) hoặc đổi tên đúng.</td></tr>
+                                <tr><td><strong><code>server.py:830</code></strong><br><code>load_model()</code></td><td>Thiếu weights tự <strong>fallback ngầm về <code>yolo11m.pt</code></strong> nhưng có thể giữ tên cũ.</td><td>Lưu <code>requested / resolved / SHA-256</code>; chế độ benchmark phải báo lỗi.</td></tr>
+                                <tr><td><strong><code>health_score</code></strong> &amp;<br><code>/predict_ab</code></td><td>Chấm hình học (ảnh 0 box vẫn đạt 100, mù <code>Silent FN</code>); <code>/predict_ab</code> đọ 2 model.</td><td>Tách riêng <code>health_score</code> với M31; dựng Pilot 3 điều kiện đo người thật.</td></tr>
+                            </tbody>
+                        </table>
+                        <div style="font-size:11px;color:#065F46;font-weight:700;margin-top:4px;">✅ Đã kiểm chứng thực tế hạ tầng sẵn có: <code>pytest test_qa_audit.py test_universal_autoqc.py test_golden_dataset.py</code> ➜ <strong>15/15 PASS</strong>.</div>
+                    </div>
+
+                    <div class="card yellow" style="padding:9px 11px;">
+                        <div class="badge b-yellow">MÔ PHỎNG TÁI HIỆN LỖI :3845 (TƯƠNG TÁC)</div>
+                        <div style="font-size:11px;background:#FFF;border:1.5px solid #0F172A;border-radius:6px;padding:7px 9px;">
+                            <div><strong>Mẫu kiểm chứng giả lập (trùng hộp IoU = 1.0):</strong></div>
+                            <div>• Ground Truth: <code>1 × pedestrian</code></div>
+                            <div>• Prediction: <code>1 × car</code></div>
+                        </div>
+                        <div class="tab-strip">
+                            <button class="tab-btn is-active" onclick="setEvalBug('old', this)">Logic cũ (:3845)</button>
+                            <button class="tab-btn" onclick="setEvalBug('fixed', this)">Sau khi vá T-05</button>
+                        </div>
+                        <div id="evalBugBox" style="background:#FEE2E2;border:2px solid #DC2626;border-radius:6px;padding:8px 10px;font-size:11.5px;line-height:1.45;">
+                            <strong>❌ KẾT QUẢ SAI LỆCH:</strong><br>
+                            <code>TP = 1 · FP = 0 · FN = 0</code><br>
+                            ➜ Precision = <strong>100%</strong> · Recall = <strong>100%</strong> · F1 = <strong>100%</strong>!<br>
+                            <em>(Dù đoán <code>pedestrian</code> thành <code>car</code>!)</em>
+                        </div>
+                    </div>
+                </div>
+                <div class="callout">
+                    💡 <strong>Thông điệp gửi Mentor:</strong> Không bỏ AutoCVAT vì 4 lỗi này — ngược lại, vá đúng 4 điểm này mất ít công hơn rất nhiều so với viết lại app mới, đồng thời giúp số benchmark chọn <code>YOLO11 / YOLO26 / BDD10</code> đáng tin cậy 100%.
+                </div>
+            </div>
+            <footer class="slide-footer">
+                <span>Code Audit Evidence · AutoCVAT/server.py</span>
+                <span>BẤM NÚT MÔ PHỎNG BÊN PHẢI ĐỂ XEM KHÁC BIỆT TRƯỚC &amp; SAU KHI VÁ</span>
+                <span class="footer-page">03 / 05</span>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 04: MÔ PHỎNG ROUTING & PILOT 3 ĐIỀU KIỆN ==================== -->
+        <section class="slide" id="slide-4">
+            <div class="slide-top">
+                <div>
+                    <div class="eyebrow">04 · CƠ CHẾ ĐẦU RA M31 CORE &amp; GIAO THỨC CHỨNG MINH HIỆU QUẢ</div>
+                    <h2 class="heading">Mô phỏng đầu ra M31 cho từng ca ảnh &amp; Pilot 3 điều kiện cô lập đóng góp</h2>
+                </div>
+                <div class="meta-pill">M31 OUTPUT &amp; PILOT</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-2">
+                    <div class="card blue" style="padding:9px 11px;">
+                        <div class="badge b-blue">THỬ TÌNH HUỐNG M31 CORE (BẤM CHỌN CA)</div>
+                        <div class="tab-strip">
+                            <button class="tab-btn is-active" onclick="setCase(1, this)">1. Sạch ban ngày</button>
+                            <button class="tab-btn" onclick="setCase(2, this)">2. Giao lộ (Hybrid)</button>
+                            <button class="tab-btn" onclick="setCase(3, this)">3. Đêm nát (Manual)</button>
+                            <button class="tab-btn" onclick="setCase(4, this)">4. Zero-box / Uncalib</button>
+                        </div>
+                        <div id="caseOutput" style="background:#FFFFFF;border:2px solid #0F172A;border-radius:6px;padding:9px 11px;font-size:11.3px;line-height:1.45;">
+                            <div><strong>Bối cảnh:</strong> Cao tốc ban ngày, 6 xe rõ, conf 0.91–0.96, không cờ rủi ro hình học.</div>
+                            <div style="margin:4px 0;"><code>quality_score: 94.0 (heuristic/calibrated)</code> · <code>B̂ = 1 [0, 2] edit-units</code></div>
+                            <div><strong>Đề xuất tuyến:</strong> <span style="background:#BBF7D0;padding:1px 6px;border:1px solid #000;border-radius:4px;font-weight:800;">FULL-ASSISTED</span> (B_upper ≤ 0.8·N̂_GT)</div>
+                            <div style="color:#475569;margin-top:3px;"><strong>Lý do lưu log:</strong> Giữ toàn bộ pre-label trên CVAT Widget; QC hậu kiểm nhanh.</div>
+                        </div>
+                        <div style="font-size:10.7px;color:#1E3A8A;font-weight:700;">
+                            Công thức chuẩn R2: <code>B_full = N_del + N_relab + N_res + 2·N_both + N_add</code>
+                        </div>
+                    </div>
+
+                    <div class="card green" style="padding:9px 11px;">
+                        <div class="badge b-green">PILOT 3 ĐIỀU KIỆN (CÔ LẬP GIÁ TRỊ M31 · 90 SESSIONS)</div>
+                        <table class="table-mini" style="font-size:10.3px;">
+                            <thead><tr><th>Điều kiện (30 ảnh × 3 người)</th><th>Cấu hình</th><th>Mục đích đo</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>1. Manual</strong></td><td>Tắt pre-label, vẽ tay đủ 10 lớp</td><td>Mốc chi phí gốc <code>T_Manual</code></td></tr>
+                                <tr><td><strong>2. AutoCVAT-base</strong></td><td>Pre-label thô, <strong>tắt M31</strong></td><td>Đo riêng lợi ích AutoCVAT + detector</td></tr>
+                                <tr><td><strong>3. AutoCVAT + M31</strong></td><td><strong>Cùng detector</strong>, bật Score/Route M31</td><td>Cô lập lợi ích ròng <code>1 - T_M31/T_base</code></td></tr>
+                            </tbody>
+                        </table>
+                        <ul class="clean" style="font-size:10.8px;gap:3px;">
+                            <li>• <strong>Đo trọn thời gian thực:</strong> <code>T_human = import + annotate + export + QC + rework</code> (hậu QC <strong>F1 ≥ 98%</strong>, Kiên/Cường/Hùng xoay vòng Latin Square, Nhật Anh QC độc lập).</li>
+                            <li>• Không trộn đổi model với bật M31; công bố thẳng cả khi kết quả âm.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="callout">
+                    🛡️ <strong>20 nhóm chỉ số Telemetry R2:</strong> M01–M12 (Offline GT &amp; Pilot) + O01–O08 (Runtime CPU thực tế, CVAT round-trip XML, Leakage/SHA-256, Fallback). Không suy giây cá nhân từ số click chuột.
+                </div>
+            </div>
+            <footer class="slide-footer">
+                <span>M31 Output Contract &amp; Latin Square Pilot</span>
+                <span>BẤM CHỌN 4 CA BÊN TRÁI ĐỂ XEM HÀNH VI TỪNG TUYẾN XỬ LÝ</span>
+                <span class="footer-page">04 / 05</span>
+            </footer>
+        </section>
+
+        <!-- ==================== SLIDE 05: 4 CÂU HỎI XIN Ý KIẾN MENTOR ==================== -->
+        <section class="slide" id="slide-5">
+            <div class="slide-top">
+                <div>
+                    <div class="eyebrow">05 · CHỐT HƯỚNG TRIỂN KHAI &amp; CÂU HỎI THAM VẤN MENTOR</div>
+                    <h2 class="heading">4 điểm kiến trúc cần xin ý kiến Anh Mentor trước khi khóa G1 (02/12)</h2>
+                </div>
+                <div class="meta-pill">DECISION CHECKLIST</div>
+            </div>
+            <div class="slide-body">
+                <div class="grid-2" style="gap:11px;">
+                    <div class="card blue" style="padding:10px 12px;">
+                        <div class="badge b-blue">1. TÁI SỬ DỤNG AUTOCVAT &amp; TÁCH M31_CORE</div>
+                        <p style="font-size:11.6px;line-height:1.42;">Giữ <strong>CVAT Extension/Widget</strong> làm giao diện chính (bỏ kế hoạch dựng app Streamlit thứ 2), chỉ viết <code>m31_core</code> + <code>Detector Adapter</code> độc lập để gọi chung từ API &amp; Batch CLI.</p>
+                        <div style="font-size:11px;font-weight:800;color:#1E40AF;">❓ Xin ý kiến: Như vậy có đạt trọn vẹn yêu cầu sản phẩm M31 mà không bị coi là “chỉ sửa tool cũ” không ạ?</div>
+                    </div>
+
+                    <div class="card yellow" style="padding:10px 12px;">
+                        <div class="badge b-yellow">2. DETECTOR SHORTLIST &amp; FALLBACK COCO7</div>
+                        <p style="font-size:11.6px;line-height:1.42;">Ưu tiên thử <code>YOLO11</code> (baseline), <code>YOLO26n/s</code> và checkpoint <code>BDD10</code> (10 lớp). Nếu trong ngân sách 8h (T-03) chưa có checkpoint 10 lớp sạch, dùng fallback <code>COCO7</code> (người gán bổ sung 3 lớp ở cả 3 nhánh).</p>
+                        <div style="font-size:11px;font-weight:800;color:#92400E;">❓ Xin ý kiến: BTC có bắt buộc pre-label đủ cả 10 lớp hay chấp nhận fallback <code>COCO7</code> miễn nhãn cuối đủ 10 lớp?</div>
+                    </div>
+
+                    <div class="card green" style="padding:10px 12px;">
+                        <div class="badge b-green">3. EDIT-UNITS HÌNH HỌC VS MAE GIÂY</div>
+                        <p style="font-size:11.6px;line-height:1.42;">Offline đánh giá <code>MAE B_full</code> theo <strong>edit-units</strong> (<code>delete/relabel/resize/both/add</code>), còn tiết kiệm thời gian chứng minh ở cấp lô <strong>Pilot 3 điều kiện</strong> (<code>TimeSaved_human</code>).</p>
+                        <div style="font-size:11px;font-weight:800;color:#065F46;">❓ Xin ý kiến: Báo cáo tách <code>MAE edit-units</code> + <code>Batch Time Saved</code> như vậy đã hóa giải đúng góp ý của Anh chưa, hay BTC bắt buộc <code>MAE theo giây</code>?</div>
+                    </div>
+
+                    <div class="card red" style="padding:10px 12px;">
+                        <div class="badge b-red">4. CƠ SỞ CPU &amp; CHỐT LỘ TRÌNH 6 BƯỚC</div>
+                        <p style="font-size:11.6px;line-height:1.42;">Chạy CPU làm đường cơ sở (<code>scikit-learn + B0/B1</code>), Colab chỉ dùng batch/train có điều kiện; dồn 2 ngày đầu cho (1) chốt AutoCVAT, (2) vá 4 lỗi evaluator, (3) freeze detector tối <code>02/12</code>.</p>
+                        <div style="font-size:11px;font-weight:800;color:#991B1B;">❓ Xin ý kiến: Thứ tự ưu tiên vá nền tảng + Pilot 3 nhánh trước khi nghĩ tới fine-tune VN/RF-DETR có ổn cho mốc 04/12 &amp; 10/12 không?</div>
+                    </div>
+                </div>
+                <div class="callout">
+                    📅 <strong>Lộ trình 6 bước chốt lịch:</strong> 01/12 T-01/T-05 (AutoCVAT + vá evaluator) ➜ 02/12 21:00 Khóa detector ➜ 04/12 Demo MVP Widget ➜ 07/12 Khóa RC ➜ 09/12 Pilot 90 phiên ➜ 10/12 Bàn giao R2.
+                </div>
+            </div>
+            <footer class="slide-footer">
+                <span>Đội A-005 · Nguyễn Bá Duy &amp; Thành Viên</span>
+                <span>4 CÂU HỎI CHỐT VỚI MENTOR · PHÍM ←/→ CHUYỂN SLIDE · PHÍM S MỞ BẢN NÓI</span>
+                <span class="footer-page">05 / 05</span>
+            </footer>
+        </section>
+    </main>
+</div>
+
+<script>
+const scripts = [
+    "<b>Slide 01 (30s):</b> Em xin tóm tắt nhanh kiến trúc M31 nhóm vừa chốt lại sau khi rà mã nguồn <code>AutoCVAT v2.16.0</code>. Thay vì tốn công dựng một app Streamlit thứ hai tách rời CVAT, nhóm tận dụng ngay FastAPI server (26 endpoint) và Widget CVAT sẵn có của AutoCVAT để thao tác với CVAT, còn phần đánh giá chất lượng pre-label, ước lượng công sửa và định tuyến được tách thành một module độc lập là <code>m31_core</code>. Về model cũng không bó buộc ở YOLO11 mà sẽ dùng Detector Adapter để giữ YOLO11 làm mốc và thử thêm YOLO26n/s hoặc checkpoint BDD10.",
+    "<b>Slide 02 (45s):</b> Trên sơ đồ tương tác này, luồng đi rất rõ trách nhiệm: ảnh từ CVAT đi qua AutoCVAT API sang Detector Adapter để ra prediction chuẩn hóa (có lưu rõ model yêu cầu vs model thực chạy và SHA-256), rồi đi vào <code>m31_core</code> tính Quality Score, Edit Burden kèm khoảng Conformal C90 và tuyến Full/Hybrid/Manual để trả ngược về Widget CVAT. Batch CLI dùng chung đúng Adapter và M31 Core này, còn Offline Evaluator nhận Ground Truth chạy lệnh riêng hoàn toàn, tuyệt đối không đưa GT vào luồng suy đoán online. Nếu M31 lỗi hoặc quá 300ms thì fallback trả thẳng về CVAT gốc.",
+    "<b>Slide 03 (40s):</b> Một lý do nữa khiến nhóm chọn vá AutoCVAT trước khi nâng cấp model là nhóm vừa tái hiện được 4 lỗ hổng ngay trong <code>server.py</code>: thứ nhất, ở dòng 3845 hàm đánh giá golden dataset khớp hộp GT mà thiếu kiểm tra cùng lớp — tụi em test thử GT pedestrian với Pred car trùng hộp vẫn ra F1 100%; thứ hai, dòng 3894 biến <code>map50_pct</code> mới là trung bình precision 1 ngưỡng chứ chưa phải PR-AUC; thứ ba, dòng 830 thiếu weights có thể fallback ngầm sang <code>yolo11m.pt</code>; và thứ tư là <code>health_score</code> hiện tại mù với lỗi bỏ sót Silent FN. Nhóm sẽ sửa dứt điểm trước khi benchmark detector.",
+    "<b>Slide 04 (40s):</b> Với từng ảnh, <code>m31_core</code> xuất đồng thời Quality Score (có nhãn <code>score_kind</code>), ước lượng edit-units <code>B_full = delete + relabel + resize + 2*both + add</code> và tuyến xử lý — ví dụ ảnh trống box hoặc chưa hiệu chuẩn thì báo rõ trạng thái và đẩy về Manual chứ không bịa số đẹp. Để chứng minh công bằng phần đóng góp riêng của M31, nhóm chạy Pilot 3 điều kiện trên cùng detector (Manual vs AutoCVAT-base tắt M31 vs AutoCVAT+M31) cho 3 người trên 30 ảnh độc lập, tính đủ cả thời gian import, gán, export, QC và rework.",
+    "<b>Slide 05 (30s):</b> Tổng hợp lại em xin phép hỏi ý kiến Anh Mentor 4 điểm nhanh để tối 02/12 tụi em khóa cấu hình luôn: (1) Tách <code>m31_core</code> gắn lên AutoCVAT Widget bỏ Streamlit thứ hai đã ổn về mặt đóng góp đề tài chưa; (2) Nếu shortlist 8h chưa có checkpoint BDD10 sạch thì fallback COCO7 rồi người bù 3 lớp ở cả 3 nhánh có được chấp nhận không; (3) Tách <code>MAE edit-units</code> offline + <code>Batch Time Saved</code> ở Pilot có đủ thay thế <code>MAE theo giây</code> chưa; và (4) Thứ tự ưu tiên vá evaluator trước rồi mới làm Pilot/mở rộng VN đã hợp lý cho mốc 04/12 và 10/12 chưa ạ?"
+];
+
+const nodeDetails = {
+    cvat: "<strong>Đầu vào/Hiển thị (AutoCVAT Extension &amp; Widget v2.16):</strong> Người gán thao tác ngay trên CVAT quen thuộc; nhận cảnh báo <code>scope / uncalibrated / zero-box</code>, tuyến Full/Hybrid/Manual, preview/apply/undo và ghi log session thật.",
+    api: "<strong>AutoCVAT API (server.py · 26 routes):</strong> Tiếp nhận request từ Widget, tái sử dụng AutoQC hình học làm feature đầu vào, bảo vệ UI bằng timeout/fallback <code>&lt;300ms</code>, đồng thời vá các lỗi định danh model &amp; evaluator.",
+    adapter: "<strong>Detector Adapter:</strong> Chuẩn hóa mọi họ detector (<code>YOLO11</code> baseline, <code>YOLO26n/s</code>, checkpoint <code>BDD10</code>, đối chứng <code>RF-DETR / YOLOE26</code>) về cùng định dạng <code>xyxy</code> ảnh gốc, nhãn canonical, conf và mã hash weights.",
+    norm: "<strong>Prediction Chuẩn Hóa:</strong> Gắn kèm <code>model_requested</code>, <code>model_resolved</code>, SHA-256 weights, danh sách lớp hỗ trợ thực tế &amp; ghi nhận cả ảnh 0 box để chống silent fallback.",
+    m31: "<strong>🧠 M31 Core (Module độc lập ngoài server.py):</strong> Chỉ dùng ảnh + prediction (cấm GT). Trả <code>quality_score + score_kind</code>, <code>B̂ edit-units [B̂-q, B̂+q]</code>, tuyến Full/Hybrid/Manual và lý do rõ ràng.",
+    log: "<strong>Log Thao Tác &amp; Nhãn Hoàn Thiện:</strong> Lưu <code>session/person/image/condition</code>, thời gian start/end/pause, thao tác import/export/QC/rework để tính <code>TimeSaved</code> và hậu QC <code>F1 ≥ 98%</code>.",
+    cli: "<strong>Batch CLI (CPU / Colab Artifact):</strong> Chạy chung đúng <code>Detector Adapter + m31_core</code> theo lô lớn (2.000 ảnh Dev hoặc infer trên Colab tải về máy) kèm cache hash.",
+    eval: "<strong>Offline Evaluator (Tách biệt hoàn toàn):</strong> Lệnh CLI riêng đọc GT (chỉ dùng cho Tune/Calib/Test/QC), chạy <code>COCOeval AP50</code> đúng lớp và matcher 5 nhóm edit-units."
+};
+
+const bugViews = {
+    old: {
+        bg: "#FEE2E2", border: "#DC2626",
+        html: "<strong>❌ KẾT QUẢ SAI LỆCH (logic cũ :3845):</strong><br><code>TP = 1 · FP = 0 · FN = 0</code><br>➜ Precision = <strong>100%</strong> · Recall = <strong>100%</strong> · F1 = <strong>100%</strong>!<br><em>(Vì ghép IoU quên kiểm tra cùng lớp!)</em>"
+    },
+    fixed: {
+        bg: "#DCFCE7", border: "#059669",
+        html: "<strong>✅ KẾT QUẢ ĐÚNG SAU KHI VÁ T-05:</strong><br><code>TP = 0 · FP = 1 (car) · FN = 1 (pedestrian)</code><br>➜ Precision = <strong>0%</strong> · Recall = <strong>0%</strong> · F1 = <strong>0%</strong><br><em>(Chặn sai lệch khi benchmark chọn detector!)</em>"
+    }
+};
+
+const cases = {
+    1: "<div><strong>Ca 1 · Cao tốc ban ngày:</strong> 6 xe rõ, conf 0.91–0.96, không cờ rủi ro hình học.</div><div style='margin:4px 0;'><code>quality_score: 94.0 (calibrated)</code> · <code>B̂ = 1 [0, 2] edit-units</code></div><div><strong>Đề xuất tuyến:</strong> <span style='background:#BBF7D0;padding:1px 6px;border:1px solid #000;border-radius:4px;font-weight:800;'>FULL-ASSISTED</span> (B_upper ≤ 0.8·N̂_GT)</div><div style='color:#475569;margin-top:3px;'><strong>Hành vi CVAT:</strong> Giữ toàn bộ pre-label; người duyệt nhanh và export.</div>",
+    2: "<div><strong>Ca 2 · Giao lộ chiều tối:</strong> Ô tô/bus rõ (conf &gt;0.88), nhưng có 2 box rác mép + vùng tối sót xe máy.</div><div style='margin:4px 0;'><code>quality_score: 68.5 (heuristic)</code> · <code>B̂ = 6 [4, 9] edit-units</code></div><div><strong>Đề xuất tuyến:</strong> <span style='background:#FEF08A;padding:1px 6px;border:1px solid #000;border-radius:4px;font-weight:800;'>HYBRID-ASSISTED</span> + <code>Targeted QC</code></div><div style='color:#475569;margin-top:3px;'><strong>Hành vi CVAT:</strong> Giữ box đạt ngưỡng, tự lọc/gắn cờ box yếu (vẫn khôi phục được bản raw).</div>",
+    3: "<div><strong>Ca 3 · Đêm mưa chói đèn:</strong> 14 box rác trùng/lệch + sót nhiều xe, <code>B_upper &gt; N̂_GT</code>.</div><div style='margin:4px 0;'><code>quality_score: 29.0</code> · <code>B̂ = 26 [19, 34] edit-units</code></div><div><strong>Đề xuất tuyến:</strong> <span style='background:#FECACA;padding:1px 6px;border:1px solid #000;border-radius:4px;font-weight:800;'>MANUAL (CLEAN-SLATE)</span></div><div style='color:#475569;margin-top:3px;'><strong>Hành vi CVAT:</strong> Không đổ pre-label nát để tránh Anchoring Bias; gán sạch từ đầu.</div>",
+    4: "<div><strong>Ca 4 · Ảnh 0 box hoặc Checkpoint mới chưa Calib:</strong> Detector không phát hiện hộp nào hoặc thiếu <code>Calib</code>.</div><div style='margin:4px 0;'><code>quality_score: null</code> · <code>interval_status: uncalibrated</code></div><div><strong>Đề xuất tuyến:</strong> <span style='background:#E2E8F0;padding:1px 6px;border:1px solid #000;border-radius:4px;font-weight:800;'>MANUAL + CẢNH BÁO RÕ</span></div><div style='color:#475569;margin-top:3px;'><strong>Hành vi CVAT:</strong> Tuyệt đối không chấm ảnh 0 box là 100 điểm hay cấp khoảng 90% giả.</div>"
+};
+
+let current = 1, total = 5, drawerOpen = false;
+
+function goSlide(n) {
+    current = Math.max(1, Math.min(total, n));
+    for (let i = 1; i <= total; i++) {
+        document.getElementById("slide-" + i).classList.toggle("active", i === current);
+    }
+    document.getElementById("counter").textContent = "0" + current + " / 0" + total;
+    document.getElementById("drawerBody").innerHTML = scripts[current - 1];
+}
+
+function toggleScript() {
+    drawerOpen = !drawerOpen;
+    document.getElementById("drawer").classList.toggle("open", drawerOpen);
+    document.getElementById("scriptBtn").classList.toggle("active-toggle", drawerOpen);
+    document.getElementById("drawerBody").innerHTML = scripts[current - 1];
+}
+
+function toggleFS() {
+    const el = document.getElementById("stage");
+    if (!document.fullscreenElement) el.requestFullscreen?.();
+    else document.exitFullscreen?.();
+}
+
+function setScopeMode(mode, btn) {
+    btn.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    const badge = document.getElementById("scopeRightBadge");
+    const list = document.getElementById("scopeRightList");
+    if (mode === "r2") {
+        badge.textContent = "2. PHẠM VI CORE R2 ĐẾN 10/12 (ĐANG CHỐT)";
+        list.innerHTML = "<li>• <strong>Lõi ước lượng CPU:</strong> <code>B0/B1 heuristic + scikit-learn</code> (chưa ép GPU/LightGBM hay DINOv2 nếu không cải thiện hơn B1).</li><li>• <strong>Định nghĩa công sửa (Edit-Units):</strong> <code>B_full = N_del + N_relab + N_res + 2·N_both + N_add</code> (không suy giây trực tiếp từ click).</li><li>• <strong>Conformal &amp; Pilot cô lập:</strong> Split Conformal độc lập trên <code>Calib</code> + Pilot <strong>3 điều kiện</strong> (<code>Manual</code> vs <code>AutoCVAT-base</code> vs <code>AutoCVAT+M31</code>) trên 30 ảnh × 3 người.</li><li>• <strong>Ưu tiên vá trước khi đo:</strong> Chốt sửa 4 lỗ hổng trong <code>AutoCVAT/server.py</code> (khớp sai lớp <code>:3845</code>, <code>map50_pct</code> <code>:3894</code>, fallback ngầm <code>:830</code>) trước khi benchmark detector.</li>";
+    } else {
+        badge.textContent = "2. HƯỚNG MỞ RỘNG CÁCH 8 (SAU R2 / CÓ ĐIỀU KIỆN)";
+        list.innerHTML = "<li>• <strong>Cụm lát cắt &amp; Teacher nặng:</strong> Tích hợp <code>Domino (CLIP/DINOv2)</code> + leo thang <code>RT-DETR / Grounding DINO</code> trên ~20% ca biên bắt <code>Silent FN</code>.</li><li>• <strong>Nâng cấp MetaDetect + SHAP:</strong> Huấn luyện <code>LightGBM + TreeSHAP</code> &amp; trọng số TIDE phi đồng nhất khi đã có đủ dữ liệu Pilot thật.</li><li>• <strong>Thích ứng miền VN &amp; Active Learning:</strong> Replay 70/30 dữ liệu VN (<code>VinaDeveS22, ZAC2020, RoadBuddy</code>) trên Colab nếu quota cho phép.</li><li>• <strong>FAISS Visual Mining &amp; Cross-Arch:</strong> Mở rộng sang <code>RF-DETR / DEIMv2</code> và tìm kiếm mẫu khó qua FAISS sau mốc 10/12.</li>";
+    }
+}
+
+function setFlowMode(mode, btn) {
+    btn.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    document.querySelectorAll(".arch-node, .arch-arrow").forEach(el => {
+        const flows = (el.getAttribute("data-flows") || "").split(" ");
+        el.classList.toggle("dimmed", !flows.includes(mode));
+    });
+}
+
+function selectNode(id) {
+    document.getElementById("inspTitle").textContent = "CHI TIẾT KHỐI ĐANG CHỌN: " + id.toUpperCase();
+    document.getElementById("inspBody").innerHTML = nodeDetails[id] || "";
+}
+
+function setEvalBug(mode, btn) {
+    btn.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    const box = document.getElementById("evalBugBox");
+    const v = bugViews[mode];
+    box.style.background = v.bg;
+    box.style.borderColor = v.border;
+    box.innerHTML = v.html;
+}
+
+function setCase(num, btn) {
+    btn.parentElement.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    document.getElementById("caseOutput").innerHTML = cases[num];
+}
+
+document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); goSlide(current + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); goSlide(current - 1); }
+    else if (e.key === "s" || e.key === "S") { e.preventDefault(); toggleScript(); }
+    else if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFS(); }
+    else if (["1","2","3","4","5"].includes(e.key)) { goSlide(parseInt(e.key, 10)); }
+});
+
+goSlide(1);
+</script>
+</body>
+</html>

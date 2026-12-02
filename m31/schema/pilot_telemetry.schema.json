@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/pilot_telemetry.schema.json",
+  "title": "M31 Pilot & Widget Telemetry Event",
+  "description": "Session timing and interaction telemetry for Manual / AutoCVAT-base / AutoCVAT+M31 Pilot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "session_id",
+    "person_id",
+    "image_id",
+    "block_id",
+    "condition",
+    "start_ts",
+    "end_ts",
+    "import_ms",
+    "annotate_ms",
+    "export_ms",
+    "qc_ms",
+    "rework_ms",
+    "versions"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "m31.pilot_telemetry.v1" },
+    "session_id": { "type": "string", "minLength": 1 },
+    "person_id": { "type": "string", "minLength": 1 },
+    "image_id": { "type": "string", "minLength": 1 },
+    "block_id": { "type": "string", "enum": ["A", "B", "C"] },
+    "condition": { "type": "string", "enum": ["Manual", "AutoCVAT-base", "AutoCVAT+M31"] },
+    "start_ts": { "type": "string", "minLength": 1 },
+    "end_ts": { "type": "string", "minLength": 1 },
+    "pauses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pause_start_ts", "pause_end_ts", "reason"],
+        "properties": {
+          "pause_start_ts": { "type": "string" },
+          "pause_end_ts": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "import_ms": { "type": "number", "minimum": 0.0 },
+    "annotate_ms": { "type": "number", "minimum": 0.0 },
+    "export_ms": { "type": "number", "minimum": 0.0 },
+    "qc_ms": { "type": "number", "minimum": 0.0 },
+    "rework_ms": { "type": "number", "minimum": 0.0 },
+    "actions": { "type": "array", "items": { "type": "object" } },
+    "versions": {
+      "type": "object",
+      "required": ["autocvat_version", "detector_id", "policy_id", "widget_bundle_sha256"],
+      "properties": {
+        "autocvat_version": { "type": "string" },
+        "detector_id": { "type": "string" },
+        "policy_id": { "type": "string" },
+        "widget_bundle_sha256": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
