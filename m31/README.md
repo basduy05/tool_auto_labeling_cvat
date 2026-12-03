@@ -43,15 +43,16 @@ Các lệnh sau tồn tại thực tế trong `VINAI/autotools/AutoCVAT` và đ�
 
 ---
 
-## 2. Thành phần M31 đã dựng ở `T-05` vs Phần còn sẽ xây (`T-06`/`T-09`/`T-13`/`T-14`)
+## 2. Thành phần M31 đã dựng ở `T-05` và `T-09`
 
 Đã có và đã kiểm chứng ở nhánh `feat/m31-t05`:
 - `detector_adapter.py` — Chuẩn hóa `xyxy` ảnh gốc, `confidence` `[0, 1]`, kiểm tra SHA-256 & `model.names`, fail-closed khi thiếu weights, đọc/ghi prediction cache.
 - `m31_core/` — `guards.py` (từ chối GT ở inference), `evaluator.py` (ghép cùng lớp + `COCOeval`/`N/A`), `estimator.py` (heuristic B0 scaffold + 3-way router + `qc_flag`), `exporter.py` (tái dùng `COCOConverter` + CVAT XML 1.1 + round-trip check), `cli.py` (`python -m m31_core.cli audit-cache|infer-and-audit|eval-offline`).
 - `server.py` — Vá evaluator (`:3845`), `load_model` trả `requested/resolved/hash/class_names` & fail-closed (`strict=True`), `/health` trả `installed_models` + `model_catalog`, thêm `POST /m31/audit`.
 
-Chưa xây (thuộc các task sau):
-- Bảng M31 preview/apply/undo 3 chế độ trên widget (`T-06`), heuristic B1 đầy đủ (`T-09`), learned estimator (`T-13`), và Split Conformal 90% (`T-14`).
+T-09 đã triển khai B0/B1, router ba route + QC, `configs/rules_v1.json`, nối metadata API/CLI và fixture. Policy vẫn là draft/uncalibrated, cần Hùng review; xem [T09_IMPLEMENTATION.md](T09_IMPLEMENTATION.md) để biết công thức, nguồn ngưỡng, lệnh chạy và giới hạn. Không tự đánh dấu WBS Done.
+
+Chưa thuộc phần bàn giao T-09: bảng M31 preview/apply/undo trên widget (`T-06`), live CVAT round-trip (`T-10`), learned estimator (`T-13`) và Split Conformal 90% (`T-14`).
 
 ---
 

@@ -7,7 +7,7 @@ import json
 import base64
 import argparse
 import unicodedata
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
 
 import cv2
@@ -3977,6 +3977,8 @@ async def m31_audit_endpoint(
     imgsz: int = Form(640),
     scope_id: str = Form("coco7_bdd10_fallback"),
     export_xml: bool = Form(False),
+    baseline: str = Form('B1'),
+    image_metadata: Optional[str] = Form(None),
 ):
     """M31 pre-label audit endpoint.
 
@@ -3993,11 +3995,18 @@ async def m31_audit_endpoint(
             validate_inference_request(body)
         except GroundTruthForbiddenError as e:
             raise HTTPException(status_code=400, detail=str(e))
-        except ValueError as e:
+        except (ValueError, TypeError, AttributeError) as e:
             raise HTTPException(status_code=422, detail=str(e))
 
         pred = body["prediction"]
-        audit = estimate_and_route(pred)
+        if body.get('image_id') != pred.get('image_id') or body.get('image_width') != pred.get('image_width') or body.get('image_height') != pred.get('image_height'):
+            raise HTTPException(status_code=422, detail='Request image identity/dimensions must match prediction.')
+        try:
+            audit = estimate_and_route(pred, image_metadata=body.get('image_metadata'), baseline=body.get('baseline'))
+        except GroundTruthForbiddenError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
         return {"status": "success", "prediction": pred, "m31_audit": audit}
 
     file_bytes = await file.read()
@@ -4038,7 +4047,13 @@ async def m31_audit_endpoint(
             "device": "cuda:0" if torch.cuda.is_available() else "cpu",
         },
     )
-    audit = estimate_and_route(norm_pred)
+    try:
+        metadata = json.loads(image_metadata) if image_metadata is not None else None
+        audit = estimate_and_route(norm_pred, image_metadata=metadata, baseline=baseline)
+    except GroundTruthForbiddenError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(status_code=422, detail=str(e))
     resp: Dict[str, Any] = {
         "status": "success",
         "model_identity": identity,
@@ -4046,7 +4061,7 @@ async def m31_audit_endpoint(
         "m31_audit": audit,
     }
     if export_xml:
-        resp["cvat_xml"] = build_cvat_xml([norm_pred], core_outputs={resolved_id: audit})
+        resp["cvat_xml"] = build_cvat_xml([norm_pred], core_outputs={resolved_id: audit}, respect_routes=True)
     return resp
 
 

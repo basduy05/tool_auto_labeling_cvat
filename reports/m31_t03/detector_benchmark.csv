@@ -1,0 +1,7 @@
+candidate_id,family,status,scope_id,scope_view,num_images,eval_classes_count,zero_gt_classes,ap50_pct,ap50_95_pct,tp,fp,fn,precision_pct,recall_pct,f1_pct,edit_units_total,edit_units_per_img,zero_box_images,warmup_ms,latency_mean_ms,latency_p50_ms,latency_p95_ms,rss_peak_mb,gpu_vram_peak_mb,elapsed_sec,usage_status,error
+yolo11n_coco_baseline,YOLO11,verified,coco7_bdd10_fallback,common_scope,200,7,train,22.19,15.2,902,275,1833,76.64,32.98,46.12,2076,10.38,11,5911.78,125.67,120.33,149.91,371.03,N/A,37.649,exploratory,
+yolo11n_coco_baseline,YOLO11,verified,coco7_bdd10_fallback,full_10_scope,200,10,train,14.79,10.13,902,275,2774,76.64,24.54,37.18,3012,15.06,11,5911.78,125.67,120.33,149.91,371.03,N/A,37.649,exploratory,
+yolo26s_coco,YOLO26,verified,coco7_bdd10_fallback,common_scope,200,7,train,35.81,25.41,1133,350,1602,76.4,41.43,53.73,1912,9.56,6,523.24,274.84,270.29,315.62,488.93,N/A,57.481,exploratory,
+yolo26s_coco,YOLO26,verified,coco7_bdd10_fallback,full_10_scope,200,10,train,23.87,16.94,1133,350,2543,76.4,30.82,43.92,2846,14.23,6,523.24,274.84,270.29,315.62,488.93,N/A,57.481,exploratory,
+bdd10_yolo26s_detectionbench,BDD10,verified,bdd10,common_scope,200,7,train,55.39,34.04,1800,399,935,81.86,65.81,72.96,1299,6.495,0,485.47,270.17,265.51,301.93,582.61,N/A,56.665,train_split_independent_verified,
+bdd10_yolo26s_detectionbench,BDD10,verified,bdd10,full_10_scope,200,10,train,54.0,31.59,2338,516,1338,81.92,63.6,71.61,1807,9.035,0,485.47,270.17,265.51,301.93,582.61,N/A,56.665,train_split_independent_verified,

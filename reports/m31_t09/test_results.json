@@ -1,0 +1,18 @@
+{
+  "task": "T-09",
+  "checked_at_utc": "2026-12-02T17:36:30.907588+00:00",
+  "tests_run": 29,
+  "failures": 0,
+  "errors": 0,
+  "elapsed_seconds": 0.877,
+  "success": true,
+  "included": "23 T-09 core/CLI/API tests + 6 relevant existing T-05 regressions",
+  "not_run": [
+    {
+      "test": "test_model_identity_fail_closed_and_health_catalog",
+      "reason": "Existing test requires yolo11n.pt, which is absent; no substitute detector or fake weights result claimed."
+    }
+  ],
+  "live_cvat_tested": false,
+  "weights_inference_tested": false
+}

@@ -1,0 +1,3 @@
+-r requirements.txt
+# Draft 2020-12 schema checks in T-09 fixtures and functional smoke report.
+jsonschema

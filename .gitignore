@@ -28,6 +28,8 @@ AutoCVAT_Extension_v*/
 !m31/**
 !reports/
 !reports/data_validation.json
+!reports/m31_t03/
+!reports/m31_t03/*.json
 !data/
 !data/manifest.jsonl
 !data/split_registry.json
@@ -43,4 +45,14 @@ outputT02.zip
 runs/
 dataset_empirical_pose/
 dataset_face_dms/
+IMPLEMENTATION_PLAN_*.md
+scratch/yolo_cfg/
+.pytest_cache/
+!reports/m31_t09/
+!reports/m31_t09/*.json
+!reports/m31_t09/test_log.txt
+scratch/t09_fixture_*/
+!requirements-t09.txt
+
+
 

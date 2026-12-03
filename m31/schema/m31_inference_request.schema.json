@@ -7,6 +7,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "image_id", "image_width", "image_height", "prediction"],
   "properties": {
+    "baseline": {"type": "string", "enum": ["B0", "B1"]},
     "schema_version": { "type": "string", "const": "m31.inference_request.v1" },
     "image_id": { "type": "string", "minLength": 1 },
     "image_width": { "type": "integer", "minimum": 1 },
