@@ -5,7 +5,7 @@ from m31_audit.matcher import Box, edit_targets
 
 SCOPE = {"car", "pedestrian"}
 EXACT = (0.0, 0.0, 20.0, 20.0)
-SHIFTED = (6.0, 0.0, 26.0, 20.0)
+SHIFTED = (9.5, 0.0, 29.5, 20.0)
 FAR = (60.0, 60.0, 80.0, 80.0)
 
 
@@ -14,7 +14,7 @@ def pred(label="car", xyxy=EXACT, confidence=0.9):
 
 
 def match(predictions, gt):
-    result = edit_targets(predictions, gt, SCOPE, pair_iou=0.5, keep_iou=0.75)
+    result = edit_targets(predictions, gt, SCOPE, pair_iou=0.1, keep_iou=0.5)
     for key, expected in (("pred_index", predictions), ("gt_index", gt)):
         assert sorted(op[key] for op in result["operations"] if key in op) == list(range(len(expected)))
     return result
@@ -100,12 +100,12 @@ def test_tiny_and_invalid_are_distinguished():
     assert result["needs_adjudication"]
 
 
-def test_match_is_global_one_to_one():
-    gt = [Box("car", EXACT), Box("car", (-6, 0, 14, 20))]
+def test_high_overlap_pass_consumes_pair_before_resize():
+    gt = [Box("car", EXACT), Box("car", (-9.5, 0, 10.5, 20))]
     predictions = [pred(), pred(xyxy=SHIFTED)]
     result = match(predictions, gt)
-    assert result["counts"] == {"resize": 2}
-    assert {(op["pred_index"], op["gt_index"]) for op in result["operations"]} == {(0, 1), (1, 0)}
+    assert result["counts"] == {"TP": 1, "delete": 1, "add": 1}
+    assert {(op["pred_index"], op["gt_index"]) for op in result["operations"] if "iou" in op} == {(0, 0)}
 
 
 def test_coco_ap_uses_confidence_ranking():
@@ -127,3 +127,25 @@ def test_confidence_and_threshold_bounds_are_checked():
     with pytest.raises(ValueError, match="pair_iou"):
         edit_targets([], [], SCOPE, pair_iou=0.8, keep_iou=0.5)
 
+
+@pytest.mark.parametrize("width,expected", [(1,"resize"), (5,"TP"), (4.99,"resize")])
+def test_r2_boundaries(width, expected):
+    gt = Box("car", (0, 0, 10, 10))
+    result = edit_targets([pred(xyxy=(0, 0, width, 10))], [gt], SCOPE, pair_iou=.1, keep_iou=.5)
+    assert result["counts"] == {expected: 1}
+
+
+def test_r2_class_priority():
+    result = edit_targets([pred()], [Box("pedestrian", EXACT), Box("car", (5, 0, 25, 20))],
+                          SCOPE, pair_iou=.1, keep_iou=.5)
+    assert result["counts"] == {"TP": 1, "add": 1}
+
+
+def test_r2_below_pair_threshold_is_unmatched():
+    result = match([pred(xyxy=(0, 0, 0.99, 10))], [Box("car", (0, 0, 10, 10))])
+    assert result["counts"] == {"delete": 1, "add": 1}
+
+
+def test_r2_relabel_precedes_resize():
+    result = match([pred()], [Box("pedestrian", EXACT), Box("car", SHIFTED)])
+    assert result["counts"] == {"relabel": 1, "add": 1}

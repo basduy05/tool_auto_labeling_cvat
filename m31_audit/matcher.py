@@ -2,7 +2,7 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from math import isclose, isfinite
+from math import isfinite
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -79,29 +79,39 @@ def edit_targets(predictions, ground_truth, supported_classes, *, pair_iou, keep
         [box_iou(predictions[p], ground_truth[g]) for p in pred_indices for g in gt_indices],
         dtype=float,
     ).reshape(len(pred_indices), len(gt_indices))
-    scores = np.where(overlaps >= pair_iou, overlaps, 0.0)
+    same = np.array([predictions[p].label == ground_truth[g].label
+                     for p in pred_indices for g in gt_indices], dtype=bool).reshape(overlaps.shape)
+    high = overlaps >= keep_iou
+    low = (overlaps >= pair_iou) & ~high
     matched_pred, matched_gt = set(), set()
-    for row, col in zip(*linear_sum_assignment(scores, maximize=True)):
-        overlap = float(scores[row, col])
-        if not overlap:
+    for kind, eligible in (("TP", high & same), ("relabel", high & ~same),
+                           ("resize", low & same), ("both", low & ~same)):
+        rows = [i for i, p in enumerate(pred_indices) if p not in matched_pred]
+        cols = [j for j, g in enumerate(gt_indices) if g not in matched_gt]
+        active = np.ix_(rows, cols)
+        if not eligible[active].any():
             continue
-        pred_index, gt_index = pred_indices[row], gt_indices[col]
-        matched_pred.add(pred_index)
-        matched_gt.add(gt_index)
-        same_class = predictions[pred_index].label == ground_truth[gt_index].label
-        kind = _pair_kind(same_class, overlap >= keep_iou)
-        operations.append({"kind": kind, "pred_index": pred_index, "gt_index": gt_index, "iou": overlap})
-        row_ties = sum(isclose(value, overlap, rel_tol=0.0, abs_tol=1e-12) for value in scores[row])
-        col_ties = sum(isclose(value, overlap, rel_tol=0.0, abs_tol=1e-12) for value in scores[:, col])
-        if row_ties > 1 or col_ties > 1:
-            review_reasons.add(f"pred_index:{pred_index}:gt_index:{gt_index}:equal_iou_candidate")
+        scores = np.where(eligible[active], overlaps[active], -np.inf)
+        # Each prediction may instead take an unmatched column worth zero.
+        padded = np.column_stack((scores, np.zeros((len(rows), len(rows)))))
+        for row, col in zip(*linear_sum_assignment(padded, maximize=True)):
+            if col >= len(cols):
+                continue
+            overlap = float(scores[row, col])
+            p, g = pred_indices[rows[row]], gt_indices[cols[col]]
+            matched_pred.add(p)
+            matched_gt.add(g)
+            operations.append({"kind": kind, "pred_index": p, "gt_index": g, "iou": overlap})
+            if any(np.isclose(axis, overlap, rtol=0, atol=1e-12).sum() > 1
+                   for axis in (scores[row], scores[:, col])):
+                review_reasons.add(f"pred_index:{p}:gt_index:{g}:equal_iou_candidate")
 
     ignore_regions = [box for box in ground_truth if box.ignored and box.has_area]
     for index in pred_indices:
         if index in matched_pred:
             continue
         pred = predictions[index]
-        kind = "ignore" if any(inside_ignore_region(pred, region, pair_iou) for region in ignore_regions) else "delete"
+        kind = "ignore" if any(inside_ignore_region(pred, region, 0.5) for region in ignore_regions) else "delete"
         operations.append({"kind": kind, "pred_index": index})
     operations.extend({"kind": "add", "gt_index": g} for g in gt_indices if g not in matched_gt)
     counts = Counter(op["kind"] for op in operations)
@@ -125,10 +135,4 @@ def _excluded_reason(box, supported_classes):
     if box.label not in supported_classes:
         return "unsupported"
     return None
-
-
-def _pair_kind(same_class, adequate_overlap):
-    if same_class:
-        return "TP" if adequate_overlap else "resize"
-    return "relabel" if adequate_overlap else "both"
 

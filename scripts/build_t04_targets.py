@@ -114,8 +114,8 @@ def main():
     parser.add_argument("--detector-id", required=True)
     parser.add_argument("--checkpoint-sha256", required=True)
     parser.add_argument("--supported-class", action="append", required=True)
-    parser.add_argument("--pair-iou", type=float, required=True)
-    parser.add_argument("--keep-iou", type=float, required=True)
+    parser.add_argument("--pair-iou", type=float, default=0.1)
+    parser.add_argument("--keep-iou", type=float, default=0.5)
     args = parser.parse_args()
     checkpoint_hash = args.checkpoint_sha256.lower()
     if len(checkpoint_hash) != 64 or any(character not in "0123456789abcdef" for character in checkpoint_hash):

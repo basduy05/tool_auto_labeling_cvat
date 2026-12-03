@@ -62,9 +62,12 @@ def main():
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     args = parser.parse_args()
     root = args.root
+    pilot_path = root / "data/pilot_manifest.jsonl"
+    if not pilot_path.is_file():
+        pilot_path = root / "pilot_manifest.jsonl"
     results = check_rows(
         read_jsonl(root / "data/manifest.jsonl"),
-        read_jsonl(root / "pilot_manifest.jsonl"),
+        read_jsonl(pilot_path),
         read_jsonl(root / "data/tune200_manifest.jsonl"),
     )
     registry = json.loads((root / "data/split_registry.json").read_text(encoding="utf-8"))
