@@ -282,7 +282,8 @@ class TestM31T05AdapterCoreCLIRoundTrip(unittest.TestCase):
             weights_sha256="f" * 64,
             scope_id="coco7_bdd10_fallback",
         )
-        core_out = estimate_and_route(pred)
+        metadata = {"weather": "clear", "scene": "city street", "timeofday": "daytime"}
+        core_out = estimate_and_route(pred, image_metadata=metadata)
 
         xml_text = build_cvat_xml([pred], core_outputs={"rt_01": core_out})
         xml_rt = verify_cvat_xml_roundtrip([pred], xml_text)
@@ -301,7 +302,10 @@ class TestM31T05AdapterCoreCLIRoundTrip(unittest.TestCase):
         out_path = tmp_dir / "audit.jsonl"
         xml_path = tmp_dir / "export.xml"
         coco_path = tmp_dir / "export_coco.json"
+        metadata_path = tmp_dir / "metadata.jsonl"
         cache_path.write_text(json.dumps(pred) + "\n", encoding="utf-8")
+        metadata_path.write_text(json.dumps({"image_id": pred["image_id"], "image_sha256": pred["image_hash"],
+                                             "split": "Tune", "attributes": metadata}) + "\n", encoding="utf-8")
 
         try:
             proc = subprocess.run(
@@ -312,6 +316,8 @@ class TestM31T05AdapterCoreCLIRoundTrip(unittest.TestCase):
                     "audit-cache",
                     "--predictions",
                     str(cache_path),
+                    "--manifest",
+                    str(metadata_path),
                     "--out",
                     str(out_path),
                     "--export-xml",
@@ -331,7 +337,7 @@ class TestM31T05AdapterCoreCLIRoundTrip(unittest.TestCase):
             self.assertTrue(verify_cvat_xml_roundtrip([pred], xml_path.read_text(encoding="utf-8"))["passed"])
             self.assertTrue(verify_coco_roundtrip([pred], coco_path.read_text(encoding="utf-8"))["passed"])
         finally:
-            for p in (cache_path, out_path, xml_path, coco_path):
+            for p in (cache_path, out_path, xml_path, coco_path, metadata_path):
                 if p.exists():
                     p.unlink()
             if tmp_dir.exists():

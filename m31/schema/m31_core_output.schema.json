@@ -25,8 +25,8 @@
     "image_id": { "type": "string", "minLength": 1 },
     "quality_score": { "type": ["number", "null"], "minimum": 0.0, "maximum": 100.0 },
     "score_kind": { "type": "string", "enum": ["heuristic", "ml_uncalibrated", "ml_calibrated"] },
-    "expected_edit_burden": { "type": "number", "minimum": 0.0 },
-    "estimated_n_gt_supported": { "type": "number", "minimum": 0.0 },
+    "expected_edit_burden": { "type": ["number", "null"], "minimum": 0.0 },
+    "estimated_n_gt_supported": { "type": ["number", "null"], "minimum": 0.0 },
     "interval": {
       "type": ["array", "null"],
       "minItems": 2,

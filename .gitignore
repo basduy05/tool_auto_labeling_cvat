@@ -48,6 +48,11 @@ dataset_face_dms/
 IMPLEMENTATION_PLAN_*.md
 scratch/yolo_cfg/
 .pytest_cache/
+!reports/m31_t09/
+!reports/m31_t09/*.json
+!reports/m31_t09/test_log.txt
+scratch/t09_fixture_*/
+!requirements-t09.txt
 
 
 

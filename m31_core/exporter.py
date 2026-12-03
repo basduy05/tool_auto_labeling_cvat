@@ -19,6 +19,7 @@ def build_cvat_xml(
     *,
     core_outputs: Optional[Dict[str, Dict[str, Any]]] = None,
     include_drop_candidates: bool = False,
+    respect_routes: bool = False,
 ) -> str:
     """Serialize normalized M31 predictions into CVAT for Images 1.1 XML."""
     root = ET.Element("annotations")
@@ -38,6 +39,8 @@ def build_cvat_xml(
         decisions = {}
         if core_outputs and img_id in core_outputs:
             decisions = {d["box_id"]: d for d in core_outputs[img_id].get("box_decisions", [])}
+            if respect_routes and core_outputs[img_id].get('route') == 'Manual':
+                continue  # Empty preview canvas; immutable prediction cache remains the undo source.
 
         for box in pred.get("boxes", []):
             dec = decisions.get(box["box_id"], {})

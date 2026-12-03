@@ -18,21 +18,17 @@ class GroundTruthForbiddenError(ValueError):
 
 
 def reject_ground_truth(payload: Any) -> None:
-    """Fail closed if any ground-truth key is present at top level or nested prediction."""
-    if not isinstance(payload, dict):
-        return
-    for key in FORBIDDEN_GT_KEYS:
-        if key in payload and payload[key] is not None:
-            raise GroundTruthForbiddenError(
-                f"Online M31 inference rejects ground-truth field '{key}'."
-            )
-    pred = payload.get("prediction")
-    if isinstance(pred, dict):
-        for key in FORBIDDEN_GT_KEYS:
-            if key in pred and pred[key] is not None:
+    """Reject GT anywhere in inference data, including null values and metadata."""
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            if key in FORBIDDEN_GT_KEYS:
                 raise GroundTruthForbiddenError(
-                    f"Online M31 inference rejects nested ground-truth field 'prediction.{key}'."
+                    f"Online M31 inference rejects ground-truth field '{key}'."
                 )
+            reject_ground_truth(value)
+    elif isinstance(payload, (list, tuple)):
+        for value in payload:
+            reject_ground_truth(value)
 
 
 def validate_normalized_prediction(pred: Dict[str, Any]) -> None:
