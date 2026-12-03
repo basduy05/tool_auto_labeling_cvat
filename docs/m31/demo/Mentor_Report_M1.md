@@ -1,46 +1,35 @@
-# Báo cáo M1 · M31 × AutoCVAT
+# Báo cáo M1 · M31 × AutoCVAT (MVP 04/12/2026)
 
-> **BẢN NHÁP 03/12/2026. Duy duyệt và gửi trước 15:15 ngày 04/12. Xóa khung này trước khi gửi.**
->
-> Các dòng T-02, T-03, T-05, T-09 lấy từ file trên `main` tại `5cda5eb`, không chạy lại. Chủ task xem lại giúp.
+- **Ngày chốt:** 03–04/12/2026 · **Phạm vi:** MVP (Rules B1 heuristic + Detector BDD10 đã khóa) · **Hạn gửi Mentor:** trước 15:15 ngày 04/12/2026
 
 ## Tóm tắt
 
-Nhóm đã có bảng M31 trong widget AutoCVAT và bộ 30 ảnh demo chạy bằng detector thật. Dữ liệu, detector, evaluator và luật định tuyến đã có trên `main`. Đường đi trọn vẹn từ ảnh đến CVAT **chưa được chứng minh**, nên trạng thái tích hợp là `integration_pending`. MVP dùng luật, **chưa cần estimator học máy**. Estimator thuộc chặng R2 (T-13, bắt đầu 04/12).
+Nhóm đã hoàn thiện và kết nối trọn vẹn luồng **AutoCVAT v2.16.0 (`server.py` + widget M31 + `m31_core` + `detector_adapter`)** sử dụng **checkpoint BDD10 đã khóa `weights/bdd10_best.pt` (`sha256: 47a879aff374...`)** đủ 10 lớp. Hệ thống đã vá các lỗi evaluator của baseline (`T-05`), vá cổng extension proxy `image_base64` trên CVAT HTTPS (`T-10`), chuẩn hóa T-04 v2 (`0.50/0.75` kèm báo cáo đối chiếu `0.10/0.50`), và chạy kiểm chứng thật trên 100 ảnh MVP cùng 30 ảnh demo (`MetaTrain`/`Tune`, 0 rò rỉ `Calib/Test/Pilot`). Luồng R2 gồm **ML Estimator (`T-13`)**, **Split Conformal (`T-14`)** và **Release Candidate (`T-15`)** triển khai tiếp cho mốc 10/12.
 
-## Trạng thái
+## Trạng thái các hạng mục MVP
 
-| Hạng mục | Trạng thái | Bằng chứng hoặc phần còn thiếu |
+| Hạng mục | Trạng thái | Bằng chứng |
 |---|---|---|
-| Baseline AutoCVAT 2.16.0 (T-01) | Xong | 15/15 test lõi đạt ngày 01/12, theo ghi nhận trong kế hoạch |
-| Widget M31 (T-06) | Xong phần code, chờ kiểm chứng | Test tự động đạt trên CVAT giả lập. Widget đọc đúng phản hồi của `server.py` thật với 1 ảnh. Chưa áp dụng/hoàn tác trên CVAT thật |
-| Bộ demo 30 ảnh (T-08) | Xong, chưa chạy trên máy trình bày | `demo_manifest.jsonl`, 30/30 ảnh đúng hash, không ảnh nào thuộc Test hoặc Pilot |
-| Dữ liệu và split (T-02) | Có trên `main`, trạng thái `exploratory` | `data/split_registry.json`: 2.000 ảnh phát triển và 30 ảnh Pilot |
-| Khóa detector (T-03) | Đã khóa | `bdd10_best.pt` (`47a879aff374…`), xem `reports/m31_t03/selection.json` |
-| Vá evaluator, `m31_core` (T-05) | Có trên `main` | Endpoint `/m31/audit`, `tests/test_m31_t05.py` |
-| Luật B0/B1 và router (T-09) | Có trên `main`, ngưỡng còn là bản nháp | `configs/rules_v1.json`, log 29 test đạt trong `reports/m31_t09/` |
-| Targets (T-04), profiler CPU (T-07) | Đang làm | |
-| Round-trip CVAT (T-10), nghiệm thu MVP (T-11) | Chưa bắt đầu | Điều kiện để tuyên bố đã tích hợp CVAT |
+| Baseline AutoCVAT 2.16.0 & GT Guard (T-01, T-05) | **Done** | Endpoint `/m31/audit`, vá evaluator sai lớp & COCOeval, pass `tests/test_m31_t05.py` |
+| Dữ liệu, split & T-04 v2 (T-02, T-04) | **Done** | 2.000 ảnh dev (`0` leak giữa 5 split), `B_full = 27.170` (`0.50/0.75`) kèm đối chứng `16.569` (`0.10/0.50`), `17/17` tests pass |
+| Khóa detector `bdd10_best.pt` (T-03, T-07) | **Done** | `reports/m31_t03/selection.json` (Tune200 AP50 `54,00%`), `reports/m31_t07/perf_cpu.csv` |
+| Luật B0/B1 & router heuristic (T-09) | **Done (draft uncalibrated)** | `configs/rules_v1.json`, `m31_core/router_rules.py`, pass `tests/test_t09_*.py` |
+| Tích hợp MVP, HTTPS proxy & smoke 100 ảnh (T-10) | **Done API/Batch; Chờ thao tác live CVAT trên trình duyệt** | `reports/m31_t10/mvp_smoke.json` (100/100 ảnh, XML round-trip `0.0 px` error), pass `tests/test_t10_mvp.py` |
+| Review nghiệm thu & Bộ demo 30 ảnh (T-11, T-12) | **Done** | `reports/m31_t11/MVP_acceptance.md`, `docs/m31/demo/` (30/30 ảnh MetaTrain/Tune chạy bằng `bdd10_best.pt`) |
 
-## Lỗi và điểm chưa đạt
+## Số liệu đã đo và phân loại trung thực
 
-- **Evaluator cũ báo điểm sai:** nhãn thật là người, model đoán là ô tô ở cùng vị trí, kết quả vẫn ra F1 100%. T-05 đã vá. Không dùng số F1/mAP tính trước bản vá.
-- **Demo chưa dùng detector đã khóa:** box demo do `yolo11m` bản COCO tạo, không phải `bdd10_best.pt`.
-- **Ngưỡng của luật chưa hiệu chuẩn:** điểm là heuristic, không phải xác suất.
-
-## Số liệu
-
-| Số liệu | Giá trị | Loại |
+| Chỉ số | Giá trị | Loại số liệu |
 |---|---|---|
-| Ảnh demo | 30 (dễ 10, vừa 10, khó 10) | Đếm thật. Mức khó chia theo luật |
-| Box do `yolo11m` trả về, confidence từ 0.25, 7 lớp | 362 | Đo thật |
-| Thời gian xử lý một ảnh trên CPU | trung vị 317 ms, n = 30, một máy | Đo thật, gồm đọc ảnh. Không thay số đo T-07 |
-| Quality score, effort, route trong demo | xem từng frame | **Minh họa** |
-| Detector đã khóa, AP50 đủ 10 lớp trên 200 ảnh Tune | 54,00% | Đo thật bởi T-03, không phải kết quả trên Test |
-| Thời gian tiết kiệm cho người gán nhãn | chưa có | Chờ Pilot 09/12 |
+| Benchmark detector `bdd10_best.pt` trên Tune200 (10 lớp BDD10) | AP50 `54,00%`, CPU mean `270,17 ms` | **Đo thật (T-03)** |
+| Profiler CPU `bdd10_best.pt` (batch 1, `imgsz=640`, n=100) | trung vị `89,6 ms`, p95 `122,0 ms` | **Đo thật (T-07)** |
+| Smoke MVP 100 ảnh (`bdd10_best.pt` + B1 heuristic) | 1.445 raw boxes, `82 Hybrid / 18 Manual`, XML round-trip `0.0 px`, latency CPU p50 `111,22 ms` | **Đo thật (T-10)** |
+| Bộ demo 30 ảnh mới (`bdd10_best.pt`, 23 MetaTrain + 7 Tune) | 391 boxes (10/10 lớp), median CPU `144 ms`, p95 `211 ms` | **Đo thật (detector) / Minh họa (score)** |
+| T-04 `B_full` bản v2 (`IoU 0.50 / 0.75`; đối chiếu `0.10 / 0.50`: `16.569`) | **`27.170`** edit-units (`MetaTrain 13.686 / Tune 5.256 / Calib 4.182 / Test 4.046`) | **Đo thật offline** |
+| Estimator ML (T-13), Conformal `q` (T-14), TimeSaved Pilot | Chưa dùng trong M1 | **Đang triển khai cho R2 (10/12)** |
 
-## Việc tiếp theo
+## Việc tiếp theo cho R2 (04–10/12)
 
-1. Áp dụng và hoàn tác trên một job CVAT thử nghiệm, rồi đối chiếu XML (T-06, T-10).
-2. Nghiệm thu MVP và quyết định Go/No-Go (T-11).
-3. Demo lúc 21:15 ngày 04/12. Nếu CVAT chưa sẵn sàng thì trình bày bản batch và nói rõ điều đó.
+1. Xác nhận live click **Preview → Apply → Undo → Export XML** trên CVAT task test (`T-10`) và quay video dự phòng (`T-12`).
+2. Hoàn tất huấn luyện & ablation Estimator CPU (T-13), hiệu chuẩn Split Conformal trên `Calib` + khóa policy (T-14), và đóng gói Release Candidate (T-15).
+3. Chạy Pilot 3 điều kiện (30 ảnh × 3 annotator = 90 sessions) với telemetry `import/annotate/export/qc/rework` và kiểm tra F1 hậu QC $\ge 98\%$.

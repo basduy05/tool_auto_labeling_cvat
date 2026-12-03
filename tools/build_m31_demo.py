@@ -23,6 +23,19 @@ MANIFEST = OUT / 'demo_manifest.jsonl'
 LEVELS = ['easy', 'medium', 'hard']
 # COCO -> tên lớp BDD10 của nhóm. Rider, traffic sign, train không nằm trong scope COCO7.
 COCO7 = {'person': 'person', 'car': 'car', 'bus': 'bus', 'truck': 'truck', 'motorcycle': 'motor', 'bicycle': 'bike', 'traffic light': 'traffic light'}
+BDD10_CANON = {
+    'person': 'pedestrian', 'pedestrian': 'pedestrian',
+    'rider': 'rider',
+    'car': 'car',
+    'truck': 'truck',
+    'bus': 'bus',
+    'train': 'train',
+    'motorcycle': 'motorcycle', 'motor': 'motorcycle',
+    'bicycle': 'bicycle', 'bike': 'bicycle',
+    'traffic light': 'traffic light',
+    'traffic sign': 'traffic sign',
+}
+BDD10_SUPPORTED = ['pedestrian', 'rider', 'car', 'truck', 'bus', 'train', 'motorcycle', 'bicycle', 'traffic light', 'traffic sign']
 UNSUPPORTED = ['traffic sign', 'rider', 'train']
 BDD_ID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{8}')
 KEEP_CONF = 0.7
@@ -33,15 +46,18 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def estimate(frame, name, boxes, dataset, model, latency):
-    """Luật minh họa: score = trung bình confidence, b_full = tổng (1 - confidence). Không thấy được vật bị bỏ sót."""
+def estimate(frame, name, boxes, dataset, model, latency, scope_id='bdd10'):
+    """Luật minh họa B0 trên confidence của detector; không dùng làm bằng chứng ML hay thay T-04/T-13."""
     mean = sum(b['conf'] for b in boxes) / len(boxes) if boxes else None
     route = 'MANUAL' if mean is None or mean < 0.5 else 'HYBRID_ASSISTED' if mean < KEEP_CONF else 'FULL_ASSISTED'
     in_scope = dataset == 'bdd100k'
+    supported_list = BDD10_SUPPORTED if scope_id == 'bdd10' else list(COCO7.values())
+    unsupported_list = [] if scope_id == 'bdd10' else UNSUPPORTED
     return {
         'schema_version': 'm31.t01.v0', 'frame': frame, 'image_name': name, 'model': model,
-        'scope': {'dataset': dataset, 'in_scope': in_scope, 'reason': None if in_scope else 'Ảnh không thuộc BDD100K.',
-                  'supported_classes': list(COCO7.values()), 'unsupported_classes': UNSUPPORTED},
+        'scope': {'dataset': dataset, 'scope_id': scope_id, 'in_scope': in_scope,
+                  'reason': None if in_scope else 'Ảnh không thuộc BDD100K.',
+                  'supported_classes': supported_list, 'unsupported_classes': unsupported_list},
         'quality_score': None if mean is None else round(mean, 3),
         'effort': {'b_full': round(sum(1 - b['conf'] for b in boxes), 1), 'n_gt_supported': None, 'interval': None, 'interval_status': 'uncalibrated'},
         'route': route, 'qc_flags': ['so_lieu_minh_hoa'] + sorted({b['label'] for b in boxes if b['zone'] == 'grey'}),
@@ -49,26 +65,37 @@ def estimate(frame, name, boxes, dataset, model, latency):
     }
 
 
-def build(image_dir, weights, count):
+def build(image_dir, weights, count, *, scope_id='bdd10', manifest_filter=None):
     import cv2
     from ultralytics import YOLO
     if not weights.is_file():  # ultralytics tự tải model khác nếu thiếu file: không cho phép
         sys.exit('Thiếu weights ' + str(weights) + '. Dừng, không tự đổi model.')
     images = sorted(p for p in image_dir.iterdir() if p.suffix.lower() in ('.jpg', '.jpeg', '.png'))
+    if manifest_filter:
+        allowed_ids = {
+            json.loads(l)['image_id']
+            for l in manifest_filter.read_text(encoding='utf-8').splitlines()
+            if l.strip() and json.loads(l)['split'] in ('MetaTrain', 'Tune')
+        }
+        images = [p for p in images if p.stem in allowed_ids][:max(count * 3, 120)]
     if len(images) < count:
         sys.exit('Cần ít nhất %d ảnh, %s có %d.' % (count, image_dir, len(images)))
     weights_sha = sha(weights)
     yolo = YOLO(str(weights))
-    model = {'requested': weights.stem, 'resolved': weights.stem, 'sha256': weights_sha, 'version': 'COCO', 'estimator': 'demo-b0',
+    label_map = BDD10_CANON if scope_id == 'bdd10' else COCO7
+    model = {'requested': str(weights.relative_to(ROOT)).replace('\\', '/') if weights.is_relative_to(ROOT) else weights.name,
+             'resolved': weights.name, 'sha256': weights_sha,
+             'version': 'BDD10' if scope_id == 'bdd10' else 'COCO', 'estimator': 'demo-b0',
              'score_kind': 'heuristic', 'calibrated': False}
     rows = []
     for path in images:
         start = time.perf_counter()
-        result = yolo.predict(str(path), conf=0.25, imgsz=640, device='cpu', verbose=False)[0]
+        result = yolo.predict(str(path), conf=0.25, iou=0.65, imgsz=640, device='cpu', verbose=False)[0]
         latency = round((time.perf_counter() - start) * 1000)
         boxes = []
         for xyxy, conf, cls in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(), result.boxes.cls.tolist()):
-            label = COCO7.get(result.names[int(cls)])
+            raw_name = str(result.names[int(cls)]).strip().lower()
+            label = label_map.get(raw_name)
             if label:
                 boxes.append({'box_id': 'b%d' % len(boxes), 'label': label, 'bbox': [round(v, 1) for v in xyxy], 'conf': round(conf, 3),
                               'score': round(conf, 3), 'zone': 'keep' if conf >= KEEP_CONF else 'grey'})
@@ -93,7 +120,7 @@ def build(image_dir, weights, count):
             dataset = 'bdd100k' if found else 'loc1_dhaka' if source.name.startswith('loc1_') else 'unknown'
             name = '%02d_%s_%s%s' % (frame, level, image_id, source.suffix.lower())  # tiền tố giữ đúng thứ tự frame trong CVAT
             shutil.copyfile(source, OUT / 'images' / name)
-            est = estimate(frame, name, row['boxes'], dataset, model, row['latency'])
+            est = estimate(frame, name, row['boxes'], dataset, model, row['latency'], scope_id=scope_id)
             frames.append(est)
             height, width = row['size']
             canvas = cv2.imread(str(source))
@@ -113,9 +140,10 @@ def build(image_dir, weights, count):
                              'width': width, 'height': height, 'boxes': len(row['boxes']), 'route_illustrative': est['route'],
                              'detector': model['resolved'], 'detector_sha256': weights_sha, 'numbers': 'illustrative',
                              'split_status': 'unverified' if found else 'outside_bdd'})
+    label_entries = BDD10_SUPPORTED if scope_id == 'bdd10' else [*COCO7.values(), *UNSUPPORTED]
     MANIFEST.write_text(''.join(json.dumps(m, ensure_ascii=False) + '\n' for m in manifest), encoding='utf-8', newline='\n')
     (OUT / 'demo_fixture.json').write_text(json.dumps({'schema_version': 'm31.t01.v0', 'fixture': True, 'frames': frames}, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
-    (OUT / 'cvat_labels.json').write_text(json.dumps([{'name': n, 'type': 'rectangle', 'attributes': []} for n in [*COCO7.values(), *UNSUPPORTED]], indent=1) + '\n', encoding='utf-8', newline='\n')
+    (OUT / 'cvat_labels.json').write_text(json.dumps([{'name': n, 'type': 'rectangle', 'attributes': []} for n in label_entries], indent=1) + '\n', encoding='utf-8', newline='\n')
     ET.indent(xml)
     ET.ElementTree(xml).write(OUT / 'cvat_prelabels.xml', encoding='utf-8', xml_declaration=True)
 
@@ -178,12 +206,14 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--images', type=Path)
-    parser.add_argument('--weights', type=Path, default=ROOT / 'yolo11m.pt')
+    parser.add_argument('--weights', type=Path, default=ROOT / 'weights' / 'bdd10_best.pt')
+    parser.add_argument('--scope', choices=['bdd10', 'coco7_bdd10_fallback'], default='bdd10')
+    parser.add_argument('--manifest-filter', type=Path, default=None, help='Chỉ lấy ảnh từ MetaTrain/Tune của manifest này')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--split', type=Path, nargs='+', default=[])
     args = parser.parse_args()
     if args.images:
-        build(args.images, args.weights, 30)
+        build(args.images, args.weights, 30, scope_id=args.scope, manifest_filter=args.manifest_filter)
     elif not args.check:
         parser.error('cần --images hoặc --check')
     sys.exit(check(args.split))

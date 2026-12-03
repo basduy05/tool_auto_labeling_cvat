@@ -61,7 +61,7 @@ def cmd_audit_cache(args: argparse.Namespace) -> int:
     rules = load_rules(args.rules)
     metadata_rows = load_metadata_manifest(args.manifest) if args.manifest else {}
     requested_splits = set(args.splits)
-    if requested_splits - set(DEVELOPMENT_SPLITS):
+    if (requested_splits - set(DEVELOPMENT_SPLITS)) and not (args.baseline == 'r2' and getattr(args, 'allow_frozen_eval', False)):
         raise ValueError('T-09 development only accepts MetaTrain/Tune; use the later frozen evaluation workflow for holdouts.')
     outputs: List[Dict[str, Any]] = []
     out_by_id: Dict[str, Dict[str, Any]] = {}
@@ -80,7 +80,7 @@ def cmd_audit_cache(args: argparse.Namespace) -> int:
             continue
         metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
         res = estimate_and_route(pred, image_metadata=metadata, baseline=args.baseline,
-                                 rules=rules, input_reasons=reasons)
+                                 rules=rules, input_reasons=reasons, image_bgr=None)
         if image_id is None: res['image_id'] = 'invalid-input-'+str(index+1)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
@@ -129,8 +129,13 @@ def cmd_infer_and_audit(args: argparse.Namespace) -> int:
         )
         preds.append(pred)
         metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
+        img_bgr = None
+        if str(args.baseline).lower() in ("r2", "ml"):
+            import cv2
+
+            img_bgr = cv2.imread(item["image_path"])
         res = estimate_and_route(pred, image_metadata=metadata, baseline=args.baseline,
-                                 rules=rules, input_reasons=reasons)
+                                 rules=rules, input_reasons=reasons, image_bgr=img_bgr)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
 
@@ -207,10 +212,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_cache = sub.add_parser("audit-cache", help="Audit normalized prediction cache JSONL/JSON")
     p_cache.add_argument("--predictions", required=True, help="Path to normalized prediction cache (.jsonl/.json)")
     p_cache.add_argument("--out", required=True, help="Output M31 audit JSONL path")
-    p_cache.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    p_cache.add_argument('--baseline', choices=['B0', 'B1', 'r2'], default='B1')
     p_cache.add_argument('--rules', default=None, help='Versioned rules JSON; defaults to configs/rules_v1.json')
     p_cache.add_argument('--manifest', default=None, help='T-02 manifest: whitelist metadata, join by ID/hash; no GT loading')
-    p_cache.add_argument('--splits', nargs='+', default=list(DEVELOPMENT_SPLITS), choices=list(DEVELOPMENT_SPLITS))
+    p_cache.add_argument('--splits', nargs='+', default=list(DEVELOPMENT_SPLITS), choices=['MetaTrain', 'Tune', 'Calib', 'Test'])
+    p_cache.add_argument('--allow-frozen-eval', action='store_true', help='Only valid with --baseline r2 for frozen Calib/Test audit')
     p_cache.add_argument("--export-xml", default=None, help="Optional CVAT XML 1.1 output path")
     p_cache.add_argument("--export-coco", default=None, help="Optional COCO JSON output path")
     p_cache.set_defaults(func=cmd_audit_cache)
@@ -218,7 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_inf = sub.add_parser("infer-and-audit", help="Run fail-closed YOLO inference and M31 audit")
     p_inf.add_argument("--images", required=True, help="Image file, directory, or manifest .jsonl")
     p_inf.add_argument("--model", required=True, help="Weights filename or path (fail-closed if missing)")
-    p_inf.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    p_inf.add_argument('--baseline', choices=['B0', 'B1', 'r2'], default='B1')
     p_inf.add_argument('--rules', default=None)
     p_inf.add_argument('--manifest', default=None, help='T-02 metadata manifest; no GT loading')
     p_inf.add_argument("--out", required=True, help="Output M31 audit JSONL path")

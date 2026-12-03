@@ -1,0 +1,41 @@
+{
+  "n_images": 2000,
+  "hung_v2_050_075_single_stage": {
+    "B_full_total": 27170,
+    "B_full_by_split": {
+      "MetaTrain": 13686,
+      "Tune": 5256,
+      "Calib": 4182,
+      "Test": 4046
+    },
+    "ops": {
+      "TP": 14823,
+      "relabel": 303,
+      "resize": 8303,
+      "delete": 4952,
+      "add": 13304,
+      "both": 154,
+      "invalid_geometry": 7
+    }
+  },
+  "orig_r2_010_050_four_stage": {
+    "B_full_total": 16569,
+    "B_full_by_split": {
+      "MetaTrain": 8338,
+      "Tune": 3180,
+      "Calib": 2555,
+      "Test": 2496
+    },
+    "ops": {
+      "TP": 23176,
+      "relabel": 407,
+      "delete": 2738,
+      "add": 11090,
+      "resize": 2094,
+      "both": 120,
+      "invalid_geometry": 7
+    }
+  },
+  "images_with_changed_B_full": 1901,
+  "max_abs_delta_per_image": 23
+}

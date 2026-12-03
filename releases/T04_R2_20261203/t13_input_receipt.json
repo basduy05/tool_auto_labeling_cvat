@@ -1,0 +1,15 @@
+{
+  "prelabels_sha256": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+  "selection_sha256": "aa34b881e57d4ef2765f5aac3ad1d95a59d04a91580e4f4b8e3572de49c496de",
+  "targets_sha256": "b1bd4141a0bdf4b10d94256af21e94fa53427a0f1b7ecc6ff05773e71b803123",
+  "manifest_sha256": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+  "matching_policy": {
+    "pair_iou": 0.1,
+    "keep_iou": 0.5,
+    "approval": "R2 approved by Nhat Anh and Duy as relayed by Hung"
+  },
+  "human_review_status": "0/20 new R2 manual counts submitted",
+  "rows": 2000,
+  "detection_outcomes_equal_to_v2": 2000,
+  "B_full": 16569
+}

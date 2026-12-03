@@ -9308,11 +9308,13 @@ quality_gate_policy:
             renderSession();
         };
         el('export').onclick = () => {
+            const tExp = performance.now();
             const rows = telemetry();
             const blob = new Blob([rows.map(row => JSON.stringify(row)).join('\n') + (rows.length ? '\n' : '')], { type: 'application/x-ndjson' });
             const link = node('a', { href: URL.createObjectURL(blob), download: 'm31_pilot_telemetry_' + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl' });
             document.body.append(link); link.click(); link.remove();
             setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            log('telemetry_export', { count: rows.length, export_ms: Math.round((performance.now() - tExp) * 1000) / 1000 });
             status('Đã xuất ' + rows.length + ' sự kiện telemetry (.jsonl).', 'ok');
         };
         el('clear-telemetry').onclick = () => {
@@ -9371,6 +9373,7 @@ quality_gate_policy:
                 form.append('file', image, 'frame_' + frame + '.jpg');
                 form.append('image_id', imageId);
                 form.append('model_name', state.model);
+                form.append('baseline', 'r2');
                 form.append('scope_id', state.model === M31_DETECTOR ? 'bdd10' : 'coco7_bdd10_fallback');
                 if (metaInputs.every(input => input.value)) {
                     form.append('image_metadata', JSON.stringify(Object.fromEntries(metaInputs.map(input => [input.dataset.m31Meta, input.value]))));

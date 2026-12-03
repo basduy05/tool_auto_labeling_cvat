@@ -107,7 +107,10 @@ def _strict_prediction(prediction: Any) -> None:
 
 def route_prediction(prediction: Any, *, image_metadata: Any = None, baseline: str | None = None,
                      rules: dict[str, Any] | None = None, input_reasons: list[str] | None = None,
-                     widget_bundle_sha256: str | None = None) -> dict[str, Any]:
+                     widget_bundle_sha256: str | None = None,
+                     model_box_scores: dict[str, float] | None = None,
+                     model_image_targets: list[float] | None = None,
+                     model_estimator_id: str | None = None) -> dict[str, Any]:
     rules = deepcopy(rules) if rules is not None else load_rules()
     validate_rules(rules)
     baseline = baseline or rules['default_baseline']
@@ -141,10 +144,25 @@ def route_prediction(prediction: Any, *, image_metadata: Any = None, baseline: s
                                 'score_kind': 'heuristic', 'raw_preserved': True} for b in boxes]
         return out
     signals = baseline_signals(prediction, image_metadata, rules, baseline)
+    learned = model_box_scores is not None
+    if learned:
+        if baseline != 'B1' or set(model_box_scores) != {b['box_id'] for b in boxes}:
+            raise ValueError('ML routing requires B1 safety guards and exactly aligned box scores')
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= 1 for v in model_box_scores.values()):
+            raise ValueError('Invalid ML box score')
+        if not model_estimator_id or not isinstance(model_image_targets, list) or len(model_image_targets) != 2 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 for v in model_image_targets):
+            raise ValueError('Invalid ML image estimate')
+        signals['box_scores'] = model_box_scores
+        signals['quality_score'] = round(100 * sum(model_box_scores[b['box_id']] for b in supported) / len(supported), 6)
+        out['score_kind'] = 'ml_uncalibrated'
+        out['artifact_versions']['estimator_id'] = model_estimator_id
     out['quality_score'] = signals['quality_score']
     out['expected_edit_burden'] = round(sum(1-signals['box_scores'][b['box_id']] for b in supported), 6)
     out['estimated_n_gt_supported'] = float(len(supported))
     reasons = ['uncalibrated_heuristic_mode', 'draft_policy_pending_tune_review', 'effort_and_object_count_are_proxies']
+    if learned:
+        out['expected_edit_burden'], out['estimated_n_gt_supported'] = model_image_targets
+        reasons = ['uncalibrated_ml_mode', 'exploratory_t04_human_review_pending', 'draft_policy_pending_tune_review']
     reasons.extend(input_reasons or [])
     reasons.extend(signals['metadata']['reasons'])
     if baseline == 'B1': reasons.extend(signals['metadata']['review_reasons'])
@@ -163,7 +181,7 @@ def route_prediction(prediction: Any, *, image_metadata: Any = None, baseline: s
         elif score <= conf['drop_max']: action = 'drop_candidate'
         else: action = 'review'
         out['box_decisions'].append({'box_id': box_id, 'action': action, 'p_tp_or_score': round(score, 6),
-                                     'score_kind': 'heuristic', 'raw_preserved': True})
+                                     'score_kind': out['score_kind'], 'raw_preserved': True})
     if prediction['scope_id'] == 'coco7_bdd10_fallback':
         reasons.append('fallback_scope_manual_3_classes_required')
     if signals['metadata']['valid'] and not input_reasons:

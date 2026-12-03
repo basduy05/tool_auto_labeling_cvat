@@ -1,0 +1,9 @@
+candidate_id,track,family,model_mode,score_kind,box_auroc,box_brier,box_ece,mae_b_full,rmse_b_full,spearman_b_full,mae_n_gt_supported,est_cpu_overhead_ms
+baseline_B0,rules,B0,rules,heuristic,0.824101,0.190809,0.261774,6.971164,8.857323,0.805704,4.55,1.511
+baseline_B1,rules,B1,rules,heuristic,0.823456,0.192063,0.264601,6.93115,8.800102,0.806156,4.55,0.972
+track_a_light_linear,track_a_light,linear,ml_uncalibrated,ml_uncalibrated,0.83156,0.114933,0.008831,3.554864,4.72115,0.803694,3.386611,2.615
+track_b_flip_tta_linear,track_b_flip_tta,linear,ml_uncalibrated,ml_uncalibrated,0.83383,0.114261,0.01118,3.490452,4.61647,0.816686,3.302593,398.654
+track_a_light_rf,track_a_light,rf,ml_uncalibrated,ml_uncalibrated,0.833774,0.113668,0.006993,3.710752,4.830347,0.800977,3.676591,45.678
+track_b_flip_tta_rf,track_b_flip_tta,rf,ml_uncalibrated,ml_uncalibrated,0.838697,0.112085,0.006258,3.678235,4.805883,0.806811,3.640779,461.233
+track_a_light_hgb,track_a_light,hgb,ml_uncalibrated,ml_uncalibrated,0.831638,0.114776,0.010784,3.741088,4.864527,0.792364,3.630043,19.561
+track_b_flip_tta_hgb,track_b_flip_tta,hgb,ml_uncalibrated,ml_uncalibrated,0.837366,0.112883,0.008912,3.713934,4.782925,0.803901,3.626537,415.599

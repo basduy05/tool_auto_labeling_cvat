@@ -7,7 +7,7 @@ Có hai đường chạy. Dùng **đường A** nếu CVAT chạy được, nế
 ## Chuẩn bị trên máy trình bày
 
 1. Chép cả thư mục `docs/m31/demo/`. Ảnh không nằm trong git vì giấy phép dữ liệu, nên `git pull` là chưa đủ.
-2. Dùng bản có tab M31: nhánh `per/nguyen-duc-cuong/t-06`, hoặc `main` sau khi nhánh đó được merge.
+2. Dùng `main` mới nhất, đã có tab M31. `server.py` chạy ở cổng **5000**. Trong tab M31, ô URL phải là `http://127.0.0.1:5000`.
 3. Kiểm tra 30 ảnh, hash, thứ tự frame, và ảnh không thuộc Test hoặc Pilot:
 
 ```powershell
