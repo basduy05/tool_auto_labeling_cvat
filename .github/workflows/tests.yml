@@ -66,12 +66,13 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-t09.txt
+            requirements-t13.txt
 
       - name: Install test dependencies
         run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
           # Ultralytics 8.4.226 raises TypeError when reading MobileSAM class names.
-          python -m pip install -r requirements-t09.txt 'ultralytics==8.4.215' pytest httpx pycocotools scipy 'pandera[pandas]'
+          python -m pip install -r requirements-t13.txt 'ultralytics==8.4.215' pytest 'pandera[pandas]'
 
       - name: Download and verify model fixtures
         run: |
