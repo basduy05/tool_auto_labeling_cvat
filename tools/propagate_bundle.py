@@ -1,21 +1,120 @@
-with open('web_client/devtools_snippet.js', 'r', encoding='utf-8') as f:
-    snippet_code = f.read()
+"""Đồng bộ web_client/devtools_snippet.js (nguồn duy nhất) sang mọi bundle rồi xác minh bằng SHA-256.
 
-# 1. Update extension/bundle.js
-with open('extension/bundle.js', 'w', encoding='utf-8') as f:
-    f.write(snippet_code)
+Đích:
+  - extension/bundle.js
+  - AutoCVAT_Extension/bundle.js
+  - AutoCVAT_Extension.zip -> bundle.js (chỉ thay đúng member này, ở gốc zip hoặc trong thư mục AutoCVAT_Extension/)
+  - web_client/autocvat_widget.user.js (giữ nguyên header ==UserScript==)
 
-# 2. Update web_client/autocvat_widget.user.js
-with open('web_client/autocvat_widget.user.js', 'r', encoding='utf-8') as f:
-    user_script = f.read()
+Bản cũ chỉ ghi 2/4 đích và ghi ở chế độ text (đổi kiểu xuống dòng theo hệ điều hành).
+Bản này sao chép từng byte, rồi đọc lại tất cả đích để so hash; lệch là thoát mã 1.
 
-# Extract header from userscript
-header_end = user_script.find('// ==/UserScript==')
-if header_end != -1:
-    header = user_script[:header_end + len('// ==/UserScript==\n\n')]
-    new_userscript = header + snippet_code
-    with open('web_client/autocvat_widget.user.js', 'w', encoding='utf-8') as f:
-        f.write(new_userscript)
-    print('Updated autocvat_widget.user.js successfully')
+Canonical bundle hash = SHA-256 của snippet sau khi chuẩn hóa xuống dòng về LF
+(trùng nội dung blob git, không phụ thuộc core.autocrlf). Ghi vào web_client/bundle_manifest.json.
 
-print('Propagated to bundle.js and autocvat_widget.user.js')
+Chạy:  python tools/propagate_bundle.py          (đồng bộ + xác minh)
+       python tools/propagate_bundle.py --check  (chỉ xác minh, không ghi)
+"""
+import hashlib
+import json
+import shutil
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT / 'web_client' / 'devtools_snippet.js'
+COPIES = [ROOT / 'extension' / 'bundle.js', ROOT / 'AutoCVAT_Extension' / 'bundle.js']
+USERSCRIPT = ROOT / 'web_client' / 'autocvat_widget.user.js'
+ZIP = ROOT / 'AutoCVAT_Extension.zip'
+ZIP_MEMBERS = ('bundle.js', 'AutoCVAT_Extension/bundle.js')
+MANIFEST = ROOT / 'web_client' / 'bundle_manifest.json'
+HEADER_END = b'// ==/UserScript=='
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def canonical(data):
+    return sha(data.replace(b'\r\n', b'\n'))
+
+
+def userscript_parts(data):
+    end = data.find(HEADER_END)
+    if end < 0:
+        raise SystemExit('Không tìm thấy header ==/UserScript== trong ' + str(USERSCRIPT))
+    end += len(HEADER_END)
+    newline = b'\r\n' if data[end:end + 2] == b'\r\n' else b'\n'
+    end += len(newline) * 2  # header + một dòng trống
+    return data[:end], data[end:]
+
+
+def zip_member(archive):
+    found = [name for name in archive.namelist() if name in ZIP_MEMBERS]
+    if len(found) != 1:
+        raise SystemExit('Cần đúng một bundle.js trong ' + ZIP.name + ', tìm thấy: ' + str(found))
+    return found[0]
+
+
+def write_zip_member(body):
+    with tempfile.NamedTemporaryFile(delete=False, dir=ROOT, suffix='.zip') as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        with zipfile.ZipFile(ZIP) as old, zipfile.ZipFile(tmp_path, 'w', zipfile.ZIP_DEFLATED) as new:
+            member = zip_member(old)
+            for info in old.infolist():
+                new.writestr(info, body if info.filename == member else old.read(info.filename))
+        shutil.move(str(tmp_path), ZIP)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def collect(source):
+    found = {path.relative_to(ROOT).as_posix(): path.read_bytes() for path in COPIES}
+    found[USERSCRIPT.relative_to(ROOT).as_posix() + ' (sau header)'] = userscript_parts(USERSCRIPT.read_bytes())[1]
+    with zipfile.ZipFile(ZIP) as archive:
+        member = zip_member(archive)
+        found[ZIP.name + ':' + member] = archive.read(member)
+    return found
+
+
+def main():
+    check_only = '--check' in sys.argv
+    source = SOURCE.read_bytes()
+    if not check_only:
+        for path in COPIES:
+            path.write_bytes(source)
+        header, _ = userscript_parts(USERSCRIPT.read_bytes())
+        USERSCRIPT.write_bytes(header + source)
+        write_zip_member(source)
+
+    expected = sha(source)
+    targets = collect(source)
+    print('Nguồn  ' + expected + '  ' + str(SOURCE.relative_to(ROOT)))
+    bad = []
+    for name, data in targets.items():
+        ok = sha(data) == expected
+        print(('OK     ' if ok else 'LỆCH   ') + sha(data) + '  ' + name)
+        if not ok:
+            bad.append(name)
+    if bad:
+        raise SystemExit('Bundle lệch nguồn: ' + ', '.join(bad) + '. Chạy lại không có --check.')
+
+    manifest = {
+        'source': 'web_client/devtools_snippet.js',
+        'canonical_sha256_lf': canonical(source),
+        'note': 'canonical_sha256_lf = SHA-256 của snippet với xuống dòng LF (trùng blob git). '
+                'Bundle trên đĩa phải khớp từng byte với snippet của cùng checkout.',
+        'targets': sorted(targets),
+    }
+    if not check_only:
+        MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    elif MANIFEST.exists() and json.loads(MANIFEST.read_text(encoding='utf-8')).get('canonical_sha256_lf') != manifest['canonical_sha256_lf']:
+        raise SystemExit('bundle_manifest.json không khớp snippet hiện tại.')
+    print('Canonical bundle hash (LF): ' + manifest['canonical_sha256_lf'])
+
+
+if __name__ == '__main__':
+    main()

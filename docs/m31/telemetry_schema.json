@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "autocvat.m31.telemetry.v1",
+  "title": "AutoCVAT M31 Pilot telemetry event",
+  "description": "Một dòng JSONL do tab M31 của widget AutoCVAT ghi ra (nút 'Xuất telemetry'). Mỗi dòng là một sự kiện. Thời gian dùng ISO-8601 UTC; active_ms là thời gian làm việc đã trừ khoảng tạm dừng.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "event_id", "ts", "event", "widget", "session_id", "condition", "person", "job_id"],
+  "properties": {
+    "schema": { "const": "autocvat.m31.telemetry.v1" },
+    "event_id": { "type": "string", "pattern": "^evt_[a-z0-9]+_[a-z0-9]+$" },
+    "ts": { "type": "string", "format": "date-time" },
+    "event": {
+      "enum": [
+        "session_start", "pause", "resume", "session_end",
+        "image_start", "image_end",
+        "mode_change",
+        "estimate_loaded", "estimate_error",
+        "box_toggle", "preview",
+        "apply", "apply_error", "undo", "undo_error"
+      ]
+    },
+    "widget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "commit"],
+      "properties": { "version": { "type": "string" }, "commit": { "type": "string" } }
+    },
+    "session_id": { "type": ["string", "null"], "description": "null khi sự kiện xảy ra ngoài phiên Pilot." },
+    "condition": { "enum": ["manual", "base", "m31"], "description": "Điều kiện Pilot; bị khóa trong suốt một phiên." },
+    "person": { "type": ["string", "null"], "description": "Mã người gán nhãn (bắt buộc khi có session_id)." },
+    "job_id": { "type": ["string", "null"] },
+    "block_id": { "type": ["string", "null"], "description": "Block Pilot theo protocol (A/B/C)." },
+    "frame": { "type": ["integer", "null"], "minimum": 0 },
+    "image": { "type": ["string", "null"], "description": "Tên file ảnh theo CVAT, hoặc null nếu CVAT không cung cấp." },
+    "started_at": { "type": "string", "format": "date-time" },
+    "ended_at": { "type": "string", "format": "date-time" },
+    "active_ms": { "type": "integer", "minimum": 0 },
+    "images_done": { "type": "integer", "minimum": 0 },
+    "from": { "enum": ["manual", "base", "m31"] },
+    "to": { "enum": ["manual", "base", "m31"] },
+    "source": { "enum": ["api", "cache", "fixture"] },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "calibrated"],
+      "properties": {
+        "name": { "type": "string" },
+        "requested": { "type": ["string", "null"] },
+        "resolved": { "type": ["string", "null"] },
+        "sha256": { "type": ["string", "null"] },
+        "score_kind": { "type": ["string", "null"] },
+        "version": { "type": ["string", "null"] },
+        "estimator": { "type": ["string", "null"] },
+        "calibrated": { "type": "boolean" }
+      }
+    },
+    "route": { "enum": ["FULL_ASSISTED", "HYBRID_ASSISTED", "MANUAL", "FULL_PRELABEL", "PARTIAL_HYBRID", "MANUAL_CLEAN_SLATE"], "description": "Ba giá trị sau là tên cũ, chỉ có trong log xuất trước 03/12/2026." },
+    "quality_score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "expected_time_sec": { "type": ["number", "null"], "minimum": 0 },
+    "b_full": { "type": ["number", "null"], "minimum": 0, "description": "Công sửa dự kiến, đơn vị edit-units (không phải giây)." },
+    "prediction_key": { "type": ["string", "null"], "description": "Khóa prediction do server trả; Base và M31 phải cùng khóa." },
+    "latency_ms": { "type": ["number", "null"], "minimum": 0 },
+    "warnings": {
+      "type": "array",
+      "items": { "enum": ["fixture", "cache", "schema", "uncalibrated", "zero_box", "scope_missing", "out_of_scope", "unmapped_label", "frame_mismatch", "image_mismatch", "image_unverified", "model_mismatch", "heuristic", "unsupported_classes"] }
+    },
+    "error": { "type": "string" },
+    "box_id": { "type": "string" },
+    "zone": { "enum": ["keep", "grey", "delete"] },
+    "include": { "type": "boolean" },
+    "existing_annotations": { "type": ["integer", "null"], "minimum": 0 },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["raw", "create", "keep", "grey_included", "grey_excluded", "delete_excluded", "delete_rescued", "unmapped"],
+      "properties": {
+        "raw": { "type": "integer", "minimum": 0 },
+        "create": { "type": "integer", "minimum": 0 },
+        "keep": { "type": "integer", "minimum": 0 },
+        "grey_included": { "type": "integer", "minimum": 0 },
+        "grey_excluded": { "type": "integer", "minimum": 0 },
+        "delete_excluded": { "type": "integer", "minimum": 0 },
+        "delete_rescued": { "type": "integer", "minimum": 0 },
+        "unmapped": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "action_id": { "type": "string" },
+    "created_ids": { "type": "array", "items": { "type": "integer" } },
+    "box_ids": { "type": "array", "items": { "type": "string" } },
+    "deleted_ids": { "type": "array", "items": { "type": "integer" } },
+    "kept_modified_ids": { "type": "array", "items": { "type": "integer" } },
+    "missing_ids": { "type": "array", "items": { "type": "integer" } }
+  },
+  "allOf": [
+    { "if": { "properties": { "event": { "enum": ["session_start", "pause", "resume", "session_end", "image_start", "image_end"] } } },
+      "then": { "properties": { "session_id": { "type": "string" }, "person": { "type": "string" } } } },
+    { "if": { "properties": { "event": { "const": "session_start" } } }, "then": { "required": ["started_at"] } },
+    { "if": { "properties": { "event": { "const": "session_end" } } }, "then": { "required": ["started_at", "ended_at", "active_ms", "images_done"] } },
+    { "if": { "properties": { "event": { "const": "pause" } } }, "then": { "required": ["frame", "active_ms"] } },
+    { "if": { "properties": { "event": { "const": "image_start" } } }, "then": { "required": ["frame", "image", "active_ms"] } },
+    { "if": { "properties": { "event": { "const": "image_end" } } }, "then": { "required": ["frame", "image", "started_at", "ended_at", "active_ms"] } },
+    { "if": { "properties": { "event": { "const": "mode_change" } } }, "then": { "required": ["from", "to"] } },
+    { "if": { "properties": { "event": { "const": "estimate_loaded" } } }, "then": { "required": ["source", "frame", "model", "route", "quality_score", "expected_time_sec", "warnings"] } },
+    { "if": { "properties": { "event": { "const": "estimate_error" } } }, "then": { "required": ["source", "error"] } },
+    { "if": { "properties": { "event": { "const": "box_toggle" } } }, "then": { "required": ["frame", "box_id", "zone", "include"] } },
+    { "if": { "properties": { "event": { "const": "preview" } } }, "then": { "required": ["frame", "source", "route", "counts"] } },
+    { "if": { "properties": { "event": { "const": "apply" } } }, "then": { "required": ["frame", "action_id", "source", "model", "route", "counts", "created_ids", "box_ids"] } },
+    { "if": { "properties": { "event": { "const": "undo" } } }, "then": { "required": ["frame", "action_id", "deleted_ids", "kept_modified_ids", "missing_ids"] } },
+    { "if": { "properties": { "event": { "enum": ["apply_error", "undo_error"] } } }, "then": { "required": ["frame", "error"] } }
+  ]
+}
