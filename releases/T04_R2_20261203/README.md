@@ -28,3 +28,7 @@ Kiểm tra hoàn tất: 22 ca kiểm thử T04 đạt. Bộ kiểm tra T13/T09/T
 Codex đã xem các hình đối chiếu và tính lại từ tọa độ, lớp của khung dự đoán T03 và nhãn GT đã sửa. Phép kiểm tra dùng NetworkX để ghép một-một theo bốn lượt R2, độc lập với matcher.py dùng SciPy. Số lượng từng loại thao tác khớp ở 20/20 ảnh. Tổng cộng 172 thao tác. Cột independent_check_R2 ghi kết quả kiểm tra này. Hai cột human_count_R2 và reviewer_R2 dành cho người thực sự đếm và ký.
 
 Ảnh 15 có biểu tượng người đi bộ phát sáng trong hộp tín hiệu. Kết quả rà ảnh của Codex phù hợp với quyết định đã duyệt của Hùng cho GT 23 là traffic light. Kết luận này áp dụng cho đối tượng trong ảnh 15. Quy ước chung cho các ảnh khác cần người phụ trách GT xác nhận.
+
+## Kết quả rà tay R2 của Phạm Mạnh Hùng
+
+Đã nhận đủ số đếm của 20 ảnh Tune. Người rà ghi 165 thao tác, R2 tính 172. Có 17 ảnh khớp. Ảnh 04, 05 và 07 lệch lần lượt 2, 3 và 2 thao tác. Cột notes_R2 trong reports/targets_review.csv liệt kê các khung chương trình tính ở ba ảnh này. Bảng rà tay ghi tổng theo ảnh nên chưa thể xác định quyết định của người rà cho từng khung.

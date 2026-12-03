@@ -8,7 +8,7 @@
     "keep_iou": 0.5,
     "approval": "R2 approved by Nhat Anh and Duy as relayed by Hung"
   },
-  "human_review_status": "0/20 new R2 manual counts submitted",
+  "human_review_status": "20/20 R2 manual counts submitted; 17 agree and 3 differ from R2",
   "rows": 2000,
   "detection_outcomes_equal_to_v2": 2000,
   "B_full": 16569,
@@ -47,6 +47,17 @@
     "both",
     "unmatched"
   ],
-  "manual_R2_counts_submitted": 0,
-  "manual_R2_counts_required": 20
+  "manual_R2_counts_submitted": 20,
+  "manual_R2_counts_required": 20,
+  "manual_R2_comparison": {
+    "matching_images": 17,
+    "differing_image_ids": [
+      "b4e3816e-6cd8a1fe",
+      "b68e35b5-0881c831",
+      "b7df0c5f-654d495d"
+    ],
+    "human_edits": 165,
+    "R2_edits": 172,
+    "source": "reports/targets_review.csv"
+  }
 }
