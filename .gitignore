@@ -74,3 +74,13 @@ scratch/t09_fixture_*/
 !reports/m31_t13_v3/RUN_COMMANDS.txt
 !artifacts/m31_t13_v3/
 !artifacts/m31_t13_v3/*.json
+
+# T-14 candidate artifacts and acceptance evidence (no images/weights).
+!artifacts/m31_t14_v1/
+!artifacts/m31_t14_v1/*.json
+!artifacts/m31_t14_v1_r1/
+!artifacts/m31_t14_v1_r1/*.json
+!reports/m31_t14_v1/
+!reports/m31_t14_v1/*.json
+!reports/m31_t14_v1/test_log.txt
+!reports/m31_t14_v1/RUN_COMMANDS.txt

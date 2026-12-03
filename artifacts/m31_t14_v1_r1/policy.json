@@ -1,0 +1,102 @@
+{
+  "schema_version": "m31.policy.v1",
+  "status": "candidate_pending_T13_and_T14_peer_review",
+  "freeze_state": "frozen_candidate",
+  "selection_split": "Tune",
+  "scope_id": "bdd10",
+  "routes": [
+    "Full-assisted",
+    "Hybrid-assisted",
+    "Manual"
+  ],
+  "calibration_id": "cal_50981c7ffe30b3ac4901",
+  "estimator_id": "t13_cpu_v3_upstream_T04v2_22adbfcd594a",
+  "estimator_sha256": "1bea779dd47a8d4b4f522829ece75dd50aed55861d46e290ef0aa35c3a3c5acb",
+  "rules_sha256": "9c478cd537166b05a99b999b40ab5e56a9a14ca318e8b76cbb9eed2b23935507",
+  "thresholds": {
+    "schema_version": "m31.rules.v1",
+    "policy_id": "rules_t09_v1_draft",
+    "status": "draft_uncalibrated_pending_tune_and_review",
+    "default_baseline": "B1",
+    "confidence": {
+      "keep_min": 0.7,
+      "drop_max": 0.3,
+      "full_mean_min": 0.8
+    },
+    "autoqc": {
+      "degenerate_area_px2": 16.0,
+      "degenerate_side_px": 3.0,
+      "duplicate_iou": 0.85,
+      "low_confidence": 0.3,
+      "health_penalties": {
+        "degenerate_shape": 10,
+        "duplicate_shape": 10,
+        "low_confidence": 5
+      },
+      "small_side_px": 20.0,
+      "overlap_iou": 0.65
+    },
+    "metadata": {
+      "required": [
+        "weather",
+        "scene",
+        "timeofday"
+      ],
+      "allowed": {
+        "weather": [
+          "clear",
+          "overcast",
+          "partly cloudy",
+          "rainy",
+          "snowy",
+          "foggy"
+        ],
+        "scene": [
+          "city street",
+          "highway",
+          "residential",
+          "parking lot",
+          "gas stations",
+          "tunnel"
+        ],
+        "timeofday": [
+          "daytime",
+          "night",
+          "dawn/dusk"
+        ]
+      },
+      "review_weather": [
+        "rainy",
+        "snowy",
+        "foggy"
+      ],
+      "review_timeofday": [
+        "night",
+        "dawn/dusk"
+      ]
+    },
+    "sources": {
+      "contract": "WBS T-09, 2_WBS_Chi_Tiet!D13:Q13 (R2.1): B0/B1; 3 routes + QC; Manual on missing metadata/invalid input; raw preserved.",
+      "confidence": "Inherited T-05 scaffold: keep=0.70, drop=0.30, Full mean=0.80. Draft operating thresholds, not probabilities or validated cutoffs.",
+      "autoqc_health": "server.py::audit_annotations existing rectangle rules/penalties, used only as a feature; no fixed_shapes or annotation mutation.",
+      "small_and_overlap": "Deck slide 09: box <20px and IoU>0.65. Edge-touch uses exact bounds. No invented aspect-ratio cutoff.",
+      "b1_combination": "Implementation choice, not a plan-specified formula: min(confidence, geometry_health/100); flagged geometry stays review; adverse metadata prevents Full. No learned weights or P(TP) claim.",
+      "metadata": "T-02 BDD100K attributes. Undefined/missing/unknown means Manual. Review categories are a conservative draft policy pending Tune review."
+    }
+  },
+  "max_upper_to_estimated_manual_ratio": 1.0,
+  "qc_required": true,
+  "fallback": "Manual",
+  "plan_sha256": "09042abec237821ecfe0f539cca31b40f209fd0966825b2937a3404f7ac1ace7",
+  "priority": [
+    "T13 invalid/detector/metadata/scope guards",
+    "calibration compatibility",
+    "upper burden guard",
+    "retain existing Full/Hybrid; never promote Manual"
+  ],
+  "box_score_semantics": "Uncalibrated classifier P(TP) estimate. B_full conformal does not calibrate box probability.",
+  "cost_proxy_limits": "Tune unfiltered prelabels operations only; no actual time, QC, applied filtering or human edit simulation.",
+  "Nhat_limit": "Point estimate, not a calibrated manual cost bound.",
+  "unsupported_scope": "Manual; never reuse BDD10 calibration on COCO7 or changed detector/config.",
+  "policy_id": "policy_e9b2d0eb9313b7a0d322"
+}

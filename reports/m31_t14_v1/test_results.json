@@ -1,0 +1,18 @@
+{
+  "checked_at_utc": "2026-12-03T10:16:59.352223+00:00",
+  "tests_run": 60,
+  "failures": 0,
+  "errors": 0,
+  "success": true,
+  "groups": {
+    "test_t13": 12,
+    "test_t13_revision": 4,
+    "test_t14": 15
+  },
+  "not_run": [
+    {
+      "test": "test_model_identity_fail_closed_and_health_catalog",
+      "reason": "Existing T05 test requires absent yolo11n.pt. No live detector/CVAT test claim."
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "task": "T-14",
+  "owner": "Hoàng Nhật Anh",
+  "reviewer": "Phạm Mạnh Hùng",
+  "status": "technical_checks_passed_pending_T13_and_T14_peer_review",
+  "release_id": "t14_v1_on_t13_v3_T04v2_50981c7ffe30b3ac4901_runtime_r1",
+  "n_cal": 300,
+  "rank": 271,
+  "q": 8.323733459820986,
+  "interval_formula": "[max(0,Bhat-q), Bhat+q]",
+  "width_before_clipping": 16.64746691964197,
+  "calib_metadata_unknown_retained": 35,
+  "calib_excluded": [],
+  "policy_selected_on": "Tune",
+  "Tune_routes": {
+    "Hybrid-assisted": 59,
+    "Manual": 340,
+    "Full-assisted": 1
+  },
+  "threshold_ratio": 1.0,
+  "tests": {
+    "checked_at_utc": "2026-12-03T10:16:59.352223+00:00",
+    "tests_run": 60,
+    "failures": 0,
+    "errors": 0,
+    "success": true,
+    "groups": {
+      "test_t13": 12,
+      "test_t13_revision": 4,
+      "test_t14": 15
+    },
+    "not_run": [
+      {
+        "test": "test_model_identity_fail_closed_and_health_catalog",
+        "reason": "Existing T05 test requires absent yolo11n.pt. No live detector/CVAT test claim."
+      }
+    ]
+  },
+  "artifact_checks": {
+    "release_sha256": "3250132d9bccef8ee3d153a93760e4d25e440c5088e42380f92eae9c0e0781fb",
+    "n_cal": 300,
+    "rank": 271,
+    "q": 8.323733459820986,
+    "fixed_q_order_statistic_verified": true,
+    "runtime_Tune_images": 400,
+    "routes": {
+      "Hybrid-assisted": 59,
+      "Manual": 340,
+      "Full-assisted": 1
+    },
+    "review_status": "candidate_pending_T13_and_T14_peer_review",
+    "holdout_evaluation_performed": false
+  },
+  "T13_artifact_and_pinned_source_unchanged": true,
+  "T13_peer_review": "T04_v2_received_verified_pending_T13_peer_review",
+  "T14_peer_review": "not_received",
+  "T15_integration": "pending",
+  "T16_Test_and_Pilot": "not_run",
+  "runtime_revision": {
+    "version": "r1",
+    "created_at_utc": "2026-12-03T10:14:55.011553+00:00",
+    "parent_manifest_sha256": "a7e8ae7d81bd4623a9bfb2b339066e8430ceffe94f1f7cfa26059185f7c16b50",
+    "reason": "Handle malformed boxes=None through Manual instead of raising in the post-audit scope guard.",
+    "predictor_unchanged": true,
+    "calibration_bytes_unchanged": true,
+    "policy_bytes_unchanged": true,
+    "calibration_or_policy_selection_rerun": false,
+    "revision_tool_sha256": "c6e61d04c5eaa36297f8f916566a2945d39dec35062e38dfed21fb7ece74701e"
+  },
+  "policy_proxy_only": {
+    "policy_id": "policy_e9b2d0eb9313b7a0d322",
+    "ratio": 1.0,
+    "tune_images": 400,
+    "assisted_images": 60,
+    "sum_edit_gain_proxy": 588.0,
+    "mean_edit_gain_proxy_all_tune": 1.47,
+    "negative_gain_assisted_images": 0,
+    "routes": {
+      "Hybrid-assisted": 59,
+      "Manual": 340,
+      "Full-assisted": 1
+    }
+  },
+  "actual_time_saved": null,
+  "git_commit_push": "not_performed",
+  "source_files": {
+    "m31_core/conformal.py": "c1648f94b9d2c9b817d968c154e9cb33eba93c3f7946f2db03b76e6c2d78e128",
+    "m31_core/release.py": "92ce038e9f95ddda0798e44a83a8f7fe0455cb187ae054f574779a0f1212e233",
+    "configs/t14_v1_plan.json": "e7fcba7e45e22d812e1114524acd181525360925d8802509ec791ac3eecdd472",
+    "tests/test_t14.py": "cff8d12b897c7754c2524c1bcf97111c2cc66c36b073c9577e4f2b9a922fefcd",
+    "m31/T14_IMPLEMENTATION.md": "79c6aaa6b0f219ed396ff5aefb5bfa9042e2dc57ed4ee6ca5bc5eb9993880236",
+    "tools/m31_t14/checks.py": "6328e7ef357e91df63aa2ba93c8044680e9740b8fd513140fd75e47948ad1666",
+    "tools/m31_t14/dataset.py": "7b881089d09ede9a2b82164e24fb27d482ddfa92bc1f91d853ea0235b0f36a48",
+    "tools/m31_t14/refresh_runtime.py": "c6e61d04c5eaa36297f8f916566a2945d39dec35062e38dfed21fb7ece74701e",
+    "tools/m31_t14/run.py": "9990210e11127203c81c32b85a55a3c4ea966500b8631e99f8958377dd99d68a",
+    "tools/m31_t14/__init__.py": "c768821477708d7e625b1908eea36d31a5bb1ad550f3378a2c70f96156641e6e"
+  }
+}
