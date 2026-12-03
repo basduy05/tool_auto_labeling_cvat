@@ -5,6 +5,13 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 ---
 
+## [Unreleased]
+
+### Thêm mới
+- Tab **M31** trong widget với 3 chế độ Manual / Base / M31. Bảng score, effort, route và QC đọc từ `/m31/audit`, cache hoặc fixture. Phải xem trước mới áp dụng được. Chỉ tạo shape mới, và hoàn tác chỉ xóa shape M31 còn nguyên. Có log phiên Pilot (`docs/m31/`).
+
+### Sửa lỗi
+- `tools/propagate_bundle.py` bỏ sót `AutoCVAT_Extension/bundle.js` và `AutoCVAT_Extension.zip`. Nay cập nhật cả 4 bundle và so SHA-256 sau khi chép.
 
 ## [2.16.0] - 2026-11-26
 

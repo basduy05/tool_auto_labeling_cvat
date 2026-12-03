@@ -1,0 +1,57 @@
+{
+  "selection_candidate": "bdd10_yolo26s_detectionbench",
+  "weights_path": "weights/bdd10_best.pt",
+  "expected_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+  "scope_id": "bdd10",
+  "device": "cpu",
+  "profile": {
+    "perf_cpu_csv": "reports\\m31_t07\\perf_cpu.csv",
+    "rows": [
+      {
+        "run_tag": "bdd10_yolo26s_detectionbench_cpu",
+        "phase_mode": "cache_only",
+        "model_resolved": "bdd10_best.pt",
+        "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+        "scope_id": "bdd10",
+        "device": "cpu",
+        "precision": "fp32",
+        "imgsz": 640,
+        "batch_size": 1,
+        "n_target": 100,
+        "n_processed": 100,
+        "resumed_skipped": 0,
+        "zero_box_count": 0,
+        "model_load_ms": "N/A",
+        "cache_read_ms": 93.086,
+        "inference_p50_ms": "N/A",
+        "inference_p95_ms": "N/A",
+        "inference_mean_ms": "N/A",
+        "inference_total_ms": "N/A",
+        "audit_p50_ms": 0.033,
+        "audit_p95_ms": 0.088,
+        "audit_mean_ms": 0.041,
+        "audit_total_ms": 4.119,
+        "export_p50_ms": 1.032,
+        "export_p95_ms": 2.407,
+        "export_total_ms": 119.078,
+        "export_batch_xml_ms": 133.571,
+        "retry_timeout_total_ms": 0.0,
+        "preparation_wall_ms": 374.646,
+        "errors_o08_count": 0,
+        "cpu_model": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+        "cpu_logical_cores": 12,
+        "rss_peak_mb": 75.76,
+        "ram_status": "measured_psutil",
+        "gpu_name": "N/A",
+        "gpu_vram_mb": "N/A"
+      }
+    ],
+    "errors_o08": [],
+    "model_resolved": "bdd10_best.pt",
+    "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+    "scope_id": "bdd10"
+  },
+  "mirrored_root_files": [
+    "D:\\VinUni\\GroupProject\\tool_auto_labeling_cvat\\perf_cpu.csv"
+  ]
+}

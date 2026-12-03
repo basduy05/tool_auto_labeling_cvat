@@ -1,0 +1,8 @@
+# M31 T-07 Model Adapter & Core Smoke Log (2026-12-02T17:30:41.016849+00:00)
+# weights=weights\bdd10_best.pt scope_id=bdd10
+[PASS] missing_weights: resolve_weights->ModelWeightsNotFoundError; FailClosedDetector->FileNotFoundError(FAIL-CLOSED: Missing weights for 'smoke_missing' at 'reports\m31_t07\smoke_tmp\non_existent_t07_weights.pt'. Requested weights 'reports\m31_t07\smoke_tmp\non_existent_t07_weights.pt' not found on disk (fail-closed mode).); server.load_model_with_identity(strict=True)->ModelWeightsNotFoundError(Requested weights 'non_existent_t07_weights.pt' not found on disk (fail-closed mode).)
+[PASS] resolved_mismatch: actual_sha256=47a879aff374... rejected wrong_sha=000000000000... across detector_adapter, FailClosedDetector (FAIL-CLOSED: SHA-256 mismatch for 'smoke_bad_sha': SHA-256 mismatch for 'weights\bdd10_best.pt' (D:\VinUni\GroupProject\tool_auto_labeling_cvat\weights\bdd10_best.pt): expected 0000000000000000000000000000000000000000000000000000000000000000, got 47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0.), and server.load_model_with_identity
+[PASS] zero_box: quality_score=None, route=Manual, qc_flag=True, reasons=['no_predictions'], xml_roundtrip=passed (0 boxes)
+[PASS] corrupt_input: run_yolo_inference/FailClosedDetector/server.decode_image_bytes->ValueError(Failed to decode image: reports\m31_t07\smoke_tmp\corrupt_image.jpg); GT guard rejected 'ground_truth' & 'gt_json_path'->GroundTruthForbiddenError
+[PASS] confidence_0_100: legacy [87, 42, 100, 1] -> [0.87, 0.42, 1.0, 0.01], raw_confidence_scale='0_100', raw_immutable=True, input_unchanged=True, m31_core route=Hybrid-assisted
+[PASS] bdd10_pred_aliases: person->pedestrian, motor->motorcycle, bike->bicycle (all in_supported_scope=True)
