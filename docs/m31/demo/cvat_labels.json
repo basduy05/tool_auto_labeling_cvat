@@ -1,0 +1,52 @@
+[
+ {
+  "name": "person",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "car",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "bus",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "truck",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "motor",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "bike",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "traffic light",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "traffic sign",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "rider",
+  "type": "rectangle",
+  "attributes": []
+ },
+ {
+  "name": "train",
+  "type": "rectangle",
+  "attributes": []
+ }
+]
