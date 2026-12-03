@@ -22,3 +22,9 @@ python -m tools.m31_t13.checks --reports reports/r2_repeat --artifact artifacts/
 Bản ghi đầu vào lúc huấn luyện nằm ở t13_input_receipt.json. evaluator_regression.json bổ sung trạng thái sau khi chạy. Phiên bản thư viện và mã băm mô hình có trong t13_model/artifact_manifest.json. Khi nhập nhánh này vào main, dùng Squash and merge để commit ZIP cũ không đi vào lịch sử main.
 
 Kiểm tra hoàn tất: 22 ca kiểm thử T04 đạt. Bộ kiểm tra T13/T09/T05 chạy 45 ca, tất cả đạt. Một ca ngoài bộ này cần yolo11n.pt. Đã kiểm tra mô hình khi nạp lại trên cả 400 ảnh Tune. Patch đi kèm cập nhật hai giá trị IoU trong dữ liệu kiểm thử T13 để phản ánh R2.
+
+## Đối chiếu lại 20 ảnh Tune
+
+Codex đã xem các hình đối chiếu và tính lại từ tọa độ, lớp của khung dự đoán T03 và nhãn GT đã sửa. Phép kiểm tra dùng NetworkX để ghép một-một theo bốn lượt R2, độc lập với matcher.py dùng SciPy. Số lượng từng loại thao tác khớp ở 20/20 ảnh. Tổng cộng 172 thao tác. Cột independent_check_R2 ghi kết quả kiểm tra này. Hai cột human_count_R2 và reviewer_R2 dành cho người thực sự đếm và ký.
+
+Ảnh 15 có biểu tượng người đi bộ phát sáng trong hộp tín hiệu. Kết quả rà ảnh của Codex phù hợp với quyết định đã duyệt của Hùng cho GT 23 là traffic light. Kết luận này áp dụng cho đối tượng trong ảnh 15. Quy ước chung cho các ảnh khác cần người phụ trách GT xác nhận.
