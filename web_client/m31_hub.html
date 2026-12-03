@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M31 Control Hub · Dataset Pre-label Audit & Smart CVAT Orchestrator</title>
+  <style>
+    :root {
+      --bg: #fafaf9;
+      --card: #ffffff;
+      --accent: #fbbf24;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #000000;
+      --ok-bg: #dcfce7;
+      --ok-fg: #14532d;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+      --err-bg: #fef2f2;
+      --err-fg: #991b1b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: var(--bg);
+      background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+      background-size: 16px 16px;
+      color: var(--ink);
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px; background: var(--accent); border: 2.5px solid var(--border);
+      border-radius: 6px; box-shadow: 4px 4px 0 var(--border); margin-bottom: 18px;
+    }
+    .topbar h1 { margin: 0; font-size: 20px; font-weight: 900; }
+    .topbar small { display: block; font-weight: 700; color: #451a03; margin-top: 2px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      background: #fff; border: 2px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 800;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; border: 1px solid #000; }
+    .dot.ok { background: #16a34a; }
+    .dot.err { background: #dc2626; }
+
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn {
+      cursor: pointer; font-weight: 800; font-size: 13px; padding: 9px 14px;
+      background: #fff; border: 2px solid var(--border); border-radius: 6px; box-shadow: 2px 2px 0 var(--border);
+    }
+    .tab-btn.active { background: #000; color: var(--accent); }
+
+    .card {
+      background: var(--card); border: 2.5px solid var(--border); border-radius: 6px;
+      padding: 16px; margin-bottom: 16px; box-shadow: 4px 4px 0 var(--border);
+    }
+    .card h2 { margin: 0 0 10px; font-size: 16px; font-weight: 900; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 12px 0; }
+    label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 4px; color: var(--ink); }
+    input[type="text"], input[type="password"], input[type="number"], select {
+      width: 100%; padding: 8px 10px; border: 2px solid var(--border); border-radius: 5px;
+      font-size: 13px; font-weight: 600; background: #fff;
+    }
+    .dropzone {
+      border: 2.5px dashed var(--border); border-radius: 6px; padding: 20px; text-align: center;
+      background: #fffbeb; cursor: pointer; margin-bottom: 12px; font-weight: 700;
+    }
+    .dropzone.drag { background: #fef3c7; }
+    .btn {
+      cursor: pointer; font-weight: 800; font-size: 13px; padding: 9px 14px;
+      border: 2px solid var(--border); border-radius: 5px; box-shadow: 2.5px 2.5px 0 var(--border);
+      background: #fff; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn.primary { background: var(--accent); }
+    .btn.dark { background: #000; color: var(--accent); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+
+    .kpi {
+      background: #fffbeb; border: 2px solid var(--border); border-radius: 6px; padding: 10px 12px;
+    }
+    .kpi small { display: block; font-size: 11px; font-weight: 800; color: var(--muted); }
+    .kpi strong { display: block; font-size: 20px; font-weight: 900; margin-top: 3px; }
+    .gate {
+      display: inline-block; padding: 4px 10px; border-radius: 5px; border: 2px solid #000; font-weight: 900; font-size: 12px;
+    }
+    .gate.PASS_TO_CVAT { background: var(--ok-bg); color: var(--ok-fg); }
+    .gate.REVIEW_WARNING { background: var(--warn-bg); color: var(--warn-fg); }
+    .gate.HOLD_LOW_QUALITY { background: var(--err-bg); color: var(--err-fg); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+    th, td { border-bottom: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 900; }
+    .status-box { padding: 10px 12px; border-radius: 5px; border: 2px solid var(--border); margin-top: 10px; font-weight: 700; font-size: 13px; display: none; }
+    .status-box.ok { display: block; background: var(--ok-bg); color: var(--ok-fg); }
+    .status-box.err { display: block; background: var(--err-bg); color: var(--err-fg); }
+    .status-box.info { display: block; background: #e0f2fe; color: #075985; }
+    .warn-list { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; color: #92400e; font-weight: 700; }
+    .tag { display: inline-block; padding: 1px 6px; border: 1px solid #000; border-radius: 4px; font-size: 11px; font-weight: 800; margin-right: 3px; background: #f8fafc; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header class="topbar">
+    <div>
+      <h1>M31 Control Hub · AutoCVAT Pre-label Audit &amp; CVAT Orchestrator</h1>
+      <small>Upload Dataset ZIP → Đánh giá &amp; Sàng lọc L2D/Conformal → Tách Task/Job CVAT thông minh → Audit toàn Task CVAT</small>
+    </div>
+    <div class="pill"><span id="srv-dot" class="dot"></span><span id="srv-text">Đang kiểm tra Server…</span></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="zip">1. Upload ZIP &amp; Phân tích Pre-label</button>
+    <button class="tab-btn" data-tab="cvat">2. Đánh giá toàn Task / Job CVAT hiện có</button>
+  </nav>
+
+  <!-- TAB 1: UPLOAD ZIP & SMART SPLIT -->
+  <section id="panel-zip">
+    <div class="card">
+      <h2>Bước 1 · Upload bộ Dataset (.zip)</h2>
+      <div id="zip-drop" class="dropzone">
+        Kéo thả file <code>.zip</code> vào đây hoặc bấm để chọn (hỗ trợ ZIP chỉ ảnh, hoặc ảnh kèm CVAT 1.1 XML / YOLO TXT / COCO JSON / metadata.csv)
+        <div id="zip-name" style="margin-top:6px; color:#92400e;"></div>
+        <input type="file" id="zip-file" accept=".zip" hidden />
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="zip-mode">Chế độ Pre-label</label>
+          <select id="zip-mode">
+            <option value="auto">Tự nhận diện (Có XML/YOLO/COCO thì audit sẵn; thiếu thì chạy Detector)</option>
+            <option value="detector">Chỉ dùng ảnh → Chạy Detector đã khóa để sinh Pre-label</option>
+            <option value="existing">Chỉ đọc Pre-label có sẵn trong ZIP (không chạy Detector trừ khi tích chéo)</option>
+          </select>
+        </div>
+        <div>
+          <label for="zip-model">Detector Model</label>
+          <input type="text" id="zip-model" value="weights/bdd10_best.pt" />
+        </div>
+        <div>
+          <label for="zip-scope">Scope / Bộ lớp chuẩn</label>
+          <select id="zip-scope">
+            <option value="bdd10">bdd10 (10 lớp BDD100K chuẩn)</option>
+            <option value="coco7_bdd10_fallback">coco7_bdd10_fallback (7 lớp giao thông COCO)</option>
+          </select>
+        </div>
+        <div>
+          <label for="zip-baseline">Chế độ Chấm điểm &amp; Conformal</label>
+          <select id="zip-baseline">
+            <option value="r2">R2 Calibrated (track_a_light_linear + Split Conformal C90)</option>
+            <option value="B1">B1 Heuristic Rules (MVP fallback)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:10px;">
+        <div>
+          <label>Môi trường mặc định (áp dụng nếu ZIP không có metadata.csv)</label>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+            <select id="meta-weather">
+              <option value="">Thời tiết (để trống = Guard Manual)</option>
+              <option value="clear" selected>clear</option>
+              <option value="overcast">overcast</option>
+              <option value="partly cloudy">partly cloudy</option>
+              <option value="rainy">rainy</option>
+              <option value="snowy">snowy</option>
+              <option value="foggy">foggy</option>
+            </select>
+            <select id="meta-scene">
+              <option value="">Bối cảnh</option>
+              <option value="city street" selected>city street</option>
+              <option value="highway">highway</option>
+              <option value="residential">residential</option>
+              <option value="parking lot">parking lot</option>
+              <option value="gas stations">gas stations</option>
+              <option value="tunnel">tunnel</option>
+            </select>
+            <select id="meta-time">
+              <option value="">Thời điểm</option>
+              <option value="daytime" selected>daytime</option>
+              <option value="night">night</option>
+              <option value="dawn/dusk">dawn/dusk</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="zip-qa-pct">Ngân sách Targeted QA Queue (% top ảnh rủi ro)</label>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <input type="number" id="zip-qa-pct" value="20" min="5" max="100" style="width:90px;" />
+            <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:700;">
+              <input type="checkbox" id="zip-crosscheck" /> Chạy chéo Detector nếu XML/YOLO thiếu confidence
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button id="btn-upload-audit" class="btn primary">Phân tích &amp; Chấm điểm Dataset ZIP</button>
+      </div>
+      <div id="zip-status" class="status-box"></div>
+    </div>
+
+    <!-- SPLIT & PUSH PANEL -->
+    <div id="zip-results" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2 style="margin:0;">Kết quả Phân tích Bộ Pre-label</h2>
+          <div id="zip-gate-badge"></div>
+        </div>
+        <div id="zip-kpis" class="grid-4"></div>
+        <ul id="zip-warnings" class="warn-list"></ul>
+        <div class="row-actions" id="zip-exports"></div>
+      </div>
+
+      <div class="card">
+        <h2>Bước 2 · Tách thành Task / Job tối ưu sang CVAT</h2>
+        <div class="grid-2">
+          <div>
+            <label for="split-strategy">Chiến lược tách Job / Task</label>
+            <select id="split-strategy">
+              <option value="by_route">Tách theo Route M31 (Full FastReview / Hybrid Filtered / Manual Clean-Slate)</option>
+              <option value="load_balanced_effort">Cân bằng tải theo Tổng Edit-Units dự kiến (Σ B_hat)</option>
+              <option value="fixed_size">Chia đều N ảnh / Job + gắn nhãn tags M31</option>
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div>
+              <label for="split-param-jobs">Số Job cân bằng tải (K)</label>
+              <input type="number" id="split-param-jobs" value="3" min="1" max="30" />
+            </div>
+            <div>
+              <label for="split-param-size">Số ảnh / Job (fixed)</label>
+              <input type="number" id="split-param-size" value="50" min="1" max="500" />
+            </div>
+          </div>
+          <div>
+            <label for="cvat-url">CVAT Server URL</label>
+            <input type="text" id="cvat-url" value="http://localhost:8080" />
+          </div>
+          <div>
+            <label for="cvat-token">CVAT API Token</label>
+            <input type="password" id="cvat-token" placeholder="Dán Token từ CVAT (lưu cục bộ trình duyệt)" />
+          </div>
+          <div>
+            <label for="cvat-project">Tên CVAT Project</label>
+            <input type="text" id="cvat-project" value="M31_Production_Batches" />
+          </div>
+          <div style="display:flex; flex-direction:column; justify-content:flex-end; gap:6px;">
+            <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" id="opt-hybrid-filter" checked /> Lọc box rác đỏ (Hybrid) &amp; Xóa trắng ca Manual (tránh Anchoring Bias)</label>
+            <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" id="opt-attach-tags" checked /> Tự gắn CVAT Frame Tags (<code>m31:full/hybrid/manual/qc-required/zero-box</code>)</label>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button id="btn-preview-split" class="btn">Xem trước Bảng Chia Job/Task</button>
+          <button id="btn-push-cvat" class="btn dark">Đẩy tách Job/Task lên CVAT ngay</button>
+          <a id="btn-dl-split-xml" class="btn" href="#">Tải gói XML đã tách (.zip)</a>
+        </div>
+        <div id="split-preview-table"></div>
+        <div id="cvat-push-status" class="status-box"></div>
+        <div id="cvat-push-links"></div>
+      </div>
+
+      <div class="card">
+        <h2>Targeted QA Priority Queue (Top Frame cần duyệt)</h2>
+        <table>
+          <thead><tr><th>#</th><th>Ảnh</th><th>Route</th><th>Score</th><th>B_hat [C90]</th><th>Risk</th><th>Lý do ưu tiên QA</th><th>Tags</th></tr></thead>
+          <tbody id="zip-qa-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: AUDIT EXISTING CVAT TASK / JOB -->
+  <section id="panel-cvat" class="hidden">
+    <div class="card">
+      <h2>Kiểm định Toàn bộ Pre-label trong Task / Job CVAT hiện có</h2>
+      <div class="grid-2">
+        <div>
+          <label for="audit-cvat-url">CVAT Server URL</label>
+          <input type="text" id="audit-cvat-url" value="http://localhost:8080" />
+        </div>
+        <div>
+          <label for="audit-cvat-token">CVAT API Token</label>
+          <input type="password" id="audit-cvat-token" placeholder="Dán Token từ CVAT" />
+        </div>
+        <div>
+          <label for="audit-task-id">CVAT Task ID (để audit tất cả Job của Task)</label>
+          <input type="number" id="audit-task-id" placeholder="VD: 47" />
+        </div>
+        <div>
+          <label for="audit-job-id">Hoặc CVAT Job ID cụ thể</label>
+          <input type="number" id="audit-job-id" placeholder="VD: 45" />
+        </div>
+      </div>
+      <div class="row-actions">
+        <label style="display:flex; align-items:center; gap:6px; margin:0;">
+          <input type="checkbox" id="audit-crosscheck" /> Chạy chéo Detector <code>bdd10_best.pt</code> (khuyến nghị nếu box CVAT chưa có thuộc tính confidence)
+        </label>
+      </div>
+      <div class="row-actions">
+        <button id="btn-audit-cvat" class="btn primary">Quét &amp; Đánh giá toàn bộ Task/Job CVAT</button>
+      </div>
+      <div id="cvat-audit-status" class="status-box"></div>
+    </div>
+
+    <div id="cvat-audit-results" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2 id="cvat-audit-title" style="margin:0;">Kết quả Audit Task CVAT</h2>
+          <div id="cvat-audit-gate"></div>
+        </div>
+        <div id="cvat-audit-kpis" class="grid-4"></div>
+        <ul id="cvat-audit-warnings" class="warn-list"></ul>
+        <div class="row-actions">
+          <button id="btn-apply-cvat-tags" class="btn dark">Gắn Tags phân loại M31 lên các frame CVAT</button>
+          <span id="cvat-audit-exports"></span>
+        </div>
+        <div id="cvat-tag-status" class="status-box"></div>
+      </div>
+      <div class="card">
+        <h2>Hàng đợi QA ưu tiên trên CVAT Task/Job</h2>
+        <table>
+          <thead><tr><th>#</th><th>Ảnh</th><th>Job</th><th>Route</th><th>B_hat</th><th>Risk</th><th>Lý do QA</th><th>Mở CVAT</th></tr></thead>
+          <tbody id="cvat-qa-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const qs = (s) => document.querySelector(s);
+  let activeBatchId = null;
+  let activeCvatBatchId = null;
+  let activeCvatTaskId = null;
+
+  // Persist token convenience
+  try {
+    const savedTok = localStorage.getItem('m31_cvat_token') || '';
+    const savedUrl = localStorage.getItem('m31_cvat_url') || 'http://localhost:8080';
+    qs('#cvat-token').value = savedTok;
+    qs('#audit-cvat-token').value = savedTok;
+    qs('#cvat-url').value = savedUrl;
+    qs('#audit-cvat-url').value = savedUrl;
+  } catch {}
+
+  const syncTokenStorage = (urlEl, tokEl) => {
+    try {
+      if (urlEl.value) localStorage.setItem('m31_cvat_url', urlEl.value.trim());
+      if (tokEl.value) localStorage.setItem('m31_cvat_token', tokEl.value.trim());
+      qs('#cvat-token').value = tokEl.value;
+      qs('#audit-cvat-token').value = tokEl.value;
+    } catch {}
+  };
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const t = btn.dataset.tab;
+      qs('#panel-zip').classList.toggle('hidden', t !== 'zip');
+      qs('#panel-cvat').classList.toggle('hidden', t !== 'cvat');
+    });
+  });
+
+  // Server health check
+  fetch('/health').then(r => r.json()).then(d => {
+    qs('#srv-dot').classList.add('ok');
+    qs('#srv-text').textContent = `Online · v${d.version} (${d.device_name})`;
+  }).catch(() => {
+    qs('#srv-dot').classList.add('err');
+    qs('#srv-text').textContent = 'Mất kết nối Server';
+  });
+
+  // Dropzone
+  const drop = qs('#zip-drop');
+  const fileIn = qs('#zip-file');
+  drop.addEventListener('click', () => fileIn.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('drag');
+    if (e.dataTransfer.files.length) {
+      fileIn.files = e.dataTransfer.files;
+      qs('#zip-name').textContent = `Đã chọn: ${fileIn.files[0].name} (${(fileIn.files[0].size/1048576).toFixed(2)} MB)`;
+    }
+  });
+  fileIn.addEventListener('change', () => {
+    if (fileIn.files.length) {
+      qs('#zip-name').textContent = `Đã chọn: ${fileIn.files[0].name} (${(fileIn.files[0].size/1048576).toFixed(2)} MB)`;
+    }
+  });
+
+  function setStatus(el, msg, cls) {
+    el.className = 'status-box ' + cls;
+    el.textContent = msg;
+  }
+
+  function renderKpis(container, summary) {
+    const rc = summary.route_counts || {};
+    const roi = summary.roi_estimate_illustrative || {};
+    const bnd = summary.aggregate_conformal_sum_bounds || [0, 0];
+    container.innerHTML = `
+      <div class="kpi"><small>Ảnh / Box thô / Zero-box</small><strong>${summary.n_images} / ${summary.total_boxes} / ${summary.zero_box_images}</strong></div>
+      <div class="kpi"><small>Route (Full / Hybrid / Manual)</small><strong>${rc['Full-assisted']||0} / ${rc['Hybrid-assisted']||0} / ${rc['Manual']||0}</strong></div>
+      <div class="kpi"><small>Tổng Edit-Units B_hat [C90]</small><strong>${summary.total_expected_edit_burden} [${bnd[0]}..${bnd[1]}]</strong></div>
+      <div class="kpi"><small>Tiết kiệm ước tính (ROI minh họa)</small><strong>${roi.estimated_saved_pct}% (${roi.estimated_manual_hours}h → ${roi.estimated_assisted_hours}h)</strong></div>
+    `;
+  }
+
+  function defaultMetaObj() {
+    const w = qs('#meta-weather').value, s = qs('#meta-scene').value, t = qs('#meta-time').value;
+    if (!w || !s || !t) return null;
+    return { weather: w, scene: s, timeofday: t };
+  }
+
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  qs('#btn-upload-audit').addEventListener('click', async () => {
+    const st = qs('#zip-status');
+    if (!fileIn.files.length) {
+      setStatus(st, 'Vui lòng chọn hoặc kéo thả một file .zip trước.', 'err');
+      return;
+    }
+    const fd = new FormData();
+    fd.append('file', fileIn.files[0]);
+    fd.append('model_name', qs('#zip-model').value.trim() || 'weights/bdd10_best.pt');
+    fd.append('scope_id', qs('#zip-scope').value);
+    fd.append('baseline', qs('#zip-baseline').value);
+    fd.append('prelabel_mode', qs('#zip-mode').value);
+    fd.append('cross_check', qs('#zip-crosscheck').checked ? 'true' : 'false');
+    fd.append('qa_budget_pct', qs('#zip-qa-pct').value || '20');
+    const dm = defaultMetaObj();
+    if (dm) fd.append('default_metadata', JSON.stringify(dm));
+
+    setStatus(st, 'Đang giải nén, nhận diện pre-label và chấm điểm M31 toàn dataset…', 'info');
+    qs('#btn-upload-audit').disabled = true;
+    try {
+      const resp = await fetch('/m31/dataset/upload_audit', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
+      activeBatchId = data.batch_id;
+      setStatus(st, `Hoàn tất phân tích (${data.detected_format}). Batch ID: ${data.batch_id}`, 'ok');
+      qs('#zip-results').classList.remove('hidden');
+
+      const g = data.summary.quality_gate;
+      qs('#zip-gate-badge').innerHTML = `<span class="gate ${esc(g)}">Gate: ${esc(g)}</span>`;
+      renderKpis(qs('#zip-kpis'), data.summary);
+      qs('#zip-warnings').innerHTML = (data.summary.warnings || []).map(w => `<li>${esc(w)}</li>`).join('');
+      qs('#zip-exports').innerHTML = `
+        <a class="btn" href="/m31/dataset/${encodeURIComponent(activeBatchId)}/export?format=html" target="_blank">Báo cáo Điều hành (.html)</a>
+        <a class="btn" href="/m31/dataset/${encodeURIComponent(activeBatchId)}/export?format=csv">Hàng đợi QA (.csv)</a>
+        <a class="btn" href="/m31/dataset/${encodeURIComponent(activeBatchId)}/export?format=json">Tóm tắt (.json)</a>
+      `;
+      updateSplitExportLink();
+      qs('#zip-qa-body').innerHTML = (data.qa_queue || []).map(r => `
+        <tr>
+          <td>${r.rank}</td><td>${esc(r.file_name)}</td><td><strong>${esc(r.route)}</strong></td>
+          <td>${r.quality_score ?? 'N/A'}</td>
+          <td>${r.expected_edit_burden ?? 'N/A'} ${r.interval ? `[${r.interval[0].toFixed(1)}..${r.interval[1].toFixed(1)}]` : ''}</td>
+          <td>${r.risk_score}</td><td>${esc((r.risk_reasons||[]).join(', '))}</td>
+          <td>${(r.tags||[]).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td>
+        </tr>
+      `).join('');
+      await previewSplit();
+    } catch (e) {
+      setStatus(st, 'Lỗi phân tích ZIP: ' + e.message, 'err');
+    } finally {
+      qs('#btn-upload-audit').disabled = false;
+    }
+  });
+
+  function currentSplitBody() {
+    return {
+      batch_id: activeBatchId,
+      strategy: qs('#split-strategy').value,
+      num_jobs: Number(qs('#split-param-jobs').value || 3),
+      segment_size: Number(qs('#split-param-size').value || 50),
+      hybrid_filter: qs('#opt-hybrid-filter').checked,
+      attach_tags: qs('#opt-attach-tags').checked,
+    };
+  }
+
+  function updateSplitExportLink() {
+    if (!activeBatchId) return;
+    const b = currentSplitBody();
+    qs('#btn-dl-split-xml').href = `/m31/dataset/${encodeURIComponent(activeBatchId)}/export?format=split_xml_zip&strategy=${encodeURIComponent(b.strategy)}&num_jobs=${b.num_jobs}&segment_size=${b.segment_size}&hybrid_filter=${b.hybrid_filter}`;
+  }
+
+  async function previewSplit() {
+    if (!activeBatchId) return;
+    updateSplitExportLink();
+    const resp = await fetch('/m31/dataset/split_plan', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(currentSplitBody())
+    });
+    const data = await resp.json();
+    if (!resp.ok) return;
+    const rows = (data.split_plan.buckets || []).map(b => `
+      <tr>
+        <td><strong>${esc(b.name)}</strong></td><td>${esc(b.bucket_type)}</td><td>${b.n_images}</td>
+        <td>${b.raw_boxes} → ${b.pushed_boxes}</td><td>${b.expected_edit_burden_sum}</td>
+        <td>F:${b.route_counts['Full-assisted']||0} / H:${b.route_counts['Hybrid-assisted']||0} / M:${b.route_counts['Manual']||0}</td>
+      </tr>
+    `).join('');
+    qs('#split-preview-table').innerHTML = `<table><thead><tr><th>Task/Job Dự kiến</th><th>Nhóm</th><th>Số ảnh</th><th>Box thô → Box đẩy</th><th>Tổng B_hat</th><th>Route</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  qs('#btn-preview-split').addEventListener('click', previewSplit);
+  qs('#split-strategy').addEventListener('change', previewSplit);
+
+  qs('#btn-push-cvat').addEventListener('click', async () => {
+    const st = qs('#cvat-push-status');
+    syncTokenStorage(qs('#cvat-url'), qs('#cvat-token'));
+    const body = {
+      ...currentSplitBody(),
+      cvat_url: qs('#cvat-url').value.trim(),
+      token: qs('#cvat-token').value.trim(),
+      project_name: qs('#cvat-project').value.trim() || 'M31_Production_Batches',
+    };
+    if (!body.token) {
+      setStatus(st, 'Vui lòng nhập CVAT API Token trước khi đẩy lên CVAT.', 'err');
+      return;
+    }
+    setStatus(st, 'Đang tạo Project/Task/Job, upload ảnh, đẩy box lọc & gắn tags M31 lên CVAT…', 'info');
+    qs('#btn-push-cvat').disabled = true;
+    try {
+      const resp = await fetch('/m31/dataset/split_push_cvat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
+      setStatus(st, `Đã đẩy thành công ${data.cvat.tasks.length} Task lên CVAT Project "${data.cvat.project.name}"!`, 'ok');
+      qs('#cvat-push-links').innerHTML = `
+        <p><a class="btn primary" href="${esc(data.cvat.project.url)}" target="_blank">Mở CVAT Project #${data.cvat.project.id}</a></p>
+        <ul>${data.cvat.tasks.map(t => `<li><strong>${esc(t.name)}</strong> (${t.n_images} ảnh, ${t.shapes_pushed} boxes, ${t.tags_pushed} tags) — ${t.jobs.map(j => `<a href="${esc(j.job_url)}" target="_blank">Mở Job #${j.job_id}</a>`).join(' · ')}</li>`).join('')}</ul>
+      `;
+    } catch (e) {
+      setStatus(st, 'Đẩy CVAT thất bại: ' + e.message, 'err');
+    } finally {
+      qs('#btn-push-cvat').disabled = false;
+    }
+  });
+
+  // TAB 2: AUDIT EXISTING CVAT TASK
+  qs('#btn-audit-cvat').addEventListener('click', async () => {
+    const st = qs('#cvat-audit-status');
+    syncTokenStorage(qs('#audit-cvat-url'), qs('#audit-cvat-token'));
+    const tid = qs('#audit-task-id').value ? Number(qs('#audit-task-id').value) : null;
+    const jid = qs('#audit-job-id').value ? Number(qs('#audit-job-id').value) : null;
+    const tok = qs('#audit-cvat-token').value.trim();
+    if (!tok || (!tid && !jid)) {
+      setStatus(st, 'Vui lòng nhập CVAT Token và ít nhất Task ID hoặc Job ID.', 'err');
+      return;
+    }
+    setStatus(st, 'Đang kéo frames + pre-label từ CVAT và chạy kiểm định M31…', 'info');
+    qs('#btn-audit-cvat').disabled = true;
+    try {
+      const resp = await fetch('/m31/cvat/audit_task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cvat_url: qs('#audit-cvat-url').value.trim(),
+          token: tok,
+          task_id: tid,
+          job_id: jid,
+          cross_check: qs('#audit-crosscheck').checked,
+          default_metadata: defaultMetaObj(),
+          qa_budget_pct: Number(qs('#zip-qa-pct').value || 25),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
+      activeCvatBatchId = data.batch_id;
+      activeCvatTaskId = data.task_id;
+      setStatus(st, `Đã audit Task #${data.task_id} (${data.jobs_audited.length} Job, ${data.summary.n_images} ảnh).`, 'ok');
+      qs('#cvat-audit-results').classList.remove('hidden');
+      qs('#cvat-audit-title').textContent = `Task #${data.task_id}: ${data.task_name || ''}`;
+      qs('#cvat-audit-gate').innerHTML = `<span class="gate ${esc(data.summary.quality_gate)}">Gate: ${esc(data.summary.quality_gate)}</span>`;
+      renderKpis(qs('#cvat-audit-kpis'), data.summary);
+      qs('#cvat-audit-warnings').innerHTML = (data.summary.warnings || []).map(w => `<li>${esc(w)}</li>`).join('');
+      qs('#cvat-audit-exports').innerHTML = `
+        <a class="btn" href="/m31/dataset/${encodeURIComponent(activeCvatBatchId)}/export?format=html" target="_blank">Báo cáo (.html)</a>
+        <a class="btn" href="/m31/dataset/${encodeURIComponent(activeCvatBatchId)}/export?format=csv">QA Queue (.csv)</a>
+      `;
+      const byId = {};
+      (data.items || []).forEach(it => { byId[it.image_id] = it; });
+      qs('#cvat-qa-body').innerHTML = (data.qa_queue || []).map(r => {
+        const it = byId[r.image_id] || {};
+        return `<tr>
+          <td>${r.rank}</td><td>${esc(r.file_name)}</td><td>#${it.job_id ?? '?'} (f.${it.frame ?? '?'})</td>
+          <td><strong>${esc(r.route)}</strong></td><td>${r.expected_edit_burden ?? 'N/A'}</td>
+          <td>${r.risk_score}</td><td>${esc((r.risk_reasons||[]).join(', '))}</td>
+          <td>${it.job_url ? `<a href="${esc(it.job_url)}" target="_blank">Mở Job</a>` : ''}</td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      setStatus(st, 'Lỗi audit CVAT Task: ' + e.message, 'err');
+    } finally {
+      qs('#btn-audit-cvat').disabled = false;
+    }
+  });
+
+  qs('#btn-apply-cvat-tags').addEventListener('click', async () => {
+    const st = qs('#cvat-tag-status');
+    if (!activeCvatBatchId || !activeCvatTaskId) return;
+    setStatus(st, 'Đang gắn frame tags m31:* lên CVAT (không sửa box)…', 'info');
+    try {
+      const resp = await fetch('/m31/cvat/apply_tags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batch_id: activeCvatBatchId,
+          cvat_url: qs('#audit-cvat-url').value.trim(),
+          token: qs('#audit-cvat-token').value.trim(),
+          task_id: activeCvatTaskId,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
+      setStatus(st, `Đã gắn ${data.tags_created} tag phân loại M31 trên ${data.jobs_updated.length} Job.`, 'ok');
+    } catch (e) {
+      setStatus(st, 'Gắn tag thất bại: ' + e.message, 'err');
+    }
+  });
+})();
+</script>
+</body>
+</html>

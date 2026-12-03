@@ -1,156 +1,197 @@
 {
-  "model_mode": "ml",
-  "selected_candidate": "linear_cpu",
-  "eligible_candidates": [
-    "linear_cpu"
-  ],
-  "reference_limits": {
-    "MAE_B_full_strictly_below": 3.567855164108769,
-    "MAE_N_GT_supported_at_most": 3.5353938865370753,
-    "box_Brier_at_most": 0.19079914597596093
-  },
-  "reason": "Meets all preregistered Tune gates; exploratory only.",
   "schema_version": "m31.t13.selection.v1",
-  "recorded_at_utc": "2026-12-03T05:32:21.837802+00:00",
-  "release_status": "exploratory_pending_t04_human_review_and_GT_adjudication",
-  "estimator_id": "t13_cpu_v1_dbfd69f622ad",
-  "artifact_path": "D:\\tool_auto_labeling_cvat\\artifacts\\m31_t13\\estimator.pkl",
-  "artifact_sha256": "bce1bde272bb4bda92afc063ce04f5bbaaa083a094ae46b024b402fd96370d19",
-  "feature_schema_sha256": "30a671f909fa7875cc5e070a660ec5160782452ce2f9c45c851251da58736fbd",
-  "config_sha256": "d650fc5609cc7d2c6e2a85d39d4bd2b182f91b7f650bc7dc32ebe3431f7a7eb5",
-  "source_sha256": {
-    "m31_core/features.py": "e390c73a3dfac91dc7e39b0ad9d17395c28511aa20a8e451b6429d2e20067c2b",
-    "m31_core/autoqc.py": "dded66c21a9be7a6f85419b80f70c1018a66999e00f117e77eaa4fb3ddc25304",
-    "m31_core/baselines.py": "0de28403066947c4ee41d0dc766f85941b1171032d05889b5bb590e171ac5ccc",
-    "m31_core/guards.py": "e5e63276a4e604d46fb7159c0af5639423a7a65b818bc550498362165e15deca",
-    "m31_core/router_rules.py": "8dad90a220b2d57dfe520789fa6e7f48d9ffcfca3f12a1f0493a3e565e3109c9",
-    "m31_core/estimator.py": "c9b8379c7e87f155ea432f6c3f9fe0fd4fa395b124c6bf9390f0b4930fa4b7e9",
-    "m31_core/ml_estimator.py": "b78592440b813a5086c266fc5f45cc27f5995fec3f0fe14119014832d29dbbd3",
-    "tools/m31_t13/dataset.py": "54a603588ff86c73fa5cf1709ee6445493e65c380380dfc97b59c31da8ceba8f",
-    "tools/m31_t13/train.py": "54aaad15e0ed434eb733c4737e44ceb592fca100b688219db0b0927684601bd7"
+  "detector_id": "bdd10_best.pt",
+  "checkpoint_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+  "splits": {
+    "MetaTrain_fit": 996,
+    "Tune_select": 400,
+    "Calib": 0,
+    "Test": 0,
+    "Pilot": 0
   },
-  "rules_sha256": "9c478cd537166b05a99b999b40ab5e56a9a14ca318e8b76cbb9eed2b23935507",
-  "versions": {
-    "scikit-learn": "1.5.2",
-    "numpy": "2.2.6",
-    "scipy": "1.14.1",
-    "joblib": "1.4.2"
+  "selected_candidate": "track_a_light_linear",
+  "model_mode": "ml_uncalibrated",
+  "beats_B1_on_tune": true,
+  "best_track_a": {
+    "candidate_id": "track_a_light_linear",
+    "track": "track_a_light",
+    "family": "linear",
+    "model_mode": "ml_uncalibrated",
+    "score_kind": "ml_uncalibrated",
+    "box_auroc": 0.83156,
+    "box_brier": 0.114933,
+    "box_ece": 0.008831,
+    "mae_b_full": 3.554864,
+    "rmse_b_full": 4.72115,
+    "spearman_b_full": 0.803694,
+    "mae_n_gt_supported": 3.386611,
+    "est_cpu_overhead_ms": 2.615
   },
-  "python": "3.13.0 (tags/v3.13.0:60403a5, Oct  7 2024, 09:38:07) [MSC v.1941 64 bit (AMD64)]",
-  "hardware": {
-    "platform": "Windows-11-10.0.26300-SP0",
-    "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
-    "n_jobs": 1
+  "best_track_b_flip_tta": {
+    "candidate_id": "track_b_flip_tta_linear",
+    "track": "track_b_flip_tta",
+    "family": "linear",
+    "model_mode": "ml_uncalibrated",
+    "score_kind": "ml_uncalibrated",
+    "box_auroc": 0.83383,
+    "box_brier": 0.114261,
+    "box_ece": 0.01118,
+    "mae_b_full": 3.490452,
+    "rmse_b_full": 4.61647,
+    "spearman_b_full": 0.816686,
+    "mae_n_gt_supported": 3.302593,
+    "est_cpu_overhead_ms": 398.654
   },
-  "seed": 42,
-  "fit_seconds": {
-    "linear_cpu": 0.04591710000022431,
-    "extra_trees_cpu": 1.9510913000012806
+  "baseline_B0": {
+    "candidate_id": "baseline_B0",
+    "track": "rules",
+    "family": "B0",
+    "model_mode": "rules",
+    "score_kind": "heuristic",
+    "box_auroc": 0.824101,
+    "box_brier": 0.190809,
+    "box_ece": 0.261774,
+    "mae_b_full": 6.971164,
+    "rmse_b_full": 8.857323,
+    "spearman_b_full": 0.805704,
+    "mae_n_gt_supported": 4.55,
+    "est_cpu_overhead_ms": 1.511
   },
-  "elapsed_seconds": 4.957260700000916,
-  "fit_images": 996,
-  "tune_images": 400,
-  "provenance": {
-    "hashes": {
-      "prelabels": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
-      "manifest": "d3c74040acb92046ca8ac028622a68e9a67c69665cb7d10945e407ff6789a825",
-      "targets": "160dda3264b3d0782d4cbd705b383299f2ada52c917959986ab83bc1cf7b6974",
-      "selection": "aa34b881e57d4ef2765f5aac3ad1d95a59d04a91580e4f4b8e3572de49c496de"
+  "baseline_B1": {
+    "candidate_id": "baseline_B1",
+    "track": "rules",
+    "family": "B1",
+    "model_mode": "rules",
+    "score_kind": "heuristic",
+    "box_auroc": 0.823456,
+    "box_brier": 0.192063,
+    "box_ece": 0.264601,
+    "mae_b_full": 6.93115,
+    "rmse_b_full": 8.800102,
+    "spearman_b_full": 0.806156,
+    "mae_n_gt_supported": 4.55,
+    "est_cpu_overhead_ms": 0.972
+  },
+  "comparison_rows": [
+    {
+      "candidate_id": "baseline_B0",
+      "track": "rules",
+      "family": "B0",
+      "model_mode": "rules",
+      "score_kind": "heuristic",
+      "box_auroc": 0.824101,
+      "box_brier": 0.190809,
+      "box_ece": 0.261774,
+      "mae_b_full": 6.971164,
+      "rmse_b_full": 8.857323,
+      "spearman_b_full": 0.805704,
+      "mae_n_gt_supported": 4.55,
+      "est_cpu_overhead_ms": 1.511
     },
-    "excluded": [
-      {
-        "image_id": "ba41a907-c8e44897",
-        "split": "MetaTrain",
-        "reasons": [
-          "gt_index:5:invalid_geometry"
-        ]
-      },
-      {
-        "image_id": "c093f8be-ca74d5ff",
-        "split": "MetaTrain",
-        "reasons": [
-          "gt_index:9:invalid_geometry"
-        ]
-      },
-      {
-        "image_id": "c338bae4-6f7b7153",
-        "split": "MetaTrain",
-        "reasons": [
-          "gt_index:14:invalid_geometry"
-        ]
-      },
-      {
-        "image_id": "c62dc284-926392bf",
-        "split": "MetaTrain",
-        "reasons": [
-          "gt_index:7:invalid_geometry"
-        ]
-      }
-    ],
-    "skipped_holdouts": {
-      "Calib": 300,
-      "Test": 300
+    {
+      "candidate_id": "baseline_B1",
+      "track": "rules",
+      "family": "B1",
+      "model_mode": "rules",
+      "score_kind": "heuristic",
+      "box_auroc": 0.823456,
+      "box_brier": 0.192063,
+      "box_ece": 0.264601,
+      "mae_b_full": 6.93115,
+      "rmse_b_full": 8.800102,
+      "spearman_b_full": 0.806156,
+      "mae_n_gt_supported": 4.55,
+      "est_cpu_overhead_ms": 0.972
     },
-    "detector_identity": {
-      "candidate_id": "bdd10_yolo26s_detectionbench",
-      "family": "BDD10",
-      "weights_path": "weights/bdd10_best.pt",
-      "model_requested": "weights/bdd10_best.pt",
-      "model_resolved": "bdd10_best.pt",
-      "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
-      "scope_id": "bdd10",
-      "class_names_source": "explicit_mapping_verified",
-      "pred_aliases": {
-        "person": "pedestrian",
-        "bike": "bicycle",
-        "motor": "motorcycle"
-      },
-      "inference_config": {
-        "imgsz": 640,
-        "conf_threshold": 0.25,
-        "iou_threshold": 0.65,
-        "device": "cpu"
-      },
-      "precision": "fp32",
-      "dependency_versions": {
-        "python": "3.12.10",
-        "opencv": "5.1.0",
-        "psutil": "7.2.2",
-        "torch": "2.15.0+cpu",
-        "ultralytics": "8.4.220",
-        "pycocotools": "2.0.11",
-        "numpy": "2.5.4",
-        "pandas": "3.1.1",
-        "jsonschema": "4.26.0"
-      }
+    {
+      "candidate_id": "track_a_light_linear",
+      "track": "track_a_light",
+      "family": "linear",
+      "model_mode": "ml_uncalibrated",
+      "score_kind": "ml_uncalibrated",
+      "box_auroc": 0.83156,
+      "box_brier": 0.114933,
+      "box_ece": 0.008831,
+      "mae_b_full": 3.554864,
+      "rmse_b_full": 4.72115,
+      "spearman_b_full": 0.803694,
+      "mae_n_gt_supported": 3.386611,
+      "est_cpu_overhead_ms": 2.615
     },
-    "scope_id": "bdd10",
-    "target_policy": {
-      "pair_iou": 0.5,
-      "keep_iou": 0.75
+    {
+      "candidate_id": "track_b_flip_tta_linear",
+      "track": "track_b_flip_tta",
+      "family": "linear",
+      "model_mode": "ml_uncalibrated",
+      "score_kind": "ml_uncalibrated",
+      "box_auroc": 0.83383,
+      "box_brier": 0.114261,
+      "box_ece": 0.01118,
+      "mae_b_full": 3.490452,
+      "rmse_b_full": 4.61647,
+      "spearman_b_full": 0.816686,
+      "mae_n_gt_supported": 3.302593,
+      "est_cpu_overhead_ms": 398.654
     },
-    "human_review_status": "pending",
-    "target_policy_peer_approval": "pending_team_confirmation"
-  },
-  "selection_policy": {
-    "primary": "Tune MAE_B_full ascending",
-    "tie_breakers": [
-      "MAE_N_GT_supported ascending",
-      "box_Brier ascending",
-      "candidate_id ascending"
-    ],
-    "eligibility": "Improve MAE_B_full over both fitted baseline readouts, do not worsen MAE_N_GT_supported over the better readout, and do not worsen box Brier over the better raw B0/B1 scores",
-    "epsilon": 1e-09,
-    "fallback": "B1 rules; no claimed ML advantage"
-  },
-  "roundtrip_passed": true,
-  "raw_inputs_unchanged": true,
-  "calibration_status": "uncalibrated",
-  "interval": null,
-  "limitations": [
-    "Pending human review of T-04 and four Tune class/taxonomy issues; no GT edits or Tune row deletion.",
-    "Results are model-only Tune predictions, including zero-box images. Runtime still routes zero-box/missing metadata/errors to Manual.",
-    "Readout baseline derivatives are supervised fits on MetaTrain; original heuristic scores remain unchanged.",
-    "No Calib/Test/Pilot evaluation, live detector inference, live CVAT or time-saved claim."
+    {
+      "candidate_id": "track_a_light_rf",
+      "track": "track_a_light",
+      "family": "rf",
+      "model_mode": "ml_uncalibrated",
+      "score_kind": "ml_uncalibrated",
+      "box_auroc": 0.833774,
+      "box_brier": 0.113668,
+      "box_ece": 0.006993,
+      "mae_b_full": 3.710752,
+      "rmse_b_full": 4.830347,
+      "spearman_b_full": 0.800977,
+      "mae_n_gt_supported": 3.676591,
+      "est_cpu_overhead_ms": 45.678
+    },
+    {
+      "candidate_id": "track_b_flip_tta_rf",
+      "track": "track_b_flip_tta",
+      "family": "rf",
+      "model_mode": "ml_uncalibrated",
+      "score_kind": "ml_uncalibrated",
+      "box_auroc": 0.838697,
+      "box_brier": 0.112085,
+      "box_ece": 0.006258,
+      "mae_b_full": 3.678235,
+      "rmse_b_full": 4.805883,
+      "spearman_b_full": 0.806811,
+      "mae_n_gt_supported": 3.640779,
+      "est_cpu_overhead_ms": 461.233
+    },
+    {
+      "candidate_id": "track_a_light_hgb",
+      "track": "track_a_light",
+      "family": "hgb",
+      "model_mode": "ml_uncalibrated",
+      "score_kind": "ml_uncalibrated",
+      "box_auroc": 0.831638,
+      "box_brier": 0.114776,
+      "box_ece": 0.010784,
+      "mae_b_full": 3.741088,
+      "rmse_b_full": 4.864527,
+      "spearman_b_full": 0.792364,
+      "mae_n_gt_supported": 3.630043,
+      "est_cpu_overhead_ms": 19.561
+    },
+    {
+      "candidate_id": "track_b_flip_tta_hgb",
+      "track": "track_b_flip_tta",
+      "family": "hgb",
+      "model_mode": "ml_uncalibrated",
+      "score_kind": "ml_uncalibrated",
+      "box_auroc": 0.837366,
+      "box_brier": 0.112883,
+      "box_ece": 0.008912,
+      "mae_b_full": 3.713934,
+      "rmse_b_full": 4.782925,
+      "spearman_b_full": 0.803901,
+      "mae_n_gt_supported": 3.626537,
+      "est_cpu_overhead_ms": 415.599
+    }
   ]
 }

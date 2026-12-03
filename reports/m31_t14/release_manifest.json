@@ -1,0 +1,28 @@
+{
+  "schema_version": "m31.t14.release_manifest.v1",
+  "detector_id": "bdd10_best.pt",
+  "estimator_id": "track_a_light_linear",
+  "calibration_id": "split_conformal_r2_track_a_light_linear_n300",
+  "policy_id": "policy_r2_v1_tune_locked",
+  "scope_id": "bdd10",
+  "interval_status": "calibrated",
+  "q": 7.810147,
+  "pre_clip_width": 15.620294,
+  "thresholds": {
+    "drop_max": 0.1,
+    "keep_min": 0.8,
+    "full_mean_min": 0.8,
+    "full_b_upper_alpha": 0.8
+  },
+  "artifact_sha256": {
+    "weights/bdd10_best.pt": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+    "reports/m31_t13/selection.json": "f3e5a2b17cf99a623fc4513fc05f0441773ec7ee6c646c8429125e3b38259a75",
+    "reports/m31_t13/feature_schema.json": "c486ed42c083ef04348ad304e7adb40e52887677d36ab5248fe2188c3621ed89",
+    "reports/m31_t14/calibration.json": "a0e824b5f39cd12228cfffc18de1bb61cffe897f512a276027b4d2d41f2fc54a",
+    "reports/m31_t14/policy.json": "9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719",
+    "configs/policy_v1.json": "9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719",
+    "configs/m31/scope_bdd10.json": "af8943ac61259dd0410f68ad7a0007432d54d80c0e8ebadf10e70d065a262c73",
+    "m31/schema/m31_core_output.schema.json": "9371df6be323a27b1004f1cb61871c7d40f54f8bcd6fa950a17558aeb5c410b2",
+    "reports/m31_t13/estimator.pkl": "c76ada13e701b06e64fb2dc0f0207234f09f3dc2f7569ad23310220f1c129c85"
+  }
+}

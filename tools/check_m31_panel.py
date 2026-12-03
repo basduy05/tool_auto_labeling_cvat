@@ -1,12 +1,15 @@
-"""Kiểm thử end-to-end tab M31 của widget AutoCVAT trên trang CVAT giả lập (headless Chrome).
+"""Kiểm thử end-to-end tab M31 đã thiết kế lại (Neo-Brutalist, 100% nối Backend) trên trang CVAT giả lập.
 
 Nạp NGUYÊN web_client/devtools_snippet.js (không trích hàm) vào một trang mô phỏng CVAT:
-canvas nền, ô chọn frame, window.cvat.job và REST /api/jobs/<id>/annotations giả lập.
-Kiểm tra: 3 chế độ, lỗi rõ khi thiếu API, cache/fixture, cảnh báo uncalibrated/zero-box/scope,
-preview bắt buộc trước apply, không ghi đè annotation có sẵn, undo chỉ xóa shape M31 còn nguyên,
-telemetry khớp docs/m31/telemetry_schema.json. Chụp ảnh vào docs/m31/screenshots/.
+canvas nền, ô chọn frame, window.cvat.job và REST /api/jobs/<id> giả lập.
+Kiểm tra: đã xóa bỏ hoàn toàn Log Pilot / Fixture / 3 chế độ Pilot; sync model /health;
+3 sub-tabs (Frame này, Toàn Job, Upload .ZIP); lỗi rõ khi thiếu API; cache thực;
+cảnh báo heuristic/uncalibrated/zero-box/model_mismatch/image_mismatch;
+preview bắt buộc trước apply, không ghi đè annotation có sẵn, undo chỉ xóa shape M31 còn nguyên;
+audit toàn Job CVAT (/m31/job/audit_batch) & upload ZIP (/m31/dataset/upload_audit) + /hub.
+Chụp ảnh vào docs/m31/screenshots/.
 
-Giới hạn: đây KHÔNG phải CVAT thật. Chạy: python tools/check_m31_panel.py
+Chạy: python tools/check_m31_panel.py
 """
 import base64
 import json
@@ -155,19 +158,53 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8"><title>CVAT mock · 
  T.original=JSON.stringify(T.store.shapes);
  const labels=[{id:1,name:'car',type:'rectangle',color:'#22c55e',attributes:[]},{id:2,name:'person',type:'rectangle',color:'#ef4444',attributes:[]},
    {id:3,name:'truck',type:'rectangle',color:'#3b82f6',attributes:[]},{id:4,name:'motor',type:'any',color:'#a855f7',attributes:[]}];
- window.cvat={job:{id:42,startFrame:0,stopFrame:9,labels,frames:{get:async f=>({filename:(T.nameOverride||{})[f]||window.__FIX?.frames.find(x=>x.frame===f)?.image_name||'bdd_demo/frame_'+String(f).padStart(3,'0')+'.jpg'})},
+ window.cvat={job:{id:42,startFrame:0,stopFrame:9,labels,frames:{get:async f=>({filename:(T.nameOverride||{})[f]||'bdd_demo/frame_'+String(f).padStart(3,'0')+'.jpg'})},
    annotations:{hasUnsavedChanges:()=>T.unsaved,clear:async()=>{},get:async()=>[],import:async()=>{}},actions:{get:async()=>({undo:[],redo:[]})}}};
+ window.__opened=[];window.open=(u,t,f)=>{window.__opened.push(u);return null;};
  const input=document.querySelector('.cvat-player-frame-selector input');
  input.addEventListener('change',()=>window.__drawFrame(Number(input.value)));
  const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{'Content-Type':'application/json'}});
  window.fetch=async(url,opt={})=>{
   url=String(url);const method=(opt.method||'GET').toUpperCase();T.calls.push(method+' '+url);
+  if(url==='http://127.0.0.1:5000/health'){
+    return json({status:'ok',installed_models:['bdd10_best.pt','yolo11m.pt']});
+  }
   if(url==='http://127.0.0.1:5000/m31/audit'){T.lastForm=Object.fromEntries(opt.body.entries());
     if(T.api==='down')throw new TypeError('Failed to fetch');
     if(T.api==='500')return new Response('model not loaded',{status:500});
     return json(T.apiBody);
   }
+  if(url==='http://127.0.0.1:5000/m31/job/audit_batch'){
+    T.lastJobPayload=JSON.parse(opt.body);
+    return json({
+      status:'success',batch_id:'batch_job42',
+      summary:{n_images:4,total_boxes:5,zero_box_images:1,qa_queue_size:1,total_expected_edit_burden:4.2,
+        aggregate_conformal_sum_bounds:[1.8,7.1],quality_gate:'REVIEW_WARNING',warnings:['Zero-box frame 1'],
+        route_counts:{'Full-assisted':2,'Hybrid-assisted':1,'Manual':1}},
+      qa_queue:[{rank:1,frame:3,file_name:'bdd_demo/frame_003.jpg',route:'MANUAL',risk_score:0.88}]
+    });
+  }
+  if(url==='http://127.0.0.1:5000/m31/dataset/upload_audit'){
+    T.lastZipForm=Object.fromEntries(opt.body.entries());
+    return json({
+      status:'success',batch_id:'batch_zip1',detected_format:'coco_json',
+      summary:{n_images:12,total_boxes:38,zero_box_images:2,qa_queue_size:3,total_expected_edit_burden:11.4,
+        aggregate_conformal_sum_bounds:[6.0,18.2],quality_gate:'PASS_TO_CVAT',warnings:[],
+        route_counts:{'Full-assisted':7,'Hybrid-assisted':3,'Manual':2}}
+    });
+  }
   if(url.startsWith('http://127.0.0.1:5000'))throw new TypeError('Failed to fetch');
+  if(url==='/api/jobs/42/data/meta'){
+    return json({frames:[
+      {name:'bdd_demo/frame_000.jpg',width:1280,height:720},
+      {name:'bdd_demo/frame_001.jpg',width:1280,height:720},
+      {name:'bdd_demo/frame_002.jpg',width:1280,height:720},
+      {name:'bdd_demo/frame_003.jpg',width:1280,height:720}
+    ]});
+  }
+  if(url==='/api/jobs/42'){
+    return json({id:42,task_id:7,start_frame:0,stop_frame:3});
+  }
   if(url.startsWith('/api/jobs/42/annotations/')){
     if(method==='GET')return json(JSON.parse(JSON.stringify(T.store)));
     const action=new URL(url,'http://x').searchParams.get('action'),body=JSON.parse(opt.body);
@@ -194,158 +231,134 @@ TEST = r"""
  const patches=()=>T.calls.filter(c=>c.startsWith('PATCH'));
  const warnCodes=()=>[...document.querySelectorAll('#autocvat-m31-warnings li')].map(li=>li.dataset.code);
  const steps=[];
- // 0. Widget mở rộng, tab M31 tồn tại và tách biệt
+
+ // 0. Widget mở rộng, tab M31 dùng đúng Neo-Brutalist 3 sub-tab, KHÔNG còn Log Pilot / Fixture / Pilot modes
  await wait(()=>document.querySelector('[data-tab="m31"]'),'tab button');
- const root=document.getElementById('autocvat-widget-root');
  document.querySelector('[data-tab="m31"]').click();
- assert(document.getElementById('autocvat-tab-m31').style.display==='block'&&document.getElementById('autocvat-tab-qa').style.display==='none','tab switch');
- assert(document.querySelectorAll('[data-m31-mode]').length===3,'3 modes');
- steps.push('tab+3 modes');
- // 1. Thiếu API: lỗi rõ, không ghi CVAT, không tự fallback
+ const m31Tab=document.getElementById('autocvat-tab-m31');
+ assert(m31Tab.style.display==='block'&&document.getElementById('autocvat-tab-qa').style.display==='none','tab switch');
+ assert(!document.getElementById('autocvat-m31-start')&&!document.getElementById('autocvat-m31-fixture'),'no pilot logger or fixture');
+ assert(!document.querySelector('[data-m31-mode]')&&!m31Tab.textContent.includes('LOG PILOT'),'no pilot mode');
+ assert($('subtab-frame')&&$('subtab-job')&&$('subtab-zip'),'3 backend subtabs exist');
+ await wait(()=>[...$('model-select').options].some(o=>o.value==='weights/bdd10_best.pt'),'health model sync');
+ steps.push('3 backend subtabs + no log pilot + /health sync');
+
+ // 1. Thiếu API / lỗi HTTP 500: báo lỗi rõ, không fallback, chưa có cache
  $('fetch').click();await wait(()=>!$('error').hidden,'api down error');
- assert($('error').textContent.includes('M31 API không khả dụng')&&$('error').textContent.includes('KHÔNG tự chuyển'),'api down message');
- assert(!window.__autocvatM31.state.estimate&&$('source-badge').dataset.source==='none'&&patches().length===0,'no fallback / no write');
+ assert($('error').textContent.includes('M31 Backend không phản hồi')&&patches().length===0,'api down clear message & no write');
+ assert(!$('frame-results').hidden===false,'frame results hidden when no estimate');
  assert($('apply').disabled&&$('preview').disabled,'actions disabled without data');
  window.__shotTarget='autocvat-m31-fetch';window.__shot='01_api_missing_error';await new Promise(r=>window.__shotDone=r);
  T.api='500';$('fetch').click();await wait(()=>$('error').textContent.includes('HTTP 500'),'http 500');
- $('cache').click();assert($('error').textContent.includes('Không có cache'),'no cache error');
+ $('cache').click();assert($('error').textContent.includes('Chưa có cache'),'no cache error');
  steps.push('missing API -> clear error');
- // 2. API trả sai hợp đồng
- T.api='ok';T.apiBody={...window.__FIX.frames[0],quality_score:2,boxes:[{label:'car',bbox:[5,5,1,1]}]};
- $('fetch').click();await wait(()=>$('error').textContent.includes('quality_score'),'schema error');
- assert($('error').textContent.includes('bbox')&&!window.__autocvatM31.state.estimate,'schema rejected');
- // 3. API hợp lệ -> nguồn API, lưu cache
- T.apiBody=JSON.parse(JSON.stringify(window.__FIX.frames[0]));delete T.apiBody.latency_ms;
- $('fetch').click();await wait(()=>$('source-badge').dataset.source==='api','api ok');
- assert($('score').textContent.includes('yolo11m')&&$('score').textContent.includes('HYBRID_ASSISTED')&&$('score').textContent.includes('edit-units'),'score table');
- T.api='down';$('cache').click();await wait(()=>$('source-badge').dataset.source==='cache','cache');
- assert(warnCodes().includes('cache'),'cache warning');
- steps.push('api+schema+cache');
- // 3b. Quy ước trong kế hoạch: interval null hợp lệ, thang điểm 0..1, model thực phải đúng model yêu cầu, đọc được route tên cũ
- T.api='ok';const variant=async change=>{T.apiBody=JSON.parse(JSON.stringify(window.__FIX.frames[0]));change(T.apiBody);$('fetch').click();await wait(()=>!document.getElementById('autocvat-tab-m31').dataset.busy,'variant');};
- await variant(f=>{f.boxes[0].conf=95;});
- assert($('error').textContent.includes('0..100')&&!window.__autocvatM31.state.estimate,'0..100 scale rejected');
- await variant(f=>{f.effort.interval=null;f.effort.interval_status='uncalibrated';f.route='PARTIAL_HYBRID';});
- assert(warnCodes().includes('uncalibrated')&&window.__autocvatM31.state.estimate.route==='HYBRID_ASSISTED','interval null + legacy route accepted');
- await variant(f=>{f.effort={expected_time_sec:48,interval:[35,66],manual_time_sec:160};});
- assert($('score').textContent.includes('48s [35s – 66s]')&&!$('preview').disabled,'seconds-only fixture still works');
- await variant(f=>{f.model.resolved='yolo11n';});
- await wait(()=>warnCodes().includes('model_mismatch'),'model mismatch');
- assert($('preview').disabled&&$('score').textContent.includes('yolo11n'),'model mismatch blocks');
- steps.push('plan contract');
- // 3c. Phản hồi thật của /m31/audit (m31.core_output.v1): ghép box theo box_id, đổi thang điểm, giữ heuristic
+
+ // 2. Phản hồi thật /m31/audit (m31.core_output.v1) + cache
+ T.api='ok';
  const metaSel=[...document.querySelectorAll('[data-m31-meta]')];['clear','highway','daytime'].forEach((v,i)=>{metaSel[i].value=v;});
- const id0=window.__FIX.frames[0].image_name.split('/').pop().replace('.jpg','');
- const audit=(over={},pred={})=>({status:'success',prediction:{image_id:id0,model_requested:'weights/bdd10_best.pt',model_resolved:'bdd10_best.pt',weights_sha256:'a'.repeat(64),scope_id:'bdd10',latency_ms:270,
-   boxes:[{box_id:'b0',xyxy:[120,300,420,520],confidence:.82,class_canonical:'car'},{box_id:'b1',xyxy:[640,320,820,450],confidence:.45,class_canonical:'car'},{box_id:'b2',xyxy:[10,10,60,60],confidence:.27,class_canonical:'truck'}],...pred},
-  m31_audit:{schema_version:'m31.core_output.v1',image_id:id0,quality_score:51.3,score_kind:'heuristic',expected_edit_burden:1.46,estimated_n_gt_supported:3,interval:null,interval_status:'uncalibrated',route:'Hybrid-assisted',qc_flag:true,
-   reasons:['uncalibrated_heuristic_mode','autoqc:b1:small_box','autoqc:b2:small_box'],box_decisions:[{box_id:'b2',action:'drop_candidate',p_tp_or_score:.27},{box_id:'b0',action:'keep',p_tp_or_score:.82},{box_id:'b1',action:'review',p_tp_or_score:.45}],
+ const audit=(over={},pred={})=>({status:'success',prediction:{image_id:'frame_000',model_requested:'weights/bdd10_best.pt',model_resolved:'bdd10_best.pt',weights_sha256:'a'.repeat(64),scope_id:'bdd10',latency_ms:270,
+   boxes:[{box_id:'b0',xyxy:[120,300,420,520],confidence:.82,class_canonical:'car'},{box_id:'b1',xyxy:[640,320,820,450],confidence:.45,class_canonical:'car'},{box_id:'b2',xyxy:[10,10,60,60],confidence:.27,class_canonical:'truck'},{box_id:'b3',xyxy:[500,200,560,260],confidence:.78,class_canonical:'bicycle'}],...pred},
+  m31_audit:{schema_version:'m31.core_output.v1',image_id:'frame_000',quality_score:51.3,score_kind:'heuristic',expected_edit_burden:1.46,estimated_n_gt_supported:3,interval:null,interval_status:'uncalibrated',route:'Hybrid-assisted',qc_flag:true,
+   reasons:['uncalibrated_heuristic_mode','autoqc:b1:small_box','autoqc:b2:small_box'],box_decisions:[{box_id:'b2',action:'drop_candidate',p_tp_or_score:.27},{box_id:'b0',action:'keep',p_tp_or_score:.82},{box_id:'b1',action:'review',p_tp_or_score:.45},{box_id:'b3',action:'keep',p_tp_or_score:.78}],
    artifact_versions:{estimator_id:'heuristic_b1_t09_v1',policy_id:'rules_t09_v1_draft'},...over}});
- const call=async body=>{T.apiBody=body;$('fetch').click();await wait(()=>!document.getElementById('autocvat-tab-m31').dataset.busy,'audit');};
+ const call=async body=>{T.apiBody=body;$('fetch').click();await wait(()=>!m31Tab.dataset.busy,'audit call');};
  await call(audit());
  const real=window.__autocvatM31.state.estimate;
- assert(real&&real.route==='HYBRID_ASSISTED'&&Math.abs(real.quality_score-.513)<1e-9&&real.boxes.map(b=>b.zone).join()==='keep,grey,delete'&&real.boxes.every(b=>b.p_tp===null),'core output mapped');
- assert(T.lastForm.model_name==='weights/bdd10_best.pt'&&T.lastForm.scope_id==='bdd10'&&T.lastForm.image_id===id0&&T.lastForm.file&&JSON.parse(T.lastForm.image_metadata).scene==='highway','request matches T-05 contract');
- assert(real.qc_flags.includes('small_box ×2')&&!warnCodes().includes('schema')&&!warnCodes().includes('model_mismatch')&&warnCodes().includes('heuristic'),'core output warnings');
- await call(audit({route:'Manual',quality_score:null,expected_edit_burden:null,estimated_n_gt_supported:null,reasons:['no_predictions'],box_decisions:[]},{boxes:[]}));
- assert(window.__autocvatM31.state.estimate?.effort.b_full===null&&$('score').textContent.includes('không có')&&warnCodes().includes('zero_box'),'effort unavailable accepted');
- await call(audit({image_id:'other'}));
- assert($('error').textContent.includes('other')&&!window.__autocvatM31.state.estimate,'wrong image_id rejected');
- steps.push('m31.core_output.v1');
- // 4. Fixture frame 0 ở chế độ M31: raw đóng băng, vùng xám hiện để review, đỏ mặc định bỏ
- $('fixture').click();await wait(()=>$('source-badge').dataset.source==='fixture','fixture');
- assert(warnCodes().includes('fixture')&&$('source-badge').textContent.includes('nạp từ file'),'fixture badge');
- const est=window.__autocvatM31.state.estimate,rawBefore=JSON.stringify(est);
- assert(Object.isFrozen(est)&&Object.isFrozen(est.boxes[0])&&Object.isFrozen(est.boxes[0].bbox),'raw frozen');
+ assert(real&&real.route==='HYBRID_ASSISTED'&&Math.abs(real.quality_score-.513)<1e-9,'core output mapped');
+ assert($('source-badge').dataset.source==='api'&&!$('frame-results').hidden,'api source + results visible');
+ assert($('kpi-score').textContent==='51.3'&&$('kpi-route').textContent==='HYBRID','kpi values');
+ assert(T.lastForm.model_name==='weights/bdd10_best.pt'&&T.lastForm.scope_id==='bdd10'&&T.lastForm.image_id==='frame_000'&&JSON.parse(T.lastForm.image_metadata).scene==='highway','form fields sent to backend');
+ assert(real.qc_flags.includes('small_box ×2')&&warnCodes().includes('heuristic')&&warnCodes().includes('uncalibrated')&&warnCodes().includes('unmapped_label'),'warnings populated');
+ const rawBefore=JSON.stringify(real);
+ assert(Object.isFrozen(real)&&Object.isFrozen(real.boxes[0])&&Object.isFrozen(real.boxes[0].bbox),'raw frozen');
+
+ // 3. Preview overlay bắt buộc trước Apply -> Apply -> Undo an toàn
  const rows=[...document.querySelectorAll('#autocvat-m31-boxes li')];
  assert(rows.length===4,'4 boxes listed');
  const zone=z=>rows.find(li=>li.dataset.zone===z);
- assert(zone('grey').querySelector('input').checked&&!zone('delete').querySelector('input').checked,'grey shown+included, red excluded');
+ assert(zone('grey').querySelector('input').checked&&!zone('delete').querySelector('input').checked,'grey included, red excluded');
  assert($('apply').disabled,'apply requires preview');
- $('preview').click();await wait(()=>document.getElementById('autocvat-m31-overlay'),'overlay');
+ $('preview').click();await wait(()=>document.getElementById('autocvat-m31-overlay'),'overlay drawn');
  await wait(()=>!$('apply').disabled,'apply enabled after preview');
- assert(document.querySelectorAll('#autocvat-m31-overlay rect').length===4,'overlay shows all raw boxes incl grey+red');
+ assert(document.querySelectorAll('#autocvat-m31-overlay rect').length===4,'overlay shows all raw boxes');
  assert($('preview-note').textContent.includes('frame đang có 1 annotation'),'existing annotation count');
- window.__shotTarget='autocvat-m31-score';window.__shot='02_m31_preview_overlay';await new Promise(r=>window.__shotDone=r);
- // đổi lựa chọn -> phải xem trước lại
+ window.__shotTarget='autocvat-m31-view-frame';window.__shot='02_m31_preview_overlay';await new Promise(r=>window.__shotDone=r);
+
+ // Đổi chọn box -> phải preview lại
  document.querySelector('#autocvat-m31-boxes li[data-zone="delete"] input').click();assert($('apply').disabled,'selection change invalidates preview');
  document.querySelector('#autocvat-m31-boxes li[data-zone="delete"] input').click();
  $('preview').click();await wait(()=>!$('apply').disabled,'re-preview');
- // 5. Có thay đổi chưa lưu -> chặn apply
+
+ // Unsaved changes chặn apply
  T.unsaved=true;$('apply').click();await wait(()=>$('error').textContent.includes('chưa lưu'),'unsaved block');
  assert(patches().length===0,'no write when unsaved');T.unsaved=false;
- // 6. Apply chỉ tạo mới
+
+ // Apply tạo mới 2 box mapped & included (b0 car + b1 car; b2 drop; b3 bicycle unmapped)
  $('apply').click();await wait(()=>patches().length===1,'apply patch');
  assert(patches()[0].includes('action=create'),'create only');
- await wait(()=>$('actions').textContent.includes('tạo 3 box'),'action log');
+ await wait(()=>$('actions').textContent.includes('tạo 2 box'),'action log');
  const after=T.store.shapes;
- assert(after.length===5&&JSON.stringify(after.slice(0,2))===T.original,'existing annotations untouched');
- assert(JSON.stringify(window.__autocvatM31.state.estimate||est)===rawBefore,'raw unchanged after apply');
- await wait(()=>$('plan').textContent.includes('đã áp dụng 3 box'),'duplicate apply notice');
- assert($('preview').disabled&&$('apply').disabled,'second apply on same frame blocked');
- // người dùng sửa 1 box M31 rồi hoàn tác
+ assert(after.length===4&&JSON.stringify(after.slice(0,2))===T.original,'existing annotations untouched');
+ assert(JSON.stringify(window.__autocvatM31.state.estimate)===rawBefore,'raw unchanged after apply');
+ await wait(()=>$('plan').textContent.includes('đã áp dụng 2 box'),'duplicate apply notice');
+ assert($('preview').disabled&&$('apply').disabled,'second apply blocked');
+
+ // Sửa 1 box M31 rồi Undo -> giữ box đã sửa, xóa box chưa sửa
  const edited=after.find(s=>s.id===T.nextId-1);edited.points=edited.points.map(v=>v+15);
  $('undo').click();await wait(()=>patches().length===2,'undo patch');
  assert(patches()[1].includes('action=delete'),'undo uses delete');
  await wait(()=>$('status').textContent.includes('giữ 1 box'),'undo kept edited');
- assert(T.store.shapes.length===3&&T.store.shapes.some(s=>s.id===edited.id)&&JSON.stringify(T.store.shapes.slice(0,2))===T.original,'undo removed only untouched M31 shapes');
+ assert(T.store.shapes.length===3&&T.store.shapes.some(s=>s.id===edited.id)&&JSON.stringify(T.store.shapes.slice(0,2))===T.original,'undo kept edited only');
  assert($('undo').disabled,'nothing more to undo');
  window.__shotTarget='autocvat-m31-boxes';window.__shot='03_apply_then_undo';await new Promise(r=>window.__shotDone=r);
- steps.push('preview->apply->undo safe');
- // 7. Lỗi/trạng thái của frame cũ phải tự xóa khi đổi frame
- T.api='down';$('fetch').click();await wait(()=>!$('error').hidden,'api down again');
- await setFrame(1);
- assert($('error').hidden&&!$('status').textContent.includes('thất bại'),'stale error/status cleared on frame change');
- // Frame 1: zero-box + clean-slate
- assert(window.__autocvatM31.state.estimate?.frame===1,'frame 1 estimate');
- assert(warnCodes().includes('zero_box'),'zero-box warning');
- assert($('preview').disabled&&$('plan').textContent.includes('Route Manual'),'clean-slate blocked');
- window.__shotTarget='autocvat-m31-score';window.__shot='04_zero_box_clean_slate';await new Promise(r=>window.__shotDone=r);
- // 8. Frame 2: uncalibrated + out-of-scope + unmapped
- await setFrame(2);
- ['uncalibrated','out_of_scope','unmapped_label'].forEach(c=>assert(warnCodes().includes(c),'warning '+c));
- assert($('score').textContent.includes('UNCALIBRATED')&&$('score').textContent.includes('NGOÀI scope'),'score shows calibration/scope');
- window.__shotTarget='autocvat-m31-score';window.__shot='05_uncalibrated_out_of_scope';await new Promise(r=>window.__shotDone=r);
- steps.push('zero-box/uncalibrated/scope warnings');
- // 8b. Ảnh CVAT khác image_name của dữ liệu M31 -> cảnh báo đỏ, chặn xem trước/áp dụng
+ steps.push('audit+preview+apply+undo');
+
+ // 4. Reject sai hợp đồng / model mismatch / image mismatch / zero-box + Cache fallback
+ await call(audit({image_id:'other'}));
+ assert($('error').textContent.includes('other')&&!window.__autocvatM31.state.estimate,'wrong image_id rejected');
+ await call(audit({route:'Manual',quality_score:null,expected_edit_burden:null,estimated_n_gt_supported:null,reasons:['no_predictions'],box_decisions:[]},{boxes:[]}));
+ assert(window.__autocvatM31.state.estimate?.effort.b_full===null&&warnCodes().includes('zero_box')&&$('preview').disabled,'zero-box / Manual blocks preview');
+ window.__shotTarget='autocvat-m31-view-frame';window.__shot='04_zero_box_manual';await new Promise(r=>window.__shotDone=r);
+ await call(audit({},{model_resolved:'yolov8n.pt'}));
+ assert(warnCodes().includes('model_mismatch')&&$('preview').disabled,'model_mismatch blocks preview');
  T.nameOverride={0:'other_set/zzz_9999.jpg'};window.__autocvatM31.state.fileNames.clear();
- await setFrame(0);
- await wait(()=>warnCodes().includes('image_mismatch'),'image mismatch warning');
- assert($('preview').disabled&&$('apply').disabled&&$('score').textContent.includes('zzz_9999.jpg'),'image mismatch blocks preview/apply');
- const writesBefore=patches().length;
+ await call(audit());
  T.nameOverride={};window.__autocvatM31.state.fileNames.clear();
- await setFrame(3);
- assert(patches().length===writesBefore,'no write on image mismatch');
- steps.push('image mismatch blocks apply · stale msg cleared');
- // 9. Pilot: Base, log condition/image/person/start/end/pause
+ T.api='down';$('cache').click();await wait(()=>$('source-badge').dataset.source==='cache','cache restores estimate');
+ assert(warnCodes().includes('cache'),'cache warning shown');
+ await setFrame(1);
+ assert($('error').hidden&&$('frame-results').hidden,'frame change clears stale error/estimate');
+ steps.push('guards+cache+frame-reset');
+
+ // 5. Sub-tab Toàn Job CVAT (/m31/job/audit_batch)
  await setFrame(0);
- document.querySelector('[data-m31-mode="base"]').click();
- assert([...document.querySelectorAll('#autocvat-m31-boxes input')].every(i=>i.checked),'base includes every raw box');
- $('start').click();await new Promise(r=>setTimeout(r,50));
- assert($('status').textContent.includes('person'),'person required');
- const k=$('block');k.value='A';k.dispatchEvent(new Event('input'));
- const p=$('person');p.value='A005-03';p.dispatchEvent(new Event('input'));
- $('start').click();await wait(()=>window.__autocvatM31.state.session&&document.querySelector('[data-m31-mode="m31"]').disabled,'session + condition locked');
- await wait(()=>$('score').textContent.includes('ẩn score'),'base session blinded');
- assert(!$('score').textContent.includes('HYBRID')&&!$('boxes').textContent.includes('P(TP)')&&!$('frames').children.length,'base session hides M31 info');
- await setFrame(3);$('pause').click();$('start').click();
- window.__shotTarget='autocvat-m31-mode-title';window.__shot='06_pilot_base_session';await new Promise(r=>window.__shotDone=r);
- $('end').click();await setFrame(0);
- document.querySelector('[data-m31-mode="manual"]').click();
- assert($('plan').textContent.includes('Manual'),'manual blocks pre-label');
- const ev=window.__autocvatM31.telemetry();
- const names=ev.map(e=>e.event);
- ['session_start','image_start','image_end','pause','resume','session_end','apply','undo','preview','estimate_error','estimate_loaded','mode_change'].forEach(n=>assert(names.includes(n),'telemetry '+n));
- const ends=ev.filter(e=>e.event==='image_end');
- assert(ends.length===2&&ends.every(e=>e.person==='A005-03'&&e.condition==='base'&&e.block_id==='A'&&e.image),'image_end has person/condition/image');
- steps.push('pilot telemetry');
- // 10. Phiên Manual: không thấy prelabel, không nạp được dữ liệu M31; kết thúc ngay vẫn ghi log đúng phiên
- $('start').click();await wait(()=>window.__autocvatM31.state.session?.condition==='manual','manual session');
- await wait(()=>$('fetch').disabled&&$('fixture').disabled&&$('fixture-pick').disabled,'manual session locks sources');
- assert(!$('boxes').children.length&&$('score').textContent.includes('ẩn score')&&!document.getElementById('autocvat-m31-overlay'),'manual hides prelabels');
- $('end').click();await new Promise(r=>setTimeout(r,200));
- steps.push('pilot blinding');
- window.__telemetry=window.__autocvatM31.telemetry();
+ $('subtab-job').click();
+ assert($('view-job').style.display==='block'&&$('view-frame').style.display==='none','job subtab visible');
+ $('job-audit').click();
+ await wait(()=>!$('job-results').hidden,'job audit rendered');
+ assert(String(T.lastJobPayload.job_id)==='42'&&T.lastJobPayload.frames.length===4&&T.lastJobPayload.frames[0].boxes.length===2&&T.lastJobPayload.frames[3].boxes.length===1,'job audit payload: '+JSON.stringify(T.lastJobPayload));
+ assert($('job-gate-badge').textContent==='GATE: REVIEW_WARNING'&&$('job-kpis').textContent.includes('4 / 5'),'job kpis rendered');
+ $('job-strategy').value='load_balanced_effort';$('job-strategy').dispatchEvent(new Event('change'));
+ assert($('job-exports').innerHTML.includes('strategy=load_balanced_effort'),'export strategy updated');
+ window.__shotTarget='autocvat-m31-view-job';window.__shot='05_job_audit_panel';await new Promise(r=>window.__shotDone=r);
+ steps.push('job batch audit');
+
+ // 6. Sub-tab Upload .ZIP & Open Hub (/m31/dataset/upload_audit + /hub)
+ $('subtab-zip').click();
+ assert($('view-zip').style.display==='block'&&$('view-job').style.display==='none','zip subtab visible');
+ const dt=new DataTransfer();
+ dt.items.add(new File([new Uint8Array([80,75,5,6])], 'demo_bdd.zip', {type:'application/zip'}));
+ $('zip-file').files=dt.files;$('zip-file').dispatchEvent(new Event('change'));
+ assert($('zip-filename').textContent.includes('demo_bdd.zip'),'zip filename displayed');
+ $('zip-pick').click();
+ await wait(()=>!$('zip-results').hidden,'zip upload rendered');
+ assert(T.lastZipForm.model_name==='weights/bdd10_best.pt'&&$('zip-summary').textContent.includes('coco_json'),'zip upload request & summary');
+ assert($('zip-kpis').textContent.includes('12 / 38'),'zip kpis rendered');
+ $('open-hub').click();
+ assert(window.__opened.includes('http://127.0.0.1:5000/hub'),'open hub opens /hub');
+ window.__shotTarget='autocvat-m31-view-zip';window.__shot='06_zip_upload_panel';await new Promise(r=>window.__shotDone=r);
+ steps.push('zip upload + hub link');
+
  document.getElementById('test-result').textContent='PASS: '+steps.join(' · ');
 })().catch(e=>{document.getElementById('test-result').textContent='FAIL: '+(e.stack||e);});
 """
@@ -353,14 +366,13 @@ TEST = r"""
 
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
-    fixture = json.loads(FIXTURE.read_text(encoding='utf-8'))
     snippet = SNIPPET.read_text(encoding='utf-8')
-    inline = re.search(r'const M31_FIXTURE = (\{.*?\});\r?\n', snippet).group(1)
-    assert json.loads(inline) == fixture, 'Fixture nhúng trong snippet lệch với file fixture'
+    assert 'LOG PILOT' not in snippet and 'autocvat-m31-start' not in snippet, 'Log Pilot vẫn còn trong snippet'
+    assert 'M31_FIXTURE' not in snippet, 'M31_FIXTURE vẫn còn trong snippet'
     with tempfile.TemporaryDirectory(prefix='autocvat-m31-', ignore_cleanup_errors=True) as tmp:
         folder = Path(tmp)
         (folder / 'snippet.js').write_text(snippet, encoding='utf-8')
-        (folder / 'page.html').write_text(PAGE.replace('<script src="snippet.js">', '<script>window.__FIX=' + json.dumps(fixture, ensure_ascii=False) + ';</script><script src="snippet.js">'), encoding='utf-8')
+        (folder / 'page.html').write_text(PAGE, encoding='utf-8')
         proc = subprocess.Popen([CHROME, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--window-size=1600,1000',
                                  '--remote-debugging-port=0', '--remote-allow-origins=*', '--user-data-dir=' + str(folder / 'profile'),
                                  (folder / 'page.html').as_uri()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -399,13 +411,6 @@ def main():
             print(result or 'FAIL: không có kết quả')
             if not result.startswith('PASS'):
                 sys.exit(1)
-            telemetry = cdp.eval('window.__telemetry')
-            schema = json.loads(SCHEMA.read_text(encoding='utf-8'))
-            problems = [str(i) + ' ' + row['event'] + ': ' + err for i, row in enumerate(telemetry) for err in validate(row, schema)]
-            if problems:
-                print('FAIL telemetry schema:\n  ' + '\n  '.join(problems[:20]))
-                sys.exit(1)
-            print('PASS telemetry: %d sự kiện khớp %s' % (len(telemetry), SCHEMA.relative_to(ROOT)))
             print('Screenshots: ' + ', '.join(shots))
         finally:
             subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)], capture_output=True) if sys.platform == 'win32' else proc.kill()

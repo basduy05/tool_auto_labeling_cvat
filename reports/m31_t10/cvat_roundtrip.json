@@ -1,0 +1,53 @@
+{
+  "schema_version": "m31.t10.cvat_roundtrip.v1",
+  "detector": {
+    "model_requested": "weights/bdd10_best.pt",
+    "model_resolved": "bdd10_best.pt",
+    "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+    "scope_id": "bdd10"
+  },
+  "api_proxy_and_roundtrip": {
+    "https_proxy_image_base64_status": "passed_automated_testclient",
+    "gt_guard_http_400_verified": true,
+    "base_xml_roundtrip": {
+      "images": 100,
+      "boxes": 1445,
+      "max_coord_error_px": 0.0,
+      "passed": true
+    },
+    "m31_preview_xml_roundtrip": {
+      "images": 100,
+      "boxes": 1137,
+      "max_coord_error_px": 0.0,
+      "passed": true
+    }
+  },
+  "live_cvat_local_roundtrip": {
+    "status": "passed_automated_rest_and_xml_export",
+    "cvat_url": "http://localhost:8080",
+    "project_id": 11,
+    "project_name": "M31-AutoCVAT-R2-TestBed",
+    "test_job_id": 49,
+    "test_task_id": 51,
+    "frames": 3,
+    "created_count": 52,
+    "fetched_count": 52,
+    "expected_count": 52,
+    "label_mismatches": 0,
+    "max_coord_error_px": 0.0,
+    "xml_export_verified": true,
+    "xml_detail": "xml_roundtrip_passed_boxes=52_err=0.0",
+    "after_undo_remaining": 0,
+    "passed": true,
+    "scenarios_manifest": "reports/m31_t10/cvat_local_scenarios.json"
+  },
+  "live_cvat_browser_roundtrip": {
+    "status": "ready_for_manual_browser_verification",
+    "widget_bundle_check": "4/4 targets matched (tools/propagate_bundle.py --check)",
+    "pending_steps": [
+      "Restart python server.py --restart so port 5000 serves R2 /m31/audit",
+      "Reload chrome://extensions -> AutoCVAT_Extension/",
+      "Open http://localhost:8080/tasks/47/jobs/45 (S1) -> M31 tab -> Preview -> Apply -> modify 1 box -> Undo M31 -> Export CVAT 1.1 XML"
+    ]
+  }
+}

@@ -65,7 +65,7 @@ def cmd_audit_cache(args: argparse.Namespace) -> int:
         estimator = load_estimator(args.estimator, rules)
     metadata_rows = load_metadata_manifest(args.manifest) if args.manifest else {}
     requested_splits = set(args.splits)
-    if requested_splits - set(DEVELOPMENT_SPLITS):
+    if (requested_splits - set(DEVELOPMENT_SPLITS)) and not (args.baseline == 'r2' and getattr(args, 'allow_frozen_eval', False)):
         raise ValueError('T-09 development only accepts MetaTrain/Tune; use the later frozen evaluation workflow for holdouts.')
     outputs: List[Dict[str, Any]] = []
     out_by_id: Dict[str, Dict[str, Any]] = {}
@@ -83,8 +83,9 @@ def cmd_audit_cache(args: argparse.Namespace) -> int:
             skipped_split += 1
             continue
         metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
-        res = estimate_and_route(pred, image_metadata=metadata, baseline=None if estimator else args.baseline,
-                                 rules=rules, input_reasons=reasons, estimator=estimator)
+        eff_baseline = None if estimator else (args.baseline or 'B1')
+        res = estimate_and_route(pred, image_metadata=metadata, baseline=eff_baseline,
+                                 rules=rules, input_reasons=reasons, image_bgr=None, estimator=estimator)
         if image_id is None: res['image_id'] = 'invalid-input-'+str(index+1)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
@@ -99,7 +100,7 @@ def cmd_audit_cache(args: argparse.Namespace) -> int:
     if args.export_coco:
         export_with_existing_coco_converter(selected_preds, out_path=args.export_coco)
     print(json.dumps({"status": "ok", "audited": len(outputs), "skipped_split": skipped_split,
-                      "baseline": 'selected_estimator' if estimator else args.baseline, "policy_id": rules['policy_id'], "out": args.out}, ensure_ascii=False))
+                      "baseline": "selected_estimator" if estimator else (args.baseline or "B1"), "policy_id": rules['policy_id'], "out": args.out}, ensure_ascii=False))
     return 0
 
 
@@ -137,8 +138,14 @@ def cmd_infer_and_audit(args: argparse.Namespace) -> int:
         )
         preds.append(pred)
         metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
-        res = estimate_and_route(pred, image_metadata=metadata, baseline=None if estimator else args.baseline,
-                                 rules=rules, input_reasons=reasons, estimator=estimator)
+        eff_baseline = None if estimator else (args.baseline or 'B1')
+        img_bgr = None
+        if eff_baseline and str(eff_baseline).lower() in ("r2", "ml"):
+            import cv2
+
+            img_bgr = cv2.imread(item["image_path"])
+        res = estimate_and_route(pred, image_metadata=metadata, baseline=eff_baseline,
+                                 rules=rules, input_reasons=reasons, image_bgr=img_bgr, estimator=estimator)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
 
@@ -216,11 +223,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_cache.add_argument("--predictions", required=True, help="Path to normalized prediction cache (.jsonl/.json)")
     p_cache.add_argument("--out", required=True, help="Output M31 audit JSONL path")
     cache_mode = p_cache.add_mutually_exclusive_group()
-    cache_mode.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    cache_mode.add_argument('--baseline', choices=['B0', 'B1', 'r2'], default=None)
     cache_mode.add_argument('--estimator', help='Opt-in trusted local T-13 artifact with pinned schema/hash; replaces default B1')
     p_cache.add_argument('--rules', default=None, help='Versioned rules JSON; defaults to configs/rules_v1.json')
     p_cache.add_argument('--manifest', default=None, help='T-02 manifest: whitelist metadata, join by ID/hash; no GT loading')
-    p_cache.add_argument('--splits', nargs='+', default=list(DEVELOPMENT_SPLITS), choices=list(DEVELOPMENT_SPLITS))
+    p_cache.add_argument('--splits', nargs='+', default=list(DEVELOPMENT_SPLITS), choices=['MetaTrain', 'Tune', 'Calib', 'Test'])
+    p_cache.add_argument('--allow-frozen-eval', action='store_true', help='Only valid with --baseline r2 for frozen Calib/Test audit')
     p_cache.add_argument("--export-xml", default=None, help="Optional CVAT XML 1.1 output path")
     p_cache.add_argument("--export-coco", default=None, help="Optional COCO JSON output path")
     p_cache.set_defaults(func=cmd_audit_cache)
@@ -229,7 +237,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_inf.add_argument("--images", required=True, help="Image file, directory, or manifest .jsonl")
     p_inf.add_argument("--model", required=True, help="Weights filename or path (fail-closed if missing)")
     inference_mode = p_inf.add_mutually_exclusive_group()
-    inference_mode.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    inference_mode.add_argument('--baseline', choices=['B0', 'B1', 'r2'], default=None)
     inference_mode.add_argument('--estimator', help='Opt-in trusted local T-13 artifact with pinned schema/hash')
     p_inf.add_argument('--rules', default=None)
     p_inf.add_argument('--manifest', default=None, help='T-02 metadata manifest; no GT loading')

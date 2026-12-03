@@ -1,0 +1,37 @@
+{
+  "schema_version": "m31.t04.regression.v1",
+  "alignment": "Matches m31/Phương án dự kiến.md line 102 (4-stage 1-1: TP>=0.5, relabel>=0.5, resize [0.1,0.5), both [0.1,0.5), unmatched delete/add)",
+  "raw_gt_modified": false,
+  "matching_policy": {
+    "pair_iou": 0.1,
+    "keep_iou": 0.5,
+    "mode": "4_stage_priority_one_to_one"
+  },
+  "splits": {
+    "MetaTrain": 1000,
+    "Tune": 400,
+    "Calib": 300,
+    "Test": 300
+  },
+  "eligible_for_fit_metatrain": 996,
+  "operation_counts": {
+    "TP": 23172,
+    "relabel": 411,
+    "delete": 2738,
+    "add": 11090,
+    "resize": 2094,
+    "both": 120,
+    "invalid_geometry": 7
+  },
+  "B_full_by_split": {
+    "MetaTrain": 8338,
+    "Tune": 3184,
+    "Calib": 2555,
+    "Test": 2496
+  },
+  "B_full_total": 16573,
+  "all_gt_and_pred_indices_consumed_once": true,
+  "pilot_overlap": 0,
+  "review_sample_count": 20,
+  "pytest_tests_passed": 17
+}

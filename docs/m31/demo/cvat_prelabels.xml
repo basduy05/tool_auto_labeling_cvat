@@ -1,425 +1,455 @@
 <?xml version='1.0' encoding='utf-8'?>
 <annotations>
   <version>1.1</version>
-  <image id="0" name="00_easy_81ae7cbb-6bc63a4a.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="834.0" ytl="418.3" xbr="929.2" ybr="446.6" z_order="0" />
+  <image id="0" name="00_easy_b38fb69e-5f5f73ae.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="521.7" ytl="325.9" xbr="627.6" ybr="414.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="476.4" ytl="331.6" xbr="501.6" ybr="346.2" z_order="0" />
   </image>
-  <image id="1" name="01_easy_bc5fadac-fa6dd225.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="334.1" ytl="490.7" xbr="355.6" ybr="509.2" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="374.7" ytl="473.9" xbr="404.2" ybr="507.3" z_order="0" />
+  <image id="1" name="01_easy_b3456910-cf5fb475.jpg" width="1280" height="720">
+    <box label="traffic sign" source="auto" occluded="0" xtl="587.6" ytl="230.9" xbr="651.4" ybr="296.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="399.2" ytl="266.0" xbr="429.3" ybr="302.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="80.2" ytl="281.2" xbr="102.5" ybr="304.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="540.8" ytl="168.6" xbr="574.4" ybr="209.7" z_order="0" />
   </image>
-  <image id="2" name="02_easy_b41ace08-c8468690.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="439.9" ytl="233.0" xbr="679.6" ybr="414.6" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="848.2" ytl="13.5" xbr="1279.5" ybr="447.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="770.7" ytl="244.2" xbr="829.0" ybr="291.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="652.2" ytl="252.2" xbr="686.9" ybr="302.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="728.6" ytl="251.5" xbr="754.3" ybr="273.3" z_order="0" />
+  <image id="2" name="02_easy_b34e373f-fb594a99.jpg" width="1280" height="720">
+    <box label="traffic sign" source="auto" occluded="0" xtl="124.4" ytl="181.3" xbr="273.3" ybr="281.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="706.8" ytl="333.0" xbr="782.6" ybr="404.5" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="273.5" ytl="208.3" xbr="389.3" ybr="258.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="460.2" ytl="280.8" xbr="523.8" ybr="320.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="160.4" ytl="375.4" xbr="219.1" ybr="414.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="445.9" ytl="315.7" xbr="463.6" ybr="346.7" z_order="0" />
   </image>
-  <image id="3" name="03_easy_b7a8e795-0ff55db2.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="262.4" ytl="308.0" xbr="378.0" ybr="361.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="119.5" ytl="314.8" xbr="178.1" ybr="355.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="610.6" ytl="304.2" xbr="645.6" ybr="335.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="371.3" ytl="302.2" xbr="470.1" ybr="370.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1.7" ytl="528.2" xbr="1275.0" ybr="710.1" z_order="0" />
+  <image id="3" name="03_easy_b352b7f5-276129f2.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="375.1" ytl="317.9" xbr="836.3" ybr="637.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="752.7" ytl="358.3" xbr="975.8" ybr="524.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="888.8" ytl="343.1" xbr="1069.3" ybr="480.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1079.7" ytl="360.1" xbr="1158.9" ybr="416.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1113.4" ytl="345.6" xbr="1192.5" ybr="403.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1207.8" ytl="351.1" xbr="1234.0" ybr="374.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1179.6" ytl="348.3" xbr="1217.8" ybr="390.2" z_order="0" />
   </image>
-  <image id="4" name="04_easy_be85bd88-d849c034.jpg" width="1280" height="720">
-    <box label="truck" source="auto" occluded="0" xtl="1030.3" ytl="334.6" xbr="1278.7" ybr="469.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="0.0" ytl="383.8" xbr="67.0" ybr="432.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="141.8" ytl="386.7" xbr="189.5" ybr="418.0" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1030.0" ytl="334.1" xbr="1279.4" ybr="468.2" z_order="0" />
+  <image id="4" name="04_easy_b1e2346e-c5f98707.jpg" width="1280" height="720">
+    <box label="traffic sign" source="auto" occluded="0" xtl="565.8" ytl="555.9" xbr="609.4" ybr="583.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="738.2" ytl="552.8" xbr="754.3" ybr="568.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="620.4" ytl="612.5" xbr="641.0" ybr="629.8" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="661.2" ytl="577.5" xbr="673.1" ybr="593.5" z_order="0" />
   </image>
-  <image id="5" name="05_easy_839f7736-abe28069.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="266.6" ytl="432.1" xbr="752.3" ybr="712.4" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="223.6" ytl="355.0" xbr="240.1" ybr="392.4" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="224.7" ytl="404.9" xbr="236.2" ybr="430.9" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="669.8" ytl="368.6" xbr="686.4" ybr="396.7" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="780.4" ytl="377.2" xbr="793.0" ybr="403.9" z_order="0" />
+  <image id="5" name="05_easy_b24380ab-63272e5a.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="576.5" ytl="306.6" xbr="620.3" ybr="340.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="630.5" ytl="255.3" xbr="667.2" ybr="271.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="666.3" ytl="258.0" xbr="694.7" ybr="274.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="712.7" ytl="298.0" xbr="736.5" ybr="314.4" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="684.8" ytl="274.2" xbr="702.3" ybr="291.6" z_order="0" />
   </image>
-  <image id="6" name="06_easy_817bca71-00000000.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="357.6" ytl="436.0" xbr="445.9" ybr="467.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="527.6" ytl="427.8" xbr="631.2" ybr="464.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="589.6" ytl="427.2" xbr="635.7" ybr="462.0" z_order="0" />
+  <image id="6" name="06_easy_b3121071-3dfa9124.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="401.2" ytl="544.5" xbr="680.6" ybr="719.6" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="792.4" ytl="93.8" xbr="1279.2" ybr="720.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="713.8" ytl="592.4" xbr="779.3" ybr="648.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="662.1" ytl="586.9" xbr="705.8" ybr="628.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="413.0" ytl="526.1" xbr="435.9" ybr="557.4" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="477.8" ytl="520.7" xbr="493.3" ybr="544.8" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="737.1" ytl="362.3" xbr="761.6" ybr="398.2" z_order="0" />
   </image>
-  <image id="7" name="07_easy_ca04d99f-c1282bb7.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="477.4" ytl="294.9" xbr="734.4" ybr="537.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="378.0" ytl="318.1" xbr="496.5" ybr="400.8" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="391.2" ytl="118.6" xbr="417.5" ybr="170.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1022.9" ytl="324.6" xbr="1046.4" ybr="410.4" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="810.1" ytl="195.7" xbr="835.3" ybr="227.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1.5" ytl="597.3" xbr="1277.4" ybr="705.7" z_order="0" />
+  <image id="7" name="07_easy_b26ba07a-da78f324.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="351.1" ytl="256.0" xbr="443.6" ybr="338.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="511.3" ytl="162.9" xbr="600.2" ybr="202.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="520.1" ytl="267.3" xbr="586.9" ybr="325.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="305.2" ytl="265.9" xbr="359.1" ybr="325.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="631.7" ytl="197.8" xbr="664.5" ybr="230.4" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="556.2" ytl="145.0" xbr="594.8" ybr="162.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="440.8" ytl="280.1" xbr="490.1" ybr="317.4" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="662.1" ytl="149.4" xbr="679.9" ybr="185.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="575.7" ytl="263.2" xbr="603.0" ybr="281.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="491.1" ytl="287.4" xbr="519.0" ybr="310.6" z_order="0" />
   </image>
-  <image id="8" name="08_easy_7ee6d192-89e2408b.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="456.6" ytl="415.0" xbr="537.2" ybr="472.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="819.1" ytl="397.1" xbr="924.9" ybr="470.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="662.8" ytl="428.0" xbr="695.8" ybr="450.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="544.0" ytl="426.3" xbr="575.5" ybr="446.0" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="818.8" ytl="396.9" xbr="924.7" ybr="470.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="604.4" ytl="420.3" xbr="632.0" ybr="444.9" z_order="0" />
+  <image id="8" name="08_easy_b38b2b6a-77f9d5e5.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="535.2" ytl="271.1" xbr="628.2" ybr="348.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="271.9" ytl="280.1" xbr="311.5" ybr="301.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="313.9" ytl="282.8" xbr="355.0" ybr="299.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="229.9" ytl="1.1" xbr="301.9" ybr="188.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="662.7" ytl="232.5" xbr="708.8" ybr="262.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="350.7" ytl="281.9" xbr="383.5" ybr="297.7" z_order="0" />
   </image>
-  <image id="9" name="09_easy_c1f35f18-b529c043.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="674.0" ytl="371.4" xbr="805.9" ybr="474.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="803.3" ytl="378.3" xbr="927.5" ybr="473.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="226.9" ytl="396.0" xbr="340.6" ybr="460.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="870.3" ytl="373.7" xbr="1140.1" ybr="512.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1061.5" ytl="370.6" xbr="1279.5" ybr="586.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="631.1" ytl="383.5" xbr="683.7" ybr="432.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="516.8" ytl="385.8" xbr="577.0" ybr="434.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="126.0" ytl="403.2" xbr="198.5" ybr="436.8" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="626.3" ytl="311.0" xbr="643.5" ybr="339.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="450.6" ytl="399.9" xbr="476.4" ybr="416.3" z_order="0" />
+  <image id="9" name="09_easy_b242f6b2-eaa39345.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="1038.4" ytl="321.2" xbr="1279.8" ybr="614.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="968.8" ytl="331.2" xbr="1092.9" ybr="447.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="896.0" ytl="341.8" xbr="988.1" ybr="420.1" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="497.2" ytl="357.3" xbr="574.0" ybr="437.3" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="710.3" ytl="315.0" xbr="743.9" ybr="400.2" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="683.2" ytl="317.9" xbr="714.2" ybr="399.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="488.5" ytl="72.8" xbr="535.7" ybr="117.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="772.4" ytl="325.9" xbr="798.1" ybr="391.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="742.7" ytl="328.4" xbr="767.1" ybr="386.7" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="1049.9" ytl="312.5" xbr="1064.9" ybr="326.5" z_order="0" />
   </image>
-  <image id="10" name="10_medium_b6ff1331-f6d3fba8.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="782.6" ytl="254.4" xbr="1024.3" ybr="407.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1025.3" ytl="281.6" xbr="1200.7" ybr="358.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="538.8" ytl="269.7" xbr="770.9" ybr="463.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1045.4" ytl="293.2" xbr="1279.7" ybr="549.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="401.0" ytl="284.6" xbr="491.4" ybr="356.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="731.1" ytl="275.4" xbr="815.9" ybr="359.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="438.6" ytl="275.6" xbr="510.5" ybr="335.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="518.9" ytl="276.6" xbr="555.3" ybr="306.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1.4" ytl="601.5" xbr="944.4" ybr="712.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="335.3" ytl="276.2" xbr="409.7" ybr="311.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="309.2" ytl="276.5" xbr="375.6" ybr="315.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1003.6" ytl="280.4" xbr="1061.3" ybr="339.6" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="554.0" ytl="206.4" xbr="708.2" ybr="301.8" z_order="0" />
+  <image id="10" name="10_medium_b2d22b2f-91d0af18.jpg" width="1280" height="720">
+    <box label="traffic sign" source="auto" occluded="0" xtl="645.5" ytl="60.3" xbr="771.9" ybr="164.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="539.7" ytl="81.3" xbr="637.8" ybr="178.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="624.7" ytl="271.9" xbr="698.6" ybr="329.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="440.3" ytl="100.1" xbr="533.4" ybr="192.5" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="804.7" ytl="193.4" xbr="847.7" ybr="224.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="759.0" ytl="199.6" xbr="801.0" ybr="232.4" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="871.4" ytl="183.7" xbr="923.4" ybr="216.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="692.1" ytl="277.0" xbr="734.9" ybr="302.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="921.2" ytl="0.0" xbr="1278.9" ybr="111.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="808.8" ytl="277.1" xbr="831.7" ybr="296.0" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="900.2" ytl="229.4" xbr="927.8" ybr="254.1" z_order="0" />
   </image>
-  <image id="11" name="11_medium_c7e6d5d1-c8af9fe3.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="274.3" ytl="369.9" xbr="427.4" ybr="456.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="471.6" ytl="374.6" xbr="554.3" ybr="439.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="0.7" ytl="323.2" xbr="150.7" ybr="525.1" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="684.2" ytl="361.3" xbr="742.6" ybr="396.2" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="141.6" ytl="390.8" xbr="172.3" ybr="480.0" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="595.7" ytl="284.8" xbr="608.9" ybr="310.7" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="423.1" ytl="377.1" xbr="437.9" ybr="422.3" z_order="0" />
+  <image id="11" name="11_medium_b3a6f586-3ea7e1ad.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="883.3" ytl="344.3" xbr="1102.9" ybr="457.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="117.9" ytl="353.5" xbr="315.5" ybr="465.0" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="754.1" ytl="266.1" xbr="895.0" ybr="418.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="328.6" ytl="355.7" xbr="380.0" ybr="401.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="374.2" ytl="327.1" xbr="455.4" ybr="406.9" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="448.1" ytl="221.0" xbr="615.5" ybr="430.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="642.4" ytl="351.1" xbr="684.9" ybr="376.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="625.8" ytl="342.9" xbr="664.7" ybr="371.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="308.3" ytl="357.6" xbr="336.3" ybr="393.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="78.8" ytl="346.7" xbr="104.6" ybr="400.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="610.5" ytl="344.5" xbr="628.3" ybr="368.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="214.6" ytl="345.4" xbr="312.2" ybr="378.7" z_order="0" />
   </image>
-  <image id="12" name="12_medium_b8c66e31-37045eec.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="180.5" ytl="345.4" xbr="269.3" ybr="396.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="316.3" ytl="344.3" xbr="436.9" ybr="425.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="260.4" ytl="337.1" xbr="327.0" ybr="389.6" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="933.3" ytl="291.0" xbr="949.5" ybr="332.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="442.8" ytl="358.9" xbr="468.9" ybr="391.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="409.3" ytl="346.7" xbr="447.0" ybr="404.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="465.0" ytl="354.6" xbr="487.5" ybr="383.1" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="300.7" ytl="128.7" xbr="362.7" ybr="152.6" z_order="0" />
+  <image id="12" name="12_medium_b24380ab-855e9c00.jpg" width="1280" height="720">
+    <box label="traffic sign" source="auto" occluded="0" xtl="281.5" ytl="138.0" xbr="309.7" ybr="162.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="655.4" ytl="300.6" xbr="702.3" ybr="337.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="505.9" ytl="298.4" xbr="549.5" ybr="330.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="804.2" ytl="290.9" xbr="1060.0" ybr="455.4" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="804.7" ytl="291.1" xbr="1060.1" ybr="455.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="537.4" ytl="271.5" xbr="551.3" ybr="285.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="666.6" ytl="288.0" xbr="680.6" ybr="301.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="539.3" ytl="298.2" xbr="570.7" ybr="327.6" z_order="0" />
   </image>
-  <image id="13" name="13_medium_b1c66a42-6f7d68ca.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="790.4" ytl="360.5" xbr="902.5" ybr="427.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="249.0" ytl="346.6" xbr="346.6" ybr="395.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1206.3" ytl="414.2" xbr="1279.5" ybr="525.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="0.2" ytl="339.1" xbr="51.7" ybr="402.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="882.0" ytl="377.9" xbr="949.3" ybr="448.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="50.5" ytl="346.7" xbr="128.7" ybr="398.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="749.9" ytl="364.7" xbr="808.8" ybr="411.4" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="939.1" ytl="336.6" xbr="1207.7" ybr="483.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="203.6" ytl="342.0" xbr="258.8" ybr="385.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="728.8" ytl="364.4" xbr="756.7" ybr="402.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="684.2" ytl="358.9" xbr="719.7" ybr="392.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="593.7" ytl="355.2" xbr="633.7" ybr="383.2" z_order="0" />
+  <image id="13" name="13_medium_b3363496-032f16bf.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="533.9" ytl="365.0" xbr="684.2" ybr="497.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="160.5" ytl="386.0" xbr="318.5" ybr="473.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="357.9" ytl="394.6" xbr="416.6" ybr="443.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="673.9" ytl="385.7" xbr="727.8" ybr="431.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="310.4" ytl="395.4" xbr="372.2" ybr="453.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1038.5" ytl="196.3" xbr="1117.5" ybr="222.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="998.0" ytl="186.1" xbr="1029.8" ybr="218.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="422.8" ytl="394.5" xbr="478.7" ybr="433.6" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="1003.9" ytl="266.1" xbr="1030.1" ybr="301.5" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="1066.0" ytl="258.1" xbr="1103.8" ybr="298.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="473.3" ytl="396.0" xbr="498.3" ybr="426.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="490.0" ytl="399.3" xbr="514.5" ybr="424.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="512.4" ytl="400.3" xbr="534.2" ybr="424.7" z_order="0" />
   </image>
-  <image id="14" name="14_medium_7daa6479-67988f3f.jpg" width="1280" height="720">
-    <box label="bus" source="auto" occluded="0" xtl="250.5" ytl="81.8" xbr="640.6" ybr="534.7" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="47.2" ytl="268.6" xbr="257.4" ybr="461.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="890.7" ytl="325.6" xbr="1027.0" ybr="366.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="0.3" ytl="361.6" xbr="137.2" ybr="571.8" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1164.0" ytl="289.2" xbr="1197.6" ybr="370.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="813.9" ytl="321.3" xbr="827.9" ybr="378.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="874.4" ytl="333.3" xbr="894.9" ybr="373.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="855.4" ytl="333.3" xbr="898.4" ybr="354.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1115.9" ytl="305.9" xbr="1135.7" ybr="334.9" z_order="0" />
+  <image id="14" name="14_medium_b3d6c39a-07f81865.jpg" width="1280" height="720">
+    <box label="bus" source="auto" occluded="0" xtl="1071.1" ytl="284.8" xbr="1177.9" ybr="397.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1181.4" ytl="272.4" xbr="1224.9" ybr="321.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="0.6" ytl="308.5" xbr="47.0" ybr="423.2" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="245.7" ytl="308.6" xbr="280.4" ybr="414.6" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="891.7" ytl="290.2" xbr="992.6" ybr="383.1" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="82.4" ytl="317.9" xbr="124.4" ybr="404.9" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="49.7" ytl="315.0" xbr="86.0" ybr="406.2" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1215.1" ytl="334.1" xbr="1236.4" ybr="387.7" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="154.9" ytl="319.1" xbr="192.9" ybr="406.7" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="196.9" ytl="320.2" xbr="226.1" ybr="405.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1007.8" ytl="337.0" xbr="1032.9" ybr="356.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1057.1" ytl="335.3" xbr="1077.4" ybr="352.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="892.4" ytl="290.4" xbr="992.3" ybr="382.8" z_order="0" />
   </image>
-  <image id="15" name="15_medium_b2576c8c-2de20b8a.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="0.1" ytl="242.6" xbr="224.5" ybr="403.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="770.4" ytl="236.2" xbr="911.2" ybr="343.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="201.3" ytl="239.1" xbr="361.9" ybr="353.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="343.5" ytl="253.2" xbr="428.7" ybr="329.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="460.4" ytl="255.5" xbr="526.0" ybr="299.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="745.8" ytl="253.9" xbr="794.0" ybr="322.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="719.2" ytl="255.3" xbr="767.7" ybr="306.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="516.3" ytl="256.5" xbr="548.9" ybr="290.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="686.9" ytl="256.8" xbr="718.6" ybr="289.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="536.2" ytl="255.2" xbr="564.4" ybr="286.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="589.5" ytl="254.5" xbr="616.0" ybr="276.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="557.1" ytl="255.7" xbr="584.4" ybr="282.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="670.2" ytl="251.4" xbr="697.2" ybr="278.2" z_order="0" />
+  <image id="15" name="15_medium_b291cfd6-a46efbcc.jpg" width="1280" height="720">
+    <box label="pedestrian" source="auto" occluded="0" xtl="185.1" ytl="232.7" xbr="317.0" ybr="517.0" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="462.5" ytl="251.3" xbr="569.1" ybr="470.3" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="839.4" ytl="299.6" xbr="898.2" ybr="450.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="926.8" ytl="289.3" xbr="988.2" ybr="441.3" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="701.2" ytl="67.4" xbr="767.8" ybr="136.7" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="622.3" ytl="63.8" xbr="672.5" ybr="129.8" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1127.5" ytl="311.0" xbr="1170.8" ybr="418.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="660.3" ytl="111.6" xbr="714.4" ybr="185.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1055.7" ytl="308.6" xbr="1089.6" ybr="413.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="751.7" ytl="278.0" xbr="823.5" ybr="422.2" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1013.8" ytl="304.6" xbr="1041.0" ybr="351.0" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="715.3" ytl="269.4" xbr="763.9" ybr="403.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="773.1" ytl="280.7" xbr="823.8" ybr="374.1" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="749.5" ytl="287.0" xbr="789.2" ybr="413.4" z_order="0" />
   </image>
-  <image id="16" name="16_medium_c179d309-b446fda3.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="895.3" ytl="352.0" xbr="987.7" ybr="406.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="509.3" ytl="345.6" xbr="568.2" ybr="399.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1194.4" ytl="349.6" xbr="1279.3" ybr="448.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="577.6" ytl="344.3" xbr="618.1" ybr="379.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="633.6" ytl="342.2" xbr="753.3" ybr="435.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="985.8" ytl="365.4" xbr="1062.0" ybr="421.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="128.0" ytl="351.7" xbr="197.8" ybr="386.8" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="1050.4" ytl="342.2" xbr="1242.2" ybr="434.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="815.5" ytl="349.0" xbr="853.7" ybr="388.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="848.3" ytl="351.4" xbr="909.5" ybr="394.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="712.1" ytl="338.7" xbr="774.2" ybr="403.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1052.3" ytl="342.6" xbr="1242.3" ybr="435.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="786.2" ytl="346.6" xbr="819.9" ybr="384.3" z_order="0" />
+  <image id="16" name="16_medium_b3a087a4-9d116610.jpg" width="1280" height="720">
+    <box label="traffic sign" source="auto" occluded="0" xtl="798.4" ytl="191.1" xbr="977.2" ybr="319.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1000.3" ytl="146.4" xbr="1214.7" ybr="355.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="19.6" ytl="291.2" xbr="353.7" ybr="562.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="331.1" ytl="395.0" xbr="431.2" ybr="482.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="532.7" ytl="385.8" xbr="600.1" ybr="442.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="408.5" ytl="389.5" xbr="478.4" ybr="455.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="407.4" ytl="346.9" xbr="430.0" ybr="368.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="470.7" ytl="385.1" xbr="507.7" ybr="427.6" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="569.2" ytl="323.6" xbr="584.2" ybr="345.9" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="536.1" ytl="334.9" xbr="553.0" ybr="356.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="653.0" ytl="383.7" xbr="667.4" ybr="397.4" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="605.7" ytl="334.5" xbr="657.3" ybr="366.1" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="604.2" ytl="363.6" xbr="630.2" ybr="376.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="603.7" ytl="335.8" xbr="631.7" ybr="376.4" z_order="0" />
   </image>
-  <image id="17" name="17_medium_b6f77fda-33d2260f.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="473.1" ytl="274.4" xbr="645.0" ybr="411.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="749.4" ytl="281.0" xbr="806.2" ybr="330.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="637.1" ytl="285.6" xbr="700.6" ybr="330.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="0.2" ytl="253.9" xbr="37.1" ybr="300.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="220.0" ytl="256.5" xbr="247.7" ybr="308.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="846.8" ytl="184.7" xbr="1279.1" ybr="551.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="328.2" ytl="252.8" xbr="453.9" ybr="349.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="698.9" ytl="284.1" xbr="728.4" ybr="315.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="143.6" ytl="263.2" xbr="202.3" ybr="295.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="722.6" ytl="285.3" xbr="748.6" ybr="320.9" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="763.1" ytl="99.0" xbr="789.4" ybr="150.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1.2" ytl="525.1" xbr="1266.2" ybr="709.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="683.2" ytl="282.0" xbr="710.8" ybr="302.9" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="372.4" ytl="155.3" xbr="399.0" ybr="189.2" z_order="0" />
+  <image id="17" name="17_medium_b26aafd1-1bc4dccc.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="114.3" ytl="270.0" xbr="442.3" ybr="443.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="477.7" ytl="275.4" xbr="581.9" ybr="360.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="0.1" ytl="180.8" xbr="133.9" ybr="554.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="556.5" ytl="271.7" xbr="624.2" ybr="334.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="617.0" ytl="275.9" xbr="655.8" ybr="319.8" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="737.6" ytl="233.1" xbr="783.6" ybr="380.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="645.6" ytl="278.2" xbr="679.6" ybr="310.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="606.8" ytl="277.6" xbr="636.7" ybr="327.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1125.7" ytl="267.8" xbr="1279.9" ybr="461.4" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="920.2" ytl="229.3" xbr="1027.6" ybr="426.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="684.1" ytl="285.1" xbr="705.0" ybr="301.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="671.1" ytl="282.9" xbr="690.3" ybr="304.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="761.6" ytl="112.9" xbr="1074.1" ybr="404.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="700.8" ytl="283.4" xbr="717.3" ybr="299.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="696.2" ytl="284.6" xbr="714.0" ybr="301.0" z_order="0" />
   </image>
-  <image id="18" name="18_medium_7d83710e-4697c3b2.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="0.2" ytl="266.4" xbr="103.3" ybr="378.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="944.9" ytl="204.3" xbr="1278.6" ybr="365.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="311.0" ytl="274.2" xbr="387.2" ybr="321.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="636.0" ytl="263.5" xbr="732.9" ybr="314.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="417.3" ytl="284.7" xbr="462.2" ybr="310.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="376.3" ytl="278.2" xbr="415.4" ybr="315.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="475.2" ytl="278.8" xbr="501.6" ybr="304.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="685.1" ytl="255.5" xbr="881.1" ybr="327.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="455.1" ytl="282.1" xbr="480.9" ybr="306.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="3.7" ytl="581.7" xbr="1265.7" ybr="706.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="901.5" ytl="275.0" xbr="956.7" ybr="317.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="607.5" ytl="275.5" xbr="632.8" ybr="288.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="498.8" ytl="280.5" xbr="522.7" ybr="297.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="520.3" ytl="280.4" xbr="542.9" ybr="296.4" z_order="0" />
+  <image id="18" name="18_medium_b2cce432-e17e840e.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="932.7" ytl="425.9" xbr="1279.5" ybr="667.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="820.8" ytl="412.0" xbr="1044.3" ybr="552.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="601.2" ytl="402.8" xbr="726.5" ybr="508.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="703.6" ytl="409.9" xbr="754.9" ybr="442.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="827.3" ytl="321.3" xbr="874.7" ybr="363.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="838.1" ytl="365.9" xbr="865.4" ybr="385.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="155.1" ytl="322.3" xbr="184.7" ybr="352.1" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="693.5" ytl="377.8" xbr="712.3" ybr="396.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="372.6" ytl="396.3" xbr="413.4" ybr="430.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="581.0" ytl="392.2" xbr="603.1" ybr="409.5" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1007.5" ytl="295.5" xbr="1034.7" ybr="347.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="625.4" ytl="386.4" xbr="641.6" ybr="401.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="761.3" ytl="377.2" xbr="782.6" ybr="405.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="550.6" ytl="374.8" xbr="565.8" ybr="395.4" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="345.1" ytl="341.0" xbr="371.3" ybr="373.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="783.2" ytl="382.9" xbr="801.1" ybr="400.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="604.0" ytl="385.8" xbr="622.6" ybr="400.3" z_order="0" />
   </image>
-  <image id="19" name="19_medium_c0deebc1-16cfa791.jpg" width="1280" height="720">
-    <box label="person" source="auto" occluded="0" xtl="95.2" ytl="209.7" xbr="130.1" ybr="285.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="488.5" ytl="244.9" xbr="545.0" ybr="288.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="649.4" ytl="254.4" xbr="709.1" ybr="302.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="34.4" ytl="218.2" xbr="63.4" ybr="276.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="608.8" ytl="257.0" xbr="634.6" ybr="277.1" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="669.9" ytl="146.6" xbr="687.1" ybr="187.2" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="359.1" ytl="94.3" xbr="375.8" ybr="127.0" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="870.9" ytl="144.4" xbr="891.8" ybr="207.4" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="203.8" ytl="101.4" xbr="222.3" ybr="141.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="58.4" ytl="234.8" xbr="80.9" ybr="278.2" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="520.6" ytl="177.4" xbr="538.3" ybr="199.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="589.3" ytl="240.7" xbr="607.7" ybr="254.9" z_order="0" />
+  <image id="19" name="19_medium_b334b56d-b82e26b5.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="791.6" ytl="217.8" xbr="1033.6" ybr="409.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="0.2" ytl="265.4" xbr="174.4" ybr="440.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1014.2" ytl="137.8" xbr="1050.1" ybr="185.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="448.8" ytl="257.3" xbr="525.7" ybr="314.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="612.0" ytl="255.0" xbr="689.8" ybr="314.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="336.7" ytl="275.1" xbr="448.1" ybr="343.0" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="178.4" ytl="217.2" xbr="210.2" ybr="263.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="518.2" ytl="258.0" xbr="557.7" ybr="304.5" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="633.7" ytl="192.4" xbr="646.6" ybr="209.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="989.1" ytl="127.6" xbr="1008.9" ybr="151.1" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="740.6" ytl="184.5" xbr="751.9" ybr="201.3" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="751.9" ytl="196.4" xbr="765.3" ybr="211.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="992.6" ytl="150.4" xbr="1016.1" ybr="172.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="529.3" ytl="226.9" xbr="542.3" ybr="243.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="671.9" ytl="252.3" xbr="702.4" ybr="285.0" z_order="0" />
   </image>
-  <image id="20" name="20_hard_c0f978fa-9b4e623f.jpg" width="1280" height="720">
-    <box label="car" source="auto" occluded="0" xtl="87.4" ytl="370.7" xbr="230.9" ybr="450.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="220.4" ytl="362.3" xbr="319.5" ybr="425.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="481.1" ytl="366.7" xbr="526.6" ybr="400.4" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="9.2" ytl="357.4" xbr="44.0" ybr="457.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="646.9" ytl="370.0" xbr="694.8" ybr="402.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="311.0" ytl="365.5" xbr="383.4" ybr="409.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="725.2" ytl="363.3" xbr="750.1" ybr="434.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="370.0" ytl="365.3" xbr="403.9" ybr="400.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="574.3" ytl="356.5" xbr="598.9" ybr="379.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="759.1" ytl="365.8" xbr="875.0" ybr="445.0" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="723.5" ytl="57.8" xbr="748.7" ybr="119.1" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="744.3" ytl="50.4" xbr="767.8" ybr="116.4" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="758.9" ytl="366.0" xbr="876.4" ybr="444.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="634.5" ytl="366.8" xbr="659.7" ybr="397.7" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="723.4" ytl="49.8" xbr="767.5" ybr="120.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="398.5" ytl="366.4" xbr="447.6" ybr="393.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="546.1" ytl="365.2" xbr="566.6" ybr="380.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="620.8" ytl="365.3" xbr="640.7" ybr="393.0" z_order="0" />
+  <image id="20" name="20_hard_b3815e24-b9565680.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="0.3" ytl="163.2" xbr="519.7" ybr="569.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="562.8" ytl="309.8" xbr="607.6" ybr="347.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="419.5" ytl="310.7" xbr="453.7" ybr="338.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="334.9" ytl="299.0" xbr="416.8" ybr="339.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="492.4" ytl="309.8" xbr="516.7" ybr="328.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="450.0" ytl="311.6" xbr="470.4" ybr="333.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="462.5" ytl="310.5" xbr="480.8" ybr="330.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="549.1" ytl="314.7" xbr="566.3" ybr="340.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="540.6" ytl="315.1" xbr="559.0" ybr="335.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="537.8" ytl="315.5" xbr="554.1" ybr="332.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="456.2" ytl="310.5" xbr="477.9" ybr="332.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="532.8" ytl="314.4" xbr="548.1" ybr="330.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="542.0" ytl="313.0" xbr="564.5" ybr="336.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="467.6" ytl="309.4" xbr="484.1" ybr="330.0" z_order="0" />
   </image>
-  <image id="21" name="21_hard_loc1_frame247.jpg" width="1920" height="1080">
-    <box label="bus" source="auto" occluded="0" xtl="1398.1" ytl="671.1" xbr="1766.4" ybr="1005.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="639.4" ytl="649.0" xbr="707.3" ybr="718.3" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1314.0" ytl="531.9" xbr="1651.1" ybr="672.3" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1100.8" ytl="535.8" xbr="1285.0" ybr="762.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="977.9" ytl="885.1" xbr="1026.6" ybr="1032.0" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="290.6" ytl="755.0" xbr="324.3" ybr="840.8" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="696.8" ytl="760.8" xbr="737.0" ybr="850.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="558.3" ytl="572.0" xbr="605.0" ybr="611.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="599.6" ytl="547.7" xbr="648.2" ybr="585.2" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="1568.7" ytl="569.3" xbr="1589.9" ybr="622.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="476.4" ytl="860.9" xbr="540.2" ybr="928.2" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="40.5" ytl="712.5" xbr="66.0" ybr="783.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="608.7" ytl="609.3" xbr="651.9" ybr="667.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="404.1" ytl="471.6" xbr="438.3" ybr="493.3" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="839.5" ytl="513.8" xbr="916.7" ybr="595.3" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="497.9" ytl="605.0" xbr="569.7" ybr="659.4" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="369.3" ytl="735.2" xbr="395.9" ybr="814.0" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="1574.7" ytl="569.6" xbr="1598.9" ybr="620.7" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="547.7" ytl="538.8" xbr="563.4" ybr="571.3" z_order="0" />
+  <image id="21" name="21_hard_b2714f5d-07bf604c.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="0.4" ytl="252.4" xbr="426.5" ybr="720.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="395.2" ytl="379.4" xbr="750.7" ybr="573.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="779.6" ytl="401.0" xbr="844.2" ybr="455.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="846.7" ytl="347.7" xbr="872.4" ybr="377.4" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1148.4" ytl="278.5" xbr="1198.9" ybr="297.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="714.3" ytl="399.7" xbr="759.0" ybr="451.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1132.8" ytl="396.4" xbr="1160.1" ybr="474.6" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="1122.2" ytl="334.3" xbr="1146.6" ybr="360.9" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1059.8" ytl="408.4" xbr="1083.5" ybr="467.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="580.2" ytl="358.3" xbr="593.4" ybr="378.3" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="682.0" ytl="359.9" xbr="693.6" ybr="376.0" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1089.9" ytl="406.8" xbr="1118.6" ybr="474.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="768.2" ytl="406.1" xbr="792.1" ybr="441.8" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="1167.0" ytl="202.9" xbr="1189.4" ybr="237.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="754.6" ytl="405.7" xbr="780.6" ybr="440.0" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1112.6" ytl="395.9" xbr="1138.5" ybr="473.8" z_order="0" />
   </image>
-  <image id="22" name="22_hard_loc1_frame321.jpg" width="1920" height="1080">
-    <box label="bus" source="auto" occluded="0" xtl="1220.1" ytl="359.8" xbr="1588.0" ybr="488.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="159.0" ytl="910.7" xbr="345.9" ybr="1078.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="48.3" ytl="793.8" xbr="109.5" ybr="948.6" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="629.3" ytl="434.7" xbr="761.9" ybr="621.0" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="453.0" ytl="423.7" xbr="580.6" ybr="596.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="486.2" ytl="689.4" xbr="625.5" ybr="833.6" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="762.5" ytl="326.7" xbr="844.2" ybr="413.8" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1429.3" ytl="661.1" xbr="1512.3" ybr="726.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="285.1" ytl="541.9" xbr="319.1" ybr="625.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1334.3" ytl="619.7" xbr="1367.1" ybr="709.3" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1714.8" ytl="725.3" xbr="1859.8" ybr="850.5" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1346.8" ytl="677.7" xbr="1446.8" ybr="760.7" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="727.8" ytl="293.1" xbr="823.9" ybr="360.1" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1458.9" ytl="604.5" xbr="1500.4" ybr="685.5" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1368.5" ytl="485.5" xbr="1430.9" ybr="559.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1793.0" ytl="690.7" xbr="1849.3" ybr="803.4" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="409.8" ytl="490.2" xbr="436.0" ybr="560.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="314.9" ytl="536.0" xbr="345.4" ybr="605.5" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="505.4" ytl="556.9" xbr="603.7" ybr="624.2" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="258.3" ytl="300.8" xbr="317.1" ybr="369.9" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1341.9" ytl="680.8" xbr="1396.4" ybr="761.5" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1063.9" ytl="447.2" xbr="1113.8" ybr="519.0" z_order="0" />
+  <image id="22" name="22_hard_b2194b15-1825056a.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="835.3" ytl="285.2" xbr="1279.7" ybr="577.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="328.2" ytl="142.6" xbr="803.2" ybr="613.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="0.0" ytl="327.2" xbr="99.6" ybr="394.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1063.7" ytl="102.9" xbr="1180.7" ybr="132.5" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="896.5" ytl="105.8" xbr="923.5" ybr="165.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="70.8" ytl="324.3" xbr="176.7" ybr="377.6" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="876.0" ytl="97.0" xbr="898.4" ybr="161.1" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="184.0" ytl="284.1" xbr="210.7" ybr="295.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="200.1" ytl="213.1" xbr="252.9" ybr="230.1" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="265.3" ytl="192.3" xbr="282.4" ybr="225.8" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="201.6" ytl="295.8" xbr="217.1" ybr="313.4" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="241.8" ytl="324.3" xbr="264.6" ybr="373.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="301.6" ytl="263.3" xbr="319.9" ybr="298.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="924.6" ytl="230.8" xbr="941.9" ybr="257.4" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="186.2" ytl="223.5" xbr="202.4" ybr="246.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="1268.5" ytl="233.4" xbr="1280.0" ybr="263.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="120.6" ytl="325.8" xbr="203.2" ybr="371.5" z_order="0" />
   </image>
-  <image id="23" name="23_hard_loc1_frame0.jpg" width="1920" height="1080">
-    <box label="bus" source="auto" occluded="0" xtl="590.9" ytl="565.5" xbr="836.5" ybr="685.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="306.8" ytl="611.4" xbr="427.5" ybr="668.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="493.6" ytl="725.1" xbr="577.0" ybr="837.5" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1388.8" ytl="798.6" xbr="1436.7" ybr="895.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="372.2" ytl="833.2" xbr="486.1" ybr="995.3" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1371.4" ytl="855.4" xbr="1473.7" ybr="953.1" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="771.9" ytl="497.1" xbr="851.5" ybr="568.2" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="160.5" ytl="771.7" xbr="260.6" ybr="898.0" z_order="0" />
-    <box label="motor" source="auto" occluded="0" xtl="517.6" ytl="567.2" xbr="547.7" ybr="613.2" z_order="0" />
-    <box label="motor" source="auto" occluded="0" xtl="475.9" ytl="654.7" xbr="509.2" ybr="714.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="388.9" ytl="474.9" xbr="443.5" ybr="510.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1470.8" ytl="636.2" xbr="1499.9" ybr="689.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="726.2" ytl="538.8" xbr="770.7" ybr="569.5" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1451.0" ytl="779.0" xbr="1486.2" ybr="840.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="474.3" ytl="646.9" xbr="509.1" ybr="710.4" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="864.1" ytl="856.1" xbr="902.0" ybr="901.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="362.8" ytl="586.2" xbr="411.2" ybr="623.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="436.6" ytl="485.9" xbr="469.8" ybr="512.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="460.1" ytl="556.6" xbr="479.9" ybr="604.1" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1450.2" ytl="827.3" xbr="1490.6" ybr="905.5" z_order="0" />
+  <image id="23" name="23_hard_b266db29-403143cc.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="384.1" ytl="258.0" xbr="736.7" ybr="557.5" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="752.0" ytl="235.2" xbr="939.8" ybr="397.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1160.1" ytl="372.2" xbr="1280.0" ybr="436.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="683.4" ytl="310.4" xbr="753.4" ybr="385.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="291.0" ytl="258.4" xbr="327.5" ybr="350.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="43.2" ytl="46.3" xbr="81.0" ybr="109.7" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="265.1" ytl="253.4" xbr="295.4" ybr="345.4" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="58.4" ytl="110.1" xbr="111.4" ybr="154.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="924.5" ytl="234.3" xbr="963.0" ybr="249.5" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="317.9" ytl="186.3" xbr="339.6" ybr="224.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="143.3" ytl="228.6" xbr="196.3" ybr="369.9" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="13.7" ytl="132.2" xbr="48.9" ybr="171.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="939.4" ytl="268.0" xbr="952.8" ybr="297.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1128.1" ytl="351.4" xbr="1156.2" ybr="418.1" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="309.9" ytl="242.5" xbr="332.1" ybr="260.4" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="239.5" ytl="268.5" xbr="268.1" ybr="340.5" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="418.5" ytl="230.4" xbr="432.0" ybr="251.5" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="415.1" ytl="204.9" xbr="432.1" ybr="222.0" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="674.2" ytl="233.5" xbr="690.3" ybr="257.0" z_order="0" />
   </image>
-  <image id="24" name="24_hard_loc1_frame560.jpg" width="1920" height="1080">
-    <box label="bus" source="auto" occluded="0" xtl="753.7" ytl="546.5" xbr="910.6" ybr="784.0" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="184.8" ytl="536.8" xbr="424.5" ybr="767.1" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="513.6" ytl="379.6" xbr="672.5" ybr="616.5" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="824.5" ytl="358.1" xbr="924.0" ybr="441.8" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1264.5" ytl="450.3" xbr="1536.2" ybr="575.2" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="539.6" ytl="334.2" xbr="587.4" ybr="381.0" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1715.1" ytl="634.6" xbr="1746.8" ybr="716.2" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1845.8" ytl="841.1" xbr="1903.2" ybr="925.0" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="921.1" ytl="379.4" xbr="995.5" ybr="462.1" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1443.5" ytl="567.4" xbr="1470.6" ybr="631.5" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="301.4" ytl="835.3" xbr="349.4" ybr="922.9" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1532.2" ytl="393.2" xbr="1751.9" ybr="494.4" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1486.3" ytl="547.6" xbr="1513.8" ybr="631.7" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="239.3" ytl="859.0" xbr="329.7" ybr="970.4" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="421.4" ytl="382.3" xbr="475.1" ybr="442.4" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1266.3" ytl="460.5" xbr="1404.7" ybr="579.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="435.9" ytl="343.2" xbr="470.4" ybr="377.5" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1532.0" ytl="670.3" xbr="1571.4" ybr="736.4" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="547.3" ytl="598.7" xbr="570.8" ybr="654.2" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1460.4" ytl="376.2" xbr="1538.8" ybr="426.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1602.7" ytl="542.4" xbr="1631.9" ybr="593.0" z_order="0" />
+  <image id="24" name="24_hard_b344266e-2e034c1e.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="893.0" ytl="349.5" xbr="1280.0" ybr="586.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="749.0" ytl="362.7" xbr="881.9" ybr="447.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1157.5" ytl="425.7" xbr="1279.8" ybr="688.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1.1" ytl="289.4" xbr="276.2" ybr="433.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="699.6" ytl="361.7" xbr="762.2" ybr="405.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="675.5" ytl="354.5" xbr="721.7" ybr="394.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="660.0" ytl="356.2" xbr="682.3" ybr="382.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="639.0" ytl="357.0" xbr="664.5" ybr="378.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="550.8" ytl="350.9" xbr="575.9" ybr="375.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="607.6" ytl="354.1" xbr="632.8" ybr="375.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="576.1" ytl="353.1" xbr="596.9" ybr="372.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="445.8" ytl="335.8" xbr="502.2" ybr="384.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="509.7" ytl="345.3" xbr="541.2" ybr="382.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="533.9" ytl="349.3" xbr="556.6" ybr="376.0" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="888.2" ytl="356.0" xbr="914.4" ybr="425.7" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="786.7" ytl="298.1" xbr="813.2" ybr="329.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="919.8" ytl="343.1" xbr="943.4" ybr="409.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="495.8" ytl="344.2" xbr="536.2" ybr="384.6" z_order="0" />
   </image>
-  <image id="25" name="25_hard_loc1_frame81.jpg" width="1920" height="1080">
-    <box label="car" source="auto" occluded="0" xtl="749.8" ytl="684.8" xbr="847.5" ybr="776.1" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="194.6" ytl="925.2" xbr="261.7" ybr="1064.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="603.1" ytl="621.5" xbr="675.8" ybr="691.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="813.9" ytl="561.6" xbr="918.9" ybr="622.2" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="302.0" ytl="698.8" xbr="339.6" ybr="787.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="655.4" ytl="561.1" xbr="719.0" ybr="625.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1231.8" ytl="525.2" xbr="1344.6" ybr="581.6" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1432.3" ytl="468.3" xbr="1688.3" ybr="585.4" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="687.5" ytl="629.0" xbr="784.1" ybr="690.0" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="363.4" ytl="772.5" xbr="402.5" ybr="878.2" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1697.8" ytl="711.6" xbr="1739.6" ybr="805.9" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1080.3" ytl="496.7" xbr="1235.8" ybr="664.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="450.7" ytl="676.3" xbr="487.0" ybr="750.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="617.2" ytl="544.5" xbr="670.3" ybr="589.3" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="368.4" ytl="819.1" xbr="411.8" ybr="886.6" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="471.2" ytl="565.0" xbr="565.4" ybr="656.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="475.1" ytl="564.6" xbr="564.9" ybr="655.5" z_order="0" />
-    <box label="motor" source="auto" occluded="0" xtl="353.6" ytl="655.1" xbr="398.4" ybr="719.2" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1688.8" ytl="758.3" xbr="1741.4" ybr="816.1" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="472.1" ytl="564.5" xbr="564.5" ybr="654.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="597.8" ytl="511.9" xbr="644.5" ybr="569.9" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1710.2" ytl="765.6" xbr="1800.3" ybr="843.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="582.8" ytl="598.6" xbr="628.3" ybr="638.5" z_order="0" />
+  <image id="25" name="25_hard_b291cfd6-a6275049.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="0.3" ytl="219.5" xbr="336.9" ybr="548.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="639.1" ytl="260.2" xbr="783.4" ybr="398.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="495.1" ytl="297.2" xbr="569.9" ybr="343.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="225.6" ytl="299.8" xbr="311.3" ybr="350.0" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="952.4" ytl="325.9" xbr="1069.4" ybr="458.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="365.5" ytl="206.6" xbr="400.6" ybr="232.2" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="281.4" ytl="266.2" xbr="381.9" ybr="335.9" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="564.5" ytl="130.2" xbr="578.4" ybr="163.1" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="578.7" ytl="130.4" xbr="595.7" ybr="171.1" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="750.0" ytl="160.0" xbr="761.1" ybr="187.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="619.0" ytl="296.6" xbr="648.9" ybr="321.5" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="650.9" ytl="196.8" xbr="670.5" ybr="216.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="983.1" ytl="276.2" xbr="1028.2" ybr="356.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="377.5" ytl="177.9" xbr="393.6" ybr="194.5" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1090.6" ytl="284.5" xbr="1115.7" ybr="344.2" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="931.0" ytl="251.3" xbr="945.0" ybr="267.6" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="1256.2" ytl="286.6" xbr="1280.0" ybr="400.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="389.6" ytl="252.9" xbr="406.5" ybr="270.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="775.7" ytl="283.1" xbr="805.5" ybr="321.3" z_order="0" />
   </image>
-  <image id="26" name="26_hard_loc1_frame160.jpg" width="1920" height="1080">
-    <box label="bus" source="auto" occluded="0" xtl="1148.6" ytl="540.1" xbr="1445.4" ybr="723.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="618.7" ytl="632.9" xbr="707.5" ybr="712.5" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="472.3" ytl="654.4" xbr="520.0" ybr="740.8" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="795.2" ytl="494.0" xbr="865.2" ybr="548.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="126.6" ytl="892.3" xbr="174.8" ybr="1009.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="659.0" ytl="525.6" xbr="721.5" ybr="577.7" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="840.2" ytl="450.9" xbr="921.2" ybr="536.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="750.3" ytl="589.2" xbr="772.4" ybr="657.1" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="155.5" ytl="869.0" xbr="202.5" ybr="989.7" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="127.8" ytl="958.7" xbr="175.0" ybr="1070.4" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="191.8" ytl="905.8" xbr="239.5" ybr="1016.2" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1527.7" ytl="496.1" xbr="1676.1" ybr="625.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="341.3" ytl="639.8" xbr="373.8" ybr="720.7" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="379.6" ytl="647.7" xbr="410.2" ybr="716.8" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="1527.9" ytl="497.0" xbr="1674.0" ybr="625.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="525.3" ytl="462.9" xbr="567.7" ybr="491.5" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="404.6" ytl="780.8" xbr="440.5" ybr="837.3" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="526.0" ytl="429.8" xbr="569.0" ybr="491.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="350.9" ytl="425.6" xbr="407.9" ybr="470.2" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="782.1" ytl="476.2" xbr="835.0" ybr="522.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="9.7" ytl="630.3" xbr="38.9" ybr="677.6" z_order="0" />
-    <box label="motor" source="auto" occluded="0" xtl="496.1" ytl="559.7" xbr="536.4" ybr="612.6" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1467.8" ytl="674.1" xbr="1529.4" ybr="726.3" z_order="0" />
+  <image id="26" name="26_hard_b2a46c1e-87aac2ec.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="906.4" ytl="414.4" xbr="1075.0" ybr="516.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="74.2" ytl="431.1" xbr="198.5" ybr="512.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="0.0" ytl="419.9" xbr="82.6" ybr="545.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="620.9" ytl="413.5" xbr="727.6" ybr="509.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="262.4" ytl="414.5" xbr="359.7" ybr="478.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="352.6" ytl="419.9" xbr="423.1" ybr="468.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="160.4" ytl="417.4" xbr="270.3" ybr="482.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="798.8" ytl="418.8" xbr="933.6" ybr="486.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="418.6" ytl="413.3" xbr="477.6" ybr="455.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="503.8" ytl="414.6" xbr="538.0" ybr="441.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="477.2" ytl="414.2" xbr="510.8" ybr="444.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="526.9" ytl="411.3" xbr="554.4" ybr="436.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="773.5" ytl="413.1" xbr="802.4" ybr="434.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="585.3" ytl="410.8" xbr="607.5" ybr="428.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="564.8" ytl="412.2" xbr="587.4" ybr="431.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="550.2" ytl="412.5" xbr="570.0" ybr="433.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="744.3" ytl="410.4" xbr="764.5" ybr="428.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="728.0" ytl="412.2" xbr="748.5" ybr="431.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="666.9" ytl="405.3" xbr="698.0" ybr="419.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="605.4" ytl="410.1" xbr="623.4" ybr="425.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="600.1" ytl="412.2" xbr="616.5" ybr="426.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="523.6" ytl="414.4" xbr="545.4" ybr="438.6" z_order="0" />
   </image>
-  <image id="27" name="27_hard_loc1_frame401.jpg" width="1920" height="1080">
-    <box label="car" source="auto" occluded="0" xtl="687.5" ytl="894.7" xbr="841.9" ybr="1040.1" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="338.4" ytl="895.4" xbr="382.5" ybr="1034.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="867.7" ytl="600.9" xbr="935.1" ybr="663.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="874.6" ytl="782.7" xbr="961.1" ybr="905.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1507.9" ytl="669.8" xbr="1669.3" ybr="748.2" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="394.1" ytl="910.2" xbr="435.4" ybr="1039.7" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1391.9" ytl="735.5" xbr="1487.7" ybr="795.9" z_order="0" />
-    <box label="motor" source="auto" occluded="0" xtl="789.5" ytl="717.0" xbr="818.1" ybr="762.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="899.3" ytl="723.7" xbr="932.7" ybr="787.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1017.2" ytl="568.7" xbr="1073.0" ybr="611.0" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="921.7" ytl="665.9" xbr="1004.5" ybr="763.8" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1694.5" ytl="722.8" xbr="1722.8" ybr="812.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1723.5" ytl="824.6" xbr="1851.6" ybr="960.8" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="999.6" ytl="495.4" xbr="1070.3" ybr="552.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="826.5" ytl="688.3" xbr="888.8" ybr="774.4" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1728.1" ytl="653.5" xbr="1816.4" ybr="715.1" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="767.9" ytl="603.5" xbr="783.9" ybr="645.6" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="952.7" ytl="623.1" xbr="997.0" ybr="669.5" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1636.9" ytl="754.1" xbr="1686.3" ybr="802.4" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="651.2" ytl="472.8" xbr="698.3" ybr="518.4" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="747.4" ytl="678.6" xbr="775.3" ybr="743.7" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="790.2" ytl="690.1" xbr="818.4" ybr="759.0" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="1089.3" ytl="536.4" xbr="1174.9" ybr="642.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="920.9" ytl="663.7" xbr="1003.8" ybr="763.9" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1764.2" ytl="746.0" xbr="1793.8" ybr="806.4" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="1081.7" ytl="537.6" xbr="1174.9" ybr="645.3" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="861.1" ytl="553.1" xbr="892.3" ybr="596.1" z_order="0" />
+  <image id="27" name="27_hard_b1c66a42-6f7d68ca.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="935.6" ytl="334.6" xbr="1205.1" ybr="482.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="790.1" ytl="358.8" xbr="899.6" ybr="426.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="0.0" ytl="336.7" xbr="51.0" ybr="404.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="46.1" ytl="344.7" xbr="130.3" ybr="398.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="879.6" ytl="374.5" xbr="960.2" ybr="445.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="238.3" ytl="344.5" xbr="347.8" ybr="396.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="1204.6" ytl="402.2" xbr="1279.8" ybr="534.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="747.7" ytl="359.0" xbr="810.7" ybr="409.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="1000.8" ytl="282.7" xbr="1040.3" ybr="326.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="596.8" ytl="353.2" xbr="634.7" ybr="383.2" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="795.1" ytl="310.7" xbr="828.6" ybr="343.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="682.0" ytl="356.7" xbr="717.4" ybr="390.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="203.1" ytl="340.1" xbr="261.3" ybr="385.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="727.6" ytl="363.8" xbr="760.7" ybr="401.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="705.1" ytl="360.8" xbr="738.7" ybr="394.2" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="580.1" ytl="354.3" xbr="602.2" ybr="375.9" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="628.9" ytl="295.9" xbr="637.7" ybr="314.9" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="215.1" ytl="168.4" xbr="278.0" ybr="230.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="706.5" ytl="311.1" xbr="716.3" ybr="326.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="446.6" ytl="355.3" xbr="476.6" ybr="373.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="548.6" ytl="354.4" xbr="565.6" ybr="368.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="498.9" ytl="355.3" xbr="519.9" ybr="372.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="359.0" ytl="351.7" xbr="383.4" ybr="373.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="451.4" ytl="352.4" xbr="480.2" ybr="372.8" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="520.7" ytl="354.4" xbr="537.1" ybr="369.1" z_order="0" />
   </image>
-  <image id="28" name="28_hard_loc1_frame481.jpg" width="1920" height="1080">
-    <box label="car" source="auto" occluded="0" xtl="787.8" ytl="721.8" xbr="905.7" ybr="836.0" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="0.3" ytl="973.9" xbr="52.9" ybr="1079.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="316.6" ytl="767.3" xbr="361.9" ybr="893.9" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1699.2" ytl="856.4" xbr="1818.2" ybr="966.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="224.1" ytl="748.4" xbr="273.7" ybr="863.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="802.8" ytl="515.8" xbr="854.7" ybr="575.1" z_order="0" />
-    <box label="traffic light" source="auto" occluded="0" xtl="1401.3" ytl="603.9" xbr="1420.0" ybr="663.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="764.9" ytl="593.0" xbr="790.0" ybr="668.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="653.7" ytl="438.0" xbr="694.2" ybr="466.9" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="696.4" ytl="445.6" xbr="743.6" ybr="499.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="717.0" ytl="612.6" xbr="747.9" ybr="690.7" z_order="0" />
-    <box label="truck" source="auto" occluded="0" xtl="1216.4" ytl="587.6" xbr="1369.1" ybr="667.5" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="884.5" ytl="472.8" xbr="938.1" ybr="513.1" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="532.3" ytl="439.3" xbr="579.1" ybr="479.1" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1771.1" ytl="821.6" xbr="1811.0" ybr="897.6" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="701.2" ytl="994.0" xbr="776.7" ybr="1077.8" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1651.2" ytl="740.9" xbr="1691.1" ybr="838.6" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="964.2" ytl="440.4" xbr="1048.6" ybr="497.2" z_order="0" />
-    <box label="motor" source="auto" occluded="0" xtl="862.9" ytl="558.5" xbr="920.1" ybr="616.9" z_order="0" />
-    <box label="motor" source="auto" occluded="0" xtl="723.6" ytl="495.2" xbr="761.2" ybr="541.3" z_order="0" />
-    <box label="bike" source="auto" occluded="0" xtl="1664.9" ytl="804.3" xbr="1694.2" ybr="874.0" z_order="0" />
-    <box label="car" source="auto" occluded="0" xtl="1215.8" ytl="585.2" xbr="1369.1" ybr="668.8" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="1729.1" ytl="817.5" xbr="1777.8" ybr="904.5" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="735.0" ytl="610.4" xbr="755.0" ybr="689.2" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="932.7" ytl="402.7" xbr="1025.4" ybr="470.5" z_order="0" />
-    <box label="bus" source="auto" occluded="0" xtl="866.7" ytl="400.0" xbr="936.8" ybr="457.3" z_order="0" />
-    <box label="person" source="auto" occluded="0" xtl="876.3" ytl="603.9" xbr="902.8" ybr="668.9" z_order="0" />
+  <image id="28" name="28_hard_b2d502aa-f0b28e3e.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="566.7" ytl="438.6" xbr="646.1" ybr="509.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="503.1" ytl="451.5" xbr="569.1" ybr="501.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="836.5" ytl="421.6" xbr="858.1" ybr="447.6" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="825.4" ytl="273.0" xbr="844.3" ybr="311.9" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="437.4" ytl="178.9" xbr="461.1" ybr="231.2" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="465.9" ytl="182.1" xbr="491.0" ybr="233.3" z_order="0" />
+    <box label="truck" source="auto" occluded="0" xtl="389.0" ytl="410.7" xbr="477.8" ybr="500.6" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="924.6" ytl="386.8" xbr="964.0" ybr="400.7" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="807.8" ytl="272.3" xbr="825.3" ybr="311.6" z_order="0" />
+    <box label="rider" source="auto" occluded="0" xtl="739.4" ytl="439.2" xbr="772.4" ybr="513.2" z_order="0" />
+    <box label="pedestrian" source="auto" occluded="0" xtl="165.0" ytl="444.1" xbr="190.3" ybr="498.7" z_order="0" />
+    <box label="bicycle" source="auto" occluded="0" xtl="739.7" ytl="475.2" xbr="769.6" ybr="520.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="649.8" ytl="464.5" xbr="669.1" ybr="480.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="665.5" ytl="466.1" xbr="685.5" ybr="481.4" z_order="0" />
+    <box label="bus" source="auto" occluded="0" xtl="772.5" ytl="436.3" xbr="834.9" ybr="503.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="773.2" ytl="436.2" xbr="834.4" ybr="504.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="698.5" ytl="463.8" xbr="714.1" ybr="476.8" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="689.5" ytl="439.6" xbr="698.2" ybr="452.7" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="951.2" ytl="406.5" xbr="981.3" ybr="425.2" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="737.3" ytl="421.2" xbr="748.4" ybr="435.3" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="648.1" ytl="463.7" xbr="666.2" ybr="484.4" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="680.2" ytl="466.1" xbr="696.3" ybr="479.5" z_order="0" />
   </image>
-  <image id="29" name="29_hard_b3c26aff-63a0d7d6.jpg" width="1280" height="720" />
+  <image id="29" name="29_hard_b1dce572-c6a8cb5e.jpg" width="1280" height="720">
+    <box label="car" source="auto" occluded="0" xtl="0.0" ytl="242.7" xbr="157.3" ybr="362.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="529.0" ytl="241.4" xbr="649.4" ybr="339.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="311.6" ytl="248.4" xbr="432.2" ybr="322.9" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="802.3" ytl="265.7" xbr="876.7" ybr="322.8" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="307.3" ytl="98.1" xbr="344.5" ybr="112.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="640.7" ytl="273.8" xbr="674.9" ybr="311.3" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="299.9" ytl="189.9" xbr="327.8" ybr="217.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="659.1" ytl="269.2" xbr="687.1" ybr="302.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="682.9" ytl="270.4" xbr="701.4" ybr="295.2" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="1218.3" ytl="181.1" xbr="1246.8" ybr="215.2" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="329.1" ytl="191.6" xbr="346.5" ybr="221.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="352.2" ytl="117.0" xbr="367.2" ybr="132.4" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="567.2" ytl="0.3" xbr="591.2" ybr="21.5" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="348.9" ytl="132.5" xbr="366.0" ybr="151.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="781.1" ytl="267.3" xbr="805.3" ybr="307.5" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="751.2" ytl="272.3" xbr="768.8" ybr="292.7" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="767.0" ytl="270.1" xbr="788.4" ybr="301.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="786.2" ytl="265.5" xbr="816.2" ybr="309.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="776.6" ytl="267.3" xbr="800.8" ybr="305.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="763.6" ytl="269.7" xbr="783.6" ybr="299.0" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="757.0" ytl="271.6" xbr="774.4" ybr="295.3" z_order="0" />
+    <box label="traffic sign" source="auto" occluded="0" xtl="957.9" ytl="200.2" xbr="978.6" ybr="218.0" z_order="0" />
+    <box label="traffic light" source="auto" occluded="0" xtl="523.5" ytl="0.0" xbr="550.7" ybr="21.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="734.9" ytl="274.3" xbr="750.6" ybr="289.6" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="712.2" ytl="272.6" xbr="734.0" ybr="290.1" z_order="0" />
+    <box label="car" source="auto" occluded="0" xtl="742.1" ytl="274.0" xbr="758.7" ybr="290.3" z_order="0" />
+  </image>
 </annotations>

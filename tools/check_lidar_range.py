@@ -5,14 +5,14 @@ from pathlib import Path
 import functools,json,re,subprocess,tempfile,threading,time,urllib.request,websocket
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 source=Path('web_client/devtools_snippet.js').read_text(encoding='utf-8')
-names=['attachCvatOverlay','removeCvatOverlay','layoutCvatOverlay','projectLidarRangeRing','createLidarRadiusMaterial','initializeLidarRangeFilter','initializeDisplayFilters','drawFilteredRoadImage']
+names=['attachCvatOverlay','removeCvatOverlay','layoutCvatOverlay','projectLidarRangeRing','createLidarRadiusMaterial','initializeLidarRangeFilter','initializeDisplayFilters','drawFilteredRoadImage','lidarReferenceScope','parseLidarReferencePoint','measureLidarReference','sameLidarReferencePair','normalizeLidarReferenceSample','projectLidarReferencePoint','initializeLidarReference']
 methods='\n'.join(re.search(r'(?ms)^    function '+name+r'\(.*?^    \}',source).group() for name in names)
 a=source.index('<section id="autocvat-lidar-range-controls"')
 b=source.index('</section>',a)+len('</section>')
 markup=source[a:b]+'<div data-display-controls></div><button id="autocvat-display-reset"></button><p id="autocvat-display-status"></p><pre id="test-result"></pre>'
 js=r"""
 const assert=(ok,message)=>{if(!ok)throw Error(message);};
-let taskID='42';const getTaskIdFromUrl=()=>taskID,getJobIdFromUrl=()=> '40';
+let taskID='42',frameNumber=1;const getTaskIdFromUrl=()=>taskID,getJobIdFromUrl=()=> '40',getCurrentFrameNumber=()=>frameNumber;
 const el=name=>document.getElementById('autocvat-lidar-'+name);
 const wait=async condition=>{for(let n=0;n<200;n++){if(condition())return;await new Promise(r=>setTimeout(r,10));}throw Error('timeout '+el('status').textContent);};
 const geometry=new THREE.BufferGeometry();
@@ -26,7 +26,7 @@ const makeView=(scene)=>{
  renderer.setSize(200,200);const tile=document.createElement('div');tile.className='cvat-canvas-grid-item';document.body.append(tile);tile.append(renderer.domElement);
  const camera=new THREE.OrthographicCamera(-20,20,20,-20,.1,100);
  camera.position.set(0,0,30);camera.lookAt(0,0,0);camera.updateMatrixWorld();
- return {scene,camera,renderer};
+ return {scene,camera,renderer,rayCaster:{renderer:new THREE.Raycaster()}};
 };
 const scene=new THREE.Scene();scene.add(cloud);
 const topScene=new THREE.Scene();const topCloud=cloud.clone();topScene.add(topCloud);
@@ -118,8 +118,50 @@ const positionsBefore=Array.from(geometry.attributes.position.array).join();
  assert(!document.getElementById('autocvat-display-filter-style').textContent.includes('road-guide-dialog'),'composite workbench canvas was CSS filtered');
  window.__autocvatLidarRangeCleanup();
  assert(!document.querySelector('[id^=autocvat-lidar-range-layer-]'),'overlay leaked on cleanup');
+ initializeLidarRangeFilter();initializeLidarReference();
+ const ref=name=>document.getElementById('autocvat-lidar-reference-'+name);
+ const coordinates=(a,b,known)=>{ref('a').value=a;ref('b').value=b;ref('known').value=known;};
+ ref('source').value='Measured steel reference, survey 2026-11-26';
+ coordinates('0,0,0','3,4,0','10');ref('calibrate').click();
+ assert(el('meters-per-unit').value==='2','two-point calibration did not apply derived scale');
+ assert(ref('evidence').textContent.includes('5 đơn vị ↔ 10 m'),'calibration evidence missing');
+ ref('validate').click();assert(ref('status').textContent.includes('Cặp mốc này đã dùng'),'calibration pair counted as independent validation');
+ coordinates('0,0,0','0,0,3','6');ref('validate').click();
+ assert(ref('evidence').textContent.includes('TRONG NGƯỠNG'),'independent 3D reference not validated');
+ coordinates('0,0,0','0,4,0','20');ref('validate').click();
+ assert(ref('summary').textContent.includes('VƯỢT NGƯỠNG')&&ref('evidence').textContent.includes('60%'),'bad reference did not report actual error');
+ let exported=null;const create=URL.createObjectURL,nativeClick=HTMLAnchorElement.prototype.click;
+ URL.createObjectURL=blob=>{exported=blob;return create(blob);};HTMLAnchorElement.prototype.click=function(){};
+ ref('export').click();URL.createObjectURL=create;HTMLAnchorElement.prototype.click=nativeClick;
+ const portable=JSON.parse(await exported.text());assert(portable.checks.length===2&&portable.calibration.knownMeters===10,'portable reference lost evidence');
+ el('meters-per-unit').value='1';el('meters-per-unit').dispatchEvent(new Event('change'));
+ assert(ref('summary').textContent.includes('Đã sửa tỷ lệ'),'manual scale edit kept old accuracy claim');
+ taskID='43';await wait(()=>ref('source').value==='');
+ const dataTransfer=new DataTransfer();dataTransfer.items.add(new File([JSON.stringify(portable)],'reference.json',{type:'application/json'}));
+ ref('import').files=dataTransfer.files;ref('import').dispatchEvent(new Event('change'));
+ await wait(()=>ref('status').textContent.includes('Đã nhập tỷ lệ'));
+ assert(el('meters-per-unit').value==='2'&&!ref('evidence').textContent.includes('Kiểm tra 1:'),'imported checks wrongly validated another task');
+ const broken=new DataTransfer();broken.items.add(new File([JSON.stringify({...portable,calibration:{...portable.calibration,mode:'invalid'}})],'broken.json'));
+ ref('import').files=broken.files;ref('import').dispatchEvent(new Event('change'));
+ await wait(()=>ref('status').textContent.includes('kiểu đo'));
+ assert(el('meters-per-unit').value==='2','bad import changed active unit scale');
+ coordinates('0,0,0','0,1,0','2');ref('validate').click();
+ assert(ref('summary').textContent.includes('1 mốc trong ngưỡng'),'new project could not validate an imported scale');
+ initializeLidarReference();assert(ref('summary').textContent.includes('1 mốc trong ngưỡng'),'reference did not survive reload');
+ render();const pickCanvas=views.perspective.renderer.domElement,screen=pickCanvas.getBoundingClientRect();
+ ref('pick-a').click();const pickA=new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0,clientX:screen.left+125,clientY:screen.top+100});
+ pickCanvas.dispatchEvent(pickA);assert(pickA.defaultPrevented&&ref('a').value==='5, 0, 0','A was not picked from the actual LiDAR vertex');
+ ref('pick-b').click();pickCanvas.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0,clientX:screen.left+175,clientY:screen.top+100}));
+ assert(ref('b').value==='15, 0, 0','B was not picked from the actual LiDAR vertex');
+ await wait(()=>document.querySelectorAll('[id^=autocvat-lidar-reference-layer-]').length===2);
+ assert(document.querySelector('[id^=autocvat-lidar-reference-layer-] path'),'reference segment not visible on the cloud');
+ frameNumber=2;await wait(()=>ref('a').value===''&&ref('b').value==='');
+ await wait(()=>!document.querySelector('[id^=autocvat-lidar-reference-layer-]'));
+ assert(ref('summary').textContent.includes('1 mốc trong ngưỡng'),'changing frame lost task reference');
+ window.__autocvatLidarReferenceCleanup();window.__autocvatLidarRangeCleanup();
+ assert(Array.from(geometry.attributes.position.array).join()===positionsBefore,'reference picking changed source points');
  for(const view of Object.values(views))view.renderer.dispose();
- document.getElementById('test-result').textContent='PASS: real WebGL point-only brightness preserves label mesh pixels, image/workbench preserve annotation colors, radius/metre conversion, fullscreen, picking and restore';
+ document.getElementById('test-result').textContent='PASS: real WebGL filter/label isolation, actual vertex picks and A/B markers, scale calibration, independent pass/fail checks, evidence export/import, task/frame isolation and restore';
 })().catch(error=>document.getElementById('test-result').textContent='FAIL: '+error.stack);
 """
 class QuietHandler(SimpleHTTPRequestHandler):

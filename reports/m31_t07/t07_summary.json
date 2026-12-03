@@ -46,6 +46,17 @@
         "gpu_vram_mb": "N/A"
       }
     ],
+    "warm_batch_bs1_measured": {
+      "phase_mode": "warm_batch_bs1",
+      "n_processed": 100,
+      "inference_p50_ms": 89.568,
+      "inference_p95_ms": 122.0,
+      "inference_mean_ms": 92.147,
+      "audit_p50_ms": 0.038,
+      "audit_p95_ms": 0.067,
+      "rss_peak_mb": 504.25,
+      "errors_o08_count": 0
+    },
     "errors_o08": [],
     "model_resolved": "bdd10_best.pt",
     "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",

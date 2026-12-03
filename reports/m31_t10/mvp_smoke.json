@@ -1,0 +1,56 @@
+{
+  "schema_version": "m31.t10.mvp_smoke.v1",
+  "detector": {
+    "model_resolved": "bdd10_best.pt",
+    "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+    "scope_id": "bdd10"
+  },
+  "splits_used": {
+    "MetaTrain": 50,
+    "Tune": 50,
+    "Calib": 0,
+    "Test": 0,
+    "Pilot": 0
+  },
+  "n_images": 100,
+  "total_wall_seconds": 17.497,
+  "inference_latency_ms": {
+    "p50": 111.22,
+    "p95": 134.5
+  },
+  "total_raw_boxes": 1445,
+  "zero_box_images": 0,
+  "route_counts": {
+    "Hybrid-assisted": 82,
+    "Manual": 18
+  },
+  "conditions_shared_snapshot": {
+    "Manual": {
+      "prelabel_boxes": 0
+    },
+    "AutoCVAT-base": {
+      "raw_boxes_exported": 1445,
+      "roundtrip": {
+        "passed": true,
+        "images": 100,
+        "boxes": 1445,
+        "max_coord_error_px": 0.0
+      }
+    },
+    "AutoCVAT+M31": {
+      "preview_roundtrip": {
+        "passed": true,
+        "images": 100,
+        "boxes": 1137,
+        "max_coord_error_px": 0.0
+      }
+    }
+  },
+  "cvat_live_status": "pending_browser_verification",
+  "artifacts": {
+    "predictions": "reports/m31_t10/mvp_100_predictions.jsonl",
+    "audit": "reports/m31_t10/mvp_100_audit.jsonl",
+    "xml_m31": "reports/m31_t10/mvp_100_prelabels.xml",
+    "xml_base": "reports/m31_t10/mvp_100_base_raw.xml"
+  }
+}

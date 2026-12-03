@@ -65,8 +65,18 @@ def write_zip_member(body):
     try:
         with zipfile.ZipFile(ZIP) as old, zipfile.ZipFile(tmp_path, 'w', zipfile.ZIP_DEFLATED) as new:
             member = zip_member(old)
+            prefix = member.rsplit('bundle.js', 1)[0]
+            popup_sync = {
+                prefix + 'popup.html': (ROOT / 'AutoCVAT_Extension' / 'popup.html').read_bytes(),
+                prefix + 'popup.js': (ROOT / 'AutoCVAT_Extension' / 'popup.js').read_bytes(),
+            }
             for info in old.infolist():
-                new.writestr(info, body if info.filename == member else old.read(info.filename))
+                if info.filename == member:
+                    new.writestr(info, body)
+                elif info.filename in popup_sync:
+                    new.writestr(info, popup_sync[info.filename])
+                else:
+                    new.writestr(info, old.read(info.filename))
         shutil.move(str(tmp_path), ZIP)
     finally:
         tmp_path.unlink(missing_ok=True)

@@ -1,0 +1,156 @@
+{
+  "model_mode": "ml",
+  "selected_candidate": "linear_cpu",
+  "eligible_candidates": [
+    "linear_cpu"
+  ],
+  "reference_limits": {
+    "MAE_B_full_strictly_below": 3.3019849429812194,
+    "MAE_N_GT_supported_at_most": 3.5353938865370753,
+    "box_Brier_at_most": 0.19080888418848732
+  },
+  "reason": "Meets all preregistered Tune gates; exploratory only.",
+  "schema_version": "m31.t13.selection.v1",
+  "recorded_at_utc": "2026-12-03T11:46:37.116299+00:00",
+  "release_status": "exploratory_pending_t04_human_review_and_GT_adjudication",
+  "estimator_id": "t13_cpu_R2_20261203_9ef7f5134a6e",
+  "artifact_path": "F:\\Projects\\tool_auto_labeling_cvat-output-t04\\releases\\T04_R2_20261203\\t13_model\\estimator.pkl",
+  "artifact_sha256": "c3f43abf7057c34fe97448f2e4b38e8c96830d14225d5bcbb516387df0a111a8",
+  "feature_schema_sha256": "30a671f909fa7875cc5e070a660ec5160782452ce2f9c45c851251da58736fbd",
+  "config_sha256": "396a859d9d2aaca5c7b00b6ee62552eb9f6152cde94d8791948be9be88675c3f",
+  "source_sha256": {
+    "m31_core/features.py": "e390c73a3dfac91dc7e39b0ad9d17395c28511aa20a8e451b6429d2e20067c2b",
+    "m31_core/autoqc.py": "dded66c21a9be7a6f85419b80f70c1018a66999e00f117e77eaa4fb3ddc25304",
+    "m31_core/baselines.py": "0de28403066947c4ee41d0dc766f85941b1171032d05889b5bb590e171ac5ccc",
+    "m31_core/guards.py": "e5e63276a4e604d46fb7159c0af5639423a7a65b818bc550498362165e15deca",
+    "m31_core/router_rules.py": "8dad90a220b2d57dfe520789fa6e7f48d9ffcfca3f12a1f0493a3e565e3109c9",
+    "m31_core/estimator.py": "c9b8379c7e87f155ea432f6c3f9fe0fd4fa395b124c6bf9390f0b4930fa4b7e9",
+    "m31_core/ml_estimator.py": "b78592440b813a5086c266fc5f45cc27f5995fec3f0fe14119014832d29dbbd3",
+    "tools/m31_t13/dataset.py": "d40c9748d8fffe2d5cacebc5705289f27058c5ca34f9fdd411e78306cdbc5903",
+    "tools/m31_t13/train.py": "54aaad15e0ed434eb733c4737e44ceb592fca100b688219db0b0927684601bd7"
+  },
+  "rules_sha256": "9c478cd537166b05a99b999b40ab5e56a9a14ca318e8b76cbb9eed2b23935507",
+  "versions": {
+    "scikit-learn": "1.5.2",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "joblib": "1.4.2"
+  },
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "hardware": {
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "Intel64 Family 6 Model 142 Stepping 9, GenuineIntel",
+    "n_jobs": 1
+  },
+  "seed": 42,
+  "fit_seconds": {
+    "linear_cpu": 0.20379629998933524,
+    "extra_trees_cpu": 3.4477984000113793
+  },
+  "elapsed_seconds": 15.481053600029554,
+  "fit_images": 996,
+  "tune_images": 400,
+  "provenance": {
+    "hashes": {
+      "prelabels": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+      "manifest": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+      "targets": "b1bd4141a0bdf4b10d94256af21e94fa53427a0f1b7ecc6ff05773e71b803123",
+      "selection": "aa34b881e57d4ef2765f5aac3ad1d95a59d04a91580e4f4b8e3572de49c496de"
+    },
+    "excluded": [
+      {
+        "image_id": "ba41a907-c8e44897",
+        "split": "MetaTrain",
+        "reasons": [
+          "gt_index:5:invalid_geometry"
+        ]
+      },
+      {
+        "image_id": "c093f8be-ca74d5ff",
+        "split": "MetaTrain",
+        "reasons": [
+          "gt_index:9:invalid_geometry"
+        ]
+      },
+      {
+        "image_id": "c338bae4-6f7b7153",
+        "split": "MetaTrain",
+        "reasons": [
+          "gt_index:14:invalid_geometry"
+        ]
+      },
+      {
+        "image_id": "c62dc284-926392bf",
+        "split": "MetaTrain",
+        "reasons": [
+          "gt_index:7:invalid_geometry"
+        ]
+      }
+    ],
+    "skipped_holdouts": {
+      "Calib": 300,
+      "Test": 300
+    },
+    "detector_identity": {
+      "candidate_id": "bdd10_yolo26s_detectionbench",
+      "family": "BDD10",
+      "weights_path": "weights/bdd10_best.pt",
+      "model_requested": "weights/bdd10_best.pt",
+      "model_resolved": "bdd10_best.pt",
+      "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+      "scope_id": "bdd10",
+      "class_names_source": "explicit_mapping_verified",
+      "pred_aliases": {
+        "person": "pedestrian",
+        "bike": "bicycle",
+        "motor": "motorcycle"
+      },
+      "inference_config": {
+        "imgsz": 640,
+        "conf_threshold": 0.25,
+        "iou_threshold": 0.65,
+        "device": "cpu"
+      },
+      "precision": "fp32",
+      "dependency_versions": {
+        "python": "3.12.10",
+        "opencv": "5.1.0",
+        "psutil": "7.2.2",
+        "torch": "2.15.0+cpu",
+        "ultralytics": "8.4.220",
+        "pycocotools": "2.0.11",
+        "numpy": "2.5.4",
+        "pandas": "3.1.1",
+        "jsonschema": "4.26.0"
+      }
+    },
+    "scope_id": "bdd10",
+    "target_policy": {
+      "pair_iou": 0.1,
+      "keep_iou": 0.5
+    },
+    "human_review_status": "0/20 new R2 manual counts submitted",
+    "target_policy_peer_approval": "R2 approved by Nhat Anh and Duy as relayed by Hung"
+  },
+  "selection_policy": {
+    "primary": "Tune MAE_B_full ascending",
+    "tie_breakers": [
+      "MAE_N_GT_supported ascending",
+      "box_Brier ascending",
+      "candidate_id ascending"
+    ],
+    "eligibility": "Improve MAE_B_full over both fitted baseline readouts, do not worsen MAE_N_GT_supported over the better readout, and do not worsen box Brier over the better raw B0/B1 scores",
+    "epsilon": 1e-09,
+    "fallback": "B1 rules; no claimed ML advantage"
+  },
+  "roundtrip_passed": true,
+  "raw_inputs_unchanged": true,
+  "calibration_status": "uncalibrated",
+  "interval": null,
+  "limitations": [
+    "Pending human review of T-04 and four Tune class/taxonomy issues; no GT edits or Tune row deletion.",
+    "Results are model-only Tune predictions, including zero-box images. Runtime still routes zero-box/missing metadata/errors to Manual.",
+    "Readout baseline derivatives are supervised fits on MetaTrain; original heuristic scores remain unchanged.",
+    "No Calib/Test/Pilot evaluation, live detector inference, live CVAT or time-saved claim."
+  ]
+}

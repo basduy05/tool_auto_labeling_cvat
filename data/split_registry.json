@@ -23,6 +23,7 @@
     "scope": "unconfirmed",
     "checkpoint": null,
     "sha256": null,
+    "t03_resolved_note": "Verified later in T-03 (reports/m31_t03/selection.json): weights/bdd10_best.pt, sha256=47a879aff374..., scope=bdd10",
     "required_evidence": [
       "resolved checkpoint name and SHA-256",
       "source images used for training/validation/model selection",

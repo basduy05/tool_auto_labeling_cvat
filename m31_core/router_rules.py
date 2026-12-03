@@ -153,7 +153,7 @@ def route_prediction(prediction: Any, *, image_metadata: Any = None, baseline: s
         if not model_estimator_id or not isinstance(model_image_targets, list) or len(model_image_targets) != 2 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 for v in model_image_targets):
             raise ValueError('Invalid ML image estimate')
         signals['box_scores'] = model_box_scores
-        signals['quality_score'] = round(100*sum(model_box_scores[b['box_id']] for b in supported)/len(supported), 6)
+        signals['quality_score'] = round(100 * sum(model_box_scores[b['box_id']] for b in supported) / len(supported), 6)
         out['score_kind'] = 'ml_uncalibrated'
         out['artifact_versions']['estimator_id'] = model_estimator_id
     out['quality_score'] = signals['quality_score']

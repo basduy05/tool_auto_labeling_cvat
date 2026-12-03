@@ -1823,127 +1823,207 @@ const ICONS = {
                     </div>
                 </div>
 
-                <!-- TAB M31: AUTO-LABEL CORRECTION ESTIMATOR · PILOT (Manual / Base / M31) -->
+                <!-- TAB M31: KIỂM ĐỊNH & SÀNG LỌC PRE-LABEL R2/C90 (100% KẾT NỐI BACKEND) -->
                 <div id="autocvat-tab-m31" style="display: none;">
                     <style>
-                        #autocvat-tab-m31 .m31-card { background:#fff; border:2px solid #000; border-radius:6px; padding:8px 10px; margin-bottom:8px; box-shadow:2px 2px 0 #000; }
-                        #autocvat-tab-m31 .m31-head { display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:800; font-size:10.5px; text-transform:uppercase; color:#1e293b; margin-bottom:6px; }
-                        #autocvat-tab-m31 .m31-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-                        #autocvat-tab-m31 .m31-row > * { flex:1 1 auto; }
-                        #autocvat-tab-m31 button { font-size:10.5px; font-weight:800; padding:5px 6px; border:1.5px solid #000; border-radius:4px; background:#fff; color:#000; box-shadow:1.5px 1.5px 0 #000; cursor:pointer; }
-                        #autocvat-tab-m31 button:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
-                        #autocvat-tab-m31 button.primary { background:#fbbf24; }
-                        #autocvat-tab-m31 [data-m31-mode].active { background:#000; color:#fbbf24; }
-                        #autocvat-tab-m31 .m31-help { margin:6px 0 0; font-size:10px; color:#475569; line-height:1.35; }
-                        #autocvat-tab-m31 .m31-badge { font-size:9px; padding:1px 6px; border-radius:4px; border:1px solid #94a3b8; background:#f1f5f9; text-transform:none; }
-                        #autocvat-tab-m31 .m31-badge[data-source="fixture"] { background:#fef3c7; border-color:#d97706; color:#92400e; }
-                        #autocvat-tab-m31 .m31-badge[data-source="api"] { background:#dcfce7; border-color:#16a34a; color:#14532d; }
-                        #autocvat-tab-m31 .m31-badge[data-source="cache"] { background:#e0f2fe; border-color:#0284c7; color:#075985; }
-                        #autocvat-tab-m31 table { width:100%; border-collapse:collapse; font-size:10px; }
-                        #autocvat-tab-m31 th, #autocvat-tab-m31 td { border-bottom:1px solid #e2e8f0; padding:3px 4px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
-                        #autocvat-tab-m31 #autocvat-m31-score th { width:34%; color:#475569; font-weight:700; }
-                        #autocvat-tab-m31 thead th { white-space:nowrap; color:#475569; }
-                        #autocvat-tab-m31 #autocvat-m31-frames tr { cursor:pointer; }
-                        #autocvat-tab-m31 #autocvat-m31-frames tr.active, #autocvat-tab-m31 #autocvat-m31-frames tr:hover { background:#fef3c7; }
+                        #autocvat-tab-m31 .m31-card { background:#ffffff; border:2px solid #000000; border-radius:6px; padding:10px; margin-bottom:8px; box-shadow:2px 2px 0px #000000; }
+                        #autocvat-tab-m31 .m31-card-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; font-weight:800; font-size:10.5px; text-transform:uppercase; color:#1e293b; }
+                        #autocvat-tab-m31 .m31-kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
+                        #autocvat-tab-m31 .m31-kpi { background:#ffffff; border:2px solid #000000; border-radius:6px; padding:7px 6px; text-align:center; box-shadow:2px 2px 0px #000000; }
+                        #autocvat-tab-m31 .m31-kpi-lbl { font-size:9px; font-weight:800; color:#64748b; text-transform:uppercase; }
+                        #autocvat-tab-m31 .m31-kpi-val { font-size:15px; font-weight:900; color:#0f172a; margin-top:2px; overflow-wrap:anywhere; }
+                        #autocvat-tab-m31 .m31-badge { font-size:9px; font-weight:800; padding:2px 6px; border-radius:4px; border:1.5px solid #000000; background:#f1f5f9; color:#334155; text-transform:none; }
+                        #autocvat-tab-m31 .m31-badge[data-source="api"] { background:#dcfce7; color:#14532d; }
+                        #autocvat-tab-m31 .m31-badge[data-source="cache"] { background:#e0f2fe; color:#075985; }
                         #autocvat-tab-m31 ul { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:4px; font-size:10px; }
-                        #autocvat-tab-m31 #autocvat-m31-warnings li { padding:4px 6px; border-radius:4px; border:1px solid #f59e0b; background:#fffbeb; color:#78350f; font-weight:700; }
+                        #autocvat-tab-m31 #autocvat-m31-warnings li { padding:5px 7px; border-radius:4px; border:1.5px solid #f59e0b; background:#fffbeb; color:#78350f; font-weight:700; }
                         #autocvat-tab-m31 #autocvat-m31-warnings li[data-level="error"] { border-color:#dc2626; background:#fef2f2; color:#7f1d1d; }
                         #autocvat-tab-m31 #autocvat-m31-warnings li[data-level="info"] { border-color:#0284c7; background:#f0f9ff; color:#075985; }
-                        #autocvat-tab-m31 #autocvat-m31-boxes li { display:flex; justify-content:space-between; gap:6px; padding:3px 6px; border-left:4px solid var(--zone); background:#f8fafc; }
-                        #autocvat-tab-m31 #autocvat-m31-boxes li span { color:#475569; text-align:right; }
-                        #autocvat-tab-m31 .m31-error { border:2px solid #dc2626; background:#fef2f2; color:#7f1d1d; border-radius:6px; padding:6px 8px; font-size:10.5px; margin-bottom:8px; line-height:1.4; }
-                        #autocvat-tab-m31 #autocvat-m31-status { font-size:10px; margin:0 0 8px; overflow-wrap:anywhere; }
-                        #autocvat-tab-m31 #autocvat-m31-status[data-level="error"] { color:#b91c1c; font-weight:700; }
-                        #autocvat-tab-m31 #autocvat-m31-status[data-level="ok"] { color:#15803d; font-weight:700; }
-                        #autocvat-tab-m31 .m31-clock { font-family:monospace; font-weight:800; font-size:12px; }
+                        #autocvat-tab-m31 #autocvat-m31-boxes li { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 6px; border-left:4px solid var(--zone); border-radius:3px; background:#f8fafc; font-weight:700; }
+                        #autocvat-tab-m31 #autocvat-m31-boxes li span { color:#475569; text-align:right; font-weight:600; font-size:9.5px; }
+                        #autocvat-tab-m31 .m31-error { border:2px solid #dc2626; background:#fef2f2; color:#7f1d1d; border-radius:6px; padding:7px 9px; font-size:10.5px; font-weight:700; margin-bottom:8px; line-height:1.4; box-shadow:2px 2px 0 #dc2626; }
+                        #autocvat-tab-m31 #autocvat-m31-status { font-size:10.5px; font-weight:700; margin:0 0 8px; overflow-wrap:anywhere; min-height:14px; }
+                        #autocvat-tab-m31 #autocvat-m31-status[data-level="error"] { color:#b91c1c; }
+                        #autocvat-tab-m31 #autocvat-m31-status[data-level="ok"] { color:#15803d; }
+                        #autocvat-tab-m31 #autocvat-m31-status[data-level="info"] { color:#0369a1; }
+                        #autocvat-tab-m31 table { width:100%; border-collapse:collapse; font-size:10px; }
+                        #autocvat-tab-m31 th, #autocvat-tab-m31 td { border-bottom:1px solid #cbd5e1; padding:4px 5px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+                        #autocvat-tab-m31 #autocvat-m31-frames tr { cursor:pointer; }
+                        #autocvat-tab-m31 #autocvat-m31-frames tr.active, #autocvat-tab-m31 #autocvat-m31-frames tr:hover { background:#fef3c7; }
+                        #autocvat-tab-m31 .m31-export-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:8px; }
+                        #autocvat-tab-m31 .m31-export-row a { box-sizing:border-box; width:100%; margin:0; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
                     </style>
 
-                    <section class="m31-card" aria-labelledby="autocvat-m31-mode-title">
-                        <div class="m31-head"><span id="autocvat-m31-mode-title">M31 · Chế độ Pilot</span><span id="autocvat-m31-source-badge" class="m31-badge" data-source="none">Chưa có dữ liệu</span></div>
-                        <div class="m31-row" role="radiogroup" aria-label="Điều kiện Pilot">
-                            <button type="button" role="radio" data-m31-mode="manual">Manual</button>
-                            <button type="button" role="radio" data-m31-mode="base">Base</button>
-                            <button type="button" role="radio" data-m31-mode="m31">M31</button>
-                        </div>
-                        <p id="autocvat-m31-mode-help" class="m31-help"></p>
-                    </section>
+                    <div class="autocvat-motto-banner">
+                        <span>⚡ M31 · SÀNG LỌC &amp; DỰ BÁO CÔNG SỬA</span>
+                        <span class="autocvat-header-badge">R2 · C90</span>
+                    </div>
 
-                    <section class="m31-card" aria-label="Phiên Pilot">
-                        <div class="m31-head"><span>Log Pilot</span><span id="autocvat-m31-clock" class="m31-clock">00:00</span></div>
-                        <label style="font-size:10px;font-weight:700;">Person (mã người gán nhãn)
-                            <input id="autocvat-m31-person" class="autocvat-input" autocomplete="off" placeholder="VD: A005-03" style="font-size:11px;">
-                        </label>
-                        <label style="font-size:10px;font-weight:700;">Block Pilot (theo protocol, có thể để trống)
-                            <input id="autocvat-m31-block" class="autocvat-input" autocomplete="off" placeholder="VD: A" style="font-size:11px;">
-                        </label>
-                        <div class="m31-row" style="margin-top:6px;">
-                            <button type="button" id="autocvat-m31-start" class="primary">Bắt đầu</button>
-                            <button type="button" id="autocvat-m31-pause">Tạm dừng</button>
-                            <button type="button" id="autocvat-m31-end">Kết thúc</button>
-                        </div>
-                        <p id="autocvat-m31-session-info" class="m31-help"></p>
-                        <div class="m31-row" style="margin-top:6px;">
-                            <button type="button" id="autocvat-m31-export">Xuất telemetry (.jsonl)</button>
-                            <button type="button" id="autocvat-m31-clear-telemetry">Xóa log cục bộ</button>
-                        </div>
-                        <p id="autocvat-m31-telemetry-count" class="m31-help"></p>
-                    </section>
-
-                    <section class="m31-card" aria-label="Nguồn dữ liệu M31">
-                        <div class="m31-head"><span>Nguồn dữ liệu</span><span class="m31-badge">API · Cache · Fixture</span></div>
-                        <label style="font-size:10px;font-weight:700;">M31 API
-                            <input id="autocvat-m31-api-url" class="autocvat-input" spellcheck="false" style="font-size:11px;">
-                        </label>
-                        <label style="font-size:10px;font-weight:700;">Model
-                            <input id="autocvat-m31-model" class="autocvat-input" spellcheck="false" style="font-size:11px;">
-                        </label>
-                        <div class="m31-row" style="margin-top:6px;">
-                            <select data-m31-meta="weather" class="autocvat-select" aria-label="Thời tiết"><option value="">Thời tiết?</option><option>clear</option><option>overcast</option><option>partly cloudy</option><option>rainy</option><option>snowy</option><option>foggy</option></select>
-                            <select data-m31-meta="scene" class="autocvat-select" aria-label="Bối cảnh"><option value="">Bối cảnh?</option><option>city street</option><option>highway</option><option>residential</option><option>parking lot</option><option>gas stations</option><option>tunnel</option></select>
-                            <select data-m31-meta="timeofday" class="autocvat-select" aria-label="Thời điểm"><option value="">Thời điểm?</option><option>daytime</option><option>night</option><option>dawn/dusk</option></select>
-                        </div>
-                        <p class="m31-help">Thiếu một trong ba mục trên thì luật T-09 luôn trả route Manual.</p>
-                        <div class="m31-row" style="margin-top:6px;">
-                            <button type="button" id="autocvat-m31-fetch" class="primary">Gọi API frame này</button>
-                            <button type="button" id="autocvat-m31-cache">Cache</button>
-                            <button type="button" id="autocvat-m31-fixture">Fixture mẫu</button>
-                            <button type="button" id="autocvat-m31-fixture-pick">Nạp file…</button>
-                            <input type="file" id="autocvat-m31-fixture-file" accept=".json,application/json" hidden>
-                        </div>
-                    </section>
+                    <!-- THANH CHUYỂN 3 CHẾ ĐỘ ĐỒNG BỘ PHONG CÁCH AUTOCVAT -->
+                    <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+                        <button type="button" id="autocvat-m31-subtab-frame" class="autocvat-btn-primary" style="flex: 1; padding: 6px 4px; font-size: 10.5px; box-shadow: 2px 2px 0 #000;">Frame này</button>
+                        <button type="button" id="autocvat-m31-subtab-job" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10.5px;">Toàn Job CVAT</button>
+                        <button type="button" id="autocvat-m31-subtab-zip" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10.5px;">Upload .ZIP</button>
+                    </div>
 
                     <div id="autocvat-m31-error" class="m31-error" role="alert" hidden></div>
                     <p id="autocvat-m31-status" role="status"></p>
 
-                    <section class="m31-card" aria-label="Score, effort, route và QC">
-                        <div class="m31-head"><span>Score · Effort · Route · QC</span></div>
-                        <table><tbody id="autocvat-m31-score"></tbody></table>
-                        <ul id="autocvat-m31-warnings" aria-label="Cảnh báo M31"></ul>
-                    </section>
-
-                    <section class="m31-card" aria-label="Preview và áp dụng">
-                        <div class="m31-head"><span>Preview → Áp dụng</span></div>
-                        <ul id="autocvat-m31-boxes" aria-label="Box đề xuất"></ul>
-                        <p id="autocvat-m31-plan" class="m31-help"></p>
-                        <div class="m31-row" style="margin-top:6px;">
-                            <button type="button" id="autocvat-m31-preview">Xem trước</button>
-                            <button type="button" id="autocvat-m31-apply" class="primary">Áp dụng</button>
-                            <button type="button" id="autocvat-m31-preview-clear">Ẩn overlay</button>
-                            <button type="button" id="autocvat-m31-undo">Hoàn tác M31</button>
+                    <!-- SUB-TAB 1: CHẤM & LỌC FRAME HIỆN TẠI (/m31/audit) -->
+                    <div id="autocvat-m31-view-frame">
+                        <div class="m31-card">
+                            <div class="m31-card-head">
+                                <span>Cấu hình Suy luận &amp; Kiểm định</span>
+                                <span id="autocvat-m31-source-badge" class="m31-badge" data-source="none">Chưa quét</span>
+                            </div>
+                            <div class="autocvat-form-group" style="margin-bottom: 8px;">
+                                <label style="font-size: 10px;">Mô hình AI (đồng bộ từ Server):</label>
+                                <select id="autocvat-m31-model-select" class="autocvat-select" style="font-size: 10.5px;">
+                                    <option value="weights/bdd10_best.pt">bdd10_best.pt (BDD10 10 lớp đã khóa)</option>
+                                </select>
+                            </div>
+                            <div class="autocvat-form-group" style="margin-bottom: 8px;">
+                                <label style="font-size: 10px;">Bối cảnh môi trường (giữ nguyên khi chuyển frame):</label>
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;">
+                                    <select data-m31-meta="weather" class="autocvat-select" aria-label="Thời tiết" style="font-size:10px;padding:4px;"><option value="clear" selected>clear</option><option value="overcast">overcast</option><option value="partly cloudy">partly cloudy</option><option value="rainy">rainy</option><option value="snowy">snowy</option><option value="foggy">foggy</option><option value="">Bỏ trống (Manual)</option></select>
+                                    <select data-m31-meta="scene" class="autocvat-select" aria-label="Bối cảnh" style="font-size:10px;padding:4px;"><option value="city street" selected>city street</option><option value="highway">highway</option><option value="residential">residential</option><option value="parking lot">parking lot</option><option value="gas stations">gas stations</option><option value="tunnel">tunnel</option><option value="">Bỏ trống</option></select>
+                                    <select data-m31-meta="timeofday" class="autocvat-select" aria-label="Thời điểm" style="font-size:10px;padding:4px;"><option value="daytime" selected>daytime</option><option value="night">night</option><option value="dawn/dusk">dawn/dusk</option><option value="">Bỏ trống</option></select>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button type="button" id="autocvat-m31-fetch" class="autocvat-btn-primary" style="flex: 1;">
+                                    ${ICONS.bolt} Chấm &amp; Lọc Pre-label Frame này
+                                </button>
+                                <button type="button" id="autocvat-m31-cache" class="autocvat-btn-secondary" style="width: auto; padding: 6px 10px;" title="Đọc lại kết quả vừa chấm của frame này">Cache</button>
+                            </div>
                         </div>
-                        <p id="autocvat-m31-preview-note" class="m31-help"></p>
-                        <div class="m31-head" style="margin-top:8px;"><span>Nhật ký thao tác M31</span></div>
-                        <ul id="autocvat-m31-actions" aria-label="Nhật ký áp dụng"></ul>
-                    </section>
 
-                    <section class="m31-card" aria-label="Bảng frame đã nạp">
-                        <div class="m31-head"><span>Frame đã nạp</span></div>
-                        <table>
-                            <thead><tr><th>Frame</th><th>Score</th><th>Effort</th><th>Route</th><th>QC</th><th>Nguồn</th></tr></thead>
-                            <tbody id="autocvat-m31-frames"></tbody>
-                        </table>
-                        <p id="autocvat-m31-frames-empty" class="m31-help">Chưa có frame nào. Gọi API, dùng cache hoặc nạp fixture.</p>
-                    </section>
+                        <div id="autocvat-m31-frame-results" hidden>
+                            <div class="m31-kpi-grid">
+                                <div class="m31-kpi"><div class="m31-kpi-lbl">Quality Score</div><div id="autocvat-m31-kpi-score" class="m31-kpi-val" style="color:#0284c7;">--</div></div>
+                                <div class="m31-kpi"><div class="m31-kpi-lbl">Dự báo sửa (C90)</div><div id="autocvat-m31-kpi-effort" class="m31-kpi-val" style="color:#d97706;">--</div></div>
+                                <div class="m31-kpi"><div class="m31-kpi-lbl">Route Khuyến Nghị</div><div id="autocvat-m31-kpi-route" class="m31-kpi-val" style="color:#16a34a;">--</div></div>
+                                <div class="m31-kpi"><div class="m31-kpi-lbl">Giữ / Xem / Bỏ</div><div id="autocvat-m31-kpi-boxes-sum" class="m31-kpi-val">--</div></div>
+                            </div>
+
+                            <div class="m31-card">
+                                <div class="m31-card-head">
+                                    <span>Chi tiết Model · Scope · Cảnh báo</span>
+                                    <span id="autocvat-m31-frame-title" style="font-size:9.5px;color:#475569;text-transform:none;">--</span>
+                                </div>
+                                <table><tbody id="autocvat-m31-score"></tbody></table>
+                                <ul id="autocvat-m31-warnings" aria-label="Cảnh báo M31"></ul>
+                            </div>
+
+                            <div class="m31-card">
+                                <div class="m31-card-head"><span>Xem trước &amp; Áp dụng vào CVAT</span></div>
+                                <ul id="autocvat-m31-boxes" aria-label="Box đề xuất"></ul>
+                                <p id="autocvat-m31-plan" style="margin:6px 0;font-size:10px;color:#475569;font-weight:700;"></p>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
+                                    <button type="button" id="autocvat-m31-preview" class="autocvat-btn-secondary">Xem trước Overlay</button>
+                                    <button type="button" id="autocvat-m31-apply" class="autocvat-btn-primary">Áp dụng vào CVAT</button>
+                                    <button type="button" id="autocvat-m31-preview-clear" class="autocvat-btn-secondary">Ẩn overlay</button>
+                                    <button type="button" id="autocvat-m31-undo" class="autocvat-btn-secondary">Hoàn tác M31</button>
+                                </div>
+                                <p id="autocvat-m31-preview-note" style="margin:6px 0 0;font-size:10px;color:#334155;"></p>
+                                <ul id="autocvat-m31-actions" aria-label="Nhật ký áp dụng"></ul>
+                            </div>
+                        </div>
+
+                        <div class="m31-card">
+                            <div class="m31-card-head"><span>Các Frame đã chấm trong phiên</span></div>
+                            <table>
+                                <thead><tr><th>Frame</th><th>Score</th><th>Effort</th><th>Route</th><th>Box</th></tr></thead>
+                                <tbody id="autocvat-m31-frames"></tbody>
+                            </table>
+                            <p id="autocvat-m31-frames-empty" style="margin:6px 0 0;font-size:10px;color:#64748b;">Chưa có frame nào. Bấm "Chấm &amp; Lọc Pre-label Frame này" ở trên.</p>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 2: QUÉT & TRÍCH XUẤT TOÀN JOB CVAT (/m31/job/audit_batch) -->
+                    <div id="autocvat-m31-view-job" style="display: none;">
+                        <div class="m31-card">
+                            <div class="m31-card-head"><span>Audit &amp; Trích xuất toàn Job hiện tại</span><span class="autocvat-header-badge">CVAT API</span></div>
+                            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 6px; margin-bottom: 8px;">
+                                <div>
+                                    <label style="font-size: 9.5px; font-weight: 800; color: #475569;">Chiến lược trích xuất XML:</label>
+                                    <select id="autocvat-m31-job-strategy" class="autocvat-select" style="font-size: 10px; padding: 4px;">
+                                        <option value="by_route">Tách Route (Full / Hybrid / Manual)</option>
+                                        <option value="load_balanced_effort">Cân bằng tải (Tổng B_hat)</option>
+                                        <option value="fixed_size">Chia đều 50 ảnh / Job</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="font-size: 9.5px; font-weight: 800; color: #475569;">Top QA (%):</label>
+                                    <input type="number" id="autocvat-m31-job-qa-pct" class="autocvat-input" value="25" min="5" max="100" style="font-size: 10.5px; padding: 4px 6px;">
+                                </div>
+                            </div>
+                            <button type="button" id="autocvat-m31-job-audit" class="autocvat-btn-primary">
+                                ${ICONS.sparkles} Quét &amp; Đánh Giá toàn Job CVAT
+                            </button>
+                        </div>
+
+                        <div id="autocvat-m31-job-results" hidden>
+                            <div id="autocvat-m31-job-gate" style="border:2px solid #000;border-radius:6px;padding:8px 10px;margin-bottom:8px;box-shadow:2px 2px 0 #000;background:#fff;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <strong id="autocvat-m31-job-gate-badge" style="font-size:12px;">--</strong>
+                                    <span id="autocvat-m31-job-summary" style="font-size:10px;font-weight:700;color:#334155;"></span>
+                                </div>
+                            </div>
+                            <div id="autocvat-m31-job-kpis" class="m31-kpi-grid"></div>
+                            <div class="m31-card">
+                                <div class="m31-card-head"><span>Trích xuất dữ liệu Job</span></div>
+                                <div id="autocvat-m31-job-exports" class="m31-export-row"></div>
+                            </div>
+                            <div class="m31-card">
+                                <div class="m31-card-head"><span>Top Frame Rủi ro QA (bấm để nhảy frame)</span></div>
+                                <ul id="autocvat-m31-job-queue" aria-label="Top frame rủi ro QA"></ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB 3: UPLOAD DATASET .ZIP & TÁCH JOB (/m31/dataset/upload_audit + /hub) -->
+                    <div id="autocvat-m31-view-zip" style="display: none;">
+                        <div class="m31-card">
+                            <div class="m31-card-head"><span>Upload Dataset (.ZIP) &amp; Chia Job</span><span class="autocvat-header-badge">BATCH</span></div>
+                            <input type="file" id="autocvat-m31-zip-file" accept=".zip,application/zip" hidden>
+                            <div id="autocvat-m31-zip-dropzone" style="border:2px dashed #000;border-radius:6px;padding:12px 10px;text-align:center;background:#fffbeb;cursor:pointer;margin-bottom:8px;">
+                                <div style="font-size:11px;font-weight:900;color:#0f172a;" id="autocvat-m31-zip-filename">📦 Kéo thả hoặc bấm chọn file Dataset (.zip)</div>
+                                <div style="font-size:9.5px;color:#475569;margin-top:3px;">Hỗ trợ ZIP chỉ ảnh (chạy Detector) hoặc kèm CVAT XML / YOLO TXT / COCO JSON</div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+                                <div>
+                                    <label style="font-size: 9.5px; font-weight: 800; color: #475569;">Chế độ Pre-label:</label>
+                                    <select id="autocvat-m31-zip-mode" class="autocvat-select" style="font-size: 10px; padding: 4px;">
+                                        <option value="auto" selected>Tự nhận diện (Ảnh ± XML/YOLO)</option>
+                                        <option value="detector">Chỉ ảnh → Chạy Detector</option>
+                                        <option value="existing">Chỉ đọc Pre-label có sẵn</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="font-size: 9.5px; font-weight: 800; color: #475569;">Chiến lược chia Job:</label>
+                                    <select id="autocvat-m31-zip-strategy" class="autocvat-select" style="font-size: 10px; padding: 4px;">
+                                        <option value="by_route">Tách Route (Full / Hybrid / Manual)</option>
+                                        <option value="load_balanced_effort">Cân bằng tải (Tổng B_hat)</option>
+                                        <option value="fixed_size">Chia đều 50 ảnh / Job</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="display: grid; gap: 6px;">
+                                <button type="button" id="autocvat-m31-zip-pick" class="autocvat-btn-primary">${ICONS.bolt} Phân tích &amp; Chấm điểm Dataset .ZIP</button>
+                                <button type="button" id="autocvat-m31-open-hub" class="autocvat-btn-secondary">Mở M31 Control Hub (/hub) để đẩy sang CVAT</button>
+                            </div>
+                        </div>
+
+                        <div id="autocvat-m31-zip-results" hidden>
+                            <div class="m31-card">
+                                <div class="m31-card-head"><span>Kết quả Phân tích Dataset</span></div>
+                                <p id="autocvat-m31-zip-summary" style="margin:0 0 8px;font-size:10.5px;font-weight:700;color:#0f172a;"></p>
+                                <div id="autocvat-m31-zip-kpis" class="m31-kpi-grid"></div>
+                                <div id="autocvat-m31-zip-exports" class="m31-export-row"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- TAB 3: DANH SÁCH NHÃN -->
@@ -2067,7 +2147,11 @@ const ICONS = {
                         <div id="autocvat-update-desc" style="font-size: 10.5px; color: #475569; margin-bottom: 8px; line-height: 1.4;">
                             Nạp lại extension để dùng bản đã có trên máy. Chọn GitHub khi cần tải bản mới từ kho mã nguồn.
                         </div>
-                        <div id="autocvat-update-actions">
+                        <div id="autocvat-update-actions" style="display:flex; flex-wrap:wrap; gap:6px;">
+                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-restart-local" style="flex: 1 1 100%; background:#dcfce7; color:#14532d; display:none;">
+                                <span style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
+                                <span id="autocvat-btn-restart-local-text">Restart Server + Nạp bản cục bộ</span>
+                            </button>
                             <button type="button" class="autocvat-btn-primary" id="autocvat-btn-auto-update" style="flex: 1;">
                                 <span id="autocvat-btn-auto-update-icon" style="display: inline-flex; align-items: center;">${ICONS.bolt}</span>
                                 <span id="autocvat-btn-auto-update-text">Kéo bản từ GitHub</span>
@@ -6986,7 +7070,27 @@ const ICONS = {
             const resp = await smartFetch(`${CONFIG.serverUrl}/api/update/check`);
             if (resp.ok) {
                 const data = await resp.json();
-                if (data.has_update) {
+                const btnRestartLocal = document.getElementById('autocvat-btn-restart-local');
+                if (data.local_mode === 'dev_local_changes') {
+                    if (updateBanner) updateBanner.style.display = 'none';
+                    if (btnRestartLocal) btnRestartLocal.style.display = 'inline-flex';
+                    if (updateStatusPill) {
+                        const commitStr = data.local_commit ? ` • ${data.local_commit}` : '';
+                        updateStatusPill.textContent = `Bản cục bộ (Dev v${data.current_version || APP_VERSION}${commitStr})`;
+                        updateStatusPill.style.background = '#e0f2fe';
+                        updateStatusPill.style.color = '#075985';
+                    }
+                    if (updateDesc) {
+                        updateDesc.textContent = 'Đang chạy nhánh cục bộ trên máy (chưa đẩy hoặc khác lịch sử GitHub). Dùng nút "Restart Server + Nạp bản cục bộ" để cập nhật ngay thay vì kéo GitHub.';
+                    }
+                    if (!silent && updateLog) {
+                        updateLog.style.display = 'block';
+                        updateLog.style.color = '#075985';
+                        updateLog.textContent = 'Đang ở chế độ Dev cục bộ. Bấm "Restart Server + Nạp bản cục bộ" nếu bạn vừa cập nhật mã nguồn.';
+                        setTimeout(() => { updateLog.style.display = 'none'; }, 6000);
+                    }
+                } else if (data.has_update) {
+                    if (btnRestartLocal) btnRestartLocal.style.display = 'none';
                     // Kích hoạt banner nhắc nhở người dùng trên header
                     if (updateBanner) {
                         updateBanner.style.display = 'flex';
@@ -7220,11 +7324,15 @@ const ICONS = {
             } else {
                 const err = await resp.json().catch(() => ({}));
                 if (resp.status === 409 && typeof err.detail === 'string') {
-                    updateStatusPill.textContent = 'Chưa kéo từ GitHub';
-                    updateStatusPill.style.background = '#fef3c7';
-                    updateStatusPill.style.color = '#92400e';
-                    updateLog.textContent = err.detail;
-                    updateLog.style.color = '#92400e';
+                    const btnRestartLocal = document.getElementById('autocvat-btn-restart-local');
+                    if (btnRestartLocal) btnRestartLocal.style.display = 'inline-flex';
+                    updateStatusPill.textContent = 'Đang dùng bản cục bộ';
+                    updateStatusPill.style.background = '#e0f2fe';
+                    updateStatusPill.style.color = '#075985';
+                    updateLog.style.display = 'block';
+                    updateLog.textContent = err.detail + ' Bấm "Restart Server + Nạp bản cục bộ" để dùng ngay bản mới trên máy.';
+                    updateLog.style.color = '#075985';
+                    if (updateBanner) updateBanner.style.display = 'none';
                     return;
                 }
                 throw new Error(err.detail || 'Lỗi từ máy chủ khi cập nhật.');
@@ -7270,6 +7378,19 @@ const ICONS = {
     document.getElementById('autocvat-btn-reload-local').addEventListener('click', reloadLocalExtension);
     if (btnBannerUpdate) {
         btnBannerUpdate.addEventListener('click', applyAutoUpdate);
+    }
+    const btnRestartLocal = document.getElementById('autocvat-btn-restart-local');
+    if (btnRestartLocal) {
+        btnRestartLocal.addEventListener('click', async () => {
+            btnRestartLocal.disabled = true;
+            const txt = document.getElementById('autocvat-btn-restart-local-text');
+            if (txt) txt.textContent = 'Đang khởi động lại Server & Nạp Extension…';
+            try {
+                await smartFetch(`${CONFIG.serverUrl}/api/restart`, { method: 'POST' });
+            } catch {}
+            try { window.postMessage({ type: 'AUTOCVAT_RELOAD_EXTENSION_REQUEST' }, '*'); } catch {}
+            setTimeout(() => { window.location.reload(); }, 2200);
+        });
     }
 
     async function checkServerHealth() {
@@ -8886,39 +9007,29 @@ quality_gate_policy:
     initializeManualReview();
 
     // =========================================================================
-    // M31 · AUTO-LABEL CORRECTION ESTIMATOR — PILOT PANEL (Manual / Base / M31)
-    // API: POST /m31/audit của T-05, output m31.core_output.v1; m31FromAudit đổi sang dạng nội bộ m31.t01.v0.
-    // Fixture và cache dùng thẳng dạng nội bộ m31.t01.v0.
+    // M31 · SÀNG LỌC PRE-LABEL & DỰ BÁO CÔNG SỬA R2/C90 (100% BACKEND THỰC)
+    // API: POST /m31/audit · POST /m31/job/audit_batch · POST /m31/dataset/upload_audit
     // Nguyên tắc an toàn:
-    //  - Thiếu API thì báo lỗi rõ, KHÔNG tự chuyển sang fixture/cache.
-    //  - Raw estimate bị đóng băng (Object.freeze); lựa chọn của người review lưu riêng.
-    //  - Chỉ tạo shape mới (action=create); không cập nhật/xóa annotation có sẵn.
-    //  - Undo chỉ xóa đúng shape M31 đã tạo và còn nguyên trạng; shape đã bị người sửa thì giữ lại.
+    //  - Thiếu API thì báo lỗi rõ, KHÔNG tự giả lập hay ghi gì vào CVAT.
+    //  - Raw estimate đóng băng (Object.freeze); người dùng tích chọn lại box riêng.
+    //  - Chỉ tạo shape mới (action=create); giữ nguyên annotation có sẵn.
+    //  - Undo chỉ xóa shape M31 còn nguyên trạng; box người đã sửa được giữ lại.
     // =========================================================================
     const M31_SCHEMA_VERSION = 'm31.t01.v0';
     const M31_CORE_SCHEMA = 'm31.core_output.v1';
-    // Detector T-03 đã khóa (reports/m31_t03/selection.json). Model khác chạy với scope COCO dự phòng.
     const M31_DETECTOR = 'weights/bdd10_best.pt';
-    const M31_TELEMETRY_SCHEMA = 'autocvat.m31.telemetry.v1';
     const M31_ROUTES = {
         FULL_ASSISTED: 'Full-assisted',
         HYBRID_ASSISTED: 'Hybrid-assisted (giữ xanh · bỏ đỏ · review cam)',
         MANUAL: 'Manual (gán tay từ đầu)'
     };
-    // Tên route của bản nháp trước; vẫn đọc được để không hỏng fixture/cache cũ.
     const M31_ROUTE_ALIASES = { FULL_PRELABEL: 'FULL_ASSISTED', PARTIAL_HYBRID: 'HYBRID_ASSISTED', MANUAL_CLEAN_SLATE: 'MANUAL' };
     const m31Route = value => {
         const key = String(value ?? '').trim().toUpperCase().replace(/[-\s]+/g, '_');
         return M31_ROUTE_ALIASES[key] || key;
     };
-    const M31_MODES = {
-        manual: 'Manual: không đưa pre-label vào CVAT, người gán nhãn vẽ từ đầu.',
-        base: 'Base: toàn bộ box thô của model (không lọc theo M31) — nhóm đối chứng.',
-        m31: 'M31: theo route + vùng box (xanh giữ, đỏ bỏ, cam hiện để review).'
-    };
     const M31_ZONE_COLORS = { keep: '#16a34a', grey: '#f97316', delete: '#dc2626', base: '#2563eb' };
-    const M31_ZONE_TEXT = { keep: 'Giữ', grey: 'Vùng xám · review', delete: 'Đề xuất xóa' };
-    const M31_FIXTURE = {"schema_version":"m31.t01.v0","fixture":true,"note":"Fixture mẫu theo bản nháp hợp đồng T-01 (/estimate-frame). Số liệu giả lập, KHÔNG phải output của model thực.","frames":[{"schema_version":"m31.t01.v0","frame":0,"image_name":"bdd_demo/b1c66a42-6f7d68ca.jpg","model":{"name":"yolo11m","version":"bdd100k-v1","estimator":"m31-lgbm-v1","calibrated":true,"requested":"yolo11m","resolved":"yolo11m","sha256":null,"score_kind":"learned"},"scope":{"dataset":"bdd100k","in_scope":true,"conditions":["day","clear"],"supported_classes":["car","person","truck","bus","motor","bike","traffic sign","traffic light","rider","train"],"unsupported_classes":[]},"quality_score":0.81,"effort":{"b_full":3.0,"n_gt_supported":5.0,"interval":[1.0,5.0],"interval_status":"calibrated","expected_edits":{"delete":1,"add":1,"adjust":1,"relabel":0}},"route":"HYBRID_ASSISTED","qc_flags":["person"],"thresholds":{"keep_p_tp":0.8,"delete_p_fp":0.7},"boxes":[{"box_id":"f0-b1","label":"car","bbox":[120,300,420,520],"conf":0.94,"p_tp":0.95,"p_fp":0.02},{"box_id":"f0-b2","label":"car","bbox":[640,320,820,450],"conf":0.88,"p_tp":0.86,"p_fp":0.05},{"box_id":"f0-b3","label":"person","bbox":[900,280,960,430],"conf":0.52,"p_tp":0.55,"p_fp":0.31},{"box_id":"f0-b4","label":"truck","bbox":[1000,200,1240,470],"conf":0.41,"p_tp":0.12,"p_fp":0.83}],"cache":{"hit":false,"key":"sha256:fixture-frame-0"},"latency_ms":11},{"schema_version":"m31.t01.v0","frame":1,"image_name":"bdd_demo/b1d0091f-75824d0d.jpg","model":{"name":"yolo11m","version":"bdd100k-v1","estimator":"m31-lgbm-v1","calibrated":true,"requested":"yolo11m","resolved":"yolo11m","sha256":null,"score_kind":"learned"},"scope":{"dataset":"bdd100k","in_scope":true,"conditions":["night","rain"],"supported_classes":["car","person","truck","bus","motor","bike","traffic sign","traffic light","rider","train"],"unsupported_classes":[]},"quality_score":null,"effort":{"b_full":7.0,"n_gt_supported":7.0,"interval":[4.0,10.0],"interval_status":"calibrated","expected_edits":{"delete":0,"add":7,"adjust":0,"relabel":0}},"route":"MANUAL","qc_flags":["person","motor","traffic sign"],"boxes":[],"cache":{"hit":false,"key":"sha256:fixture-frame-1"},"latency_ms":9},{"schema_version":"m31.t01.v0","frame":2,"image_name":"vn_demo/hanoi_0012.jpg","model":{"name":"yolo11m","version":"bdd100k-v1","estimator":"rules-b1","calibrated":false,"requested":"yolo11m","resolved":"yolo11m","sha256":null,"score_kind":"heuristic"},"scope":{"dataset":"vn_traffic","in_scope":false,"reason":"Ảnh giao thông VN chưa có trong tập hiệu chuẩn (category gap: xe máy dày đặc).","supported_classes":["car","person","truck","bus","motor","bike","traffic light"],"unsupported_classes":["traffic sign","rider","train"]},"quality_score":0.57,"effort":{"b_full":7.0,"n_gt_supported":6.0,"interval":null,"interval_status":"uncalibrated","expected_edits":{"delete":1,"add":3,"adjust":2,"relabel":1}},"route":"FULL_ASSISTED","qc_flags":["motor"],"boxes":[{"box_id":"f2-b1","label":"motor","bbox":[300,380,380,520],"conf":0.71,"score":0.71,"zone":"grey"},{"box_id":"f2-b2","label":"car","bbox":[520,330,760,500],"conf":0.9,"score":0.9,"zone":"keep"},{"box_id":"f2-b3","label":"three_wheeler","bbox":[820,350,960,500],"conf":0.47,"zone":"grey","score":0.47}],"cache":{"hit":true,"key":"sha256:fixture-frame-2"},"latency_ms":4}]};
+    const M31_ZONE_TEXT = { keep: 'Giữ', grey: 'Cần review', delete: 'Đề xuất bỏ' };
 
     function m31BoxZone(box, thresholds, heuristic = false) {
         if (['keep', 'grey', 'delete'].includes(box.zone)) return box.zone;
@@ -9127,43 +9238,29 @@ quality_gate_policy:
             a.points.every((value, i) => Math.abs(Number(value) - Number(b.points[i])) < 0.05);
     }
 
-    function m31TelemetryEvent(event, fields = {}) {
-        return {
-            schema: M31_TELEMETRY_SCHEMA,
-            event_id: 'evt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
-            ts: new Date().toISOString(),
-            event,
-            widget: { version: APP_VERSION, commit: APP_COMMIT_SHA },
-            ...fields
-        };
-    }
-
     function initializeM31Panel() {
         window.__autocvatM31Cleanup?.();
         const root = document.getElementById('autocvat-tab-m31');
         if (!root) return;
         const el = name => document.getElementById('autocvat-m31-' + name);
-        const KEY = 'autocvat_m31_';
+        const KEY = 'autocvat_m31_v2_';
         const store = {
             get(name, fallback) { try { const v = localStorage.getItem(KEY + name); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
             set(name, value) { try { localStorage.setItem(KEY + name, JSON.stringify(value)); return true; } catch { return false; } }
         };
+        const apiUrl = () => (CONFIG.serverUrl || 'http://127.0.0.1:5000').trim().replace(/\/+$/, '');
         const state = {
-            mode: store.get('mode', 'm31'),
-            apiUrl: store.get('api_url', CONFIG.serverUrl),
+            subtab: 'frame',
             model: store.get('model', M31_DETECTOR),
-            person: store.get('person', ''),
-            blockId: store.get('block_id', ''),
-            session: store.get('session', null),
             estimate: null,
             estimates: new Map(),
             selection: new Map(),
             previewKey: null,
             busy: false,
             stopped: false,
-            fileNames: new Map()
+            fileNames: new Map(),
+            zipFile: null,
         };
-        if (!M31_MODES[state.mode]) state.mode = 'm31';
 
         const node = (tag, props = {}, ...children) => {
             const element = document.createElement(tag);
@@ -9187,34 +9284,61 @@ quality_gate_policy:
         };
         const clearError = () => { el('error').hidden = true; el('error').replaceChildren(); };
 
-        // ------------------------- Telemetry -------------------------
-        const telemetry = () => store.get('telemetry', []);
-        const log = (event, fields = {}) => {
-            const rows = telemetry();
-            const session = state.session;
-            const row = m31TelemetryEvent(event, {
-                session_id: session?.id ?? null,
-                condition: session?.condition ?? state.mode,
-                person: session?.person ?? (state.person || null),
-                job_id: getJobIdFromUrl() || null,
-                block_id: session ? session.block_id ?? null : (state.blockId || null),
-                ...fields
+        // ------------------------- Sub-tabs -------------------------
+        const SUBTABS = ['frame', 'job', 'zip'];
+        const switchSubTab = target => {
+            state.subtab = target;
+            SUBTABS.forEach(name => {
+                const btn = el('subtab-' + name);
+                const view = el('view-' + name);
+                const active = name === target;
+                if (btn) {
+                    btn.className = active ? 'autocvat-btn-primary' : 'autocvat-btn-secondary';
+                    btn.style.flex = '1';
+                    btn.style.padding = '6px 4px';
+                    btn.style.fontSize = '10.5px';
+                    btn.style.boxShadow = '2px 2px 0 #000';
+                }
+                if (view) view.style.display = active ? 'block' : 'none';
             });
-            rows.push(row);
-            if (rows.length > 5000) rows.splice(0, rows.length - 5000);
-            if (!store.set('telemetry', rows)) status('Không lưu được telemetry vào trình duyệt — hãy xuất file ngay.', 'error');
-            renderTelemetryCount();
-            return row;
+            clearError();
         };
-        const renderTelemetryCount = () => { el('telemetry-count').textContent = telemetry().length + ' sự kiện'; };
+        SUBTABS.forEach(name => {
+            if (el('subtab-' + name)) el('subtab-' + name).onclick = () => switchSubTab(name);
+        });
 
-        // ------------------------- Pilot session -------------------------
-        const activeMs = (now = Date.now()) => {
-            const s = state.session;
-            return s ? s.active_ms + (s.running_since ? Math.max(0, now - s.running_since) : 0) : 0;
+        // ------------------------- Model sync (/health) -------------------------
+        const modelSel = el('model-select');
+        const syncModels = async () => {
+            if (!modelSel) return;
+            try {
+                const resp = await smartFetch(apiUrl() + '/health', { method: 'GET', cache: 'no-store' });
+                if (!resp.ok) return;
+                const d = await resp.json();
+                const installed = Array.isArray(d.installed_models) ? d.installed_models : [];
+                if (!installed.length) return;
+                const prev = state.model;
+                modelSel.replaceChildren();
+                for (const m of installed) {
+                    const val = m === 'bdd10_best.pt' ? 'weights/bdd10_best.pt' : m;
+                    const label = m === 'bdd10_best.pt'
+                        ? 'bdd10_best.pt (BDD10 10 lớp đã khóa · Khuyên dùng)'
+                        : `${m} (Scope COCO dự phòng)`;
+                    modelSel.append(node('option', { value: val, text: label }));
+                }
+                const values = [...modelSel.options].map(o => o.value);
+                if (values.includes(prev)) modelSel.value = prev;
+                else if (values.includes(M31_DETECTOR)) modelSel.value = M31_DETECTOR;
+                state.model = modelSel.value;
+            } catch {}
         };
-        const saveSession = () => store.set('session', state.session);
-        // Tên file thật của frame trong CVAT (null nếu chưa đọc được). Không bao giờ lấy từ dữ liệu M31.
+        if (modelSel) {
+            modelSel.value = state.model;
+            modelSel.onchange = () => { state.model = modelSel.value || M31_DETECTOR; store.set('model', state.model); };
+        }
+        syncModels();
+
+        // ------------------------- CVAT Frame identity -------------------------
         const fileNameKey = frame => (getJobIdFromUrl() || '—') + ':' + frame;
         const cvatFileName = async (frame, fresh = false) => {
             const key = fileNameKey(frame);
@@ -9229,265 +9353,130 @@ quality_gate_policy:
             state.fileNames.set(key, { name, at: Date.now() });
             return name;
         };
-        const frameName = async frame => (await cvatFileName(frame)) || (state.estimate?.frame === frame ? state.estimate.image_name : null);
-        const startImage = async frame => {
-            const s = state.session;
-            const image = s.image = { frame, started_at: new Date().toISOString(), active_at_start: activeMs() };
-            saveSession();
-            image.name = await frameName(frame);
-            // Phiên có thể đã kết thúc trong lúc chờ tên ảnh: vẫn ghi đúng phiên đã mở ảnh này.
-            if (state.session === s) saveSession();
-            log('image_start', { session_id: s.id, condition: s.condition, person: s.person, block_id: s.block_id ?? null,
-                frame, image: image.name, started_at: image.started_at, active_ms: 0 });
-        };
-        const endImage = () => {
-            const s = state.session;
-            if (!s?.image) return;
-            const spent = activeMs() - s.image.active_at_start;
-            log('image_end', { frame: s.image.frame, image: s.image.name ?? null,
-                started_at: s.image.started_at, ended_at: new Date().toISOString(), active_ms: spent });
-            s.images_done = (s.images_done || 0) + 1;
-            s.image = null;
-            saveSession();
-        };
-        const renderSession = () => {
-            const s = state.session;
-            const ms = activeMs();
-            const two = n => String(n).padStart(2, '0');
-            const sec = Math.floor(ms / 1000);
-            el('clock').textContent = s ? two(Math.floor(sec / 60)) + ':' + two(sec % 60) + (s.running_since ? ' · đang chạy' : ' · tạm dừng') : '00:00';
-            el('session-info').textContent = s ? 'Phiên ' + s.id.slice(-6) + ' · ' + s.person + ' · điều kiện ' + s.condition.toUpperCase() +
-                ' · ảnh xong ' + (s.images_done || 0) + (s.image ? ' · đang ở frame ' + s.image.frame : '') : 'Chưa bắt đầu phiên Pilot.';
-            el('start').textContent = s ? 'Tiếp tục' : 'Bắt đầu';
-            el('start').disabled = !!s?.running_since;
-            el('pause').disabled = !s?.running_since;
-            el('end').disabled = !s;
-            el('person').disabled = el('block').disabled = !!s;
-            root.querySelectorAll('[data-m31-mode]').forEach(button => {
-                const active = button.dataset.m31Mode === (s?.condition || state.mode);
-                button.setAttribute('aria-checked', String(active));
-                button.classList.toggle('active', active);
-                button.disabled = !!s && !active;
-            });
-            el('mode-help').textContent = M31_MODES[s?.condition || state.mode] + (s ? ' (khóa trong lúc chạy phiên Pilot)' : '');
-        };
-        el('block').value = state.blockId;
-        el('block').oninput = () => { state.blockId = el('block').value.trim(); store.set('block_id', state.blockId); };
-        el('person').value = state.person;
-        el('person').oninput = () => { state.person = el('person').value; store.set('person', state.person); };
-        root.querySelectorAll('[data-m31-mode]').forEach(button => {
-            button.onclick = () => {
-                if (state.session) { status('Đang chạy phiên Pilot — kết thúc phiên trước khi đổi điều kiện.', 'error'); return; }
-                const previous = state.mode;
-                state.mode = button.dataset.m31Mode; store.set('mode', state.mode);
-                state.selection.clear(); state.previewKey = null; removeOverlay();
-                if (previous !== state.mode) log('mode_change', { from: previous, to: state.mode });
-                renderSession(); renderEstimate();
-            };
-        });
-        el('start').onclick = async () => {
-            if (state.session?.running_since) return;
-            if (!state.session) {
-                const person = el('person').value.trim();
-                if (!person) { status('Nhập mã người gán nhãn (person) trước khi bắt đầu Pilot.', 'error'); el('person').focus(); return; }
-                if (!getJobIdFromUrl()) { status('Mở một job CVAT trước khi bắt đầu Pilot.', 'error'); return; }
-                state.session = { id: 'pilot_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), person, block_id: state.blockId || null, condition: state.mode,
-                    started_at: new Date().toISOString(), running_since: Date.now(), active_ms: 0, images_done: 0, image: null };
-                saveSession();
-                removeOverlay(); state.previewKey = null; el('preview-note').textContent = '';
-                renderFrames(); renderEstimate();
-                log('session_start', { started_at: state.session.started_at });
-                await startImage(getCurrentFrameNumber());
-                status('Đã bắt đầu phiên Pilot · ' + state.session.person + ' · điều kiện ' + state.session.condition.toUpperCase() + '.', 'ok');
-            } else {
-                state.session.running_since = Date.now(); saveSession();
-                log('resume', { frame: state.session.image?.frame ?? null });
-                status('Tiếp tục phiên Pilot.', 'ok');
-            }
-            renderSession();
-        };
-        el('pause').onclick = () => {
-            const s = state.session;
-            if (!s?.running_since) return;
-            s.active_ms = activeMs(); s.running_since = null; saveSession();
-            log('pause', { frame: s.image?.frame ?? null, active_ms: s.active_ms });
-            status('Đã tạm dừng — thời gian tạm dừng không tính vào active_ms.', 'info');
-            renderSession();
-        };
-        el('end').onclick = () => {
-            const s = state.session;
-            if (!s) return;
-            s.active_ms = activeMs(); s.running_since = null;
-            endImage();
-            log('session_end', { started_at: s.started_at, ended_at: new Date().toISOString(), active_ms: s.active_ms, images_done: s.images_done });
-            state.session = null; saveSession();
-            removeOverlay(); state.previewKey = null; el('preview-note').textContent = '';
-            renderFrames(); renderEstimate();
-            status('Đã kết thúc phiên Pilot. Xuất telemetry để nộp log.', 'ok');
-            renderSession();
-        };
-        el('export').onclick = () => {
-            const rows = telemetry();
-            const blob = new Blob([rows.map(row => JSON.stringify(row)).join('\n') + (rows.length ? '\n' : '')], { type: 'application/x-ndjson' });
-            const link = node('a', { href: URL.createObjectURL(blob), download: 'm31_pilot_telemetry_' + new Date().toISOString().replace(/[:.]/g, '-') + '.jsonl' });
-            document.body.append(link); link.click(); link.remove();
-            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-            status('Đã xuất ' + rows.length + ' sự kiện telemetry (.jsonl).', 'ok');
-        };
-        el('clear-telemetry').onclick = () => {
-            if (state.session) { status('Không xóa telemetry khi phiên Pilot đang mở.', 'error'); return; }
-            if (!confirm('Xóa toàn bộ telemetry M31 đã lưu trên trình duyệt này? Hãy xuất file trước.')) return;
-            store.set('telemetry', []); renderTelemetryCount(); status('Đã xóa telemetry cục bộ.', 'ok');
-        };
 
-        // ------------------------- Data sources -------------------------
-        el('api-url').value = state.apiUrl;
-        el('api-url').onchange = () => { state.apiUrl = el('api-url').value.trim().replace(/\/+$/, ''); store.set('api_url', state.apiUrl); };
-        el('model').value = state.model;
-        el('model').onchange = () => { state.model = el('model').value = el('model').value.trim() || M31_DETECTOR; store.set('model', state.model); };
+        // ------------------------- Audit Frame (/m31/audit) -------------------------
         const metaInputs = [...root.querySelectorAll('[data-m31-meta]')];
+        const currentMeta = () => {
+            const meta = {};
+            metaInputs.forEach(input => { if (input.value) meta[input.dataset.m31Meta] = input.value; });
+            return Object.keys(meta).length === 3 ? meta : null;
+        };
         const cacheKey = (job, frame) => 'cache:' + location.origin + ':' + job + ':' + frame;
         const accept = (raw, source, meta = {}) => {
             const { errors, estimate } = m31NormalizeEstimate(raw, source, meta);
             if (errors.length) {
-                showError('Dữ liệu ' + source.toUpperCase() + ' không đúng hợp đồng ' + M31_SCHEMA_VERSION + ' — không dùng được:', errors.join(' '));
-                log('estimate_error', { source, frame: Number.isInteger(raw?.frame) ? raw.frame : null, error: errors.join(' ') });
+                showError('Phản hồi từ Backend không đúng hợp đồng ' + M31_SCHEMA_VERSION + ':', errors.join(' '));
                 return null;
             }
             state.estimates.set(estimate.frame, estimate);
             return estimate;
         };
         const select = estimate => {
-            state.estimate = estimate; state.selection.clear(); state.previewKey = null; removeOverlay();
-            if (estimate) {
-                log('estimate_loaded', { source: estimate.source, frame: estimate.frame, image: estimate.image_name, model: estimate.model,
-                    route: estimate.route, quality_score: estimate.quality_score, expected_time_sec: estimate.effort.expected_time_sec,
-                    b_full: estimate.effort.b_full, prediction_key: estimate.cache?.key ?? null,
-                    warnings: m31Warnings(estimate).map(item => item.code), latency_ms: estimate.latency_ms });
-            }
-            renderEstimate(); renderFrames();
+            state.estimate = estimate;
+            state.selection.clear();
+            state.previewKey = null;
+            removeOverlay();
+            renderEstimate();
+            renderFrames();
         };
-        const withBusy = async (fn) => {
+        const withBusy = async fn => {
             if (state.busy) return;
-            state.busy = true; root.dataset.busy = 'true';
+            state.busy = true;
+            root.dataset.busy = 'true';
             try { await fn(); } finally { state.busy = false; delete root.dataset.busy; renderEstimate(); }
         };
+
         el('fetch').onclick = () => withBusy(async () => {
             clearError();
-            const job = getJobIdFromUrl(), frame = getCurrentFrameNumber(), url = (state.apiUrl || '').replace(/\/+$/, '');
-            if (!job) { showError('Chưa mở job CVAT.', 'Mở một job để gọi M31 API.'); return; }
-            if (!/^https?:\/\//i.test(url)) { showError('URL M31 API không hợp lệ.', 'Nhập dạng http://127.0.0.1:5000'); return; }
+            const job = getJobIdFromUrl(), frame = getCurrentFrameNumber(), url = apiUrl();
+            if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job (/tasks/X/jobs/Y) trước khi gọi API.'); return; }
+            if (!/^https?:\/\//i.test(url)) { showError('Server URL không hợp lệ.', 'Kiểm tra lại URL server ở Tab Cấu hình.'); return; }
             state.estimate = null; removeOverlay(); renderEstimate();
-            status('Đang gọi ' + url + '/m31/audit cho frame ' + frame + '…');
+            status('Đang gửi frame ' + frame + ' tới ' + url + '/m31/audit…', 'info');
             const started = performance.now();
             const imageName = await cvatFileName(frame);
             const imageId = (imageName || 'frame_' + frame).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
             const image = await getFrameBlob(job, frame, 'api', false).catch(() => null);
-            if (!image) { showError('Không tải được ảnh frame ' + frame + ' từ CVAT.', 'Chưa gọi M31 API.'); status('Gọi API thất bại.', 'error'); return; }
+            if (!image) { showError('Không tải được ảnh frame ' + frame + ' từ CVAT.', 'Kiểm tra kết nối CVAT.'); status('Tải ảnh thất bại.', 'error'); return; }
             let response;
             try {
                 const form = new FormData();
                 form.append('file', image, 'frame_' + frame + '.jpg');
                 form.append('image_id', imageId);
                 form.append('model_name', state.model);
-                form.append('scope_id', state.model === M31_DETECTOR ? 'bdd10' : 'coco7_bdd10_fallback');
-                if (metaInputs.every(input => input.value)) {
-                    form.append('image_metadata', JSON.stringify(Object.fromEntries(metaInputs.map(input => [input.dataset.m31Meta, input.value]))));
-                }
+                form.append('baseline', 'r2');
+                form.append('scope_id', /bdd10_best\.pt$/i.test(state.model) ? 'bdd10' : 'coco7_bdd10_fallback');
+                const metaObj = currentMeta();
+                if (metaObj) form.append('image_metadata', JSON.stringify(metaObj));
                 response = await Promise.race([
                     smartFetch(url + '/m31/audit', { method: 'POST', body: form }),
                     new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 60000))
                 ]);
             } catch (error) {
                 const detail = error.message === 'timeout' ? 'Quá 60 giây không phản hồi.' : 'Không kết nối được (' + error.message + ').';
-                showError('M31 API không khả dụng tại ' + url + '/m31/audit.', detail +
-                    ' Widget KHÔNG tự chuyển sang fixture/cache và KHÔNG ghi gì vào CVAT. Bật server.py hoặc chủ động chọn "Cache"/"Fixture" để demo.');
-                log('estimate_error', { source: 'api', frame, error: detail });
+                showError('M31 Backend không phản hồi tại ' + url + '/m31/audit.', detail + ' Mở Tab Cấu hình để kiểm tra/bật Server.');
                 status('Gọi API thất bại.', 'error');
                 return;
             }
             if (!response.ok) {
                 let body = '';
                 try { body = (await response.text()).slice(0, 300); } catch {}
-                showError('M31 API trả HTTP ' + response.status + '.', body || response.statusText || 'Không có nội dung lỗi.');
-                log('estimate_error', { source: 'api', frame, error: 'HTTP ' + response.status });
+                showError('Backend trả HTTP ' + response.status + '.', body || response.statusText || 'Lỗi không xác định.');
                 status('API trả lỗi.', 'error');
                 return;
             }
             let raw;
             try { raw = await response.json(); }
-            catch { showError('M31 API trả về không phải JSON.', 'Kiểm tra endpoint /m31/audit.'); log('estimate_error', { source: 'api', frame, error: 'invalid json' }); return; }
+            catch { showError('Backend trả về không phải JSON hợp lệ.', 'Kiểm tra endpoint /m31/audit.'); return; }
             if (raw?.m31_audit) {
-                if (raw.m31_audit.image_id !== imageId) { showError('API trả kết quả của ảnh "' + raw.m31_audit.image_id + '" trong khi yêu cầu "' + imageId + '".', 'Không dùng kết quả này.'); return; }
+                if (raw.m31_audit.image_id !== imageId) {
+                    showError('API trả kết quả cho ảnh "' + raw.m31_audit.image_id + '" thay vì "' + imageId + '".', 'Không áp dụng kết quả lệch ảnh.');
+                    return;
+                }
                 raw = m31FromAudit(raw, frame, imageName);
             }
             if (raw && typeof raw === 'object' && raw.latency_ms === undefined) raw.latency_ms = Math.round(performance.now() - started);
             const estimate = accept(raw, 'api');
-            if (!estimate) { status('API trả dữ liệu sai hợp đồng.', 'error'); return; }
-            if (estimate.frame !== frame) { showError('API trả kết quả cho frame ' + estimate.frame + ' trong khi yêu cầu frame ' + frame + '.', 'Không dùng kết quả này.'); return; }
+            if (!estimate) { status('Dữ liệu sai hợp đồng.', 'error'); return; }
+            if (estimate.frame !== frame) { showError('Lệch số frame (' + estimate.frame + ' != ' + frame + ').', 'Không dùng kết quả lệch.'); return; }
             store.set(cacheKey(job, frame), { saved_at: new Date().toISOString(), raw });
             select(estimate);
-            status('Đã nhận kết quả M31 từ API cho frame ' + frame + '.', 'ok');
+            status('Đã chấm điểm & sàng lọc frame ' + frame + ' (' + estimate.route + ').', 'ok');
         });
+
         el('cache').onclick = () => {
             clearError();
             const job = getJobIdFromUrl(), frame = getCurrentFrameNumber();
             const cached = job ? store.get(cacheKey(job, frame), null) : null;
-            if (!cached) { showError('Không có cache cho job ' + (job || '—') + ' · frame ' + frame + '.', 'Cache chỉ có sau khi gọi API thành công cho frame này.'); return; }
+            if (!cached) { showError('Chưa có cache cho frame ' + frame + '.', 'Bấm "Chấm & Lọc Pre-label Frame này" trước để lưu cache thực.'); return; }
             const estimate = accept(cached.raw, 'cache', { saved_at: cached.saved_at });
-            if (estimate) { select(estimate); status('Đã nạp cache frame ' + frame + '.', 'ok'); }
-        };
-        const loadFixtureFrames = (data, label) => {
-            const frames = Array.isArray(data) ? data : Array.isArray(data?.frames) ? data.frames : [data];
-            let ok = 0;
-            for (const raw of frames) if (accept(raw, 'fixture')) ok++;
-            renderFrames();
-            return { ok, total: frames.length, label };
-        };
-        el('fixture').onclick = () => {
-            clearError();
-            const result = loadFixtureFrames(M31_FIXTURE, 'fixture mẫu');
-            const frame = getCurrentFrameNumber();
-            const estimate = state.estimates.get(frame);
-            if (estimate?.source === 'fixture') { select(estimate); status('Đã nạp ' + result.ok + ' frame fixture mẫu (FIXTURE, không phải model thực).', 'ok'); }
-            else status('Fixture mẫu có frame ' + M31_FIXTURE.frames.map(f => f.frame).join(', ') + '. Chọn một dòng trong bảng để nhảy tới frame đó.', 'info');
-        };
-        el('fixture-pick').onclick = () => el('fixture-file').click();
-        el('fixture-file').onchange = async () => {
-            clearError();
-            const file = el('fixture-file').files?.[0];
-            el('fixture-file').value = '';
-            if (!file) return;
-            try {
-                const result = loadFixtureFrames(JSON.parse(await file.text()), file.name);
-                const estimate = state.estimates.get(getCurrentFrameNumber());
-                if (estimate?.source === 'fixture') select(estimate);
-                status('Nạp ' + result.ok + '/' + result.total + ' frame từ ' + file.name + '.', result.ok === result.total ? 'ok' : 'error');
-            } catch (error) { showError('Không đọc được file fixture ' + file.name + '.', error.message); }
+            if (estimate) { select(estimate); status('Đã nạp lại kết quả vừa lưu cho frame ' + frame + '.', 'ok'); }
         };
 
         // ------------------------- Rendering -------------------------
-        const fmtSec = value => value === null || value === undefined ? '—' : (Math.round(value * 10) / 10) + 's';
-        // Pilot: Manual/Base không được thấy điểm, route hay vùng của M31, nếu không điều kiện đối chứng bị nhiễm.
-        const blinded = () => !!state.session && state.session.condition !== 'm31';
-        const fmtEffort = e => e.b_full !== null ? (Math.round(e.b_full * 10) / 10) + ' sửa' : fmtSec(e.expected_time_sec);
+        const fmtEffortVal = e => {
+            if (e.b_full === null || e.b_full === undefined) return 'N/A';
+            const b = Math.round(e.b_full * 10) / 10;
+            if (Array.isArray(e.interval) && e.interval.length === 2) {
+                return `${b} [${Math.round(e.interval[0] * 10) / 10}–${Math.round(e.interval[1] * 10) / 10}]`;
+            }
+            return `${b} sửa`;
+        };
         const appliedAction = (job, frame) => (job ? store.get(actionsKey(job), []) : []).find(action => !action.undone && action.frame === frame);
-        const currentPlan = () => m31BuildPlan(state.estimate, state.session?.condition || state.mode, CONFIG.cvatLabels, state.selection);
+        const currentPlan = () => m31BuildPlan(state.estimate, 'm31', CONFIG.cvatLabels, state.selection);
+
         const renderFrames = () => {
             const body = el('frames');
             body.replaceChildren();
-            const rows = blinded() ? [] : [...state.estimates.values()].sort((a, b) => a.frame - b.frame);
-            el('frames-empty').textContent = blinded() ? 'Ẩn trong phiên Pilot Manual/Base.' : 'Chưa có frame nào. Gọi API, dùng cache hoặc nạp fixture.';
+            const rows = [...state.estimates.values()].sort((a, b) => a.frame - b.frame);
             el('frames-empty').hidden = rows.length > 0;
             for (const estimate of rows) {
-                const warnings = m31Warnings(estimate).filter(item => item.code !== 'fixture' && item.code !== 'cache');
                 const tr = node('tr', { tabindex: '0', title: 'Nhảy tới frame ' + estimate.frame },
                     node('td', { text: String(estimate.frame) }),
-                    node('td', { text: estimate.quality_score === null ? '—' : estimate.quality_score.toFixed(2) }),
-                    node('td', { text: fmtEffort(estimate.effort) }),
-                    node('td', { text: estimate.route.replace('_', ' ').toLowerCase() }),
-                    node('td', { text: estimate.qc_flags.length ? estimate.qc_flags.join(', ') : '—' }),
-                    node('td', { text: estimate.source + (warnings.length ? ' · ⚠ ' + warnings.map(w => w.code).join(', ') : '') }));
+                    node('td', { text: estimate.quality_score === null ? 'N/A' : (estimate.quality_score * 100).toFixed(1) }),
+                    node('td', { text: fmtEffortVal(estimate.effort) }),
+                    node('td', { text: estimate.route.replace('_', ' ') }),
+                    node('td', { text: String(estimate.boxes.length) }));
                 if (estimate === state.estimate) tr.classList.add('active');
                 const open = () => { if (getCurrentFrameNumber() !== estimate.frame) jumpToCvatFrame(estimate.frame); select(estimate); };
                 tr.onclick = open;
@@ -9495,57 +9484,58 @@ quality_gate_policy:
                 body.append(tr);
             }
         };
+
         const renderEstimate = () => {
             const estimate = state.estimate;
+            const resBox = el('frame-results');
+            if (resBox) resBox.hidden = !estimate;
             const table = el('score');
             table.replaceChildren();
             el('warnings').replaceChildren();
             el('boxes').replaceChildren();
             const badge = el('source-badge');
-            badge.textContent = estimate ? estimate.source.toUpperCase() + (estimate.source === 'fixture' ? ' · nạp từ file' : '') : 'Chưa có dữ liệu';
+            badge.textContent = estimate ? estimate.source.toUpperCase() : 'Chưa quét';
             badge.dataset.source = estimate?.source || 'none';
+
+            if (!estimate) {
+                el('fetch').disabled = el('cache').disabled = state.busy;
+                el('preview').disabled = el('apply').disabled = true;
+                renderActions();
+                return;
+            }
+
             const plan = currentPlan();
             const counts = m31PlanCounts(plan);
             const currentFrame = getCurrentFrameNumber();
             const nameEntry = state.fileNames.get(fileNameKey(currentFrame));
             const cvatImage = nameEntry?.name || null;
-            if (estimate && (!nameEntry || (!nameEntry.name && Date.now() - nameEntry.at >= 3000))) {
+            if (!nameEntry || (!nameEntry.name && Date.now() - nameEntry.at >= 3000)) {
                 state.fileNames.set(fileNameKey(currentFrame), { name: null, at: Date.now() });
                 cvatFileName(currentFrame, true).then(name => {
                     if (name && !state.stopped && getCurrentFrameNumber() === currentFrame) renderEstimate();
                 });
             }
-            const warnings = m31Warnings(estimate, { currentFrame, cvatImage, unmapped: plan.items.filter(item => !item.label).map(item => item.box.label) })
-                .filter(item => !blinded() || ['fixture', 'cache', 'model_mismatch', 'unmapped_label', 'frame_mismatch', 'image_mismatch', 'image_unverified'].includes(item.code));
-            if (estimate && blinded()) {
-                table.append(node('tr', {}, node('td', { text: 'Phiên Pilot ' + state.session.condition.toUpperCase() + ': ẩn score, effort, route và QC của M31 để không ảnh hưởng điều kiện đối chứng.' })));
-            } else if (estimate) {
-                const row = (key, value) => table.append(node('tr', {}, node('th', { text: key }), node('td', { text: value })));
-                const m = estimate.model;
-                row('Model thực', m.name + (m.requested && m.requested !== m.name ? ' (yêu cầu ' + m.requested + ')' : '') + (m.sha256 ? ' · sha256 ' + m.sha256.slice(0, 12) : ' · chưa có hash weights') + (m.version ? ' · ' + m.version : '') + (m.estimator ? ' · estimator ' + m.estimator : '') + (m.calibrated ? ' · đã hiệu chuẩn' : ' · UNCALIBRATED'));
-                row('Nguồn', estimate.source.toUpperCase() + (estimate.latency_ms !== null ? ' · ' + estimate.latency_ms + ' ms' : '') +
-                    (estimate.cache ? ' · server cache ' + (estimate.cache.hit ? 'hit' : 'miss') : '') + (estimate.saved_at ? ' · lưu ' + estimate.saved_at : ''));
-                const sc = estimate.scope;
-                row('Scope', sc ? (sc.dataset || '—') + ' · ' + (sc.in_scope === false ? 'NGOÀI scope' : sc.in_scope === true ? 'trong scope' : 'API không kiểm ảnh trong/ngoài scope') + (sc.conditions?.length ? ' · ' + sc.conditions.join('/') : '') : 'không có');
-                row('Frame · ảnh', estimate.frame + ' · ' + (estimate.image_name || '—'));
-                row('Ảnh CVAT đang mở', currentFrame + ' · ' + (cvatImage || 'chưa đọc được'));
-                if (sc?.supported_classes || sc?.unsupported_classes) row('Lớp hỗ trợ', (sc.supported_classes?.length ?? '—') + ' lớp' + (sc.unsupported_classes?.length ? ' · gán tay: ' + sc.unsupported_classes.join(', ') : ''));
-                row('Quality score', estimate.quality_score === null ? 'không có' : estimate.quality_score.toFixed(2) + (m.score_kind ? ' · ' + m.score_kind : ''));
-                const e = estimate.effort;
-                const saving = e.manual_time_sec !== null ? ' · manual ' + fmtSec(e.manual_time_sec) + ' (ΔT ' + fmtSec(e.manual_time_sec - e.expected_time_sec) + ')' : '';
-                const hasUnits = e.b_full !== null;
-                const range = e.interval ? ' [' + e.interval.map(v => hasUnits ? String(Math.round(v * 10) / 10) : fmtSec(v)).join(' – ') + ']' : ' [không có khoảng]';
-                if (hasUnits) row('Effort sửa', fmtEffort(e) + ' (edit-units)' + range + (e.n_gt_supported !== null ? ' · gán tay ≈ ' + e.n_gt_supported + ' box' : ''));
-                if (!hasUnits && e.expected_time_sec === null) row('Effort sửa', 'không có');
-                if (e.expected_time_sec !== null) row(hasUnits ? 'Thời gian ước tính' : 'Effort sửa', fmtSec(e.expected_time_sec) + (hasUnits ? '' : range) + saving);
-                if (e.expected_edits) row('Thao tác dự kiến', ['delete', 'add', 'adjust', 'relabel'].map(k => k + ' ' + (e.expected_edits[k] ?? 0)).join(' · '));
-                row('Route', estimate.route + ' — ' + M31_ROUTES[estimate.route]);
-                row('QC flags', estimate.qc_flags.length ? estimate.qc_flags.join(', ') : '—');
-                const zones = { keep: 0, grey: 0, delete: 0 };
-                estimate.boxes.forEach(box => zones[box.zone]++);
-                row('Box thô (không đổi)', estimate.boxes.length + ' box · xanh ' + zones.keep + ' · xám ' + zones.grey + ' · đỏ ' + zones.delete);
+
+            const zones = { keep: 0, grey: 0, delete: 0 };
+            estimate.boxes.forEach(box => zones[box.zone]++);
+            el('kpi-score').textContent = estimate.quality_score === null ? 'N/A' : (estimate.quality_score * 100).toFixed(1);
+            el('kpi-effort').textContent = fmtEffortVal(estimate.effort);
+            el('kpi-route').textContent = estimate.route.replace('_ASSISTED', '');
+            el('kpi-route').style.color = estimate.route === 'FULL_ASSISTED' ? '#16a34a' : (estimate.route === 'MANUAL' ? '#dc2626' : '#d97706');
+            el('kpi-boxes-sum').textContent = `${zones.keep} / ${zones.grey} / ${zones.delete}`;
+            if (el('frame-title')) el('frame-title').textContent = `F.${estimate.frame} · ${estimate.image_name || '—'}`;
+
+            const row = (key, value) => table.append(node('tr', {}, node('th', { text: key, style: 'width:36%;color:#475569;font-weight:700;' }), node('td', { text: value })));
+            const m = estimate.model;
+            row('Model thực', m.name + (m.sha256 ? ' · ' + m.sha256.slice(0, 10) : '') + (m.estimator ? ' · ' + m.estimator : '') + (m.calibrated ? ' (C90)' : ' (UNCAL)'));
+            row('Scope & Độ trễ', (estimate.scope?.dataset || '—') + (estimate.latency_ms !== null ? ' · ' + estimate.latency_ms + ' ms' : ''));
+            row('QC Flags', estimate.qc_flags.length ? estimate.qc_flags.join(', ') : 'Không có cảnh báo');
+
+            const warnings = m31Warnings(estimate, { currentFrame, cvatImage, unmapped: plan.items.filter(item => !item.label).map(item => item.box.label) });
+            for (const warning of warnings) {
+                el('warnings').append(node('li', { 'data-level': warning.level, 'data-code': warning.code, text: warning.text }));
             }
-            for (const warning of warnings) el('warnings').append(node('li', { 'data-level': warning.level, 'data-code': warning.code, text: warning.text }));
+
             for (const item of plan.items) {
                 const box = item.box;
                 const check = node('input', { type: 'checkbox', 'aria-label': 'Đưa box ' + box.box_id + ' vào CVAT' });
@@ -9554,29 +9544,27 @@ quality_gate_policy:
                 check.onchange = () => {
                     state.selection.set(box.box_id, check.checked);
                     state.previewKey = null; removeOverlay();
-                    log('box_toggle', { frame: state.estimate.frame, box_id: box.box_id, zone: box.zone, include: check.checked });
                     renderEstimate();
                 };
                 el('boxes').append(node('li', { 'data-zone': item.zone, style: '--zone:' + M31_ZONE_COLORS[item.zone] },
                     node('label', {}, check, ' ' + box.label + ' · ' + box.box_id),
-                    node('span', { text: (item.zone === 'base' ? 'base' : M31_ZONE_TEXT[item.zone]) +
-                        (blinded() ? '' : (box.score !== null ? ' · score ' + box.score.toFixed(2) : '') + (box.p_tp !== null ? ' · P(TP) ' + box.p_tp.toFixed(2) : '') + (box.p_fp !== null ? ' · P(FP) ' + box.p_fp.toFixed(2) : '') +
-                        (box.conf !== null ? ' · conf ' + box.conf.toFixed(2) : '')) + (item.label ? '' : ' · nhãn không có trong job') })));
+                    node('span', { text: M31_ZONE_TEXT[item.zone] + (box.p_tp !== null ? ' · P(TP) ' + box.p_tp.toFixed(2) : '') + (box.conf !== null ? ' · conf ' + box.conf.toFixed(2) : '') + (item.label ? '' : ' · thiếu nhãn job') })));
             }
+
             el('plan').textContent = plan.blocked ? plan.blocked :
-                'Raw ' + counts.raw + ' box (không đổi) → sẽ tạo ' + counts.create + ' · xám đưa vào review ' + counts.grey_included +
-                ' · đỏ bỏ ' + counts.delete_excluded + (counts.delete_rescued ? ' · đỏ giữ lại ' + counts.delete_rescued : '') + (counts.unmapped ? ' · không map ' + counts.unmapped : '');
+                `Raw ${counts.raw} box → đưa ${counts.create} box vào CVAT (review cam: ${counts.grey_included}, bỏ đỏ: ${counts.delete_excluded}${counts.unmapped ? ', thiếu nhãn: ' + counts.unmapped : ''}).`;
             const blockingWarning = warnings.some(item => item.level === 'error' && ['frame_mismatch', 'image_mismatch', 'model_mismatch'].includes(item.code));
-            const applied = estimate && appliedAction(getJobIdFromUrl(), estimate.frame);
-            if (applied && !plan.blocked) el('plan').textContent = 'Frame này đã áp dụng ' + applied.created.length + ' box. Bấm "Hoàn tác M31" trước khi áp dụng lại để không tạo box trùng.';
-            const canPreview = !!estimate && !plan.blocked && counts.create > 0 && !blockingWarning && !applied && !state.busy;
+            const applied = appliedAction(getJobIdFromUrl(), estimate.frame);
+            if (applied && !plan.blocked) el('plan').textContent = 'Frame này đã áp dụng ' + applied.created.length + ' box. Bấm "Hoàn tác M31" trước khi áp dụng lại.';
+            const canPreview = !plan.blocked && counts.create > 0 && !blockingWarning && !applied && !state.busy;
             el('preview').disabled = !canPreview;
             el('apply').disabled = !canPreview || state.previewKey !== planKey(plan);
-            el('apply').title = el('apply').disabled && canPreview ? 'Bấm "Xem trước" trước khi áp dụng.' : '';
-            el('fetch').disabled = el('cache').disabled = el('fixture').disabled = el('fixture-pick').disabled = state.busy || state.session?.condition === 'manual';
+            el('apply').title = el('apply').disabled && canPreview ? 'Bấm "Xem trước Overlay" trước khi áp dụng.' : '';
+            el('fetch').disabled = el('cache').disabled = state.busy;
             renderActions();
         };
-        const planKey = plan => state.estimate ? state.estimate.source + ':' + state.estimate.frame + ':' + (state.session?.condition || state.mode) + ':' +
+
+        const planKey = plan => state.estimate ? state.estimate.source + ':' + state.estimate.frame + ':' +
             plan.items.filter(item => item.include).map(item => item.box.box_id).join(',') : null;
 
         // ------------------------- Overlay preview -------------------------
@@ -9603,12 +9591,12 @@ quality_gate_policy:
                 const color = M31_ZONE_COLORS[item.zone];
                 const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
                 Object.entries({ x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: color, 'fill-opacity': item.include ? (item.zone === 'grey' ? 0.28 : 0.15) : 0.04,
-                    stroke: color, 'stroke-width': item.include ? 3 : 1.5, 'stroke-dasharray': item.zone === 'keep' || item.zone === 'base' ? '' : '8,4',
+                    stroke: color, 'stroke-width': item.include ? 3 : 1.5, 'stroke-dasharray': item.zone === 'keep' ? '' : '8,4',
                     'stroke-opacity': item.include ? 1 : 0.6, 'vector-effect': 'non-scaling-stroke' }).forEach(([k, v]) => rect.setAttribute(k, v));
                 const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
                 Object.entries({ x: x1 + 4, y: Math.max(16, y1 - 6), fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 14, 'font-weight': 700 })
                     .forEach(([k, v]) => text.setAttribute(k, v));
-                text.textContent = (item.include ? '' : '✕ ') + item.box.label + ' · ' + (item.zone === 'base' ? 'base' : M31_ZONE_TEXT[item.zone]);
+                text.textContent = (item.include ? '' : '✕ ') + item.box.label + ' · ' + M31_ZONE_TEXT[item.zone];
                 svg.append(rect, text);
             }
             document.body.append(svg);
@@ -9616,6 +9604,7 @@ quality_gate_policy:
             overlayTimer = setInterval(place, 300);
             return !!canvas;
         };
+
         el('preview').onclick = async () => {
             const plan = currentPlan();
             const counts = m31PlanCounts(plan);
@@ -9628,14 +9617,13 @@ quality_gate_policy:
             const hasCanvas = drawOverlay(plan);
             state.previewKey = planKey(plan);
             el('preview-note').textContent = 'Xem trước: sẽ TẠO MỚI ' + counts.create + ' box (không sửa/xóa annotation có sẵn' +
-                (existing === null ? '; không đọc được số annotation hiện có' : '; frame đang có ' + existing + ' annotation') + ').' +
-                (hasCanvas ? ' Overlay: xanh = giữ, cam gạch = vùng xám cần review, đỏ gạch = đề xuất xóa.' : ' Không tìm thấy canvas CVAT để vẽ overlay.');
-            log('preview', { frame, source: state.estimate.source, route: state.estimate.route, counts, existing_annotations: existing });
+                (existing === null ? '' : '; frame đang có ' + existing + ' annotation') + ').' +
+                (hasCanvas ? ' Xanh = giữ, cam gạch = review, đỏ gạch = đề xuất bỏ.' : ' Không tìm thấy canvas CVAT.');
             renderEstimate();
         };
         el('preview-clear').onclick = () => { removeOverlay(); state.previewKey = null; el('preview-note').textContent = ''; renderEstimate(); };
 
-        // ------------------------- Apply & Undo (chỉ M31) -------------------------
+        // ------------------------- Apply & Undo -------------------------
         const actionsKey = job => 'actions:' + location.origin + ':' + job;
         const unsavedChanges = () => {
             try { return !!getCvatInternalContext().jobInstance?.annotations?.hasUnsavedChanges?.(); } catch { return false; }
@@ -9655,107 +9643,261 @@ quality_gate_policy:
             const actions = job ? store.get(actionsKey(job), []) : [];
             const list = el('actions');
             list.replaceChildren();
-            for (const action of actions.slice(-8).reverse()) {
-                list.append(node('li', { text: action.ts.slice(11, 19) + ' · frame ' + action.frame + ' · ' + action.condition.toUpperCase() + ' · tạo ' + action.created.length +
-                    ' box' + (action.undone ? ' · ĐÃ HOÀN TÁC' + (action.kept?.length ? ' (giữ ' + action.kept.length + ' box người đã sửa)' : '') : '') }));
+            for (const action of actions.slice(-5).reverse()) {
+                list.append(node('li', { text: action.ts.slice(11, 19) + ' · frame ' + action.frame + ' · tạo ' + action.created.length +
+                    ' box' + (action.undone ? ' · ĐÃ HOÀN TÁC' + (action.kept?.length ? ' (giữ ' + action.kept.length + ' box đã sửa)' : '') : '') }));
             }
             el('undo').disabled = state.busy || !actions.some(action => !action.undone);
         };
         el('apply').onclick = () => withBusy(async () => {
             clearError();
             const plan = currentPlan();
-            if (state.previewKey !== planKey(plan)) { status('Lựa chọn đã đổi — bấm "Xem trước" lại trước khi áp dụng.', 'error'); return; }
+            if (state.previewKey !== planKey(plan)) { status('Lựa chọn đã đổi — bấm "Xem trước Overlay" lại.', 'error'); return; }
             const job = getJobIdFromUrl(), frame = getCurrentFrameNumber(), estimate = state.estimate;
             if (!job) { showError('Chưa mở job CVAT.', 'Không thể áp dụng.'); return; }
-            if (frame !== estimate.frame) { showError('Sai frame.', 'Dữ liệu của frame ' + estimate.frame + ', CVAT đang ở frame ' + frame + '. Không áp dụng.'); return; }
-            if (appliedAction(job, frame)) { showError('Frame này đã áp dụng M31.', 'Hoàn tác trước khi áp dụng lại để không tạo box trùng.'); return; }
+            if (frame !== estimate.frame) { showError('Sai frame.', 'Dữ liệu của frame ' + estimate.frame + ', CVAT đang mở frame ' + frame + '.'); return; }
+            if (appliedAction(job, frame)) { showError('Frame này đã áp dụng M31.', 'Hoàn tác trước khi áp dụng lại.'); return; }
             const liveName = await cvatFileName(frame, true);
             const wantKey = m31ImageKey(estimate.image_name), haveKey = m31ImageKey(liveName);
             if (wantKey && haveKey && wantKey !== haveKey) {
-                showError('Sai ảnh.', 'Dữ liệu M31 của "' + estimate.image_name + '", CVAT đang mở "' + liveName + '". Không áp dụng.');
-                log('apply_error', { frame, error: 'image_mismatch: ' + estimate.image_name + ' != ' + liveName });
+                showError('Sai ảnh.', 'Dữ liệu M31 của "' + estimate.image_name + '", CVAT đang mở "' + liveName + '".');
                 renderEstimate();
                 return;
             }
-            if (unsavedChanges()) { showError('CVAT còn thay đổi chưa lưu.', 'Lưu job (Ctrl+S) trước để M31 không ghi đè công việc hiện có.'); return; }
+            if (unsavedChanges()) { showError('CVAT còn thay đổi chưa lưu.', 'Lưu job (Ctrl+S) trước khi áp dụng.'); return; }
             const items = plan.items.filter(item => item.include && item.label);
             const shapes = items.map(item => m31ShapeFromItem(item, frame));
             let created;
             try { created = await patch(job, 'create', shapes); }
-            catch (error) {
-                showError('Không ghi được vào CVAT.', error.message + ' Annotation hiện có không bị thay đổi.');
-                log('apply_error', { frame, error: error.message });
-                return;
-            }
+            catch (error) { showError('Không ghi được vào CVAT.', error.message); return; }
             const createdShapes = (created?.shapes || []).filter(shape => Number(shape.frame) === frame && shapes.some(s => m31SameGeometry(s, shape)));
-            const action = { id: 'act_' + Date.now().toString(36), ts: new Date().toISOString(), job, frame, condition: state.session?.condition || state.mode,
-                source: estimate.source, route: estimate.route,
+            const action = {
+                id: 'act_' + Date.now().toString(36), ts: new Date().toISOString(), job, frame,
+                route: estimate.route,
                 created: createdShapes.map(shape => ({ id: shape.id, type: shape.type, frame: shape.frame, label_id: shape.label_id, points: shape.points })),
-                box_ids: items.map(item => item.box.box_id), undone: false };
+                undone: false
+            };
             const actions = store.get(actionsKey(job), []);
             actions.push(action);
             if (actions.length > 200) actions.splice(0, actions.length - 200);
             store.set(actionsKey(job), actions);
-            log('apply', { frame, action_id: action.id, source: estimate.source, model: estimate.model, route: estimate.route,
-                counts: m31PlanCounts(plan), created_ids: action.created.map(s => s.id), box_ids: action.box_ids });
-            if (createdShapes.length !== shapes.length) status('CVAT chỉ xác nhận ' + createdShapes.length + '/' + shapes.length + ' box. Kiểm tra lại job.', 'error');
-            else status('Đã tạo ' + createdShapes.length + ' box mới từ M31 (' + action.condition.toUpperCase() + '). Có thể hoàn tác.', 'ok');
+            status('Đã tạo ' + createdShapes.length + ' box mới vào CVAT. Có thể hoàn tác an toàn.', 'ok');
             removeOverlay(); state.previewKey = null; el('preview-note').textContent = '';
-            try { await triggerCvatCanvasRefresh(); } catch (error) { console.warn('[AutoCVAT M31] refresh', error); }
+            try { await triggerCvatCanvasRefresh(); } catch {}
         });
         el('undo').onclick = () => withBusy(async () => {
             clearError();
             const job = getJobIdFromUrl();
             const actions = job ? store.get(actionsKey(job), []) : [];
-            // Ưu tiên lần áp dụng của frame đang mở, sau đó mới đến lần gần nhất trong job.
             const pending = [...actions].reverse().filter(item => !item.undone);
             const action = pending.find(item => item.frame === getCurrentFrameNumber()) || pending[0];
             if (!action) { status('Không có thay đổi M31 nào để hoàn tác.', 'info'); return; }
-            if (unsavedChanges()) { showError('CVAT còn thay đổi chưa lưu.', 'Lưu job (Ctrl+S) trước khi hoàn tác để không mất chỉnh sửa của bạn.'); return; }
+            if (unsavedChanges()) { showError('CVAT còn thay đổi chưa lưu.', 'Lưu job (Ctrl+S) trước khi hoàn tác.'); return; }
             let saved;
             try { saved = await readCvatJobAnnotations(job); }
             catch (error) { showError('Không đọc được annotation để hoàn tác.', error.message); return; }
             const current = new Map((saved.shapes || []).map(shape => [String(shape.id), shape]));
-            const remove = [], kept = [], missing = [];
+            const remove = [], kept = [];
             for (const shape of action.created) {
                 const now = current.get(String(shape.id));
-                if (!now) missing.push(shape.id);
-                else if (m31SameGeometry(shape, now)) remove.push(now);
-                else kept.push(shape.id);
+                if (now && m31SameGeometry(shape, now)) remove.push(now);
+                else if (now) kept.push(shape.id);
             }
             try { if (remove.length) await patch(job, 'delete', remove); }
-            catch (error) { showError('Hoàn tác thất bại.', error.message); log('undo_error', { frame: action.frame, action_id: action.id, error: error.message }); return; }
+            catch (error) { showError('Hoàn tác thất bại.', error.message); return; }
             action.undone = true; action.undone_at = new Date().toISOString(); action.kept = kept;
             store.set(actionsKey(job), actions);
-            log('undo', { frame: action.frame, action_id: action.id, deleted_ids: remove.map(s => s.id), kept_modified_ids: kept, missing_ids: missing });
-            status('Đã hoàn tác frame ' + action.frame + ': xóa ' + remove.length + ' box M31' + (kept.length ? ', giữ ' + kept.length + ' box đã bị người sửa' : '') +
-                (missing.length ? ', ' + missing.length + ' box đã không còn' : '') + '.', kept.length ? 'error' : 'ok');
-            try { await triggerCvatCanvasRefresh(); } catch (error) { console.warn('[AutoCVAT M31] refresh', error); }
+            status('Đã hoàn tác frame ' + action.frame + ': xóa ' + remove.length + ' box M31' + (kept.length ? ', giữ ' + kept.length + ' box người đã sửa' : '') + '.', kept.length ? 'error' : 'ok');
+            try { await triggerCvatCanvasRefresh(); } catch {}
         });
+
+        // ------------------------- Shared Batch Helpers (KPI + Exports) -------------------------
+        const renderBatchKpis = (container, s) => {
+            if (!container || !s) return;
+            const rc = s.route_counts || {}, bnd = s.aggregate_conformal_sum_bounds || [0, 0];
+            const kpi = (lbl, val, color) => node('div', { class: 'm31-kpi' },
+                node('div', { class: 'm31-kpi-lbl', text: lbl }),
+                node('div', { class: 'm31-kpi-val', style: 'color:' + color, text: val }));
+            container.replaceChildren(
+                kpi('Ảnh / Box thô', `${s.n_images} / ${s.total_boxes}`, '#0284c7'),
+                kpi('Full / Hybrid / Manual', `${rc['Full-assisted']||0} / ${rc['Hybrid-assisted']||0} / ${rc['Manual']||0}`, '#16a34a'),
+                kpi('Tổng B_hat [C90]', `${s.total_expected_edit_burden} [${bnd[0]}–${bnd[1]}]`, '#d97706'),
+                kpi('Zero-box / QA', `${s.zero_box_images} / ${s.qa_queue_size}`, '#dc2626')
+            );
+        };
+        const renderExportRow = (container, base, batchId, strategy = 'by_route') => {
+            if (!container || !batchId) return;
+            container.dataset.batchId = batchId;
+            container.dataset.apiBase = base;
+            const mkLink = (label, href, primary = false) => node('a', {
+                href, target: '_blank', text: label,
+                class: primary ? 'autocvat-btn-primary' : 'autocvat-btn-secondary',
+                style: 'font-size:10px;padding:6px 4px;text-decoration:none;width:100%;'
+            });
+            container.replaceChildren(
+                mkLink('XML tách (.zip)', base + '/m31/dataset/' + encodeURIComponent(batchId) + '/export?format=split_xml_zip&strategy=' + encodeURIComponent(strategy), true),
+                mkLink('QA Queue (.csv)', base + '/m31/dataset/' + encodeURIComponent(batchId) + '/export?format=csv'),
+                mkLink('Báo cáo (.html)', base + '/m31/dataset/' + encodeURIComponent(batchId) + '/export?format=html')
+            );
+        };
+
+        // ------------------------- Sub-tab 2: Whole-Job CVAT Audit -------------------------
+        if (el('job-strategy')) {
+            el('job-strategy').onchange = () => {
+                const c = el('job-exports');
+                if (c?.dataset.batchId) renderExportRow(c, c.dataset.apiBase, c.dataset.batchId, el('job-strategy').value || 'by_route');
+            };
+        }
+        if (el('job-audit')) {
+            el('job-audit').onclick = () => withBusy(async () => {
+                clearError();
+                try {
+                    const job = getJobIdFromUrl(), url = apiUrl();
+                    if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job CVAT (/tasks/X/jobs/Y) để quét.'); return; }
+                    status('Đang đọc toàn bộ frames & annotations của Job #' + job + '…', 'info');
+                    const metaResp = await fetch('/api/jobs/' + job + '/data/meta', { credentials: 'include' });
+                    if (!metaResp.ok) throw new Error('Không đọc được data/meta job #' + job + ' (HTTP ' + metaResp.status + ')');
+                    const metaJson = await metaResp.json();
+                    const jobResp = await fetch('/api/jobs/' + job, { credentials: 'include' });
+                    const jobJson = jobResp.ok ? await jobResp.json() : {};
+                    const startFrame = Number(jobJson.start_frame || 0);
+                    let idToLabel = {};
+                    if (jobJson.task_id) {
+                        const lblResp = await fetch('/api/labels?task_id=' + jobJson.task_id + '&page_size=200', { credentials: 'include' });
+                        if (lblResp.ok) ((await lblResp.json()).results || []).forEach(l => { idToLabel[String(l.id)] = l.name; });
+                    }
+                    const saved = await readCvatJobAnnotations(job);
+                    const shapesByFrame = new Map();
+                    (saved.shapes || []).forEach(sh => {
+                        if (sh.type !== 'rectangle' || !Array.isArray(sh.points) || sh.points.length !== 4) return;
+                        const f = Number(sh.frame || 0);
+                        if (!shapesByFrame.has(f)) shapesByFrame.set(f, []);
+                        shapesByFrame.get(f).push({ label: idToLabel[String(sh.label_id)] || 'unknown', xyxy: sh.points.map(Number), confidence: null });
+                    });
+                    const framesPayload = (metaJson.frames || []).map((fm, idx) => {
+                        const fnum = startFrame + idx;
+                        return { frame: fnum, file_name: fm.name || ('frame_' + fnum + '.jpg'), image_width: Number(fm.width || 1280), image_height: Number(fm.height || 720), boxes: shapesByFrame.get(fnum) || [] };
+                    });
+                    const auditResp = await smartFetch(url + '/m31/job/audit_batch', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            job_id: job,
+                            scope_id: /bdd10_best\.pt$/i.test(state.model) ? 'bdd10' : 'coco7_bdd10_fallback',
+                            baseline: 'r2',
+                            qa_budget_pct: Number(el('job-qa-pct')?.value || 25),
+                            default_metadata: currentMeta(),
+                            frames: framesPayload
+                        })
+                    });
+                    const data = await auditResp.json();
+                    if (!auditResp.ok) throw new Error(data.detail || ('HTTP ' + auditResp.status));
+                    const s = data.summary || {};
+                    el('job-results').hidden = false;
+                    const gateColors = { PASS_TO_CVAT: ['#dcfce7', '#14532d'], REVIEW_WARNING: ['#fef3c7', '#92400e'], HOLD_LOW_QUALITY: ['#fef2f2', '#991b1b'] };
+                    const [bg, fg] = gateColors[s.quality_gate] || ['#f1f5f9', '#0f172a'];
+                    el('job-gate').style.background = bg; el('job-gate').style.color = fg;
+                    el('job-gate-badge').textContent = 'GATE: ' + (s.quality_gate || '—');
+                    el('job-summary').textContent = `Job #${job} · ${(s.warnings || []).length} cảnh báo`;
+                    renderBatchKpis(el('job-kpis'), s);
+                    renderExportRow(el('job-exports'), url, data.batch_id, el('job-strategy')?.value || 'by_route');
+                    const qList = el('job-queue');
+                    qList.replaceChildren();
+                    for (const q of (data.qa_queue || []).slice(0, 12)) {
+                        const jumpBtn = node('button', { type: 'button', class: 'autocvat-btn-secondary', style: 'width:auto;padding:3px 7px;font-size:10px;', text: `F.${q.frame} · ${q.route.replace('_ASSISTED', '')}`, onclick: () => jumpToCvatFrame(q.frame) });
+                        qList.append(node('li', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #e2e8f0;' },
+                            node('span', { text: `#${q.rank} ${q.file_name} (risk ${q.risk_score})`, style: 'font-size:10px;font-weight:700;' }), jumpBtn));
+                    }
+                    status('Đã audit xong toàn Job #' + job + ' (' + s.n_images + ' ảnh).', 'ok');
+                } catch (err) {
+                    showError('Không audit được toàn Job.', String(err.message || err));
+                    status('Lỗi audit toàn Job.', 'error');
+                }
+            });
+        }
+
+        // ------------------------- Sub-tab 3: Upload .ZIP & Split -------------------------
+        if (el('open-hub')) {
+            el('open-hub').onclick = () => window.open(apiUrl() + '/hub', '_blank', 'noopener');
+        }
+        const setZipFile = file => {
+            if (!file) return;
+            state.zipFile = file;
+            if (el('zip-filename')) el('zip-filename').textContent = `📦 Đã chọn: ${file.name} (${(file.size / 1048576).toFixed(2)} MB)`;
+        };
+        if (el('zip-dropzone') && el('zip-file')) {
+            el('zip-dropzone').onclick = () => el('zip-file').click();
+            el('zip-dropzone').ondragover = e => { e.preventDefault(); el('zip-dropzone').style.background = '#fef3c7'; };
+            el('zip-dropzone').ondragleave = () => { el('zip-dropzone').style.background = '#fffbeb'; };
+            el('zip-dropzone').ondrop = e => { e.preventDefault(); el('zip-dropzone').style.background = '#fffbeb'; setZipFile(e.dataTransfer.files?.[0]); };
+            el('zip-file').onchange = () => setZipFile(el('zip-file').files?.[0]);
+        }
+        if (el('zip-strategy')) {
+            el('zip-strategy').onchange = () => {
+                const c = el('zip-exports');
+                if (c?.dataset.batchId) renderExportRow(c, c.dataset.apiBase, c.dataset.batchId, el('zip-strategy').value || 'by_route');
+            };
+        }
+        if (el('zip-pick')) {
+            el('zip-pick').onclick = () => withBusy(async () => {
+                clearError();
+                if (!state.zipFile) {
+                    if (el('zip-file')) el('zip-file').click();
+                    showError('Chưa chọn file .ZIP.', 'Bấm vào khung dropzone để chọn file dataset .zip trước.');
+                    return;
+                }
+                const url = apiUrl();
+                if (window.location.protocol === 'https:' && url.startsWith('http://')) {
+                    showError('Trang CVAT HTTPS chặn upload .zip trực tiếp tới HTTP server.', 'Bấm nút "Mở M31 Control Hub (/hub)" bên dưới để upload trực tiếp.');
+                    return;
+                }
+                const fd = new FormData();
+                fd.append('file', state.zipFile);
+                fd.append('model_name', state.model || M31_DETECTOR);
+                fd.append('scope_id', /bdd10_best\.pt$/i.test(state.model) ? 'bdd10' : 'coco7_bdd10_fallback');
+                fd.append('baseline', 'r2');
+                fd.append('prelabel_mode', el('zip-mode')?.value || 'auto');
+                fd.append('qa_budget_pct', '25');
+                const metaObj = currentMeta();
+                if (metaObj) fd.append('default_metadata', JSON.stringify(metaObj));
+                status('Đang upload & phân tích ZIP "' + state.zipFile.name + '" trên Backend…', 'info');
+                try {
+                    const resp = await fetch(url + '/m31/dataset/upload_audit', { method: 'POST', body: fd });
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+                    const s = data.summary || {};
+                    el('zip-results').hidden = false;
+                    el('zip-summary').textContent = `${state.zipFile.name} · Định dạng: ${data.detected_format} · Gate: ${s.quality_gate}`;
+                    renderBatchKpis(el('zip-kpis'), s);
+                    renderExportRow(el('zip-exports'), url, data.batch_id, el('zip-strategy')?.value || 'by_route');
+                    status('Phân tích ZIP hoàn tất. Có thể tải ngay gói XML tách Job hoặc mở /hub đẩy sang CVAT.', 'ok');
+                } catch (err) {
+                    showError('Không phân tích được file ZIP.', String(err.message || err));
+                    status('Lỗi phân tích ZIP.', 'error');
+                }
+            });
+        }
 
         // ------------------------- Frame watcher -------------------------
         let lastFrame = getCurrentFrameNumber(), lastJob = getJobIdFromUrl();
-        const tick = async () => {
+        const timer = setInterval(() => {
             if (state.stopped) return;
             const frame = getCurrentFrameNumber(), job = getJobIdFromUrl();
             if (frame !== lastFrame || job !== lastJob) {
                 lastFrame = frame; lastJob = job;
-                metaInputs.forEach(input => { input.value = ''; });
-                // Thông báo/lỗi thuộc frame cũ — xóa để không gây hiểu nhầm ở frame mới.
                 clearError(); status('', 'info');
                 removeOverlay(); state.previewKey = null; el('preview-note').textContent = '';
-                const known = state.estimates.get(frame);
-                state.estimate = known || null; state.selection.clear();
+                state.estimate = state.estimates.get(frame) || null;
+                state.selection.clear();
                 renderFrames(); renderEstimate();
-                const s = state.session;
-                if (s && s.image && s.image.frame !== frame) { endImage(); await startImage(frame); }
             }
-            renderSession();
-        };
-        const timer = setInterval(tick, 1000);
+        }, 1000);
+
         window.__autocvatM31Cleanup = () => { state.stopped = true; clearInterval(timer); removeOverlay(); };
-        window.__autocvatM31 = { state, log, telemetry };
-        renderTelemetryCount(); renderSession(); renderFrames(); renderEstimate();
+        window.__autocvatM31 = { state, switchSubTab };
+        switchSubTab('frame');
+        renderFrames();
+        renderEstimate();
     }
 
     initializeM31Panel();
