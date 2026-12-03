@@ -1,14 +1,14 @@
 {
   "schema_version": "m31.t15.release_candidate.v1",
   "rc_version": "m31-r2-rc1",
-  "git_head": "dbdbfb62c512af3a8c62b50ba59ce189cbf99f01",
+  "git_head": "919be82bcf4ef9ae477b2a29a64fbcebcec571c4",
   "autocvat_baseline": {
-    "version": null,
-    "head_commit": null
+    "version": "2.16.0",
+    "head_commit": "e6b1077fe66b56e8f555f1dc60a1a8305f53e093"
   },
   "widget_bundle": {
     "source": "web_client/devtools_snippet.js",
-    "canonical_sha256_lf": "7282a84c51011cdcff30b4a182e5246035332bdf1c2cc974c627f7794cd82bcd",
+    "canonical_sha256_lf": "a9e1b6cb993131d1a91aadeb561e1d1f62bfaaf1052af67fddcfc79627bd3793",
     "targets_synced": 4
   },
   "frozen_artifacts": {
@@ -21,12 +21,12 @@
     "configs/m31/scope_bdd10.json": "af8943ac61259dd0410f68ad7a0007432d54d80c0e8ebadf10e70d065a262c73",
     "m31/schema/m31_core_output.schema.json": "9371df6be323a27b1004f1cb61871c7d40f54f8bcd6fa950a17558aeb5c410b2",
     "reports/m31_t13/estimator.pkl": "c76ada13e701b06e64fb2dc0f0207234f09f3dc2f7569ad23310220f1c129c85",
-    "m31_core/estimator.py": "e94e8691ca26deb00a993c61f12deb74ef2236a5d15d9b06655474a10f459b6a",
-    "m31_core/features.py": "87f8cf2cfbf0ca8cda6e542c93219db520d2173ac2e715540c330223c6445f7d",
+    "m31_core/estimator.py": "8697aa9530986224bf8d17a3bbcf487356acf507b29c96a7483f16ca4102800d",
+    "m31_core/features.py": "abb72a486e4d5628358570073651b1c7bbc7fdb7aa94f2f0bdf020252ee17c30",
     "m31_core/cli.py": "09d72799ae18de465bff906bce3202d9da842a42c508977f13f90db73a6c21be",
-    "m31_core/telemetry.py": "0809ca0c8aea29ca063c8638ecfa8317012acba21307cbc26beabbe43f0feaed",
+    "m31_core/telemetry.py": "67234386b8f346fdc76c5087dec4da2ff91c4abdc12ca1001f9cd368cde96c2f",
     "detector_adapter.py": "f98a3f08a0674bf172e6e191112670f4e48b4283dd3dbd1a7a64081314605d1f",
-    "server.py": "654ada65a24e52fc1cedd254db4ff50529dd894aa1129c5b2141767c80656e0a"
+    "server.py": "89221e0e40e5f548bb40f3f53392b1d30a972dd3714c658fe39a8dedb5857760"
   },
   "r2_summary": {
     "detector_id": "bdd10_best.pt",

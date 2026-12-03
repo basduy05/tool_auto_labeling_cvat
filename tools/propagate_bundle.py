@@ -8,6 +8,7 @@
 
 Bản cũ chỉ ghi 2/4 đích và ghi ở chế độ text (đổi kiểu xuống dòng theo hệ điều hành).
 Bản này sao chép từng byte, rồi đọc lại tất cả đích để so hash; lệch là thoát mã 1.
+Chế độ --check chuẩn hóa LF để kiểm tra nhất quán trên các hệ điều hành.
 
 Canonical bundle hash = SHA-256 của snippet sau khi chuẩn hóa xuống dòng về LF
 (trùng nội dung blob git, không phụ thuộc core.autocrlf). Ghi vào web_client/bundle_manifest.json.
@@ -64,8 +65,18 @@ def write_zip_member(body):
     try:
         with zipfile.ZipFile(ZIP) as old, zipfile.ZipFile(tmp_path, 'w', zipfile.ZIP_DEFLATED) as new:
             member = zip_member(old)
+            prefix = member.rsplit('bundle.js', 1)[0]
+            popup_sync = {
+                prefix + 'popup.html': (ROOT / 'AutoCVAT_Extension' / 'popup.html').read_bytes(),
+                prefix + 'popup.js': (ROOT / 'AutoCVAT_Extension' / 'popup.js').read_bytes(),
+            }
             for info in old.infolist():
-                new.writestr(info, body if info.filename == member else old.read(info.filename))
+                if info.filename == member:
+                    new.writestr(info, body)
+                elif info.filename in popup_sync:
+                    new.writestr(info, popup_sync[info.filename])
+                else:
+                    new.writestr(info, old.read(info.filename))
         shutil.move(str(tmp_path), ZIP)
     finally:
         tmp_path.unlink(missing_ok=True)
@@ -90,13 +101,15 @@ def main():
         USERSCRIPT.write_bytes(header + source)
         write_zip_member(source)
 
-    expected = sha(source)
+    hash_bytes = canonical if check_only else sha
+    expected = hash_bytes(source)
     targets = collect(source)
     print('Nguồn  ' + expected + '  ' + str(SOURCE.relative_to(ROOT)))
     bad = []
     for name, data in targets.items():
-        ok = sha(data) == expected
-        print(('OK     ' if ok else 'LỆCH   ') + sha(data) + '  ' + name)
+        actual = hash_bytes(data)
+        ok = actual == expected
+        print(('OK     ' if ok else 'LỆCH   ') + actual + '  ' + name)
         if not ok:
             bad.append(name)
     if bad:
@@ -106,7 +119,7 @@ def main():
         'source': 'web_client/devtools_snippet.js',
         'canonical_sha256_lf': canonical(source),
         'note': 'canonical_sha256_lf = SHA-256 của snippet với xuống dòng LF (trùng blob git). '
-                'Bundle trên đĩa phải khớp từng byte với snippet của cùng checkout.',
+                'Lệnh --check chuẩn hóa LF trước khi so sánh các bản bundle.',
         'targets': sorted(targets),
     }
     if not check_only:

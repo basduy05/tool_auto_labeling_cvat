@@ -2,7 +2,7 @@
 
 Có hai đường chạy. Dùng **đường A** nếu CVAT chạy được, nếu không thì chuyển sang **đường B** và nói rõ đó là demo batch.
 
-**Câu phải nói khi mở đầu:** "Box và confidence là kết quả thật của YOLO11m. Score, effort và route hôm nay là luật minh họa, chưa phải M31 estimator. Detector nhóm đã khóa là `bdd10_best.pt`, bộ demo này chưa chạy lại bằng detector đó."
+**Câu phải nói khi mở đầu:** "Box và confidence là kết quả suy luận CPU thực tế từ checkpoint BDD10 đã khóa (`bdd10_best.pt`, 10 lớp BDD10). Ở bản MVP M1 dùng rule heuristic B1; từ R2 trở đi dùng Estimator ML (`track_a_light_linear`) kèm khoảng tin cậy Split Conformal C90 (`q=7.81`, `n_cal=300`)."
 
 ## Chuẩn bị trên máy trình bày
 

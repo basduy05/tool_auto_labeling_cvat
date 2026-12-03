@@ -6,7 +6,10 @@ import time
 import json
 import base64
 import argparse
+import hashlib
+import re
 import unicodedata
+import uuid
 from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
 
@@ -15,7 +18,7 @@ import numpy as np
 import torch
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, HTMLResponse, Response
 from starlette.concurrency import run_in_threadpool
 import uvicorn
 from ultralytics import SAM, YOLO
@@ -1422,7 +1425,30 @@ def check_for_updates():
         except Exception:
             pass
 
-    # 5. Phân loại chuẩn xác: Version mới vs Bản vá nhỏ (Patch)
+    # 5. Kiểm tra trạng thái local dev (dirty hoặc nhánh đã rẽ khỏi origin/main) để tránh ép fast-forward gây HTTP 409
+    local_dirty = False
+    diverged = False
+    can_git_ff = False
+    if os.path.exists(git_dir):
+        try:
+            st_res = subprocess.run(
+                ["git", "status", "--porcelain", "--untracked-files=normal"],
+                cwd=base_dir, capture_output=True, text=True, timeout=4,
+            )
+            local_dirty = bool(st_res.returncode == 0 and st_res.stdout.strip())
+            if commits_behind > 0:
+                anc_head_in_origin = subprocess.run(
+                    ["git", "merge-base", "--is-ancestor", "HEAD", "origin/main"],
+                    cwd=base_dir, capture_output=True, timeout=4,
+                ).returncode
+                diverged = anc_head_in_origin != 0
+                can_git_ff = (not local_dirty) and (not diverged)
+        except Exception:
+            pass
+
+    local_mode = "dev_local_changes" if (local_dirty or diverged) else "clean"
+
+    # 6. Phân loại chuẩn xác: Version mới vs Bản vá nhỏ (Patch)
     if has_update:
         if remote_ver and is_remote_newer(remote_ver, current_ver):
             update_type = "version"
@@ -1435,10 +1461,19 @@ def check_for_updates():
             update_type = "none"
             is_patch = False
 
+    if local_mode == "dev_local_changes":
+        has_update = False
+        is_patch = False
+        update_type = "local_dev"
+
     return {
         "has_update": has_update,
         "is_patch": is_patch,
         "update_type": update_type,
+        "local_mode": local_mode,
+        "local_dirty": local_dirty,
+        "diverged": diverged,
+        "can_git_ff": can_git_ff,
         "current_version": current_ver,
         "remote_version": remote_ver if is_remote_newer(remote_ver, current_ver) else current_ver,
         "local_commit": local_commit[:7] if local_commit else "",
@@ -1549,8 +1584,40 @@ def apply_git_update(base_dir):
     return "Đã cập nhật từ origin/main bằng Git fast-forward."
 
 
+def _spawn_restarted_server(base_dir: str) -> None:
+    """Spawn a fully detached background server instance after delaying for port release."""
+    import subprocess
+    flags = (
+        getattr(subprocess, "DETACHED_PROCESS", 0)
+        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    )
+    log_path = str((Path(base_dir) / "scratch" / "autocvat_server.log").resolve())
+    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        sys.executable,
+        "-c",
+        (
+            "import subprocess, sys, time; "
+            "time.sleep(1.5); "
+            f"f = open({log_path!r}, 'ab'); "
+            f"subprocess.Popen([sys.executable, 'server.py', '--restart'], cwd={base_dir!r}, "
+            f"stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, close_fds=True, creationflags={flags!r})"
+        ),
+    ]
+    subprocess.Popen(
+        cmd,
+        cwd=base_dir,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
+        creationflags=flags,
+    )
+
+
 @app.post("/api/update/apply")
-def apply_update(restart: bool = False):
+def apply_update(restart: bool = False, restart_on_local: bool = False):
     """Tự động kéo code mới nhất từ GitHub, cập nhật hệ thống và tự động xóa bỏ toàn bộ thư mục tạm."""
     import subprocess
     import shutil
@@ -1561,8 +1628,23 @@ def apply_update(restart: bool = False):
     success = False
     details = ""
     if is_git_checkout:
-        details = apply_git_update(base_dir)
-        success = True
+        try:
+            details = apply_git_update(base_dir)
+            success = True
+        except HTTPException as exc:
+            if exc.status_code == 409 and restart_on_local:
+                import threading
+                threading.Thread(
+                    target=lambda: (time.sleep(0.8), _spawn_restarted_server(base_dir), os._exit(0)),
+                    daemon=True,
+                ).start()
+                return {
+                    "status": "restarted_local",
+                    "new_version": get_current_version(),
+                    "message": "Đang giữ bản Dev cục bộ và khởi động lại Server để nạp thay đổi mới.",
+                    "details": exc.detail,
+                }
+            raise
 
     def download_archive_resiliently(url: str, dest_path: str, timeout: int = 30) -> bool:
         """Tải archive hoặc dữ liệu từ GitHub một cách bền bỉ (bảo vệ khỏi IncompleteRead, proxy, SSL timeout)."""
@@ -1703,15 +1785,8 @@ def apply_update(restart: bool = False):
         # Tự động lập lịch khởi động lại server nếu có yêu cầu (chạy ngầm không hiện cửa sổ)
         if restart:
             def schedule_restart():
-                time.sleep(1.2)
-                vbs_path = os.path.join(base_dir, "Start_AutoCVAT_Silent.vbs")
-                bat_path = os.path.join(base_dir, "Start_AutoCVAT_Server.bat")
-                if os.path.exists(vbs_path):
-                    subprocess.Popen(["wscript.exe", vbs_path], cwd=base_dir)
-                elif os.path.exists(bat_path):
-                    subprocess.Popen(["cmd.exe", "/c", bat_path], cwd=base_dir, shell=True)
-                else:
-                    subprocess.Popen([sys.executable, "server.py"], cwd=base_dir)
+                time.sleep(0.8)
+                _spawn_restarted_server(base_dir)
                 os._exit(0)
             import threading
             threading.Thread(target=schedule_restart, daemon=True).start()
@@ -1730,18 +1805,13 @@ def apply_update(restart: bool = False):
 
 @app.post("/api/restart")
 def restart_server():
-    """Khởi động lại tiến trình server trong nền."""
-    import subprocess
+    """Khởi động lại tiến trình server trong nền (--restart)."""
     import threading
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    bat_path = os.path.join(base_dir, "Start_AutoCVAT_Server.bat")
 
     def do_restart():
-        time.sleep(0.8)
-        if os.path.exists(bat_path):
-            subprocess.Popen(["cmd.exe", "/c", bat_path], cwd=base_dir, shell=True)
-        else:
-            subprocess.Popen([sys.executable, "server.py"], cwd=base_dir)
+        time.sleep(0.6)
+        _spawn_restarted_server(base_dir)
         os._exit(0)
 
     threading.Thread(target=do_restart, daemon=True).start()
@@ -3967,32 +4037,31 @@ async def api_evaluate_golden_dataset(
         raise HTTPException(status_code=500, detail=f"Lỗi kiểm thử Golden Dataset: {str(e)}")
 
 
-def _run_m31_image_bytes_audit(
-    *,
+def _infer_normalized_from_image_bytes(
     file_bytes: bytes,
-    filename: Optional[str],
+    *,
     model_name: str,
-    image_id: Optional[str],
-    conf: float,
-    iou: float,
-    imgsz: int,
     scope_id: str,
-    export_xml: bool,
-    baseline: str,
-    metadata: Any,
-) -> Dict[str, Any]:
-    """Shared fail-closed inference + M31 audit path for multipart and HTTPS extension proxy uploads."""
+    image_id: Optional[str] = None,
+    filename: Optional[str] = None,
+    conf: float = 0.25,
+    iou: float = 0.65,
+    imgsz: int = 640,
+    cached_identity: Optional[Dict[str, Any]] = None,
+) -> Tuple[np.ndarray, Dict[str, Any], Dict[str, Any]]:
+    """Decode bytes, run fail-closed YOLO inference, and return (img_bgr, norm_pred, identity)."""
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image is empty.")
     try:
         img = decode_image_bytes(file_bytes)
-        _, identity = load_model_with_identity(model_name, strict=True)
+        if cached_identity is None:
+            _, identity = load_model_with_identity(model_name, strict=True)
+        else:
+            identity = cached_identity
     except ModelWeightsNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-
-    import hashlib
 
     img_hash = hashlib.sha256(file_bytes).hexdigest()
     raw_pred = execute_model_inference(
@@ -4019,6 +4088,35 @@ def _run_m31_image_bytes_audit(
             "device": "cuda:0" if torch.cuda.is_available() else "cpu",
         },
     )
+    return img, norm_pred, identity
+
+
+def _run_m31_image_bytes_audit(
+    *,
+    file_bytes: bytes,
+    filename: Optional[str],
+    model_name: str,
+    image_id: Optional[str],
+    conf: float,
+    iou: float,
+    imgsz: int,
+    scope_id: str,
+    export_xml: bool,
+    baseline: str,
+    metadata: Any,
+) -> Dict[str, Any]:
+    """Shared fail-closed inference + M31 audit path for multipart and HTTPS extension proxy uploads."""
+    img, norm_pred, identity = _infer_normalized_from_image_bytes(
+        file_bytes,
+        model_name=model_name,
+        scope_id=scope_id,
+        image_id=image_id,
+        filename=filename,
+        conf=conf,
+        iou=iou,
+        imgsz=imgsz,
+    )
+    resolved_id = norm_pred["image_id"]
     px_stats = None
     if str(baseline or "").lower() in ("r2", "ml"):
         from m31_core.features import extract_image_quality_proxies
@@ -4147,6 +4245,573 @@ async def m31_audit_endpoint(
         baseline=baseline,
         metadata=metadata,
     )
+
+
+_M31_HUB_ROOT = Path(__file__).resolve().parent / "scratch" / "m31_hub_runs"
+_M31_HUB_BATCHES: Dict[str, Dict[str, Any]] = {}
+
+
+def _serialize_batch_preview(batch_id: str, audit_bundle: Dict[str, Any], extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    items = audit_bundle["items"]
+    frame_lookup = (extra or {}).get("frame_lookup", {})
+    preview_items = []
+    for it in items:
+        loc = frame_lookup.get(it.image_id, {})
+        preview_items.append(
+            {
+                "image_id": it.image_id,
+                "file_name": it.file_name,
+                "route": it.audit.get("route"),
+                "quality_score": it.audit.get("quality_score"),
+                "expected_edit_burden": it.audit.get("expected_edit_burden"),
+                "interval": it.audit.get("interval"),
+                "interval_status": it.audit.get("interval_status"),
+                "n_boxes": len(it.prediction.get("boxes", [])),
+                "qc_flag": it.audit.get("qc_flag"),
+                "risk_score": it.risk_score,
+                "risk_reasons": it.risk_reasons,
+                "tags": it.tags,
+                **({"job_id": loc["job_id"], "frame": loc["frame"], "job_url": loc["job_url"]} if loc else {}),
+            }
+        )
+    out = {
+        "status": "success",
+        "batch_id": batch_id,
+        "summary": audit_bundle["summary"],
+        "qa_queue": audit_bundle["qa_queue"],
+        "items": preview_items,
+    }
+    if extra:
+        for k, v in extra.items():
+            if k != "frame_lookup":
+                out[k] = v
+    return out
+
+
+def _get_hub_batch_or_404(batch_id: str) -> Dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{4,64}", str(batch_id or "")):
+        raise HTTPException(status_code=400, detail="Invalid batch_id.")
+    entry = _M31_HUB_BATCHES.get(batch_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"Batch '{batch_id}' not found or server restarted. Re-upload or re-audit.")
+    return entry
+
+
+@app.get("/hub")
+def m31_control_hub():
+    """Serve the M31 Dataset Audit & Smart CVAT Orchestrator Control Hub."""
+    hub_path = Path(__file__).resolve().parent / "web_client" / "m31_hub.html"
+    if not hub_path.is_file():
+        raise HTTPException(status_code=404, detail="web_client/m31_hub.html not found.")
+    return FileResponse(str(hub_path), media_type="text/html; charset=utf-8")
+
+
+@app.post("/m31/telemetry/convert")
+async def m31_telemetry_convert(request: Request):
+    """Aggregate raw autocvat.m31.telemetry.v1 events into 5-stage m31.pilot_telemetry.v1."""
+    from m31_core.telemetry import build_pilot_telemetry_records
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    events = body.get("events")
+    if not isinstance(events, list):
+        raise HTTPException(status_code=422, detail="Field 'events' must be a list.")
+
+    records = build_pilot_telemetry_records(
+        events,
+        autocvat_version=str(body.get("autocvat_version") or get_current_version()),
+        default_detector_id=str(body.get("default_detector_id") or "bdd10_best.pt"),
+        default_policy_id=str(body.get("default_policy_id") or "policy_r2_v1_tune_locked"),
+        default_widget_sha256=body.get("widget_bundle_sha256"),
+        qc_ms_by_session_image=body.get("qc_ms_by_session_image"),
+        rework_ms_by_session_image=body.get("rework_ms_by_session_image"),
+    )
+    jsonl_text = "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + ("\n" if records else "")
+    return {
+        "status": "success",
+        "schema_version": "m31.pilot_telemetry.v1",
+        "count": len(records),
+        "records": records,
+        "jsonl": jsonl_text,
+    }
+
+
+@app.post("/m31/dataset/upload_audit")
+async def m31_dataset_upload_audit(
+    file: UploadFile = File(...),
+    model_name: str = Form("weights/bdd10_best.pt"),
+    scope_id: str = Form("bdd10"),
+    baseline: str = Form("r2"),
+    prelabel_mode: str = Form("auto"),
+    cross_check: bool = Form(False),
+    qa_budget_pct: float = Form(20.0),
+    conf: float = Form(0.25),
+    iou: float = Form(0.65),
+    imgsz: int = Form(640),
+    default_metadata: Optional[str] = Form(None),
+):
+    """Upload a dataset .zip (images ± CVAT XML/YOLO/COCO prelabels), run M31 audit & cache session."""
+    from m31_core.batch_audit import render_executive_html_report, render_qa_queue_csv, run_batch_m31_audit
+    from m31_core.zip_ingest import ingest_dataset_zip
+
+    parsed_meta = None
+    if default_metadata and default_metadata.strip():
+        try:
+            parsed_meta = json.loads(default_metadata)
+            reject_ground_truth(parsed_meta)
+        except GroundTruthForbiddenError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"Invalid default_metadata JSON: {e}")
+
+    zip_bytes = await file.read()
+    batch_id = f"b_{int(time.time())}_{uuid.uuid4().hex[:8]}"
+    batch_dir = _M31_HUB_ROOT / batch_id
+    batch_dir.mkdir(parents=True, exist_ok=True)
+
+    # Pre-verify requested model identity only if detector inference may run
+    cached_identity: Optional[Dict[str, Any]] = None
+    if prelabel_mode in ("auto", "detector") or cross_check:
+        try:
+            _, cached_identity = await run_in_threadpool(lambda: load_model_with_identity(model_name, strict=True))
+        except ModelWeightsNotFoundError as e:
+            if prelabel_mode == "detector" or cross_check:
+                raise HTTPException(status_code=404, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    def _detect_ingested(im_obj):
+        _, norm_pred, _ = _infer_normalized_from_image_bytes(
+            im_obj.abs_path.read_bytes(),
+            model_name=model_name,
+            scope_id=scope_id,
+            image_id=im_obj.image_id,
+            filename=im_obj.file_name,
+            conf=conf,
+            iou=iou,
+            imgsz=imgsz,
+            cached_identity=cached_identity,
+        )
+        return norm_pred
+
+    def _run_pipeline():
+        ingest = ingest_dataset_zip(
+            zip_bytes,
+            batch_dir / "extracted",
+            scope_id=scope_id,
+            prelabel_mode=prelabel_mode,
+            detector_fn=_detect_ingested if (cached_identity is not None or prelabel_mode == "detector") else None,
+            cross_check_detector=cross_check,
+            default_metadata=parsed_meta,
+        )
+        items_input = []
+        image_bytes_by_id: Dict[str, bytes] = {}
+        for im in ingest.images:
+            if im.corrupt or im.image_id not in ingest.predictions_by_image:
+                continue
+            image_bytes_by_id[im.image_id] = im.abs_path.read_bytes()
+            reasons = []
+            if im.image_id in ingest.confidence_missing_images and not cross_check:
+                reasons.append("prelabel_confidence_missing_default_0.55")
+            items_input.append(
+                {
+                    "image_id": im.image_id,
+                    "file_name": im.file_name,
+                    "rel_path": im.rel_path,
+                    "abs_path": im.abs_path,
+                    "prediction": ingest.predictions_by_image[im.image_id],
+                    "metadata": im.metadata,
+                    "input_reasons": reasons,
+                }
+            )
+        audit_bundle = run_batch_m31_audit(
+            items_input,
+            baseline=baseline,
+            qa_budget_pct=qa_budget_pct,
+            extra_warnings=ingest.warnings,
+        )
+        audit_bundle["summary"]["detected_format"] = ingest.detected_format
+        audit_bundle["summary"]["corrupt_images_count"] = len(ingest.corrupt_images)
+        audit_bundle["summary"]["duplicate_groups_count"] = len(ingest.duplicate_hashes)
+        return ingest, audit_bundle, image_bytes_by_id
+
+    try:
+        ingest, audit_bundle, image_bytes_by_id = await run_in_threadpool(_run_pipeline)
+    except GroundTruthForbiddenError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    dataset_title = Path(file.filename or "Dataset").stem
+    html_report = render_executive_html_report(dataset_title, audit_bundle)
+    (batch_dir / "summary.json").write_text(json.dumps(audit_bundle["summary"], indent=2, ensure_ascii=False), encoding="utf-8")
+    (batch_dir / "qa_queue.csv").write_text(render_qa_queue_csv(audit_bundle["qa_queue"]), encoding="utf-8")
+    (batch_dir / "report.html").write_text(html_report, encoding="utf-8")
+
+    _M31_HUB_BATCHES[batch_id] = {
+        "batch_id": batch_id,
+        "dataset_name": dataset_title,
+        "scope_id": scope_id,
+        "batch_dir": batch_dir,
+        "audit_bundle": audit_bundle,
+        "image_bytes_by_id": image_bytes_by_id,
+        "html_report": html_report,
+    }
+    return _serialize_batch_preview(
+        batch_id,
+        audit_bundle,
+        extra={
+            "dataset_name": dataset_title,
+            "detected_format": ingest.detected_format,
+            "corrupt_images": ingest.corrupt_images,
+            "duplicate_groups": len(ingest.duplicate_hashes),
+        },
+    )
+
+
+@app.post("/m31/dataset/split_plan")
+async def m31_dataset_split_plan(request: Request):
+    """Preview how an audited batch will be partitioned into CVAT Tasks/Jobs."""
+    from m31_core.cvat_bridge import plan_cvat_split
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    entry = _get_hub_batch_or_404(str(body.get("batch_id") or ""))
+    try:
+        plan = plan_cvat_split(
+            entry["audit_bundle"]["items"],
+            strategy=str(body.get("strategy") or "by_route"),
+            segment_size=int(body.get("segment_size") or 50),
+            num_jobs=int(body.get("num_jobs") or 3),
+            hybrid_filter=bool(body.get("hybrid_filter", True)),
+            dataset_name=str(body.get("dataset_name") or entry["dataset_name"]),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {"status": "success", "batch_id": entry["batch_id"], "split_plan": plan}
+
+
+@app.post("/m31/dataset/split_push_cvat")
+async def m31_dataset_split_push_cvat(request: Request):
+    """Split audited dataset by M31 strategy and push directly into CVAT via REST API."""
+    from m31_core.cvat_bridge import plan_cvat_split, push_split_plan_to_cvat
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    entry = _get_hub_batch_or_404(str(body.get("batch_id") or ""))
+    cvat_url = str(body.get("cvat_url") or "http://localhost:8080").strip()
+    token = str(body.get("token") or "").strip()
+    if not token:
+        raise HTTPException(status_code=422, detail="CVAT API token is required to push tasks.")
+    if not entry.get("image_bytes_by_id"):
+        raise HTTPException(status_code=400, detail="Batch contains no uploaded raw image bytes to push.")
+
+    plan = plan_cvat_split(
+        entry["audit_bundle"]["items"],
+        strategy=str(body.get("strategy") or "by_route"),
+        segment_size=int(body.get("segment_size") or 50),
+        num_jobs=int(body.get("num_jobs") or 3),
+        hybrid_filter=bool(body.get("hybrid_filter", True)),
+        dataset_name=str(body.get("dataset_name") or entry["dataset_name"]),
+    )
+    try:
+        cvat_res = await run_in_threadpool(
+            push_split_plan_to_cvat,
+            cvat_url=cvat_url,
+            token=token,
+            project_name=str(body.get("project_name") or f"M31_{entry['dataset_name']}"),
+            split_plan=plan,
+            items=entry["audit_bundle"]["items"],
+            image_bytes_by_id=entry["image_bytes_by_id"],
+            scope_id=entry.get("scope_id") or "bdd10",
+            segment_size_per_task=int(body.get("segment_size_per_task") or 0),
+            attach_tags=bool(body.get("attach_tags", True)),
+        )
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"CVAT push failed: {e}")
+
+    return {"status": "success", "batch_id": entry["batch_id"], "split_plan": plan, "cvat": cvat_res}
+
+
+@app.get("/m31/dataset/{batch_id}/export")
+def m31_dataset_export(
+    batch_id: str,
+    format: str = "html",
+    strategy: str = "by_route",
+    segment_size: int = 50,
+    num_jobs: int = 3,
+    hybrid_filter: bool = True,
+):
+    """Download Executive HTML Report, QA Queue CSV, Summary JSON, or Split CVAT XML ZIP."""
+    from m31_core.batch_audit import render_qa_queue_csv
+    from m31_core.cvat_bridge import build_split_xml_zip, plan_cvat_split
+
+    entry = _get_hub_batch_or_404(batch_id)
+    fmt = format.lower().strip()
+    bundle = entry["audit_bundle"]
+    name = entry["dataset_name"]
+
+    if fmt == "html":
+        return HTMLResponse(
+            content=entry["html_report"],
+            headers={"Content-Disposition": f'attachment; filename="{name}_m31_report.html"'},
+        )
+    if fmt == "csv":
+        return Response(
+            content=render_qa_queue_csv(bundle["qa_queue"]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}_qa_queue.csv"'},
+        )
+    if fmt == "json":
+        return Response(
+            content=json.dumps(bundle["summary"], indent=2, ensure_ascii=False),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{name}_summary.json"'},
+        )
+    if fmt == "split_xml_zip":
+        plan = plan_cvat_split(
+            bundle["items"],
+            strategy=strategy,
+            segment_size=segment_size,
+            num_jobs=num_jobs,
+            hybrid_filter=hybrid_filter,
+            dataset_name=name,
+        )
+        zip_bytes = build_split_xml_zip(bundle["items"], plan, bundle["qa_queue"])
+        return Response(
+            content=zip_bytes,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{name}_split_cvat_xml.zip"'},
+        )
+    raise HTTPException(status_code=422, detail=f"Unsupported export format '{format}'.")
+
+
+@app.post("/m31/cvat/audit_task")
+async def m31_cvat_audit_task(request: Request):
+    """Fetch an entire existing CVAT Task or Job via REST API and audit its pre-labels."""
+    from m31_core.batch_audit import render_executive_html_report
+    from m31_core.cvat_bridge import fetch_and_audit_cvat_target
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    try:
+        reject_ground_truth(body)
+    except GroundTruthForbiddenError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    cvat_url = str(body.get("cvat_url") or "http://localhost:8080").strip()
+    token = str(body.get("token") or "").strip()
+    task_id = int(body["task_id"]) if body.get("task_id") is not None else None
+    job_id = int(body["job_id"]) if body.get("job_id") is not None else None
+    if not token:
+        raise HTTPException(status_code=422, detail="CVAT API token is required.")
+    if task_id is None and job_id is None:
+        raise HTTPException(status_code=422, detail="Provide 'task_id' or 'job_id'.")
+
+    scope_id = str(body.get("scope_id") or "bdd10")
+    model_name = str(body.get("model_name") or "weights/bdd10_best.pt")
+    cross_check = bool(body.get("cross_check", False))
+    cached_identity: Optional[Dict[str, Any]] = None
+    if cross_check:
+        _, cached_identity = await run_in_threadpool(lambda: load_model_with_identity(model_name, strict=True))
+
+    def _det_bytes(image_id: str, img_bytes: bytes, _w: int, _h: int):
+        _, norm_pred, _ = _infer_normalized_from_image_bytes(
+            img_bytes,
+            model_name=model_name,
+            scope_id=scope_id,
+            image_id=image_id,
+            conf=float(body.get("conf", 0.25)),
+            iou=float(body.get("iou", 0.65)),
+            imgsz=int(body.get("imgsz", 640)),
+            cached_identity=cached_identity,
+        )
+        return norm_pred
+
+    try:
+        res = await run_in_threadpool(
+            fetch_and_audit_cvat_target,
+            cvat_url=cvat_url,
+            token=token,
+            task_id=task_id,
+            job_id=job_id,
+            scope_id=scope_id,
+            baseline=str(body.get("baseline") or "r2"),
+            qa_budget_pct=float(body.get("qa_budget_pct") or 20.0),
+            default_metadata=body.get("default_metadata"),
+            detector_fn_bytes=_det_bytes if cross_check else None,
+            cross_check_detector=cross_check,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"CVAT task audit failed: {e}")
+
+    batch_id = f"cvat_t{res['task_id']}_{uuid.uuid4().hex[:6]}"
+    title = res.get("task_name") or f"CVAT_Task_{res['task_id']}"
+    html_report = render_executive_html_report(title, res)
+    _M31_HUB_BATCHES[batch_id] = {
+        "batch_id": batch_id,
+        "dataset_name": title,
+        "scope_id": scope_id,
+        "batch_dir": None,
+        "audit_bundle": res,
+        "image_bytes_by_id": {},
+        "html_report": html_report,
+        "frame_lookup": res["frame_lookup"],
+        "cvat_url": res["cvat_url"],
+        "task_id": res["task_id"],
+    }
+    return _serialize_batch_preview(
+        batch_id,
+        res,
+        extra={
+            "task_id": res["task_id"],
+            "task_name": res.get("task_name"),
+            "task_url": res.get("task_url"),
+            "jobs_audited": res.get("jobs_audited"),
+            "frame_lookup": res["frame_lookup"],
+        },
+    )
+
+
+@app.post("/m31/cvat/apply_tags")
+async def m31_cvat_apply_tags(request: Request):
+    """Apply M31 frame tags (m31:full/hybrid/manual/qc-required/zero-box) onto CVAT frames without altering boxes."""
+    from m31_core.cvat_bridge import apply_cvat_tags
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    entry = _get_hub_batch_or_404(str(body.get("batch_id") or ""))
+    cvat_url = str(body.get("cvat_url") or entry.get("cvat_url") or "http://localhost:8080").strip()
+    token = str(body.get("token") or "").strip()
+    task_id = int(body.get("task_id") or entry.get("task_id") or 0)
+    if not token or not task_id:
+        raise HTTPException(status_code=422, detail="Provide 'token' and 'task_id'.")
+
+    frame_lookup = entry.get("frame_lookup") or {}
+    locs = []
+    for it in entry["audit_bundle"]["items"]:
+        loc = frame_lookup.get(it.image_id)
+        if loc:
+            locs.append((int(loc["job_id"]), int(loc["frame"]), list(it.tags)))
+    try:
+        res = await run_in_threadpool(
+            apply_cvat_tags,
+            cvat_url=cvat_url,
+            token=token,
+            task_id=task_id,
+            items_with_location=locs,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Apply CVAT tags failed: {e}")
+    return {"status": "success", **res}
+
+
+@app.post("/m31/job/audit_batch")
+async def m31_job_audit_batch(request: Request):
+    """Audit existing annotations of the active CVAT Job submitted directly by the browser widget."""
+    from m31_core.batch_audit import run_batch_m31_audit
+    from m31_core.zip_ingest import DEFAULT_MISSING_CONFIDENCE, build_prediction_record
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    try:
+        reject_ground_truth(body)
+    except GroundTruthForbiddenError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    frames = body.get("frames")
+    if not isinstance(frames, list) or not frames:
+        raise HTTPException(status_code=422, detail="Field 'frames' must be a non-empty list.")
+
+    scope_id = str(body.get("scope_id") or "bdd10")
+    baseline = str(body.get("baseline") or "r2")
+    qa_budget_pct = float(body.get("qa_budget_pct") or 20.0)
+    default_meta = body.get("default_metadata")
+
+    items_input = []
+    missing_conf_count = 0
+    for f in frames:
+        if not isinstance(f, dict):
+            continue
+        frame_num = int(f.get("frame", 0))
+        fname = str(f.get("file_name") or f"frame_{frame_num}.jpg")
+        img_id = str(f.get("image_id") or Path(fname).stem or f"frame_{frame_num}")
+        w = int(f.get("image_width") or 1280)
+        h = int(f.get("image_height") or 720)
+        pred, had_missing, _ = build_prediction_record(
+            image_id=img_id,
+            image_hash="0" * 64,
+            width=w,
+            height=h,
+            raw_boxes=f.get("boxes") or [],
+            scope_id=scope_id,
+            model_requested="cvat_widget_existing_boxes",
+            model_resolved=f"cvat_job_{body.get('job_id', 'active')}",
+            weights_sha256="0" * 64,
+        )
+        reasons = []
+        if had_missing:
+            missing_conf_count += 1
+            reasons.append("prelabel_confidence_missing_default_0.55")
+        items_input.append(
+            {
+                "image_id": img_id,
+                "file_name": fname,
+                "rel_path": fname,
+                "prediction": pred,
+                "metadata": f.get("image_metadata") or default_meta,
+                "input_reasons": reasons,
+                "frame": frame_num,
+            }
+        )
+
+    extra_warn = []
+    if missing_conf_count:
+        extra_warn.append(
+            f"{missing_conf_count} frame(s) have CVAT rectangles without confidence attribute (used flagged default {DEFAULT_MISSING_CONFIDENCE})."
+        )
+
+    bundle = await run_in_threadpool(
+        run_batch_m31_audit,
+        items_input,
+        baseline=baseline,
+        qa_budget_pct=qa_budget_pct,
+        extra_warnings=extra_warn,
+    )
+    from m31_core.batch_audit import render_executive_html_report
+
+    job_label = str(body.get("job_id") or "active")
+    batch_id = f"wjob_{re.sub(r'[^A-Za-z0-9_-]', '', job_label)}_{uuid.uuid4().hex[:6]}"
+    title = f"CVAT_Job_{job_label}"
+    _M31_HUB_BATCHES[batch_id] = {
+        "batch_id": batch_id,
+        "dataset_name": title,
+        "scope_id": scope_id,
+        "batch_dir": None,
+        "audit_bundle": bundle,
+        "image_bytes_by_id": {},
+        "html_report": render_executive_html_report(title, bundle),
+    }
+
+    frame_map = {str(x["image_id"]): int(x["frame"]) for x in items_input}
+    res = _serialize_batch_preview(batch_id, bundle)
+    for row in res["items"]:
+        row["frame"] = frame_map.get(row["image_id"], 0)
+    for qrow in res["qa_queue"]:
+        qrow["frame"] = frame_map.get(qrow["image_id"], 0)
+    return res
 
 
 def check_or_free_port(host: str, port: int, force_restart: bool = False) -> bool:

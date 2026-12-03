@@ -59,6 +59,17 @@ Trong **Bộ lọc → Vòng khoảng cách LiDAR**, bật **Hiện vòng đo tr
 
 Bật **Ẩn điểm ngoài bán kính** để chỉ hiển thị điểm trong khoảng cách ngang XY tính từ gốc LiDAR `(0,0)`, không giới hạn chiều cao. Bộ lọc áp dụng cho các khung nhìn point cloud, không sửa tọa độ, nhãn hoặc cuboid. Điểm bị ẩn cũng không được dùng để bắt điểm đặt box. Vòng đo bám theo camera khi xoay/zoom; không thay đổi tiêu cự camera. Có thể tắt vòng và lọc điểm độc lập. Cài đặt lưu trên trình duyệt; **Khôi phục** hoặc **Khôi phục tất cả** tắt lọc và đưa bán kính về 50 m. Tắt widget sẽ khôi phục hiển thị điểm.
 
+### Tham chiếu và kiểm tra tỷ lệ khoảng cách
+
+Trong **Bộ lọc → Vòng khoảng cách LiDAR → Tham chiếu đơn vị và kiểm tra khoảng cách**, có hai cách tạo hồ sơ cho task hiện tại:
+
+- Ghi nguồn đơn vị (tên/link tài liệu cảm biến, quy trình xuất dữ liệu) rồi **Ghi nguồn cho tỷ lệ hiện tại**. Đây là thông tin nguồn do người dùng ghi nhận, không tự chứng nhận độ chính xác cảm biến.
+- Chọn **A**, **B** trực tiếp trên point cloud hoặc nhập XYZ; chọn đo thẳng **3D** hoặc ngang **XY**; nhập chiều dài thực đã đo, nguồn/cách đo, rồi **Tính và áp dụng tỷ lệ**. Tỷ lệ mét/đơn vị = chiều dài chuẩn / khoảng cách tọa độ. Điểm bắt từ LiDAR dùng đúng vertex XYZ (không dùng điểm gần nhất trên tia nhìn); các mốc và đoạn A–B hiện trên 3D/Top. Chọn lại mốc nếu bị bắt nhầm vào bề mặt khác.
+
+Dùng **cặp mốc khác** với số đo thực độc lập, bấm **Kiểm tra bằng cặp điểm khác**. Báo cáo lưu tọa độ, kiểu đo, chiều dài chuẩn, nguồn, frame/job, thời điểm, số đo suy ra và sai lệch theo mét/phần trăm; so sánh theo ngưỡng người dùng đặt (mặc định 2%). Cặp đã dùng để hiệu chuẩn hoặc kiểm tra không được đếm lại, kể cả đảo A/B. Nên dùng nhiều mốc theo các hướng và khoảng cách khác nhau. Một mốc vượt ngưỡng sẽ hiện cảnh báo rõ; kết quả trong ngưỡng chỉ phản ánh các mốc đã kiểm, không chứng minh sai số tuyệt đối của toàn bộ cảm biến/dữ liệu.
+
+Hồ sơ được lưu riêng theo máy chủ/task, còn các điểm đang chọn được xóa khi đổi frame để tránh vẽ lên sai cảnh. Sửa tỷ lệ bằng tay hủy các xác nhận của tỷ lệ cũ. **Xuất tham chiếu JSON / Nhập cho task này** dùng định dạng `autocvat.lidar-reference.v1`, mang theo nguồn và lịch sử; khi nhập, các kiểm tra cũ chỉ là lịch sử, phải đo mốc trên task mới để có kết quả kiểm tra hiện tại. Không sửa point cloud hoặc annotation của CVAT.
+
 ### Chiếu cuboid 3D lên ảnh camera
 
 Box được chiếu trực tiếp trên các ô camera đang mở trong CVAT (cam01, cam03, cam05…), không cần mở cửa sổ riêng. Khi tạo, di chuyển, xoay, đổi kích thước hoặc ẩn cuboid, lớp chiếu cập nhật từ trạng thái CVAT trong bộ nhớ, kể cả trước khi lưu. Trong tab **Bộ lọc**, dùng **Chiếu trực tiếp trên các ô camera** và **Hiện tên nhãn trên camera** để bật/tắt. Frame chưa có cuboid sẽ không có box.

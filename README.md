@@ -1,10 +1,14 @@
-# 🚀 AutoCVAT Assistant v2.8 - Trợ Lý AI Gán Nhãn Tự Động Trực Tiếp Trên CVAT
+# 🚀 AutoCVAT Assistant - Trợ Lý AI Gán Nhãn Tự Động Trực Tiếp Trên CVAT
+
+<!-- autocvat-release:start -->
+**Phiên bản hiện tại** `v2.16.0` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.16.0.zip`
+<!-- autocvat-release:end -->
 
 > **Hệ thống trợ lý AI gán nhãn thông minh (Interactive In-Browser Assistant & Chrome Extension)** tích hợp trực tiếp vào CVAT với mô hình chuyên biệt cho bài toán xe tự hành ADAS, Pose Skeleton (`person_vf17`) và Face Landmarks (Lông mày, mắt, sống mũi, môi) trên cả môi trường Local & Online.
 
 ---
 
-## 🌟 Tính Năng Nổi Bật (Key Features v2.8)
+## 🌟 Tính Năng Nổi Bật
 
 ### 1. 🌐 Kết Nối Hệ Thống Online Chống Lỗi Mixed Content (HTTPS $\leftrightarrow$ HTTP)
 * **Extension Background Fetch Proxy**: Tích hợp Service Worker trong Chrome Extension chạy với quyền Extension Origin, cho phép trang CVAT Online chạy trên HTTPS (`https://app.cvat.ai`, `https://*.vinai.io` hoặc mọi IP online) giao tiếp mượt mà với AI Server cục bộ (`http://127.0.0.1:5000`) mà **không bao giờ bị trình duyệt chặn Mixed Content**.
@@ -120,7 +124,7 @@ AutoCVAT/
 │   └── register_protocol.py         # Script ghi Windows Registry
 │
 ├── AutoCVAT_Extension/             # THƯ MỤC EXTENSION CỐ ĐỊNH DUY NHẤT (Nạp vào Chrome 1 lần)
-│   ├── manifest.json                # Khai báo cấu hình Extension (v2.8)
+│   ├── manifest.json                # Khai báo cấu hình Extension
 │   ├── content_bridge.js            # Bridge tiêm tự động và vượt lỗi Mixed-Content
 │   ├── bundle.js                    # Bản widget tích hợp sẵn của Extension
 │   ├── popup.html & popup.js        # Giao diện kiểm tra trạng thái AI Server
@@ -128,7 +132,7 @@ AutoCVAT/
 ├── AutoCVAT_Extension.zip           # File ZIP nén sẵn cố định tự động giải nén và ghi đè tại chỗ
 │
 ├── web_client/                      # Client Scripts
-│   ├── devtools_snippet.js          # Mã nguồn widget hoàn chỉnh v2.8.10 (Console)
+│   ├── devtools_snippet.js          # Mã nguồn widget chạy từ Console
 │   └── autocvat_widget.user.js      # Bản UserScript cho Tampermonkey
 │
 └── weights/                         # Thư mục lưu trữ trọng số mô hình YOLO & Face Landmarks
@@ -138,9 +142,9 @@ AutoCVAT/
 
 ## 🏷️ Quy Tắc Cập Nhật Phiên Bản (Versioning Workflow)
 
-Dự án tuân thủ nghiêm ngặt quy tắc **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`). Chi tiết xem tại [VERSIONING_RULES.md](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/VERSIONING_RULES.md).
+Dự án dùng **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`). Chi tiết xem tại [VERSIONING_RULES.md](VERSIONING_RULES.md).
 
-Khi nâng cấp tính năng hoặc sửa lỗi, sử dụng công cụ tự động hóa để đồng bộ toàn bộ 8 vị trí trong dự án:
+Khi nâng cấp tính năng hoặc sửa lỗi, dùng công cụ tự động hóa để đồng bộ phiên bản trong dự án:
 
 ```bash
 # Nâng bản vá sửa lỗi (Bug Fix / UI tweak: 2.8.0 -> 2.8.1)
@@ -155,9 +159,19 @@ python tools/bump_version.py major -m "Tái cấu trúc API Engine v3"
 
 Lệnh trên sẽ tự động:
 1. Cập nhật `VERSION`, `server.py`, `manifest.json`, `popup.html`, `devtools_snippet.js`, `bundle.js`, `autocvat_widget.user.js`.
-2. Ghi chép nhật ký vào `CHANGELOG.md`.
-3. Đóng gói lại tệp nén `AutoCVAT_Extension_vX.Y.zip`.
+2. Ghi chép nhật ký vào `CHANGELOG.md` và cập nhật khối phiên bản trong README.
+3. Đóng gói tệp `AutoCVAT_Extension_vX.Y.Z.zip`.
 4. Kiểm tra cú pháp JavaScript bảo đảm không có lỗi.
+
+### Kiểm tra và đóng gói trên GitHub
+
+[Workflow GitHub Actions](.github/workflows/tests.yml) chạy khi mở hoặc cập nhật pull request, khi push vào `main`, hoặc khi chọn **Run workflow**.
+
+- Xem cảnh báo Python theo dòng trong **Checks** của pull request. Workflow cũng kiểm tra cú pháp JavaScript, tính đồng nhất của bundle và phiên bản trong README.
+- Mục **Summary** hiển thị số bài pytest đạt, thất bại hoặc bị bỏ qua, kèm tên và thông báo lỗi của các bài cần xem.
+- Sau khi các kiểm tra đạt trên `main` hoặc trong lượt chạy thủ công, mục **Artifacts** có gói `AutoCVAT_Extension_vX.Y.Z.zip` và README. Tên gói lấy từ `VERSION`. Bản cài đặt cục bộ vẫn dùng đường dẫn `AutoCVAT_Extension/`.
+
+Nếu đã sửa `VERSION` trực tiếp, chạy `python tools/release_docs.py` để cập nhật khối phiên bản trong README. Với bản phát hành mới, dùng `tools/bump_version.py` để đồng bộ cả manifest và các tệp liên quan.
 
 ---
 

@@ -2,6 +2,7 @@
 import io
 import zipfile
 import unittest
+from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
@@ -102,20 +103,25 @@ class DataQAAuditTests(unittest.TestCase):
 
         zip_data = zip_buf.getvalue()
 
-        # Chạy evaluate
-        eval_res = parse_and_evaluate_golden_dataset(
-            zip_bytes=zip_data,
-            model_name="yolo11_face_dms.pt",
-            task="detect",
-            conf=0.10,
-            iou_thresh=0.50,
-            max_images=10
-        )
+        prediction = {"shapes": [{"label_name": "face", "points": [50, 60, 200, 220], "confidence": 90}]}
+        with (
+            patch("server.load_model"),
+            patch("server.execute_model_inference", return_value=prediction),
+        ):
+            eval_res = parse_and_evaluate_golden_dataset(
+                zip_bytes=zip_data,
+                model_name="yolo11_face_dms.pt",
+                task="detect",
+                conf=0.10,
+                iou_thresh=0.50,
+                max_images=10,
+            )
 
         self.assertEqual(eval_res["status"], "success")
         self.assertEqual(eval_res["dataset_format"], "CVAT XML 1.1")
         self.assertEqual(eval_res["metrics"]["total_images"], 1)
         self.assertEqual(eval_res["metrics"]["total_gt"], 1)
+        self.assertEqual(eval_res["metrics"]["tp"], 1)
         self.assertIn("per_class", eval_res)
         self.assertIn("metrics", eval_res)
         self.assertIn("worst_cases", eval_res)

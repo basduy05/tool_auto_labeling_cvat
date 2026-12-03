@@ -22,12 +22,32 @@
       "passed": true
     }
   },
+  "live_cvat_local_roundtrip": {
+    "status": "passed_automated_rest_and_xml_export",
+    "cvat_url": "http://localhost:8080",
+    "project_id": 11,
+    "project_name": "M31-AutoCVAT-R2-TestBed",
+    "test_job_id": 49,
+    "test_task_id": 51,
+    "frames": 3,
+    "created_count": 52,
+    "fetched_count": 52,
+    "expected_count": 52,
+    "label_mismatches": 0,
+    "max_coord_error_px": 0.0,
+    "xml_export_verified": true,
+    "xml_detail": "xml_roundtrip_passed_boxes=52_err=0.0",
+    "after_undo_remaining": 0,
+    "passed": true,
+    "scenarios_manifest": "reports/m31_t10/cvat_local_scenarios.json"
+  },
   "live_cvat_browser_roundtrip": {
     "status": "ready_for_manual_browser_verification",
     "widget_bundle_check": "4/4 targets matched (tools/propagate_bundle.py --check)",
     "pending_steps": [
-      "Start python server.py --restart with weights/bdd10_best.pt",
-      "Open CVAT test task -> M31 tab -> Preview -> Apply -> modify 1 box -> Undo M31 -> Export CVAT 1.1 XML"
+      "Restart python server.py --restart so port 5000 serves R2 /m31/audit",
+      "Reload chrome://extensions -> AutoCVAT_Extension/",
+      "Open http://localhost:8080/tasks/47/jobs/45 (S1) -> M31 tab -> Preview -> Apply -> modify 1 box -> Undo M31 -> Export CVAT 1.1 XML"
     ]
   }
 }
