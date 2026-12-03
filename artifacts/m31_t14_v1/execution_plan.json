@@ -1,0 +1,83 @@
+{
+  "started_at_utc": "2026-12-03T10:12:51.210361+00:00",
+  "status": "completed_candidate",
+  "plan": {
+    "schema_version": "m31.t14.plan.v1",
+    "experiment_id": "t14_v1_on_t13_v3_T04v2",
+    "estimator_selection": "reports/m31_t13_v3/selection.json",
+    "artifact": "artifacts/m31_t13_v3/estimator.pkl",
+    "coverage_level": 0.9,
+    "min_calib_samples": 300,
+    "min_calib_samples_note": "Conservative release choice; WBS states n>=300 as a target, not a mathematical requirement.",
+    "calibration_domain": {
+      "scope_id": "bdd10",
+      "metadata_unknown": "Include all valid normalized BDD10 Calib rows, including unknown categories encoded by the frozen feature schema. Runtime missing-metadata Manual guards remain active.",
+      "exclusions": "Only invalid prediction/target/provenance; record reasons, never residual magnitude or route. Any invalid Calib row fails this candidate run rather than silently deleting it."
+    },
+    "policy": {
+      "candidate_max_upper_to_estimated_manual_ratio": [
+        null,
+        0.5,
+        0.75,
+        1.0
+      ],
+      "selection": "Maximize sum of Tune (N_GT_supported - B_full) for assisted routes, Manual=0; tie: fewer assisted images, then lower ratio. This is an offline unfiltered-prelabels edit-unit proxy, excluding QC/time/application costs.",
+      "manual_cost_proxy": "one unit per supported GT object drawn from scratch",
+      "assisted_cost_proxy": "T04 B_full for the original unfiltered prelabels; no box edits applied or simulated",
+      "confidence_and_geometry_thresholds": "Keep exact frozen rules_v1.json to preserve T13 feature/source identity; evaluate unchanged box thresholds on Tune.",
+      "guard": "Keep the existing safe route only when Bhat+q <= ratio*Nhat; otherwise Manual. Existing Manual cannot be promoted.",
+      "qc_required": true,
+      "fallback": "Manual",
+      "all_choices_are_implementation_choices": true
+    },
+    "review": {
+      "status": "candidate_pending_T13_and_T14_peer_review",
+      "reviewer": "Phạm Mạnh Hùng",
+      "automatic_human_approval": false
+    },
+    "holdouts": "No Test or Pilot labels/predictions used for calibration, policy choice or performance evaluation. Identity metadata only for split audit.",
+    "scope": "T14 artifacts and opt-in shared-core consumer. API/CLI/widget deployment and frozen RC belong to T15; independent coverage evaluation belongs to T16."
+  },
+  "plan_sha256": "09042abec237821ecfe0f539cca31b40f209fd0966825b2937a3404f7ac1ace7",
+  "source_sha256": {
+    "m31_core/conformal.py": "c1648f94b9d2c9b817d968c154e9cb33eba93c3f7946f2db03b76e6c2d78e128",
+    "m31_core/release.py": "abea890530b8a34fd4bd838bd59efc318220c859f1afe8c1d8de0bb7c9282efa",
+    "tools/m31_t14/run.py": "9990210e11127203c81c32b85a55a3c4ea966500b8631e99f8958377dd99d68a",
+    "tools/m31_t14/dataset.py": "7b881089d09ede9a2b82164e24fb27d482ddfa92bc1f91d853ea0235b0f36a48"
+  },
+  "T13_selection_sha256": "1b800fdb988a51e8e8f6fce50c1ae7247319eb6b43b1d7c2ff3aba012dc1b70d",
+  "review_status": "candidate_pending_T13_and_T14_peer_review",
+  "holdout_metrics_accessed": false,
+  "finished_at_utc": "2026-12-03T10:13:16.692271+00:00",
+  "q": 8.323733459820986,
+  "n_cal": 300,
+  "selected_policy": {
+    "policy_id": "policy_e9b2d0eb9313b7a0d322",
+    "ratio": 1.0,
+    "tune_images": 400,
+    "assisted_images": 60,
+    "sum_edit_gain_proxy": 588.0,
+    "mean_edit_gain_proxy_all_tune": 1.47,
+    "negative_gain_assisted_images": 0,
+    "routes": {
+      "Hybrid-assisted": 59,
+      "Manual": 340,
+      "Full-assisted": 1
+    }
+  },
+  "runtime": {
+    "split": "Tune",
+    "images": 400,
+    "routes": {
+      "Hybrid-assisted": 59,
+      "Manual": 340,
+      "Full-assisted": 1
+    },
+    "schema_raw_QC_passed": true,
+    "offline_runtime_point_parity_passed": true,
+    "interval_status": {
+      "calibrated": 400
+    },
+    "box_scores_remain_uncalibrated": true
+  }
+}

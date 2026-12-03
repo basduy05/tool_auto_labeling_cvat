@@ -1,0 +1,32 @@
+{
+  "schema_version": "m31.t14.plan.v1",
+  "experiment_id": "t14_v1_on_t13_v3_T04v2",
+  "estimator_selection": "reports/m31_t13_v3/selection.json",
+  "artifact": "artifacts/m31_t13_v3/estimator.pkl",
+  "coverage_level": 0.90,
+  "min_calib_samples": 300,
+  "min_calib_samples_note": "Conservative release choice; WBS states n>=300 as a target, not a mathematical requirement.",
+  "calibration_domain": {
+    "scope_id": "bdd10",
+    "metadata_unknown": "Include all valid normalized BDD10 Calib rows, including unknown categories encoded by the frozen feature schema. Runtime missing-metadata Manual guards remain active.",
+    "exclusions": "Only invalid prediction/target/provenance; record reasons, never residual magnitude or route. Any invalid Calib row fails this candidate run rather than silently deleting it."
+  },
+  "policy": {
+    "candidate_max_upper_to_estimated_manual_ratio": [null, 0.50, 0.75, 1.0],
+    "selection": "Maximize sum of Tune (N_GT_supported - B_full) for assisted routes, Manual=0; tie: fewer assisted images, then lower ratio. This is an offline unfiltered-prelabels edit-unit proxy, excluding QC/time/application costs.",
+    "manual_cost_proxy": "one unit per supported GT object drawn from scratch",
+    "assisted_cost_proxy": "T04 B_full for the original unfiltered prelabels; no box edits applied or simulated",
+    "confidence_and_geometry_thresholds": "Keep exact frozen rules_v1.json to preserve T13 feature/source identity; evaluate unchanged box thresholds on Tune.",
+    "guard": "Keep the existing safe route only when Bhat+q <= ratio*Nhat; otherwise Manual. Existing Manual cannot be promoted.",
+    "qc_required": true,
+    "fallback": "Manual",
+    "all_choices_are_implementation_choices": true
+  },
+  "review": {
+    "status": "candidate_pending_T13_and_T14_peer_review",
+    "reviewer": "Phạm Mạnh Hùng",
+    "automatic_human_approval": false
+  },
+  "holdouts": "No Test or Pilot labels/predictions used for calibration, policy choice or performance evaluation. Identity metadata only for split audit.",
+  "scope": "T14 artifacts and opt-in shared-core consumer. API/CLI/widget deployment and frozen RC belong to T15; independent coverage evaluation belongs to T16."
+}

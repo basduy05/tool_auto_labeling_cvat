@@ -1,0 +1,15 @@
+{
+  "release_sha256": "3250132d9bccef8ee3d153a93760e4d25e440c5088e42380f92eae9c0e0781fb",
+  "n_cal": 300,
+  "rank": 271,
+  "q": 8.323733459820986,
+  "fixed_q_order_statistic_verified": true,
+  "runtime_Tune_images": 400,
+  "routes": {
+    "Hybrid-assisted": 59,
+    "Manual": 340,
+    "Full-assisted": 1
+  },
+  "review_status": "candidate_pending_T13_and_T14_peer_review",
+  "holdout_evaluation_performed": false
+}

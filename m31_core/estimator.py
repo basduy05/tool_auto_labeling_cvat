@@ -308,7 +308,28 @@ def estimate_and_route(
     image_stats: Optional[Dict[str, float]] = None,
     image_bgr: Any = None,
     release_bundle: Optional[Dict[str, Any]] = None,
+    estimator: Any = None,
 ) -> Dict[str, Any]:
+    if estimator is not None:
+        if baseline is not None or estimator_id is not None or release_bundle is not None:
+            raise ValueError("Choose a pinned estimator or an explicit heuristic baseline/ID, not both")
+        if calibration_id != "uncalibrated":
+            raise ValueError("T-09 cannot claim calibrated intervals")
+        config = deepcopy(rules) if rules is not None else load_rules()
+        if t_keep is not None:
+            config["confidence"]["keep_min"] = t_keep
+        if t_drop is not None:
+            config["confidence"]["drop_max"] = t_drop
+        if policy_id is not None:
+            config["policy_id"] = policy_id
+        return estimator.audit(
+            prediction,
+            image_metadata=image_metadata,
+            rules=config,
+            input_reasons=input_reasons,
+            widget_bundle_sha256=widget_bundle_sha256,
+        )
+
     if release_bundle is not None or (isinstance(baseline, str) and baseline.lower() in ("r2", "ml")):
         bundle = release_bundle if release_bundle is not None else load_r2_release_bundle()
         return _route_r2_bundle(

@@ -1,0 +1,14 @@
+{
+  "checked_at_utc": "2026-12-03T12:03:41.535997+00:00",
+  "command_executed": "python -B -X utf8 -m unittest discover -s tests -p test_t04_r2_comparison.py -v",
+  "recorded_from": "Observed successful unittest command output in this session; no prior test results are relabeled as newly run.",
+  "tests_run": 9,
+  "failures": 0,
+  "errors": 0,
+  "success": true,
+  "test_source_sha256": "236df66f829eb96217ab00d252a80b31b64ec65811f008e4fef2bb99c02c3997",
+  "real_Tune_primary_parity": "20/20",
+  "frozen_T13_T14_inputs_verified_unchanged": true,
+  "human_recount_filled": 0,
+  "T24_full_acceptance_claimed": false
+}

@@ -1,0 +1,23 @@
+T-14 ĐÃ CHẠY KỸ THUẬT, CHỜ REVIEW
+
+cd D:\tool_auto_labeling_cvat
+python -B -X utf8 -m tools.m31_t14.checks --release artifacts/m31_t14_v1_r1/release_manifest.json --out reports/m31_t14_v1
+
+Lệnh chạy mới, không ghi đè candidate hiện tại:
+python -B -X utf8 -m tools.m31_t14.run --manifest "MANIFEST_T04_V2" --targets "TARGETS_T04_V2" --out artifacts/m31_t14_reproduce_NEW
+
+Thay MANIFEST_T04_V2 và TARGETS_T04_V2 bằng đường dẫn thực, giữ đúng SHA trong T13 selection.
+Config: configs/t14_v1_plan.json. Predictor: artifacts/m31_t13_v3/estimator.pkl.
+Không fit lại estimator; không chỉnh plan sau khi xem Calib/Test.
+Lần tái lập dùng source hiện tại đã sửa guard; không cần chạy refresh_runtime.
+
+Lệnh tạo revision r1 đã thực hiện:
+python -B -X utf8 -m tools.m31_t14.refresh_runtime --source artifacts/m31_t14_v1 --out artifacts/m31_t14_v1_r1 --manifest "MANIFEST_T04_V2"
+Parent có runtime_source snapshot khớp hash trước khi sửa guard. r1 giữ byte calibration/policy/model; replay 400 Tune giống parent, trừ release_id.
+
+Chưa có --release trong m31_core.cli hay endpoint mới. Consumer Python opt-in trong m31_core.release; tích hợp sản phẩm thuộc T15.
+Python 3.13; dependencies đúng requirements-t13.txt/T13 artifact manifest. Chưa kiểm cài sạch máy khác.
+
+Đường dẫn inputs đã dùng:
+C:\Users\Laptop\Documents\Codex\2026-12-02\new-chat\outputs\T04_v2_TiepNhan_20261203_Received\received\releases\T04_v2_20261203\manifest.jsonl
+C:\Users\Laptop\Documents\Codex\2026-12-02\new-chat\outputs\T04_v2_TiepNhan_20261203_Received\received\releases\T04_v2_20261203\targets.jsonl

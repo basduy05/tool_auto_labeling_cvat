@@ -1,0 +1,33 @@
+{
+  "source_human_review_sha256": "aa42566d711e4db1490c8f015070f93c1d9d8b4dbeea5129b59e267b8714ff3f",
+  "rows": [
+    {
+      "image_id": "b4e3816e-6cd8a1fe",
+      "old_submitted_human_count": 6,
+      "new_machine_B_full": 5,
+      "new_human_count": null,
+      "status": "pending_human_confirmation_after_label_change"
+    },
+    {
+      "image_id": "b8a835db-a66cff4d",
+      "old_submitted_human_count": 27,
+      "new_machine_B_full": 26,
+      "new_human_count": null,
+      "status": "pending_human_confirmation_after_label_change"
+    },
+    {
+      "image_id": "ba4bcdc5-06e22f87",
+      "old_submitted_human_count": 29,
+      "new_machine_B_full": 28,
+      "new_human_count": null,
+      "status": "pending_human_confirmation_after_label_change"
+    },
+    {
+      "image_id": "c1504278-565f9d8f",
+      "old_submitted_human_count": 31,
+      "new_machine_B_full": 30,
+      "new_human_count": null,
+      "status": "pending_human_confirmation_after_label_change"
+    }
+  ]
+}

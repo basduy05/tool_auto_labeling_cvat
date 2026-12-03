@@ -1,0 +1,14 @@
+{
+  "checked_at_utc": "2026-12-03T07:56:55.394521+00:00",
+  "tests_run": 45,
+  "failures": 0,
+  "errors": 0,
+  "success": true,
+  "included": "12 T-13 tests + 4 review revision tests + 23 T-09 tests + 6 relevant T-05 regressions",
+  "not_run": [
+    {
+      "test": "test_model_identity_fail_closed_and_health_catalog",
+      "reason": "Requires absent yolo11n.pt. No live inference or CVAT claim."
+    }
+  ]
+}

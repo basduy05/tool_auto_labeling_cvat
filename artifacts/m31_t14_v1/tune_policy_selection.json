@@ -1,0 +1,66 @@
+{
+  "status": "candidate_pending_T13_and_T14_peer_review",
+  "split": "Tune",
+  "candidates": [
+    {
+      "policy_id": "policy_637d39d262e5c40e0bca",
+      "ratio": null,
+      "tune_images": 400,
+      "assisted_images": 0,
+      "sum_edit_gain_proxy": 0,
+      "mean_edit_gain_proxy_all_tune": 0.0,
+      "negative_gain_assisted_images": 0,
+      "routes": {
+        "Manual": 400
+      }
+    },
+    {
+      "policy_id": "policy_62b96888f6382a8052e5",
+      "ratio": 0.5,
+      "tune_images": 400,
+      "assisted_images": 0,
+      "sum_edit_gain_proxy": 0,
+      "mean_edit_gain_proxy_all_tune": 0.0,
+      "negative_gain_assisted_images": 0,
+      "routes": {
+        "Manual": 400
+      }
+    },
+    {
+      "policy_id": "policy_95a8fc24772b7886bbc0",
+      "ratio": 0.75,
+      "tune_images": 400,
+      "assisted_images": 0,
+      "sum_edit_gain_proxy": 0,
+      "mean_edit_gain_proxy_all_tune": 0.0,
+      "negative_gain_assisted_images": 0,
+      "routes": {
+        "Manual": 400
+      }
+    },
+    {
+      "policy_id": "policy_e9b2d0eb9313b7a0d322",
+      "ratio": 1.0,
+      "tune_images": 400,
+      "assisted_images": 60,
+      "sum_edit_gain_proxy": 588.0,
+      "mean_edit_gain_proxy_all_tune": 1.47,
+      "negative_gain_assisted_images": 0,
+      "routes": {
+        "Hybrid-assisted": 59,
+        "Manual": 340,
+        "Full-assisted": 1
+      }
+    }
+  ],
+  "selected_policy_id": "policy_e9b2d0eb9313b7a0d322",
+  "plan_sha256": "09042abec237821ecfe0f539cca31b40f209fd0966825b2937a3404f7ac1ace7",
+  "selection_rule": "Maximize sum of Tune (N_GT_supported - B_full) for assisted routes, Manual=0; tie: fewer assisted images, then lower ratio. This is an offline unfiltered-prelabels edit-unit proxy, excluding QC/time/application costs.",
+  "not_measured": [
+    "Test coverage",
+    "Pilot",
+    "actual edits",
+    "QC cost",
+    "seconds/time saved"
+  ]
+}

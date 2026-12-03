@@ -1,0 +1,25 @@
+{
+  "changed_target_rows": 4,
+  "unchanged_target_rows_byte_identical": 1996,
+  "changed_manifest_rows": 4,
+  "MetaTrain_Calib_Test_rows_byte_identical": 1600,
+  "GT_category_only_changes": 4,
+  "changed_box_labels_FP_to_TP": 4,
+  "geometry_attributes_and_object_order_unchanged": true,
+  "v1_artifact_hash_unchanged": "bce1bde272bb4bda92afc063ce04f5bbaaa083a094ae46b024b402fd96370d19",
+  "v2_artifact_hash": "09eed65a908b571ea5ed7382020db3abcc08b44d90a54cd8eff719b01027ef36",
+  "same_fitted_models_joblib_hash": true,
+  "maximum_image_prediction_difference_v1_v2": 0.0,
+  "hyperparameters_and_selection_gates_unchanged": true,
+  "fit_images": 996,
+  "tune_images": 400,
+  "excluded_metatrain_ids": [
+    "ba41a907-c8e44897",
+    "c093f8be-ca74d5ff",
+    "c338bae4-6f7b7153",
+    "c62dc284-926392bf"
+  ],
+  "upstream_Hung_approval": "not_received",
+  "new_human_counts_for_corrected_GT": "not_supplied",
+  "holdout_fit_or_selection": false
+}

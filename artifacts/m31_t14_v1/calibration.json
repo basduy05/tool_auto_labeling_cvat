@@ -1,0 +1,609 @@
+{
+  "schema_version": "m31.calibration.v1",
+  "method": "split_conformal_absolute_residual_fixed_q",
+  "alpha": 0.1,
+  "coverage_level": 0.9,
+  "status": "calibrated",
+  "q": 8.323733459820986,
+  "n_cal": 300,
+  "rank_1_based": 271,
+  "min_samples_policy": 300,
+  "independent": true,
+  "reasons": [],
+  "residual_definition": "abs(B_full - Bhat)",
+  "interval_definition": "[max(0,Bhat-q), Bhat+q]",
+  "interpretation": "Nominal marginal B_full interval; exchangeability required. No conditional/OOD guarantee.",
+  "estimator_id": "t13_cpu_v3_upstream_T04v2_22adbfcd594a",
+  "estimator_sha256": "1bea779dd47a8d4b4f522829ece75dd50aed55861d46e290ef0aa35c3a3c5acb",
+  "feature_schema_sha256": "30a671f909fa7875cc5e070a660ec5160782452ce2f9c45c851251da58736fbd",
+  "rules_sha256": "9c478cd537166b05a99b999b40ab5e56a9a14ca318e8b76cbb9eed2b23935507",
+  "detector_identity": {
+    "candidate_id": "bdd10_yolo26s_detectionbench",
+    "family": "BDD10",
+    "weights_path": "weights/bdd10_best.pt",
+    "model_requested": "weights/bdd10_best.pt",
+    "model_resolved": "bdd10_best.pt",
+    "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+    "scope_id": "bdd10",
+    "class_names_source": "explicit_mapping_verified",
+    "pred_aliases": {
+      "person": "pedestrian",
+      "bike": "bicycle",
+      "motor": "motorcycle"
+    },
+    "inference_config": {
+      "imgsz": 640,
+      "conf_threshold": 0.25,
+      "iou_threshold": 0.65,
+      "device": "cpu"
+    },
+    "precision": "fp32",
+    "dependency_versions": {
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "psutil": "7.2.2",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.220",
+      "pycocotools": "2.0.11",
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "jsonschema": "4.26.0"
+    }
+  },
+  "n_candidate": 300,
+  "exclusions": [],
+  "domain": {
+    "scope_id": "bdd10",
+    "metadata_unknown": "Include all valid normalized BDD10 Calib rows, including unknown categories encoded by the frozen feature schema. Runtime missing-metadata Manual guards remain active.",
+    "exclusions": "Only invalid prediction/target/provenance; record reasons, never residual magnitude or route. Any invalid Calib row fails this candidate run rather than silently deleting it."
+  },
+  "target_policy": {
+    "pair_iou": 0.5,
+    "keep_iou": 0.75,
+    "add": 1,
+    "delete": 1,
+    "resize": 1,
+    "relabel": 1,
+    "both": 2
+  },
+  "input_hashes": {
+    "prelabels": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+    "manifest": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+    "targets": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c"
+  },
+  "split_audit": {
+    "counts": {
+      "MetaTrain": 1000,
+      "Tune": 400,
+      "Calib": 300,
+      "Test": 300,
+      "Pilot": 30
+    },
+    "overlaps": [],
+    "independent_by_recorded_identity": true,
+    "interpretation": "Disjoint declared identities are necessary, not proof of exchangeability.",
+    "input_hashes": {
+      "prelabels": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+      "manifest": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+      "targets": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c"
+    },
+    "pilot_manifest_sha256": "c6e528731a67608cd41017de1363f60b507cfb8dd29b26e1568c5e51d7f9d8c0",
+    "labels_skipped": {
+      "MetaTrain": 1000,
+      "Test": 300
+    },
+    "excluded_calib": [],
+    "excluded_tune": [],
+    "metadata_issues": {
+      "Calib": [
+        {
+          "image_id": "b1c9c847-3bda4659",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b1f4491b-9958bd99",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b25fd5d3-fa4bfca0",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b2e73518-547798ef",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b2f3d83a-1effdb49",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b4f542b3-534c29f9",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b685046c-a16279b4",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b6f77fda-33d2260f",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "ba21db9d-1fa50667",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "baf019d9-986608ff",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bba322fa-9479b922",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bc082805-7738f543",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bc19c993-e257683c",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bc310129-634dbe96",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bcecdb4d-825f09d4",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bea64506-a82db0f9",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bec7b5c0-f928ccf5",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bf83fca6-1742f6e6",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bf96f64f-283c7376",
+          "fields": [
+            "weather",
+            "scene"
+          ]
+        },
+        {
+          "image_id": "c02d414a-7176a61e",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c3f1aefa-b66cbd5d",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c4436054-d3c3dccf",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c53986c1-ead41bbf",
+          "fields": [
+            "weather",
+            "timeofday"
+          ]
+        },
+        {
+          "image_id": "c5b166fd-cb88868f",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c6215f72-266bf801",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c66a2cb5-80c469d8",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c6af6422-ca528e3b",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c760a824-ae40a6e1",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c80565a4-c813cdc0",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c8a9e3c4-ca92fd4a",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c8d92c71-2874cb64",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c9240f77-988f083f",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c93f8df2-9f9687f1",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c9c0e486-f197b842",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "ca587a24-113bd37a",
+          "fields": [
+            "weather"
+          ]
+        }
+      ],
+      "Tune": [
+        {
+          "image_id": "b28cb5d3-f800ecd2",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b3d6c39a-07f81865",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b40e08ea-f2d97c95",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b44a71bf-4d366798",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b5046f1e-99be1b00",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b5e3d0f7-4ed391cd",
+          "fields": [
+            "weather",
+            "timeofday"
+          ]
+        },
+        {
+          "image_id": "b5f7a789-c02a194e",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b624162c-dd74b4df",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b6770a65-4fe52fcb",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b68e35b5-0881c831",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b710d831-faa2aa67",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b766079c-62ff02f3",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b7b132fc-ba819254",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b82366c4-3fb8da58",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b84ba7d0-583269f1",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b8ee7220-b9b59d51",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "b9df54a4-314e9e5e",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "ba64e51b-f88ab62e",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bac443ab-eb1694f5",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bc197c3b-9d39a36a",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bc4fb79c-561bbfc5",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bc621584-2e17dc3d",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bcec9d23-1430d31c",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "be83fbfa-53a6b842",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bf1bae75-f13a1d02",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "bfaa6e54-7749c750",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c050a325-3fbdf46f",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c0c8efe2-cb74e696",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c150197f-f934a129",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c18e4ce3-2a594c39",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c1e10ddc-9aaafa4c",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c22b4f17-7befe1a1",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c2364a53-a22c73f2",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c294e58f-9310c6be",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c2c8b275-e923a396",
+          "fields": [
+            "scene"
+          ]
+        },
+        {
+          "image_id": "c37360b7-718f9bba",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c4223cc0-7053ae09",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c4adecb8-62235513",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c4c62162-f5b851c8",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c62664f1-e2a87cef",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c703904e-4aae94cd",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c7415d8d-cdebab3b",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c750081d-7ff1ef52",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c8628ccd-a4bc1f43",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c86debcf-e2263028",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c91da210-a2b2bc21",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c96e0b6a-f3d8aa78",
+          "fields": [
+            "weather"
+          ]
+        },
+        {
+          "image_id": "c97c0d3c-70e91ccf",
+          "fields": [
+            "weather"
+          ]
+        }
+      ]
+    }
+  },
+  "plan_sha256": "09042abec237821ecfe0f539cca31b40f209fd0966825b2937a3404f7ac1ace7",
+  "created_at_utc": "2026-12-03T10:12:51.210361+00:00",
+  "release_review_status": "candidate_pending_T13_and_T14_peer_review",
+  "calibration_id": "cal_50981c7ffe30b3ac4901"
+}

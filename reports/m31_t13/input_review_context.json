@@ -1,0 +1,149 @@
+{
+  "review_summary.json": {
+    "sha256": "169e2697e96890f71453264c74c7f7d859bdbc13c8b0360781b3a9de666e0192",
+    "content": {
+      "created_at_utc": "2026-12-03T03:44:42.579337+00:00",
+      "assistant_images_visually_inspected": 20,
+      "human_reviews_recorded": 0,
+      "class_or_taxonomy_adjudication_queue": 4,
+      "strong_suspected_GT_class_issues": [
+        "b4e3816e-6cd8a1fe",
+        "c1504278-565f9d8f"
+      ],
+      "independent_human_edit_counts_created": 0,
+      "policy_decision": "adopted_for_t13_exploratory_use_under_user_instruction",
+      "metatrain_fit_images": 996,
+      "metatrain_exclusions": 4,
+      "tune_images_retained": 400,
+      "boundary_checks_passed": 6,
+      "training_performed": false,
+      "source_inputs_unchanged": true,
+      "formal_acceptance": "pending_human_review_and_GT_adjudication",
+      "source_input_hashes": {
+        "targets": "160dda3264b3d0782d4cbd705b383299f2ada52c917959986ab83bc1cf7b6974",
+        "review_csv": "e7beab109d2c43a684d40a419994c0912da38318fdd1b0203a3347f07ac20111",
+        "archive": "26572d6014b7c65c4d7a6ce8133638b12b9d01ac0ec7b71e6b856765742f5d25"
+      },
+      "limitations": [
+        "Overlay colors and target operations were visible during assistant review; this is not a blinded independent human count.",
+        "Some small/occluded objects cannot be resolved reliably; no invented count is entered.",
+        "The four invalid MetaTrain GT coordinates were not available locally for manual correction; exclusions are based on supplied per-index evidence and remain in force."
+      ]
+    }
+  },
+  "matching_policy_decision.json": {
+    "sha256": "1b3df1b2848da70a45ec5bed4fdbb54406fea8af68128813be96a948c91a33fd",
+    "content": {
+      "schema_version": "m31.t04.matching_policy_decision.v1",
+      "decision_at_utc": "2026-12-03T03:44:42.579337+00:00",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75,
+      "decision_status": "adopted_for_t13_exploratory_use_under_user_instruction",
+      "decision_actor": "Codex, AI assistant",
+      "requested_by": "Hoang Nhat Anh",
+      "source": "Current user request to confirm these thresholds",
+      "meaning": {
+        "pair_iou": "Allow an operational pair at IoU >= 0.50, independent of class; class differences become relabel/both.",
+        "keep_iou": "For an operational pair, IoU >= 0.75 is adequate geometry; only same-class pairs are operational TP.",
+        "classifier_labels": "Class-aware detection_iou50 at 0.50, not operational counts.TP."
+      },
+      "rationale": [
+        "Preserve the threshold contract used to generate and reproduce the delivered targets; no silent relabeling.",
+        "0 < pair_iou <= keep_iou <= 1 and inclusive boundaries were checked on synthetic examples.",
+        "The visual review found class/taxonomy uncertainties; do not interpret reproducing a target as validating GT correctness."
+      ],
+      "not_claimed": [
+        "optimal thresholds",
+        "human-reviewed or peer-approved policy",
+        "validated time saved",
+        "C90 or TP probability calibration"
+      ],
+      "human_peer_approval": "not_recorded; Pham Manh Hung review pending",
+      "formal_release_status": "pending_human_review_and_GT_adjudication",
+      "boundary_checks": [
+        {
+          "pred_width": 49.999,
+          "pred_label": "car",
+          "counts": {
+            "delete": 1,
+            "add": 1
+          },
+          "B_full": 2,
+          "passed": true
+        },
+        {
+          "pred_width": 50,
+          "pred_label": "car",
+          "counts": {
+            "resize": 1
+          },
+          "B_full": 1,
+          "passed": true
+        },
+        {
+          "pred_width": 74.999,
+          "pred_label": "car",
+          "counts": {
+            "resize": 1
+          },
+          "B_full": 1,
+          "passed": true
+        },
+        {
+          "pred_width": 75,
+          "pred_label": "car",
+          "counts": {
+            "TP": 1
+          },
+          "B_full": 0,
+          "passed": true
+        },
+        {
+          "pred_width": 75,
+          "pred_label": "pedestrian",
+          "counts": {
+            "relabel": 1
+          },
+          "B_full": 1,
+          "passed": true
+        },
+        {
+          "pred_width": 50,
+          "pred_label": "pedestrian",
+          "counts": {
+            "both": 1
+          },
+          "B_full": 2,
+          "passed": true
+        }
+      ],
+      "targets_sha256": "160dda3264b3d0782d4cbd705b383299f2ada52c917959986ab83bc1cf7b6974",
+      "change_policy": "Changing either threshold or GT requires regenerated targets, new version/hash and revalidation; do not reuse a frozen estimator silently."
+    }
+  },
+  "fit_selection_manifest.json": {
+    "sha256": "d214a4877469ab9d4d2dbe83c16d4292c07ab72d5e011bff8bdc88484edea56a",
+    "content": {
+      "schema_version": "m31.t04.fit_selection.v1",
+      "created_at_utc": "2026-12-03T03:44:42.579337+00:00",
+      "source_targets_sha256": "160dda3264b3d0782d4cbd705b383299f2ada52c917959986ab83bc1cf7b6974",
+      "fit_file": "targets_metatrain_fit.jsonl",
+      "fit_file_sha256": "2ee3933eb39ed9406e2c83290f3969282a92ac4a0b95ff089d6c1913fdbc4214",
+      "source_metatrain_images": 1000,
+      "fit_images": 996,
+      "excluded_images": 4,
+      "excluded_image_ids": [
+        "ba41a907-c8e44897",
+        "c093f8be-ca74d5ff",
+        "c338bae4-6f7b7153",
+        "c62dc284-926392bf"
+      ],
+      "eligibility": "split == MetaTrain and eligible_for_fit == true and needs_adjudication == false; explicit quarantine of the four listed images",
+      "tune_images_retained": 400,
+      "calib_test_pilot_fit_rows": 0,
+      "source_targets_unchanged": true,
+      "target_role": "Offline supervised labels only. Do not use GT/targets/operations as inference features.",
+      "adjudication_note": "Four Tune visual issues are retained in Tune and recorded separately; no post-hoc removal from selection/evaluation."
+    }
+  }
+}

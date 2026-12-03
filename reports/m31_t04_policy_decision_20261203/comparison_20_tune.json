@@ -1,0 +1,5333 @@
+[
+  {
+    "review_index": 1,
+    "image_id": "b3456910-cf5fb475",
+    "split": "Tune",
+    "GT_sha256": "27c26b9c9760f813c5155178f0f7d67156b91dc77dd2c96226e7643382cc578e",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 5,
+      "N_GT_supported": 9,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 4,
+        "add": 5
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 0,
+          "iou": 0.8957734955163517
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.9429841100676136
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 2,
+          "iou": 0.7752488854477432
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 3,
+          "iou": 0.8198451904062705
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 5,
+      "N_GT_supported": 9,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 4,
+        "add": 5
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 0,
+          "iou": 0.8957734955163517
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.9429841100676136
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 2,
+          "iou": 0.7752488854477432
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 3,
+          "iou": 0.8198451904062705
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": 0,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 2,
+    "image_id": "b48dd7b4-950fc1b4",
+    "split": "Tune",
+    "GT_sha256": "812f5012bddcfbfd985d06c5ad047998d326cfd2dffe7f99259d5682090eb762",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 1,
+      "N_GT_supported": 7,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 6,
+        "resize": 1
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 4,
+          "iou": 0.9613813037165732
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.8277990902909349
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 0,
+          "iou": 0.759768028020607
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 2,
+          "iou": 0.9213367304725173
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 6,
+          "iou": 0.8304108567480393
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 3,
+          "iou": 0.8098835796361143
+        },
+        {
+          "kind": "resize",
+          "pred_index": 6,
+          "gt_index": 5,
+          "iou": 0.7462926447551218
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 0,
+      "N_GT_supported": 7,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 7
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 4,
+          "iou": 0.9613813037165732
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.8277990902909349
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 0,
+          "iou": 0.759768028020607
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 2,
+          "iou": 0.9213367304725173
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 6,
+          "iou": 0.8304108567480393
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 3,
+          "iou": 0.8098835796361143
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 5,
+          "iou": 0.7462926447551218
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -1,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 3,
+    "image_id": "b4901f32-1ede5a35",
+    "split": "Tune",
+    "GT_sha256": "ad4e7873d7e9a4d5fe3b177c5d18b6242af593642aeef81c4a6a76e137f96b67",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 6,
+      "N_GT_supported": 15,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 9,
+        "resize": 2,
+        "add": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 1,
+          "iou": 0.9718782861488262
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 0,
+          "iou": 0.9527300429225852
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 6,
+          "iou": 0.9369444829894981
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 2,
+          "iou": 0.9617639470659916
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 3,
+          "iou": 0.9619791859771792
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 4,
+          "iou": 0.8382290794820669
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 7,
+          "iou": 0.7810587733132521
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 8,
+          "iou": 0.8765322507982354
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 5,
+          "iou": 0.8510509058216806
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 9,
+          "iou": 0.647100919480984
+        },
+        {
+          "kind": "resize",
+          "pred_index": 10,
+          "gt_index": 11,
+          "iou": 0.7297300601004236
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 4,
+      "N_GT_supported": 15,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 11,
+        "add": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 1,
+          "iou": 0.9718782861488262
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 0,
+          "iou": 0.9527300429225852
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 6,
+          "iou": 0.9369444829894981
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 2,
+          "iou": 0.9617639470659916
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 3,
+          "iou": 0.9619791859771792
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 4,
+          "iou": 0.8382290794820669
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 7,
+          "iou": 0.7810587733132521
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 8,
+          "iou": 0.8765322507982354
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 5,
+          "iou": 0.8510509058216806
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 9,
+          "iou": 0.647100919480984
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 11,
+          "iou": 0.7297300601004236
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -2,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 4,
+    "image_id": "b4e3816e-6cd8a1fe",
+    "split": "Tune",
+    "GT_sha256": "bbe6f2aa92e72692add7a01b8354906edfbbaf58994b68e585ce49f2d0c43119",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": true,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 5,
+      "N_GT_supported": 8,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 5,
+        "resize": 3,
+        "delete": 2
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 5,
+          "iou": 0.9691477443719773
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 4,
+          "iou": 0.9637033325077666
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 1,
+          "iou": 0.9308603790250066
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 2,
+          "iou": 0.9166756907492883
+        },
+        {
+          "kind": "resize",
+          "pred_index": 4,
+          "gt_index": 3,
+          "iou": 0.7402333739279119
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 0,
+          "iou": 0.814835027817261
+        },
+        {
+          "kind": "resize",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.6968012809368571
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 7,
+          "iou": 0.5395274999197126
+        },
+        {
+          "kind": "delete",
+          "pred_index": 6
+        },
+        {
+          "kind": "delete",
+          "pred_index": 8
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 2,
+      "N_GT_supported": 8,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 8,
+        "delete": 2
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 5,
+          "iou": 0.9691477443719773
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 4,
+          "iou": 0.9637033325077666
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 1,
+          "iou": 0.9308603790250066
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 2,
+          "iou": 0.9166756907492883
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 3,
+          "iou": 0.7402333739279119
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 0,
+          "iou": 0.814835027817261
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.6968012809368571
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 7,
+          "iou": 0.5395274999197126
+        },
+        {
+          "kind": "delete",
+          "pred_index": 6
+        },
+        {
+          "kind": "delete",
+          "pred_index": 8
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -3,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 5,
+    "image_id": "b68e35b5-0881c831",
+    "split": "Tune",
+    "GT_sha256": "696b816b5fd8602e860c0f0609094ec7ec4c8314a1856523717522ea30a055c8",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 19,
+      "N_GT_supported": 25,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 8,
+        "resize": 11,
+        "delete": 2,
+        "add": 6
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 19,
+          "iou": 0.9726094920495655
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 15,
+          "iou": 0.9449391730803357
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 16,
+          "iou": 0.9438516653316515
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 11,
+          "iou": 0.8507966110232424
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 17,
+          "iou": 0.8496621453958035
+        },
+        {
+          "kind": "resize",
+          "pred_index": 5,
+          "gt_index": 18,
+          "iou": 0.7119049178402398
+        },
+        {
+          "kind": "resize",
+          "pred_index": 6,
+          "gt_index": 21,
+          "iou": 0.5684575001836888
+        },
+        {
+          "kind": "resize",
+          "pred_index": 7,
+          "gt_index": 0,
+          "iou": 0.7025222125310743
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 20,
+          "iou": 0.9359661881940929
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 13,
+          "iou": 0.6912638236395626
+        },
+        {
+          "kind": "resize",
+          "pred_index": 10,
+          "gt_index": 12,
+          "iou": 0.6371335502321379
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 9,
+          "iou": 0.7742752245459632
+        },
+        {
+          "kind": "resize",
+          "pred_index": 13,
+          "gt_index": 23,
+          "iou": 0.5971705519729659
+        },
+        {
+          "kind": "TP",
+          "pred_index": 14,
+          "gt_index": 6,
+          "iou": 0.7627562359000919
+        },
+        {
+          "kind": "resize",
+          "pred_index": 15,
+          "gt_index": 2,
+          "iou": 0.6190575175834896
+        },
+        {
+          "kind": "resize",
+          "pred_index": 16,
+          "gt_index": 3,
+          "iou": 0.5089117313939983
+        },
+        {
+          "kind": "resize",
+          "pred_index": 17,
+          "gt_index": 1,
+          "iou": 0.7281485389344239
+        },
+        {
+          "kind": "resize",
+          "pred_index": 19,
+          "gt_index": 22,
+          "iou": 0.5059468940213113
+        },
+        {
+          "kind": "resize",
+          "pred_index": 20,
+          "gt_index": 24,
+          "iou": 0.7075032180966426
+        },
+        {
+          "kind": "delete",
+          "pred_index": 12
+        },
+        {
+          "kind": "delete",
+          "pred_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 8,
+      "N_GT_supported": 25,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 19,
+        "delete": 2,
+        "add": 6
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 19,
+          "iou": 0.9726094920495655
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 15,
+          "iou": 0.9449391730803357
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 16,
+          "iou": 0.9438516653316515
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 11,
+          "iou": 0.8507966110232424
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 17,
+          "iou": 0.8496621453958035
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 18,
+          "iou": 0.7119049178402398
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 21,
+          "iou": 0.5684575001836888
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 0,
+          "iou": 0.7025222125310743
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 20,
+          "iou": 0.9359661881940929
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 13,
+          "iou": 0.6912638236395626
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 12,
+          "iou": 0.6371335502321379
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 9,
+          "iou": 0.7742752245459632
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 23,
+          "iou": 0.5971705519729659
+        },
+        {
+          "kind": "TP",
+          "pred_index": 14,
+          "gt_index": 6,
+          "iou": 0.7627562359000919
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 2,
+          "iou": 0.6190575175834896
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 3,
+          "iou": 0.5089117313939983
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 1,
+          "iou": 0.7281485389344239
+        },
+        {
+          "kind": "TP",
+          "pred_index": 19,
+          "gt_index": 22,
+          "iou": 0.5059468940213113
+        },
+        {
+          "kind": "TP",
+          "pred_index": 20,
+          "gt_index": 24,
+          "iou": 0.7075032180966426
+        },
+        {
+          "kind": "delete",
+          "pred_index": 12
+        },
+        {
+          "kind": "delete",
+          "pred_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -11,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 6,
+    "image_id": "b7993af5-b544c0da",
+    "split": "Tune",
+    "GT_sha256": "1b3e3f22998a00eff54ab1c99a0f3fc14b14af8fce9596b35c264d23828c027b",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 2,
+      "N_GT_supported": 4,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 2,
+        "resize": 2
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 2,
+          "iou": 0.919204231363049
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.841064799535188
+        },
+        {
+          "kind": "resize",
+          "pred_index": 2,
+          "gt_index": 0,
+          "iou": 0.6837120813143682
+        },
+        {
+          "kind": "resize",
+          "pred_index": 3,
+          "gt_index": 3,
+          "iou": 0.6037779828091966
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 0,
+      "N_GT_supported": 4,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 2,
+          "iou": 0.919204231363049
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.841064799535188
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 0,
+          "iou": 0.6837120813143682
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 3,
+          "iou": 0.6037779828091966
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -2,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 7,
+    "image_id": "b7df0c5f-654d495d",
+    "split": "Tune",
+    "GT_sha256": "9076d47ae28759b62fed7fd2c991b073157a08015c1beaf49847dbe80eeb0d22",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 11,
+      "N_GT_supported": 22,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 13,
+        "resize": 5,
+        "delete": 2,
+        "add": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 14,
+          "iou": 0.9193147913935263
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 12,
+          "iou": 0.9246810763015394
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 16,
+          "iou": 0.8292679259712865
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 17,
+          "iou": 0.9292535802628099
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 11,
+          "iou": 0.843540579084668
+        },
+        {
+          "kind": "resize",
+          "pred_index": 5,
+          "gt_index": 15,
+          "iou": 0.6924916189740782
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 13,
+          "iou": 0.8397360412825132
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.8697856164885883
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 2,
+          "iou": 0.6730897642350864
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 9,
+          "iou": 0.7888169561966477
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 19,
+          "iou": 0.8966761434635846
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 0,
+          "iou": 0.8551007936688597
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 8,
+          "iou": 0.8269501408958635
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 1,
+          "iou": 0.7724684255525843
+        },
+        {
+          "kind": "resize",
+          "pred_index": 15,
+          "gt_index": 7,
+          "iou": 0.6268513041069698
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 21,
+          "iou": 0.7971879112812568
+        },
+        {
+          "kind": "resize",
+          "pred_index": 17,
+          "gt_index": 3,
+          "iou": 0.6783178724054105
+        },
+        {
+          "kind": "resize",
+          "pred_index": 18,
+          "gt_index": 10,
+          "iou": 0.534564285283761
+        },
+        {
+          "kind": "delete",
+          "pred_index": 14
+        },
+        {
+          "kind": "delete",
+          "pred_index": 19
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 20
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 4,
+      "N_GT_supported": 22,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 18,
+        "resize": 2,
+        "add": 2
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 14,
+          "iou": 0.9193147913935263
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 12,
+          "iou": 0.9246810763015394
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 16,
+          "iou": 0.8292679259712865
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 17,
+          "iou": 0.9292535802628099
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 11,
+          "iou": 0.843540579084668
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 15,
+          "iou": 0.6924916189740782
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 13,
+          "iou": 0.8397360412825132
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.8697856164885883
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 2,
+          "iou": 0.6730897642350864
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 9,
+          "iou": 0.7888169561966477
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 19,
+          "iou": 0.8966761434635846
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 0,
+          "iou": 0.8551007936688597
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 8,
+          "iou": 0.8269501408958635
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 1,
+          "iou": 0.7724684255525843
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 7,
+          "iou": 0.6268513041069698
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 21,
+          "iou": 0.7971879112812568
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 3,
+          "iou": 0.6783178724054105
+        },
+        {
+          "kind": "TP",
+          "pred_index": 18,
+          "gt_index": 10,
+          "iou": 0.534564285283761
+        },
+        {
+          "kind": "resize",
+          "pred_index": 14,
+          "gt_index": 4,
+          "iou": 0.43004329014613957
+        },
+        {
+          "kind": "resize",
+          "pred_index": 19,
+          "gt_index": 20,
+          "iou": 0.38421714265195
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -7,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 8,
+    "image_id": "b8a835db-a66cff4d",
+    "split": "Tune",
+    "GT_sha256": "741bba4c21415b8c144021df2ecdd5b17900fd2f5e41ad98e4db418ba932ab07",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": true,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 26,
+      "N_GT_supported": 26,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 7,
+        "resize": 8,
+        "delete": 7,
+        "add": 11
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 2,
+          "iou": 0.8797740654679509
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.9042367607597515
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 5,
+          "iou": 0.8585051375921987
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 0,
+          "iou": 0.8651789100090581
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 6,
+          "iou": 0.8145337175758598
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 19,
+          "iou": 0.9060536489973712
+        },
+        {
+          "kind": "resize",
+          "pred_index": 7,
+          "gt_index": 8,
+          "iou": 0.5897021081094503
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 20,
+          "iou": 0.6989022849982962
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 3,
+          "iou": 0.7182302160673486
+        },
+        {
+          "kind": "resize",
+          "pred_index": 12,
+          "gt_index": 7,
+          "iou": 0.7088268056654048
+        },
+        {
+          "kind": "resize",
+          "pred_index": 16,
+          "gt_index": 9,
+          "iou": 0.6627640167496817
+        },
+        {
+          "kind": "resize",
+          "pred_index": 17,
+          "gt_index": 4,
+          "iou": 0.6776782599524954
+        },
+        {
+          "kind": "TP",
+          "pred_index": 18,
+          "gt_index": 11,
+          "iou": 0.7943676927672438
+        },
+        {
+          "kind": "resize",
+          "pred_index": 20,
+          "gt_index": 13,
+          "iou": 0.7346896704426
+        },
+        {
+          "kind": "resize",
+          "pred_index": 21,
+          "gt_index": 12,
+          "iou": 0.5676560045353672
+        },
+        {
+          "kind": "delete",
+          "pred_index": 2
+        },
+        {
+          "kind": "delete",
+          "pred_index": 10
+        },
+        {
+          "kind": "delete",
+          "pred_index": 11
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "delete",
+          "pred_index": 14
+        },
+        {
+          "kind": "delete",
+          "pred_index": 15
+        },
+        {
+          "kind": "delete",
+          "pred_index": 19
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        },
+        {
+          "kind": "add",
+          "gt_index": 17
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 23
+        },
+        {
+          "kind": "add",
+          "gt_index": 24
+        },
+        {
+          "kind": "add",
+          "gt_index": 25
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 16,
+      "N_GT_supported": 26,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 15,
+        "resize": 2,
+        "both": 1,
+        "delete": 4,
+        "add": 8
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 2,
+          "iou": 0.8797740654679509
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.9042367607597515
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 5,
+          "iou": 0.8585051375921987
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 0,
+          "iou": 0.8651789100090581
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 6,
+          "iou": 0.8145337175758598
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 19,
+          "iou": 0.9060536489973712
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 8,
+          "iou": 0.5897021081094503
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 20,
+          "iou": 0.6989022849982962
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 3,
+          "iou": 0.7182302160673486
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 7,
+          "iou": 0.7088268056654048
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 9,
+          "iou": 0.6627640167496817
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 4,
+          "iou": 0.6776782599524954
+        },
+        {
+          "kind": "TP",
+          "pred_index": 18,
+          "gt_index": 11,
+          "iou": 0.7943676927672438
+        },
+        {
+          "kind": "TP",
+          "pred_index": 20,
+          "gt_index": 13,
+          "iou": 0.7346896704426
+        },
+        {
+          "kind": "TP",
+          "pred_index": 21,
+          "gt_index": 12,
+          "iou": 0.5676560045353672
+        },
+        {
+          "kind": "resize",
+          "pred_index": 15,
+          "gt_index": 15,
+          "iou": 0.4203330038399313
+        },
+        {
+          "kind": "resize",
+          "pred_index": 19,
+          "gt_index": 10,
+          "iou": 0.3494733168009372
+        },
+        {
+          "kind": "both",
+          "pred_index": 10,
+          "gt_index": 16,
+          "iou": 0.48691620516404305
+        },
+        {
+          "kind": "delete",
+          "pred_index": 2
+        },
+        {
+          "kind": "delete",
+          "pred_index": 11
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "delete",
+          "pred_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 17
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 23
+        },
+        {
+          "kind": "add",
+          "gt_index": 24
+        },
+        {
+          "kind": "add",
+          "gt_index": 25
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -10,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 9,
+    "image_id": "ba4bcdc5-06e22f87",
+    "split": "Tune",
+    "GT_sha256": "a692922aaf836b9d0825efb209a66330d92aeb109ed14746a6abf34ed7c38322",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": true,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 28,
+      "N_GT_supported": 35,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 13,
+        "resize": 2,
+        "delete": 6,
+        "add": 20
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 33,
+          "iou": 0.9186786355748158
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 29,
+          "iou": 0.9428303368453029
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 34,
+          "iou": 0.940606891270695
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 27,
+          "iou": 0.9586342237098422
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 19,
+          "iou": 0.7955168645166637
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 26,
+          "iou": 0.8920174691950821
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 8,
+          "iou": 0.894078065198007
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 20,
+          "iou": 0.9032591109975365
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 9,
+          "iou": 0.8991395006395313
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 13,
+          "iou": 0.7751235894485563
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 28,
+          "iou": 0.795268083711254
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 30,
+          "iou": 0.878102925539214
+        },
+        {
+          "kind": "resize",
+          "pred_index": 14,
+          "gt_index": 0,
+          "iou": 0.6493730207680072
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 10,
+          "iou": 0.8628211293122009
+        },
+        {
+          "kind": "resize",
+          "pred_index": 19,
+          "gt_index": 3,
+          "iou": 0.5658142168762444
+        },
+        {
+          "kind": "delete",
+          "pred_index": 11
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "delete",
+          "pred_index": 15
+        },
+        {
+          "kind": "delete",
+          "pred_index": 17
+        },
+        {
+          "kind": "delete",
+          "pred_index": 18
+        },
+        {
+          "kind": "delete",
+          "pred_index": 20
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        },
+        {
+          "kind": "add",
+          "gt_index": 17
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 23
+        },
+        {
+          "kind": "add",
+          "gt_index": 24
+        },
+        {
+          "kind": "add",
+          "gt_index": 25
+        },
+        {
+          "kind": "add",
+          "gt_index": 31
+        },
+        {
+          "kind": "add",
+          "gt_index": 32
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 23,
+      "N_GT_supported": 35,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 15,
+        "resize": 3,
+        "delete": 3,
+        "add": 17
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 33,
+          "iou": 0.9186786355748158
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 29,
+          "iou": 0.9428303368453029
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 34,
+          "iou": 0.940606891270695
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 27,
+          "iou": 0.9586342237098422
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 19,
+          "iou": 0.7955168645166637
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 26,
+          "iou": 0.8920174691950821
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 8,
+          "iou": 0.894078065198007
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 20,
+          "iou": 0.9032591109975365
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 9,
+          "iou": 0.8991395006395313
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 13,
+          "iou": 0.7751235894485563
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 28,
+          "iou": 0.795268083711254
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 30,
+          "iou": 0.878102925539214
+        },
+        {
+          "kind": "TP",
+          "pred_index": 14,
+          "gt_index": 0,
+          "iou": 0.6493730207680072
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 10,
+          "iou": 0.8628211293122009
+        },
+        {
+          "kind": "TP",
+          "pred_index": 19,
+          "gt_index": 3,
+          "iou": 0.5658142168762444
+        },
+        {
+          "kind": "resize",
+          "pred_index": 15,
+          "gt_index": 6,
+          "iou": 0.1845781949349918
+        },
+        {
+          "kind": "resize",
+          "pred_index": 17,
+          "gt_index": 11,
+          "iou": 0.42979781876160383
+        },
+        {
+          "kind": "resize",
+          "pred_index": 20,
+          "gt_index": 25,
+          "iou": 0.40579440939852773
+        },
+        {
+          "kind": "delete",
+          "pred_index": 11
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "delete",
+          "pred_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        },
+        {
+          "kind": "add",
+          "gt_index": 17
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 23
+        },
+        {
+          "kind": "add",
+          "gt_index": 24
+        },
+        {
+          "kind": "add",
+          "gt_index": 31
+        },
+        {
+          "kind": "add",
+          "gt_index": 32
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -5,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 10,
+    "image_id": "bdd5b47b-d9ea627b",
+    "split": "Tune",
+    "GT_sha256": "aea24542a3f9b46c066bef417594f15f887ddf92acf8a589825028098549c680",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 16,
+      "N_GT_supported": 19,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 7,
+        "resize": 5,
+        "delete": 4,
+        "add": 7
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 15,
+          "iou": 0.9165546106721122
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 6,
+          "iou": 0.8684643126666597
+        },
+        {
+          "kind": "resize",
+          "pred_index": 2,
+          "gt_index": 14,
+          "iou": 0.7394464287899619
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 3,
+          "iou": 0.8711240397539566
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 2,
+          "iou": 0.8769364692128384
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 4,
+          "iou": 0.91874994882788
+        },
+        {
+          "kind": "resize",
+          "pred_index": 6,
+          "gt_index": 0,
+          "iou": 0.6168887232755813
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 7,
+          "iou": 0.792348940850583
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 11,
+          "iou": 0.6280344976941223
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 5,
+          "iou": 0.85097283487972
+        },
+        {
+          "kind": "resize",
+          "pred_index": 12,
+          "gt_index": 17,
+          "iou": 0.6310955808847787
+        },
+        {
+          "kind": "resize",
+          "pred_index": 15,
+          "gt_index": 8,
+          "iou": 0.5373236266991882
+        },
+        {
+          "kind": "delete",
+          "pred_index": 10
+        },
+        {
+          "kind": "delete",
+          "pred_index": 11
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "delete",
+          "pred_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 9,
+      "N_GT_supported": 19,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 12,
+        "resize": 2,
+        "delete": 2,
+        "add": 5
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 15,
+          "iou": 0.9165546106721122
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 6,
+          "iou": 0.8684643126666597
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 14,
+          "iou": 0.7394464287899619
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 3,
+          "iou": 0.8711240397539566
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 2,
+          "iou": 0.8769364692128384
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 4,
+          "iou": 0.91874994882788
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 0,
+          "iou": 0.6168887232755813
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 7,
+          "iou": 0.792348940850583
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 11,
+          "iou": 0.6280344976941223
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 5,
+          "iou": 0.85097283487972
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 17,
+          "iou": 0.6310955808847787
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 8,
+          "iou": 0.5373236266991882
+        },
+        {
+          "kind": "resize",
+          "pred_index": 11,
+          "gt_index": 9,
+          "iou": 0.44707039195161935
+        },
+        {
+          "kind": "resize",
+          "pred_index": 14,
+          "gt_index": 13,
+          "iou": 0.21063506110385466
+        },
+        {
+          "kind": "delete",
+          "pred_index": 10
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -7,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 11,
+    "image_id": "be3a5c0b-16533792",
+    "split": "Tune",
+    "GT_sha256": "1ebc2b404392985cae12259004687c8cb2b4fd3363ee08df90564e3b576f9fa5",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 8,
+      "N_GT_supported": 15,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 8,
+        "resize": 3,
+        "delete": 1,
+        "add": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 11,
+          "iou": 0.8526095961933989
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.8431794895724299
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 3,
+          "iou": 0.8303605032225952
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 4,
+          "iou": 0.7934414847953112
+        },
+        {
+          "kind": "resize",
+          "pred_index": 4,
+          "gt_index": 5,
+          "iou": 0.6284056698956437
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 0,
+          "iou": 0.7783624734794538
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 10,
+          "iou": 0.8339268009596873
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 9,
+          "iou": 0.8560614379316706
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 2,
+          "iou": 0.7785147630163738
+        },
+        {
+          "kind": "resize",
+          "pred_index": 10,
+          "gt_index": 8,
+          "iou": 0.6165411761799816
+        },
+        {
+          "kind": "resize",
+          "pred_index": 11,
+          "gt_index": 7,
+          "iou": 0.5264804228504589
+        },
+        {
+          "kind": "delete",
+          "pred_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 4,
+      "N_GT_supported": 15,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 11,
+        "resize": 1,
+        "add": 3
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 11,
+          "iou": 0.8526095961933989
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.8431794895724299
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 3,
+          "iou": 0.8303605032225952
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 4,
+          "iou": 0.7934414847953112
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 5,
+          "iou": 0.6284056698956437
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 0,
+          "iou": 0.7783624734794538
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 10,
+          "iou": 0.8339268009596873
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 9,
+          "iou": 0.8560614379316706
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 2,
+          "iou": 0.7785147630163738
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 8,
+          "iou": 0.6165411761799816
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 7,
+          "iou": 0.5264804228504589
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 6,
+          "iou": 0.3622687914872052
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -4,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 12,
+    "image_id": "bf5b423c-955dc71e",
+    "split": "Tune",
+    "GT_sha256": "e5a12dca7f9770382033fd2b4946882fec763aa249a9c4076c0eb212bbfbd84a",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 20,
+      "N_GT_supported": 29,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 10,
+        "resize": 8,
+        "delete": 1,
+        "add": 11
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 21,
+          "iou": 0.9574519529552649
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 2,
+          "iou": 0.9000404362467551
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 0,
+          "iou": 0.8475013579283265
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 6,
+          "iou": 0.9031633989547008
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 8,
+          "iou": 0.9178760627746289
+        },
+        {
+          "kind": "resize",
+          "pred_index": 5,
+          "gt_index": 10,
+          "iou": 0.6749688624235936
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 1,
+          "iou": 0.7601823800930095
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 14,
+          "iou": 0.8959748321829529
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 20,
+          "iou": 0.5601190721943522
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 15,
+          "iou": 0.679432222475273
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 11,
+          "iou": 0.8594116626680555
+        },
+        {
+          "kind": "resize",
+          "pred_index": 11,
+          "gt_index": 9,
+          "iou": 0.6603199103372999
+        },
+        {
+          "kind": "resize",
+          "pred_index": 12,
+          "gt_index": 16,
+          "iou": 0.645020412878355
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 12,
+          "iou": 0.788326223019164
+        },
+        {
+          "kind": "resize",
+          "pred_index": 14,
+          "gt_index": 7,
+          "iou": 0.6322984929977092
+        },
+        {
+          "kind": "resize",
+          "pred_index": 15,
+          "gt_index": 17,
+          "iou": 0.6177880314566004
+        },
+        {
+          "kind": "resize",
+          "pred_index": 16,
+          "gt_index": 27,
+          "iou": 0.654816297042179
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 25,
+          "iou": 0.8115377486035602
+        },
+        {
+          "kind": "delete",
+          "pred_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 3
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 19
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 23
+        },
+        {
+          "kind": "add",
+          "gt_index": 24
+        },
+        {
+          "kind": "add",
+          "gt_index": 26
+        },
+        {
+          "kind": "add",
+          "gt_index": 28
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 11,
+      "N_GT_supported": 29,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 18,
+        "resize": 1,
+        "add": 10
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 21,
+          "iou": 0.9574519529552649
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 2,
+          "iou": 0.9000404362467551
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 0,
+          "iou": 0.8475013579283265
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 6,
+          "iou": 0.9031633989547008
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 8,
+          "iou": 0.9178760627746289
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 10,
+          "iou": 0.6749688624235936
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 1,
+          "iou": 0.7601823800930095
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 14,
+          "iou": 0.8959748321829529
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 20,
+          "iou": 0.5601190721943522
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 15,
+          "iou": 0.679432222475273
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 11,
+          "iou": 0.8594116626680555
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 9,
+          "iou": 0.6603199103372999
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 16,
+          "iou": 0.645020412878355
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 12,
+          "iou": 0.788326223019164
+        },
+        {
+          "kind": "TP",
+          "pred_index": 14,
+          "gt_index": 7,
+          "iou": 0.6322984929977092
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 17,
+          "iou": 0.6177880314566004
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 27,
+          "iou": 0.654816297042179
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 25,
+          "iou": 0.8115377486035602
+        },
+        {
+          "kind": "resize",
+          "pred_index": 18,
+          "gt_index": 13,
+          "iou": 0.28969701431371986
+        },
+        {
+          "kind": "add",
+          "gt_index": 3
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 19
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 23
+        },
+        {
+          "kind": "add",
+          "gt_index": 24
+        },
+        {
+          "kind": "add",
+          "gt_index": 26
+        },
+        {
+          "kind": "add",
+          "gt_index": 28
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -9,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 13,
+    "image_id": "bfa5fc6e-e4c87cf7",
+    "split": "Tune",
+    "GT_sha256": "07572aab42f5f1dd7c7594d4f08da43622afae3f22b6f79cf204172e258c9255",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 11,
+      "N_GT_supported": 17,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 10,
+        "resize": 1,
+        "delete": 4,
+        "add": 6
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 1,
+          "iou": 0.9702104150234506
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 0,
+          "iou": 0.9651699830382768
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 6,
+          "iou": 0.8865640194346637
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 10,
+          "iou": 0.7712441798686498
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 5,
+          "iou": 0.9445761048329823
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 7,
+          "iou": 0.9379502111111109
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 3,
+          "iou": 0.7856989132059905
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 8,
+          "iou": 0.8666845407962624
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 9,
+          "iou": 0.7604901664647367
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 15,
+          "iou": 0.8529713054492847
+        },
+        {
+          "kind": "resize",
+          "pred_index": 13,
+          "gt_index": 11,
+          "iou": 0.722666742402836
+        },
+        {
+          "kind": "delete",
+          "pred_index": 8
+        },
+        {
+          "kind": "delete",
+          "pred_index": 9
+        },
+        {
+          "kind": "delete",
+          "pred_index": 12
+        },
+        {
+          "kind": "delete",
+          "pred_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 8,
+      "N_GT_supported": 17,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 11,
+        "resize": 2,
+        "delete": 2,
+        "add": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 1,
+          "iou": 0.9702104150234506
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 0,
+          "iou": 0.9651699830382768
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 6,
+          "iou": 0.8865640194346637
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 10,
+          "iou": 0.7712441798686498
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 5,
+          "iou": 0.9445761048329823
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 7,
+          "iou": 0.9379502111111109
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 3,
+          "iou": 0.7856989132059905
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 8,
+          "iou": 0.8666845407962624
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 9,
+          "iou": 0.7604901664647367
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 15,
+          "iou": 0.8529713054492847
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 11,
+          "iou": 0.722666742402836
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 13,
+          "iou": 0.48244234825402005
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 4,
+          "iou": 0.3734609094071827
+        },
+        {
+          "kind": "delete",
+          "pred_index": 12
+        },
+        {
+          "kind": "delete",
+          "pred_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -3,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 14,
+    "image_id": "c1384653-f155dde5",
+    "split": "Tune",
+    "GT_sha256": "48a8952fda854c0dddeec590d61e4f13a379f590fcdd3cc58a7baef8945d53aa",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 11,
+      "N_GT_supported": 16,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 5,
+        "resize": 3,
+        "add": 8
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 2,
+          "iou": 0.9593526647578547
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.9675075189024767
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 3,
+          "iou": 0.8937605438304543
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 7,
+          "iou": 0.8910004465396039
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 4,
+          "iou": 0.8641770243763839
+        },
+        {
+          "kind": "resize",
+          "pred_index": 5,
+          "gt_index": 5,
+          "iou": 0.7325356778567174
+        },
+        {
+          "kind": "resize",
+          "pred_index": 6,
+          "gt_index": 8,
+          "iou": 0.6842693492165498
+        },
+        {
+          "kind": "resize",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.5512868981408152
+        },
+        {
+          "kind": "add",
+          "gt_index": 0
+        },
+        {
+          "kind": "add",
+          "gt_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 8,
+      "N_GT_supported": 16,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 8,
+        "add": 8
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 2,
+          "iou": 0.9593526647578547
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 1,
+          "iou": 0.9675075189024767
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 3,
+          "iou": 0.8937605438304543
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 7,
+          "iou": 0.8910004465396039
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 4,
+          "iou": 0.8641770243763839
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 5,
+          "iou": 0.7325356778567174
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 8,
+          "iou": 0.6842693492165498
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.5512868981408152
+        },
+        {
+          "kind": "add",
+          "gt_index": 0
+        },
+        {
+          "kind": "add",
+          "gt_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -3,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 15,
+    "image_id": "c1504278-565f9d8f",
+    "split": "Tune",
+    "GT_sha256": "9f0216fbead06257b1a68c6c724c2b852dd091dd9abc454e29dda114987fe422",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": true,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 30,
+      "N_GT_supported": 43,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 17,
+        "resize": 7,
+        "delete": 4,
+        "add": 19
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 20,
+          "iou": 0.9559663859038949
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 19,
+          "iou": 0.7767316341867353
+        },
+        {
+          "kind": "resize",
+          "pred_index": 2,
+          "gt_index": 37,
+          "iou": 0.6450462149808923
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 22,
+          "iou": 0.7635062629196461
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 35,
+          "iou": 0.7887944482144605
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 33,
+          "iou": 0.8376931957958205
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 24,
+          "iou": 0.8323175516320154
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 25,
+          "iou": 0.8513810873955052
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 32,
+          "iou": 0.8453321675536792
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 16,
+          "iou": 0.8703967589022755
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 18,
+          "iou": 0.817007028073493
+        },
+        {
+          "kind": "resize",
+          "pred_index": 11,
+          "gt_index": 13,
+          "iou": 0.5477798220209936
+        },
+        {
+          "kind": "resize",
+          "pred_index": 12,
+          "gt_index": 31,
+          "iou": 0.5767738692637934
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 17,
+          "iou": 0.8783234715372324
+        },
+        {
+          "kind": "resize",
+          "pred_index": 14,
+          "gt_index": 23,
+          "iou": 0.5374469449531386
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 9,
+          "iou": 0.9104916477835157
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 10,
+          "iou": 0.7698743901358717
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 12,
+          "iou": 0.8173743420285681
+        },
+        {
+          "kind": "resize",
+          "pred_index": 18,
+          "gt_index": 15,
+          "iou": 0.5798331426514062
+        },
+        {
+          "kind": "resize",
+          "pred_index": 20,
+          "gt_index": 4,
+          "iou": 0.6433176532103955
+        },
+        {
+          "kind": "TP",
+          "pred_index": 21,
+          "gt_index": 34,
+          "iou": 0.8015863431521842
+        },
+        {
+          "kind": "resize",
+          "pred_index": 24,
+          "gt_index": 3,
+          "iou": 0.7015440799612754
+        },
+        {
+          "kind": "TP",
+          "pred_index": 25,
+          "gt_index": 6,
+          "iou": 0.8147154867530767
+        },
+        {
+          "kind": "TP",
+          "pred_index": 27,
+          "gt_index": 41,
+          "iou": 0.8453153663372033
+        },
+        {
+          "kind": "delete",
+          "pred_index": 19
+        },
+        {
+          "kind": "delete",
+          "pred_index": 22
+        },
+        {
+          "kind": "delete",
+          "pred_index": 23
+        },
+        {
+          "kind": "delete",
+          "pred_index": 26
+        },
+        {
+          "kind": "add",
+          "gt_index": 0
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        },
+        {
+          "kind": "add",
+          "gt_index": 26
+        },
+        {
+          "kind": "add",
+          "gt_index": 27
+        },
+        {
+          "kind": "add",
+          "gt_index": 28
+        },
+        {
+          "kind": "add",
+          "gt_index": 29
+        },
+        {
+          "kind": "add",
+          "gt_index": 30
+        },
+        {
+          "kind": "add",
+          "gt_index": 36
+        },
+        {
+          "kind": "add",
+          "gt_index": 38
+        },
+        {
+          "kind": "add",
+          "gt_index": 39
+        },
+        {
+          "kind": "add",
+          "gt_index": 40
+        },
+        {
+          "kind": "add",
+          "gt_index": 42
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 22,
+      "N_GT_supported": 43,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 24,
+        "resize": 1,
+        "delete": 3,
+        "add": 18
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 20,
+          "iou": 0.9559663859038949
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 19,
+          "iou": 0.7767316341867353
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 37,
+          "iou": 0.6450462149808923
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 22,
+          "iou": 0.7635062629196461
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 35,
+          "iou": 0.7887944482144605
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 33,
+          "iou": 0.8376931957958205
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 24,
+          "iou": 0.8323175516320154
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 25,
+          "iou": 0.8513810873955052
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 32,
+          "iou": 0.8453321675536792
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 16,
+          "iou": 0.8703967589022755
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 18,
+          "iou": 0.817007028073493
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 13,
+          "iou": 0.5477798220209936
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 31,
+          "iou": 0.5767738692637934
+        },
+        {
+          "kind": "TP",
+          "pred_index": 13,
+          "gt_index": 17,
+          "iou": 0.8783234715372324
+        },
+        {
+          "kind": "TP",
+          "pred_index": 14,
+          "gt_index": 23,
+          "iou": 0.5374469449531386
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 9,
+          "iou": 0.9104916477835157
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 10,
+          "iou": 0.7698743901358717
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 12,
+          "iou": 0.8173743420285681
+        },
+        {
+          "kind": "TP",
+          "pred_index": 18,
+          "gt_index": 15,
+          "iou": 0.5798331426514062
+        },
+        {
+          "kind": "TP",
+          "pred_index": 20,
+          "gt_index": 4,
+          "iou": 0.6433176532103955
+        },
+        {
+          "kind": "TP",
+          "pred_index": 21,
+          "gt_index": 34,
+          "iou": 0.8015863431521842
+        },
+        {
+          "kind": "TP",
+          "pred_index": 24,
+          "gt_index": 3,
+          "iou": 0.7015440799612754
+        },
+        {
+          "kind": "TP",
+          "pred_index": 25,
+          "gt_index": 6,
+          "iou": 0.8147154867530767
+        },
+        {
+          "kind": "TP",
+          "pred_index": 27,
+          "gt_index": 41,
+          "iou": 0.8453153663372033
+        },
+        {
+          "kind": "resize",
+          "pred_index": 19,
+          "gt_index": 40,
+          "iou": 0.3832751026435097
+        },
+        {
+          "kind": "delete",
+          "pred_index": 22
+        },
+        {
+          "kind": "delete",
+          "pred_index": 23
+        },
+        {
+          "kind": "delete",
+          "pred_index": 26
+        },
+        {
+          "kind": "add",
+          "gt_index": 0
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        },
+        {
+          "kind": "add",
+          "gt_index": 26
+        },
+        {
+          "kind": "add",
+          "gt_index": 27
+        },
+        {
+          "kind": "add",
+          "gt_index": 28
+        },
+        {
+          "kind": "add",
+          "gt_index": 29
+        },
+        {
+          "kind": "add",
+          "gt_index": 30
+        },
+        {
+          "kind": "add",
+          "gt_index": 36
+        },
+        {
+          "kind": "add",
+          "gt_index": 38
+        },
+        {
+          "kind": "add",
+          "gt_index": 39
+        },
+        {
+          "kind": "add",
+          "gt_index": 42
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -8,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 16,
+    "image_id": "c18e4ce3-2a594c39",
+    "split": "Tune",
+    "GT_sha256": "9bd782d7b4e27b0621a1e6fdca7b0ad8ae41d4083c5566fc5ff37c010e55eeef",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 4,
+      "N_GT_supported": 13,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 9,
+        "add": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 10,
+          "iou": 0.977992412414026
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 11,
+          "iou": 0.9569316792304844
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 7,
+          "iou": 0.9324473640797886
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 8,
+          "iou": 0.9198970042181073
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 9,
+          "iou": 0.9315798518964995
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 5,
+          "iou": 0.8532414346626097
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 0,
+          "iou": 0.9513843753998302
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 12,
+          "iou": 0.8610366849450005
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 3,
+          "iou": 0.7503917884105945
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 4,
+      "N_GT_supported": 13,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 9,
+        "add": 4
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 10,
+          "iou": 0.977992412414026
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 11,
+          "iou": 0.9569316792304844
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 7,
+          "iou": 0.9324473640797886
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 8,
+          "iou": 0.9198970042181073
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 9,
+          "iou": 0.9315798518964995
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 5,
+          "iou": 0.8532414346626097
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 0,
+          "iou": 0.9513843753998302
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 12,
+          "iou": 0.8610366849450005
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 3,
+          "iou": 0.7503917884105945
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": 0,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 17,
+    "image_id": "c1c6903c-922c5fce",
+    "split": "Tune",
+    "GT_sha256": "0c929e059c2a8568e35cf7c6341ca88ab9a5f5c668a5fadea4f58f87f4b16f50",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 16,
+      "N_GT_supported": 22,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 6,
+        "resize": 3,
+        "add": 13
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 0,
+          "iou": 0.933745643550449
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 6,
+          "iou": 0.7980685648091416
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 2,
+          "iou": 0.8883591450689363
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 1,
+          "iou": 0.7728312053583857
+        },
+        {
+          "kind": "resize",
+          "pred_index": 4,
+          "gt_index": 3,
+          "iou": 0.671948479733917
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 19,
+          "iou": 0.8523058912211579
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 7,
+          "iou": 0.8721096446234162
+        },
+        {
+          "kind": "resize",
+          "pred_index": 7,
+          "gt_index": 4,
+          "iou": 0.641983333116278
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 10,
+          "iou": 0.7428909576959204
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        },
+        {
+          "kind": "add",
+          "gt_index": 17
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 20
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 13,
+      "N_GT_supported": 22,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 9,
+        "add": 13
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 0,
+          "iou": 0.933745643550449
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 6,
+          "iou": 0.7980685648091416
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 2,
+          "iou": 0.8883591450689363
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 1,
+          "iou": 0.7728312053583857
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 3,
+          "iou": 0.671948479733917
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 19,
+          "iou": 0.8523058912211579
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 7,
+          "iou": 0.8721096446234162
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 4,
+          "iou": 0.641983333116278
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 10,
+          "iou": 0.7428909576959204
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 16
+        },
+        {
+          "kind": "add",
+          "gt_index": 17
+        },
+        {
+          "kind": "add",
+          "gt_index": 18
+        },
+        {
+          "kind": "add",
+          "gt_index": 20
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -3,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 18,
+    "image_id": "c6549c4a-21436fe0",
+    "split": "Tune",
+    "GT_sha256": "b7a77d8e109061cddd289d919cf55e6e4b55de50933c5c10805d93efdd4cd4b7",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 1,
+      "N_GT_supported": 9,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 8,
+        "resize": 1
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 7,
+          "iou": 0.9813565172655109
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 8,
+          "iou": 0.9711344185551001
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 5,
+          "iou": 0.9582217276729451
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 4,
+          "iou": 0.9096170106952502
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 0,
+          "iou": 0.8363065119900353
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 2,
+          "iou": 0.89321345121666
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 3,
+          "iou": 0.8828096380460535
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.8158118951378485
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 1,
+          "iou": 0.7167734190256612
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 0,
+      "N_GT_supported": 9,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 9
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 7,
+          "iou": 0.9813565172655109
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 8,
+          "iou": 0.9711344185551001
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 5,
+          "iou": 0.9582217276729451
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 4,
+          "iou": 0.9096170106952502
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 0,
+          "iou": 0.8363065119900353
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 2,
+          "iou": 0.89321345121666
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 3,
+          "iou": 0.8828096380460535
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 6,
+          "iou": 0.8158118951378485
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 1,
+          "iou": 0.7167734190256612
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -1,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 19,
+    "image_id": "c6bb2e07-b043bd9e",
+    "split": "Tune",
+    "GT_sha256": "e695aafc7bb494ffb6732d7f89cebd47d8a0ee538126aa119c187f93b5cba26a",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 15,
+      "N_GT_supported": 28,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 14,
+        "resize": 3,
+        "delete": 1,
+        "add": 11
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 26,
+          "iou": 0.9690267475364279
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 24,
+          "iou": 0.9235479734100864
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 25,
+          "iou": 0.8971957768718879
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 23,
+          "iou": 0.9489767019085712
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 18,
+          "iou": 0.8838407293836257
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 3,
+          "iou": 0.9163080198389819
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 20,
+          "iou": 0.8834201936080402
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 17,
+          "iou": 0.838870083219452
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 11,
+          "iou": 0.8676142695724757
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 4,
+          "iou": 0.8013105468207256
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 10,
+          "iou": 0.9447509002657336
+        },
+        {
+          "kind": "resize",
+          "pred_index": 11,
+          "gt_index": 0,
+          "iou": 0.658797819520647
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 9,
+          "iou": 0.7953305474864345
+        },
+        {
+          "kind": "TP",
+          "pred_index": 14,
+          "gt_index": 12,
+          "iou": 0.7922074251427014
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 19,
+          "iou": 0.845052914739621
+        },
+        {
+          "kind": "resize",
+          "pred_index": 16,
+          "gt_index": 21,
+          "iou": 0.7273691433370589
+        },
+        {
+          "kind": "resize",
+          "pred_index": 17,
+          "gt_index": 16,
+          "iou": 0.6631171080179293
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 27
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 12,
+      "N_GT_supported": 28,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 17,
+        "delete": 1,
+        "add": 11
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 26,
+          "iou": 0.9690267475364279
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 24,
+          "iou": 0.9235479734100864
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 25,
+          "iou": 0.8971957768718879
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 23,
+          "iou": 0.9489767019085712
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 18,
+          "iou": 0.8838407293836257
+        },
+        {
+          "kind": "TP",
+          "pred_index": 5,
+          "gt_index": 3,
+          "iou": 0.9163080198389819
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 20,
+          "iou": 0.8834201936080402
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 17,
+          "iou": 0.838870083219452
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 11,
+          "iou": 0.8676142695724757
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 4,
+          "iou": 0.8013105468207256
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 10,
+          "iou": 0.9447509002657336
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 0,
+          "iou": 0.658797819520647
+        },
+        {
+          "kind": "TP",
+          "pred_index": 12,
+          "gt_index": 9,
+          "iou": 0.7953305474864345
+        },
+        {
+          "kind": "TP",
+          "pred_index": 14,
+          "gt_index": 12,
+          "iou": 0.7922074251427014
+        },
+        {
+          "kind": "TP",
+          "pred_index": 15,
+          "gt_index": 19,
+          "iou": 0.845052914739621
+        },
+        {
+          "kind": "TP",
+          "pred_index": 16,
+          "gt_index": 21,
+          "iou": 0.7273691433370589
+        },
+        {
+          "kind": "TP",
+          "pred_index": 17,
+          "gt_index": 16,
+          "iou": 0.6631171080179293
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 6
+        },
+        {
+          "kind": "add",
+          "gt_index": 7
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 27
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -3,
+    "reference_is_diagnostic_only": true
+  },
+  {
+    "review_index": 20,
+    "image_id": "c95fecc3-4a1dd709",
+    "split": "Tune",
+    "GT_sha256": "268edf6f870266f3e5d44e535efcf006e1c000973643aac7926ae7247eb8eec7",
+    "primary_matches_received_target": true,
+    "corrected_GT_case": false,
+    "primary_policy": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "reference_policy": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "ignore_ioa": 0.5
+    },
+    "primary": {
+      "B_full": 26,
+      "N_GT_supported": 29,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 6,
+        "resize": 5,
+        "delete": 3,
+        "add": 18
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 24,
+          "iou": 0.9017850948132523
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 25,
+          "iou": 0.8520248572914376
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 20,
+          "iou": 0.857609312897251
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 23,
+          "iou": 0.8976985127530506
+        },
+        {
+          "kind": "resize",
+          "pred_index": 4,
+          "gt_index": 17,
+          "iou": 0.6962934271091912
+        },
+        {
+          "kind": "resize",
+          "pred_index": 6,
+          "gt_index": 7,
+          "iou": 0.5125053077039402
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 26,
+          "iou": 0.8646700896888773
+        },
+        {
+          "kind": "resize",
+          "pred_index": 8,
+          "gt_index": 16,
+          "iou": 0.5623664783548352
+        },
+        {
+          "kind": "resize",
+          "pred_index": 9,
+          "gt_index": 6,
+          "iou": 0.6062154498434665
+        },
+        {
+          "kind": "resize",
+          "pred_index": 10,
+          "gt_index": 13,
+          "iou": 0.7440813839972406
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 18,
+          "iou": 0.7630228027806291
+        },
+        {
+          "kind": "delete",
+          "pred_index": 5
+        },
+        {
+          "kind": "delete",
+          "pred_index": 12
+        },
+        {
+          "kind": "delete",
+          "pred_index": 13
+        },
+        {
+          "kind": "add",
+          "gt_index": 0
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 3
+        },
+        {
+          "kind": "add",
+          "gt_index": 4
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 19
+        },
+        {
+          "kind": "add",
+          "gt_index": 21
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 27
+        },
+        {
+          "kind": "add",
+          "gt_index": 28
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "r2_reference": {
+      "B_full": 19,
+      "N_GT_supported": 29,
+      "N_GT_unsupported_by_class": {},
+      "counts": {
+        "TP": 11,
+        "resize": 2,
+        "delete": 1,
+        "add": 16
+      },
+      "operations": [
+        {
+          "kind": "TP",
+          "pred_index": 0,
+          "gt_index": 24,
+          "iou": 0.9017850948132523
+        },
+        {
+          "kind": "TP",
+          "pred_index": 1,
+          "gt_index": 25,
+          "iou": 0.8520248572914376
+        },
+        {
+          "kind": "TP",
+          "pred_index": 2,
+          "gt_index": 20,
+          "iou": 0.857609312897251
+        },
+        {
+          "kind": "TP",
+          "pred_index": 3,
+          "gt_index": 23,
+          "iou": 0.8976985127530506
+        },
+        {
+          "kind": "TP",
+          "pred_index": 4,
+          "gt_index": 17,
+          "iou": 0.6962934271091912
+        },
+        {
+          "kind": "TP",
+          "pred_index": 6,
+          "gt_index": 7,
+          "iou": 0.5125053077039402
+        },
+        {
+          "kind": "TP",
+          "pred_index": 7,
+          "gt_index": 26,
+          "iou": 0.8646700896888773
+        },
+        {
+          "kind": "TP",
+          "pred_index": 8,
+          "gt_index": 16,
+          "iou": 0.5623664783548352
+        },
+        {
+          "kind": "TP",
+          "pred_index": 9,
+          "gt_index": 6,
+          "iou": 0.6062154498434665
+        },
+        {
+          "kind": "TP",
+          "pred_index": 10,
+          "gt_index": 13,
+          "iou": 0.7440813839972406
+        },
+        {
+          "kind": "TP",
+          "pred_index": 11,
+          "gt_index": 18,
+          "iou": 0.7630228027806291
+        },
+        {
+          "kind": "resize",
+          "pred_index": 12,
+          "gt_index": 21,
+          "iou": 0.48609062182534507
+        },
+        {
+          "kind": "resize",
+          "pred_index": 13,
+          "gt_index": 4,
+          "iou": 0.38522451063208635
+        },
+        {
+          "kind": "delete",
+          "pred_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 0
+        },
+        {
+          "kind": "add",
+          "gt_index": 1
+        },
+        {
+          "kind": "add",
+          "gt_index": 2
+        },
+        {
+          "kind": "add",
+          "gt_index": 3
+        },
+        {
+          "kind": "add",
+          "gt_index": 5
+        },
+        {
+          "kind": "add",
+          "gt_index": 8
+        },
+        {
+          "kind": "add",
+          "gt_index": 9
+        },
+        {
+          "kind": "add",
+          "gt_index": 10
+        },
+        {
+          "kind": "add",
+          "gt_index": 11
+        },
+        {
+          "kind": "add",
+          "gt_index": 12
+        },
+        {
+          "kind": "add",
+          "gt_index": 14
+        },
+        {
+          "kind": "add",
+          "gt_index": 15
+        },
+        {
+          "kind": "add",
+          "gt_index": 19
+        },
+        {
+          "kind": "add",
+          "gt_index": 22
+        },
+        {
+          "kind": "add",
+          "gt_index": 27
+        },
+        {
+          "kind": "add",
+          "gt_index": 28
+        }
+      ],
+      "needs_adjudication": false,
+      "review_reasons": []
+    },
+    "delta_B_full_r2_minus_primary": -7,
+    "reference_is_diagnostic_only": true
+  }
+]

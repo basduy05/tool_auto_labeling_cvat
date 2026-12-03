@@ -1,0 +1,20 @@
+{
+  "negative_receipt_checks": [
+    {
+      "case": "bad_manifest_hash",
+      "rejected": true,
+      "error": "Upstream hash mismatch: manifest"
+    },
+    {
+      "case": "path_traversal",
+      "rejected": true,
+      "error": "'C:\\\\Users\\\\Laptop\\\\Documents\\\\Codex\\\\2026-12-02\\\\new-chat\\\\outputs\\\\t04_upstream_negative_wz28f2bv\\\\path_traversal\\\\outside.txt' is not in the subpath of 'C:\\\\Users\\\\Laptop\\\\Documents\\\\Codex\\\\2026-12-02\\\\new-chat\\\\outputs\\\\t04_upstream_negative_wz28f2bv\\\\path_traversal\\\\received'"
+    }
+  ],
+  "metrics_equal_local_candidate": true,
+  "all_candidate_image_predictions_equal_local_candidate": true,
+  "selected_model_parameters_equal_local_candidate": true,
+  "old_v2_artifact_unchanged": true,
+  "T04_received_archive_sha256": "aa49c10784f00e11893d9139b78634e021dceb1972b015b7632c076abde411b3",
+  "T13_peer_review": "not_recorded"
+}

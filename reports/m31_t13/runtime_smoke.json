@@ -1,0 +1,14 @@
+{
+  "checked_at_utc": "2026-12-03T05:34:11.686742+00:00",
+  "images": 400,
+  "routes": {
+    "Hybrid-assisted": 345,
+    "Manual": 51,
+    "Full-assisted": 4
+  },
+  "artifact_hash_verified": true,
+  "schema_checks_passed": true,
+  "raw_unchanged": true,
+  "training_runtime_feature_parity_passed": true,
+  "scope": "Tune functional audit only; no release or Pilot effectiveness claim."
+}

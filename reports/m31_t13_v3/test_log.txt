@@ -1,0 +1,50 @@
+test_api_missing_metadata_manual_and_gt_rejected (test_t09_api.TestT09API.test_api_missing_metadata_manual_and_gt_rejected) ... ok
+test_api_rejects_mismatched_envelope_and_unknown_baseline (test_t09_api.TestT09API.test_api_rejects_mismatched_envelope_and_unknown_baseline) ... ok
+test_api_uses_same_core_and_forwards_metadata (test_t09_api.TestT09API.test_api_uses_same_core_and_forwards_metadata) ... ok
+test_geometry_health_matches_existing_autocvat_rectangle_audit (test_t09_api.TestT09API.test_geometry_health_matches_existing_autocvat_rectangle_audit) ... ok
+test_all_three_routes_and_qc_flag (test_t09_rules.TestT09Rules.test_all_three_routes_and_qc_flag) ... ok
+test_b0_is_exact_mean_confidence (test_t09_rules.TestT09Rules.test_b0_is_exact_mean_confidence) ... ok
+test_bad_rules_or_fake_calibration_are_rejected (test_t09_rules.TestT09Rules.test_bad_rules_or_fake_calibration_are_rejected) ... ok
+test_cli_invalid_nonobject_records_still_return_manual (test_t09_rules.TestT09Rules.test_cli_invalid_nonobject_records_still_return_manual) ... ok
+test_cli_uses_same_core_and_excludes_holdouts (test_t09_rules.TestT09Rules.test_cli_uses_same_core_and_excludes_holdouts) ... ok
+test_duplicate_and_overlap_flags_protect_both_boxes (test_t09_rules.TestT09Rules.test_duplicate_and_overlap_flags_protect_both_boxes) ... ok
+test_gray_box_stays_in_raw_and_xml_preview (test_t09_rules.TestT09Rules.test_gray_box_stays_in_raw_and_xml_preview) ... ok
+test_gt_is_rejected_even_nested_null_and_metadata (test_t09_rules.TestT09Rules.test_gt_is_rejected_even_nested_null_and_metadata) ... ok
+test_inference_cli_does_not_run_detector_on_holdouts (test_t09_rules.TestT09Rules.test_inference_cli_does_not_run_detector_on_holdouts) ... ok
+test_input_hash_mismatch_does_not_propose_dropping_boxes (test_t09_rules.TestT09Rules.test_input_hash_mismatch_does_not_propose_dropping_boxes) ... ok
+test_malformed_inputs_fail_closed_without_nan_or_crash (test_t09_rules.TestT09Rules.test_malformed_inputs_fail_closed_without_nan_or_crash) ... ok
+test_manifest_whitelist_hash_join_and_duplicate_guard (test_t09_rules.TestT09Rules.test_manifest_whitelist_hash_join_and_duplicate_guard) ... ok
+test_manual_preview_is_empty_but_raw_export_can_restore_boxes (test_t09_rules.TestT09Rules.test_manual_preview_is_empty_but_raw_export_can_restore_boxes) ... ok
+test_metadata_adverse_context_prevents_full_only_in_b1 (test_t09_rules.TestT09Rules.test_metadata_adverse_context_prevents_full_only_in_b1) ... ok
+test_missing_unknown_and_undefined_metadata_go_manual (test_t09_rules.TestT09Rules.test_missing_unknown_and_undefined_metadata_go_manual) ... ok
+test_small_and_edge_boxes_review_without_clipping (test_t09_rules.TestT09Rules.test_small_and_edge_boxes_review_without_clipping) ... ok
+test_threshold_boundaries_are_versioned_and_gray_is_review (test_t09_rules.TestT09Rules.test_threshold_boundaries_are_versioned_and_gray_is_review) ... ok
+test_unsupported_classes_are_never_kept_or_relabelled (test_t09_rules.TestT09Rules.test_unsupported_classes_are_never_kept_or_relabelled) ... ok
+test_zero_box_has_no_claim_of_zero_effort_or_perfect_quality (test_t09_rules.TestT09Rules.test_zero_box_has_no_claim_of_zero_effort_or_perfect_quality) ... ok
+test_artifact_roundtrip_corruption_schema_and_versions (test_t13.TestT13.test_artifact_roundtrip_corruption_schema_and_versions) ... ok
+test_cli_opt_in_artifact_calls_same_core (test_t13.TestT13.test_cli_opt_in_artifact_calls_same_core) ... ok
+test_cli_rejects_conflicting_baseline_and_estimator (test_t13.TestT13.test_cli_rejects_conflicting_baseline_and_estimator) ... ok
+test_feature_schema_order_missing_zero_and_unsupported (test_t13.TestT13.test_feature_schema_order_missing_zero_and_unsupported) ... ok
+test_features_no_gt_and_identity_not_feature (test_t13.TestT13.test_features_no_gt_and_identity_not_feature) ... ok
+test_loader_rejects_hash_label_order_and_scene_leakage (test_t13.TestT13.test_loader_rejects_hash_label_order_and_scene_leakage) ... ok
+test_loader_splits_exclusions_and_tune_flag (test_t13.TestT13.test_loader_splits_exclusions_and_tune_flag) ... ok
+test_metrics_one_class_and_constant_spearman_are_na (test_t13.TestT13.test_metrics_one_class_and_constant_spearman_are_na) ... ok
+test_rules_fallback_is_explicit_and_heuristic (test_t13.TestT13.test_rules_fallback_is_explicit_and_heuristic) ... ok
+test_runtime_ml_raw_qc_and_missing_metadata (test_t13.TestT13.test_runtime_ml_raw_qc_and_missing_metadata) ... ok
+test_runtime_model_identity_rules_and_score_guards (test_t13.TestT13.test_runtime_model_identity_rules_and_score_guards) ... ok
+test_selection_uses_all_preregistered_gates_and_fallback (test_t13.TestT13.test_selection_uses_all_preregistered_gates_and_fallback) ... ok
+test_identity_and_out_of_range_rejected (test_t13_revision.TestReviewRevision.test_identity_and_out_of_range_rejected) ... ok
+test_one_category_only_and_original_immutable (test_t13_revision.TestReviewRevision.test_one_category_only_and_original_immutable) ... ok
+test_unsupported_amendment_rejected (test_t13_revision.TestReviewRevision.test_unsupported_amendment_rejected) ... ok
+test_wrong_old_label_rejected (test_t13_revision.TestReviewRevision.test_wrong_old_label_rejected) ... ok
+test_class_mismatch_regression_yields_fp1_fn1_tp0 (test_m31_t05.TestM31T05EvaluatorAndIdentity.test_class_mismatch_regression_yields_fp1_fn1_tp0) ... ok
+test_cocoeval_confidence_ranking_and_unavailable_na (test_m31_t05.TestM31T05EvaluatorAndIdentity.test_cocoeval_confidence_ranking_and_unavailable_na) ... ok
+test_golden_endpoint_class_mismatch_regression (test_m31_t05.TestM31T05EvaluatorAndIdentity.test_golden_endpoint_class_mismatch_regression) ... ok
+test_adapter_normalization_schema_and_coco7_scope (test_m31_t05.TestM31T05AdapterCoreCLIRoundTrip.test_adapter_normalization_schema_and_coco7_scope) ... ok
+test_exporter_roundtrip_and_cli_cache_and_live_m31_endpoint (test_m31_t05.TestM31T05AdapterCoreCLIRoundTrip.test_exporter_roundtrip_and_cli_cache_and_live_m31_endpoint) ... ok
+test_zero_box_and_gt_rejection (test_m31_t05.TestM31T05AdapterCoreCLIRoundTrip.test_zero_box_and_gt_rejection) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 21.184s
+
+OK

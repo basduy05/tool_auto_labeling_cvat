@@ -1,0 +1,74 @@
+{
+  "experiment": {
+    "schema_version": "m31.t13.experiment.v1",
+    "experiment_id": "t13_cpu_v3_upstream_T04v2",
+    "seed": 42,
+    "n_jobs": 1,
+    "status": "T04_v2_received_verified_pending_T13_peer_review",
+    "matching_policy": {
+      "pair_iou": 0.5,
+      "keep_iou": 0.75
+    },
+    "baseline_readout": {
+      "model": "StandardScaler_Ridge",
+      "alpha": 1.0,
+      "fit_split": "MetaTrain",
+      "B0_features": [
+        "proxy_burden",
+        "n_supported"
+      ],
+      "B1_features": [
+        "proxy_burden",
+        "n_supported",
+        "metadata_valid",
+        "metadata_adverse"
+      ]
+    },
+    "candidates": {
+      "linear_cpu": {
+        "classifier": "LogisticRegression",
+        "C": 1.0,
+        "max_iter": 1000,
+        "regressor": "Ridge",
+        "alpha": 1.0
+      },
+      "extra_trees_cpu": {
+        "classifier": "ExtraTreesClassifier",
+        "classifier_trees": 120,
+        "classifier_max_depth": 12,
+        "classifier_min_samples_leaf": 10,
+        "regressor": "ExtraTreesRegressor",
+        "regressor_trees": 160,
+        "regressor_max_depth": 12,
+        "regressor_min_samples_leaf": 3
+      }
+    },
+    "selection": {
+      "primary": "Tune MAE_B_full ascending",
+      "tie_breakers": [
+        "MAE_N_GT_supported ascending",
+        "box_Brier ascending",
+        "candidate_id ascending"
+      ],
+      "eligibility": "Improve MAE_B_full over both fitted baseline readouts, do not worsen MAE_N_GT_supported over the better readout, and do not worsen box Brier over the better raw B0/B1 scores",
+      "epsilon": 1e-09,
+      "fallback": "B1 rules; no claimed ML advantage"
+    },
+    "notes": [
+      "All hyperparameters, readouts and selection gates are implementation choices, not WBS-prescribed constants.",
+      "No model/transformer is fit on Tune, Calib, Test or Pilot.",
+      "Raw B0/B1 proxy burden is not reported as a measured B_full MAE. Readout rows are explicitly supervised baseline derivatives.",
+      "Run against exact received upstream T04 v2 GT/targets/manifest hashes; no hyperparameter or candidate changes. T13 peer review pending."
+    ]
+  },
+  "config_sha256": "a8a7f3d6be84f334ed7ccc0b75f4499ffc16567fe875d39418beb2154110768c",
+  "inputs_sha256": {
+    "predictions": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+    "manifest": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+    "targets": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c",
+    "selection": "aa34b881e57d4ef2765f5aac3ad1d95a59d04a91580e4f4b8e3572de49c496de",
+    "regression": "75646ecaf39c86acc005185cd7b90966a5f30276d034662a952099036429b690"
+  },
+  "rules_sha256": "9c478cd537166b05a99b999b40ab5e56a9a14ca318e8b76cbb9eed2b23935507",
+  "status": "Recorded before fitting or computing Tune metrics."
+}

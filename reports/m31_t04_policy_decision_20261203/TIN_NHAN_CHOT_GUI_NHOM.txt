@@ -1,0 +1,13 @@
+Mọi người ơi, mình chốt giữ matcher primary pair_iou=0.50, keep_iou=0.75 và bốn GT Tune đã sửa của Hùng trong T04_v2_20261203.
+
+Quy ước dự án: đèn tín hiệu dành cho người đi bộ được tính vào lớp traffic light. Quyết định này chốt căn cứ cho c1504278-565f9d8f.
+
+Đã bổ sung ghi rõ thay đổi trong Phương án dự kiến.md và thêm hàm R2 bốn lượt 0.10/0.50 để đối chiếu riêng. R2 chỉ là tham chiếu offline, không thay targets chính, không chọn lại model/policy theo cách chấm cho số đẹp hơn.
+
+Đã đối chiếu 20 ảnh Tune: primary tái lập đúng 20/20 targets đã nhận. Tổng công máy tính primary=261, R2=172. Không coi các số này là đếm tay sau sửa hoặc kết quả Test.
+
+Targets, estimator T13 và calibration/policy T14 giữ nguyên byte/hash. T13 đã có bản v3 chạy trên T04 v2. Không cần chạy lại fit/calibration chỉ vì bổ sung quy ước và hàm tham chiếu khi dữ liệu không đổi.
+
+Còn bốn dòng human_count_v2_after_change cần rà thật sau sửa. File CSV đính kèm để trống các ô người rà. Nếu kết quả rà làm thay đổi GT/targets thì sinh version mới và chạy lại phần T13/T14 bị ảnh hưởng.
+
+Nhờ Hùng đồng bộ ghi chú quyết định trong hồ sơ T04; sửa đường dẫn check_t02_manifest.py, đưa CSV review ra ngoài ZIP và phối hợp Duy xử lý ZIP trên nhánh T04. Các việc này chưa được sửa hộ trong gói quyết định của mình.

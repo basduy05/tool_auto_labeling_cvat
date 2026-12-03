@@ -1,0 +1,29 @@
+{
+  "version": "T13_v2_local_review_candidate",
+  "status": "local_review_candidate_pending_Hung_T04_GT_confirmation_and_T13_review",
+  "selected_candidate": "linear_cpu",
+  "model_mode": "ml",
+  "fit_images": 996,
+  "tune_images": 400,
+  "fit_TP": 11515,
+  "fit_FP": 2686,
+  "tune_TP": 4670,
+  "tune_FP": 1014,
+  "MAE_B_full": 3.53946381641327,
+  "MAE_N_GT_supported": 3.3739515551279875,
+  "Spearman_B_full": 0.802275874439541,
+  "box_Brier": 0.11467640640063145,
+  "MAE_gain_vs_B1_readout_percent_same_v2_targets": 0.7831788267346247,
+  "tests_passed": 45,
+  "routes": {
+    "Hybrid-assisted": 345,
+    "Manual": 51,
+    "Full-assisted": 4
+  },
+  "Hung_T04_GT_approval": "not_received",
+  "T13_peer_approval": "not_received",
+  "revised_human_counts_for_four_images": "pending",
+  "T14_started": false,
+  "v1_model_and_source_inputs_preserved": true,
+  "git_pushed": false
+}
