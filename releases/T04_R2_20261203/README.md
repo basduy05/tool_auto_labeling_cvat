@@ -32,3 +32,7 @@ Codex đã xem các hình đối chiếu và tính lại từ tọa độ, lớp
 ## Kết quả rà tay R2 của Phạm Mạnh Hùng
 
 Đã nhận đủ số đếm của 20 ảnh Tune. Người rà ghi 165 thao tác, R2 tính 172. Có 17 ảnh khớp. Ảnh 04, 05 và 07 lệch lần lượt 2, 3 và 2 thao tác. Cột notes_R2 trong reports/targets_review.csv liệt kê các khung chương trình tính ở ba ảnh này. Bảng rà tay ghi tổng theo ảnh nên chưa thể xác định quyết định của người rà cho từng khung.
+
+## Kết quả chốt sau đối chiếu từng khung
+
+Ảnh 04 chốt 2 lần xóa. Hai khung dự đoán đều có IoU bằng 0 với tất cả khung chuẩn. Ảnh 05 chốt 8 thao tác, gồm 2 khung dư và 6 khung thiếu. Ảnh 07 chốt 4 thao tác, gồm 2 lần sửa khung cùng lớp và 2 lần thêm khung thiếu. Chi tiết từng cặp khung và IoU nằm trong R2_adjudication của evaluator_regression.json. Cột final_count_R2 ghi kết quả chốt cho cả 20 ảnh, tổng 172 thao tác. Cả ba chênh lệch ban đầu đã được xử lý.

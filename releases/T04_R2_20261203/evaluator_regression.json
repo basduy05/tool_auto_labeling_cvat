@@ -8,7 +8,7 @@
     "keep_iou": 0.5,
     "approval": "R2 approved by Nhat Anh and Duy as relayed by Hung"
   },
-  "human_review_status": "20/20 R2 manual counts submitted; 17 agree and 3 differ from R2",
+  "human_review_status": "20/20 submitted; 3 initial discrepancies adjudicated under R2; 0 unresolved",
   "rows": 2000,
   "detection_outcomes_equal_to_v2": 2000,
   "B_full": 16569,
@@ -59,5 +59,166 @@
     "human_edits": 165,
     "R2_edits": 172,
     "source": "reports/targets_review.csv"
+  },
+  "R2_adjudication": {
+    "resolved": 3,
+    "unresolved": 0,
+    "final_edits_20_images": 172,
+    "decisions": [
+      {
+        "image_id": "b4e3816e-6cd8a1fe",
+        "human_count": 0,
+        "final_count": 2,
+        "operations": [
+          {
+            "kind": "delete",
+            "pred": 6,
+            "gt": null,
+            "pred_class": "traffic sign",
+            "max_iou_any_box": 0.0
+          },
+          {
+            "kind": "delete",
+            "pred": 8,
+            "gt": null,
+            "pred_class": "traffic sign",
+            "max_iou_any_box": 0.0
+          }
+        ]
+      },
+      {
+        "image_id": "b68e35b5-0881c831",
+        "human_count": 5,
+        "final_count": 8,
+        "operations": [
+          {
+            "kind": "delete",
+            "pred": 12,
+            "gt": null,
+            "pred_class": "traffic light",
+            "max_iou_any_box": 0.5391,
+            "competing_pair": [
+              12,
+              6
+            ],
+            "assigned_matches": [
+              [
+                "TP",
+                14,
+                6
+              ]
+            ]
+          },
+          {
+            "kind": "delete",
+            "pred": 18,
+            "gt": null,
+            "pred_class": "car",
+            "max_iou_any_box": 0.3712,
+            "competing_pair": [
+              18,
+              24
+            ],
+            "assigned_matches": [
+              [
+                "TP",
+                20,
+                24
+              ]
+            ]
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 4,
+            "gt_class": "traffic sign",
+            "max_iou_any_box": 0.0
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 5,
+            "gt_class": "traffic sign",
+            "max_iou_any_box": 0.0
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 7,
+            "gt_class": "traffic light",
+            "max_iou_any_box": 0.0015
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 8,
+            "gt_class": "traffic light",
+            "max_iou_any_box": 0.0
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 10,
+            "gt_class": "traffic light",
+            "max_iou_any_box": 0.0
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 14,
+            "gt_class": "pedestrian",
+            "max_iou_any_box": 0.0
+          }
+        ]
+      },
+      {
+        "image_id": "b7df0c5f-654d495d",
+        "human_count": 2,
+        "final_count": 4,
+        "operations": [
+          {
+            "kind": "resize",
+            "pred": 19,
+            "gt": 20,
+            "pred_class": "car",
+            "gt_class": "car",
+            "iou": 0.3842
+          },
+          {
+            "kind": "resize",
+            "pred": 14,
+            "gt": 4,
+            "pred_class": "traffic light",
+            "gt_class": "traffic light",
+            "iou": 0.43
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 5,
+            "gt_class": "traffic light",
+            "max_iou_any_box": 0.0
+          },
+          {
+            "kind": "add",
+            "pred": null,
+            "gt": 18,
+            "gt_class": "bus",
+            "max_iou_any_box": 0.1673,
+            "competing_pair": [
+              10,
+              18
+            ],
+            "assigned_matches": [
+              [
+                "TP",
+                10,
+                19
+              ]
+            ]
+          }
+        ]
+      }
+    ]
   }
 }
