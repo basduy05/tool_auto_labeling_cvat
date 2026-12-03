@@ -9,7 +9,7 @@ Ngày lập: 02/12/2026, đối chiếu kế hoạch M31-R2.1 ngày 03/12/2026 �
 - **Log chưa theo schema chung:** widget ghi từng sự kiện theo `autocvat.m31.telemetry.v1`. Schema T-01 `m31.pilot_telemetry.v1` cần một dòng mỗi ảnh, có cả thời gian import, export, QC và sửa lại, mà widget chưa đo. Cần chốt cách đổi trước Pilot (T-19).
 - **Đã kiểm chứng ở đâu:** trên **trang CVAT giả lập** chạy trong headless Chrome, dùng nguyên file `devtools_snippet.js` ([tools/check_m31_panel.py](../../tools/check_m31_panel.py)). Trang này có canvas, ô chọn frame, `window.cvat.job` và REST annotations giả lập.
 - **Đã chạy trên CVAT thật (02/12, `localhost:8080`, job 5):** mở tab, nạp fixture, báo lỗi khi thiếu API, đổi chế độ, start/pause/end. Có 38 sự kiện trong 2 file telemetry xuất ra, đều hợp lệ với schema. Job này không có nhãn khớp nên **chưa áp dụng/hoàn tác lần nào**.
-- **Đã chạy với server thật (03/12):** `server.py` của `main` 5cda5eb, `yolo11m`, một ảnh demo. Widget đọc đúng phản hồi, hiện 5 box và route Hybrid. Chưa chạy với `bdd10_best.pt` của T-03 vì máy này không có file weights.
+- **Đã chạy với server thật (03/12):** `server.py` của `main` dbdbfb6 ở cổng 5000, `yolo11m`, một ảnh demo. Widget gọi trực tiếp và đọc đúng phản hồi, hiện 5 box và route Hybrid. Chưa chạy với `bdd10_best.pt` của T-03 vì máy này không có file weights.
 - **Chưa kiểm chứng:** áp dụng/hoàn tác trên CVAT thật. Trạng thái: `integration_pending`.
 
 ## Bundle
