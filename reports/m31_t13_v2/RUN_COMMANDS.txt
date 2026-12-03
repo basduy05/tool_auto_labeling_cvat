@@ -1,0 +1,13 @@
+ĐỨNG TẠI REPO: D:\tool_auto_labeling_cvat
+
+Kiểm tra artifact đang có (45 tests + audit 400 Tune):
+python -B -m tools.m31_t13.checks --reports reports/m31_t13_v2 --artifact artifacts/m31_t13_v2/estimator.pkl --manifest "C:/Users/Laptop/Documents/Codex/2026-12-02/new-chat/outputs/T04_LocalCandidate_v2_20261203_r1/manifest.jsonl"
+
+CLI dùng chung core:
+python -B -m m31_core.cli audit-cache --predictions reports/m31_t03/prelabels.jsonl --manifest "C:/Users/Laptop/Documents/Codex/2026-12-02/new-chat/outputs/T04_LocalCandidate_v2_20261203_r1/manifest.jsonl" --splits Tune --estimator artifacts/m31_t13_v2/estimator.pkl --out reports/m31_t13_v2/selected_tune_audit.jsonl
+
+Lần fit v2 đã chạy qua tools.m31_t13.review_revision với config cha configs/t13_v1.json, requests/human review gốc trong outputs/T04_TiepNhan_20261203_101630/human_review_received_1796283206163, archive outputT02.zip, T04 source received, predictions reports/m31_t03/prelabels.jsonl, manifest data/manifest.jsonl và selection reports/m31_t03/selection.json.
+Input candidate: C:\Users\Laptop\Documents\Codex\2026-12-02\new-chat\outputs\T04_LocalCandidate_v2_20261203_r1
+Outputs: reports/m31_t13_v2, artifacts/m31_t13_v2, configs/t13_v2_review.json.
+Script từ chối directory đã có dữ liệu/model; muốn thử revision khác phải dùng input/config/report/artifact directory mới. Không mở thêm candidate/hyperparameter theo kết quả Tune.
+Đầu vào T02 archive và frozen cache/selection ở checkout hiện tại là dependency ngoài ZIP. Gói có toàn bộ targets/manifest candidate để kiểm tra/chạy fit, nhưng không có GT gốc đầy đủ 2.000 ảnh hoặc ảnh/weights detector.

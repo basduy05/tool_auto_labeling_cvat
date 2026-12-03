@@ -1,0 +1,62 @@
+{
+  "schema_version": "m31.t13.experiment.v1",
+  "experiment_id": "t13_cpu_v2_review20261203",
+  "seed": 42,
+  "n_jobs": 1,
+  "status": "local_review_candidate_pending_Hung_T04_GT_confirmation_and_T13_review",
+  "matching_policy": {
+    "pair_iou": 0.5,
+    "keep_iou": 0.75
+  },
+  "baseline_readout": {
+    "model": "StandardScaler_Ridge",
+    "alpha": 1.0,
+    "fit_split": "MetaTrain",
+    "B0_features": [
+      "proxy_burden",
+      "n_supported"
+    ],
+    "B1_features": [
+      "proxy_burden",
+      "n_supported",
+      "metadata_valid",
+      "metadata_adverse"
+    ]
+  },
+  "candidates": {
+    "linear_cpu": {
+      "classifier": "LogisticRegression",
+      "C": 1.0,
+      "max_iter": 1000,
+      "regressor": "Ridge",
+      "alpha": 1.0
+    },
+    "extra_trees_cpu": {
+      "classifier": "ExtraTreesClassifier",
+      "classifier_trees": 120,
+      "classifier_max_depth": 12,
+      "classifier_min_samples_leaf": 10,
+      "regressor": "ExtraTreesRegressor",
+      "regressor_trees": 160,
+      "regressor_max_depth": 12,
+      "regressor_min_samples_leaf": 3
+    }
+  },
+  "selection": {
+    "primary": "Tune MAE_B_full ascending",
+    "tie_breakers": [
+      "MAE_N_GT_supported ascending",
+      "box_Brier ascending",
+      "candidate_id ascending"
+    ],
+    "eligibility": "Improve MAE_B_full over both fitted baseline readouts, do not worsen MAE_N_GT_supported over the better readout, and do not worsen box Brier over the better raw B0/B1 scores",
+    "epsilon": 1e-09,
+    "fallback": "B1 rules; no claimed ML advantage"
+  },
+  "notes": [
+    "All hyperparameters, readouts and selection gates are implementation choices, not WBS-prescribed constants.",
+    "No model/transformer is fit on Tune, Calib, Test or Pilot.",
+    "Raw B0/B1 proxy burden is not reported as a measured B_full MAE. Readout rows are explicitly supervised baseline derivatives.",
+    "Local candidate based on four submitted class corrections; peer confirmation and revised-count review pending. No hyperparameter or selection-gate changes."
+  ]
+}

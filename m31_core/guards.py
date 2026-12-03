@@ -10,6 +10,7 @@ FORBIDDEN_GT_KEYS: Tuple[str, ...] = (
     "gt_boxes",
     "targets",
     "annotations_gt",
+    "B_full", "N_GT_supported", "detection_iou50", "operations", "gt_json_path", "gt_sha256",
 )
 
 

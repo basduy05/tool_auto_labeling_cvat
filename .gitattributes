@@ -1,0 +1,8 @@
+# Preserve exact bytes used by pinned T-13 source/model manifests on every OS.
+m31_core/*.py -text
+tools/m31_t13/*.py -text
+artifacts/m31_t13/** -text
+artifacts/m31_t13_v2/** -text
+artifacts/m31_t13_v3/** -text
+reports/m31_t03/prelabels.jsonl -text
+reports/m31_t03/selection.json -text
