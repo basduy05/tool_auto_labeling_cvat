@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 import io
 import zipfile
 import numpy as np
@@ -15,20 +16,26 @@ class TestGoldenDatasetEvaluation(unittest.TestCase):
             zf.writestr('labels/test_001.txt', '0 0.5 0.5 0.3 0.3\n')
             zf.writestr('classes.txt', 'face\n')
 
-        res = parse_and_evaluate_golden_dataset(
-            zip_bytes=zip_buf.getvalue(),
-            model_name='yolo11_face_dms.pt',
-            task='detect',
-            conf=0.25,
-            iou_thresh=0.5,
-            max_images=5
-        )
+        prediction = {"shapes": [{"label_name": "face", "points": [35, 35, 65, 65], "confidence": 90}]}
+        with (
+            patch("server.load_model"),
+            patch("server.execute_model_inference", return_value=prediction),
+        ):
+            res = parse_and_evaluate_golden_dataset(
+                zip_bytes=zip_buf.getvalue(),
+                model_name='yolo11_face_dms.pt',
+                task='detect',
+                conf=0.25,
+                iou_thresh=0.5,
+                max_images=5
+            )
 
         self.assertIn('metrics', res)
         self.assertIn('dataset_format', res)
         self.assertEqual(res['dataset_format'], 'YOLO TXT')
         self.assertIn('quality_gate', res)
         self.assertEqual(res['metrics']['total_images'], 1)
+        self.assertEqual(res['metrics']['tp'], 1)
 
 if __name__ == '__main__':
     unittest.main()

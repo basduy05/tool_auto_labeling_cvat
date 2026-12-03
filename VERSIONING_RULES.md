@@ -38,7 +38,7 @@ Tăng khi có **sửa lỗi (Bug Fixes), cải thiện giao diện hoặc tối 
 
 ## 2. Bản Đồ Vị Trí Cần Đồng Bộ Phiên Bản
 
-Hệ thống AutoCVAT gồm nhiều module độc lập, khi nâng phiên bản **bắt buộc phải đồng bộ 8 vị trí** sau:
+Khi nâng phiên bản, đồng bộ các vị trí sau:
 
 | STT | Vị Trí / Tệp | Nội Dung Cập Nhật | Ghi Chú |
 | :---: | :--- | :--- | :--- |
@@ -49,7 +49,8 @@ Hệ thống AutoCVAT gồm nhiều module độc lập, khi nâng phiên bản 
 | **5** | `web_client/devtools_snippet.js` | Header comment + nhãn footer `vX.Y` | Snippet chạy trực tiếp trong Console |
 | **6** | `extension/bundle.js` | Tương tự snippet | Tệp bundle nạp tự động của Extension |
 | **7** | `web_client/autocvat_widget.user.js` | `// @version X.Y.Z` | Header cấu hình của Tampermonkey |
-| **8** | `AutoCVAT_Extension_vX.Y.zip` | Đóng gói lại thư mục `extension/` | Tệp zip phân phối cài đặt cho người dùng |
+| **8** | `AutoCVAT_Extension_vX.Y.Z.zip` | Đóng gói lại thư mục `extension/` | Tệp ZIP phân phối |
+| **9** | `README.md` | Phiên bản hiện tại và tên gói tải | Đồng bộ từ `VERSION` |
 
 ---
 
@@ -75,9 +76,11 @@ python tools/bump_version.py 2.8.5 -m "Bản vá đặc biệt"
 1. Đọc phiên bản hiện tại từ `VERSION`.
 2. Tính toán phiên bản mới theo quy tắc SemVer (`patch`, `minor`, `major`).
 3. Cập nhật `VERSION`, `server.py`, `manifest.json`, `popup.html`, `devtools_snippet.js`, `bundle.js`, `autocvat_widget.user.js`.
-4. Tự động ghi chép một mục mới vào `CHANGELOG.md`.
-5. Đóng gói lại tệp nén `AutoCVAT_Extension_vX.Y.zip`.
+4. Ghi một mục mới vào `CHANGELOG.md` và đồng bộ khối phiên bản trong `README.md`.
+5. Đồng bộ thư mục cài đặt `AutoCVAT_Extension/`, cập nhật ZIP cố định và tạo gói phân phối `AutoCVAT_Extension_vX.Y.Z.zip`.
 6. Chạy kiểm tra cú pháp JavaScript (`node -c`) trên toàn bộ các tệp vừa cập nhật.
+
+GitHub Actions kiểm tra README và các bản bundle trên pull request. Sau khi các kiểm tra đạt trên `main` hoặc trong lượt chạy thủ công, tải gói phân phối ở mục **Artifacts** của lượt chạy.
 
 ---
 

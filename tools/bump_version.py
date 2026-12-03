@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 AutoCVAT Version Bumper (Team A-005)
-Tự động đồng bộ hóa phiên bản trên toàn bộ 8 vị trí trong dự án:
+Tự động đồng bộ phiên bản trong dự án:
 - VERSION
 - server.py
 - extension/manifest.json
@@ -9,7 +9,9 @@ Tự động đồng bộ hóa phiên bản trên toàn bộ 8 vị trí trong d
 - web_client/devtools_snippet.js
 - extension/bundle.js
 - web_client/autocvat_widget.user.js
-- AutoCVAT_Extension_vX.Y.zip
+- AutoCVAT_Extension/ và AutoCVAT_Extension.zip
+- AutoCVAT_Extension_vX.Y.Z.zip
+- README.md
 - CHANGELOG.md
 """
 
@@ -18,8 +20,13 @@ import os
 import re
 import argparse
 import datetime
-import zipfile
 import subprocess
+from pathlib import Path
+
+if __package__:
+    from .release_docs import README, archive_name, render_readme, write_extension_zip
+else:
+    from release_docs import README, archive_name, render_readme, write_extension_zip
 
 def parse_semver(ver_str):
     m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', ver_str.strip())
@@ -67,7 +74,7 @@ def update_file(path, replacements):
         print(f"  [--] Không có thay đổi trong: {path}")
 
 def rebuild_extension_zip(new_ver, new_ver_short=None):
-    zip_name = f"AutoCVAT_Extension_v{new_ver}.zip"
+    zip_name = archive_name(new_ver)
     # Xóa tất cả tệp zip phiên bản cũ hoặc không đầy đủ (ví dụ AutoCVAT_Extension_v2.8.zip)
     for f in os.listdir('.'):
         if f.startswith('AutoCVAT_Extension_v') and f.endswith('.zip') and f != zip_name:
@@ -78,13 +85,7 @@ def rebuild_extension_zip(new_ver, new_ver_short=None):
                 pass
 
     print(f"  [Zip] Đang đóng gói tệp nén mới: {zip_name} ...")
-    with zipfile.ZipFile(zip_name, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for root, dirs, files in os.walk('extension'):
-            for file in files:
-                file_path = os.path.join(root, file)
-                # Lưu đường dẫn tương đối trong zip
-                arcname = os.path.relpath(file_path, 'extension')
-                zf.write(file_path, arcname)
+    write_extension_zip(Path('extension'), Path(zip_name), portable=True)
 
     print(f"  [OK] Đã tạo thành công {zip_name} ({os.path.getsize(zip_name)} bytes)")
 
@@ -131,6 +132,8 @@ def main():
         print(f"[LỖI] {e}")
         sys.exit(1)
 
+    readme = README.read_bytes().decode("utf-8")
+    updated_readme = render_readme(new_ver, readme)
     cur_short = get_short_version(current_ver)
     new_short = get_short_version(new_ver)
 
@@ -150,16 +153,15 @@ def main():
         (re.compile(r'"service":\s*"AutoCVAT Assistant API Server v[\d\.]+"'), f'"service": "AutoCVAT Assistant API Server v{new_short}"')
     ])
 
-    # 4. Cập nhật extension/manifest.json
-    update_file('extension/manifest.json', [
-        (re.compile(r'"version":\s*"[\d\.]+"'), f'"version": "{new_ver}"'),
-        (re.compile(r'"default_title":\s*"AutoCVAT Assistant v[\d\.]+(\s*\([^)]*\))?"'), f'"default_title": "AutoCVAT Assistant v{new_ver} (Team A-005)"')
-    ])
-
-    # 5. Cập nhật extension/popup.html
-    update_file('extension/popup.html', [
-        (re.compile(r'<span class="badge-version">v[\d\.]+</span>'), f'<span class="badge-version">v{new_ver}</span>')
-    ])
+    # 4–5. Đồng bộ phiên bản trong thư mục nguồn và thư mục cài đặt cố định.
+    for folder in ('extension', 'AutoCVAT_Extension'):
+        update_file(f'{folder}/manifest.json', [
+            (re.compile(r'"version":\s*"[\d\.]+"'), f'"version": "{new_ver}"'),
+            (re.compile(r'"default_title":\s*"AutoCVAT Assistant v[\d\.]+(\s*\([^)]*\))?"'), f'"default_title": "AutoCVAT Assistant v{new_ver} (Team A-005)"')
+        ])
+        update_file(f'{folder}/popup.html', [
+            (re.compile(r'<span class="badge-version">v[\d\.]+</span>'), f'<span class="badge-version">v{new_ver}</span>')
+        ])
 
     # 6. Cập nhật web_client/devtools_snippet.js
     update_file('web_client/devtools_snippet.js', [
@@ -202,8 +204,13 @@ def main():
             f.write(userscript_header + snippet_code)
         print("  [OK] Cập nhật và đồng bộ: web_client/autocvat_widget.user.js")
 
-    # 9. Đóng gói lại tệp zip extension
+    # 9. Đồng bộ bundle và đóng gói lại tệp ZIP cố định lẫn gói theo phiên bản.
+    write_extension_zip(Path('AutoCVAT_Extension'), Path('AutoCVAT_Extension.zip'))
+    subprocess.run([sys.executable, str(Path(__file__).with_name('propagate_bundle.py'))], check=True)
     rebuild_extension_zip(new_ver, new_short)
+    if updated_readme != readme:
+        README.write_bytes(updated_readme.encode("utf-8"))
+        print("  [OK] Đã cập nhật phiên bản trong README.md")
 
     # 10. Cập nhật CHANGELOG.md
     update_changelog(new_ver, args.message)
