@@ -3,7 +3,7 @@ name: Code checks and extension package
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -97,7 +97,7 @@ jobs:
 
   package:
     name: Package the versioned extension
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     needs: [code-checks, pytest]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
