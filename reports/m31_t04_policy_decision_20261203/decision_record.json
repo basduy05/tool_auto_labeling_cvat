@@ -1,0 +1,90 @@
+{
+  "schema_version": "m31.t04.matching_decision.v1",
+  "decision_date": "2026-12-03",
+  "decided_by": "Hoàng Nhật Anh",
+  "decision_source": "Explicit user instruction in this conversation",
+  "status": "primary_parameters_and_taxonomy_confirmed; post_change_human_recounts_pending",
+  "primary": {
+    "method": "hungarian_iou_single_pass",
+    "pair_iou": 0.5,
+    "keep_iou": 0.75,
+    "description": "Retain received T04 matcher and four GT Tune corrections; class does not constrain the global IoU assignment, then class and keep_iou determine TP/resize/relabel/both.",
+    "matcher_snapshot_sha256": "10c2c339aef2ff26b55c9e1bbc5e4fd0c8ebaf7f0d8af80998f23ced00def2f8",
+    "targets_sha256": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c",
+    "manifest_sha256": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd"
+  },
+  "reference_only": {
+    "method": "r2_four_pass",
+    "low_iou": 0.1,
+    "high_iou": 0.5,
+    "order": [
+      "same_class_iou_ge_0.50_TP",
+      "different_class_iou_ge_0.50_relabel",
+      "same_class_0.10_le_iou_lt_0.50_resize",
+      "different_class_0.10_le_iou_lt_0.50_both"
+    ],
+    "assignment": "Per-pass masked maximum-IoU 1:1 assignment with explicit unmatched dummy nodes.",
+    "ignore_ioa": 0.5,
+    "ignore_note": "Keep primary ignore IoA .50 to isolate matching changes; original R2 paragraph does not specify ignore handling.",
+    "usage": "Offline diagnostic comparison on 20 reviewed Tune images only; never substitute production targets or choose estimator/q/policy from this comparison."
+  },
+  "taxonomy": {
+    "pedestrian_signal_class": "traffic light",
+    "scope": "Explicit project convention confirmed by Hoang Nhat Anh; not a claim about official BDD taxonomy.",
+    "applies_to": "The accepted c1504278-565f9d8f GT23 traffic sign -> traffic light decision; no automatic bulk relabeling."
+  },
+  "retained_four_GT_changes": [
+    {
+      "image_id": "b4e3816e-6cd8a1fe",
+      "gt_index": 6,
+      "old_class": "car",
+      "new_class": "traffic light",
+      "GT_sha256": "bbe6f2aa92e72692add7a01b8354906edfbbaf58994b68e585ce49f2d0c43119",
+      "geometry_changed": false,
+      "human_post_change_count": null,
+      "human_recount_status": "pending"
+    },
+    {
+      "image_id": "b8a835db-a66cff4d",
+      "gt_index": 0,
+      "old_class": "car",
+      "new_class": "truck",
+      "GT_sha256": "741bba4c21415b8c144021df2ecdd5b17900fd2f5e41ad98e4db418ba932ab07",
+      "geometry_changed": false,
+      "human_post_change_count": null,
+      "human_recount_status": "pending"
+    },
+    {
+      "image_id": "ba4bcdc5-06e22f87",
+      "gt_index": 30,
+      "old_class": "truck",
+      "new_class": "car",
+      "GT_sha256": "a692922aaf836b9d0825efb209a66330d92aeb109ed14746a6abf34ed7c38322",
+      "geometry_changed": false,
+      "human_post_change_count": null,
+      "human_recount_status": "pending"
+    },
+    {
+      "image_id": "c1504278-565f9d8f",
+      "gt_index": 23,
+      "old_class": "traffic sign",
+      "new_class": "traffic light",
+      "GT_sha256": "9f0216fbead06257b1a68c6c724c2b852dd091dd9abc454e29dda114987fe422",
+      "geometry_changed": false,
+      "human_post_change_count": null,
+      "human_recount_status": "pending"
+    }
+  ],
+  "frozen_artifacts": {
+    "T13_estimator_id": "t13_cpu_v3_upstream_T04v2_22adbfcd594a",
+    "T13_estimator_sha256": "1bea779dd47a8d4b4f522829ece75dd50aed55861d46e290ef0aa35c3a3c5acb",
+    "T14_release_id": "t14_v1_on_t13_v3_T04v2_50981c7ffe30b3ac4901_runtime_r1",
+    "T14_release_manifest_sha256": "3250132d9bccef8ee3d153a93760e4d25e440c5088e42380f92eae9c0e0781fb"
+  },
+  "acceptance_limits": [
+    "No new human recount is asserted by this decision.",
+    "T13/T14 peer reviews remain pending.",
+    "No target/model/calibration changes: no automatic retrain/recalibration needed for a documentation/reference-only amendment.",
+    "If the four real recounts cause GT/target changes, version targets and rerun affected T13/T14 steps."
+  ]
+}

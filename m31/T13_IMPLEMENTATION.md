@@ -83,3 +83,14 @@ Khi Hùng trả GT khác bản cục bộ, tạo version/output mới và chạy
 `tools/m31_t13/upstream_revision.py` tiếp nhận và chuyển schema regression qua adapter có pin hash; không sửa file gói nhận được. Chạy T-13 v3 trên exact upstream targets/manifest, seed/hyperparameters/gates không đổi. Chọn linear_cpu; metrics/predictions/model parameters khớp v2. Model ở `artifacts/m31_t13_v3/`, reports ở `reports/m31_t13_v3/`. 45 tests + hai kiểm tra tiếp nhận sai hash/path traversal đạt; audit 400 Tune đạt. V1/v2 giữ nguyên.
 
 Đã có xác nhận sửa GT trong gói T-04, còn chờ review T-13 của Hùng; chưa Done/T-14/push. Số công sửa mới là máy tính, không tự tạo số người đếm mới. Nguồn phụ upstream source_archive_sha256 chưa có tên archive nguồn để kiểm, nhưng ZIP nhận và toàn bộ hash dữ liệu chính được kiểm riêng. Xem `reports/m31_t13_v3/T13_BAO_CAO_T04_V2.html` và `receipt_validation.json`.
+
+## Bổ sung quyết định matcher/taxonomy 03/12/2026
+
+Hoàng Nhật Anh xác nhận giữ primary 0.50/0.75 và bốn GT Tune của T-04 v2;
+đèn tín hiệu người đi bộ thuộc `traffic light` theo quy ước dự án. Xem
+`configs/t04_matching_decision_20261203.json` và phần bổ sung trong spec.
+Matcher R2 bốn lượt 0.10/0.50 là hàm đối chiếu offline riêng, không thay
+targets hoặc kết quả fit/calibration. Artifact hiện tại giữ nguyên bytes/hash.
+Bốn số công sau sửa vẫn cần người rà xác nhận; review estimator/policy
+không được tự coi là hoàn tất. Chỉ tạo phiên bản targets và chạy lại các bước
+bị ảnh hưởng nếu kết quả rà thực sự làm đổi GT/targets/predictor.

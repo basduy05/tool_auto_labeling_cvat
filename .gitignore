@@ -84,3 +84,6 @@ scratch/t09_fixture_*/
 !reports/m31_t14_v1/*.json
 !reports/m31_t14_v1/test_log.txt
 !reports/m31_t14_v1/RUN_COMMANDS.txt
+!reports/m31_t04_policy_decision_20261203/
+!reports/m31_t04_policy_decision_20261203/*.json
+!reports/m31_t04_policy_decision_20261203/*.txt

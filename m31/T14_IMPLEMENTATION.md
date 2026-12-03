@@ -97,3 +97,14 @@ T-15 (Duy) nối consumer cùng core vào API/CLI/widget và kiểm
 CVAT preview/apply/undo/round-trip. Chưa có cờ `--release` trong
 `m31_core.cli`; không công bố endpoint/cờ chưa triển khai. T-16 (Hùng) chạy
 Test độc lập và chuẩn bị Pilot; T-24 (Anh) tổng hợp regression release.
+
+## Bổ sung quyết định matcher/taxonomy 03/12/2026
+
+Hoàng Nhật Anh xác nhận giữ primary 0.50/0.75 và bốn GT Tune của T-04 v2;
+đèn tín hiệu người đi bộ thuộc `traffic light` theo quy ước dự án. Xem
+`configs/t04_matching_decision_20261203.json` và phần bổ sung trong spec.
+Matcher R2 bốn lượt 0.10/0.50 là hàm đối chiếu offline riêng, không thay
+targets hoặc kết quả fit/calibration. Artifact hiện tại giữ nguyên bytes/hash.
+Bốn số công sau sửa vẫn cần người rà xác nhận; review estimator/policy
+không được tự coi là hoàn tất. Chỉ tạo phiên bản targets và chạy lại các bước
+bị ảnh hưởng nếu kết quả rà thực sự làm đổi GT/targets/predictor.
