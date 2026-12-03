@@ -1,0 +1,52 @@
+{
+  "release": "T04_v2_20261203",
+  "as_of": "2026-12-03",
+  "source_archive_sha256": "11ae988d38ae1cd1169606ad0c4432bf6e6801b1cd420e942f53693c54c4d7ce",
+  "parent_manifest_sha256": "d3c74040acb92046ca8ac028622a68e9a67c69665cb7d10945e407ff6789a825",
+  "parent_targets_sha256": "160dda3264b3d0782d4cbd705b383299f2ada52c917959986ab83bc1cf7b6974",
+  "manifest_sha256": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+  "targets_sha256": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c",
+  "prelabels_sha256": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+  "selection_sha256": "aa34b881e57d4ef2765f5aac3ad1d95a59d04a91580e4f4b8e3572de49c496de",
+  "checkpoint_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+  "pair_iou": 0.5,
+  "keep_iou": 0.75,
+  "splits": {
+    "MetaTrain": 1000,
+    "Tune": 400,
+    "Calib": 300,
+    "Test": 300
+  },
+  "fit_images": 996,
+  "excluded_metatrain_ids": [
+    "ba41a907-c8e44897",
+    "c093f8be-ca74d5ff",
+    "c338bae4-6f7b7153",
+    "c62dc284-926392bf"
+  ],
+  "prior_B_full": {
+    "MetaTrain": 13686,
+    "Tune": 5260,
+    "Calib": 4182,
+    "Test": 4046
+  },
+  "new_B_full": {
+    "MetaTrain": 13686,
+    "Tune": 5256,
+    "Calib": 4182,
+    "Test": 4046
+  },
+  "all_images_compared_with_T05": 2000,
+  "t05_code_sha256": "7ee344035256a6fdf2dd494dcce8046e38c806e397ba86dd856c2bd9a811a12c",
+  "all_gt_and_pred_indices_accounted_once": 2000,
+  "prediction_outcomes_aligned_to_cache_order": 2000,
+  "unchanged_target_rows": 1996,
+  "review_submission": {
+    "reviewer": "Hoàng Nhật Anh",
+    "reviewed_on_parent_targets": 20,
+    "corrected_classes_approved": 4,
+    "new_human_edit_counts_for_changed_images": "not_submitted"
+  },
+  "fixture_tests": "................                                                         [100%]\n16 passed in 1.36s",
+  "T13_rerun": false
+}
