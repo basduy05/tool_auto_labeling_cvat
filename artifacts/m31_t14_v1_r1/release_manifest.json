@@ -1,0 +1,107 @@
+{
+  "schema_version": "m31.release_manifest.v1",
+  "release_id": "t14_v1_on_t13_v3_T04v2_50981c7ffe30b3ac4901_runtime_r1",
+  "status": "candidate_pending_T13_and_T14_peer_review",
+  "created_at_utc": "2026-12-03T10:12:51.210361+00:00",
+  "calibration_status": "calibrated",
+  "estimator": {
+    "id": "t13_cpu_v3_upstream_T04v2_22adbfcd594a",
+    "sha256": "1bea779dd47a8d4b4f522829ece75dd50aed55861d46e290ef0aa35c3a3c5acb",
+    "selection_sha256": "1b800fdb988a51e8e8f6fce50c1ae7247319eb6b43b1d7c2ff3aba012dc1b70d",
+    "feature_schema_sha256": "30a671f909fa7875cc5e070a660ec5160782452ce2f9c45c851251da58736fbd"
+  },
+  "detector": {
+    "candidate_id": "bdd10_yolo26s_detectionbench",
+    "family": "BDD10",
+    "weights_path": "weights/bdd10_best.pt",
+    "model_requested": "weights/bdd10_best.pt",
+    "model_resolved": "bdd10_best.pt",
+    "weights_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+    "scope_id": "bdd10",
+    "class_names_source": "explicit_mapping_verified",
+    "pred_aliases": {
+      "person": "pedestrian",
+      "bike": "bicycle",
+      "motor": "motorcycle"
+    },
+    "inference_config": {
+      "imgsz": 640,
+      "conf_threshold": 0.25,
+      "iou_threshold": 0.65,
+      "device": "cpu"
+    },
+    "precision": "fp32",
+    "dependency_versions": {
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "psutil": "7.2.2",
+      "torch": "2.15.0+cpu",
+      "ultralytics": "8.4.220",
+      "pycocotools": "2.0.11",
+      "numpy": "2.5.4",
+      "pandas": "3.1.1",
+      "jsonschema": "4.26.0"
+    }
+  },
+  "scope_id": "bdd10",
+  "policy_id": "policy_e9b2d0eb9313b7a0d322",
+  "schema": {
+    "version": "m31.core_output.v1",
+    "path": "m31/schema/m31_core_output.schema.json",
+    "sha256": "340ce30ec07237a3266a195f312885a6fcc7162018bf29cc93c53c1d626ba928"
+  },
+  "artifacts": {
+    "calibration.json": {
+      "sha256": "c20ca9d315486affcfc5b8e74d6181653fc3e933e7584895d66f938bf3fff656"
+    },
+    "policy.json": {
+      "sha256": "d8c8b6d5fab49cf55600566117707aa24ecface5011e371fbd8778d0063af7d5"
+    }
+  },
+  "source_sha256": {
+    "m31_core/conformal.py": "c1648f94b9d2c9b817d968c154e9cb33eba93c3f7946f2db03b76e6c2d78e128",
+    "m31_core/release.py": "92ce038e9f95ddda0798e44a83a8f7fe0455cb187ae054f574779a0f1212e233"
+  },
+  "producer_source_sha256": {
+    "m31_core/conformal.py": "c1648f94b9d2c9b817d968c154e9cb33eba93c3f7946f2db03b76e6c2d78e128",
+    "m31_core/release.py": "abea890530b8a34fd4bd838bd59efc318220c859f1afe8c1d8de0bb7c9282efa",
+    "tools/m31_t14/run.py": "9990210e11127203c81c32b85a55a3c4ea966500b8631e99f8958377dd99d68a",
+    "tools/m31_t14/dataset.py": "7b881089d09ede9a2b82164e24fb27d482ddfa92bc1f91d853ea0235b0f36a48"
+  },
+  "plan_sha256": "09042abec237821ecfe0f539cca31b40f209fd0966825b2937a3404f7ac1ace7",
+  "dependency_versions": {
+    "scikit-learn": "1.5.2",
+    "numpy": "2.2.6",
+    "scipy": "1.14.1",
+    "joblib": "1.4.2"
+  },
+  "target_inputs": {
+    "prelabels": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+    "manifest": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+    "targets": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c"
+  },
+  "review": {
+    "T13": "T04_v2_received_verified_pending_T13_peer_review",
+    "T14": "not_received",
+    "automatic_approval": false
+  },
+  "integration": "T15_pending; opt-in shared-core consumer only; no API/CLI/widget deployment",
+  "independent_evaluation": "T16_pending; no Test/Pilot evaluation",
+  "limitations": [
+    "Nominal marginal B_full interval; exchangeability required. No conditional/OOD guarantee.",
+    "Tune cost proxy excludes QC/time and changes after filtering.",
+    "Nhat is not a calibrated manual cost bound.",
+    "T13 ML MAE gain on Tune is small; peer review pending."
+  ],
+  "runtime_revision": {
+    "version": "r1",
+    "created_at_utc": "2026-12-03T10:14:55.011553+00:00",
+    "parent_manifest_sha256": "a7e8ae7d81bd4623a9bfb2b339066e8430ceffe94f1f7cfa26059185f7c16b50",
+    "reason": "Handle malformed boxes=None through Manual instead of raising in the post-audit scope guard.",
+    "predictor_unchanged": true,
+    "calibration_bytes_unchanged": true,
+    "policy_bytes_unchanged": true,
+    "calibration_or_policy_selection_rerun": false,
+    "revision_tool_sha256": "c6e61d04c5eaa36297f8f916566a2945d39dec35062e38dfed21fb7ece74701e"
+  }
+}

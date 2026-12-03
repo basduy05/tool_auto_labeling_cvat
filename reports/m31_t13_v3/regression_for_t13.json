@@ -1,0 +1,16 @@
+{
+  "schema_version": "m31.t04.v2.receipt_adapter.v1",
+  "targets_sha256": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c",
+  "manifest_sha256": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+  "prelabels_sha256": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f",
+  "selection_sha256": "aa34b881e57d4ef2765f5aac3ad1d95a59d04a91580e4f4b8e3572de49c496de",
+  "matching_policy": {
+    "pair_iou": 0.5,
+    "keep_iou": 0.75,
+    "approval": "thresholds_unchanged; submitter_confirmed; upstream_v2_delivered"
+  },
+  "human_review_status": "20_parent_reviews_submitted; four_class_changes_approved_by_Hung_in_received_v2",
+  "upstream_evaluator_regression_sha256": "1c7cdb3cbb754c2373ca34c458d01e12b042515a424e77a696963022e5a5cfa5",
+  "receipt_validation_sha256": "a6720439180fceca48a19ad1b7271b98322121257174b5efa621c3bd28c0119f",
+  "adapter_note": "Field-layout adapter only; no upstream targets, GT or manifest modifications."
+}

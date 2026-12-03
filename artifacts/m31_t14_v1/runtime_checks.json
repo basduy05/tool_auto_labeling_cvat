@@ -1,0 +1,15 @@
+{
+  "split": "Tune",
+  "images": 400,
+  "routes": {
+    "Hybrid-assisted": 59,
+    "Manual": 340,
+    "Full-assisted": 1
+  },
+  "schema_raw_QC_passed": true,
+  "offline_runtime_point_parity_passed": true,
+  "interval_status": {
+    "calibrated": 400
+  },
+  "box_scores_remain_uncalibrated": true
+}

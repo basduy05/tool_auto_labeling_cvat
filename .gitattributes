@@ -1,0 +1,19 @@
+# Preserve exact bytes used by pinned T-13 source/model manifests on every OS.
+m31_core/*.py -text
+tools/m31_t13/*.py -text
+artifacts/m31_t13/** -text
+artifacts/m31_t13_v2/** -text
+artifacts/m31_t13_v3/** -text
+reports/m31_t03/prelabels.jsonl -text
+reports/m31_t03/selection.json -text
+
+# T-14 release checks hash exact JSON/runtime/schema bytes.
+tools/m31_t14/*.py -text
+artifacts/m31_t14_v1/** -text
+artifacts/m31_t14_v1_r1/** -text
+m31/schema/m31_core_output.schema.json -text
+data/pilot_manifest.jsonl -text
+
+# Frozen T04 primary snapshot and explicit decision evidence.
+tools/m31_t04_compare/*.py -text
+configs/t04_matching_decision_20261203.json -text

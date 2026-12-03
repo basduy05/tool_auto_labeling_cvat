@@ -1,0 +1,27 @@
+{
+  "schema_version": "m31.estimator_manifest.v1",
+  "estimator_sha256": "bce1bde272bb4bda92afc063ce04f5bbaaa083a094ae46b024b402fd96370d19",
+  "feature_schema_sha256": "30a671f909fa7875cc5e070a660ec5160782452ce2f9c45c851251da58736fbd",
+  "versions": {
+    "scikit-learn": "1.5.2",
+    "numpy": "2.2.6",
+    "scipy": "1.14.1",
+    "joblib": "1.4.2"
+  },
+  "python_minor": [
+    3,
+    13
+  ],
+  "source_sha256": {
+    "m31_core/features.py": "e390c73a3dfac91dc7e39b0ad9d17395c28511aa20a8e451b6429d2e20067c2b",
+    "m31_core/autoqc.py": "dded66c21a9be7a6f85419b80f70c1018a66999e00f117e77eaa4fb3ddc25304",
+    "m31_core/baselines.py": "0de28403066947c4ee41d0dc766f85941b1171032d05889b5bb590e171ac5ccc",
+    "m31_core/guards.py": "e5e63276a4e604d46fb7159c0af5639423a7a65b818bc550498362165e15deca",
+    "m31_core/router_rules.py": "8dad90a220b2d57dfe520789fa6e7f48d9ffcfca3f12a1f0493a3e565e3109c9",
+    "m31_core/estimator.py": "c9b8379c7e87f155ea432f6c3f9fe0fd4fa395b124c6bf9390f0b4930fa4b7e9",
+    "m31_core/ml_estimator.py": "b78592440b813a5086c266fc5f45cc27f5995fec3f0fe14119014832d29dbbd3",
+    "tools/m31_t13/dataset.py": "54a603588ff86c73fa5cf1709ee6445493e65c380380dfc97b59c31da8ceba8f",
+    "tools/m31_t13/train.py": "54aaad15e0ed434eb733c4737e44ceb592fca100b688219db0b0927684601bd7"
+  },
+  "trusted_local_artifact_only": true
+}

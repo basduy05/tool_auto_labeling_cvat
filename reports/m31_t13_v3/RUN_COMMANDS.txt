@@ -1,0 +1,15 @@
+T-13 v3 TRÊN GÓI T-04 v2 NHẬN ĐƯỢC
+
+cd D:\tool_auto_labeling_cvat
+python -B -m tools.m31_t13.checks --reports reports/m31_t13_v3 --artifact artifacts/m31_t13_v3/estimator.pkl --manifest "C:/Users/Laptop/Documents/Codex/2026-12-02/new-chat/outputs/T04_v2_TiepNhan_20261203_Received/received/releases/T04_v2_20261203/manifest.jsonl"
+
+Lần fit đã chạy qua tools.m31_t13.upstream_revision, đầu vào T04_v2_20261203.zip, source T04 v1 và local candidate v2 dùng để đối chiếu; config cha configs/t13_v1.json. Không thay seed/candidates/hyperparameters/selection gates.
+Đầu vào nhận: C:\Users\Laptop\Documents\Codex\2026-12-02\new-chat\outputs\T04_v2_TiepNhan_20261203_Received\received\releases\T04_v2_20261203
+Adapter schema regression: C:\Users\Laptop\Documents\Codex\2026-12-02\new-chat\outputs\T04_v2_TiepNhan_20261203_Received\regression_for_t13.json
+Config mới: configs/t13_v3_upstream.json
+Artifacts/reports: artifacts/m31_t13_v3, reports/m31_t13_v3
+
+Adapter chỉ chuyển tên trường báo cáo sang cấu trúc loader yêu cầu. Targets/manifest/GT trong gói nhận được giữ nguyên byte và hash; không gắn hash bản cục bộ vào gói chính thức.
+Muốn chạy lại một revision khác, dùng receipt/config/report/artifact directory mới. Mã từ chối ghi đè model. Không tune trên Calib/Test/Pilot.
+
+Gói overlay cần base T09 11b59e7 và dependencies requirements-t13.txt, Python 3.13 với đúng versions trong artifact manifest. Cache/selection T03 và manifest T02 tại checkout là dependency ngoài ZIP; không kèm weights hoặc toàn bộ dataset. Cài sạch trên máy khác chưa được kiểm chứng.

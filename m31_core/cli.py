@@ -59,6 +59,10 @@ def _write_jsonl(rows: List[Dict[str, Any]], out_path: str | Path) -> None:
 def cmd_audit_cache(args: argparse.Namespace) -> int:
     preds = read_prediction_cache(args.predictions)
     rules = load_rules(args.rules)
+    estimator = None
+    if getattr(args, 'estimator', None):
+        from m31_core.ml_estimator import load_estimator
+        estimator = load_estimator(args.estimator, rules)
     metadata_rows = load_metadata_manifest(args.manifest) if args.manifest else {}
     requested_splits = set(args.splits)
     if requested_splits - set(DEVELOPMENT_SPLITS):
@@ -79,8 +83,8 @@ def cmd_audit_cache(args: argparse.Namespace) -> int:
             skipped_split += 1
             continue
         metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
-        res = estimate_and_route(pred, image_metadata=metadata, baseline=args.baseline,
-                                 rules=rules, input_reasons=reasons)
+        res = estimate_and_route(pred, image_metadata=metadata, baseline=None if estimator else args.baseline,
+                                 rules=rules, input_reasons=reasons, estimator=estimator)
         if image_id is None: res['image_id'] = 'invalid-input-'+str(index+1)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
@@ -95,13 +99,17 @@ def cmd_audit_cache(args: argparse.Namespace) -> int:
     if args.export_coco:
         export_with_existing_coco_converter(selected_preds, out_path=args.export_coco)
     print(json.dumps({"status": "ok", "audited": len(outputs), "skipped_split": skipped_split,
-                      "baseline": args.baseline, "policy_id": rules['policy_id'], "out": args.out}, ensure_ascii=False))
+                      "baseline": 'selected_estimator' if estimator else args.baseline, "policy_id": rules['policy_id'], "out": args.out}, ensure_ascii=False))
     return 0
 
 
 def cmd_infer_and_audit(args: argparse.Namespace) -> int:
     items = _collect_image_items(args.images)
     rules = load_rules(args.rules)
+    estimator = None
+    if getattr(args, 'estimator', None):
+        from m31_core.ml_estimator import load_estimator
+        estimator = load_estimator(args.estimator, rules)
     metadata_rows = load_metadata_manifest(args.manifest) if args.manifest else {}
     if args.manifest:
         if any(item['image_id'] not in metadata_rows for item in items):
@@ -129,8 +137,8 @@ def cmd_infer_and_audit(args: argparse.Namespace) -> int:
         )
         preds.append(pred)
         metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
-        res = estimate_and_route(pred, image_metadata=metadata, baseline=args.baseline,
-                                 rules=rules, input_reasons=reasons)
+        res = estimate_and_route(pred, image_metadata=metadata, baseline=None if estimator else args.baseline,
+                                 rules=rules, input_reasons=reasons, estimator=estimator)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
 
@@ -207,7 +215,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_cache = sub.add_parser("audit-cache", help="Audit normalized prediction cache JSONL/JSON")
     p_cache.add_argument("--predictions", required=True, help="Path to normalized prediction cache (.jsonl/.json)")
     p_cache.add_argument("--out", required=True, help="Output M31 audit JSONL path")
-    p_cache.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    cache_mode = p_cache.add_mutually_exclusive_group()
+    cache_mode.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    cache_mode.add_argument('--estimator', help='Opt-in trusted local T-13 artifact with pinned schema/hash; replaces default B1')
     p_cache.add_argument('--rules', default=None, help='Versioned rules JSON; defaults to configs/rules_v1.json')
     p_cache.add_argument('--manifest', default=None, help='T-02 manifest: whitelist metadata, join by ID/hash; no GT loading')
     p_cache.add_argument('--splits', nargs='+', default=list(DEVELOPMENT_SPLITS), choices=list(DEVELOPMENT_SPLITS))
@@ -218,7 +228,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_inf = sub.add_parser("infer-and-audit", help="Run fail-closed YOLO inference and M31 audit")
     p_inf.add_argument("--images", required=True, help="Image file, directory, or manifest .jsonl")
     p_inf.add_argument("--model", required=True, help="Weights filename or path (fail-closed if missing)")
-    p_inf.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    inference_mode = p_inf.add_mutually_exclusive_group()
+    inference_mode.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    inference_mode.add_argument('--estimator', help='Opt-in trusted local T-13 artifact with pinned schema/hash')
     p_inf.add_argument('--rules', default=None)
     p_inf.add_argument('--manifest', default=None, help='T-02 metadata manifest; no GT loading')
     p_inf.add_argument("--out", required=True, help="Output M31 audit JSONL path")

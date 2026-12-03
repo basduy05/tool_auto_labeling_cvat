@@ -1,0 +1,132 @@
+{
+  "schema_version": "m31.t04.policy_comparison.v1",
+  "created_at_utc": "2026-12-03T12:00:59.152570+00:00",
+  "decision": {
+    "schema_version": "m31.t04.matching_decision.v1",
+    "decision_date": "2026-12-03",
+    "decided_by": "Hoàng Nhật Anh",
+    "decision_source": "Explicit user instruction in this conversation",
+    "status": "primary_parameters_and_taxonomy_confirmed; post_change_human_recounts_pending",
+    "primary": {
+      "method": "hungarian_iou_single_pass",
+      "pair_iou": 0.5,
+      "keep_iou": 0.75,
+      "description": "Retain received T04 matcher and four GT Tune corrections; class does not constrain the global IoU assignment, then class and keep_iou determine TP/resize/relabel/both.",
+      "matcher_snapshot_sha256": "10c2c339aef2ff26b55c9e1bbc5e4fd0c8ebaf7f0d8af80998f23ced00def2f8",
+      "targets_sha256": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c",
+      "manifest_sha256": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd"
+    },
+    "reference_only": {
+      "method": "r2_four_pass",
+      "low_iou": 0.1,
+      "high_iou": 0.5,
+      "order": [
+        "same_class_iou_ge_0.50_TP",
+        "different_class_iou_ge_0.50_relabel",
+        "same_class_0.10_le_iou_lt_0.50_resize",
+        "different_class_0.10_le_iou_lt_0.50_both"
+      ],
+      "assignment": "Per-pass masked maximum-IoU 1:1 assignment with explicit unmatched dummy nodes.",
+      "ignore_ioa": 0.5,
+      "ignore_note": "Keep primary ignore IoA .50 to isolate matching changes; original R2 paragraph does not specify ignore handling.",
+      "usage": "Offline diagnostic comparison on 20 reviewed Tune images only; never substitute production targets or choose estimator/q/policy from this comparison."
+    },
+    "taxonomy": {
+      "pedestrian_signal_class": "traffic light",
+      "scope": "Explicit project convention confirmed by Hoang Nhat Anh; not a claim about official BDD taxonomy.",
+      "applies_to": "The accepted c1504278-565f9d8f GT23 traffic sign -> traffic light decision; no automatic bulk relabeling."
+    },
+    "retained_four_GT_changes": [
+      {
+        "image_id": "b4e3816e-6cd8a1fe",
+        "gt_index": 6,
+        "old_class": "car",
+        "new_class": "traffic light",
+        "GT_sha256": "bbe6f2aa92e72692add7a01b8354906edfbbaf58994b68e585ce49f2d0c43119",
+        "geometry_changed": false,
+        "human_post_change_count": null,
+        "human_recount_status": "pending"
+      },
+      {
+        "image_id": "b8a835db-a66cff4d",
+        "gt_index": 0,
+        "old_class": "car",
+        "new_class": "truck",
+        "GT_sha256": "741bba4c21415b8c144021df2ecdd5b17900fd2f5e41ad98e4db418ba932ab07",
+        "geometry_changed": false,
+        "human_post_change_count": null,
+        "human_recount_status": "pending"
+      },
+      {
+        "image_id": "ba4bcdc5-06e22f87",
+        "gt_index": 30,
+        "old_class": "truck",
+        "new_class": "car",
+        "GT_sha256": "a692922aaf836b9d0825efb209a66330d92aeb109ed14746a6abf34ed7c38322",
+        "geometry_changed": false,
+        "human_post_change_count": null,
+        "human_recount_status": "pending"
+      },
+      {
+        "image_id": "c1504278-565f9d8f",
+        "gt_index": 23,
+        "old_class": "traffic sign",
+        "new_class": "traffic light",
+        "GT_sha256": "9f0216fbead06257b1a68c6c724c2b852dd091dd9abc454e29dda114987fe422",
+        "geometry_changed": false,
+        "human_post_change_count": null,
+        "human_recount_status": "pending"
+      }
+    ],
+    "frozen_artifacts": {
+      "T13_estimator_id": "t13_cpu_v3_upstream_T04v2_22adbfcd594a",
+      "T13_estimator_sha256": "1bea779dd47a8d4b4f522829ece75dd50aed55861d46e290ef0aa35c3a3c5acb",
+      "T14_release_id": "t14_v1_on_t13_v3_T04v2_50981c7ffe30b3ac4901_runtime_r1",
+      "T14_release_manifest_sha256": "3250132d9bccef8ee3d153a93760e4d25e440c5088e42380f92eae9c0e0781fb"
+    },
+    "acceptance_limits": [
+      "No new human recount is asserted by this decision.",
+      "T13/T14 peer reviews remain pending.",
+      "No target/model/calibration changes: no automatic retrain/recalibration needed for a documentation/reference-only amendment.",
+      "If the four real recounts cause GT/target changes, version targets and rerun affected T13/T14 steps."
+    ]
+  },
+  "reviewed_parent_records_used_for_sampling_only": 20,
+  "Tune_images_compared": 20,
+  "primary_matches_received_targets": 20,
+  "primary_total_B_full": 261,
+  "r2_total_B_full": 172,
+  "delta_total_r2_minus_primary": -89,
+  "images_with_different_B_full": 18,
+  "images_with_different_edit_assignments": 18,
+  "human_post_change_recounts_submitted": 0,
+  "pending_recount_image_ids": [
+    "b4e3816e-6cd8a1fe",
+    "b8a835db-a66cff4d",
+    "ba4bcdc5-06e22f87",
+    "c1504278-565f9d8f"
+  ],
+  "no_Calib_Test_Pilot_comparison": true,
+  "no_model_fit_or_policy_selection": true,
+  "T13_T14_frozen_bytes_unchanged": true,
+  "input_sha256": {
+    "C:\\Users\\Laptop\\Documents\\Codex\\2026-12-02\\new-chat\\outputs\\T04_v2_TiepNhan_20261203_Received\\received\\releases\\T04_v2_20261203\\targets.jsonl": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c",
+    "C:\\Users\\Laptop\\Documents\\Codex\\2026-12-02\\new-chat\\outputs\\T04_v2_TiepNhan_20261203_Received\\received\\releases\\T04_v2_20261203\\manifest.jsonl": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+    "D:\\tool_auto_labeling_cvat\\reports\\m31_t03\\prelabels.jsonl": "d0ceda39747f5ca28a9f1984eb9ff21f6baca726d7cb52793b8c5a5ec7ef587f"
+  },
+  "frozen_artifact_sha256": {
+    "D:\\tool_auto_labeling_cvat\\artifacts\\m31_t13_v3\\estimator.pkl": "1bea779dd47a8d4b4f522829ece75dd50aed55861d46e290ef0aa35c3a3c5acb",
+    "D:\\tool_auto_labeling_cvat\\artifacts\\m31_t14_v1_r1\\calibration.json": "c20ca9d315486affcfc5b8e74d6181653fc3e933e7584895d66f938bf3fff656",
+    "D:\\tool_auto_labeling_cvat\\artifacts\\m31_t14_v1_r1\\policy.json": "d8c8b6d5fab49cf55600566117707aa24ecface5011e371fbd8778d0063af7d5",
+    "D:\\tool_auto_labeling_cvat\\artifacts\\m31_t14_v1_r1\\release_manifest.json": "3250132d9bccef8ee3d153a93760e4d25e440c5088e42380f92eae9c0e0781fb"
+  },
+  "parent_review_sha256": "aa42566d711e4db1490c8f015070f93c1d9d8b4dbeea5129b59e267b8714ff3f",
+  "decision_sha256": "9132307ae146406ca609b5a245fb868cd0a818252e0779d7be8ef0593b20122c",
+  "comparison_source_sha256": {
+    "primary_snapshot.py": "10c2c339aef2ff26b55c9e1bbc5e4fd0c8ebaf7f0d8af80998f23ced00def2f8",
+    "r2.py": "cd3b43dcc8b3b6f58a428e466ec5f0843b7c902506aee24099628ca27c9e85ca",
+    "run.py": "18abd2f49332b02c4e2a1773121c81296150e9bdbd0fb2493673b395a92dc1df",
+    "__init__.py": "1abc48f6cc938ffb95b208a8d2d2c4965b1daba16dcd283d87f26eeb180f519c"
+  },
+  "interpretation": "Same 20 Tune images, diagnostic cost-definition comparison only; not evidence to choose the better-looking metric or a human recount."
+}

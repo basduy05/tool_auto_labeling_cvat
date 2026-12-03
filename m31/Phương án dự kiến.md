@@ -2,6 +2,24 @@
 
 Phiên bản `M31-R2-2026-11-30`. Demo 04/12/2026 21:15; bàn giao 10/12/2026 21:15, Asia/Saigon. R2 là revision tài liệu; phần mềm hiện có AutoCVAT 2.16.0. Hai workbook cùng revision.
 
+## Quyết định bổ sung ngày 03/12/2026 về matcher và taxonomy
+
+Hoàng Nhật Anh chốt giữ **primary `pair_iou=0.50`, `keep_iou=0.75`** và
+bốn GT Tune đã sửa trong `T04_v2_20261203` của Hùng. Đây là quyết định giữ
+phương án siết ngưỡng hiện có, thay cho matcher bốn lượt trong bản R2 ban đầu.
+Giữ ngưỡng cao hơn giúp định nghĩa công resize chặt hơn; đây là quy tắc proxy
+được Nhật Anh chốt sử dụng, không phải kết luận đã đo về thời gian hay chất lượng tốt hơn.
+
+Quy ước dự án: **đèn tín hiệu dành cho người đi bộ thuộc lớp `traffic light`**.
+Quy ước này chốt căn cứ cho ca `c1504278-565f9d8f`, không tự sửa thêm GT khác.
+Bốn GT đã sửa vẫn cần được người rà đếm lại sau sửa; quyết định này không
+thay thế bước đó và không xác nhận review T-13/T-14 đã hoàn tất.
+
+Thêm hàm R2 bốn lượt `0.10/0.50` chỉ để đối chiếu offline trên Tune, dùng
+cùng GT/prelabels. Không thay targets chính, không dùng số R2 thay số primary
+trong báo cáo, fit/chọn estimator hay calibration. Lưu quyết định và hashes tại
+`configs/t04_matching_decision_20261203.json`.
+
 ## Quyết định và trạng thái thực tế
 
 Tiếp tục AutoCVAT làm nền tảng thao tác với CVAT. Xây M31 thành module độc lập để đánh giá pre-label, ước lượng công sửa và đề xuất Full-assisted / Hybrid-assisted / Manual. Module dùng chung cho API và CLI batch; tận dụng widget, inference, audit hình học và exporter sau khi kiểm tra. Không xây ứng dụng Streamlit sản phẩm thứ hai.
@@ -99,7 +117,9 @@ QualityScore = 100 × mean(P_hat_TP(box)) trên các box thuộc scope hỗ tr�
 
 Edit Burden tính bằng edit-units, không phải giây hoặc số click chuột. Các nhóm hành động loại trừ nhau: delete, relabel, resize, relabel_and_resize, add. B_full = N_delete + N_relabel + N_resize + 2*N_both + N_add. B_manual = N_GT_supported. Đơn vị mỗi hành động ngữ nghĩa bằng 1 là proxy ban đầu, không phải trọng số được bài TIDE chứng minh. Thời gian và công review được kiểm chứng ở Pilot. Các lớp unsupported theo scope đã khóa vẫn được bổ sung ở cả ba điều kiện và tính đủ thời gian.
 
-Matcher targets theo thứ tự: (1) ghép cùng lớp IoU>=0.5 thành TP; (2) ghép khác lớp IoU>=0.5 thành relabel; (3) ghép cùng lớp 0.1<=IoU<0.5 thành resize; (4) ghép khác lớp 0.1<=IoU<0.5 thành both; (5) pred còn lại delete, GT còn lại add. Mỗi lượt dùng matching 1-1 với cặp không hợp lệ bị cấm trước tối ưu, có dummy unmatched. Duplicate thuộc delete. Mỗi pred/GT chỉ bị tiêu thụ một lần. Đây là operational matcher của R2, không phải TIDE canonical. F1 detection và mAP nếu bổ sung phải dùng evaluator riêng được ghi tên, không suy mAP từ một lượt Hungarian IoU=0.5.
+Matcher targets **chính** theo quyết định ngày 03/12/2026: dùng matcher nhận từ T-04, một lượt Hungarian tối đa tổng IoU, chỉ ghép khi IoU>=0.50; lớp không ràng buộc bước ghép. Với cặp đã ghép: cùng lớp và IoU>=0.75 là TP; khác lớp và IoU>=0.75 là relabel; cùng lớp với 0.50<=IoU<0.75 là resize; khác lớp trong dải đó là both. Pred chưa ghép là delete, GT chưa ghép là add. Giữ nguyên xử lý ignore/unsupported/invalid của T-04; mỗi pred/GT có đúng một disposition. Đây là operational matcher của dự án, không phải TIDE canonical hay detection TP.
+
+Định nghĩa **R2 bốn lượt ban đầu, chỉ dùng đối chiếu**: (1) ghép cùng lớp IoU>=0.5 thành TP; (2) ghép khác lớp IoU>=0.5 thành relabel; (3) ghép cùng lớp 0.1<=IoU<0.5 thành resize; (4) ghép khác lớp 0.1<=IoU<0.5 thành both; (5) pred còn lại delete, GT còn lại add. Mỗi lượt dùng matching 1-1 với cặp không hợp lệ bị cấm trước tối ưu, có dummy unmatched. Duplicate thuộc delete. Mỗi pred/GT chỉ bị tiêu thụ một lần. Đây là operational matcher của R2, không phải TIDE canonical. F1 detection và mAP nếu bổ sung phải dùng evaluator riêng được ghi tên, không suy mAP từ một lượt Hungarian IoU=0.5.
 
 Core estimator CPU: một classifier box TP/FP và các regressor mức ảnh cho B_full/N_GT_supported, dùng scikit-learn. Features gồm confidence, geometry và metadata ảnh có thể tính không GT; không bắt buộc TTA/DINOv2. Lưu seed, feature schema và môi trường. B0 heuristic: Bhat=N_pred*(1-mean_conf), Nhat=N_pred. B1 heuristic: Bhat=B0+N_box_flagged_once+I_blur+I_dark, Nhat=N_pred; mỗi box chỉ cộng một flag AutoQC. Các ngưỡng pixel/blur/brightness được ghi trong rules_v1.json và chọn trên Tune; thêm I_blur/I_dark là proxy cần kiểm chứng, không phải đếm được FN. Mean_conf zero-box trả null và chuyển Manual. So B0/B1/ML trên Tune, chọn trước Calib/Test. ML không cải thiện thì phát hành B1 có ghi model_mode=rules; không ép AUROC hoặc R² để tạo kết quả đẹp. Với B1, classifier ML không tồn tại thì AUROC của classifier ghi N/A; có thể báo AUROC của heuristic score nhưng phải ghi đúng loại score.
 

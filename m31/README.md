@@ -54,6 +54,8 @@ T-09 đã triển khai B0/B1, router ba route + QC, `configs/rules_v1.json`, n�
 
 Chưa thuộc phần bàn giao T-09: bảng M31 preview/apply/undo trên widget (`T-06`), live CVAT round-trip (`T-10`), learned estimator (`T-13`) và Split Conformal 90% (`T-14`).
 
+T-13 hiện đã có bản CPU thử nghiệm trên nhánh riêng: loader No-GT features, classifier/regressor, so B0/B1/ML trên Tune, artifact có hash và opt-in core/CLI. Kết quả, lệnh tái lập và giới hạn nằm ở [T13_IMPLEMENTATION.md](T13_IMPLEMENTATION.md). T-04/T-13 còn chờ người review; chưa công bố learned release hoặc CVAT integration.
+
 ---
 
 ## 3. Danh mục hồ sơ T-01 đã xuất
@@ -69,3 +71,7 @@ Chưa thuộc phần bàn giao T-09: bảng M31 preview/apply/undo trên widget 
   - [pilot_telemetry.schema.json](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/m31/schema/pilot_telemetry.schema.json)
 - [baseline_smoke_log.json](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/m31/baseline_smoke_log.json) — Log chạy thật server `/health`, `/status`, `/coco_classes`, `/widget.js`, `AutoCvat.py --help`, `node -c`, `TestClient` `/predict`, tái hiện lỗi `:830` & `:3845`, và `pytest` 15/15 PASS.
 - [rollback.md](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/m31/rollback.md) & [baseline_dirty_working_tree.patch](file:///c:/Users/basduy05/Downloads/VINAI/autotools/AutoCVAT/m31/baseline_dirty_working_tree.patch) — Kế hoạch rollback và patch sao lưu nguyên trạng working tree.
+
+T-13 v2 đã chạy trên bản sửa lớp GT cục bộ theo bản rà Nhật Anh, chờ Hùng xác nhận: [báo cáo v2](../reports/m31_t13_v2/T13_V2_BAO_CAO.html). V1 vẫn được giữ để đối chiếu.
+
+Đã nhận T-04 v2 và chạy T-13 v3 theo exact upstream hashes: [báo cáo](../reports/m31_t13_v3/T13_BAO_CAO_T04_V2.html). Chờ reviewer T-13; giữ v1/v2 để đối chiếu.

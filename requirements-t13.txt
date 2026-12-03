@@ -1,0 +1,9 @@
+-r requirements-t09.txt
+# Versions actually available for the T-13 CPU experiment; do not infer clean-install validation.
+scikit-learn==1.5.2
+joblib==1.4.2
+scipy==1.14.1
+numpy==2.2.6
+pandas==2.3.3
+httpx
+pycocotools
