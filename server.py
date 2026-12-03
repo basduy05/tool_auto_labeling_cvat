@@ -40,6 +40,7 @@ from m31_core import (
     evaluate_detections,
     validate_inference_request,
 )
+from m31_core.guards import reject_ground_truth
 
 logger = logging.getLogger(__name__)
 
@@ -3966,50 +3967,21 @@ async def api_evaluate_golden_dataset(
         raise HTTPException(status_code=500, detail=f"Lỗi kiểm thử Golden Dataset: {str(e)}")
 
 
-@app.post("/m31/audit")
-async def m31_audit_endpoint(
-    request: Request,
-    file: Optional[UploadFile] = File(None),
-    model_name: str = Form("yolo11n.pt"),
-    image_id: Optional[str] = Form(None),
-    conf: float = Form(0.25),
-    iou: float = Form(0.65),
-    imgsz: int = Form(640),
-    scope_id: str = Form("coco7_bdd10_fallback"),
-    export_xml: bool = Form(False),
-    baseline: str = Form('B1'),
-    image_metadata: Optional[str] = Form(None),
-):
-    """M31 pre-label audit endpoint.
-
-    Accepts either:
-      1) JSON matching m31.inference_request.v1 (strictly rejects GT fields with HTTP 400)
-      2) Multipart image upload -> fail-closed detector -> normalized xyxy/0..1 -> m31_core audit
-    """
-    if file is None:
-        try:
-            body = await request.json()
-        except Exception:
-            raise HTTPException(status_code=400, detail="Provide either multipart 'file' or JSON m31.inference_request.v1 payload.")
-        try:
-            validate_inference_request(body)
-        except GroundTruthForbiddenError as e:
-            raise HTTPException(status_code=400, detail=str(e))
-        except (ValueError, TypeError, AttributeError) as e:
-            raise HTTPException(status_code=422, detail=str(e))
-
-        pred = body["prediction"]
-        if body.get('image_id') != pred.get('image_id') or body.get('image_width') != pred.get('image_width') or body.get('image_height') != pred.get('image_height'):
-            raise HTTPException(status_code=422, detail='Request image identity/dimensions must match prediction.')
-        try:
-            audit = estimate_and_route(pred, image_metadata=body.get('image_metadata'), baseline=body.get('baseline'))
-        except GroundTruthForbiddenError as e:
-            raise HTTPException(status_code=400, detail=str(e))
-        except ValueError as e:
-            raise HTTPException(status_code=422, detail=str(e))
-        return {"status": "success", "prediction": pred, "m31_audit": audit}
-
-    file_bytes = await file.read()
+def _run_m31_image_bytes_audit(
+    *,
+    file_bytes: bytes,
+    filename: Optional[str],
+    model_name: str,
+    image_id: Optional[str],
+    conf: float,
+    iou: float,
+    imgsz: int,
+    scope_id: str,
+    export_xml: bool,
+    baseline: str,
+    metadata: Any,
+) -> Dict[str, Any]:
+    """Shared fail-closed inference + M31 audit path for multipart and HTTPS extension proxy uploads."""
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image is empty.")
     try:
@@ -4031,7 +4003,7 @@ async def m31_audit_endpoint(
         iou=iou,
         imgsz=imgsz,
     )
-    resolved_id = image_id or (Path(file.filename).stem if file.filename else img_hash[:12])
+    resolved_id = str(image_id) if image_id is not None else (Path(filename).stem if filename else img_hash[:12])
     norm_pred = adapt_autocvat_predict_response(
         raw_pred,
         image_id=resolved_id,
@@ -4047,9 +4019,18 @@ async def m31_audit_endpoint(
             "device": "cuda:0" if torch.cuda.is_available() else "cpu",
         },
     )
+    px_stats = None
+    if str(baseline or "").lower() in ("r2", "ml"):
+        from m31_core.features import extract_image_quality_proxies
+
+        px_stats = extract_image_quality_proxies(img)
     try:
-        metadata = json.loads(image_metadata) if image_metadata is not None else None
-        audit = estimate_and_route(norm_pred, image_metadata=metadata, baseline=baseline)
+        audit = estimate_and_route(
+            norm_pred,
+            image_metadata=metadata,
+            baseline=baseline,
+            image_stats=px_stats,
+        )
     except GroundTruthForbiddenError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except (ValueError, TypeError) as e:
@@ -4063,6 +4044,109 @@ async def m31_audit_endpoint(
     if export_xml:
         resp["cvat_xml"] = build_cvat_xml([norm_pred], core_outputs={resolved_id: audit}, respect_routes=True)
     return resp
+
+
+@app.post("/m31/audit")
+async def m31_audit_endpoint(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    model_name: str = Form("yolo11n.pt"),
+    image_id: Optional[str] = Form(None),
+    conf: float = Form(0.25),
+    iou: float = Form(0.65),
+    imgsz: int = Form(640),
+    scope_id: str = Form("coco7_bdd10_fallback"),
+    export_xml: bool = Form(False),
+    baseline: str = Form('B1'),
+    image_metadata: Optional[str] = Form(None),
+):
+    """M31 pre-label audit endpoint.
+
+    Accepts:
+      1) JSON matching m31.inference_request.v1 (strictly rejects GT fields with HTTP 400)
+      2) JSON with image_base64 (from HTTPS Extension Proxy smartFetch) -> fail-closed inference + audit
+      3) Multipart image upload -> fail-closed detector -> normalized xyxy/0..1 -> m31_core audit
+    """
+    if file is None:
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Provide either multipart 'file', 'image_base64' JSON, or m31.inference_request.v1 JSON payload.")
+        try:
+            reject_ground_truth(body)
+        except GroundTruthForbiddenError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+        if isinstance(body, dict) and "image_base64" in body and "prediction" not in body:
+            raw_b64 = str(body.get("image_base64") or "")
+            if "," in raw_b64 and raw_b64.strip().lower().startswith("data:"):
+                raw_b64 = raw_b64.split(",", 1)[1]
+            try:
+                decoded_bytes = base64.b64decode(raw_b64, validate=True)
+            except Exception as e:
+                raise HTTPException(status_code=400, detail=f"Invalid image_base64 payload: {e}")
+            meta_val = body.get("image_metadata")
+            if isinstance(meta_val, str):
+                try:
+                    meta_val = json.loads(meta_val)
+                except Exception as e:
+                    raise HTTPException(status_code=422, detail=f"Invalid image_metadata JSON: {e}")
+            try:
+                req_conf = float(body.get("conf", conf))
+                req_iou = float(body.get("iou", iou))
+                req_imgsz = int(body.get("imgsz", imgsz))
+            except (TypeError, ValueError) as e:
+                raise HTTPException(status_code=422, detail=f"Invalid numeric inference parameter: {e}")
+            return _run_m31_image_bytes_audit(
+                file_bytes=decoded_bytes,
+                filename=body.get("filename"),
+                model_name=str(body.get("model_name") or model_name),
+                image_id=body.get("image_id"),
+                conf=req_conf,
+                iou=req_iou,
+                imgsz=req_imgsz,
+                scope_id=str(body.get("scope_id") or scope_id),
+                export_xml=bool(body.get("export_xml", export_xml)),
+                baseline=str(body.get("baseline") or baseline),
+                metadata=meta_val,
+            )
+
+        try:
+            validate_inference_request(body)
+        except GroundTruthForbiddenError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except (ValueError, TypeError, AttributeError) as e:
+            raise HTTPException(status_code=422, detail=str(e))
+
+        pred = body["prediction"]
+        if body.get('image_id') != pred.get('image_id') or body.get('image_width') != pred.get('image_width') or body.get('image_height') != pred.get('image_height'):
+            raise HTTPException(status_code=422, detail='Request image identity/dimensions must match prediction.')
+        try:
+            audit = estimate_and_route(pred, image_metadata=body.get('image_metadata'), baseline=body.get('baseline'))
+        except GroundTruthForbiddenError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        return {"status": "success", "prediction": pred, "m31_audit": audit}
+
+    file_bytes = await file.read()
+    try:
+        metadata = json.loads(image_metadata) if image_metadata is not None else None
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Invalid image_metadata JSON: {e}")
+    return _run_m31_image_bytes_audit(
+        file_bytes=file_bytes,
+        filename=file.filename,
+        model_name=model_name,
+        image_id=image_id,
+        conf=conf,
+        iou=iou,
+        imgsz=imgsz,
+        scope_id=scope_id,
+        export_xml=export_xml,
+        baseline=baseline,
+        metadata=metadata,
+    )
 
 
 def check_or_free_port(host: str, port: int, force_restart: bool = False) -> bool:

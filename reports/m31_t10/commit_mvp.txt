@@ -1,0 +1,4 @@
+branch=feat/m31-r2
+head=dbdbfb62c512af3a8c62b50ba59ce189cbf99f01
+detector=weights/bdd10_best.pt
+weights_sha256=47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0

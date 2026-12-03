@@ -1,0 +1,15 @@
+{
+  "schema_version": "m31.t15.integration_checks.v1",
+  "tune_smoke_20_images": {
+    "n": 20,
+    "all_ml_calibrated": true,
+    "all_have_cache_key": true,
+    "routes": {
+      "Full-assisted": 0,
+      "Hybrid-assisted": 19,
+      "Manual": 1
+    }
+  },
+  "shared_condition_parity": "AutoCVAT-base and AutoCVAT+M31 share identical weights/bdd10_best.pt (47a879aff374...)",
+  "cvat_live_browser_roundtrip": "pending_manual_confirmation_with_server_restart"
+}

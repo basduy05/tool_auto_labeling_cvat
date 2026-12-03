@@ -1,0 +1,22 @@
+{
+  "schema_version": "m31.calibration.v1",
+  "calibration_id": "split_conformal_r2_track_a_light_linear_n300",
+  "detector_id": "bdd10_best.pt",
+  "checkpoint_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+  "estimator_id": "track_a_light_linear",
+  "model_mode": "ml_uncalibrated",
+  "n_cal": 300,
+  "alpha": 0.1,
+  "nominal_coverage": 0.9,
+  "k_order_statistic": 271,
+  "q": 7.810147,
+  "pre_clip_width": 15.620294,
+  "interval_status": "calibrated",
+  "formula": "[max(0.0, B_hat - q), B_hat + q]",
+  "coverage_claim_scope": "Marginal 90% coverage under exchangeability only; no OOD or conditional coverage guarantee.",
+  "residual_summary": {
+    "mean": 3.7785,
+    "median": 3.0902,
+    "max": 21.737
+  }
+}

@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 BASE_DIR = Path(__file__).resolve().parent
 
 DEFAULT_MODEL_CATALOG: Tuple[str, ...] = (
+    "bdd10_best.pt",
     "yolo11m.pt",
     "yolo11s.pt",
     "yolo11n.pt",
@@ -33,6 +34,13 @@ DEFAULT_MODEL_CATALOG: Tuple[str, ...] = (
     "sam2.1_b.pt",
     "mobile_sam.pt",
 )
+
+BDD10_VERIFIED_SHA256 = "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0"
+BDD10_VERIFIED_PRED_ALIASES: Dict[str, str] = {
+    "person": "pedestrian",
+    "bike": "bicycle",
+    "motor": "motorcycle",
+}
 
 BDD10_CLASSES: Tuple[str, ...] = (
     "pedestrian",
@@ -214,6 +222,27 @@ def resolve_weights(
     return target, actual_sha, fallback_used
 
 
+def canonicalize_class_name(
+    raw_label: str,
+    *,
+    scope_id: str,
+    weights_sha256: str = "",
+) -> Tuple[str, bool]:
+    """Normalize a raw predicted class name without inventing COCO->BDD mappings.
+
+    Applies verified BDD10 weight aliases (person->pedestrian, bike->bicycle,
+    motor->motorcycle) only for verified BDD10 checkpoints under bdd10 scope.
+    """
+    canon = str(raw_label).strip().lower()
+    if (
+        scope_id == "bdd10"
+        and str(weights_sha256).strip().lower() == BDD10_VERIFIED_SHA256
+        and canon in BDD10_VERIFIED_PRED_ALIASES
+    ):
+        return BDD10_VERIFIED_PRED_ALIASES[canon], True
+    return canon, False
+
+
 def supported_classes_for_scope(scope_id: str) -> Tuple[str, ...]:
     """Return canonical supported class names for a declared scope_id."""
     if scope_id == "bdd10":
@@ -277,6 +306,7 @@ def adapt_autocvat_predict_response(
     if not raw_confs:
         raw_scale = "0_100"
 
+    used_verified_alias = False
     boxes: List[Dict[str, Any]] = []
     for idx, shape in enumerate(shapes):
         if shape.get("type", "rectangle") != "rectangle":
@@ -285,7 +315,12 @@ def adapt_autocvat_predict_response(
         if xyxy is None:
             continue
         cls_orig = str(shape.get("label_name") or "object").strip()
-        cls_canon = cls_orig.lower()
+        cls_canon, mapped = canonicalize_class_name(
+            cls_orig,
+            scope_id=scope_id,
+            weights_sha256=weights_sha256,
+        )
+        used_verified_alias = used_verified_alias or mapped
         conf_norm = _normalize_confidence(shape.get("confidence", 0.0), raw_scale)
         boxes.append(
             {
@@ -298,6 +333,8 @@ def adapt_autocvat_predict_response(
                 "raw_immutable": True,
             }
         )
+
+    effective_source = "explicit_mapping_verified" if used_verified_alias else class_names_source
 
     cfg = inference_config or {
         "imgsz": 640,
@@ -317,7 +354,7 @@ def adapt_autocvat_predict_response(
         "model_requested": model_requested,
         "model_resolved": model_resolved,
         "weights_sha256": weights_sha256,
-        "class_names_source": class_names_source,
+        "class_names_source": effective_source,
         "scope_id": scope_id,
         "inference_config": cfg,
         "raw_confidence_scale": raw_scale,
@@ -381,6 +418,7 @@ def run_yolo_inference(
     results = model.predict(img, imgsz=imgsz, conf=conf, iou=iou, device=device, verbose=False)
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
+    used_verified_alias = False
     supported = set(supported_classes_for_scope(scope_id))
     boxes: List[Dict[str, Any]] = []
     if results and results[0].boxes is not None:
@@ -393,7 +431,12 @@ def run_yolo_inference(
             if xyxy is None:
                 continue
             cls_orig = class_names.get(str(cls_id), f"class_{cls_id}")
-            cls_canon = cls_orig.strip().lower()
+            cls_canon, mapped = canonicalize_class_name(
+                cls_orig,
+                scope_id=scope_id,
+                weights_sha256=weights_sha,
+            )
+            used_verified_alias = used_verified_alias or mapped
             boxes.append(
                 {
                     "box_id": f"b{idx}",
@@ -406,6 +449,7 @@ def run_yolo_inference(
                 }
             )
 
+    effective_source = "explicit_mapping_verified" if used_verified_alias else identity.class_names_source
     pred = {
         "schema_version": "m31.prediction.v1",
         "image_id": image_id or img_p.stem,
@@ -415,7 +459,7 @@ def run_yolo_inference(
         "model_requested": model_name,
         "model_resolved": identity.model_resolved,
         "weights_sha256": weights_sha,
-        "class_names_source": identity.class_names_source,
+        "class_names_source": effective_source,
         "scope_id": scope_id,
         "inference_config": {
             "imgsz": int(imgsz),

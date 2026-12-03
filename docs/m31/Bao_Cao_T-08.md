@@ -72,5 +72,5 @@ python tools/build_m31_demo.py --check --split data/split_registry.json data/pil
 ## Còn lại
 
 1. Gửi bản nháp M1 cho Duy.
-2. Chạy thử kịch bản trên CVAT thật ở máy trình bày. Cần widget từ nhánh `per/nguyen-duc-cuong/t-06`.
+2. Chạy thử kịch bản trên CVAT thật ở máy trình bày. Widget đã có trên `main`.
 3. Quay video dự phòng, ghi ngày quay và commit.

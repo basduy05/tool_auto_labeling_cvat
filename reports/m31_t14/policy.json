@@ -1,0 +1,89 @@
+{
+  "schema_version": "m31.policy.v1",
+  "policy_id": "policy_r2_v1_tune_locked",
+  "status": "locked_on_tune_before_test",
+  "heuristic_note": "Heuristic policy using score/conformal interval on Tune (not learned L2D).",
+  "model_mode": "ml_uncalibrated",
+  "score_kind": "ml_calibrated",
+  "estimator_id": "track_a_light_linear",
+  "calibration_id": "split_conformal_r2_track_a_light_linear_n300",
+  "confidence_thresholds": {
+    "drop_max": 0.1,
+    "keep_min": 0.8,
+    "full_mean_min": 0.8,
+    "full_b_upper_alpha": 0.8
+  },
+  "qc_always_on": true,
+  "manual_on_invalid_or_missing_metadata_or_zerobox_or_unsupported": true,
+  "tune_validation_metrics": {
+    "n_tune": 400,
+    "t_keep": 0.8,
+    "t_drop": 0.1,
+    "full_mean_min": 0.8,
+    "alpha_full_upper": 0.8,
+    "routes": {
+      "Full-assisted": 0,
+      "Hybrid-assisted": 349,
+      "Manual": 51
+    },
+    "full_coverage": 0.0,
+    "hybrid_coverage": 0.8725,
+    "manual_coverage": 0.1275,
+    "false_full_count": 0,
+    "false_full_rate": "N/A",
+    "keep_precision": 0.9515,
+    "keep_total": 2579
+  },
+  "autoqc": {
+    "degenerate_area_px2": 16.0,
+    "degenerate_side_px": 3.0,
+    "duplicate_iou": 0.85,
+    "low_confidence": 0.3,
+    "health_penalties": {
+      "degenerate_shape": 10,
+      "duplicate_shape": 10,
+      "low_confidence": 5
+    },
+    "small_side_px": 20.0,
+    "overlap_iou": 0.65
+  },
+  "metadata": {
+    "required": [
+      "weather",
+      "scene",
+      "timeofday"
+    ],
+    "allowed": {
+      "weather": [
+        "clear",
+        "overcast",
+        "partly cloudy",
+        "rainy",
+        "snowy",
+        "foggy"
+      ],
+      "scene": [
+        "city street",
+        "highway",
+        "residential",
+        "parking lot",
+        "gas stations",
+        "tunnel"
+      ],
+      "timeofday": [
+        "daytime",
+        "night",
+        "dawn/dusk"
+      ]
+    },
+    "review_weather": [
+      "rainy",
+      "snowy",
+      "foggy"
+    ],
+    "review_timeofday": [
+      "night",
+      "dawn/dusk"
+    ]
+  }
+}
