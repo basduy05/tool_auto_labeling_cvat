@@ -1,0 +1,287 @@
+{
+  "schema_version": "m31.t01.v0",
+  "fixture": true,
+  "note": "Fixture mẫu theo bản nháp hợp đồng T-01 (/estimate-frame). Số liệu giả lập, KHÔNG phải output của model thực.",
+  "frames": [
+    {
+      "schema_version": "m31.t01.v0",
+      "frame": 0,
+      "image_name": "bdd_demo/b1c66a42-6f7d68ca.jpg",
+      "model": {
+        "name": "yolo11m",
+        "version": "bdd100k-v1",
+        "estimator": "m31-lgbm-v1",
+        "calibrated": true,
+        "requested": "yolo11m",
+        "resolved": "yolo11m",
+        "sha256": null,
+        "score_kind": "learned"
+      },
+      "scope": {
+        "dataset": "bdd100k",
+        "in_scope": true,
+        "conditions": [
+          "day",
+          "clear"
+        ],
+        "supported_classes": [
+          "car",
+          "person",
+          "truck",
+          "bus",
+          "motor",
+          "bike",
+          "traffic sign",
+          "traffic light",
+          "rider",
+          "train"
+        ],
+        "unsupported_classes": []
+      },
+      "quality_score": 0.81,
+      "effort": {
+        "b_full": 3.0,
+        "n_gt_supported": 5.0,
+        "interval": [
+          1.0,
+          5.0
+        ],
+        "interval_status": "calibrated",
+        "expected_edits": {
+          "delete": 1,
+          "add": 1,
+          "adjust": 1,
+          "relabel": 0
+        }
+      },
+      "route": "HYBRID_ASSISTED",
+      "qc_flags": [
+        "person"
+      ],
+      "thresholds": {
+        "keep_p_tp": 0.8,
+        "delete_p_fp": 0.7
+      },
+      "boxes": [
+        {
+          "box_id": "f0-b1",
+          "label": "car",
+          "bbox": [
+            120,
+            300,
+            420,
+            520
+          ],
+          "conf": 0.94,
+          "p_tp": 0.95,
+          "p_fp": 0.02
+        },
+        {
+          "box_id": "f0-b2",
+          "label": "car",
+          "bbox": [
+            640,
+            320,
+            820,
+            450
+          ],
+          "conf": 0.88,
+          "p_tp": 0.86,
+          "p_fp": 0.05
+        },
+        {
+          "box_id": "f0-b3",
+          "label": "person",
+          "bbox": [
+            900,
+            280,
+            960,
+            430
+          ],
+          "conf": 0.52,
+          "p_tp": 0.55,
+          "p_fp": 0.31
+        },
+        {
+          "box_id": "f0-b4",
+          "label": "truck",
+          "bbox": [
+            1000,
+            200,
+            1240,
+            470
+          ],
+          "conf": 0.41,
+          "p_tp": 0.12,
+          "p_fp": 0.83
+        }
+      ],
+      "cache": {
+        "hit": false,
+        "key": "sha256:fixture-frame-0"
+      },
+      "latency_ms": 11
+    },
+    {
+      "schema_version": "m31.t01.v0",
+      "frame": 1,
+      "image_name": "bdd_demo/b1d0091f-75824d0d.jpg",
+      "model": {
+        "name": "yolo11m",
+        "version": "bdd100k-v1",
+        "estimator": "m31-lgbm-v1",
+        "calibrated": true,
+        "requested": "yolo11m",
+        "resolved": "yolo11m",
+        "sha256": null,
+        "score_kind": "learned"
+      },
+      "scope": {
+        "dataset": "bdd100k",
+        "in_scope": true,
+        "conditions": [
+          "night",
+          "rain"
+        ],
+        "supported_classes": [
+          "car",
+          "person",
+          "truck",
+          "bus",
+          "motor",
+          "bike",
+          "traffic sign",
+          "traffic light",
+          "rider",
+          "train"
+        ],
+        "unsupported_classes": []
+      },
+      "quality_score": null,
+      "effort": {
+        "b_full": 7.0,
+        "n_gt_supported": 7.0,
+        "interval": [
+          4.0,
+          10.0
+        ],
+        "interval_status": "calibrated",
+        "expected_edits": {
+          "delete": 0,
+          "add": 7,
+          "adjust": 0,
+          "relabel": 0
+        }
+      },
+      "route": "MANUAL",
+      "qc_flags": [
+        "person",
+        "motor",
+        "traffic sign"
+      ],
+      "boxes": [],
+      "cache": {
+        "hit": false,
+        "key": "sha256:fixture-frame-1"
+      },
+      "latency_ms": 9
+    },
+    {
+      "schema_version": "m31.t01.v0",
+      "frame": 2,
+      "image_name": "vn_demo/hanoi_0012.jpg",
+      "model": {
+        "name": "yolo11m",
+        "version": "bdd100k-v1",
+        "estimator": "rules-b1",
+        "calibrated": false,
+        "requested": "yolo11m",
+        "resolved": "yolo11m",
+        "sha256": null,
+        "score_kind": "heuristic"
+      },
+      "scope": {
+        "dataset": "vn_traffic",
+        "in_scope": false,
+        "reason": "Ảnh giao thông VN chưa có trong tập hiệu chuẩn (category gap: xe máy dày đặc).",
+        "supported_classes": [
+          "car",
+          "person",
+          "truck",
+          "bus",
+          "motor",
+          "bike",
+          "traffic light"
+        ],
+        "unsupported_classes": [
+          "traffic sign",
+          "rider",
+          "train"
+        ]
+      },
+      "quality_score": 0.57,
+      "effort": {
+        "b_full": 7.0,
+        "n_gt_supported": 6.0,
+        "interval": null,
+        "interval_status": "uncalibrated",
+        "expected_edits": {
+          "delete": 1,
+          "add": 3,
+          "adjust": 2,
+          "relabel": 1
+        }
+      },
+      "route": "FULL_ASSISTED",
+      "qc_flags": [
+        "motor"
+      ],
+      "boxes": [
+        {
+          "box_id": "f2-b1",
+          "label": "motor",
+          "bbox": [
+            300,
+            380,
+            380,
+            520
+          ],
+          "conf": 0.71,
+          "score": 0.71,
+          "zone": "grey"
+        },
+        {
+          "box_id": "f2-b2",
+          "label": "car",
+          "bbox": [
+            520,
+            330,
+            760,
+            500
+          ],
+          "conf": 0.9,
+          "score": 0.9,
+          "zone": "keep"
+        },
+        {
+          "box_id": "f2-b3",
+          "label": "three_wheeler",
+          "bbox": [
+            820,
+            350,
+            960,
+            500
+          ],
+          "conf": 0.47,
+          "zone": "grey",
+          "score": 0.47
+        }
+      ],
+      "cache": {
+        "hit": true,
+        "key": "sha256:fixture-frame-2"
+      },
+      "latency_ms": 4
+    }
+  ]
+}
