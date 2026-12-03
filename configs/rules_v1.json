@@ -1,0 +1,31 @@
+{
+  "schema_version": "m31.rules.v1",
+  "policy_id": "rules_t09_v1_draft",
+  "status": "draft_uncalibrated_pending_tune_and_review",
+  "default_baseline": "B1",
+  "confidence": {"keep_min": 0.70, "drop_max": 0.30, "full_mean_min": 0.80},
+  "autoqc": {
+    "degenerate_area_px2": 16.0, "degenerate_side_px": 3.0,
+    "duplicate_iou": 0.85, "low_confidence": 0.30,
+    "health_penalties": {"degenerate_shape": 10, "duplicate_shape": 10, "low_confidence": 5},
+    "small_side_px": 20.0, "overlap_iou": 0.65
+  },
+  "metadata": {
+    "required": ["weather", "scene", "timeofday"],
+    "allowed": {
+      "weather": ["clear", "overcast", "partly cloudy", "rainy", "snowy", "foggy"],
+      "scene": ["city street", "highway", "residential", "parking lot", "gas stations", "tunnel"],
+      "timeofday": ["daytime", "night", "dawn/dusk"]
+    },
+    "review_weather": ["rainy", "snowy", "foggy"],
+    "review_timeofday": ["night", "dawn/dusk"]
+  },
+  "sources": {
+    "contract": "WBS T-09, 2_WBS_Chi_Tiet!D13:Q13 (R2.1): B0/B1; 3 routes + QC; Manual on missing metadata/invalid input; raw preserved.",
+    "confidence": "Inherited T-05 scaffold: keep=0.70, drop=0.30, Full mean=0.80. Draft operating thresholds, not probabilities or validated cutoffs.",
+    "autoqc_health": "server.py::audit_annotations existing rectangle rules/penalties, used only as a feature; no fixed_shapes or annotation mutation.",
+    "small_and_overlap": "Deck slide 09: box <20px and IoU>0.65. Edge-touch uses exact bounds. No invented aspect-ratio cutoff.",
+    "b1_combination": "Implementation choice, not a plan-specified formula: min(confidence, geometry_health/100); flagged geometry stays review; adverse metadata prevents Full. No learned weights or P(TP) claim.",
+    "metadata": "T-02 BDD100K attributes. Undefined/missing/unknown means Manual. Review categories are a conservative draft policy pending Tune review."
+  }
+}

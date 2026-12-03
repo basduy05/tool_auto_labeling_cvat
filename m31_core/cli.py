@@ -23,6 +23,8 @@ from m31_core.estimator import estimate_and_route
 from m31_core.evaluator import evaluate_detections
 from m31_core.exporter import build_cvat_xml, export_with_existing_coco_converter
 from m31_core.guards import reject_ground_truth
+from m31_core.metadata import DEVELOPMENT_SPLITS, load_metadata_manifest, join_metadata
+from m31_core.router_rules import load_rules
 
 
 def _collect_image_items(images_arg: str) -> List[Dict[str, str]]:
@@ -56,28 +58,55 @@ def _write_jsonl(rows: List[Dict[str, Any]], out_path: str | Path) -> None:
 
 def cmd_audit_cache(args: argparse.Namespace) -> int:
     preds = read_prediction_cache(args.predictions)
+    rules = load_rules(args.rules)
+    metadata_rows = load_metadata_manifest(args.manifest) if args.manifest else {}
+    requested_splits = set(args.splits)
+    if requested_splits - set(DEVELOPMENT_SPLITS):
+        raise ValueError('T-09 development only accepts MetaTrain/Tune; use the later frozen evaluation workflow for holdouts.')
     outputs: List[Dict[str, Any]] = []
     out_by_id: Dict[str, Dict[str, Any]] = {}
-    for pred in preds:
+    selected_preds = []
+    skipped_split = 0
+    seen = set()
+    for index, pred in enumerate(preds):
         reject_ground_truth(pred)
-        res = estimate_and_route(pred)
+        image_id = pred.get('image_id') if isinstance(pred, dict) else None
+        if not isinstance(image_id, str): image_id = None
+        if image_id is not None and image_id in seen:
+            raise ValueError('Duplicate image_id in prediction cache')
+        if image_id is not None: seen.add(image_id)
+        if args.manifest and image_id in metadata_rows and metadata_rows[image_id]['split'] not in requested_splits:
+            skipped_split += 1
+            continue
+        metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
+        res = estimate_and_route(pred, image_metadata=metadata, baseline=args.baseline,
+                                 rules=rules, input_reasons=reasons)
+        if image_id is None: res['image_id'] = 'invalid-input-'+str(index+1)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
+        selected_preds.append(pred)
 
     _write_jsonl(outputs, args.out)
     if args.export_xml:
-        xml_text = build_cvat_xml(preds, core_outputs=out_by_id)
+        xml_text = build_cvat_xml(selected_preds, core_outputs=out_by_id, respect_routes=True)
         xml_p = Path(args.export_xml)
         xml_p.parent.mkdir(parents=True, exist_ok=True)
         xml_p.write_text(xml_text, encoding="utf-8")
     if args.export_coco:
-        export_with_existing_coco_converter(preds, out_path=args.export_coco)
-    print(json.dumps({"status": "ok", "audited": len(outputs), "out": args.out}, ensure_ascii=False))
+        export_with_existing_coco_converter(selected_preds, out_path=args.export_coco)
+    print(json.dumps({"status": "ok", "audited": len(outputs), "skipped_split": skipped_split,
+                      "baseline": args.baseline, "policy_id": rules['policy_id'], "out": args.out}, ensure_ascii=False))
     return 0
 
 
 def cmd_infer_and_audit(args: argparse.Namespace) -> int:
     items = _collect_image_items(args.images)
+    rules = load_rules(args.rules)
+    metadata_rows = load_metadata_manifest(args.manifest) if args.manifest else {}
+    if args.manifest:
+        if any(item['image_id'] not in metadata_rows for item in items):
+            raise ValueError('Input image missing from metadata manifest')
+        items = [item for item in items if metadata_rows[item['image_id']]['split'] in DEVELOPMENT_SPLITS]
     if args.limit and args.limit > 0:
         items = items[: args.limit]
     model_cache: Dict[str, Any] = {}
@@ -99,7 +128,9 @@ def cmd_infer_and_audit(args: argparse.Namespace) -> int:
             model_cache=model_cache,
         )
         preds.append(pred)
-        res = estimate_and_route(pred)
+        metadata, reasons = join_metadata(pred, metadata_rows) if args.manifest else (None, [])
+        res = estimate_and_route(pred, image_metadata=metadata, baseline=args.baseline,
+                                 rules=rules, input_reasons=reasons)
         outputs.append(res)
         out_by_id[res["image_id"]] = res
 
@@ -107,7 +138,7 @@ def cmd_infer_and_audit(args: argparse.Namespace) -> int:
         write_prediction_cache(preds, args.cache)
     _write_jsonl(outputs, args.out)
     if args.export_xml:
-        xml_text = build_cvat_xml(preds, core_outputs=out_by_id)
+        xml_text = build_cvat_xml(preds, core_outputs=out_by_id, respect_routes=True)
         xml_p = Path(args.export_xml)
         xml_p.parent.mkdir(parents=True, exist_ok=True)
         xml_p.write_text(xml_text, encoding="utf-8")
@@ -176,6 +207,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_cache = sub.add_parser("audit-cache", help="Audit normalized prediction cache JSONL/JSON")
     p_cache.add_argument("--predictions", required=True, help="Path to normalized prediction cache (.jsonl/.json)")
     p_cache.add_argument("--out", required=True, help="Output M31 audit JSONL path")
+    p_cache.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    p_cache.add_argument('--rules', default=None, help='Versioned rules JSON; defaults to configs/rules_v1.json')
+    p_cache.add_argument('--manifest', default=None, help='T-02 manifest: whitelist metadata, join by ID/hash; no GT loading')
+    p_cache.add_argument('--splits', nargs='+', default=list(DEVELOPMENT_SPLITS), choices=list(DEVELOPMENT_SPLITS))
     p_cache.add_argument("--export-xml", default=None, help="Optional CVAT XML 1.1 output path")
     p_cache.add_argument("--export-coco", default=None, help="Optional COCO JSON output path")
     p_cache.set_defaults(func=cmd_audit_cache)
@@ -183,6 +218,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_inf = sub.add_parser("infer-and-audit", help="Run fail-closed YOLO inference and M31 audit")
     p_inf.add_argument("--images", required=True, help="Image file, directory, or manifest .jsonl")
     p_inf.add_argument("--model", required=True, help="Weights filename or path (fail-closed if missing)")
+    p_inf.add_argument('--baseline', choices=['B0', 'B1'], default='B1')
+    p_inf.add_argument('--rules', default=None)
+    p_inf.add_argument('--manifest', default=None, help='T-02 metadata manifest; no GT loading')
     p_inf.add_argument("--out", required=True, help="Output M31 audit JSONL path")
     p_inf.add_argument("--cache", default=None, help="Optional prediction cache .jsonl output path")
     p_inf.add_argument("--scope", default="coco7_bdd10_fallback", choices=["bdd10", "coco7_bdd10_fallback"])
