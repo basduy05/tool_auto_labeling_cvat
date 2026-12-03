@@ -165,7 +165,7 @@ Lệnh trên sẽ tự động:
 
 ### Kiểm tra và đóng gói trên GitHub
 
-[Workflow GitHub Actions](.github/workflows/tests.yml) chạy khi mở hoặc cập nhật pull request, khi push vào `main`, hoặc khi chọn **Run workflow**.
+[Workflow GitHub Actions](.github/workflows/tests.yml) chạy khi mở hoặc cập nhật pull request, khi push vào bất kỳ nhánh nào có tệp workflow, hoặc khi chọn **Run workflow**.
 
 - Xem cảnh báo Python theo dòng trong **Checks** của pull request. Workflow cũng kiểm tra cú pháp JavaScript, tính đồng nhất của bundle và phiên bản trong README.
 - Mục **Summary** hiển thị số bài pytest đạt, thất bại hoặc bị bỏ qua, kèm tên và thông báo lỗi của các bài cần xem.
