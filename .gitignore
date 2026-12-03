@@ -30,6 +30,17 @@ AutoCVAT_Extension_v*/
 !reports/data_validation.json
 !reports/m31_t03/
 !reports/m31_t03/*.json
+!reports/m31_t07/
+!reports/m31_t07/perf_cpu.csv
+!reports/m31_t07/smoke_log.txt
+!reports/m31_t07/t07_summary.json
+reports/m31_t07/smoke_tmp/
+reports/m31_t07/_warmup_*.jsonl
+reports/m31_t07/audit_*.jsonl
+reports/m31_t07/predictions_live_*.jsonl
+reports/m31_t07/*.xml
+!perf_cpu.csv
+!smoke_log.txt
 !data/
 !data/manifest.jsonl
 !data/split_registry.json
@@ -48,11 +59,6 @@ dataset_face_dms/
 IMPLEMENTATION_PLAN_*.md
 scratch/yolo_cfg/
 .pytest_cache/
-!reports/m31_t09/
-!reports/m31_t09/*.json
-!reports/m31_t09/test_log.txt
-scratch/t09_fixture_*/
-!requirements-t09.txt
 
 
 
