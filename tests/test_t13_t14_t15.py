@@ -22,7 +22,16 @@ from m31_core.router_rules import load_rules
 from m31_core.telemetry import build_pilot_telemetry_records
 
 ROOT = Path(__file__).resolve().parent.parent
-SAMPLE_IMAGE = next((ROOT / "data" / "raw" / "bdd100k" / "images" / "100k" / "val").glob("*.jpg"))
+
+
+@pytest.fixture
+def sample_image() -> Path:
+    """Only the detector integration test needs an external BDD100K image."""
+    image_dir = ROOT / "data" / "raw" / "bdd100k" / "images" / "100k" / "val"
+    image = next(image_dir.glob("*.jpg"), None)
+    if image is None:
+        pytest.skip(f"BDD100K detector integration requires a local JPEG in {image_dir}")
+    return image
 
 
 def _schema_validator(schema_name: str) -> jsonschema.Draft202012Validator:
@@ -104,12 +113,12 @@ def test_no_gt_features_reject_gt():
         extract_box_and_image_features(pred, rules=rules, image_metadata={"gt": []})
 
 
-def test_t15_api_r2_calibrated_end_to_end_and_edge_cases():
+def test_t15_api_r2_calibrated_end_to_end_and_edge_cases(sample_image: Path):
     client = TestClient(server.app)
-    img_b64 = base64.b64encode(SAMPLE_IMAGE.read_bytes()).decode("ascii")
+    img_b64 = base64.b64encode(sample_image.read_bytes()).decode("ascii")
     payload = {
         "image_base64": f"data:image/jpeg;base64,{img_b64}",
-        "image_id": SAMPLE_IMAGE.stem,
+        "image_id": sample_image.stem,
         "model_name": "weights/bdd10_best.pt",
         "scope_id": "bdd10",
         "baseline": "r2",
