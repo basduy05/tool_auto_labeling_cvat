@@ -1,5 +1,5 @@
 /**
- * AutoCVAT v2.16.0 - In-Browser Smart Annotation Assistant
+ * AutoCVAT v2.17.0 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,7 +28,7 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.16.0';
+    const APP_VERSION = '2.17.0';
     const APP_COMMIT_SHA = '1afe344';
 
     // =========================================================================
@@ -61,7 +61,25 @@ const ICONS = {
         stop: `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>`,
         download: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`,
         copy: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`,
-        test: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31L4.89 17.5a2 2 0 0 0 1.73 2.5h10.76a2 2 0 0 0 1.73-2.5L14 9.31V2"></path><path d="M8.5 2h7"></path><path d="M7 16h10"></path></svg>`
+        test: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31L4.89 17.5a2 2 0 0 0 1.73 2.5h10.76a2 2 0 0 0 1.73-2.5L14 9.31V2"></path><path d="M8.5 2h7"></path><path d="M7 16h10"></path></svg>`,
+        loader: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>`,
+        search: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
+        chart: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>`,
+        video: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>`,
+        package: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>`,
+        folder: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`,
+        rocket: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path></svg>`,
+        alertTriangle: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
+        xCircle: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`,
+        checkCircle: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`,
+        info: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
+        fileText: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`,
+        building: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><path d="M9 22v-4h6v4"></path><line x1="8" y1="6" x2="8.01" y2="6"></line><line x1="16" y1="6" x2="16.01" y2="6"></line><line x1="8" y1="10" x2="8.01" y2="10"></line><line x1="16" y1="10" x2="16.01" y2="10"></line><line x1="8" y1="14" x2="8.01" y2="14"></line><line x1="16" y1="14" x2="16.01" y2="14"></line></svg>`,
+        image: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`,
+        database: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>`,
+        sliders: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>`,
+        externalLink: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`,
+        help: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
     };
 
     const CONFIG = {
@@ -898,7 +916,7 @@ const ICONS = {
             letter-spacing: 0.5px !important;
         }
 
-        /* Custom Neo-Brutalist Checkbox: Dấu V (✓) và Dấu X (✕) */
+        /* Custom Neo-Brutalist Checkbox: SVG dấu X (đỏ) và SVG dấu V (xanh lá) */
         .autocvat-custom-chk {
             appearance: none !important;
             -webkit-appearance: none !important;
@@ -906,7 +924,11 @@ const ICONS = {
             height: 22px !important;
             border: 2px solid #000000 !important;
             border-radius: 4px !important;
-            background-color: #fee2e2 !important; /* Đỏ nhạt khi chưa tích */
+            background-color: #fee2e2 !important;
+            background-repeat: no-repeat !important;
+            background-position: center !important;
+            background-size: 14px 14px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dc2626' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='18' y1='6' x2='6' y2='18'/%3E%3Cline x1='6' y1='6' x2='18' y2='18'/%3E%3C/svg%3E") !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
@@ -927,25 +949,10 @@ const ICONS = {
             transform: translate(1px, 1px);
             box-shadow: 1px 1px 0px #000000 !important;
         }
-        /* Chưa tích: Dấu X đỏ đậm */
-        .autocvat-custom-chk::before {
-            content: '✕';
-            font-size: 12px;
-            font-weight: 900;
-            color: #dc2626;
-            line-height: 1;
-            display: block;
-        }
-        /* Đã tích: Dấu V (✓) xanh lá đậm trên nền xanh mint */
         .autocvat-custom-chk:checked {
             background-color: #dcfce7 !important;
             border-color: #000000 !important;
-        }
-        .autocvat-custom-chk:checked::before {
-            content: '✓';
-            font-size: 14px;
-            font-weight: 900;
-            color: #15803d;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315803d' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") !important;
         }
 
         /* Custom Neo-Brutalist Dropdown Selector */
@@ -1215,7 +1222,7 @@ const ICONS = {
                 <!-- TAB 1: GÁN NHÃN -->
                 <div id="autocvat-tab-annotate">
                     <div class="autocvat-motto-banner">
-                        <span>⚡ AN TOÀN ĐỂ SẢN XUẤT • SẢN XUẤT PHẢI AN TOÀN</span>
+                        <span style="display:inline-flex;align-items:center;gap:5px;">${ICONS.bolt} AN TOÀN ĐỂ SẢN XUẤT • SẢN XUẤT PHẢI AN TOÀN</span>
                         <span style="font-size: 9px; opacity: 0.85;">A-005</span>
                     </div>
 
@@ -1237,7 +1244,7 @@ const ICONS = {
                             </span>
                         </div>
                         <select class="autocvat-select" id="autocvat-model-select">
-                            <option value="auto">✨ Tự động nhận diện & Chọn Model tối ưu (Khuyên dùng)</option>
+                            <option value="auto">Tự động nhận diện &amp; Chọn Model tối ưu (Khuyên dùng)</option>
                             <optgroup label="Closed-set Detectors (COCO 80 lớp chuẩn)">
                                 <option value="yolo26m.pt">YOLO26m (Closed-set 80 lớp - Siêu nhanh, nhận diện COCO chuẩn)</option>
                                 <option value="yolo11m.pt">YOLO11 Medium (Bắt xe máy & xe ở xa)</option>
@@ -1313,10 +1320,10 @@ const ICONS = {
                     <!-- BẢNG BÁO LỖI THÔNG MINH, THỬ LẠI & SAO CHÉP MÃ LỖI (TEAM A-005 NEO-BRUTALIST) -->
                     <div id="autocvat-error-banner" style="display: none; margin-top: 8px; background: #fff1f2; border: 2px solid #000000; border-radius: 4px; box-shadow: 2.5px 2.5px 0px #000000; padding: 8px 10px; font-size: 11px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                            <span id="autocvat-error-badge" style="display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-size: 10px; padding: 2px 6px; border-radius: 3px; border: 1.5px solid #000000; background: #fecdd3; color: #9f1239;">
-                                🔴 LỖI HỆ THỐNG
+                            <span id="autocvat-error-badge" style="display: inline-flex; align-items: center; gap: 4px; font-weight: 800; font-size: 10px; padding: 2px 6px; border-radius: 3px; border: 1.5px solid #000000; background: #fecdd3; color: #9f1239;">
+                                ${ICONS.xCircle} LỖI HỆ THỐNG
                             </span>
-                            <span id="autocvat-error-close" style="cursor: pointer; font-weight: 800; font-size: 13px; color: #475569; padding: 0 4px;" title="Đóng thông báo">✕</span>
+                            <button type="button" id="autocvat-error-close" style="cursor: pointer; font-weight: 800; color: #475569; padding: 2px 4px; background: transparent; border: none; display: inline-flex; align-items: center;" title="Đóng thông báo">${ICONS.close}</button>
                         </div>
                         <div id="autocvat-error-title" style="font-weight: 800; color: #881337; margin-bottom: 3px; font-size: 11px;">
                             Không kết nối được AI Server
@@ -1326,10 +1333,10 @@ const ICONS = {
                         </div>
                         <div style="display: flex; gap: 6px; margin-top: 6px;">
                             <button id="autocvat-btn-retry-annotate" class="autocvat-btn-primary" style="flex: 1; padding: 4px 8px; font-size: 10.5px; background: #facc15; color: #000000;">
-                                🔄 Thử lại ngay
+                                ${ICONS.reload} Thử lại ngay
                             </button>
                             <button id="autocvat-btn-copy-error" class="autocvat-btn-secondary" style="flex: 1; padding: 4px 8px; font-size: 10.5px;">
-                                📋 Sao chép lỗi
+                                ${ICONS.copy} Sao chép lỗi
                             </button>
                         </div>
                     </div>
@@ -1347,12 +1354,12 @@ const ICONS = {
                         <!-- Dropfield chọn dải Frame (Preset Range) -->
                         <div style="margin-bottom: 6px;">
                             <select class="autocvat-select" id="autocvat-batch-range-preset" title="Chọn khoảng Frame gán nhãn">
-                                <option value="next5" selected>⚡ 5 frame tiếp theo (Từ frame hiện tại)</option>
-                                <option value="next10">⚡ 10 frame tiếp theo (Từ frame hiện tại)</option>
-                                <option value="next20">⚡ 20 frame tiếp theo (Từ frame hiện tại)</option>
-                                <option value="toEnd">🏁 Đến hết Job (Từ hiện tại → Frame cuối)</option>
-                                <option value="allJob">🌐 Toàn bộ Job (Từ đầu → Frame cuối)</option>
-                                <option value="custom">✏️ Tùy chỉnh (Từ frame ... đến frame ...)</option>
+                                <option value="next5" selected>5 frame tiếp theo (Từ frame hiện tại)</option>
+                                <option value="next10">10 frame tiếp theo (Từ frame hiện tại)</option>
+                                <option value="next20">20 frame tiếp theo (Từ frame hiện tại)</option>
+                                <option value="toEnd">Đến hết Job (Từ hiện tại → Frame cuối)</option>
+                                <option value="allJob">Toàn bộ Job (Từ đầu → Frame cuối)</option>
+                                <option value="custom">Tùy chỉnh (Từ frame ... đến frame ...)</option>
                             </select>
                         </div>
 
@@ -1466,7 +1473,7 @@ const ICONS = {
                     <!-- CẤU HÌNH HỢP ĐỒNG DỮ LIỆU (ODCS v3.2 & PANDERA SCHEMA) -->
                     <div id="autocvat-qa-contract-panel" style="background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; box-shadow: 2px 2px 0 #000;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-                            <span style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; color: #1e293b;">📜 Hợp Đồng Dữ Liệu (ODCS v3.2)</span>
+                            <span style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; color: #1e293b; display: inline-flex; align-items: center; gap: 4px;">${ICONS.fileText} Hợp Đồng Dữ Liệu (ODCS v3.2)</span>
                             <span style="font-size: 8.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #e0f2fe; color: #0284c7; border: 1px solid #38bdf8;">Pandera Engine</span>
                         </div>
                         <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 4px;">
@@ -1475,10 +1482,10 @@ const ICONS = {
                                 <option value="day10_standard">VinAI Day 10 - Standard Quality Contract</option>
                                 <option value="dms_face_pose">VinAI DMS Driver Monitoring (ASIL-B Safety)</option>
                                 <option value="strict_production">Mission-Critical Production Contract (Khắt khe)</option>
-                                <option value="custom">📁 Tải lên tệp Data Contract (.yaml)...</option>
+                                <option value="custom">Tải lên tệp Data Contract (.yaml)...</option>
                             </select>
                             <button type="button" id="autocvat-qa-contract-download-btn" class="autocvat-btn" title="Tải tệp hợp đồng ODCS v3.2 (.yaml) mẫu về máy" style="padding: 4px 8px; font-size: 10px; font-weight: 800; background: #ffffff; color: #000; border: 1.5px solid #000; border-radius: 4px; box-shadow: 1.5px 1.5px 0 #000; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 4px;">
-                                <span>📥 Tải .yaml</span>
+                                ${ICONS.download} <span>Tải .yaml</span>
                             </button>
                             <input type="file" id="autocvat-qa-contract-file" accept=".yaml,.yml" style="display: none;" />
                         </div>
@@ -1490,10 +1497,10 @@ const ICONS = {
                     <!-- SUB-TABS NAVIGATION (2 CHẾ ĐỘ KIỂM THỬ) - ĐỒNG BỘ THIẾT KẾ NEO-BRUTALIST -->
                     <div style="display: flex; gap: 6px; margin-bottom: 10px;">
                         <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-job" style="flex: 1; padding: 6px 6px; font-size: 10.5px; font-weight: 800; border-radius: 4px; border: 2px solid #000000; background: #fbbf24; color: #000000; box-shadow: 2px 2px 0px #000000; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.15s ease;">
-                            <span>🏢</span> Kiểm định Job CVAT (Live)
+                            ${ICONS.building} Kiểm định Job CVAT (Live)
                         </button>
                         <button type="button" class="autocvat-qa-subtab-btn" id="autocvat-qa-btn-mode-golden" style="flex: 1; padding: 6px 6px; font-size: 10.5px; font-weight: 700; border-radius: 4px; border: 2px solid #000000; background: #ffffff; color: #475569; box-shadow: 2px 2px 0px #000000; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: all 0.15s ease;">
-                            <span>📦</span> Golden Dataset (.zip)
+                            ${ICONS.package} Golden Dataset (.zip)
                         </button>
                         <button type="button" class="autocvat-qa-subtab-btn autocvat-btn-secondary" id="autocvat-qa-btn-mode-manual" style="flex:1;">Review bằng tay</button>
                     </div>
@@ -1616,13 +1623,13 @@ const ICONS = {
                         <!-- KHUNG BIỂU ĐỒ TRỰC QUAN (VISUAL QUALITY CHARTS) -->
                         <div id="autocvat-qa-job-charts-card" style="display: none; background: #ffffff; border: 2px solid #000; border-radius: 6px; padding: 8px; margin-bottom: 8px; box-shadow: 2px 2px 0 #000;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                <span style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; color: #1e293b;">📊 Phân Tích & Biểu Đồ Trực Quan</span>
+                                <span style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; color: #1e293b; display: inline-flex; align-items: center; gap: 4px;">${ICONS.chart} Phân Tích &amp; Biểu Đồ Trực Quan</span>
                                 <span style="font-size: 8.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #fef08a; color: #854d0e; border: 1px solid #eab308;">Visual Analytics</span>
                             </div>
 
                             <!-- BIỂU ĐỒ 1: PHÂN BỐ NHÃN (CLASS DISTRIBUTION BARS) -->
                             <div style="margin-bottom: 8px;">
-                                <div style="font-size: 9.5px; font-weight: 800; color: #475569; margin-bottom: 4px;">1. Phân bố Nhãn & Tỉ lệ Lớp (Class Distribution)</div>
+                                <div style="font-size: 9.5px; font-weight: 800; color: #475569; margin-bottom: 4px;">1. Phân bố Nhãn &amp; Tỉ lệ Lớp (Class Distribution)</div>
                                 <div id="autocvat-qa-chart-class-bars" style="display: flex; flex-direction: column; gap: 4px;"></div>
                             </div>
 
@@ -1637,7 +1644,7 @@ const ICONS = {
 
                             <!-- BIỂU ĐỒ 3: HÌNH HỌC DỊ BIỆT & EDGE CASES (OUTLIERS) -->
                             <div>
-                                <div style="font-size: 9.5px; font-weight: 800; color: #475569; margin-bottom: 4px;">3. Phát hiện Dị tật Hình học (Degenerate & OOB Outliers)</div>
+                                <div style="font-size: 9.5px; font-weight: 800; color: #475569; margin-bottom: 4px;">3. Phát hiện Dị tật Hình học (Degenerate &amp; OOB Outliers)</div>
                                 <div id="autocvat-qa-chart-outliers-list" style="display: flex; flex-direction: column; gap: 4px; font-size: 9px;"></div>
                             </div>
                         </div>
@@ -1648,7 +1655,7 @@ const ICONS = {
                                 <span style="font-weight: 800; font-size: 10.5px; text-transform: uppercase; color: #1e293b;">Hàng Đợi Duyệt (Review Queue)</span>
                                 <span id="autocvat-qa-job-queue-count" style="font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #fee2e2; color: #991b1b; border: 1px solid #f87171;">0 frame</span>
                             </div>
-                            <p style="font-size: 9px; color: #64748b; margin: 0 0 6px 0;">Ưu tiên theo Điểm Rủi ro (Risk Scoring). Bấm nút 🔍 để canvas CVAT tự nhảy đến frame đó.</p>
+                            <p style="font-size: 9px; color: #64748b; margin: 0 0 6px 0;">Ưu tiên theo Điểm Rủi ro (Risk Scoring). Bấm nút Xem để canvas CVAT tự nhảy đến frame đó.</p>
                             <div id="autocvat-qa-job-queue-list" style="max-height: 140px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 9.5px;"></div>
                         </div>
                     </div>
@@ -1665,7 +1672,7 @@ const ICONS = {
                             <!-- DROPZONE / FILE SELECTOR -->
                             <input type="file" id="autocvat-qa-golden-file" accept=".zip" style="display: none;" />
                             <div id="autocvat-qa-golden-dropzone" style="border: 2px dashed #94a3b8; border-radius: 6px; padding: 12px 10px; text-align: center; background: #f8fafc; cursor: pointer; transition: all 0.2s ease; margin-bottom: 8px;">
-                                <div style="font-size: 20px; margin-bottom: 4px;">📦</div>
+                                <div style="margin-bottom: 4px; display:flex; justify-content:center; color:#0f172a;">${ICONS.package}</div>
                                 <div style="font-size: 11px; font-weight: 800; color: #1e293b;" id="autocvat-qa-golden-dropzone-text">
                                     Kéo thả hoặc bấm để chọn tệp Golden Dataset (.zip)
                                 </div>
@@ -1751,8 +1758,8 @@ const ICONS = {
                             <!-- TỔNG KẾT SỐ LƯỢNG ĐỐI TƯỢNG -->
                             <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; font-size: 10px; color: #334155;">
                                 <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                                    <span>📁 Định dạng: <strong id="autocvat-qa-res-fmt">--</strong></span>
-                                    <span>🖼️ Tổng ảnh: <strong id="autocvat-qa-res-imgs">--</strong></span>
+                                    <span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.folder} Định dạng: <strong id="autocvat-qa-res-fmt">--</strong></span>
+                                    <span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.image} Tổng ảnh: <strong id="autocvat-qa-res-imgs">--</strong></span>
                                 </div>
                                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; text-align: center; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 4px; margin-top: 4px;">
                                     <div>Khớp đúng (TP): <strong id="autocvat-qa-res-tp" style="color: #16a34a;">0</strong></div>
@@ -1815,7 +1822,10 @@ const ICONS = {
                         #autocvat-tab-m31 .m31-kpi-val { font-size:15px; font-weight:900; color:#0f172a; margin-top:2px; overflow-wrap:anywhere; }
                         #autocvat-tab-m31 .m31-badge { font-size:9px; font-weight:800; padding:2px 6px; border-radius:4px; border:1.5px solid #000000; background:#f1f5f9; color:#334155; text-transform:none; }
                         #autocvat-tab-m31 .m31-badge[data-source="api"] { background:#dcfce7; color:#14532d; }
+                        #autocvat-tab-m31 .m31-badge[data-source="cvat"] { background:#e0e7ff; color:#1e3a8a; }
                         #autocvat-tab-m31 .m31-badge[data-source="cache"] { background:#e0f2fe; color:#075985; }
+                        #autocvat-tab-m31 .m31-badge[data-cvat-empty="true"] { background:#fee2e2; color:#991b1b; }
+                        #autocvat-tab-m31 .m31-badge[data-cvat-empty="false"] { background:#dcfce7; color:#14532d; }
                         #autocvat-tab-m31 ul { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:4px; font-size:10px; }
                         #autocvat-tab-m31 #autocvat-m31-warnings li { padding:5px 7px; border-radius:4px; border:1.5px solid #f59e0b; background:#fffbeb; color:#78350f; font-weight:700; }
                         #autocvat-tab-m31 #autocvat-m31-warnings li[data-level="error"] { border-color:#dc2626; background:#fef2f2; color:#7f1d1d; }
@@ -1823,7 +1833,7 @@ const ICONS = {
                         #autocvat-tab-m31 #autocvat-m31-boxes li { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 6px; border-left:4px solid var(--zone); border-radius:3px; background:#f8fafc; font-weight:700; }
                         #autocvat-tab-m31 #autocvat-m31-boxes li span { color:#475569; text-align:right; font-weight:600; font-size:9.5px; }
                         #autocvat-tab-m31 .m31-error { border:2px solid #dc2626; background:#fef2f2; color:#7f1d1d; border-radius:6px; padding:7px 9px; font-size:10.5px; font-weight:700; margin-bottom:8px; line-height:1.4; box-shadow:2px 2px 0 #dc2626; }
-                        #autocvat-tab-m31 #autocvat-m31-status { font-size:10.5px; font-weight:700; margin:0 0 8px; overflow-wrap:anywhere; min-height:14px; }
+                        #autocvat-tab-m31 #autocvat-m31-status { font-size:10.5px; font-weight:700; margin:0 0 6px; overflow-wrap:anywhere; min-height:14px; }
                         #autocvat-tab-m31 #autocvat-m31-status[data-level="error"] { color:#b91c1c; }
                         #autocvat-tab-m31 #autocvat-m31-status[data-level="ok"] { color:#15803d; }
                         #autocvat-tab-m31 #autocvat-m31-status[data-level="info"] { color:#0369a1; }
@@ -1833,52 +1843,147 @@ const ICONS = {
                         #autocvat-tab-m31 #autocvat-m31-frames tr.active, #autocvat-tab-m31 #autocvat-m31-frames tr:hover { background:#fef3c7; }
                         #autocvat-tab-m31 .m31-export-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:8px; }
                         #autocvat-tab-m31 .m31-export-row a { box-sizing:border-box; width:100%; margin:0; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+                        .m31-help-btn { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; min-width:17px; padding:0; border:1.5px solid #000000; border-radius:50%; background:#fef08a; color:#000000; font-size:10px; font-weight:900; line-height:1; cursor:pointer; box-shadow:1px 1px 0 #000; flex-shrink:0; transition:transform 0.1s ease, background 0.1s ease; }
+                        .m31-help-btn:hover { background:#fbbf24; transform:translate(-1px,-1px); }
+                        .m31-btn-wrap { display:flex; align-items:stretch; gap:4px; min-width:0; }
+                        .m31-btn-wrap > button:first-child { flex:1; min-width:0; }
+                        .m31-btn-wrap > .m31-help-btn { align-self:center; }
+                        .m31-svg-ic { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; line-height:1; }
+                        .m31-btn-loading { background-image:repeating-linear-gradient(-45deg, rgba(0,0,0,0.08) 0, rgba(0,0,0,0.08) 8px, transparent 8px, transparent 16px) !important; background-size:22.6px 22.6px !important; animation:autocvat-stripes-move 0.7s linear infinite !important; opacity:0.94 !important; cursor:wait !important; }
+                        #autocvat-m31-loading-bar { display:none; margin-bottom:8px; padding:7px 9px; background:#fffbeb; border:2px solid #000000; border-radius:6px; box-shadow:2px 2px 0 #000000; }
+                        #autocvat-m31-loading-bar[data-active="true"] { display:block; }
+                        #autocvat-tab-m31 .m31-sam3-bar { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:7px 9px; margin-bottom:8px; background:#f8fafc; border:2px solid #000000; border-radius:6px; box-shadow:2px 2px 0 #000000; }
+                        #autocvat-tab-m31 .m31-sam3-bar[data-connected="true"] { background:#ecfdf5; }
+                        #autocvat-tab-m31 .m31-toggle { appearance:none; -webkit-appearance:none; width:34px; height:19px; border:2px solid #000; border-radius:11px; background:#cbd5e1; position:relative; cursor:pointer; flex-shrink:0; margin:0; transition:background 0.15s ease; }
+                        #autocvat-tab-m31 .m31-toggle::after { content:''; position:absolute; top:1.5px; left:2px; width:12px; height:12px; border-radius:50%; background:#000; transition:transform 0.15s ease; }
+                        #autocvat-tab-m31 .m31-toggle:checked { background:#22c55e; }
+                        #autocvat-tab-m31 .m31-toggle:checked::after { transform:translateX(14px); }
+                        #autocvat-tab-m31 details.m31-advanced { background:#ffffff; border:2px solid #000000; border-radius:6px; padding:7px 10px; margin-bottom:8px; box-shadow:2px 2px 0 #000000; }
+                        #autocvat-tab-m31 details.m31-advanced > summary { cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:10.5px; font-weight:800; color:#0f172a; user-select:none; }
+                        #autocvat-tab-m31 details.m31-advanced > summary::-webkit-details-marker { display:none; }
+                        #autocvat-tab-m31 details.m31-advanced[open] > summary { padding-bottom:7px; margin-bottom:7px; border-bottom:1.5px dashed #cbd5e1; }
+                        #autocvat-tab-m31 .m31-action-sticky { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; padding-bottom:8px; border-bottom:1.5px dashed #cbd5e1; }
+                        #autocvat-tab-m31 .m31-env-top { margin-bottom:8px; padding-bottom:8px; border-bottom:1.5px dashed #cbd5e1; }
+                        #autocvat-m31-help-popover { position:fixed; z-index:2147483647; width:275px; max-width:90vw; background:#fffbeb; color:#0f172a; border:2.5px solid #000000; border-radius:6px; box-shadow:5px 5px 0px #000000; padding:10px 11px; font-size:11px; line-height:1.45; display:none; }
+                        #autocvat-m31-help-popover .m31-pop-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; font-weight:900; font-size:11.5px; color:#000; }
+                        #autocvat-m31-help-popover .m31-pop-when { margin-top:6px; padding:5px 7px; background:#ffffff; border:1.5px solid #000; border-radius:4px; font-size:10px; color:#334155; font-weight:700; display:flex; align-items:flex-start; gap:5px; }
+                        #autocvat-colab-modal { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:460px; max-width:94vw; background:#fafaf9; border:3px solid #000000; border-radius:8px; box-shadow:8px 8px 0px #000000; z-index:2147483647; display:none; flex-direction:column; overflow:hidden; font-family:inherit; }
+                        #autocvat-colab-backdrop { position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:2147483646; display:none; }
                     </style>
 
-                    <div class="autocvat-motto-banner">
-                        <span>⚡ M31 · SÀNG LỌC &amp; DỰ BÁO CÔNG SỬA</span>
-                        <span class="autocvat-header-badge">R2 · C90</span>
+                    <!-- THANH BẬT/TẮT NHANH GOOGLE COLAB (SAM 3 FP16) NGAY ĐẦU TAB M31 (KHÔNG KHUNG ĐEN) -->
+                    <div id="autocvat-m31-sam3-quickbar" class="m31-sam3-bar" data-connected="false">
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0;flex:1;">
+                            <input type="checkbox" id="autocvat-m31-sam3-toggle" class="m31-toggle" aria-label="Bật hoặc tắt nhanh SAM 3 FP16 Google Colab">
+                            <span style="min-width:0;">
+                                <span style="display:block;font-size:10.5px;font-weight:900;color:#0f172a;line-height:1.15;">SAM 3 FP16 (Colab GPU)</span>
+                                <span id="autocvat-m31-sam3-pill" style="display:block;font-size:9px;font-weight:800;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Đang tắt · Bấm bật hoặc kết nối Colab</span>
+                            </span>
+                        </label>
+                        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                            <button type="button" id="autocvat-m31-sam3-sync" class="autocvat-btn-secondary" style="width:auto;padding:4px 7px;font-size:9.5px;box-shadow:2px 2px 0 #000;" title="Đồng bộ lại GPU Team từ Shared Registry"><span class="m31-svg-ic">${ICONS.reload}</span></button>
+                            <button type="button" id="autocvat-m31-colab-open" class="autocvat-btn-primary" style="width:auto;padding:4px 8px;font-size:9.5px;box-shadow:2px 2px 0 #000;">${ICONS.bolt} <span>Colab</span></button>
+                            <button type="button" class="m31-help-btn" data-m31-help="sam3_quickbar" aria-label="Giải thích SAM 3 Colab">${ICONS.help}</button>
+                        </div>
                     </div>
 
                     <!-- THANH CHUYỂN 3 CHẾ ĐỘ ĐỒNG BỘ PHONG CÁCH AUTOCVAT -->
-                    <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+                    <div style="display: flex; gap: 6px; margin-bottom: 8px;">
                         <button type="button" id="autocvat-m31-subtab-frame" class="autocvat-btn-primary" style="flex: 1; padding: 6px 4px; font-size: 10.5px; box-shadow: 2px 2px 0 #000;">Frame này</button>
                         <button type="button" id="autocvat-m31-subtab-job" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10.5px;">Toàn Job CVAT</button>
                         <button type="button" id="autocvat-m31-subtab-zip" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10.5px;">Upload .ZIP</button>
                     </div>
 
+                    <!-- THANH HIỂN THỊ LOADING ĐỘNG KHI ĐANG CHẠY TÁC VỤ M31 -->
+                    <div id="autocvat-m31-loading-bar" role="status" aria-live="polite">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;font-size:10px;font-weight:800;color:#92400e;">
+                            <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;">
+                                <span class="m31-svg-ic autocvat-spin" style="color:#d97706;">${ICONS.loader}</span>
+                                <span id="autocvat-m31-loading-text" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Đang xử lý…</span>
+                            </span>
+                            <span id="autocvat-m31-loading-elapsed" style="font-variant-numeric:tabular-nums;color:#0f172a;flex-shrink:0;">0.0s</span>
+                        </div>
+                        <div style="height:6px;border:1.5px solid #000;border-radius:4px;overflow:hidden;background:#e2e8f0;">
+                            <div class="autocvat-prog-fill" style="width:100%;"></div>
+                        </div>
+                    </div>
+
                     <div id="autocvat-m31-error" class="m31-error" role="alert" hidden></div>
                     <p id="autocvat-m31-status" role="status"></p>
 
-                    <!-- SUB-TAB 1: CHẤM & LỌC FRAME HIỆN TẠI (/m31/audit) -->
+                    <!-- SUB-TAB 1: BỐI CẢNH & HÀNH ĐỘNG CHÍNH NGAY TRÊN ĐẦU · CẤU HÌNH NÂNG CAO THU GỌN -->
                     <div id="autocvat-m31-view-frame">
                         <div class="m31-card">
                             <div class="m31-card-head">
-                                <span>Cấu hình Suy luận &amp; Kiểm định</span>
-                                <span id="autocvat-m31-source-badge" class="m31-badge" data-source="none">Chưa quét</span>
+                                <span>Hành động nhanh · Frame này</span>
+                                <div style="display:flex;gap:4px;align-items:center;">
+                                    <span id="autocvat-m31-cvat-count" class="m31-badge" title="Số rectangle đang có sẵn trên CVAT ở frame hiện tại">CVAT: --</span>
+                                    <span id="autocvat-m31-source-badge" class="m31-badge" data-source="none">Chưa quét</span>
+                                </div>
                             </div>
-                            <div class="autocvat-form-group" style="margin-bottom: 8px;">
-                                <label style="font-size: 10px;">Mô hình AI (đồng bộ từ Server):</label>
-                                <select id="autocvat-m31-model-select" class="autocvat-select" style="font-size: 10.5px;">
-                                    <option value="weights/bdd10_best.pt">bdd10_best.pt (BDD10 10 lớp đã khóa)</option>
-                                </select>
-                            </div>
-                            <div class="autocvat-form-group" style="margin-bottom: 8px;">
-                                <label style="font-size: 10px;">Bối cảnh môi trường (giữ nguyên khi chuyển frame):</label>
+
+                            <!-- BỐI CẢNH MÔI TRƯỜNG ĐƯỢC ĐƯA LÊN ĐẦU ĐỂ DỄ NHÌN VÀ ĐỔI NHANH -->
+                            <div class="m31-env-top">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                                    <span style="font-size:9.5px;font-weight:800;color:#334155;">Bối cảnh môi trường (giữ khi chuyển frame):</span>
+                                    <button type="button" class="m31-help-btn" data-m31-help="adv_env" aria-label="Giải thích Bối cảnh môi trường">${ICONS.help}</button>
+                                </div>
                                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;">
                                     <select data-m31-meta="weather" class="autocvat-select" aria-label="Thời tiết" style="font-size:10px;padding:4px;"><option value="clear" selected>clear</option><option value="overcast">overcast</option><option value="partly cloudy">partly cloudy</option><option value="rainy">rainy</option><option value="snowy">snowy</option><option value="foggy">foggy</option><option value="">Bỏ trống (Manual)</option></select>
                                     <select data-m31-meta="scene" class="autocvat-select" aria-label="Bối cảnh" style="font-size:10px;padding:4px;"><option value="city street" selected>city street</option><option value="highway">highway</option><option value="residential">residential</option><option value="parking lot">parking lot</option><option value="gas stations">gas stations</option><option value="tunnel">tunnel</option><option value="">Bỏ trống</option></select>
                                     <select data-m31-meta="timeofday" class="autocvat-select" aria-label="Thời điểm" style="font-size:10px;padding:4px;"><option value="daytime" selected>daytime</option><option value="night">night</option><option value="dawn/dusk">dawn/dusk</option><option value="">Bỏ trống</option></select>
                                 </div>
                             </div>
-                            <div style="display: flex; gap: 6px;">
-                                <button type="button" id="autocvat-m31-fetch" class="autocvat-btn-primary" style="flex: 1;">
-                                    ${ICONS.bolt} Chấm &amp; Lọc Pre-label Frame này
-                                </button>
-                                <button type="button" id="autocvat-m31-cache" class="autocvat-btn-secondary" style="width: auto; padding: 6px 10px;" title="Đọc lại kết quả vừa chấm của frame này">Cache</button>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;">
+                                <div class="m31-btn-wrap">
+                                    <button type="button" id="autocvat-m31-critic-run" class="autocvat-btn-primary" style="font-size: 10.5px; padding: 8px 6px;">
+                                        <span class="m31-svg-ic">${ICONS.search}</span><span>Tìm lỗi nhãn</span>
+                                    </button>
+                                    <button type="button" class="m31-help-btn" data-m31-help="critic_run" aria-label="Giải thích Tìm lỗi nhãn">${ICONS.help}</button>
+                                </div>
+                                <div class="m31-btn-wrap">
+                                    <button type="button" id="autocvat-m31-fetch" class="autocvat-btn-secondary" style="font-size: 10.5px; padding: 8px 6px;">
+                                        <span class="m31-svg-ic">${ICONS.bolt}</span><span>AI Tự vẽ nhãn</span>
+                                    </button>
+                                    <button type="button" class="m31-help-btn" data-m31-help="ai_prelabel" aria-label="Giải thích AI Tự vẽ nhãn">${ICONS.help}</button>
+                                </div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px;">
+                                <div class="m31-btn-wrap">
+                                    <button type="button" id="autocvat-m31-audit-cvat" class="autocvat-btn-secondary" style="font-size: 10px; padding: 5px 6px;">
+                                        <span class="m31-svg-ic">${ICONS.chart}</span><span>Chấm điểm nhãn CVAT</span>
+                                    </button>
+                                    <button type="button" class="m31-help-btn" data-m31-help="audit_cvat" aria-label="Giải thích Chấm điểm nhãn CVAT">${ICONS.help}</button>
+                                </div>
+                                <div class="m31-btn-wrap">
+                                    <button type="button" id="autocvat-m31-cache" class="autocvat-btn-secondary" style="width: auto; padding: 5px 9px; font-size: 10px;">
+                                        <span class="m31-svg-ic">${ICONS.database}</span><span>Cache</span>
+                                    </button>
+                                    <button type="button" class="m31-help-btn" data-m31-help="cache_btn" aria-label="Giải thích nút Cache">${ICONS.help}</button>
+                                </div>
                             </div>
                         </div>
 
+                        <!-- KHỐI KẾT QUẢ TÌM LỖI (ĐẨY NÚT XEM OVERLAY / THÊM BOX SÓT LÊN ĐẦU) -->
+                        <div id="autocvat-m31-critic-results" hidden>
+                            <div id="autocvat-m31-critic-selfref" class="m31-error" hidden></div>
+                            <div id="autocvat-m31-critic-kpis" class="m31-kpi-grid"></div>
+                            <div class="m31-card">
+                                <div class="m31-card-head">
+                                    <span style="display:flex;align-items:center;gap:4px;">Kết quả tìm lỗi (Không tự xóa nhãn) <button type="button" class="m31-help-btn" data-m31-help="critic_results" aria-label="Giải thích 4 nhóm lỗi">${ICONS.help}</button></span>
+                                    <span id="autocvat-m31-critic-verdict" class="m31-badge">--</span>
+                                </div>
+                                <div class="m31-action-sticky">
+                                    <button type="button" id="autocvat-m31-critic-preview" class="autocvat-btn-secondary" style="font-size:10px;padding:6px;"><span class="m31-svg-ic">${ICONS.eye}</span><span>Xem khung lỗi</span></button>
+                                    <button type="button" id="autocvat-m31-critic-apply" class="autocvat-btn-primary" style="font-size:10px;padding:6px;"><span class="m31-svg-ic">${ICONS.plus}</span><span>Thêm box sót</span></button>
+                                </div>
+                                <p id="autocvat-m31-critic-meta" style="margin:0 0 6px;font-size:10px;color:#334155;font-weight:700;"></p>
+                                <ul id="autocvat-m31-critic-list" aria-label="Danh sách lỗi ứng viên TIDE"></ul>
+                            </div>
+                        </div>
+
+                        <!-- KHỐI KẾT QUẢ CHẤM / AI TỰ VẼ (ĐẨY THANH ÁP DỤNG / HOÀN TÁC LÊN ĐẦU) -->
                         <div id="autocvat-m31-frame-results" hidden>
                             <div class="m31-kpi-grid">
                                 <div class="m31-kpi"><div class="m31-kpi-lbl">Quality Score</div><div id="autocvat-m31-kpi-score" class="m31-kpi-val" style="color:#0284c7;">--</div></div>
@@ -1889,27 +1994,83 @@ const ICONS = {
 
                             <div class="m31-card">
                                 <div class="m31-card-head">
-                                    <span>Chi tiết Model · Scope · Cảnh báo</span>
+                                    <span style="display:flex;align-items:center;gap:4px;">Xem trước &amp; Áp dụng vào CVAT <button type="button" class="m31-help-btn" data-m31-help="apply_bar" aria-label="Giải thích Áp dụng và Hoàn tác">${ICONS.help}</button></span>
                                     <span id="autocvat-m31-frame-title" style="font-size:9.5px;color:#475569;text-transform:none;">--</span>
                                 </div>
-                                <table><tbody id="autocvat-m31-score"></tbody></table>
-                                <ul id="autocvat-m31-warnings" aria-label="Cảnh báo M31"></ul>
+                                <div class="m31-action-sticky">
+                                    <button type="button" id="autocvat-m31-preview" class="autocvat-btn-secondary" style="font-size:10px;padding:6px;"><span class="m31-svg-ic">${ICONS.eye}</span><span>Xem trước Overlay</span></button>
+                                    <button type="button" id="autocvat-m31-apply" class="autocvat-btn-primary" style="font-size:10px;padding:6px;"><span class="m31-svg-ic">${ICONS.check}</span><span>Áp dụng vào CVAT</span></button>
+                                    <button type="button" id="autocvat-m31-preview-clear" class="autocvat-btn-secondary" style="font-size:10px;padding:5px;">Ẩn overlay</button>
+                                    <button type="button" id="autocvat-m31-undo" class="autocvat-btn-secondary" style="font-size:10px;padding:5px;"><span class="m31-svg-ic">${ICONS.undo}</span><span>Hoàn tác M31</span></button>
+                                </div>
+                                <p id="autocvat-m31-plan" style="margin:0 0 6px;font-size:10px;color:#475569;font-weight:700;"></p>
+                                <p id="autocvat-m31-preview-note" style="margin:0 0 6px;font-size:10px;color:#334155;"></p>
+                                <ul id="autocvat-m31-boxes" aria-label="Box đề xuất"></ul>
+                                <ul id="autocvat-m31-actions" aria-label="Nhật ký áp dụng"></ul>
                             </div>
 
                             <div class="m31-card">
-                                <div class="m31-card-head"><span>Xem trước &amp; Áp dụng vào CVAT</span></div>
-                                <ul id="autocvat-m31-boxes" aria-label="Box đề xuất"></ul>
-                                <p id="autocvat-m31-plan" style="margin:6px 0;font-size:10px;color:#475569;font-weight:700;"></p>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px;">
-                                    <button type="button" id="autocvat-m31-preview" class="autocvat-btn-secondary">Xem trước Overlay</button>
-                                    <button type="button" id="autocvat-m31-apply" class="autocvat-btn-primary">Áp dụng vào CVAT</button>
-                                    <button type="button" id="autocvat-m31-preview-clear" class="autocvat-btn-secondary">Ẩn overlay</button>
-                                    <button type="button" id="autocvat-m31-undo" class="autocvat-btn-secondary">Hoàn tác M31</button>
-                                </div>
-                                <p id="autocvat-m31-preview-note" style="margin:6px 0 0;font-size:10px;color:#334155;"></p>
-                                <ul id="autocvat-m31-actions" aria-label="Nhật ký áp dụng"></ul>
+                                <div class="m31-card-head"><span>Chi tiết Model · Scope · Cảnh báo</span></div>
+                                <table><tbody id="autocvat-m31-score"></tbody></table>
+                                <ul id="autocvat-m31-warnings" aria-label="Cảnh báo M31"></ul>
                             </div>
                         </div>
+
+                        <!-- KHỐI CẤU HÌNH NÂNG CAO (THU GỌN MẶC ĐỊNH ĐỂ ĐỠ RỐI MẮT) -->
+                        <details id="autocvat-m31-advanced" class="m31-advanced">
+                            <summary>
+                                <span style="display:inline-flex;align-items:center;gap:5px;">${ICONS.sliders} <span>Tùy chọn nâng cao (Model · Critic · SAM)</span></span>
+                                <span id="autocvat-m31-adv-summary" style="font-size:9px;font-weight:700;color:#475569;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">bdd10_best.pt</span>
+                            </summary>
+                            <div class="autocvat-form-group" style="margin-bottom: 8px;">
+                                <label style="font-size: 10px; display:flex; align-items:center; justify-content:space-between;">
+                                    <span>Mô hình AI chính (đồng bộ Server):</span>
+                                    <button type="button" class="m31-help-btn" data-m31-help="adv_model" aria-label="Giải thích Mô hình AI">${ICONS.help}</button>
+                                </label>
+                                <select id="autocvat-m31-model-select" class="autocvat-select" style="font-size: 10.5px;">
+                                    <option value="weights/bdd10_best.pt">bdd10_best.pt (BDD10 10 lớp đã khóa)</option>
+                                </select>
+                            </div>
+                            <div class="autocvat-form-group" style="margin-bottom: 8px;">
+                                <label style="font-size: 10px; display:flex; align-items:center; justify-content:space-between;">
+                                    <span>Model kiểm định chéo (Hội đồng Critic):</span>
+                                    <button type="button" class="m31-help-btn" data-m31-help="adv_critic" aria-label="Giải thích Hội đồng Critic">${ICONS.help}</button>
+                                </label>
+                                <select id="autocvat-m31-critic-select" class="autocvat-select" style="font-size: 10px; padding: 4px 6px;">
+                                    <option value="weights/bdd10_best.pt,weights/yolo11n.pt">bdd10_best.pt + yolo11n.pt (2 họ khác nhau · Khuyên dùng)</option>
+                                </select>
+                            </div>
+                            <div class="autocvat-form-group" style="margin-bottom: 8px; padding: 6px 7px; border: 1.5px dashed #0f172a; border-radius: 5px; background: #f8fafc;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px;">
+                                    <label style="font-size: 9.5px; margin: 0;">Chế độ SAM 3 FP16 chi tiết:</label>
+                                    <span id="autocvat-m31-sam3-hw" style="font-size: 9px; font-weight: 800; color: #475569;">Đang kiểm tra GPU…</span>
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
+                                    <select id="autocvat-m31-sam3-mode" class="autocvat-select" style="font-size: 9.5px; padding: 3px 5px;">
+                                        <option value="off">Tắt (chỉ dùng Critic local)</option>
+                                        <option value="remote">Remote GPU / Colab Worker (FP16)</option>
+                                        <option value="offline_cache">Offline JSONL Cache (FP16)</option>
+                                        <option value="local">Local GPU ≥ 8GB VRAM (FP16)</option>
+                                    </select>
+                                    <input type="text" id="autocvat-m31-sam3-url" class="autocvat-input" placeholder="https://...trycloudflare.com" style="font-size: 9.5px; padding: 3px 5px; display: none;">
+                                </div>
+                                <label style="display:flex;align-items:center;gap:5px;font-size:9px;font-weight:700;color:#334155;margin-top:5px;cursor:pointer;">
+                                    <input type="checkbox" id="autocvat-m31-sam3-exemplar" style="width:12px;height:12px;accent-color:#0f172a;margin:0;">
+                                    <span>Dùng box CVAT làm mẫu (Visual Exemplar) tìm vật thể hiếm bị sót</span>
+                                </label>
+                            </div>
+                            <div style="display:flex;flex-direction:column;gap:5px;">
+                                <label style="display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:700;color:#1e293b;cursor:pointer;">
+                                    <input type="checkbox" id="autocvat-m31-use-sam" style="width:13px;height:13px;accent-color:#0f172a;margin:0;">
+                                    <span style="flex:1;">MobileSAM kiểm tra độ khít viền (chậm hơn ~0.3s)</span>
+                                    <button type="button" class="m31-help-btn" data-m31-help="adv_mobilesam" aria-label="Giải thích MobileSAM">${ICONS.help}</button>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:700;color:#475569;cursor:pointer;">
+                                    <input type="checkbox" id="autocvat-m31-compare-detector" checked style="width:13px;height:13px;accent-color:#0f172a;margin:0;">
+                                    <span style="flex:1;">Đối chiếu AI khi chạy Chấm điểm nhãn CVAT</span>
+                                </label>
+                            </div>
+                        </details>
 
                         <div class="m31-card">
                             <div class="m31-card-head"><span>Các Frame đã chấm trong phiên</span></div>
@@ -1917,15 +2078,29 @@ const ICONS = {
                                 <thead><tr><th>Frame</th><th>Score</th><th>Effort</th><th>Route</th><th>Box</th></tr></thead>
                                 <tbody id="autocvat-m31-frames"></tbody>
                             </table>
-                            <p id="autocvat-m31-frames-empty" style="margin:6px 0 0;font-size:10px;color:#64748b;">Chưa có frame nào. Bấm "Chấm &amp; Lọc Pre-label Frame này" ở trên.</p>
+                            <p id="autocvat-m31-frames-empty" style="margin:6px 0 0;font-size:10px;color:#64748b;">Chưa có frame nào. Bấm "Tìm lỗi nhãn" hoặc "AI Tự vẽ nhãn" ở trên.</p>
                         </div>
                     </div>
 
-                    <!-- SUB-TAB 2: QUÉT & TRÍCH XUẤT TOÀN JOB CVAT (/m31/job/audit_batch) -->
+                    <!-- SUB-TAB 2: QUÉT & TRÍCH XUẤT TOÀN JOB CVAT (ĐẨY NÚT CHÍNH LÊN ĐẦU) -->
                     <div id="autocvat-m31-view-job" style="display: none;">
                         <div class="m31-card">
-                            <div class="m31-card-head"><span>Audit &amp; Trích xuất toàn Job hiện tại</span><span class="autocvat-header-badge">CVAT API</span></div>
-                            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 6px; margin-bottom: 8px;">
+                            <div class="m31-card-head"><span>Quét toàn Job CVAT hiện tại</span><span class="autocvat-header-badge">CVAT API</span></div>
+                            <div style="display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 8px;">
+                                <div class="m31-btn-wrap">
+                                    <button type="button" id="autocvat-m31-temporal-audit" class="autocvat-btn-primary">
+                                        <span class="m31-svg-ic">${ICONS.video}</span><span>Tìm lỗi nhấp nháy chuỗi Video</span>
+                                    </button>
+                                    <button type="button" class="m31-help-btn" data-m31-help="job_temporal" aria-label="Giải thích Tìm lỗi chuỗi Video">${ICONS.help}</button>
+                                </div>
+                                <div class="m31-btn-wrap">
+                                    <button type="button" id="autocvat-m31-job-audit" class="autocvat-btn-secondary">
+                                        <span class="m31-svg-ic">${ICONS.chart}</span><span>Chấm điểm &amp; Xuất báo cáo toàn Job</span>
+                                    </button>
+                                    <button type="button" class="m31-help-btn" data-m31-help="job_audit" aria-label="Giải thích Chấm điểm toàn Job">${ICONS.help}</button>
+                                </div>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 6px; padding-top: 6px; border-top: 1.5px dashed #cbd5e1;">
                                 <div>
                                     <label style="font-size: 9.5px; font-weight: 800; color: #475569;">Chiến lược trích xuất XML:</label>
                                     <select id="autocvat-m31-job-strategy" class="autocvat-select" style="font-size: 10px; padding: 4px;">
@@ -1939,9 +2114,17 @@ const ICONS = {
                                     <input type="number" id="autocvat-m31-job-qa-pct" class="autocvat-input" value="25" min="5" max="100" style="font-size: 10.5px; padding: 4px 6px;">
                                 </div>
                             </div>
-                            <button type="button" id="autocvat-m31-job-audit" class="autocvat-btn-primary">
-                                ${ICONS.sparkles} Quét &amp; Đánh Giá toàn Job CVAT
-                            </button>
+                        </div>
+
+                        <div id="autocvat-m31-temporal-results" hidden>
+                            <div id="autocvat-m31-temporal-kpis" class="m31-kpi-grid"></div>
+                            <div class="m31-card">
+                                <div class="m31-card-head">
+                                    <span>Clip Review Queue [t-2..t+2]</span>
+                                    <span id="autocvat-m31-temporal-summary" style="font-size:9.5px;color:#475569;text-transform:none;">--</span>
+                                </div>
+                                <ul id="autocvat-m31-temporal-queue" aria-label="Hàng đợi lỗi chuỗi video"></ul>
+                            </div>
                         </div>
 
                         <div id="autocvat-m31-job-results" hidden>
@@ -1963,16 +2146,23 @@ const ICONS = {
                         </div>
                     </div>
 
-                    <!-- SUB-TAB 3: UPLOAD DATASET .ZIP & TÁCH JOB (/m31/dataset/upload_audit + /hub) -->
+                    <!-- SUB-TAB 3: UPLOAD DATASET .ZIP & TÁCH JOB (ĐẨY NÚT CHÍNH LÊN TRÊN) -->
                     <div id="autocvat-m31-view-zip" style="display: none;">
                         <div class="m31-card">
-                            <div class="m31-card-head"><span>Upload Dataset (.ZIP) &amp; Chia Job</span><span class="autocvat-header-badge">BATCH</span></div>
-                            <input type="file" id="autocvat-m31-zip-file" accept=".zip,application/zip" hidden>
-                            <div id="autocvat-m31-zip-dropzone" style="border:2px dashed #000;border-radius:6px;padding:12px 10px;text-align:center;background:#fffbeb;cursor:pointer;margin-bottom:8px;">
-                                <div style="font-size:11px;font-weight:900;color:#0f172a;" id="autocvat-m31-zip-filename">📦 Kéo thả hoặc bấm chọn file Dataset (.zip)</div>
-                                <div style="font-size:9.5px;color:#475569;margin-top:3px;">Hỗ trợ ZIP chỉ ảnh (chạy Detector) hoặc kèm CVAT XML / YOLO TXT / COCO JSON</div>
+                            <div class="m31-card-head">
+                                <span style="display:flex;align-items:center;gap:4px;">Upload Dataset (.ZIP) &amp; Chia Job <button type="button" class="m31-help-btn" data-m31-help="zip_batch" aria-label="Giải thích Upload ZIP">${ICONS.help}</button></span>
+                                <span class="autocvat-header-badge">BATCH</span>
                             </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+                            <input type="file" id="autocvat-m31-zip-file" accept=".zip,application/zip" hidden>
+                            <div id="autocvat-m31-zip-dropzone" style="border:2px dashed #000;border-radius:6px;padding:10px;text-align:center;background:#fffbeb;cursor:pointer;margin-bottom:8px;">
+                                <div style="font-size:11px;font-weight:900;color:#0f172a;display:inline-flex;align-items:center;gap:5px;justify-content:center;" id="autocvat-m31-zip-filename"><span class="m31-svg-ic">${ICONS.package}</span><span>Kéo thả hoặc bấm chọn file Dataset (.zip)</span></div>
+                                <div style="font-size:9.5px;color:#475569;margin-top:3px;">Hỗ trợ ZIP chỉ ảnh hoặc kèm CVAT XML / YOLO TXT / COCO JSON</div>
+                            </div>
+                            <div style="display: grid; gap: 6px; margin-bottom: 8px;">
+                                <button type="button" id="autocvat-m31-zip-pick" class="autocvat-btn-primary"><span class="m31-svg-ic">${ICONS.bolt}</span><span>Phân tích &amp; Chấm điểm Dataset .ZIP</span></button>
+                                <button type="button" id="autocvat-m31-open-hub" class="autocvat-btn-secondary">Mở M31 Control Hub (/hub) · Data Mining &amp; Đẩy CVAT</button>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 6px; border-top: 1.5px dashed #cbd5e1;">
                                 <div>
                                     <label style="font-size: 9.5px; font-weight: 800; color: #475569;">Chế độ Pre-label:</label>
                                     <select id="autocvat-m31-zip-mode" class="autocvat-select" style="font-size: 10px; padding: 4px;">
@@ -1990,10 +2180,6 @@ const ICONS = {
                                     </select>
                                 </div>
                             </div>
-                            <div style="display: grid; gap: 6px;">
-                                <button type="button" id="autocvat-m31-zip-pick" class="autocvat-btn-primary">${ICONS.bolt} Phân tích &amp; Chấm điểm Dataset .ZIP</button>
-                                <button type="button" id="autocvat-m31-open-hub" class="autocvat-btn-secondary">Mở M31 Control Hub (/hub) để đẩy sang CVAT</button>
-                            </div>
                         </div>
 
                         <div id="autocvat-m31-zip-results" hidden>
@@ -2010,7 +2196,7 @@ const ICONS = {
                 <!-- TAB 3: DANH SÁCH NHÃN -->
                 <div id="autocvat-tab-labels" style="display: none;">
                     <div id="autocvat-labels-alert" style="display: none;" class="autocvat-alert-box">
-                        <div style="font-weight: 800; margin-bottom: 4px;">⚠️ Chưa tự động nhận diện được nhãn từ CVAT.</div>
+                        <div style="font-weight: 800; margin-bottom: 4px; display:flex; align-items:center; gap:5px;">${ICONS.alertTriangle} <span>Chưa tự động nhận diện được nhãn từ CVAT.</span></div>
                         <div style="margin-bottom: 6px; font-weight: 600;">Bạn có thể nạp nhanh bộ nhãn chuẩn hoặc thêm nhãn bằng nút bên dưới:</div>
                         <button class="autocvat-btn-primary" id="autocvat-btn-load-preset" style="background: #f59e0b; padding: 6px 10px; font-size: 10.5px;">
                             ${ICONS.bolt} Nạp Bộ Nhãn Giao Thông VN (Xe máy, Ô tô, Xe tải, Người)
@@ -2114,24 +2300,25 @@ const ICONS = {
                         </div>
                     </div>
 
-                    <!-- CẬP NHẬT HỆ THỐNG TỰ ĐỘNG (AUTO-UPDATE) -->
+                    <!-- CẬP NHẬT HỆ THỐNG TỰ ĐỘNG (AUTO-UPDATE · 3 NÚT RÕ RÀNG KHÔNG TRÙNG LẶP) -->
                     <div style="background: #ffffff; border: 2.5px solid #000000; border-radius: 6px; box-shadow: 3px 3px 0px #000000; padding: 10px; margin-bottom: 12px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                             <div style="font-weight: 800; font-size: 11.5px; color: #0f172a; display: flex; align-items: center; gap: 6px;">
                                 <span style="display: inline-flex; align-items: center; color: #000000;">${ICONS.reload}</span>
                                 <span>Cập nhật AutoCVAT</span>
+                                <button type="button" class="m31-help-btn" data-m31-help="update_card" aria-label="Giải thích các nút cập nhật">${ICONS.help}</button>
                             </div>
                             <span id="autocvat-update-status-pill" style="background: #f1f5f9; color: #475569; border: 1.5px solid #000000; border-radius: 3px; font-size: 9.5px; font-weight: 800; padding: 2px 7px;">
                                 Sẵn sàng
                             </span>
                         </div>
                         <div id="autocvat-update-desc" style="font-size: 10.5px; color: #475569; margin-bottom: 8px; line-height: 1.4;">
-                            Nạp lại extension để dùng bản đã có trên máy. Chọn GitHub khi cần tải bản mới từ kho mã nguồn.
+                            Dùng <strong>Restart Server &amp; Nạp bản cục bộ</strong> khi bạn vừa sửa code trên máy. Chọn <strong>Kéo bản từ GitHub</strong> khi cần tải bản phát hành mới.
                         </div>
                         <div id="autocvat-update-actions" style="display:flex; flex-wrap:wrap; gap:6px;">
-                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-restart-local" style="flex: 1 1 100%; background:#dcfce7; color:#14532d; display:none;">
+                            <button type="button" class="autocvat-btn-primary" id="autocvat-btn-restart-local" style="flex: 1 1 100%; background:#dcfce7; color:#14532d;">
                                 <span style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
-                                <span id="autocvat-btn-restart-local-text">Restart Server + Nạp bản cục bộ</span>
+                                <span id="autocvat-btn-restart-local-text">Restart Server &amp; Nạp bản cục bộ</span>
                             </button>
                             <button type="button" class="autocvat-btn-primary" id="autocvat-btn-auto-update" style="flex: 1;">
                                 <span id="autocvat-btn-auto-update-icon" style="display: inline-flex; align-items: center;">${ICONS.bolt}</span>
@@ -2141,7 +2328,6 @@ const ICONS = {
                                 <span id="autocvat-btn-check-update-icon" style="display: inline-flex; align-items: center;">${ICONS.reload}</span>
                                 <span>Kiểm tra</span>
                             </button>
-                            <button type="button" class="autocvat-btn-secondary" id="autocvat-btn-reload-local">Nạp lại extension cục bộ</button>
                         </div>
                         <div id="autocvat-update-log" role="status" style="font-size: 10px; color: #15803d; font-weight: 700; display: none; padding-top: 4px;">
                         </div>
@@ -2206,6 +2392,81 @@ const ICONS = {
 
             <!-- FOOTER ĐÃ ĐƯỢC CHUYỂN TOÀN BỘ LÊN HEADER -->
             <span id="autocvat-status-msg" style="display: none;">SẴN SÀNG</span>
+        </div>
+
+        <!-- POPOVER MÔ TẢ NHỎ KHI BẤM DẤU '?' -->
+        <div id="autocvat-m31-help-popover" role="dialog" aria-label="Giải thích chức năng">
+            <div class="m31-pop-head">
+                <span id="autocvat-m31-help-title">Hướng dẫn</span>
+                <button type="button" id="autocvat-m31-help-close" class="autocvat-icon-btn" style="padding:2px 4px;display:inline-flex;align-items:center;" aria-label="Đóng">${ICONS.close}</button>
+            </div>
+            <div id="autocvat-m31-help-body"></div>
+            <div id="autocvat-m31-help-when" class="m31-pop-when"></div>
+        </div>
+
+        <!-- POPUP KẾT NỐI NHANH GOOGLE COLAB (SAM 3 FP16) -->
+        <div id="autocvat-colab-backdrop"></div>
+        <div id="autocvat-colab-modal" role="dialog" aria-modal="true" aria-labelledby="autocvat-colab-title">
+            <div class="autocvat-modal-header" style="cursor:default;">
+                <div class="autocvat-modal-title">
+                    <span class="m31-svg-ic">${ICONS.rocket}</span>
+                    <span id="autocvat-colab-title">Kết nối Google Colab (SAM 3 FP16)?</span>
+                </div>
+                <button type="button" class="autocvat-icon-btn" id="autocvat-colab-btn-close" aria-label="Đóng">${ICONS.close}</button>
+            </div>
+            <div class="autocvat-modal-body" style="padding:14px;">
+                <div id="autocvat-colab-hw-note" style="font-size:11px;font-weight:700;color:#0f172a;background:#fffbeb;border:2px solid #000;border-radius:6px;padding:8px 10px;margin-bottom:10px;line-height:1.45;">
+                    Local Worker cổng <strong>8001</strong> đã sẵn sàng, nhưng GPU trên máy chưa đủ chạy <strong>SAM 3 FP16</strong> cục bộ. Bạn có muốn dùng <strong>Google Colab miễn phí (GPU T4/L4)</strong> để tìm vật thể sót &amp; kiểm tra độ khít viền chính xác hơn không?
+                </div>
+                <div style="display:grid;gap:7px;margin-bottom:10px;">
+                    <button type="button" id="autocvat-colab-btn-yes" class="autocvat-btn-primary" style="padding:9px 12px;font-size:11.5px;background:#22c55e;">
+                        <span class="m31-svg-ic">${ICONS.bolt}</span><span>Có · Mở Google Colab &amp; Nạp Notebook ngay</span>
+                    </button>
+                    <button type="button" id="autocvat-colab-btn-later" class="autocvat-btn-secondary" style="padding:7px 10px;font-size:11px;">
+                        Để sau (Tiếp tục dùng AI Local trên máy)
+                    </button>
+                </div>
+                <div id="autocvat-colab-steps" style="display:none;background:#eff6ff;border:2px solid #000;border-radius:6px;padding:9px 10px;margin-bottom:10px;font-size:10.5px;line-height:1.5;color:#1e293b;">
+                    <div id="autocvat-colab-steps-msg" style="font-weight:800;color:#1e3a8a;margin-bottom:6px;"></div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                        <a id="autocvat-colab-direct-fallback" href="https://colab.research.google.com/" target="_blank" rel="noopener" class="autocvat-btn-primary" style="display:none;width:auto;font-size:10px;padding:4px 8px;text-decoration:none;"><span class="m31-svg-ic">${ICONS.externalLink}</span><span>Mở link Colab thủ công</span></a>
+                        <button type="button" id="autocvat-colab-btn-dl" class="autocvat-btn-secondary" style="width:auto;font-size:10px;padding:4px 8px;"><span class="m31-svg-ic">${ICONS.download}</span><span>Tải lại file .ipynb</span></button>
+                        <button type="button" id="autocvat-colab-btn-reveal" class="autocvat-btn-secondary" style="width:auto;font-size:10px;padding:4px 8px;"><span class="m31-svg-ic">${ICONS.folder}</span><span>Mở thư mục chứa file</span></button>
+                    </div>
+                    <div id="autocvat-colab-wait-status" style="margin-top:7px;font-size:10px;font-weight:800;color:#0369a1;display:flex;align-items:center;gap:5px;"><span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Đang chờ bạn bấm nút Play duy nhất trong Colab để tự kết nối…</span></div>
+                </div>
+                <div style="background:#ffffff;border:2px solid #000;border-radius:6px;padding:8px 10px;margin-bottom:8px;">
+                    <div style="font-size:10px;font-weight:900;color:#0f172a;margin-bottom:5px;">Link mở thẳng Colab cố định (Drive / Gist / GitHub)</div>
+                    <div style="display:flex;gap:5px;align-items:center;margin-bottom:5px;">
+                        <input type="text" id="autocvat-colab-direct-url" class="autocvat-input" placeholder="https://colab.research.google.com/drive/... (lưu 1 lần, dùng mãi)" style="flex:1;font-size:10px;padding:4px 7px;">
+                        <button type="button" id="autocvat-colab-direct-save" class="autocvat-btn-primary" style="width:auto;padding:5px 9px;font-size:10px;">Lưu link</button>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <span style="font-size:9.5px;color:#475569;line-height:1.35;flex:1;">Lần đầu tải .ipynb lên Colab → <strong>File → Save a copy in Drive</strong> → dán link Drive vào đây. Lần sau mở thẳng 1-Click, không tải lại.</span>
+                        <button type="button" id="autocvat-colab-use-gh" class="autocvat-btn-secondary" style="width:auto;padding:4px 7px;font-size:9.5px;" title="Mở thẳng notebook từ repo GitHub của dự án">Dùng link GitHub repo</button>
+                    </div>
+                    <div id="autocvat-colab-direct-status" style="font-size:9.5px;font-weight:700;margin-top:4px;display:none;"></div>
+                    <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #cbd5e1;">
+                        <div style="font-size:10px;font-weight:900;color:#0f172a;margin-bottom:4px;">Shared Team Registry URL (tự dùng chung GPU Host)</div>
+                        <div style="display:flex;gap:5px;align-items:center;">
+                            <input type="text" id="autocvat-colab-registry-url" class="autocvat-input" placeholder="https://drive.google.com/uc?export=download&id=..." style="flex:1;font-size:10px;padding:4px 7px;">
+                            <button type="button" id="autocvat-colab-registry-save" class="autocvat-btn-secondary" style="width:auto;padding:5px 8px;font-size:10px;">Lưu</button>
+                            <button type="button" id="autocvat-colab-sync-shared" class="autocvat-btn-primary" style="width:auto;padding:5px 8px;font-size:10px;background:#22c55e;"><span class="m31-svg-ic">${ICONS.reload}</span><span>Đồng bộ GPU Team</span></button>
+                        </div>
+                    </div>
+                </div>
+                <details style="font-size:10px;border-top:1.5px dashed #cbd5e1;padding-top:8px;">
+                    <summary style="cursor:pointer;font-weight:800;color:#475569;">Hoặc dán URL Tunnel thủ công</summary>
+                    <div style="display:flex;gap:6px;margin-top:6px;">
+                        <input type="text" id="autocvat-colab-manual-url" class="autocvat-input" placeholder="https://xxxx.trycloudflare.com" style="flex:1;font-size:10.5px;padding:5px 7px;">
+                        <button type="button" id="autocvat-colab-manual-connect" class="autocvat-btn-primary" style="width:auto;padding:5px 10px;font-size:10.5px;">Kết nối</button>
+                    </div>
+                </details>
+                <label style="display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:#475569;margin-top:10px;cursor:pointer;">
+                    <input type="checkbox" id="autocvat-colab-dont-ask" style="width:13px;height:13px;accent-color:#000;margin:0;">
+                    <span>Không tự hỏi lại lần sau (vẫn mở lại được bằng nút Colab ở Tab M31)</span>
+                </label>
+            </div>
         </div>
 
         <!-- CỬA SỔ XEM TRƯỚC & XÁC NHẬN (REVIEW & CONFIRM MODAL) -->
@@ -2377,7 +2638,7 @@ const ICONS = {
         }
 
         if (preset === 'custom') {
-            const customText = `✏️ Tùy chỉnh (Frame ${s} → Frame ${e})`;
+            const customText = `Tùy chỉnh (Frame ${s} → Frame ${e})`;
             if (batchPresetSelect) {
                 const customOpt = batchPresetSelect.querySelector('option[value="custom"]');
                 if (customOpt) customOpt.text = customText;
@@ -2882,7 +3143,8 @@ const ICONS = {
         const jobId = context.jobId || (typeof getJobIdFromUrl === 'function' ? getJobIdFromUrl() : '');
 
         let type = 'SYSTEM';
-        let badge = '🔴 LỖI HỆ THỐNG';
+        let badge = 'LỖI HỆ THỐNG';
+        let badgeIcon = ICONS.xCircle;
         let badgeColor = '#9f1239';
         let badgeBg = '#fecdd3';
         let title = 'Không kết nối được AI Server';
@@ -2893,7 +3155,8 @@ const ICONS = {
 
         if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('err_connection') || lower.includes('quá lâu') || lower.includes('abort') || lower.includes('không kết nối')) {
             type = 'SYSTEM';
-            badge = '🔴 LỖI HỆ THỐNG';
+            badge = 'LỖI HỆ THỐNG';
+            badgeIcon = ICONS.xCircle;
             badgeColor = '#9f1239';
             badgeBg = '#fecdd3';
             title = 'AI Server Chưa Bật hoặc Mất Kết Nối';
@@ -2901,7 +3164,8 @@ const ICONS = {
             solution = 'Hãy chắc chắn rằng cửa sổ <strong>Start_AutoCVAT_Server.bat</strong> đang chạy (cổng 5000). Nếu server crash hoặc chưa bật, hãy khởi động server rồi bấm nút <strong>Thử lại ngay</strong>.';
         } else if (lower.includes('503') || lower.includes('weights') || lower.includes('mediapipe') || lower.includes('cuda') || lower.includes('out of memory') || lower.includes('oom') || lower.includes('cannot open') || lower.includes('chưa khởi tạo')) {
             type = 'MODEL';
-            badge = '🟡 LỖI MÔ HÌNH AI';
+            badge = 'LỖI MÔ HÌNH AI';
+            badgeIcon = ICONS.alertTriangle;
             badgeColor = '#854d0e';
             badgeBg = '#fef08a';
             title = 'Mô Hình Không Phù Hợp hoặc Thiếu Trọng Số';
@@ -2909,7 +3173,8 @@ const ICONS = {
             solution = 'Mô hình này chưa tải xong file weights hoặc yêu cầu VRAM/RAM vượt mức hiện tại. Hãy chọn mô hình nhẹ hơn (như <strong>YOLO11 Nano</strong> hoặc <strong>MediaPipe Face Landmarker</strong>) và thử lại.';
         } else if (lower.includes('invalid length') || lower.includes('skeleton') || (lower.includes('cvat api lỗi') && lower.includes('shapes'))) {
             type = 'CVAT';
-            badge = '🔵 LỖI ĐỒNG BỘ SHAPE CVAT';
+            badge = 'LỖI ĐỒNG BỘ SHAPE CVAT';
+            badgeIcon = ICONS.alertTriangle;
             badgeColor = '#1e40af';
             badgeBg = '#bfdbfe';
             title = 'Toạ Độ Không Khớp Chuẩn CVAT API (Skeleton/Shape Length)';
@@ -2917,7 +3182,8 @@ const ICONS = {
             solution = 'Hệ thống đã tự động chuẩn hóa toạ độ points: [] cho Skeleton và ánh xạ elements theo sublabels CVAT. Hãy bấm <strong>Thử lại ngay</strong> để lưu lại nhãn.';
         } else if (lower.includes('blob') || lower.includes('canvas') || lower.includes('frame') || lower.includes('401') || lower.includes('403') || lower.includes('token') || lower.includes('cvat')) {
             type = 'CVAT';
-            badge = '🔵 LỖI DỮ LIỆU CVAT';
+            badge = 'LỖI DỮ LIỆU CVAT';
+            badgeIcon = ICONS.info;
             badgeColor = '#1e40af';
             badgeBg = '#bfdbfe';
             title = 'Không Trích Xuất Được Ảnh Frame Từ CVAT';
@@ -2925,7 +3191,8 @@ const ICONS = {
             solution = 'Hãy thử chuyển qua frame tiếp theo rồi quay lại, hoặc F5 tải lại trang CVAT để làm mới phiên làm việc.';
         } else {
             type = 'UNKNOWN';
-            badge = '⚪ LỖI PHÁT SINH';
+            badge = 'LỖI PHÁT SINH';
+            badgeIcon = ICONS.info;
             badgeColor = '#334155';
             badgeBg = '#e2e8f0';
             title = 'Phát Sinh Sự Cố Suy Luận';
@@ -2937,7 +3204,7 @@ const ICONS = {
             '=== AutoCVAT Diagnostic Report ===',
             `Thời gian: ${new Date().toLocaleString()}`,
             `Phiên bản: v${APP_VERSION}`,
-            `Phân loại: ${badge.replace(/^[^\s]+\s*/, '')}`,
+            `Phân loại: ${badge}`,
             `Tiêu đề: ${title}`,
             `Thông điệp lỗi gốc: ${rawMsg}`,
             `Mô hình AI: ${activeModel}`,
@@ -2947,7 +3214,7 @@ const ICONS = {
             '=================================='
         ].join('\n');
 
-        return { type, badge, badgeColor, badgeBg, title, explanation, solution, rawMsg, reportText };
+        return { type, badge, badgeIcon, badgeColor, badgeBg, title, explanation, solution, rawMsg, reportText };
     }
 
     function showErrorBanner(diag, retryCallback) {
@@ -2962,12 +3229,12 @@ const ICONS = {
         const btnClose = document.getElementById('autocvat-error-close');
 
         if (badgeEl) {
-            badgeEl.textContent = diag.badge;
+            badgeEl.innerHTML = `${diag.badgeIcon || ICONS.xCircle} <span>${diag.badge}</span>`;
             badgeEl.style.color = diag.badgeColor;
             badgeEl.style.background = diag.badgeBg;
         }
         if (titleEl) titleEl.textContent = diag.title;
-        if (descEl) descEl.innerHTML = `${diag.explanation}<br><span style="margin-top:3px; display:inline-block; font-size:10px; color:#64748b;">👉 ${diag.solution}</span>`;
+        if (descEl) descEl.innerHTML = `${diag.explanation}<br><span style="margin-top:3px; display:inline-block; font-size:10px; color:#64748b;">Gợi ý: ${diag.solution}</span>`;
 
         banner.style.display = 'block';
 
@@ -2978,12 +3245,12 @@ const ICONS = {
             };
         }
         if (btnCopy) {
-            btnCopy.innerHTML = '📋 Sao chép lỗi';
+            btnCopy.innerHTML = `${ICONS.copy} <span>Sao chép lỗi</span>`;
             btnCopy.onclick = async () => {
                 try {
                     await navigator.clipboard.writeText(diag.reportText);
-                    btnCopy.innerHTML = '✅ Đã sao chép!';
-                    setTimeout(() => { if (btnCopy) btnCopy.innerHTML = '📋 Sao chép lỗi'; }, 2000);
+                    btnCopy.innerHTML = `${ICONS.checkCircle} <span>Đã sao chép!</span>`;
+                    setTimeout(() => { if (btnCopy) btnCopy.innerHTML = `${ICONS.copy} <span>Sao chép lỗi</span>`; }, 2000);
                 } catch (err) {
                     prompt('Sao chép thông tin lỗi bên dưới:', diag.reportText);
                 }
@@ -3272,7 +3539,7 @@ const ICONS = {
             }
         }
 
-        statusMsg.textContent = '✅ Đã lưu nhãn vào CVAT thành công! (Canvas & Danh sách nhãn đã hiển thị ngay lập tức không cần reload)';
+        statusMsg.textContent = 'Đã lưu nhãn vào CVAT thành công! (Canvas & Danh sách nhãn đã hiển thị ngay lập tức không cần reload)';
     }
 
     // =========================================================================
@@ -5765,33 +6032,33 @@ const ICONS = {
     // CỬA SỔ SO SÁNH 2 MODEL (A/B TESTING CONTROLLER)
     // =========================================================================
     const MODEL_TARGET_OPTIONS = [
-        { value: 'auto', label: '✨ Tự động nhận diện (Auto)' },
+        { value: 'auto', label: 'Tự động nhận diện (Auto)' },
         { optgroup: 'Phát hiện đối tượng (Detection)' },
-        { value: 'motorcycle', label: '🏍️ Xe máy / Mô tô' },
-        { value: 'car', label: '🚗 Ô tô con (car)' },
-        { value: 'truck', label: '🚚 Xe tải (truck)' },
-        { value: 'bus', label: '🚌 Xe buýt (bus)' },
-        { value: 'van', label: '🚐 Xe van / Bán tải' },
-        { value: 'bicycle', label: '🚲 Xe đạp (bicycle)' },
-        { value: 'person', label: '🚶 Người đi bộ (person)' },
-        { value: 'tuktuk', label: '🛺 Xe lam / Tuk-tuk' },
-        { value: 'three_wheeler', label: '🛺 Xe 3 bánh / Three Wheeler (Đông Nam Á)' },
-        { value: 'cyclo', label: '🚲 Xích lô (cyclo)' },
+        { value: 'motorcycle', label: 'Xe máy / Mô tô' },
+        { value: 'car', label: 'Ô tô con (car)' },
+        { value: 'truck', label: 'Xe tải (truck)' },
+        { value: 'bus', label: 'Xe buýt (bus)' },
+        { value: 'van', label: 'Xe van / Bán tải' },
+        { value: 'bicycle', label: 'Xe đạp (bicycle)' },
+        { value: 'person', label: 'Người đi bộ (person)' },
+        { value: 'tuktuk', label: 'Xe lam / Tuk-tuk' },
+        { value: 'three_wheeler', label: 'Xe 3 bánh / Three Wheeler (Đông Nam Á)' },
+        { value: 'cyclo', label: 'Xích lô (cyclo)' },
         { optgroup: 'Phân vùng Promptable (SAM Pixel Mask)' },
-        { value: 'sam_mask', label: '🟣 SAM Promptable Pixel Mask (Polygon)' },
+        { value: 'sam_mask', label: 'SAM Promptable Pixel Mask (Polygon)' },
         { optgroup: 'Khung xương (Human Pose VF17)' },
-        { value: 'person_vf17', label: '🦴 Khung xương VF17' },
+        { value: 'person_vf17', label: 'Khung xương VF17' },
         { optgroup: 'Khuôn mặt (Face Landmarks 7 vùng)' },
-        { value: 'longmaytrai', label: '🤨 Lông mày trái' },
-        { value: 'longmayphai', label: '🤨 Lông mày phải' },
-        { value: 'songmui', label: '👃 Sống mũi' },
-        { value: 'mattrai', label: '👁️ Mắt trái' },
-        { value: 'matphai', label: '👁️ Mắt phải' },
-        { value: 'moingoai', label: '👄 Môi ngoài' },
-        { value: 'moitrong', label: '👄 Môi trong' },
-        { value: 'face', label: '👤 Khuôn mặt (Face BBox)' },
+        { value: 'longmaytrai', label: 'Lông mày trái' },
+        { value: 'longmayphai', label: 'Lông mày phải' },
+        { value: 'songmui', label: 'Sống mũi' },
+        { value: 'mattrai', label: 'Mắt trái' },
+        { value: 'matphai', label: 'Mắt phải' },
+        { value: 'moingoai', label: 'Môi ngoài' },
+        { value: 'moitrong', label: 'Môi trong' },
+        { value: 'face', label: 'Khuôn mặt (Face BBox)' },
         { optgroup: 'Bỏ qua (Ignore)' },
-        { value: 'ignore', label: '🚫 Bỏ qua (Không gán)' }
+        { value: 'ignore', label: 'Bỏ qua (Không gán)' }
     ];
 
     function getSavedLabelMappings() {
@@ -6214,7 +6481,7 @@ const ICONS = {
                 html += `
                     <div class="autocvat-popover-item ${isSel ? 'selected' : ''}" data-value="${item.value}">
                         <span>${item.label}</span>
-                        ${isSel ? '<span class="check-badge">✓</span>' : ''}
+                        ${isSel ? `<span class="check-badge">${ICONS.check}</span>` : ''}
                     </div>
                 `;
             }
@@ -6330,7 +6597,7 @@ const ICONS = {
             const currentRef = l.target_ref || 'auto';
 
             // Tìm nhãn text tương ứng từ MODEL_TARGET_OPTIONS
-            let currentLabelText = '✨ Tự động nhận diện (Auto)';
+            let currentLabelText = 'Tự động nhận diện (Auto)';
             const matchedOpt = MODEL_TARGET_OPTIONS.find(o => o.value === currentRef);
             if (matchedOpt) currentLabelText = matchedOpt.label;
 
@@ -6842,7 +7109,7 @@ const ICONS = {
         btnStop.style.display = 'none';
         btnAnnotateCurrent.disabled = false;
         finishLiveProgress(true, `Hoàn thành chuỗi: Gán ${totalShapes} đối tượng trên ${processedFrames} frame!`);
-        statusMsg.textContent = `✅ Chuỗi Batch hoàn tất: Đã gán ${totalShapes} đối tượng trên ${processedFrames}/${actualCount} frame!`;
+        statusMsg.textContent = `Chuỗi Batch hoàn tất: Đã gán ${totalShapes} đối tượng trên ${processedFrames}/${actualCount} frame!`;
         await triggerCvatCanvasRefresh();
     }
 
@@ -7051,10 +7318,8 @@ const ICONS = {
             const resp = await smartFetch(`${CONFIG.serverUrl}/api/update/check`);
             if (resp.ok) {
                 const data = await resp.json();
-                const btnRestartLocal = document.getElementById('autocvat-btn-restart-local');
                 if (data.local_mode === 'dev_local_changes') {
                     if (updateBanner) updateBanner.style.display = 'none';
-                    if (btnRestartLocal) btnRestartLocal.style.display = 'inline-flex';
                     if (updateStatusPill) {
                         const commitStr = data.local_commit ? ` • ${data.local_commit}` : '';
                         updateStatusPill.textContent = `Bản cục bộ (Dev v${data.current_version || APP_VERSION}${commitStr})`;
@@ -7062,25 +7327,24 @@ const ICONS = {
                         updateStatusPill.style.color = '#075985';
                     }
                     if (updateDesc) {
-                        updateDesc.textContent = 'Đang chạy nhánh cục bộ trên máy (chưa đẩy hoặc khác lịch sử GitHub). Dùng nút "Restart Server + Nạp bản cục bộ" để cập nhật ngay thay vì kéo GitHub.';
+                        updateDesc.textContent = 'Đang chạy nhánh cục bộ trên máy. Dùng "Restart Server & Nạp bản cục bộ" để cập nhật ngay bản trên máy.';
                     }
                     if (!silent && updateLog) {
                         updateLog.style.display = 'block';
                         updateLog.style.color = '#075985';
-                        updateLog.textContent = 'Đang ở chế độ Dev cục bộ. Bấm "Restart Server + Nạp bản cục bộ" nếu bạn vừa cập nhật mã nguồn.';
+                        updateLog.textContent = 'Đang ở chế độ Dev cục bộ. Bấm "Restart Server & Nạp bản cục bộ" nếu bạn vừa cập nhật mã nguồn.';
                         setTimeout(() => { updateLog.style.display = 'none'; }, 6000);
                     }
                 } else if (data.has_update) {
-                    if (btnRestartLocal) btnRestartLocal.style.display = 'none';
                     // Kích hoạt banner nhắc nhở người dùng trên header
                     if (updateBanner) {
                         updateBanner.style.display = 'flex';
                         if (updateBannerText) {
                             if (data.is_patch || data.update_type === 'patch') {
                                 const patchMsg = (data.commit_messages && data.commit_messages[0]) ? ` - ${data.commit_messages[0]}` : '';
-                                updateBannerText.textContent = `⚡ Có bản vá mới trên GitHub (Commit ${data.latest_commit || ''}${patchMsg})! Bấm Cập nhật ngay.`;
+                                updateBannerText.textContent = `Có bản vá mới trên GitHub (Commit ${data.latest_commit || ''}${patchMsg})! Bấm Cập nhật ngay.`;
                             } else {
-                                updateBannerText.textContent = `🚀 Có bản cập nhật mới v${data.remote_version || data.current_version} trên GitHub! Bấm Cập nhật ngay.`;
+                                updateBannerText.textContent = `Có bản cập nhật mới v${data.remote_version || data.current_version} trên GitHub! Bấm Cập nhật ngay.`;
                             }
                         }
                     }
@@ -7161,9 +7425,9 @@ const ICONS = {
                     updateBanner.style.display = 'flex';
                     if (updateBannerText) {
                         if (isPatchUpdate) {
-                            updateBannerText.textContent = `⚡ Có bản vá mới trên GitHub (Commit ${remoteCommitFound}: ${remoteCommitMsg})! Hãy bật Server để Cập nhật.`;
+                            updateBannerText.textContent = `Có bản vá mới trên GitHub (Commit ${remoteCommitFound}: ${remoteCommitMsg})! Hãy bật Server để Cập nhật.`;
                         } else {
-                            updateBannerText.textContent = `🚀 Có bản cập nhật mới v${remoteVerFound} trên GitHub! Hãy bật Server để Cập nhật.`;
+                            updateBannerText.textContent = `Có bản cập nhật mới v${remoteVerFound} trên GitHub! Hãy bật Server để Cập nhật.`;
                         }
                     }
                 }
@@ -7201,29 +7465,22 @@ const ICONS = {
         }
     }
 
-    function reloadLocalExtension() {
-        const button = document.getElementById('autocvat-btn-reload-local');
-        if (button.disabled) return;
-        button.disabled = true;
-        updateLog.style.display = 'block';
-        updateLog.style.color = '#334155';
-        updateLog.textContent = 'Đang gửi yêu cầu nạp lại extension…';
-        const requestId = crypto.getRandomValues(new Uint32Array(2)).join('-');
-        const timer = setTimeout(() => finish(false), 1500);
-        function finish(ok) {
-            clearTimeout(timer);
-            window.removeEventListener('message', onResult);
-            button.disabled = false;
-            updateLog.textContent = ok
-                ? 'Đã gửi yêu cầu nạp lại extension. Lưu các chỉnh sửa đang mở, rồi tải lại tab CVAT.'
-                : 'Mở chrome://extensions và bấm Nạp lại ở AutoCVAT. Sau đó tải lại tab CVAT.';
-        }
-        function onResult(event) {
-            if (event.source === window && event.data?.type === 'AUTOCVAT_RELOAD_EXTENSION_RESULT' &&
-                event.data.requestId === requestId) finish(event.data.ok === true);
-        }
-        window.addEventListener('message', onResult);
-        window.postMessage({ type: 'AUTOCVAT_RELOAD_EXTENSION_REQUEST', requestId }, '*');
+    function reloadLocalExtensionOnly() {
+        return new Promise(resolve => {
+            const requestId = crypto.getRandomValues(new Uint32Array(2)).join('-');
+            const timer = setTimeout(() => finish(false), 1200);
+            function finish(ok) {
+                clearTimeout(timer);
+                window.removeEventListener('message', onResult);
+                resolve(ok);
+            }
+            function onResult(event) {
+                if (event.source === window && event.data?.type === 'AUTOCVAT_RELOAD_EXTENSION_RESULT' &&
+                    event.data.requestId === requestId) finish(event.data.ok === true);
+            }
+            window.addEventListener('message', onResult);
+            window.postMessage({ type: 'AUTOCVAT_RELOAD_EXTENSION_REQUEST', requestId }, '*');
+        });
     }
 
     async function applyAutoUpdate() {
@@ -7356,7 +7613,6 @@ const ICONS = {
     if (btnAutoUpdate) {
         btnAutoUpdate.addEventListener('click', applyAutoUpdate);
     }
-    document.getElementById('autocvat-btn-reload-local').addEventListener('click', reloadLocalExtension);
     if (btnBannerUpdate) {
         btnBannerUpdate.addEventListener('click', applyAutoUpdate);
     }
@@ -7366,11 +7622,27 @@ const ICONS = {
             btnRestartLocal.disabled = true;
             const txt = document.getElementById('autocvat-btn-restart-local-text');
             if (txt) txt.textContent = 'Đang khởi động lại Server & Nạp Extension…';
+            let serverRestarted = false;
             try {
-                await smartFetch(`${CONFIG.serverUrl}/api/restart`, { method: 'POST' });
+                const r = await smartFetch(`${CONFIG.serverUrl}/api/restart`, { method: 'POST' });
+                serverRestarted = !!(r && r.ok);
             } catch {}
-            try { window.postMessage({ type: 'AUTOCVAT_RELOAD_EXTENSION_REQUEST' }, '*'); } catch {}
-            setTimeout(() => { window.location.reload(); }, 2200);
+            const extOk = await reloadLocalExtensionOnly();
+            if (updateLog) {
+                updateLog.style.display = 'block';
+                updateLog.style.color = '#15803d';
+                updateLog.textContent = serverRestarted
+                    ? 'Đã khởi động lại Server & nạp lại Extension cục bộ. Tự tải lại trang CVAT…'
+                    : (extOk
+                        ? 'Server đang tắt nên chỉ nạp lại Extension cục bộ. Đang tải lại trang CVAT…'
+                        : 'Đã gửi lệnh nạp cục bộ. Nếu chưa cập nhật, mở chrome://extensions bấm Reload rồi F5 CVAT.');
+            }
+            if (serverRestarted || extOk) {
+                setTimeout(() => { window.location.reload(); }, 2200);
+            } else {
+                btnRestartLocal.disabled = false;
+                if (txt) txt.textContent = 'Restart Server & Nạp bản cục bộ';
+            }
         });
     }
 
@@ -7771,12 +8043,12 @@ const ICONS = {
                 if (hasErr) {
                     barColor = '#ef4444'; // Đỏ: Lỗi nghiêm trọng
                     barHeight = '44px';
-                    title = `Frame ${t.frame}: ❌ CÓ ${t.error_count} LỖI BẮT BUỘC! Bấm để nhảy đến frame`;
+                    title = `Frame ${t.frame}: CÓ ${t.error_count} LỖI BẮT BUỘC! Bấm để nhảy đến frame`;
                     badge = `<span style="font-size: 7.5px; font-weight: 900; color: #fff;">${t.error_count}</span>`;
                 } else if (hasWarn) {
                     barColor = '#f59e0b'; // Vàng cam: Cảnh báo
                     barHeight = '26px';
-                    title = `Frame ${t.frame}: ⚠️ ${t.warning_count} Cảnh báo. Bấm để nhảy đến frame`;
+                    title = `Frame ${t.frame}: ${t.warning_count} Cảnh báo. Bấm để nhảy đến frame`;
                     badge = `<span style="font-size: 7.5px; font-weight: 800; color: #fff;">!</span>`;
                 }
 
@@ -7803,7 +8075,7 @@ const ICONS = {
         if (outliersEl && qcData.review_queue) {
             const topDefects = qcData.review_queue.filter(q => q.error_count > 0 || q.warning_count > 0).slice(0, 4);
             if (topDefects.length === 0) {
-                outliersEl.innerHTML = '<div style="color: #16a34a; font-weight: 700; padding: 4px;">✅ Toàn bộ hình học bounding box đều chuẩn xác, không có dị tật.</div>';
+                outliersEl.innerHTML = `<div style="color: #16a34a; font-weight: 700; padding: 4px; display:flex; align-items:center; gap:5px;">${ICONS.checkCircle} <span>Toàn bộ hình học bounding box đều chuẩn xác, không có dị tật.</span></div>`;
             } else {
                 outliersEl.innerHTML = topDefects.map(d => `
                     <div style="display: flex; justify-content: space-between; align-items: center; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 4px; padding: 3px 6px;">
@@ -7958,7 +8230,8 @@ const ICONS = {
                 gateBanner.style.borderColor = gate.badge_color;
 
                 if (gateBadge) {
-                    gateBadge.textContent = `${gate.gate_status === 'RELEASE' ? '🟢' : (gate.gate_status === 'HOLD' ? '🟡' : '🔴')} CỬA CHẶN: ${gate.gate_status}`;
+                    const gIc = gate.gate_status === 'RELEASE' ? ICONS.checkCircle : (gate.gate_status === 'HOLD' ? ICONS.alertTriangle : ICONS.xCircle);
+                    gateBadge.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${gIc} <span>CỬA CHẶN: ${gate.gate_status}</span></span>`;
                     gateBadge.style.color = gate.badge_color;
                 }
                 if (gateCode) {
@@ -7971,14 +8244,14 @@ const ICONS = {
                     if (qcData.data_contract) {
                         const dc = qcData.data_contract;
                         const slaRows = (dc.sla_checks || []).map(c => `
-                            <span style="display: inline-block; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 8.5px; background: ${c.passed ? '#dcfce7' : '#fee2e2'}; color: ${c.passed ? '#15803d' : '#b91c1c'}; border: 1px solid ${c.passed ? '#86efac' : '#fca5a5'};">
-                                ${c.passed ? '✓' : '✗'} ${c.name}: <strong>${c.actual}</strong> (${c.target})
+                            <span style="display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 8.5px; background: ${c.passed ? '#dcfce7' : '#fee2e2'}; color: ${c.passed ? '#15803d' : '#b91c1c'}; border: 1px solid ${c.passed ? '#86efac' : '#fca5a5'};">
+                                ${c.passed ? 'OK' : 'X'} ${c.name}: <strong>${c.actual}</strong> (${c.target})
                             </span>
                         `).join('');
 
                         contractHtml = `<div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed ${gate.badge_color}66; font-size: 9.5px;">` +
-                            `📜 <strong>Hợp đồng:</strong> ${dc.title} (v${dc.version}) &bull; ` +
-                            `<span style="font-weight: 800; color: ${dc.is_compliant ? '#16a34a' : '#ef4444'};">${dc.is_compliant ? '✅ TUÂN THỦ' : '❌ VI PHẠM SLA'}</span>` +
+                            `<span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.fileText} <strong>Hợp đồng:</strong> ${dc.title} (v${dc.version})</span> &bull; ` +
+                            `<span style="font-weight: 800; color: ${dc.is_compliant ? '#16a34a' : '#ef4444'};">${dc.is_compliant ? 'TUÂN THỦ' : 'VI PHẠM SLA'}</span>` +
                             `<div style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px;">${slaRows}</div>` +
                             `</div>`;
                     }
@@ -8018,7 +8291,7 @@ const ICONS = {
                 if (rareBox) {
                     if (t2.rare_classes && t2.rare_classes.length > 0) {
                         rareBox.style.display = 'block';
-                        rareBox.innerHTML = `⚠️ <strong>Cảnh báo lớp hiếm (&lt;1%):</strong> ${t2.rare_classes.join(', ')}. Nguy cơ mô hình không học đủ mẫu.`;
+                        rareBox.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.alertTriangle} <strong>Cảnh báo lớp hiếm (&lt;1%):</strong></span> ${t2.rare_classes.join(', ')}. Nguy cơ mô hình không học đủ mẫu.`;
                     } else {
                         rareBox.style.display = 'none';
                     }
@@ -8042,8 +8315,8 @@ const ICONS = {
                                 <span style="margin-left: 4px; font-weight: 700; color: #dc2626;">(Rủi ro: ${item.risk_score})</span>
                                 <div style="font-size: 8.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis;">${item.primary_issue}</div>
                             </div>
-                            <button type="button" class="autocvat-qa-jump-btn" data-frame="${item.frame}" style="padding: 2px 6px; font-size: 9px; font-weight: 800; background: #e0f2fe; color: #0369a1; border: 1px solid #0284c7; border-radius: 3px; cursor: pointer; white-space: nowrap;">
-                                🔍 Xem
+                            <button type="button" class="autocvat-qa-jump-btn" data-frame="${item.frame}" style="padding: 2px 6px; font-size: 9px; font-weight: 800; background: #e0f2fe; color: #0369a1; border: 1px solid #0284c7; border-radius: 3px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;">
+                                ${ICONS.search} <span>Xem</span>
                             </button>
                         </div>
                     `).join('');
@@ -8055,7 +8328,7 @@ const ICONS = {
                         });
                     });
                 } else {
-                    queueList.innerHTML = `<div style="text-align: center; color: #16a34a; font-weight: 700; padding: 8px;">🎉 Tuyệt vời! Không có frame nào có rủi ro hoặc vi phạm trong Job này.</div>`;
+                    queueList.innerHTML = `<div style="text-align: center; color: #16a34a; font-weight: 700; padding: 8px; display:flex; align-items:center; justify-content:center; gap:5px;">${ICONS.checkCircle} <span>Tuyệt vời! Không có frame nào có rủi ro hoặc vi phạm trong Job này.</span></div>`;
                 }
             }
 
@@ -8205,7 +8478,7 @@ const ICONS = {
             // Tự động tải file audit trail CSV
             downloadLatestJobAuditCsv();
 
-            alert(`🎉 Tự chữa lành hoàn tất! Đã thực hiện ${healData.total_fixes} thao tác sửa an toàn trên toàn Job.\n\nFile kiểm toán 'fixes_audit.csv' đã được tự động tải về máy.`);
+            alert(`Tự chữa lành hoàn tất! Đã thực hiện ${healData.total_fixes} thao tác sửa an toàn trên toàn Job.\n\nFile kiểm toán 'fixes_audit.csv' đã được tự động tải về máy.`);
 
             // Quét lại để cập nhật Gate Decision mới
             await runLiveJobAutoQCAudit();
@@ -8352,7 +8625,8 @@ const ICONS = {
             gateBanner.style.background = g.badge_color + '1a';
             gateBanner.style.borderColor = g.badge_color;
             if (gateBadge) {
-                gateBadge.textContent = `${g.gate_status === 'RELEASE' ? '🟢' : (g.gate_status === 'HOLD' ? '🟡' : '🔴')} CỬA CHẶN MÔ HÌNH: ${g.gate_status}`;
+                const gIc = g.gate_status === 'RELEASE' ? ICONS.checkCircle : (g.gate_status === 'HOLD' ? ICONS.alertTriangle : ICONS.xCircle);
+                gateBadge.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${gIc} <span>CỬA CHẶN MÔ HÌNH: ${g.gate_status}</span></span>`;
                 gateBadge.style.color = g.badge_color;
             }
             if (gateCode) {
@@ -8365,14 +8639,14 @@ const ICONS = {
                 if (data.data_contract) {
                     const dc = data.data_contract;
                     const slaRows = (dc.sla_checks || []).map(c => `
-                        <span style="display: inline-block; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 8.5px; background: ${c.passed ? '#dcfce7' : '#fee2e2'}; color: ${c.passed ? '#15803d' : '#b91c1c'}; border: 1px solid ${c.passed ? '#86efac' : '#fca5a5'};">
-                            ${c.passed ? '✓' : '✗'} ${c.name}: <strong>${c.actual}</strong> (${c.target})
+                        <span style="display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; padding: 1px 4px; border-radius: 3px; font-size: 8.5px; background: ${c.passed ? '#dcfce7' : '#fee2e2'}; color: ${c.passed ? '#15803d' : '#b91c1c'}; border: 1px solid ${c.passed ? '#86efac' : '#fca5a5'};">
+                            ${c.passed ? 'OK' : 'X'} ${c.name}: <strong>${c.actual}</strong> (${c.target})
                         </span>
                     `).join('');
 
                     contractHtml = `<div style="margin-top: 6px; padding-top: 5px; border-top: 1px dashed ${g.badge_color}66; font-size: 9.5px;">` +
-                        `📜 <strong>Hợp đồng:</strong> ${dc.title} (v${dc.version}) &bull; ` +
-                        `<span style="font-weight: 800; color: ${dc.status === 'COMPLIANT' ? '#16a34a' : '#ef4444'};">${dc.status === 'COMPLIANT' ? '✅ TUÂN THỦ' : '❌ VI PHẠM SLA'}</span>` +
+                        `<span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.fileText} <strong>Hợp đồng:</strong> ${dc.title} (v${dc.version})</span> &bull; ` +
+                        `<span style="font-weight: 800; color: ${dc.status === 'COMPLIANT' ? '#16a34a' : '#ef4444'};">${dc.status === 'COMPLIANT' ? 'TUÂN THỦ' : 'VI PHẠM SLA'}</span>` +
                         `<div style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px;">${slaRows}</div>` +
                         `</div>`;
                 }
@@ -8440,8 +8714,8 @@ const ICONS = {
                             <div style="display: flex; align-items: center; gap: 6px;">
                                 <span style="font-size: 9px; color: #475569;">Bỏ sót: <strong style="color: #ea580c;">${w.false_negatives}</strong> | Báo thừa: <strong style="color: #ef4444;">${w.false_positives}</strong> (${w.latency_ms}ms)</span>
                                 ${fNum !== null ? `
-                                    <button type="button" class="autocvat-qa-worst-jump-btn" data-frame="${fNum}" style="padding: 1px 6px; font-size: 8.5px; font-weight: 700; background: #fee2e2; color: #991b1b; border: 1px solid #f87171; border-radius: 3px; cursor: pointer;">
-                                        🔍 Frame ${fNum}
+                                    <button type="button" class="autocvat-qa-worst-jump-btn" data-frame="${fNum}" style="padding: 1px 6px; font-size: 8.5px; font-weight: 700; background: #fee2e2; color: #991b1b; border: 1px solid #f87171; border-radius: 3px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
+                                        ${ICONS.search} <span>Frame ${fNum}</span>
                                     </button>
                                 ` : ''}
                             </div>
@@ -8599,7 +8873,7 @@ quality_gate_policy:
                 if (resData.is_valid) {
                     currentCustomContractYaml = text;
                     if (contractSummaryEl) {
-                        contractSummaryEl.innerHTML = `✅ <strong>${resData.info.title || f.name}</strong> (v${resData.info.version || '1.0'}) &bull; Lỗi &le; ${resData.quality_sla.max_error_rate_pct}% | Cảnh báo &le; ${resData.quality_sla.max_warning_rate_pct}%`;
+                        contractSummaryEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.checkCircle} <strong>${resData.info.title || f.name}</strong></span> (v${resData.info.version || '1.0'}) &bull; Lỗi &le; ${resData.quality_sla.max_error_rate_pct}% | Cảnh báo &le; ${resData.quality_sla.max_warning_rate_pct}%`;
                     }
                 } else {
                     alert(`Tệp Data Contract không hợp lệ: ${resData.message}`);
@@ -9009,8 +9283,8 @@ quality_gate_policy:
         const key = String(value ?? '').trim().toUpperCase().replace(/[-\s]+/g, '_');
         return M31_ROUTE_ALIASES[key] || key;
     };
-    const M31_ZONE_COLORS = { keep: '#16a34a', grey: '#f97316', delete: '#dc2626', base: '#2563eb' };
-    const M31_ZONE_TEXT = { keep: 'Giữ', grey: 'Cần review', delete: 'Đề xuất bỏ' };
+    const M31_ZONE_COLORS = { keep: '#16a34a', grey: '#f97316', delete: '#dc2626', base: '#2563eb', missing: '#7c3aed' };
+    const M31_ZONE_TEXT = { keep: 'Giữ', grey: 'Cần review', delete: 'Đề xuất bỏ', missing: 'AI gợi ý thêm' };
 
     function m31BoxZone(box, thresholds, heuristic = false) {
         if (['keep', 'grey', 'delete'].includes(box.zone)) return box.zone;
@@ -9045,6 +9319,7 @@ quality_gate_policy:
         }
         return {
             schema_version: audit.schema_version === M31_CORE_SCHEMA ? M31_SCHEMA_VERSION : audit.schema_version,
+            audit_mode: body.audit_mode || (pred.model_resolved === 'cvat_existing_annotations' ? 'cvat_existing' : 'detector'),
             frame, image_name: imageName,
             model: { requested: base(pred.model_requested), resolved: base(pred.model_resolved), sha256: pred.weights_sha256,
                 estimator: audit.artifact_versions?.estimator_id, version: audit.artifact_versions?.policy_id,
@@ -9060,6 +9335,17 @@ quality_gate_policy:
                 return { box_id: box.box_id, label: box.class_canonical, bbox: box.xyxy, conf: box.confidence, score: value,
                     p_tp: audit.score_kind === 'heuristic' ? null : value, zone: zones[decision?.action] || 'grey' };
             }),
+            missing_boxes: Array.isArray(body.detector_comparison?.missing_candidates)
+                ? body.detector_comparison.missing_candidates.map((box, i) => ({
+                    box_id: String(box.box_id || ('miss_' + i)),
+                    label: box.class_canonical || box.label,
+                    bbox: box.xyxy || box.bbox,
+                    conf: typeof box.confidence === 'number' ? box.confidence : null,
+                    p_tp: null,
+                    zone: 'missing'
+                }))
+                : [],
+            detector_comparison: body.detector_comparison || null,
             latency_ms: pred.latency_ms ?? undefined
         };
     }
@@ -9103,8 +9389,20 @@ quality_gate_policy:
                 score: num(box.score) ? box.score : null, zone: m31BoxZone(box, raw.thresholds, heuristic) });
         });
         if (errors.length) return { errors, estimate: null };
+        const missingBoxes = (Array.isArray(raw.missing_boxes) ? raw.missing_boxes : []).filter(box => {
+            const bbox = box?.bbox;
+            return Array.isArray(bbox) && bbox.length === 4 && bbox.every(num) && bbox[2] > bbox[0] && bbox[3] > bbox[1] && typeof box.label === 'string' && box.label.trim();
+        }).map((box, index) => ({
+            box_id: String(box.box_id ?? 'miss_' + index),
+            label: box.label.trim(),
+            bbox: box.bbox.slice(),
+            conf: num(box.conf) ? box.conf : null,
+            p_tp: null,
+            zone: 'missing'
+        }));
         const estimate = {
             schema_version: raw.schema_version ?? null,
+            audit_mode: raw.audit_mode === 'cvat_existing' ? 'cvat_existing' : 'detector',
             frame: raw.frame,
             image_name: typeof raw.image_name === 'string' ? raw.image_name : null,
             model: { name: modelName, requested: text(raw.model.requested), resolved: text(raw.model.resolved), sha256: text(raw.model.sha256),
@@ -9118,6 +9416,8 @@ quality_gate_policy:
             route,
             qc_flags: Array.isArray(raw.qc_flags) ? raw.qc_flags.map(String) : [],
             boxes,
+            missing_boxes: missingBoxes,
+            detector_comparison: raw.detector_comparison && typeof raw.detector_comparison === 'object' ? { ...raw.detector_comparison } : null,
             cache: raw.cache && typeof raw.cache === 'object' ? { ...raw.cache } : null,
             latency_ms: num(raw.latency_ms) ? raw.latency_ms : null,
             source, loaded_at: meta.loaded_at || new Date().toISOString(), saved_at: meta.saved_at || null
@@ -9142,7 +9442,22 @@ quality_gate_policy:
         if (estimate.scope?.unsupported_classes?.length) {
             out.push({ code: 'unsupported_classes', level: 'warn', text: 'Model không hỗ trợ: ' + estimate.scope.unsupported_classes.join(', ') + '. Phải gán tay các lớp này.' });
         }
-        if (!estimate.boxes.length) out.push({ code: 'zero_box', level: 'warn', text: 'ZERO-BOX — model trả 0 box. Không có nghĩa là ảnh sạch: cần kiểm tra/gán tay toàn ảnh.' });
+        if (!estimate.boxes.length) {
+            out.push({
+                code: 'zero_box',
+                level: 'warn',
+                text: estimate.audit_mode === 'cvat_existing'
+                    ? 'CVAT 0 BOX — Frame này trên CVAT chưa có nhãn nào (Route Manual). Cần gán tay hoặc bấm "AI Sinh Pre-label".'
+                    : 'ZERO-BOX — model trả 0 box. Không có nghĩa là ảnh sạch: cần kiểm tra/gán tay toàn ảnh.'
+            });
+        }
+        if (estimate.audit_mode === 'cvat_existing' && estimate.missing_boxes?.length) {
+            out.push({
+                code: 'missing_candidates',
+                level: 'info',
+                text: 'AI Đối chiếu phát hiện thêm ' + estimate.missing_boxes.length + ' box CVAT đang thiếu. Có thể xem overlay và bấm "Thêm box sót vào CVAT".'
+            });
+        }
         if (!estimate.scope) out.push({ code: 'scope_missing', level: 'warn', text: 'Thiếu thông tin scope — không biết ảnh có thuộc phạm vi hiệu chuẩn hay không.' });
         else if (estimate.scope.in_scope === false) out.push({ code: 'out_of_scope', level: 'error', text: 'NGOÀI SCOPE (' + (estimate.scope.dataset || '—') + '): ' + (estimate.scope.reason || 'không có lý do') + ' Kết quả M31 không đáng tin cho ảnh này.' });
         if (context.unmapped?.length) out.push({ code: 'unmapped_label', level: 'warn', text: 'Nhãn không có trong job CVAT (sẽ không tạo): ' + [...new Set(context.unmapped)].join(', ') + '.' });
@@ -9180,6 +9495,35 @@ quality_gate_policy:
     // Kế hoạch áp dụng theo chế độ; raw estimate không bị đổi, selection là Map riêng.
     function m31BuildPlan(estimate, mode, labels, selection = new Map()) {
         if (!estimate) return { items: [], blocked: 'Chưa có dữ liệu M31 cho frame này.' };
+        if (estimate.audit_mode === 'cvat_existing') {
+            const existingItems = estimate.boxes.map(box => ({
+                box,
+                label: m31FindLabel(box.label, labels),
+                zone: box.zone,
+                include: false,
+                defaultInclude: false,
+                isExistingCvat: true,
+                isMissingCandidate: false
+            }));
+            const missingItems = (estimate.missing_boxes || []).map(box => {
+                const label = m31FindLabel(box.label, labels);
+                const chosen = selection.has(box.box_id) ? selection.get(box.box_id) : true;
+                return {
+                    box,
+                    label,
+                    zone: 'missing',
+                    include: !!label && chosen,
+                    defaultInclude: true,
+                    isExistingCvat: false,
+                    isMissingCandidate: true
+                };
+            });
+            const items = [...existingItems, ...missingItems];
+            return {
+                items,
+                blocked: items.length ? null : 'CVAT đang có 0 box trên frame này (Route Manual). Bấm "AI Sinh Pre-label" nếu muốn AI gợi ý mới.'
+            };
+        }
         if (mode === 'manual') return { items: [], blocked: 'Chế độ Manual: không đưa pre-label vào CVAT.' };
         if (mode === 'm31' && estimate.route === 'MANUAL') {
             return { items: [], blocked: 'Route Manual: M31 khuyên không dùng pre-label cho ảnh này.' };
@@ -9188,14 +9532,23 @@ quality_gate_policy:
             const label = m31FindLabel(box.label, labels);
             const defaultInclude = mode === 'base' ? true : box.zone !== 'delete';
             const chosen = selection.has(box.box_id) ? selection.get(box.box_id) : defaultInclude;
-            return { box, label, zone: mode === 'base' ? 'base' : box.zone, include: !!label && chosen, defaultInclude };
+            return { box, label, zone: mode === 'base' ? 'base' : box.zone, include: !!label && chosen, defaultInclude, isExistingCvat: false, isMissingCandidate: false };
         });
         return { items, blocked: items.length ? null : 'Model trả 0 box — không có gì để áp dụng.' };
     }
 
     function m31PlanCounts(plan) {
-        const counts = { raw: plan.items.length, create: 0, keep: 0, grey_included: 0, grey_excluded: 0, delete_excluded: 0, delete_rescued: 0, unmapped: 0 };
+        const counts = { raw: 0, create: 0, keep: 0, grey_included: 0, grey_excluded: 0, delete_excluded: 0, delete_rescued: 0, unmapped: 0, cvat_existing: 0, missing: 0 };
         for (const item of plan.items) {
+            if (item.isExistingCvat) {
+                counts.cvat_existing++;
+                if (item.zone === 'keep') counts.keep++;
+                else if (item.zone === 'grey') counts.grey_included++;
+                else if (item.zone === 'delete') counts.delete_excluded++;
+                continue;
+            }
+            if (item.isMissingCandidate) counts.missing++;
+            else counts.raw++;
             if (!item.label) { counts.unmapped++; continue; }
             if (item.include) counts.create++;
             if (item.zone === 'keep' && item.include) counts.keep++;
@@ -9240,6 +9593,7 @@ quality_gate_policy:
             busy: false,
             stopped: false,
             fileNames: new Map(),
+            labelMaps: new Map(),
             zipFile: null,
         };
 
@@ -9319,6 +9673,621 @@ quality_gate_policy:
         }
         syncModels();
 
+        // ------------------------- '?' Interactive Help Popover -------------------------
+        const M31_HELP_DOCS = {
+            sam3_quickbar: {
+                title: 'SAM 3 FP16 (Google Colab GPU)',
+                body: 'Bật/tắt nhanh mô hình nền tảng SAM 3 (Meta) chạy trên GPU miễn phí của Google Colab (T4/L4). SAM 3 tự nhận diện vật thể bằng tên nhãn CVAT và cắt viền pixel cực sát.',
+                when: 'Nên bật khi cần tìm vật thể hiếm bị sót hoặc kiểm tra độ khít khung kỹ hơn AI cục bộ.',
+            },
+            critic_run: {
+                title: 'Tìm lỗi nhãn (Sót / Dư / Sai lớp / Lệch viền)',
+                body: 'Dùng nhiều mô hình AI độc lập kiểm tra chéo các khung nhãn ĐANG CÓ trên CVAT để chỉ ra: vật thể bị vẽ sót, khung dư (False Positive), gán nhầm tên lớp, hoặc khung bị lệch viền. Không bao giờ tự xóa nhãn cũ.',
+                when: 'Bấm sau khi bạn hoặc AI đã vẽ nhãn trên frame này và muốn rà soát lỗi nhanh.',
+            },
+            ai_prelabel: {
+                title: 'AI Tự vẽ nhãn (Pre-label + Lọc)',
+                body: 'Chạy mô hình AI cục bộ để dự đoán khung nhãn mới cho frame đang mở, rồi tự động phân loại thành 3 nhóm: Giữ (xanh), Cần xem (cam), Đề xuất bỏ (đỏ).',
+                when: 'Bấm khi frame đang trống (0 box) và muốn AI vẽ nháp trước để đỡ vẽ tay.',
+            },
+            audit_cvat: {
+                title: 'Chấm điểm nhãn CVAT (Chuẩn R2 · C90)',
+                body: 'Chấm điểm chất lượng tổng thể (0–100), dự báo số thao tác cần sửa và đề xuất hướng xử lý (Full / Hybrid / Manual) cho các box đang có sẵn trên CVAT.',
+                when: 'Bấm khi cần ước lượng nhanh độ sạch & công sửa của frame hiện tại.',
+            },
+            cache_btn: {
+                title: 'Cache kết quả gần nhất',
+                body: 'Tải lại ngay kết quả vừa chấm của frame này từ bộ nhớ trình duyệt mà không cần gọi lại Server AI.',
+                when: 'Bấm khi bạn lỡ chuyển frame rồi quay lại và muốn xem lại báo cáo cũ tức thì.',
+            },
+            critic_results: {
+                title: '4 Nhóm lỗi ứng viên (Không tự xóa nhãn)',
+                body: 'Màu xanh lá: Vật thể bị sót (có thể tích chọn rồi bấm "Thêm box sót"). Màu đỏ: Nghi dư/nhiễu. Màu cam: Nghi sai tên lớp. Màu tím: Khung bị lệch/rộng hơn vật thể.',
+                when: 'Bấm "Xem khung lỗi" để hiện khung màu ngay trên ảnh CVAT rồi tự quyết định sửa.',
+            },
+            apply_bar: {
+                title: 'Xem trước · Áp dụng · Hoàn tác',
+                body: '"Xem trước Overlay" vẽ khung dự đoán lên ảnh để xem thử (chưa lưu vào CVAT). "Áp dụng vào CVAT" ghi các box được chọn vào CVAT. "Hoàn tác M31" xóa sạch các box M31 vừa thêm.',
+                when: 'Luôn bấm "Xem trước" trước khi "Áp dụng" để đảm bảo khung chính xác.',
+            },
+            adv_model: {
+                title: 'Mô hình AI chính',
+                body: 'Chọn trọng số AI dùng cho nút "AI Tự vẽ nhãn". Mặc định dùng bdd10_best.pt (10 lớp giao thông đã khóa).',
+                when: 'Chỉ đổi khi bạn muốn thử mô hình khác trên máy.',
+            },
+            adv_critic: {
+                title: 'Model kiểm định chéo (Hội đồng Critic)',
+                body: 'Chọn cặp 2 mô hình khác họ (vd: BDD10 + YOLO11) để kiểm tra chéo nhãn, tránh lỗi "tự chấm chính mình" khi AI tạo pre-label.',
+                when: 'Giữ mặc định (2 họ độc lập) cho kết quả tìm lỗi tốt nhất.',
+            },
+            adv_env: {
+                title: 'Bối cảnh môi trường',
+                body: 'Khai báo thời tiết, địa điểm, thời điểm (ngày/đêm) giúp bộ chấm điểm R2 điều chỉnh ngưỡng tin cậy chính xác hơn.',
+                when: 'Chỉnh 1 lần khi sang chuỗi ảnh đêm hoặc trời mưa (tự giữ nguyên khi chuyển frame).',
+            },
+            adv_mobilesam: {
+                title: 'MobileSAM kiểm tra độ khít viền',
+                body: 'Chạy thêm MobileSAM cục bộ trên CPU (~0.3s/ảnh) để đo độ khít giữa khung vẽ và biên thực tế của vật thể (nếu chưa bật SAM 3 Colab).',
+                when: 'Tích chọn khi muốn phát hiện khung vẽ quá rộng hoặc bị hụt viền mà không dùng Colab.',
+            },
+            job_temporal: {
+                title: 'Tìm lỗi nhấp nháy chuỗi Video',
+                body: 'Quét toàn bộ các frame liên tiếp trong Job để bắt 4 lỗi video: mất khung đột ngột (gap), box nhấp nháy (flicker), nhảy tọa độ bất thường (jump) và đổi nhãn đột ngột (class flip).',
+                when: 'Bấm với Job dạng video/chuỗi ảnh liên tiếp để nhảy thẳng đến đoạn clip bị lỗi.',
+            },
+            job_audit: {
+                title: 'Chấm điểm & Xuất báo cáo toàn Job',
+                body: 'Chấm điểm toàn bộ các frame trong Job CVAT hiện tại, xếp hạng Top frame rủi ro cao nhất để QA kiểm trước, và xuất XML tách Job / CSV / báo cáo HTML.',
+                when: 'Bấm trước khi bàn giao Job hoặc khi cần lập hàng đợi QA ưu tiên.',
+            },
+            zip_batch: {
+                title: 'Upload Dataset (.ZIP) & Chia Job',
+                body: 'Tải lên gói .zip chứa ảnh (kèm hoặc không kèm XML/YOLO/COCO) để chấm điểm hàng loạt, chia nhỏ thành các Job cân bằng tải hoặc mở M31 Hub để chạy Data Mining & đẩy thẳng lên CVAT.',
+                when: 'Dùng cho Data Ops / PM khi chuẩn bị dữ liệu đầu vào trước khi giao đội gán nhãn.',
+            },
+            update_card: {
+                title: 'Phân biệt các nút Cập nhật AutoCVAT',
+                body: '• Restart Server & Nạp bản cục bộ: Khởi động lại server local và nạp lại Extension bằng mã nguồn ĐANG CÓ trên máy bạn.\n• Kéo bản từ GitHub: Tải bản phát hành/commit mới nhất từ kho GitHub về máy.\n• Kiểm tra: Xem trên GitHub có bản mới hơn không.',
+                when: 'Nếu bạn đang dùng bản phát triển cục bộ trên máy, chỉ cần bấm nút xanh "Restart Server & Nạp bản cục bộ".',
+            },
+        };
+        const helpPop = document.getElementById('autocvat-m31-help-popover');
+        const helpTitle = document.getElementById('autocvat-m31-help-title');
+        const helpBody = document.getElementById('autocvat-m31-help-body');
+        const helpWhen = document.getElementById('autocvat-m31-help-when');
+        const helpClose = document.getElementById('autocvat-m31-help-close');
+        let activeHelpKey = null;
+        const hideHelpPopover = () => {
+            if (helpPop) helpPop.style.display = 'none';
+            activeHelpKey = null;
+        };
+        const showHelpPopover = (btn, key) => {
+            if (!helpPop || !M31_HELP_DOCS[key]) return;
+            if (activeHelpKey === key && helpPop.style.display === 'block') {
+                hideHelpPopover();
+                return;
+            }
+            const doc = M31_HELP_DOCS[key];
+            if (helpTitle) helpTitle.textContent = doc.title;
+            if (helpBody) {
+                helpBody.textContent = doc.body;
+                helpBody.style.whiteSpace = 'pre-line';
+            }
+            if (helpWhen) helpWhen.innerHTML = `<span class="m31-svg-ic" style="color:#0284c7;">${ICONS.info}</span><span></span>`, (helpWhen.lastElementChild.textContent = doc.when);
+            helpPop.style.display = 'block';
+            const rect = btn.getBoundingClientRect();
+            const pw = helpPop.offsetWidth || 275;
+            const ph = helpPop.offsetHeight || 130;
+            let left = rect.left - pw + 24;
+            if (left < 10) left = Math.min(window.innerWidth - pw - 10, rect.right + 6);
+            if (left + pw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - pw - 10);
+            let top = rect.bottom + 6;
+            if (top + ph > window.innerHeight - 10) top = Math.max(10, rect.top - ph - 6);
+            helpPop.style.left = `${Math.round(left)}px`;
+            helpPop.style.top = `${Math.round(top)}px`;
+            activeHelpKey = key;
+        };
+        if (helpClose) helpClose.addEventListener('click', hideHelpPopover);
+        document.addEventListener('click', ev => {
+            const btn = ev.target && ev.target.closest ? ev.target.closest('[data-m31-help]') : null;
+            if (btn) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                showHelpPopover(btn, btn.getAttribute('data-m31-help'));
+                return;
+            }
+            if (helpPop && helpPop.style.display === 'block' && !helpPop.contains(ev.target)) {
+                hideHelpPopover();
+            }
+        });
+        document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { hideHelpPopover(); closeColabModal(); } });
+
+        // ------------------------- Advanced Summary Pill -------------------------
+        const updateAdvSummary = () => {
+            const sumEl = el('adv-summary');
+            if (!sumEl) return;
+            const mName = (state.model || M31_DETECTOR).split('/').pop();
+            const cCount = (criticSel && criticSel.value ? criticSel.value.split(',').filter(Boolean).length : 2);
+            const tVal = (root.querySelector('[data-m31-meta="timeofday"]')?.value || 'daytime');
+            sumEl.textContent = `${mName} · ${cCount} critic · ${tVal}`;
+        };
+
+        // ------------------------- Google Colab 1-Click Onboarding Modal & Quick Toggle -------------------------
+        const colabBackdrop = document.getElementById('autocvat-colab-backdrop');
+        const colabModal = document.getElementById('autocvat-colab-modal');
+        const colabHwNote = document.getElementById('autocvat-colab-hw-note');
+        const colabSteps = document.getElementById('autocvat-colab-steps');
+        const colabStepsMsg = document.getElementById('autocvat-colab-steps-msg');
+        const colabWaitStatus = document.getElementById('autocvat-colab-wait-status');
+        const colabDontAsk = document.getElementById('autocvat-colab-dont-ask');
+        const colabManualUrl = document.getElementById('autocvat-colab-manual-url');
+        const colabDirectUrl = document.getElementById('autocvat-colab-direct-url');
+        const colabRegistryUrl = document.getElementById('autocvat-colab-registry-url');
+        const colabDirectStatus = document.getElementById('autocvat-colab-direct-status');
+        const colabDirectFallback = document.getElementById('autocvat-colab-direct-fallback');
+        const sam3Quickbar = el('sam3-quickbar');
+        const sam3Toggle = el('sam3-toggle');
+        const sam3Pill = el('sam3-pill');
+        let colabPollTimer = null;
+        let lastSam3Status = {};
+        let lastColabInfo = null;
+
+        const applyColabInfoUi = (info = {}) => {
+            lastColabInfo = info || null;
+            if (colabDirectUrl && document.activeElement !== colabDirectUrl) {
+                colabDirectUrl.value = info.direct_colab_url || (info.prefer_github_direct ? (info.github_colab_url || '') : '');
+            }
+            if (colabRegistryUrl && document.activeElement !== colabRegistryUrl) {
+                colabRegistryUrl.value = info.shared_registry_url || '';
+            }
+            const yesBtn = document.getElementById('autocvat-colab-btn-yes');
+            if (yesBtn && !yesBtn.disabled) {
+                const txt = info.has_direct_colab_url
+                    ? 'Có · Mở thẳng Notebook trên Google Colab'
+                    : 'Có · Mở Google Colab &amp; Tải Notebook (lần đầu)';
+                yesBtn.innerHTML = `<span class="m31-svg-ic">${ICONS.bolt}</span><span>${txt}</span>`;
+            }
+            if (colabDirectFallback && info.effective_colab_url) {
+                colabDirectFallback.href = info.effective_colab_url;
+            }
+        };
+
+        const refreshColabInfo = async (forceCheck = false) => {
+            try {
+                const q = forceCheck ? '?force_check=true' : '';
+                const resp = await smartFetch(apiUrl() + '/m31/sam3/colab_info' + q, { method: 'GET', cache: 'no-store' });
+                if (!resp.ok) return null;
+                const info = await resp.json();
+                applyColabInfoUi(info);
+                return info;
+            } catch {
+                return null;
+            }
+        };
+
+        const stopColabPoll = () => {
+            if (colabPollTimer) { clearInterval(colabPollTimer); colabPollTimer = null; }
+        };
+        const closeColabModal = () => {
+            stopColabPoll();
+            if (colabDontAsk && colabDontAsk.checked) {
+                try { localStorage.setItem('autocvat_colab_prompt_dismissed', '1'); } catch {}
+            }
+            if (colabModal) colabModal.style.display = 'none';
+            if (colabBackdrop) colabBackdrop.style.display = 'none';
+        };
+        const applySam3UiState = (s3 = {}) => {
+            lastSam3Status = s3 || {};
+            const isOn = Boolean(s3.enabled);
+            const activeMode = String(s3.active_mode || (isOn ? 'remote' : 'off'));
+            const cacheCnt = Number(s3.offline_cache_count || 0);
+            const w8001 = Boolean(s3.local_worker_8001_online);
+            if (sam3Toggle) sam3Toggle.checked = isOn;
+            if (sam3Quickbar) sam3Quickbar.dataset.connected = isOn ? 'true' : 'false';
+            if (sam3Pill) {
+                if (isOn && activeMode === 'remote') {
+                    const isShared = s3.connection_source === 'shared_registry';
+                    const gpuTxt = s3.remote_gpu_name || 'Colab GPU FP16';
+                    sam3Pill.textContent = isShared
+                        ? `ĐANG BẬT · Shared Team GPU (${gpuTxt})`
+                        : `ĐANG BẬT · ${gpuTxt}`;
+                    sam3Pill.style.color = '#15803d';
+                } else if (isOn && activeMode === 'offline_cache') {
+                    sam3Pill.textContent = `ĐANG BẬT · Offline Cache (${cacheCnt} ảnh)`;
+                    sam3Pill.style.color = '#15803d';
+                } else if (isOn && activeMode === 'local') {
+                    sam3Pill.textContent = `ĐANG BẬT · Local GPU (${s3.gpu_name || 'FP16'})`;
+                    sam3Pill.style.color = '#15803d';
+                } else if (s3.remote_url) {
+                    sam3Pill.textContent = `Đã tắt · Đã lưu URL Colab (gạt để bật lại)`;
+                    sam3Pill.style.color = '#0369a1';
+                } else if (w8001) {
+                    sam3Pill.textContent = `Cổng 8001 sẵn sàng · Bấm Colab để tăng độ chính xác`;
+                    sam3Pill.style.color = '#92400e';
+                } else {
+                    sam3Pill.textContent = `Đang tắt · Bấm Colab hoặc gạt công tắc`;
+                    sam3Pill.style.color = '#475569';
+                }
+            }
+            if (el('sam3-hw')) {
+                el('sam3-hw').textContent = s3.can_run_local_fp16
+                    ? `GPU FP16 OK (${s3.gpu_name})`
+                    : (cacheCnt > 0 ? `Cache: ${cacheCnt} ảnh` : (w8001 ? 'Port 8001 ON → Colab' : (s3.gpu_name ? `${s3.gpu_name} → Colab` : 'CPU → Colab')));
+            }
+            if (el('sam3-mode')) {
+                el('sam3-mode').value = isOn ? activeMode : 'off';
+            }
+            if (el('sam3-url')) {
+                if (s3.remote_url) el('sam3-url').value = s3.remote_url;
+                el('sam3-url').style.display = (el('sam3-mode')?.value === 'remote') ? 'block' : 'none';
+            }
+            if (colabManualUrl && s3.remote_url && !colabManualUrl.value) {
+                colabManualUrl.value = s3.remote_url;
+            }
+        };
+
+        const openColabModal = (s3 = lastSam3Status) => {
+            if (!colabModal || !colabBackdrop) return;
+            if (colabHwNote) {
+                const gpuLbl = s3.gpu_name ? `${s3.gpu_name} (${s3.vram_gb || 0} GB VRAM)` : 'CPU-only';
+                const p8001 = s3.local_worker_8001_online ? 'đã chạy sẵn trên cổng <strong>8001</strong>' : 'sẵn sàng qua cổng <strong>8001</strong>';
+                colabHwNote.innerHTML = `Local Worker ${p8001}, nhưng phần cứng máy hiện là <strong>${gpuLbl}</strong> nên chưa chạy cục bộ <strong>SAM 3 FP16</strong>. Bạn có muốn mở <strong>Google Colab miễn phí (GPU T4/L4)</strong> để tăng độ chính xác tìm vật thể sót &amp; đo độ khít viền không?`;
+            }
+            if (colabDontAsk) {
+                try { colabDontAsk.checked = localStorage.getItem('autocvat_colab_prompt_dismissed') === '1'; } catch {}
+            }
+            colabBackdrop.style.display = 'block';
+            colabModal.style.display = 'flex';
+            refreshColabInfo(false);
+        };
+
+        const startColabPairPolling = () => {
+            stopColabPoll();
+            colabPollTimer = setInterval(async () => {
+                if (!colabModal || colabModal.style.display === 'none') { stopColabPoll(); return; }
+                try {
+                    const r = await smartFetch(apiUrl() + '/m31/critic/catalog', { method: 'GET', cache: 'no-store' });
+                    if (!r.ok) return;
+                    const d = await r.json();
+                    const s3 = d.sam3_status || {};
+                    applySam3UiState(s3);
+                    if (s3.enabled && s3.remote_url) {
+                        if (colabWaitStatus) {
+                            colabWaitStatus.style.color = '#15803d';
+                            colabWaitStatus.innerHTML = `<span class="m31-svg-ic">${ICONS.checkCircle}</span><span>Đã kết nối Google Colab thành công (${s3.remote_gpu_name || 'GPU FP16'})! Tự đóng sau 1.5 giây…</span>`;
+                        }
+                        stopColabPoll();
+                        setTimeout(closeColabModal, 1500);
+                    }
+                } catch {}
+            }, 2500);
+        };
+
+        const triggerNotebookDownload = async () => {
+            try {
+                const resp = await smartFetch(apiUrl() + '/m31/sam3/colab_notebook', { method: 'GET', cache: 'no-store' });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const blob = await resp.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = 'AutoCVAT_SAM3_Colab.ipynb';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+                return true;
+            } catch {
+                const a = document.createElement('a');
+                a.href = apiUrl() + '/m31/sam3/colab_notebook';
+                a.target = '_blank';
+                a.rel = 'noopener';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                return false;
+            }
+        };
+
+        const launchColabFlow = async () => {
+            const info = lastColabInfo || {};
+            const hasDirect = Boolean(info.has_direct_colab_url && info.effective_colab_url);
+            const targetUrl = hasDirect
+                ? info.effective_colab_url
+                : (info.colab_upload_url || 'https://colab.research.google.com/');
+            // Mở tab đồng bộ ngay trong user gesture để Chrome không bao giờ chặn popup
+            const openedWin = window.open(targetUrl, '_blank', 'noopener');
+
+            const yesBtn = document.getElementById('autocvat-colab-btn-yes');
+            if (yesBtn) {
+                yesBtn.disabled = true;
+                yesBtn.classList.add('m31-btn-loading');
+                yesBtn.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Đang mở Google Colab…</span>`;
+            }
+            if (colabSteps) colabSteps.style.display = 'block';
+            if (colabDirectFallback) {
+                colabDirectFallback.href = targetUrl;
+                colabDirectFallback.style.display = 'inline-flex';
+            }
+
+            try {
+                if (hasDirect) {
+                    if (colabStepsMsg) {
+                        colabStepsMsg.innerHTML = `<span class="m31-svg-ic" style="color:#15803d;">${ICONS.checkCircle}</span> <span>${openedWin ? 'Đã mở thẳng Notebook trên Google Colab!' : 'Bấm nút "Mở link Colab thủ công" bên dưới để mở thẳng Notebook!'} Chọn Runtime → T4 GPU (nếu chưa chọn), rồi bấm 1 nút Play duy nhất để tự kết nối.</span>`;
+                    }
+                } else {
+                    await triggerNotebookDownload();
+                    if (colabStepsMsg) {
+                        colabStepsMsg.innerHTML = `<span class="m31-svg-ic">${ICONS.download}</span> <span>Đã tải AutoCVAT_SAM3_Colab.ipynb (lần đầu) và mở Google Colab! Tải file lên Colab → <strong>File → Save a copy in Drive</strong> rồi dán link Drive vào ô bên dưới để lần sau mở thẳng 1-Click.</span>`;
+                    }
+                    refreshColabInfo(false);
+                }
+                if (colabWaitStatus) {
+                    colabWaitStatus.style.color = '#0369a1';
+                    colabWaitStatus.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Đang chờ bạn bấm nút Play duy nhất trong Colab để tự kết nối…</span>`;
+                }
+                startColabPairPolling();
+            } catch (e) {
+                if (colabStepsMsg) colabStepsMsg.textContent = 'Không lấy được file từ Server local (Port 5000). Hãy chắc chắn AutoCVAT Server đang chạy.';
+            } finally {
+                if (yesBtn) {
+                    yesBtn.disabled = false;
+                    yesBtn.classList.remove('m31-btn-loading');
+                    applyColabInfoUi(lastColabInfo || info);
+                }
+            }
+        };
+
+        const saveDirectColabSetting = async (payload, triggerBtn) => {
+            const origHtml = triggerBtn ? triggerBtn.innerHTML : null;
+            if (triggerBtn) {
+                triggerBtn.disabled = true;
+                triggerBtn.classList.add('m31-btn-loading');
+                triggerBtn.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Đang lưu…</span>`;
+            }
+            try {
+                const resp = await smartFetch(apiUrl() + '/m31/sam3/colab_url', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const d = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
+                applyColabInfoUi(d);
+                if (colabDirectStatus) {
+                    colabDirectStatus.style.display = 'block';
+                    colabDirectStatus.style.color = '#15803d';
+                    colabDirectStatus.textContent = d.has_direct_colab_url
+                        ? `Đã lưu link Colab cố định (${d.direct_source}): lần sau bấm 1 nút là vào thẳng!`
+                        : 'Đã xóa link cố định (sẽ tải file .ipynb khi mở Colab).';
+                }
+            } catch (e) {
+                if (colabDirectStatus) {
+                    colabDirectStatus.style.display = 'block';
+                    colabDirectStatus.style.color = '#dc2626';
+                    colabDirectStatus.textContent = e.message || 'Không lưu được URL Colab.';
+                }
+            } finally {
+                if (triggerBtn) {
+                    triggerBtn.disabled = false;
+                    triggerBtn.classList.remove('m31-btn-loading');
+                    if (origHtml !== null) triggerBtn.innerHTML = origHtml;
+                }
+            }
+        };
+
+        document.getElementById('autocvat-colab-direct-save')?.addEventListener('click', () => {
+            saveDirectColabSetting(
+                { direct_colab_url: (colabDirectUrl?.value || '').trim(), prefer_github_direct: false },
+                document.getElementById('autocvat-colab-direct-save')
+            );
+        });
+        document.getElementById('autocvat-colab-use-gh')?.addEventListener('click', () => {
+            saveDirectColabSetting(
+                { direct_colab_url: '', prefer_github_direct: true },
+                document.getElementById('autocvat-colab-use-gh')
+            );
+        });
+        document.getElementById('autocvat-colab-registry-save')?.addEventListener('click', () => {
+            saveDirectColabSetting(
+                { shared_registry_url: (colabRegistryUrl?.value || '').trim(), auto_connect_shared: true },
+                document.getElementById('autocvat-colab-registry-save')
+            );
+        });
+
+        const syncSharedTeamGpu = async triggerBtn => {
+            const origHtml = triggerBtn ? triggerBtn.innerHTML : null;
+            if (triggerBtn) {
+                triggerBtn.disabled = true;
+                triggerBtn.classList.add('m31-btn-loading');
+                const iconSpan = triggerBtn.querySelector('.m31-svg-ic');
+                if (iconSpan) iconSpan.classList.add('autocvat-spin');
+            }
+            try {
+                const resp = await smartFetch(apiUrl() + '/m31/sam3/sync_shared', { method: 'POST' });
+                const d = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
+                if (d.sam3_status) applySam3UiState(d.sam3_status);
+                const disc = d.discovery || {};
+                if (colabDirectStatus) {
+                    colabDirectStatus.style.display = 'block';
+                    colabDirectStatus.style.color = disc.online ? '#15803d' : '#b45309';
+                    colabDirectStatus.textContent = disc.online
+                        ? `Đã đồng bộ Shared Team GPU (${disc.gpu_name || 'Colab FP16'}).`
+                        : (disc.detail || 'Host Colab chưa chạy.');
+                }
+                if (disc.online) {
+                    status(`Đã kết nối Shared Team GPU (${disc.gpu_name || 'Colab FP16'}).`, 'ok');
+                } else {
+                    status(disc.detail || 'Host Colab hiện chưa online.', 'info');
+                }
+            } catch (e) {
+                status('Không đồng bộ được GPU Team: ' + (e.message || 'Server offline'), 'error');
+            } finally {
+                if (triggerBtn) {
+                    triggerBtn.disabled = false;
+                    triggerBtn.classList.remove('m31-btn-loading');
+                    if (origHtml !== null) triggerBtn.innerHTML = origHtml;
+                }
+            }
+        };
+        document.getElementById('autocvat-m31-sam3-sync')?.addEventListener('click', () => syncSharedTeamGpu(document.getElementById('autocvat-m31-sam3-sync')));
+        document.getElementById('autocvat-colab-sync-shared')?.addEventListener('click', () => syncSharedTeamGpu(document.getElementById('autocvat-colab-sync-shared')));
+
+        document.getElementById('autocvat-colab-btn-close')?.addEventListener('click', closeColabModal);
+        document.getElementById('autocvat-colab-btn-later')?.addEventListener('click', closeColabModal);
+        colabBackdrop?.addEventListener('click', closeColabModal);
+        document.getElementById('autocvat-colab-btn-yes')?.addEventListener('click', launchColabFlow);
+        document.getElementById('autocvat-colab-btn-dl')?.addEventListener('click', triggerNotebookDownload);
+        document.getElementById('autocvat-colab-btn-reveal')?.addEventListener('click', () => {
+            smartFetch(apiUrl() + '/m31/sam3/reveal_notebook', { method: 'POST' }).catch(() => {});
+        });
+        document.getElementById('autocvat-colab-manual-connect')?.addEventListener('click', async () => {
+            const url = (colabManualUrl?.value || '').trim();
+            if (!url) return;
+            const btn = document.getElementById('autocvat-colab-manual-connect');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('m31-btn-loading');
+                btn.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Đang ping…</span>`;
+            }
+            try {
+                const resp = await smartFetch(apiUrl() + '/m31/sam3/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ remote_url: url, ping: true }),
+                });
+                const d = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
+                store.set('sam3_remote_url', url);
+                await syncCriticCatalog(true);
+                closeColabModal();
+                setStatus('Đã kết nối & bật SAM 3 FP16 Colab thành công!', 'ok');
+            } catch (e) {
+                if (colabSteps) colabSteps.style.display = 'block';
+                if (colabWaitStatus) {
+                    colabWaitStatus.style.color = '#dc2626';
+                    colabWaitStatus.innerHTML = `<span class="m31-svg-ic">${ICONS.xCircle}</span><span>${e.message || 'Không kết nối được URL này.'}</span>`;
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('m31-btn-loading');
+                    btn.textContent = 'Kết nối';
+                }
+            }
+        });
+        el('colab-open')?.addEventListener('click', () => openColabModal(lastSam3Status));
+        if (sam3Toggle) {
+            sam3Toggle.addEventListener('change', async () => {
+                const wantOn = sam3Toggle.checked;
+                try {
+                    const resp = await smartFetch(apiUrl() + '/m31/sam3/toggle', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enabled: wantOn }),
+                    });
+                    const d = await resp.json().catch(() => ({}));
+                    if (d.sam3_status) applySam3UiState(d.sam3_status);
+                    if (wantOn && d.needs_setup) {
+                        sam3Toggle.checked = false;
+                        openColabModal(d.sam3_status || lastSam3Status);
+                        return;
+                    }
+                    setStatus(wantOn ? 'Đã BẬT SAM 3 FP16 Concept Teacher.' : 'Đã TẮT SAM 3 FP16 (quay về dùng Critic local).', 'ok');
+                } catch (e) {
+                    sam3Toggle.checked = !wantOn;
+                    setStatus('Không thể đổi trạng thái SAM 3: ' + (e.message || 'Server offline'), 'error');
+                }
+            });
+        }
+
+        // ------------------------- Critic Catalog sync (/m31/critic/catalog) -------------------------
+        const criticSel = el('critic-select');
+        const syncCriticCatalog = async (skipAutoPopup = false) => {
+            if (!criticSel) return;
+            try {
+                const resp = await smartFetch(apiUrl() + '/m31/critic/catalog', { method: 'GET', cache: 'no-store' });
+                if (!resp.ok) return;
+                const d = await resp.json();
+                const list = (d.critics || []).filter(c => c.paradigm !== 'promptable_sam' && !/pose|face/i.test(c.basename || ''));
+                if (list.length) {
+                    const prevCritic = criticSel.value;
+                    criticSel.replaceChildren();
+                    const rec = Array.isArray(d.recommended_committee) ? d.recommended_committee : [];
+                    if (rec.length >= 2) {
+                        criticSel.append(node('option', {
+                            value: rec.join(','),
+                            text: rec.map(x => x.split('/').pop()).join(' + ') + ' (2 họ độc lập · Khuyên dùng)'
+                        }));
+                    }
+                    const byBase = Object.fromEntries(list.map(c => [c.basename, c]));
+                    if (byBase['bdd10_best.pt'] && byBase['yolo11m.pt'] && rec.join(',') !== `${byBase['bdd10_best.pt'].model_name},${byBase['yolo11m.pt'].model_name}`) {
+                        criticSel.append(node('option', {
+                            value: `${byBase['bdd10_best.pt'].model_name},${byBase['yolo11m.pt'].model_name}`,
+                            text: 'bdd10_best.pt + yolo11m.pt (2 họ mạnh · BDD10 + COCO)'
+                        }));
+                    }
+                    if (byBase['yolo11m.pt'] && byBase['yolov8m-seg.pt']) {
+                        criticSel.append(node('option', {
+                            value: `${byBase['yolo11m.pt'].model_name},${byBase['yolov8m-seg.pt'].model_name}`,
+                            text: 'yolo11m.pt + yolov8m-seg.pt (COCO · Khác hoàn toàn BDD10)'
+                        }));
+                    }
+                    if (byBase['bdd10_best.pt'] && byBase['yoloe-26s-seg-pf.pt']) {
+                        criticSel.append(node('option', {
+                            value: `${byBase['bdd10_best.pt'].model_name},${byBase['yoloe-26s-seg-pf.pt'].model_name}`,
+                            text: 'bdd10_best.pt + yoloe-26s-seg-pf.pt (BDD10 + Open-Vocab)'
+                        }));
+                    }
+                    for (const c of list) {
+                        criticSel.append(node('option', {
+                            value: c.model_name,
+                            text: `${c.basename} (${c.family} · 1 model)`
+                        }));
+                    }
+                    if ([...criticSel.options].some(o => o.value === prevCritic)) criticSel.value = prevCritic;
+                }
+                if (el('use-sam')) {
+                    el('use-sam').disabled = !d.mobilesam_available;
+                }
+                const s3 = d.sam3_status || {};
+                applySam3UiState(s3);
+                refreshColabInfo(false);
+                updateAdvSummary();
+
+                // Tự động hiện popup hỏi kết nối Google Colab 1 lần mỗi phiên khi máy không đủ GPU FP16 cục bộ
+                if (!skipAutoPopup && s3.can_run_local_fp16 === false && !s3.enabled && !s3.remote_url) {
+                    let dismissed = false;
+                    let seenThisSession = false;
+                    try {
+                        dismissed = localStorage.getItem('autocvat_colab_prompt_dismissed') === '1';
+                        seenThisSession = sessionStorage.getItem('autocvat_colab_prompt_seen') === '1';
+                    } catch {}
+                    if (!dismissed && !seenThisSession) {
+                        try { sessionStorage.setItem('autocvat_colab_prompt_seen', '1'); } catch {}
+                        setTimeout(() => { openColabModal(s3); }, 350);
+                    }
+                }
+            } catch {}
+        };
+        if (el('sam3-mode') && el('sam3-url')) {
+            el('sam3-url').value = store.get('sam3_remote_url', '');
+            const syncSam3Vis = () => {
+                const m = el('sam3-mode').value;
+                el('sam3-url').style.display = m === 'remote' ? 'block' : 'none';
+                if (sam3Toggle) sam3Toggle.checked = (m !== 'off');
+            };
+            el('sam3-mode').onchange = syncSam3Vis;
+            el('sam3-url').onchange = () => store.set('sam3_remote_url', el('sam3-url').value.trim());
+            syncSam3Vis();
+        }
+        criticSel?.addEventListener('change', updateAdvSummary);
+        modelSel?.addEventListener('change', updateAdvSummary);
+        root.querySelectorAll('[data-m31-meta]').forEach(sel => sel.addEventListener('change', updateAdvSummary));
+        window.addEventListener('focus', () => { syncCriticCatalog(true); });
+        syncCriticCatalog();
+
         // ------------------------- CVAT Frame identity -------------------------
         const fileNameKey = frame => (getJobIdFromUrl() || '—') + ':' + frame;
         const cvatFileName = async (frame, fresh = false) => {
@@ -9360,76 +10329,216 @@ quality_gate_policy:
             renderEstimate();
             renderFrames();
         };
-        const withBusy = async fn => {
+        const withBusy = async (fn, opts = {}) => {
             if (state.busy) return;
             state.busy = true;
             root.dataset.busy = 'true';
-            try { await fn(); } finally { state.busy = false; delete root.dataset.busy; renderEstimate(); }
+            const btn = opts.btn || null;
+            const origHtml = btn ? btn.innerHTML : null;
+            const loadBar = document.getElementById('autocvat-m31-loading-bar');
+            const loadText = document.getElementById('autocvat-m31-loading-text');
+            const loadElapsed = document.getElementById('autocvat-m31-loading-elapsed');
+            const tStart = performance.now();
+            let tick = null;
+
+            const runBtns = ['critic-run', 'fetch', 'audit-cvat', 'cache', 'temporal-audit', 'job-audit', 'zip-pick', 'critic-apply', 'apply', 'undo']
+                .map(id => el(id)).filter(Boolean);
+            runBtns.forEach(b => { b.disabled = true; });
+            if (btn) {
+                btn.classList.add('m31-btn-loading');
+                btn.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>${opts.label || 'Đang chạy…'}</span>`;
+            }
+            if (loadBar) {
+                if (loadText) loadText.textContent = opts.barText || opts.label || 'Đang xử lý yêu cầu M31…';
+                if (loadElapsed) loadElapsed.textContent = '0.0s';
+                loadBar.dataset.active = 'true';
+                tick = setInterval(() => {
+                    if (loadElapsed) loadElapsed.textContent = ((performance.now() - tStart) / 1000).toFixed(1) + 's';
+                }, 100);
+            }
+            try {
+                await fn();
+            } finally {
+                if (tick) clearInterval(tick);
+                if (loadBar) delete loadBar.dataset.active;
+                if (btn && origHtml !== null) {
+                    btn.classList.remove('m31-btn-loading');
+                    btn.innerHTML = origHtml;
+                }
+                state.busy = false;
+                delete root.dataset.busy;
+                runBtns.forEach(b => { b.disabled = false; });
+                renderEstimate();
+                if (typeof renderCriticReport === 'function') renderCriticReport();
+            }
         };
 
-        el('fetch').onclick = () => withBusy(async () => {
-            clearError();
-            const job = getJobIdFromUrl(), frame = getCurrentFrameNumber(), url = apiUrl();
-            if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job (/tasks/X/jobs/Y) trước khi gọi API.'); return; }
-            if (!/^https?:\/\//i.test(url)) { showError('Server URL không hợp lệ.', 'Kiểm tra lại URL server ở Tab Cấu hình.'); return; }
-            state.estimate = null; removeOverlay(); renderEstimate();
-            status('Đang gửi frame ' + frame + ' tới ' + url + '/m31/audit…', 'info');
-            const started = performance.now();
-            const imageName = await cvatFileName(frame);
-            const imageId = (imageName || 'frame_' + frame).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
-            const image = await getFrameBlob(job, frame, 'api', false).catch(() => null);
-            if (!image) { showError('Không tải được ảnh frame ' + frame + ' từ CVAT.', 'Kiểm tra kết nối CVAT.'); status('Tải ảnh thất bại.', 'error'); return; }
-            let response;
+        // ------------------------- Frame CVAT labels + Live count -------------------------
+        const resolveJobLabelMap = async job => {
+            if (!job) return {};
+            const cached = state.labelMaps.get(String(job));
+            if (cached && Object.keys(cached).length) return cached;
+            const idToLabel = {};
+            (CONFIG.cvatLabels || []).forEach(l => { if (l && l.id != null) idToLabel[String(l.id)] = l.name; });
+            if (!Object.keys(idToLabel).length) {
+                try {
+                    const jobResp = await fetch('/api/jobs/' + job, { credentials: 'include' });
+                    if (jobResp.ok) {
+                        const jobJson = await jobResp.json();
+                        if (jobJson.task_id) {
+                            const lblResp = await fetch('/api/labels?task_id=' + jobJson.task_id + '&page_size=200', { credentials: 'include' });
+                            if (lblResp.ok) ((await lblResp.json()).results || []).forEach(l => { idToLabel[String(l.id)] = l.name; });
+                        }
+                    }
+                } catch {}
+            }
+            if (Object.keys(idToLabel).length) state.labelMaps.set(String(job), idToLabel);
+            return idToLabel;
+        };
+        const readFrameCvatBoxes = async (job, frame) => {
+            if (!job) return [];
+            const idToLabel = await resolveJobLabelMap(job);
+            const saved = await readCvatJobAnnotations(job);
+            const out = [];
+            (saved.shapes || []).forEach((sh, idx) => {
+                if (sh.type !== 'rectangle' || !Array.isArray(sh.points) || sh.points.length !== 4) return;
+                if (Number(sh.frame) !== Number(frame)) return;
+                out.push({
+                    cvat_shape_id: sh.id ?? idx,
+                    box_id: 'cvat_' + (sh.id ?? idx),
+                    label: idToLabel[String(sh.label_id)] || 'unknown',
+                    xyxy: sh.points.map(Number),
+                    confidence: null
+                });
+            });
+            return out;
+        };
+        const refreshCvatFrameCount = async (job = getJobIdFromUrl(), frame = getCurrentFrameNumber()) => {
+            const pill = el('cvat-count');
+            if (!pill) return;
+            if (!job) {
+                pill.textContent = 'CVAT: --';
+                pill.removeAttribute('data-cvat-empty');
+                return;
+            }
             try {
-                const form = new FormData();
-                form.append('file', image, 'frame_' + frame + '.jpg');
-                form.append('image_id', imageId);
-                form.append('model_name', state.model);
-                form.append('baseline', 'r2');
-                form.append('scope_id', /bdd10_best\.pt$/i.test(state.model) ? 'bdd10' : 'coco7_bdd10_fallback');
-                const metaObj = currentMeta();
-                if (metaObj) form.append('image_metadata', JSON.stringify(metaObj));
-                response = await Promise.race([
-                    smartFetch(url + '/m31/audit', { method: 'POST', body: form }),
-                    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 60000))
-                ]);
-            } catch (error) {
-                const detail = error.message === 'timeout' ? 'Quá 60 giây không phản hồi.' : 'Không kết nối được (' + error.message + ').';
-                showError('M31 Backend không phản hồi tại ' + url + '/m31/audit.', detail + ' Mở Tab Cấu hình để kiểm tra/bật Server.');
-                status('Gọi API thất bại.', 'error');
-                return;
+                const boxes = await readFrameCvatBoxes(job, frame);
+                if (state.stopped || getJobIdFromUrl() !== job || getCurrentFrameNumber() !== frame) return;
+                pill.textContent = 'CVAT: ' + boxes.length + ' box';
+                pill.dataset.cvatEmpty = boxes.length === 0 ? 'true' : 'false';
+            } catch {
+                pill.textContent = 'CVAT: ?';
+                pill.removeAttribute('data-cvat-empty');
             }
-            if (!response.ok) {
-                let body = '';
-                try { body = (await response.text()).slice(0, 300); } catch {}
-                showError('Backend trả HTTP ' + response.status + '.', body || response.statusText || 'Lỗi không xác định.');
-                status('API trả lỗi.', 'error');
-                return;
-            }
-            let raw;
-            try { raw = await response.json(); }
-            catch { showError('Backend trả về không phải JSON hợp lệ.', 'Kiểm tra endpoint /m31/audit.'); return; }
-            if (raw?.m31_audit) {
-                if (raw.m31_audit.image_id !== imageId) {
-                    showError('API trả kết quả cho ảnh "' + raw.m31_audit.image_id + '" thay vì "' + imageId + '".', 'Không áp dụng kết quả lệch ảnh.');
+        };
+
+        const runFrameAudit = mode => {
+            const isCvatAudit = mode === 'cvat_existing';
+            return withBusy(async () => {
+                clearError();
+                const job = getJobIdFromUrl(), frame = getCurrentFrameNumber(), url = apiUrl();
+                if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job (/tasks/X/jobs/Y) trước khi gọi API.'); return; }
+                if (!/^https?:\/\//i.test(url)) { showError('Server URL không hợp lệ.', 'Kiểm tra lại URL server ở Tab Cấu hình.'); return; }
+                state.estimate = null; removeOverlay(); renderEstimate();
+                status(
+                    isCvatAudit
+                        ? 'Đang đọc nhãn CVAT & chấm điểm frame ' + frame + '…'
+                        : 'Đang gửi frame ' + frame + ' để AI sinh Pre-label & chấm điểm…',
+                    'info'
+                );
+                const started = performance.now();
+                let existingBoxes = null;
+                if (isCvatAudit) {
+                    try {
+                        existingBoxes = await readFrameCvatBoxes(job, frame);
+                        const pill = el('cvat-count');
+                        if (pill) {
+                            pill.textContent = 'CVAT: ' + existingBoxes.length + ' box';
+                            pill.dataset.cvatEmpty = existingBoxes.length === 0 ? 'true' : 'false';
+                        }
+                    } catch (err) {
+                        showError('Không đọc được nhãn hiện có từ CVAT.', String(err?.message || err));
+                        status('Đọc nhãn CVAT thất bại.', 'error');
+                        return;
+                    }
+                }
+                const imageName = await cvatFileName(frame);
+                const imageId = (imageName || 'frame_' + frame).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+                const image = await getFrameBlob(job, frame, 'api', false).catch(() => null);
+                if (!image) { showError('Không tải được ảnh frame ' + frame + ' từ CVAT.', 'Kiểm tra kết nối CVAT.'); status('Tải ảnh thất bại.', 'error'); return; }
+                let response;
+                try {
+                    const form = new FormData();
+                    form.append('file', image, 'frame_' + frame + '.jpg');
+                    form.append('image_id', imageId);
+                    form.append('model_name', state.model);
+                    form.append('baseline', 'r2');
+                    form.append('scope_id', /bdd10_best\.pt$/i.test(state.model) ? 'bdd10' : 'coco7_bdd10_fallback');
+                    form.append('audit_mode', isCvatAudit ? 'cvat_existing' : 'detector');
+                    if (isCvatAudit) {
+                        form.append('existing_boxes_json', JSON.stringify(existingBoxes || []));
+                        form.append('compare_detector', el('compare-detector')?.checked ? 'true' : 'false');
+                    }
+                    const metaObj = currentMeta();
+                    if (metaObj) form.append('image_metadata', JSON.stringify(metaObj));
+                    response = await Promise.race([
+                        smartFetch(url + '/m31/audit', { method: 'POST', body: form }),
+                        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 60000))
+                    ]);
+                } catch (error) {
+                    const detail = error.message === 'timeout' ? 'Quá 60 giây không phản hồi.' : 'Không kết nối được (' + error.message + ').';
+                    showError('M31 Backend không phản hồi tại ' + url + '/m31/audit.', detail + ' Mở Tab Cấu hình để kiểm tra/bật Server.');
+                    status('Gọi API thất bại.', 'error');
                     return;
                 }
-                raw = m31FromAudit(raw, frame, imageName);
-            }
-            if (raw && typeof raw === 'object' && raw.latency_ms === undefined) raw.latency_ms = Math.round(performance.now() - started);
-            const estimate = accept(raw, 'api');
-            if (!estimate) { status('Dữ liệu sai hợp đồng.', 'error'); return; }
-            if (estimate.frame !== frame) { showError('Lệch số frame (' + estimate.frame + ' != ' + frame + ').', 'Không dùng kết quả lệch.'); return; }
-            store.set(cacheKey(job, frame), { saved_at: new Date().toISOString(), raw });
-            select(estimate);
-            status('Đã chấm điểm & sàng lọc frame ' + frame + ' (' + estimate.route + ').', 'ok');
-        });
+                if (!response.ok) {
+                    let body = '';
+                    try { body = (await response.text()).slice(0, 300); } catch {}
+                    showError('Backend trả HTTP ' + response.status + '.', body || response.statusText || 'Lỗi không xác định.');
+                    status('API trả lỗi.', 'error');
+                    return;
+                }
+                let raw;
+                try { raw = await response.json(); }
+                catch { showError('Backend trả về không phải JSON hợp lệ.', 'Kiểm tra endpoint /m31/audit.'); return; }
+                if (raw?.m31_audit) {
+                    if (raw.m31_audit.image_id !== imageId) {
+                        showError('API trả kết quả cho ảnh "' + raw.m31_audit.image_id + '" thay vì "' + imageId + '".', 'Không áp dụng kết quả lệch ảnh.');
+                        return;
+                    }
+                    raw = m31FromAudit(raw, frame, imageName);
+                }
+                if (raw && typeof raw === 'object' && raw.latency_ms === undefined) raw.latency_ms = Math.round(performance.now() - started);
+                const estimate = accept(raw, 'api');
+                if (!estimate) { status('Dữ liệu sai hợp đồng.', 'error'); return; }
+                if (estimate.frame !== frame) { showError('Lệch số frame (' + estimate.frame + ' != ' + frame + ').', 'Không dùng kết quả lệch.'); return; }
+                store.set(cacheKey(job, frame), { saved_at: new Date().toISOString(), raw });
+                select(estimate);
+                if (estimate.audit_mode === 'cvat_existing') {
+                    const miss = estimate.missing_boxes?.length || 0;
+                    status(
+                        'Đã chấm ' + estimate.boxes.length + ' nhãn CVAT frame ' + frame + ' (' + estimate.route + ')' +
+                        (miss ? ' · AI phát hiện +' + miss + ' box sót.' : '.'),
+                        estimate.boxes.length ? 'ok' : 'info'
+                    );
+                } else {
+                    status('Đã AI sinh Pre-label & chấm frame ' + frame + ' (' + estimate.route + ').', 'ok');
+                }
+            }, {
+                btn: isCvatAudit ? el('audit-cvat') : el('fetch'),
+                label: isCvatAudit ? 'Đang chấm điểm…' : 'Đang vẽ nhãn…',
+                barText: isCvatAudit ? 'Đang chấm điểm R2 (C90) các nhãn hiện có trên CVAT…' : 'AI đang phát hiện & lọc khung nhãn cho frame hiện tại…'
+            });
+        };
+
+        if (el('audit-cvat')) el('audit-cvat').onclick = () => runFrameAudit('cvat_existing');
+        el('fetch').onclick = () => runFrameAudit('detector');
 
         el('cache').onclick = () => {
             clearError();
             const job = getJobIdFromUrl(), frame = getCurrentFrameNumber();
             const cached = job ? store.get(cacheKey(job, frame), null) : null;
-            if (!cached) { showError('Chưa có cache cho frame ' + frame + '.', 'Bấm "Chấm & Lọc Pre-label Frame này" trước để lưu cache thực.'); return; }
+            if (!cached) { showError('Chưa có cache cho frame ' + frame + '.', 'Bấm "Chấm nhãn CVAT" hoặc "AI Sinh Pre-label" trước để lưu cache thực.'); return; }
             const estimate = accept(cached.raw, 'cache', { saved_at: cached.saved_at });
             if (estimate) { select(estimate); status('Đã nạp lại kết quả vừa lưu cho frame ' + frame + '.', 'ok'); }
         };
@@ -9475,12 +10584,32 @@ quality_gate_policy:
             el('warnings').replaceChildren();
             el('boxes').replaceChildren();
             const badge = el('source-badge');
-            badge.textContent = estimate ? estimate.source.toUpperCase() : 'Chưa quét';
-            badge.dataset.source = estimate?.source || 'none';
+            if (estimate) {
+                if (estimate.source === 'cache') {
+                    badge.textContent = 'CACHE';
+                    badge.dataset.source = 'cache';
+                } else if (estimate.audit_mode === 'cvat_existing') {
+                    badge.textContent = 'CVAT AUDIT';
+                    badge.dataset.source = 'cvat';
+                } else {
+                    badge.textContent = 'AI PRE-LABEL';
+                    badge.dataset.source = 'api';
+                }
+            } else {
+                badge.textContent = 'Chưa quét';
+                badge.dataset.source = 'none';
+            }
+
+            const setApplyLabel = txt => {
+                if (!el('apply')) return;
+                el('apply').innerHTML = `<span class="m31-svg-ic">${ICONS.check}</span><span>${txt}</span>`;
+            };
 
             if (!estimate) {
+                if (el('audit-cvat')) el('audit-cvat').disabled = state.busy;
                 el('fetch').disabled = el('cache').disabled = state.busy;
                 el('preview').disabled = el('apply').disabled = true;
+                setApplyLabel('Áp dụng vào CVAT');
                 renderActions();
                 return;
             }
@@ -9503,11 +10632,14 @@ quality_gate_policy:
             el('kpi-effort').textContent = fmtEffortVal(estimate.effort);
             el('kpi-route').textContent = estimate.route.replace('_ASSISTED', '');
             el('kpi-route').style.color = estimate.route === 'FULL_ASSISTED' ? '#16a34a' : (estimate.route === 'MANUAL' ? '#dc2626' : '#d97706');
-            el('kpi-boxes-sum').textContent = `${zones.keep} / ${zones.grey} / ${zones.delete}`;
+            el('kpi-boxes-sum').textContent = `${zones.keep} / ${zones.grey} / ${zones.delete}` + (estimate.missing_boxes?.length ? ` (+${estimate.missing_boxes.length})` : '');
             if (el('frame-title')) el('frame-title').textContent = `F.${estimate.frame} · ${estimate.image_name || '—'}`;
 
             const row = (key, value) => table.append(node('tr', {}, node('th', { text: key, style: 'width:36%;color:#475569;font-weight:700;' }), node('td', { text: value })));
             const m = estimate.model;
+            row('Nguồn kiểm định', estimate.audit_mode === 'cvat_existing'
+                ? `Nhãn có sẵn trên CVAT (${estimate.boxes.length} box)` + (estimate.detector_comparison ? ` · Đối chiếu ${estimate.detector_comparison.detector_model}` : '')
+                : 'AI Pre-label sinh mới từ detector');
             row('Model thực', m.name + (m.sha256 ? ' · ' + m.sha256.slice(0, 10) : '') + (m.estimator ? ' · ' + m.estimator : '') + (m.calibrated ? ' (C90)' : ' (UNCAL)'));
             row('Scope & Độ trễ', (estimate.scope?.dataset || '—') + (estimate.latency_ms !== null ? ' · ' + estimate.latency_ms + ' ms' : ''));
             row('QC Flags', estimate.qc_flags.length ? estimate.qc_flags.join(', ') : 'Không có cảnh báo');
@@ -9520,27 +10652,47 @@ quality_gate_policy:
             for (const item of plan.items) {
                 const box = item.box;
                 const check = node('input', { type: 'checkbox', 'aria-label': 'Đưa box ' + box.box_id + ' vào CVAT' });
-                check.checked = item.include;
-                check.disabled = !item.label;
-                check.onchange = () => {
-                    state.selection.set(box.box_id, check.checked);
-                    state.previewKey = null; removeOverlay();
-                    renderEstimate();
-                };
+                if (item.isExistingCvat) {
+                    check.checked = true;
+                    check.disabled = true;
+                } else {
+                    check.checked = item.include;
+                    check.disabled = !item.label;
+                    check.onchange = () => {
+                        state.selection.set(box.box_id, check.checked);
+                        state.previewKey = null; removeOverlay();
+                        renderEstimate();
+                    };
+                }
+                const rightInfo = (item.isExistingCvat ? 'Đã có trên CVAT · ' : '') + M31_ZONE_TEXT[item.zone] +
+                    (box.p_tp !== null ? ' · P(TP) ' + box.p_tp.toFixed(2) : '') +
+                    (box.conf !== null ? ' · conf ' + box.conf.toFixed(2) : '') +
+                    (item.label ? '' : ' · thiếu nhãn job');
                 el('boxes').append(node('li', { 'data-zone': item.zone, style: '--zone:' + M31_ZONE_COLORS[item.zone] },
                     node('label', {}, check, ' ' + box.label + ' · ' + box.box_id),
-                    node('span', { text: M31_ZONE_TEXT[item.zone] + (box.p_tp !== null ? ' · P(TP) ' + box.p_tp.toFixed(2) : '') + (box.conf !== null ? ' · conf ' + box.conf.toFixed(2) : '') + (item.label ? '' : ' · thiếu nhãn job') })));
+                    node('span', { text: rightInfo })));
             }
 
-            el('plan').textContent = plan.blocked ? plan.blocked :
-                `Raw ${counts.raw} box → đưa ${counts.create} box vào CVAT (review cam: ${counts.grey_included}, bỏ đỏ: ${counts.delete_excluded}${counts.unmapped ? ', thiếu nhãn: ' + counts.unmapped : ''}).`;
+            if (estimate.audit_mode === 'cvat_existing') {
+                el('plan').textContent = plan.blocked ? plan.blocked :
+                    `CVAT hiện có ${counts.cvat_existing} box (Giữ ${counts.keep} · Review ${counts.grey_included} · Bỏ ${counts.delete_excluded})` +
+                    (counts.missing ? ` · AI tìm thêm ${counts.missing} box sót (sẽ thêm ${counts.create} box mới vào CVAT).` : ' · Không phát hiện thêm box sót.');
+                setApplyLabel(counts.create ? `Thêm ${counts.create} box sót vào CVAT` : 'Không có box sót để thêm');
+            } else {
+                el('plan').textContent = plan.blocked ? plan.blocked :
+                    `Raw ${counts.raw} box → đưa ${counts.create} box vào CVAT (review cam: ${counts.grey_included}, bỏ đỏ: ${counts.delete_excluded}${counts.unmapped ? ', thiếu nhãn: ' + counts.unmapped : ''}).`;
+                setApplyLabel('Áp dụng vào CVAT');
+            }
             const blockingWarning = warnings.some(item => item.level === 'error' && ['frame_mismatch', 'image_mismatch', 'model_mismatch'].includes(item.code));
             const applied = appliedAction(getJobIdFromUrl(), estimate.frame);
             if (applied && !plan.blocked) el('plan').textContent = 'Frame này đã áp dụng ' + applied.created.length + ' box. Bấm "Hoàn tác M31" trước khi áp dụng lại.';
-            const canPreview = !plan.blocked && counts.create > 0 && !blockingWarning && !applied && !state.busy;
+            const canPreview = !plan.blocked && !blockingWarning && !state.busy &&
+                (estimate.audit_mode === 'cvat_existing' ? plan.items.length > 0 : (counts.create > 0 && !applied));
+            const canApply = !plan.blocked && counts.create > 0 && !blockingWarning && !applied && !state.busy;
             el('preview').disabled = !canPreview;
-            el('apply').disabled = !canPreview || state.previewKey !== planKey(plan);
-            el('apply').title = el('apply').disabled && canPreview ? 'Bấm "Xem trước Overlay" trước khi áp dụng.' : '';
+            el('apply').disabled = !canApply || state.previewKey !== planKey(plan);
+            el('apply').title = el('apply').disabled && canApply ? 'Bấm "Xem trước Overlay" trước khi áp dụng.' : '';
+            if (el('audit-cvat')) el('audit-cvat').disabled = state.busy;
             el('fetch').disabled = el('cache').disabled = state.busy;
             renderActions();
         };
@@ -9577,7 +10729,7 @@ quality_gate_policy:
                 const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
                 Object.entries({ x: x1 + 4, y: Math.max(16, y1 - 6), fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 14, 'font-weight': 700 })
                     .forEach(([k, v]) => text.setAttribute(k, v));
-                text.textContent = (item.include ? '' : '✕ ') + item.box.label + ' · ' + M31_ZONE_TEXT[item.zone];
+                text.textContent = (item.include ? '' : '[Bo] ') + item.box.label + ' · ' + M31_ZONE_TEXT[item.zone];
                 svg.append(rect, text);
             }
             document.body.append(svg);
@@ -9665,7 +10817,8 @@ quality_gate_policy:
             status('Đã tạo ' + createdShapes.length + ' box mới vào CVAT. Có thể hoàn tác an toàn.', 'ok');
             removeOverlay(); state.previewKey = null; el('preview-note').textContent = '';
             try { await triggerCvatCanvasRefresh(); } catch {}
-        });
+            refreshCvatFrameCount(job, frame);
+        }, { btn: el('apply'), label: 'Đang áp dụng…', barText: 'Đang ghi các nhãn đã chọn vào CVAT…' });
         el('undo').onclick = () => withBusy(async () => {
             clearError();
             const job = getJobIdFromUrl();
@@ -9690,7 +10843,8 @@ quality_gate_policy:
             store.set(actionsKey(job), actions);
             status('Đã hoàn tác frame ' + action.frame + ': xóa ' + remove.length + ' box M31' + (kept.length ? ', giữ ' + kept.length + ' box người đã sửa' : '') + '.', kept.length ? 'error' : 'ok');
             try { await triggerCvatCanvasRefresh(); } catch {}
-        });
+            refreshCvatFrameCount(job, action.frame);
+        }, { btn: el('undo'), label: 'Đang hoàn tác…', barText: 'Đang xóa các box M31 vừa tạo để hoàn tác…' });
 
         // ------------------------- Shared Batch Helpers (KPI + Exports) -------------------------
         const renderBatchKpis = (container, s) => {
@@ -9794,7 +10948,7 @@ quality_gate_policy:
                     showError('Không audit được toàn Job.', String(err.message || err));
                     status('Lỗi audit toàn Job.', 'error');
                 }
-            });
+            }, { btn: el('job-audit'), label: 'Đang quét Job…', barText: 'Đang chấm điểm toàn bộ Job CVAT & tạo báo cáo…' });
         }
 
         // ------------------------- Sub-tab 3: Upload .ZIP & Split -------------------------
@@ -9804,7 +10958,10 @@ quality_gate_policy:
         const setZipFile = file => {
             if (!file) return;
             state.zipFile = file;
-            if (el('zip-filename')) el('zip-filename').textContent = `📦 Đã chọn: ${file.name} (${(file.size / 1048576).toFixed(2)} MB)`;
+            if (el('zip-filename')) {
+                el('zip-filename').innerHTML = `<span class="m31-svg-ic">${ICONS.package}</span><span></span>`;
+                el('zip-filename').lastElementChild.textContent = `Đã chọn: ${file.name} (${(file.size / 1048576).toFixed(2)} MB)`;
+            }
         };
         if (el('zip-dropzone') && el('zip-file')) {
             el('zip-dropzone').onclick = () => el('zip-file').click();
@@ -9856,7 +11013,301 @@ quality_gate_policy:
                     showError('Không phân tích được file ZIP.', String(err.message || err));
                     status('Lỗi phân tích ZIP.', 'error');
                 }
-            });
+            }, { btn: el('zip-pick'), label: 'Đang phân tích…', barText: 'Đang giải nén & chấm điểm bộ Dataset .ZIP…' });
+        }
+
+        // ------------------------- Phase A: Heterogeneous Critic 4-TIDE QA -------------------------
+        const TIDE_COLORS = {
+            suspected_missed: '#7c3aed',
+            suspected_spurious: '#dc2626',
+            class_conflict: '#d97706',
+            localization_mismatch: '#0284c7'
+        };
+        const TIDE_LABELS = {
+            suspected_missed: 'Sót (Missed)',
+            suspected_spurious: 'Dư / FP',
+            class_conflict: 'Sai lớp',
+            localization_mismatch: 'Lệch biên'
+        };
+        state.criticReport = null;
+        state.criticMissedSel = new Map();
+
+        const drawCriticOverlay = report => {
+            removeOverlay();
+            const canvas = document.getElementById('cvat_canvas_background') || document.querySelector('.cvat-canvas-container canvas');
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.id = 'autocvat-m31-overlay';
+            const place = () => {
+                const target = document.getElementById('cvat_canvas_background') || document.querySelector('.cvat-canvas-container canvas');
+                if (!target) return;
+                const rect = target.getBoundingClientRect();
+                svg.setAttribute('viewBox', '0 0 ' + (target.width || rect.width) + ' ' + (target.height || rect.height));
+                svg.style.cssText = 'position:fixed;left:' + rect.left + 'px;top:' + rect.top + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px;pointer-events:none;z-index:2147483640;';
+            };
+            svg.setAttribute('preserveAspectRatio', 'none');
+            const addBox = (xyxy, color, title, dashed = true) => {
+                const [x1, y1, x2, y2] = xyxy;
+                const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                Object.entries({
+                    x: x1, y: y1, width: x2 - x1, height: y2 - y1,
+                    fill: color, 'fill-opacity': 0.16, stroke: color, 'stroke-width': 3,
+                    'stroke-dasharray': dashed ? '8,4' : '', 'vector-effect': 'non-scaling-stroke'
+                }).forEach(([k, v]) => r.setAttribute(k, v));
+                const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                Object.entries({ x: x1 + 4, y: Math.max(16, y1 - 5), fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 13, 'font-weight': 700 })
+                    .forEach(([k, v]) => t.setAttribute(k, v));
+                t.textContent = title;
+                svg.append(r, t);
+            };
+            const cands = report?.candidates || {};
+            for (const m of (cands.suspected_missed || [])) {
+                if (state.criticMissedSel.get(m.box_id) !== false) addBox(m.xyxy, TIDE_COLORS.suspected_missed, `+ Sót: ${m.label} (${m.confidence})`);
+            }
+            for (const sp of (cands.suspected_spurious || [])) addBox(sp.xyxy, TIDE_COLORS.suspected_spurious, `? Dư/FP: ${sp.cvat_label}`);
+            for (const cc of (cands.class_conflict || [])) addBox(cc.xyxy, TIDE_COLORS.class_conflict, `⇄ ${cc.cvat_label} → ${cc.critic_label}`);
+            for (const lm of (cands.localization_mismatch || [])) {
+                addBox(lm.xyxy, TIDE_COLORS.localization_mismatch, `⌖ Lệch biên (IoU ${lm.iou})`);
+                if (lm.suggested_xyxy) addBox(lm.suggested_xyxy, '#16a34a', `Gợi ý biên`, false);
+            }
+            document.body.append(svg);
+            place();
+            overlayTimer = setInterval(place, 300);
+            return !!canvas;
+        };
+
+        const renderCriticReport = () => {
+            const rep = state.criticReport;
+            const box = el('critic-results');
+            if (!box) return;
+            box.hidden = !rep;
+            if (!rep) return;
+
+            const srBox = el('critic-selfref');
+            const ind = rep.independence || {};
+            if (ind.self_referential_warning || (ind.warnings && ind.warnings.length)) {
+                srBox.hidden = false;
+                srBox.style.borderColor = ind.self_referential_warning ? '#dc2626' : '#f59e0b';
+                srBox.style.background = ind.self_referential_warning ? '#fef2f2' : '#fffbeb';
+                srBox.style.color = ind.self_referential_warning ? '#7f1d1d' : '#78350f';
+                srBox.style.boxShadow = ind.self_referential_warning ? '2px 2px 0 #dc2626' : '2px 2px 0 #f59e0b';
+                srBox.replaceChildren(
+                    node('b', { text: ind.self_referential_warning ? 'CẢNH BÁO SELF-REFERENTIAL (Teacher = Detector):' : 'Lưu ý độ độc lập Critic:' }),
+                    node('div', { text: (ind.warnings || []).join(' ') })
+                );
+            } else {
+                srBox.hidden = true;
+            }
+
+            const tc = rep.tide_counts || {};
+            const kpi = (lbl, val, color) => node('div', { class: 'm31-kpi' },
+                node('div', { class: 'm31-kpi-lbl', text: lbl }),
+                node('div', { class: 'm31-kpi-val', style: 'color:' + color, text: String(val) }));
+            el('critic-kpis').replaceChildren(
+                kpi('Sót (Missed)', tc.suspected_missed || 0, TIDE_COLORS.suspected_missed),
+                kpi('Dư / FP (Spurious)', tc.suspected_spurious || 0, TIDE_COLORS.suspected_spurious),
+                kpi('Sai lớp (Cls)', tc.class_conflict || 0, TIDE_COLORS.class_conflict),
+                kpi('Lệch biên (Loc)', tc.localization_mismatch || 0, TIDE_COLORS.localization_mismatch)
+            );
+            el('critic-verdict').textContent = rep.qa_verdict || '--';
+            const scoreStr = rep.label_quality_score === null || rep.label_quality_score === undefined ? 'N/A' : `${rep.label_quality_score}/100`;
+            el('critic-meta').textContent = `Label Score: ${scoreStr} · Uncertainty U(x): ${rep.uncertainty_u} · Khớp OK: ${tc.verified_ok || 0}/${rep.n_cvat_boxes} · SAM: ${rep.mobilesam_used ? 'Bật' : 'Tắt'} · ${rep.latency_ms ?? 0}ms`;
+
+            const list = el('critic-list');
+            list.replaceChildren();
+            const cands = rep.candidates || {};
+            let checkedMissed = 0;
+            for (const m of (cands.suspected_missed || [])) {
+                const labelObj = m31FindLabel(m.label, CONFIG.cvatLabels);
+                const checked = state.criticMissedSel.has(m.box_id) ? state.criticMissedSel.get(m.box_id) : !!labelObj;
+                if (checked && labelObj) checkedMissed++;
+                const cb = node('input', { type: 'checkbox', 'aria-label': 'Thêm box sót ' + m.box_id });
+                cb.checked = !!checked && !!labelObj;
+                cb.disabled = !labelObj;
+                cb.onchange = () => { state.criticMissedSel.set(m.box_id, cb.checked); renderCriticReport(); };
+                list.append(node('li', { style: `display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;border-left:4px solid ${TIDE_COLORS.suspected_missed};background:#f5f3ff;border-radius:3px;font-weight:700;` },
+                    node('label', {}, cb, ` + Sót: ${m.label}`),
+                    node('span', { style: 'font-size:9.5px;color:#4c1d95;text-align:right;', text: `conf ${m.confidence} (${m.support_count}/${m.committee_size})` + (labelObj ? '' : ' · thiếu nhãn job') })));
+            }
+            for (const sp of (cands.suspected_spurious || [])) {
+                list.append(node('li', { style: `display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;border-left:4px solid ${TIDE_COLORS.suspected_spurious};background:#fef2f2;border-radius:3px;font-weight:700;` },
+                    node('span', { text: `? Dư/FP: ${sp.cvat_label} (${sp.box_id})` }),
+                    node('span', { style: 'font-size:9.5px;color:#991b1b;', text: `IoU critic ${sp.best_critic_iou} · QA tự kiểm tra` })));
+            }
+            for (const cc of (cands.class_conflict || [])) {
+                list.append(node('li', { style: `display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;border-left:4px solid ${TIDE_COLORS.class_conflict};background:#fffbeb;border-radius:3px;font-weight:700;` },
+                    node('span', { text: `⇄ ${cc.cvat_label} → ${cc.critic_label}` }),
+                    node('span', { style: 'font-size:9.5px;color:#92400e;', text: `conf ${cc.critic_confidence} · IoU ${cc.iou}` })));
+            }
+            for (const lm of (cands.localization_mismatch || [])) {
+                list.append(node('li', { style: `display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;border-left:4px solid ${TIDE_COLORS.localization_mismatch};background:#f0f9ff;border-radius:3px;font-weight:700;` },
+                    node('span', { text: `⌖ Lệch biên: ${lm.cvat_label}` }),
+                    node('span', { style: 'font-size:9.5px;color:#075985;', text: `${lm.source} IoU ${lm.iou}` })));
+            }
+            if (!list.children.length) {
+                list.append(node('li', { style: 'padding:5px;color:#15803d;font-weight:700;', text: 'Không phát hiện lỗi ứng viên nào giữa CVAT và hội đồng Critic.' }));
+            }
+            const totalErr = (tc.suspected_missed || 0) + (tc.suspected_spurious || 0) + (tc.class_conflict || 0) + (tc.localization_mismatch || 0);
+            if (el('critic-preview')) el('critic-preview').disabled = totalErr === 0 || state.busy;
+            if (el('critic-apply')) {
+                el('critic-apply').disabled = checkedMissed === 0 || state.busy;
+                const caTxt = checkedMissed > 0 ? `Thêm ${checkedMissed} box sót vào CVAT` : 'Không có box sót để thêm';
+                el('critic-apply').innerHTML = `<span class="m31-svg-ic">${ICONS.plus}</span><span>${caTxt}</span>`;
+            }
+        };
+
+        if (el('critic-run')) {
+            el('critic-run').onclick = () => withBusy(async () => {
+                clearError();
+                const job = getJobIdFromUrl(), frame = getCurrentFrameNumber(), url = apiUrl();
+                if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job (/tasks/X/jobs/Y) để kiểm định.'); return; }
+                status('Đang chạy Hội đồng Critic kiểm định 4 lỗi TIDE cho frame ' + frame + '…', 'info');
+                let existingBoxes = [];
+                try {
+                    existingBoxes = await readFrameCvatBoxes(job, frame);
+                    const pill = el('cvat-count');
+                    if (pill) { pill.textContent = 'CVAT: ' + existingBoxes.length + ' box'; pill.dataset.cvatEmpty = existingBoxes.length === 0 ? 'true' : 'false'; }
+                } catch (err) { showError('Không đọc được nhãn CVAT.', String(err?.message || err)); return; }
+                const imageName = await cvatFileName(frame);
+                const imageId = (imageName || 'frame_' + frame).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+                const image = await getFrameBlob(job, frame, 'api', false).catch(() => null);
+                if (!image) { showError('Không tải được ảnh frame ' + frame + ' từ CVAT.', 'Kiểm tra kết nối CVAT.'); return; }
+                const critics = (el('critic-select')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+                const form = new FormData();
+                form.append('file', image, 'frame_' + frame + '.jpg');
+                form.append('image_id', imageId);
+                form.append('existing_boxes_json', JSON.stringify(existingBoxes));
+                form.append('critic_models_json', JSON.stringify(critics));
+                form.append('source_model_name', state.model || '');
+                form.append('use_mobilesam', el('use-sam')?.checked ? 'true' : 'false');
+                const sam3Mode = el('sam3-mode')?.value || 'off';
+                form.append('sam3_mode', sam3Mode);
+                if (sam3Mode === 'remote' && el('sam3-url')?.value.trim()) {
+                    form.append('sam3_remote_url', el('sam3-url').value.trim());
+                }
+                if (sam3Mode !== 'off') {
+                    let prompts = (CONFIG.cvatLabels || []).map(l => l.name).filter(Boolean);
+                    if (!prompts.length) {
+                        const lmap = await resolveJobLabelMap(job);
+                        prompts = [...new Set(Object.values(lmap || {}).filter(Boolean))];
+                    }
+                    form.append('text_prompts_json', JSON.stringify(prompts));
+                    if (el('sam3-exemplar')?.checked && existingBoxes.length) {
+                        form.append('exemplar_boxes_json', JSON.stringify(existingBoxes.slice(0, 3)));
+                    }
+                }
+                try {
+                    const resp = await smartFetch(url + '/m31/critic/audit_frame', { method: 'POST', body: form });
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+                    state.criticReport = data.critic_audit;
+                    state.criticMissedSel.clear();
+                    renderCriticReport();
+                    const tc = state.criticReport.tide_counts || {};
+                    const tot = (tc.suspected_missed || 0) + (tc.suspected_spurious || 0) + (tc.class_conflict || 0) + (tc.localization_mismatch || 0);
+                    status(`Critic kiểm định xong frame ${frame}: ${tot} lỗi ứng viên (Sót ${tc.suspected_missed||0} · Dư ${tc.suspected_spurious||0} · Sai lớp ${tc.class_conflict||0} · Lệch biên ${tc.localization_mismatch||0}).`, tot ? 'info' : 'ok');
+                } catch (err) {
+                    showError('Không chạy được Hội đồng Critic.', String(err?.message || err));
+                    status('Lỗi kiểm định Critic.', 'error');
+                }
+            }, { btn: el('critic-run'), label: 'Đang tìm lỗi…', barText: 'Hội đồng Critic đang kiểm tra chéo nhãn CVAT…' });
+        }
+        if (el('critic-preview')) {
+            el('critic-preview').onclick = () => { if (state.criticReport) drawCriticOverlay(state.criticReport); };
+        }
+        if (el('critic-apply')) {
+            el('critic-apply').onclick = () => withBusy(async () => {
+                clearError();
+                const rep = state.criticReport, job = getJobIdFromUrl(), frame = getCurrentFrameNumber();
+                if (!rep || !job) return;
+                if (unsavedChanges()) { showError('CVAT còn thay đổi chưa lưu.', 'Lưu job (Ctrl+S) trước khi thêm box sót.'); return; }
+                const missed = (rep.candidates?.suspected_missed || []).filter(m => {
+                    const labelObj = m31FindLabel(m.label, CONFIG.cvatLabels);
+                    const checked = state.criticMissedSel.has(m.box_id) ? state.criticMissedSel.get(m.box_id) : !!labelObj;
+                    return checked && labelObj;
+                });
+                if (!missed.length) return;
+                const shapes = missed.map(m => m31ShapeFromItem({ box: { bbox: m.xyxy, label: m.label }, label: m31FindLabel(m.label, CONFIG.cvatLabels) }, frame));
+                try {
+                    const created = await patch(job, 'create', shapes);
+                    const createdShapes = (created?.shapes || []).filter(sh => Number(sh.frame) === frame && shapes.some(s => m31SameGeometry(s, sh)));
+                    const actions = store.get(actionsKey(job), []);
+                    actions.push({ id: 'act_' + Date.now().toString(36), ts: new Date().toISOString(), job, frame, route: 'CRITIC_MISSED', created: createdShapes.map(s => ({ id: s.id, type: s.type, frame: s.frame, label_id: s.label_id, points: s.points })), undone: false });
+                    store.set(actionsKey(job), actions);
+                    removeOverlay();
+                    status(`Đã thêm ${createdShapes.length} box bị sót vào CVAT (có thể bấm Hoàn tác M31).`, 'ok');
+                    try { await triggerCvatCanvasRefresh(); } catch {}
+                    refreshCvatFrameCount(job, frame);
+                    renderActions();
+                } catch (err) {
+                    showError('Không thêm được box sót vào CVAT.', String(err?.message || err));
+                }
+            }, { btn: el('critic-apply'), label: 'Đang thêm box…', barText: 'Đang ghi các box bị sót vào CVAT…' });
+        }
+
+        // ------------------------- Phase A: Whole-Job Temporal Video Mining -------------------------
+        if (el('temporal-audit')) {
+            el('temporal-audit').onclick = () => withBusy(async () => {
+                clearError();
+                try {
+                    const job = getJobIdFromUrl(), url = apiUrl();
+                    if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job CVAT (/tasks/X/jobs/Y) để quét chuỗi video.'); return; }
+                    status('Đang đọc toàn bộ chuỗi frame của Job #' + job + ' để tìm lỗi Temporal…', 'info');
+                    const metaResp = await fetch('/api/jobs/' + job + '/data/meta', { credentials: 'include' });
+                    if (!metaResp.ok) throw new Error('Không đọc được data/meta job #' + job);
+                    const metaJson = await metaResp.json();
+                    const jobResp = await fetch('/api/jobs/' + job, { credentials: 'include' });
+                    const jobJson = jobResp.ok ? await jobResp.json() : {};
+                    const startFrame = Number(jobJson.start_frame || 0);
+                    const idToLabel = await resolveJobLabelMap(job);
+                    const saved = await readCvatJobAnnotations(job);
+                    const shapesByFrame = new Map();
+                    (saved.shapes || []).forEach((sh, idx) => {
+                        if (sh.type !== 'rectangle' || !Array.isArray(sh.points) || sh.points.length !== 4) return;
+                        const f = Number(sh.frame || 0);
+                        if (!shapesByFrame.has(f)) shapesByFrame.set(f, []);
+                        shapesByFrame.get(f).push({ box_id: 'cvat_' + (sh.id ?? idx), label: idToLabel[String(sh.label_id)] || 'unknown', xyxy: sh.points.map(Number) });
+                    });
+                    const framesPayload = (metaJson.frames || []).map((fm, idx) => {
+                        const fnum = startFrame + idx;
+                        return { frame: fnum, file_name: fm.name || ('frame_' + fnum + '.jpg'), image_width: Number(fm.width || 1280), image_height: Number(fm.height || 720), boxes: shapesByFrame.get(fnum) || [] };
+                    });
+                    const resp = await smartFetch(url + '/m31/critic/audit_job', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ job_id: job, frames: framesPayload })
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+                    const tm = data.temporal_mining || {}, s = tm.summary || {};
+                    el('temporal-results').hidden = false;
+                    const kpi = (lbl, val, color) => node('div', { class: 'm31-kpi' },
+                        node('div', { class: 'm31-kpi-lbl', text: lbl }),
+                        node('div', { class: 'm31-kpi-val', style: 'color:' + color, text: String(val) }));
+                    el('temporal-kpis').replaceChildren(
+                        kpi('Gap (Mất box)', s.temporal_gap || 0, '#7c3aed'),
+                        kpi('Flicker (Lóe 1F)', s.temporal_flicker || 0, '#dc2626'),
+                        kpi('Jump (Nhảy biên)', s.bbox_jump || 0, '#0284c7'),
+                        kpi('Class Flip', s.class_flip || 0, '#d97706')
+                    );
+                    el('temporal-summary').textContent = `${data.n_frames}F · ${s.total_anomalies || 0} lỗi · ${(data.zero_box_frames || []).length}F trống`;
+                    const qList = el('temporal-queue');
+                    qList.replaceChildren();
+                    const clips = tm.clip_review_queue || [];
+                    if (!clips.length) {
+                        qList.append(node('li', { style: 'padding:5px;color:#15803d;font-weight:700;', text: 'Không phát hiện đứt gãy chuỗi thời gian nào trong Job này.' }));
+                    } else {
+                        for (const c of clips.slice(0, 15)) {
+                            const jumpBtn = node('button', { type: 'button', class: 'autocvat-btn-secondary', style: 'width:auto;padding:3px 7px;font-size:10px;', text: `F.${c.frame} [${c.clip_window[0]}..${c.clip_window[1]}]`, onclick: () => jumpToCvatFrame(c.frame) });
+                            qList.append(node('li', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #e2e8f0;' },
+                                node('span', { text: `#${c.rank} ${(c.reasons || []).join(', ')} — ${c.top_reason}`, style: 'font-size:9.5px;font-weight:700;' }), jumpBtn));
+                        }
+                    }
+                    status(`Temporal Mining hoàn tất Job #${job}: ${s.total_anomalies || 0} bất thường trên ${data.n_frames} frame.`, 'ok');
+                } catch (err) {
+                    showError('Không quét được lỗi chuỗi Video.', String(err?.message || err));
+                    status('Lỗi quét Temporal.', 'error');
+                }
+            }, { btn: el('temporal-audit'), label: 'Đang quét video…', barText: 'Đang quét chuỗi frame tìm lỗi nhấp nháy & đứt track…' });
         }
 
         // ------------------------- Frame watcher -------------------------
@@ -9869,16 +11320,20 @@ quality_gate_policy:
                 clearError(); status('', 'info');
                 removeOverlay(); state.previewKey = null; el('preview-note').textContent = '';
                 state.estimate = state.estimates.get(frame) || null;
+                state.criticReport = null; state.criticMissedSel.clear();
+                renderCriticReport();
                 state.selection.clear();
                 renderFrames(); renderEstimate();
+                refreshCvatFrameCount(job, frame);
             }
         }, 1000);
 
         window.__autocvatM31Cleanup = () => { state.stopped = true; clearInterval(timer); removeOverlay(); };
-        window.__autocvatM31 = { state, switchSubTab };
+        window.__autocvatM31 = { state, switchSubTab, refreshCvatFrameCount };
         switchSubTab('frame');
         renderFrames();
         renderEstimate();
+        refreshCvatFrameCount(lastJob, lastFrame);
     }
 
     initializeM31Panel();

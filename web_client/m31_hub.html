@@ -100,6 +100,17 @@
     .warn-list { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; color: #92400e; font-weight: 700; }
     .tag { display: inline-block; padding: 1px 6px; border: 1px solid #000; border-radius: 4px; font-size: 11px; font-weight: 800; margin-right: 3px; background: #f8fafc; }
     .hidden { display: none; }
+    @keyframes hub-spin { to { transform: rotate(360deg); } }
+    @keyframes hub-stripes { 0% { background-position: 0 0; } 100% { background-position: 22.6px 0; } }
+    .hub-spin { display: inline-flex; animation: hub-spin 0.85s linear infinite; }
+    .hub-ic { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; }
+    .btn.btn-loading {
+      background-image: repeating-linear-gradient(-45deg, rgba(0,0,0,0.08) 0, rgba(0,0,0,0.08) 8px, transparent 8px, transparent 16px);
+      background-size: 22.6px 22.6px;
+      animation: hub-stripes 0.7s linear infinite;
+      opacity: 0.92;
+      cursor: wait;
+    }
   </style>
 </head>
 <body>
@@ -111,6 +122,70 @@
     </div>
     <div class="pill"><span id="srv-dot" class="dot"></span><span id="srv-text">Đang kiểm tra Server…</span></div>
   </header>
+
+  <!-- SAM 3 FP16 COLAB 1-CLICK BAR (LUÔN HIỆN NGAY ĐẦU HUB) -->
+  <div class="card" id="sam3-config-panel" style="padding:14px 16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <label style="display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer;">
+          <input type="checkbox" id="hub-sam3-toggle" style="width:18px; height:18px; accent-color:#16a34a; cursor:pointer;" />
+          <span style="font-size:15px; font-weight:900;">SAM 3 FP16 (Google Colab GPU)</span>
+        </label>
+        <span id="sam3-hw-badge" class="gate REVIEW_WARNING">Đang kiểm tra phần cứng…</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button id="btn-hub-sam3-sync" class="btn" title="Đồng bộ lại GPU Team từ Shared Registry">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+          <span>Đồng bộ GPU Team</span>
+        </button>
+        <button id="btn-hub-colab-launch" class="btn primary" style="background:#22c55e;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          <span>Mở Google Colab &amp; Nạp Notebook (1-Click)</span>
+        </button>
+        <button id="btn-hub-colab-dl" class="btn" title="Tải file notebook AutoCVAT_SAM3_Colab.ipynb về máy">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>Tải .ipynb</span>
+        </button>
+      </div>
+    </div>
+    <p id="sam3-hw-msg" class="sub" style="margin:8px 0 0;"></p>
+    <details style="margin-top:10px; border-top:1.5px dashed #cbd5e1; padding-top:8px;">
+      <summary style="cursor:pointer; font-size:12.5px; font-weight:800; color:#334155; display:inline-flex; align-items:center; gap:6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+        <span>Dán URL Tunnel thủ công hoặc nạp Offline JSONL Cache</span>
+      </summary>
+      <div style="margin-top:8px; padding-bottom:8px; border-bottom:1px dashed #cbd5e1;">
+        <label for="hub-colab-direct-url">Link mở thẳng Colab cố định (Google Drive / Gist / GitHub · lưu 1 lần, dùng mãi)</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <input type="text" id="hub-colab-direct-url" placeholder="https://colab.research.google.com/drive/..." style="flex:1; min-width:220px;" />
+          <button id="btn-hub-colab-save" class="btn primary" style="white-space:nowrap;">Lưu link Colab</button>
+          <button id="btn-hub-colab-use-gh" class="btn" style="white-space:nowrap;">Dùng link GitHub repo</button>
+        </div>
+        <label for="hub-colab-registry-url">Shared Team Registry URL (Drive <code>live_worker.json</code> / GitHub Gist · tự nhận GPU chung từ Host)</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input type="text" id="hub-colab-registry-url" placeholder="https://drive.google.com/uc?export=download&id=..." style="flex:1; min-width:220px;" />
+          <button id="btn-hub-registry-save" class="btn" style="white-space:nowrap;">Lưu Registry</button>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:8px;">
+        <div>
+          <label for="sam3-remote-url">Remote GPU / Colab SAM 3 FP16 Worker URL</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="sam3-remote-url" placeholder="VD: https://xxxx.trycloudflare.com hoặc http://127.0.0.1:8001" />
+            <button id="btn-sam3-connect" class="btn primary" style="white-space:nowrap;">Kết nối &amp; Ping</button>
+          </div>
+        </div>
+        <div>
+          <label for="sam3-jsonl-file">Hoặc nạp SAM 3 Offline JSONL Cache (<code>m31.sam3_pred.v1</code>)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="file" id="sam3-jsonl-file" accept=".jsonl,.txt" />
+            <button id="btn-sam3-upload" class="btn" style="white-space:nowrap;">Nạp Cache</button>
+          </div>
+        </div>
+      </div>
+    </details>
+    <div id="sam3-config-status" class="status-box"></div>
+  </div>
 
   <nav class="tabs">
     <button class="tab-btn active" data-tab="zip">1. Upload ZIP &amp; Phân tích Pre-label</button>
@@ -270,6 +345,59 @@
           <tbody id="zip-qa-body"></tbody>
         </table>
       </div>
+
+      <div class="card" id="mining-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2 style="margin:0;">Data Mining Engine · Dedup · Slice Heatmap · Queue P(x)</h2>
+          <span class="gate PASS_TO_CVAT">Slide 2 · 5 · 12 · 13 · 19</span>
+        </div>
+        <p class="sub" style="margin:6px 0 10px;">Loại frame gần trùng bằng dHash + Embedding, phân rã ma trận Weak Slice (Ngày/Hoàng hôn/Đêm × Nhỏ/Bị che/Mờ/Đông), và chọn batch tối ưu theo <code>P(x) = [aU(x) + bN(x) + cR(x)] / C(x)</code> có Slice Quota &amp; Exploration.</p>
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div>
+            <label for="mine-budget-pct">Ngân sách chọn (% chi phí)</label>
+            <input type="number" id="mine-budget-pct" value="35" min="5" max="100" />
+          </div>
+          <div>
+            <label for="mine-explore-pct">Ngân sách Exploration (%)</label>
+            <input type="number" id="mine-explore-pct" value="15" min="0" max="50" />
+          </div>
+          <div>
+            <label for="mine-cosine">Ngưỡng loại trùng (Cosine)</label>
+            <input type="number" id="mine-cosine" value="0.95" min="0.80" max="0.99" step="0.01" />
+          </div>
+          <div>
+            <label for="mine-embedder">Bộ trích xuất Embedding</label>
+            <select id="mine-embedder">
+              <option value="fast_descriptor">CPU Fast Descriptor + dHash (~2ms)</option>
+              <option value="mobilenet">TorchVision MobileNetV3-Small</option>
+              <option value="clip">CLIP ViT-B/32 (local cache)</option>
+              <option value="dinov2">DINOv2-Small (local cache)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button id="btn-run-mining" class="btn primary">Chạy Data Mining (Dedup · Slice Matrix · Queue P(x))</button>
+        </div>
+        <div id="mining-status" class="status-box"></div>
+        <div id="mining-results" class="hidden" style="margin-top:12px;">
+          <div id="mining-kpis" class="grid-4"></div>
+          <div class="grid-2" style="margin-top:12px;">
+            <div>
+              <h3 style="margin:0 0 6px;font-size:13px;">Ma trận Slice × Thuộc tính (▼ = Weak Slice ưu tiên)</h3>
+              <div id="mining-slice-table" style="overflow-x:auto;"></div>
+            </div>
+            <div>
+              <h3 style="margin:0 0 6px;font-size:13px;">Concept / Embedding Map 2D (Xanh = Chọn Mining · Xám = Khác · Đỏ = Trùng)</h3>
+              <canvas id="mining-concept-canvas" width="460" height="240" style="width:100%;border:2px solid #000;border-radius:6px;background:#fff;"></canvas>
+            </div>
+          </div>
+          <h3 style="margin:14px 0 6px;font-size:13px;">Mining Batch được chọn (Provenance chuẩn Slide 20)</h3>
+          <table>
+            <thead><tr><th>#</th><th>Sample</th><th>Session</th><th>Loại</th><th>Lý do (Reason)</th><th>U</th><th>N</th><th>R</th><th>C</th><th>P(x)</th></tr></thead>
+            <tbody id="mining-queue-body"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -368,7 +496,7 @@
     });
   });
 
-  // Server health check
+  // Server health check + SAM 3 FP16 hardware status
   fetch('/health').then(r => r.json()).then(d => {
     qs('#srv-dot').classList.add('ok');
     qs('#srv-text').textContent = `Online · v${d.version} (${d.device_name})`;
@@ -376,6 +504,289 @@
     qs('#srv-dot').classList.add('err');
     qs('#srv-text').textContent = 'Mất kết nối Server';
   });
+
+  const HUB_LOADER_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>`;
+  async function withHubLoading(btn, loadingLabel, fn) {
+    if (!btn) return fn();
+    if (btn.disabled) return;
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add('btn-loading');
+    btn.innerHTML = `<span class="hub-ic hub-spin">${HUB_LOADER_SVG}</span><span>${loadingLabel || 'Đang xử lý…'}</span>`;
+    try { return await fn(); }
+    finally {
+      btn.disabled = false;
+      btn.classList.remove('btn-loading');
+      btn.innerHTML = orig;
+    }
+  }
+
+  let hubColabPoll = null;
+  let hubColabInfo = null;
+
+  function applyHubColabInfoUi(info) {
+    hubColabInfo = info || null;
+    const directInput = qs('#hub-colab-direct-url');
+    if (directInput && document.activeElement !== directInput) {
+      directInput.value = (info && (info.direct_colab_url || (info.prefer_github_direct ? info.github_colab_url : ''))) || '';
+    }
+    const regInput = qs('#hub-colab-registry-url');
+    if (regInput && document.activeElement !== regInput) {
+      regInput.value = (info && info.shared_registry_url) || '';
+    }
+    const btn = qs('#btn-hub-colab-launch');
+    if (btn && !btn.disabled) {
+      const span = btn.querySelector('span:last-child');
+      if (span) {
+        span.textContent = (info && info.has_direct_colab_url)
+          ? 'Mở thẳng Notebook trên Google Colab'
+          : 'Mở Google Colab & Tải Notebook (lần đầu)';
+      }
+    }
+  }
+
+  function refreshHubColabInfo() {
+    fetch('/m31/sam3/colab_info')
+      .then(r => r.json())
+      .then(info => applyHubColabInfoUi(info))
+      .catch(() => {});
+  }
+
+  function refreshSam3Status() {
+    fetch('/m31/critic/catalog').then(r => r.json()).then(d => {
+      const s3 = d.sam3_status || {};
+      const badge = qs('#sam3-hw-badge');
+      const toggle = qs('#hub-sam3-toggle');
+      const isOn = Boolean(s3.enabled);
+      if (toggle) toggle.checked = isOn;
+      if (badge) {
+        if (isOn) {
+          badge.className = 'gate PASS_TO_CVAT';
+          const gpuTxt = s3.remote_gpu_name || 'Colab GPU FP16';
+          badge.textContent = s3.active_mode === 'remote'
+            ? (s3.connection_source === 'shared_registry' ? `ĐANG BẬT · Shared Team GPU (${gpuTxt})` : `ĐANG BẬT · ${gpuTxt}`)
+            : (s3.active_mode === 'offline_cache' ? `ĐANG BẬT · Cache (${s3.offline_cache_count || 0} ảnh)` : `ĐANG BẬT · Local GPU FP16`);
+        } else {
+          badge.className = 'gate ' + (s3.can_run_local_fp16 ? 'PASS_TO_CVAT' : 'REVIEW_WARNING');
+          badge.textContent = s3.can_run_local_fp16
+            ? `Local GPU FP16 sẵn sàng (${s3.gpu_name})`
+            : (s3.local_worker_8001_online
+                ? `Port 8001 ON · Bấm Mở Google Colab để tăng độ chính xác`
+                : `Cache: ${s3.offline_cache_count || 0} ảnh · Khuyên dùng Google Colab`);
+        }
+      }
+      if (qs('#sam3-hw-msg')) qs('#sam3-hw-msg').textContent = s3.message || '';
+      if (qs('#sam3-remote-url') && s3.remote_url) qs('#sam3-remote-url').value = s3.remote_url;
+      if (isOn && s3.remote_url && hubColabPoll) {
+        clearInterval(hubColabPoll);
+        hubColabPoll = null;
+        setStatus(qs('#sam3-config-status'), `Đã ghép đôi tự động với Google Colab (${s3.remote_gpu_name || 'GPU FP16'})!`, 'ok');
+      }
+    }).catch(() => {});
+    refreshHubColabInfo();
+  }
+  refreshSam3Status();
+  window.addEventListener('focus', refreshSam3Status);
+
+  async function triggerHubNotebookBlobDownload(url) {
+    try {
+      const resp = await fetch(url || '/m31/sam3/colab_notebook', { cache: 'no-store' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = 'AutoCVAT_SAM3_Colab.ipynb';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } catch {
+      const a = document.createElement('a');
+      a.href = url || '/m31/sam3/colab_notebook';
+      a.download = 'AutoCVAT_SAM3_Colab.ipynb';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  }
+
+  async function launchHubColabFlow() {
+    const info = hubColabInfo || {};
+    const hasDirect = Boolean(info.has_direct_colab_url && info.effective_colab_url);
+    const targetUrl = hasDirect
+      ? info.effective_colab_url
+      : (info.colab_upload_url || 'https://colab.research.google.com/');
+    // Mở tab đồng bộ ngay trong user gesture để Chrome không chặn popup
+    const openedWin = window.open(targetUrl, '_blank', 'noopener');
+
+    const btn = qs('#btn-hub-colab-launch');
+    const st = qs('#sam3-config-status');
+    await withHubLoading(btn, 'Đang mở Google Colab…', async () => {
+      try {
+        if (hasDirect) {
+          setStatus(
+            st,
+            (openedWin ? 'Đã mở thẳng Notebook trên Google Colab! ' : 'Hãy bấm cho phép popup hoặc mở ' + targetUrl + ' · ') +
+              'Chọn Runtime → T4 GPU (nếu chưa chọn), rồi bấm 1 nút Play duy nhất để tự kết nối.',
+            'ok'
+          );
+        } else {
+          await triggerHubNotebookBlobDownload(info.download_url || '/m31/sam3/colab_notebook');
+          setStatus(
+            st,
+            'Đã tải AutoCVAT_SAM3_Colab.ipynb (lần đầu) và mở Google Colab! Tải file lên Colab → File → Save a copy in Drive → dán link Drive vào phần Cấu hình nâng cao để lần sau mở thẳng 1-Click.',
+            'info'
+          );
+          refreshHubColabInfo();
+        }
+        if (hubColabPoll) clearInterval(hubColabPoll);
+        hubColabPoll = setInterval(refreshSam3Status, 2500);
+      } catch (e) {
+        setStatus(st, 'Lỗi mở Google Colab: ' + e.message, 'err');
+      }
+    });
+  }
+  async function saveHubDirectColabSetting(payload, btnEl) {
+    const st = qs('#sam3-config-status');
+    await withHubLoading(btnEl, 'Đang lưu link…', async () => {
+      try {
+        const resp = await fetch('/m31/sam3/colab_url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
+        applyHubColabInfoUi(data);
+        setStatus(
+          st,
+          data.has_direct_colab_url
+            ? `Đã lưu link mở thẳng Colab (${data.direct_source}): từ giờ bấm 1 nút là vào thẳng Notebook!`
+            : 'Đã xóa link Colab cố định.',
+          'ok'
+        );
+      } catch (e) {
+        setStatus(st, 'Không lưu được link Colab: ' + e.message, 'err');
+      }
+    });
+  }
+  if (qs('#btn-hub-colab-save')) {
+    qs('#btn-hub-colab-save').addEventListener('click', () => {
+      saveHubDirectColabSetting(
+        { direct_colab_url: (qs('#hub-colab-direct-url')?.value || '').trim(), prefer_github_direct: false },
+        qs('#btn-hub-colab-save')
+      );
+    });
+  }
+  if (qs('#btn-hub-colab-use-gh')) {
+    qs('#btn-hub-colab-use-gh').addEventListener('click', () => {
+      saveHubDirectColabSetting(
+        { direct_colab_url: '', prefer_github_direct: true },
+        qs('#btn-hub-colab-use-gh')
+      );
+    });
+  }
+  if (qs('#btn-hub-registry-save')) {
+    qs('#btn-hub-registry-save').addEventListener('click', () => {
+      saveHubDirectColabSetting(
+        { shared_registry_url: (qs('#hub-colab-registry-url')?.value || '').trim(), auto_connect_shared: true },
+        qs('#btn-hub-registry-save')
+      );
+    });
+  }
+  if (qs('#btn-hub-sam3-sync')) {
+    qs('#btn-hub-sam3-sync').addEventListener('click', () => {
+      const btn = qs('#btn-hub-sam3-sync');
+      const st = qs('#sam3-config-status');
+      withHubLoading(btn, 'Đang đồng bộ…', async () => {
+        try {
+          const resp = await fetch('/m31/sam3/sync_shared', { method: 'POST' });
+          const d = await resp.json();
+          if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
+          refreshSam3Status();
+          const disc = d.discovery || {};
+          setStatus(
+            st,
+            disc.online
+              ? `Đã đồng bộ Shared Team GPU (${disc.gpu_name || 'Colab GPU FP16'}).`
+              : (disc.detail || 'Host Colab hiện chưa bật.'),
+            disc.online ? 'ok' : 'info'
+          );
+        } catch (e) {
+          setStatus(st, 'Không đồng bộ được Shared GPU: ' + e.message, 'err');
+        }
+      });
+    });
+  }
+  if (qs('#btn-hub-colab-launch')) qs('#btn-hub-colab-launch').addEventListener('click', launchHubColabFlow);
+  if (qs('#btn-hub-colab-dl')) {
+    qs('#btn-hub-colab-dl').addEventListener('click', () => { window.location.href = '/m31/sam3/colab_notebook'; });
+  }
+  if (qs('#hub-sam3-toggle')) {
+    qs('#hub-sam3-toggle').addEventListener('change', async () => {
+      const wantOn = qs('#hub-sam3-toggle').checked;
+      const st = qs('#sam3-config-status');
+      try {
+        const resp = await fetch('/m31/sam3/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: wantOn }),
+        });
+        const d = await resp.json();
+        refreshSam3Status();
+        if (wantOn && d.needs_setup) {
+          qs('#hub-sam3-toggle').checked = false;
+          setStatus(st, d.detail || 'Chưa kết nối Colab — bấm nút xanh "Mở Google Colab" bên cạnh.', 'err');
+          return;
+        }
+        setStatus(st, wantOn ? 'Đã BẬT SAM 3 FP16 Concept Teacher.' : 'Đã TẮT SAM 3 FP16.', 'ok');
+      } catch (e) {
+        qs('#hub-sam3-toggle').checked = !wantOn;
+        setStatus(st, 'Không đổi được trạng thái SAM 3: ' + e.message, 'err');
+      }
+    });
+  }
+
+  if (qs('#btn-sam3-connect')) {
+    qs('#btn-sam3-connect').addEventListener('click', () => withHubLoading(qs('#btn-sam3-connect'), 'Đang ping…', async () => {
+      const st = qs('#sam3-config-status');
+      const url = qs('#sam3-remote-url').value.trim();
+      setStatus(st, 'Đang ping Remote SAM 3 FP16 Worker…', 'info');
+      try {
+        const resp = await fetch('/m31/sam3/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ remote_url: url, ping: true }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
+        setStatus(st, `Kết nối thành công SAM 3 Worker (${data.remote_health?.hardware?.gpu_name || 'OK'}, FP16=${data.remote_health?.fp16_active}).`, 'ok');
+        refreshSam3Status();
+      } catch (e) {
+        setStatus(st, 'Kết nối thất bại: ' + e.message, 'err');
+      }
+    }));
+  }
+  if (qs('#btn-sam3-upload')) {
+    qs('#btn-sam3-upload').addEventListener('click', () => withHubLoading(qs('#btn-sam3-upload'), 'Đang nạp…', async () => {
+      const st = qs('#sam3-config-status');
+      const f = qs('#sam3-jsonl-file').files[0];
+      if (!f) { setStatus(st, 'Chọn file .jsonl xuất từ tools/sam3_gpu_worker.py trước.', 'err'); return; }
+      const fd = new FormData();
+      fd.append('jsonl_file', f);
+      setStatus(st, 'Đang nạp SAM 3 Offline JSONL Cache…', 'info');
+      try {
+        const resp = await fetch('/m31/sam3/config', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
+        setStatus(st, `Đã nạp ${data.offline_cache_count} ảnh vào SAM 3 Offline Cache (${data.offline_source}).`, 'ok');
+        refreshSam3Status();
+      } catch (e) {
+        setStatus(st, 'Nạp cache thất bại: ' + e.message, 'err');
+      }
+    }));
+  }
 
   // Dropzone
   const drop = qs('#zip-drop');
@@ -423,7 +834,7 @@
     return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
-  qs('#btn-upload-audit').addEventListener('click', async () => {
+  qs('#btn-upload-audit').addEventListener('click', () => withHubLoading(qs('#btn-upload-audit'), 'Đang giải nén & chấm điểm…', async () => {
     const st = qs('#zip-status');
     if (!fileIn.files.length) {
       setStatus(st, 'Vui lòng chọn hoặc kéo thả một file .zip trước.', 'err');
@@ -441,7 +852,6 @@
     if (dm) fd.append('default_metadata', JSON.stringify(dm));
 
     setStatus(st, 'Đang giải nén, nhận diện pre-label và chấm điểm M31 toàn dataset…', 'info');
-    qs('#btn-upload-audit').disabled = true;
     try {
       const resp = await fetch('/m31/dataset/upload_audit', { method: 'POST', body: fd });
       const data = await resp.json();
@@ -472,10 +882,8 @@
       await previewSplit();
     } catch (e) {
       setStatus(st, 'Lỗi phân tích ZIP: ' + e.message, 'err');
-    } finally {
-      qs('#btn-upload-audit').disabled = false;
     }
-  });
+  }));
 
   function currentSplitBody() {
     return {
@@ -549,7 +957,7 @@
   });
 
   // TAB 2: AUDIT EXISTING CVAT TASK
-  qs('#btn-audit-cvat').addEventListener('click', async () => {
+  qs('#btn-audit-cvat').addEventListener('click', () => withHubLoading(qs('#btn-audit-cvat'), 'Đang quét Task/Job CVAT…', async () => {
     const st = qs('#cvat-audit-status');
     syncTokenStorage(qs('#audit-cvat-url'), qs('#audit-cvat-token'));
     const tid = qs('#audit-task-id').value ? Number(qs('#audit-task-id').value) : null;
@@ -560,7 +968,6 @@
       return;
     }
     setStatus(st, 'Đang kéo frames + pre-label từ CVAT và chạy kiểm định M31…', 'info');
-    qs('#btn-audit-cvat').disabled = true;
     try {
       const resp = await fetch('/m31/cvat/audit_task', {
         method: 'POST',
@@ -602,10 +1009,8 @@
       }).join('');
     } catch (e) {
       setStatus(st, 'Lỗi audit CVAT Task: ' + e.message, 'err');
-    } finally {
-      qs('#btn-audit-cvat').disabled = false;
     }
-  });
+  }));
 
   qs('#btn-apply-cvat-tags').addEventListener('click', async () => {
     const st = qs('#cvat-tag-status');
@@ -629,6 +1034,78 @@
       setStatus(st, 'Gắn tag thất bại: ' + e.message, 'err');
     }
   });
+
+  // Phase B: Data Mining Engine (Dedup + Slice Matrix + Concept Map + Queue P(x))
+  function drawConceptMap(points) {
+    const cv = qs('#mining-concept-canvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(W/2, 8); ctx.lineTo(W/2, H-8); ctx.moveTo(8, H/2); ctx.lineTo(W-8, H/2); ctx.stroke();
+    for (const p of (points || [])) {
+      const px = 20 + ((p.x + 1) * 0.5) * (W - 40);
+      const py = 20 + ((1 - (p.y + 1) * 0.5)) * (H - 40);
+      ctx.beginPath();
+      ctx.arc(px, py, p.selected ? 5.5 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = p.is_duplicate ? '#dc2626' : (p.selected ? '#0284c7' : '#94a3b8');
+      ctx.fill();
+      if (p.selected) { ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }
+  }
+
+  qs('#btn-run-mining').addEventListener('click', () => withHubLoading(qs('#btn-run-mining'), 'Đang chạy Data Mining…', async () => {
+    const st = qs('#mining-status');
+    if (!activeBatchId) { setStatus(st, 'Hãy upload & phân tích file .ZIP trước.', 'err'); return; }
+    setStatus(st, 'Đang trích embedding, lọc near-duplicate, dựng Slice Heatmap và lập Mining Queue P(x)…', 'info');
+    try {
+      const resp = await fetch('/m31/mining/analyze_batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batch_id: activeBatchId,
+          budget_pct: Number(qs('#mine-budget-pct').value || 35),
+          exploration_pct: Number(qs('#mine-explore-pct').value || 15),
+          cosine_thresh: Number(qs('#mine-cosine').value || 0.95),
+          embedder: qs('#mine-embedder').value || 'fast_descriptor',
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
+      const d = data.deduplication || {}, q = data.mining_queue || {}, qsSum = q.summary || {};
+      qs('#mining-results').classList.remove('hidden');
+      qs('#mining-kpis').innerHTML = `
+        <div class="kpi"><small>Gốc / Duy nhất / Trùng đã lọc</small><strong>${d.n_total} / ${d.n_unique} / ${d.n_duplicates} (${(d.duplicate_rate*100).toFixed(1)}%)</strong></div>
+        <div class="kpi"><small>Batch Mining chọn (Exploit / Explore)</small><strong>${qsSum.selected_total} (${qsSum.selected_exploitation} / ${qsSum.selected_exploration})</strong></div>
+        <div class="kpi"><small>Chi phí dự kiến / Hạn mức</small><strong>${q.budget?.used_cost} / ${q.budget?.budget_cost_limit}</strong></div>
+        <div class="kpi"><small>Weak Slices / Embedder</small><strong>${(data.slice_matrix?.weak_slices||[]).length} · ${esc(data.embedder_used)}</strong></div>
+      `;
+      const sm = data.slice_matrix || {};
+      const cols = sm.columns || [];
+      let tbl = '<table><thead><tr><th>Điều kiện</th>' + cols.map(c => `<th>${esc(c.label)}</th>`).join('') + '</tr></thead><tbody>';
+      for (const r of (sm.rows || [])) {
+        tbl += `<tr><td><strong>${esc(r.row_label)}</strong></td>`;
+        for (const cell of r.cells) {
+          const bg = cell.n_samples === 0 ? '#f8fafc' : (cell.is_weak ? '#fef2f2' : '#f0fdf4');
+          const txt = cell.n_samples === 0 ? 'n=0' : `${cell.is_weak ? '▼ ' : ''}n=${cell.n_samples}<br>${cell.mean_quality_score ?? 'N/A'}`;
+          tbl += `<td style="background:${bg};font-size:11px;font-weight:${cell.is_weak?800:600};">${txt}</td>`;
+        }
+        tbl += '</tr>';
+      }
+      tbl += '</tbody></table>';
+      qs('#mining-slice-table').innerHTML = tbl;
+      drawConceptMap(data.concept_map_points || []);
+      qs('#mining-queue-body').innerHTML = (q.selected_batch || []).map(r => `<tr>
+        <td>${r.rank}</td><td>${esc(r.file_name)}</td><td>${esc(r.session)}</td>
+        <td><strong>${esc(r.selection_kind)}</strong></td><td>${esc(r.reason)}</td>
+        <td>${r.U}</td><td>${r.N}</td><td>${r.R}</td><td>${r.C}</td><td><strong>${r.P}</strong></td>
+      </tr>`).join('');
+      setStatus(st, `Hoàn tất Data Mining: loại ${d.n_duplicates} ảnh trùng, chọn ${qsSum.selected_total} ảnh giá trị cao nhất (${qsSum.selected_exploration} exploration).`, 'ok');
+    } catch (e) {
+      setStatus(st, 'Lỗi Data Mining: ' + e.message, 'err');
+    }
+  }));
 })();
 </script>
 </body>
