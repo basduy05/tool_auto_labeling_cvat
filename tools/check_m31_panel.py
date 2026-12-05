@@ -169,9 +169,74 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8"><title>CVAT mock · 
   if(url==='http://127.0.0.1:5000/health'){
     return json({status:'ok',installed_models:['bdd10_best.pt','yolo11m.pt']});
   }
+  if(url==='http://127.0.0.1:5000/m31/critic/catalog'){
+    return json({
+      status:'success',mobilesam_available:true,
+      recommended_committee:['weights/bdd10_best.pt','weights/yolo11n.pt'],
+      sam3_status:{enabled:!!T.sam3Enabled,active_mode:T.sam3Enabled?'remote':'off',can_run_local_fp16:false,gpu_name:'Quadro P1000',vram_gb:4.0,offline_cache_count:0,remote_url:T.sam3Url||'',local_worker_8001_online:true},
+      critics:[
+        {model_name:'weights/bdd10_best.pt',basename:'bdd10_best.pt',family:'yolo26s_bdd10',paradigm:'detector'},
+        {model_name:'weights/yolo11n.pt',basename:'yolo11n.pt',family:'yolo11_coco',paradigm:'detector'},
+        {model_name:'yolo11m.pt',basename:'yolo11m.pt',family:'yolo11_coco',paradigm:'detector'}
+      ]
+    });
+  }
+  if(url.startsWith('http://127.0.0.1:5000/m31/sam3/colab_info')){
+    const eff=T.directColabUrl||'https://colab.research.google.com/';
+    return json({status:'success',notebook_exists:true,has_direct_colab_url:!!T.directColabUrl,direct_colab_url:T.directColabUrl||'',effective_colab_url:eff,direct_source:T.directColabUrl?'custom':'upload',colab_upload_url:'https://colab.research.google.com/'});
+  }
+  if(url==='http://127.0.0.1:5000/m31/sam3/colab_url'){
+    const b=JSON.parse(opt.body||'{}');
+    let u=(b.direct_colab_url||'').trim();
+    const m=u.match(/^https?:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+    if(m)u='https://colab.research.google.com/drive/'+m[1];
+    T.directColabUrl=u;
+    const eff=u||'https://colab.research.google.com/';
+    return json({status:'success',direct_colab_url:u,has_direct_colab_url:!!u,effective_colab_url:eff,direct_source:u?'custom':'upload'});
+  }
+  if(url==='http://127.0.0.1:5000/m31/sam3/sync_shared'){
+    T.sam3Url='https://shared-host.trycloudflare.com';T.sam3Enabled=true;
+    return json({status:'success',discovery:{configured:true,online:true,gpu_name:'Tesla T4'},sam3_status:{enabled:true,active_mode:'remote',connection_source:'shared_registry',remote_url:T.sam3Url,remote_gpu_name:'Tesla T4',local_worker_8001_online:true}});
+  }
+  if(url==='http://127.0.0.1:5000/m31/sam3/toggle'){
+    const b=JSON.parse(opt.body||'{}');
+    if(b.enabled&&!T.sam3Url){return json({status:'needs_setup',needs_setup:true,sam3_status:{enabled:false,active_mode:'off',can_run_local_fp16:false,gpu_name:'Quadro P1000',vram_gb:4.0,local_worker_8001_online:true}});}
+    T.sam3Enabled=!!b.enabled;
+    return json({status:'success',needs_setup:false,sam3_status:{enabled:T.sam3Enabled,active_mode:T.sam3Enabled?'remote':'off',remote_url:T.sam3Url||'',local_worker_8001_online:true}});
+  }
+  if(url==='http://127.0.0.1:5000/m31/critic/audit_frame'){
+    T.lastCriticForm=Object.fromEntries(opt.body.entries());
+    return json({
+      status:'success',
+      critic_audit:{
+        schema_version:'m31.v2.label_critic.v1',image_id:'frame_000',n_cvat_boxes:2,qa_verdict:'PRIORITY_QA_REVIEW',
+        label_quality_score:55.0,uncertainty_u:0.62,mobilesam_used:true,latency_ms:185.0,
+        independence:{independent:false,self_referential_warning:true,warnings:['SELF-REFERENTIAL test warning']},
+        tide_counts:{suspected_missed:1,suspected_spurious:1,class_conflict:1,localization_mismatch:1,verified_ok:0},
+        candidates:{
+          suspected_missed:[{box_id:'miss_0',label:'truck',xyxy:[210,180,330,290],confidence:0.89,support_count:2,committee_size:2}],
+          suspected_spurious:[{box_id:'cvat_101',cvat_label:'car',xyxy:[10,10,90,90],best_critic_iou:0.0}],
+          class_conflict:[{box_id:'cvat_501',cvat_label:'car',critic_label:'bus',xyxy:[655,335,835,465],iou:0.81,critic_confidence:0.86}],
+          localization_mismatch:[{box_id:'cvat_501',cvat_label:'car',xyxy:[655,335,835,465],suggested_xyxy:[665,345,825,455],iou:0.46,source:'mobile_sam'}]
+        }
+      }
+    });
+  }
+  if(url==='http://127.0.0.1:5000/m31/critic/audit_job'){
+    T.lastTemporalPayload=JSON.parse(opt.body);
+    return json({
+      status:'success',job_id:'42',n_frames:4,total_boxes:3,zero_box_frames:[1,2],
+      temporal_mining:{
+        summary:{temporal_gap:1,temporal_flicker:1,bbox_jump:0,class_flip:1,total_anomalies:3},
+        clip_review_queue:[{rank:1,frame:1,clip_window:[0,3],reasons:['temporal_gap'],top_reason:'Mất box car tại F.1'}]
+      }
+    });
+  }
   if(url==='http://127.0.0.1:5000/m31/audit'){T.lastForm=Object.fromEntries(opt.body.entries());
+    if(T.apiDelayMs)await new Promise(r=>setTimeout(r,T.apiDelayMs));
     if(T.api==='down')throw new TypeError('Failed to fetch');
     if(T.api==='500')return new Response('model not loaded',{status:500});
+    if(T.lastForm.audit_mode==='cvat_existing'&&T.cvatApiBody)return json(T.cvatApiBody);
     return json(T.apiBody);
   }
   if(url==='http://127.0.0.1:5000/m31/job/audit_batch'){
@@ -240,8 +305,40 @@ TEST = r"""
  assert(!document.getElementById('autocvat-m31-start')&&!document.getElementById('autocvat-m31-fixture'),'no pilot logger or fixture');
  assert(!document.querySelector('[data-m31-mode]')&&!m31Tab.textContent.includes('LOG PILOT'),'no pilot mode');
  assert($('subtab-frame')&&$('subtab-job')&&$('subtab-zip'),'3 backend subtabs exist');
+ assert($('audit-cvat')&&$('compare-detector')?.checked,'cvat existing audit button + compare detector checkbox exist');
  await wait(()=>[...$('model-select').options].some(o=>o.value==='weights/bdd10_best.pt'),'health model sync');
- steps.push('3 backend subtabs + no log pilot + /health sync');
+ await wait(()=>$('cvat-count').textContent==='CVAT: 1 box','live cvat count on frame 0');
+ steps.push('3 backend subtabs + cvat count + /health sync');
+
+ // 0. Kiểm tra bỏ banner đen M31 + Bối cảnh ở ngay trên đầu + Popup Colab tự bật khi GPU < 8GB + Nút '?' SVG + Đẩy nút chính lên đầu + Xóa nút cập nhật trùng
+ assert(!m31Tab.querySelector('.autocvat-motto-banner'),'dark M31 motto banner removed');
+ await wait(()=>document.getElementById('autocvat-colab-modal')?.style.display==='flex','colab onboarding modal auto-opens on startup');
+ const directInput=document.getElementById('autocvat-colab-direct-url');
+ const directSave=document.getElementById('autocvat-colab-direct-save');
+ assert(directInput&&directSave,'direct colab URL input & save button exist in modal');
+ directInput.value='https://drive.google.com/file/d/demoDriveFile123/view';
+ directSave.click();
+ await wait(()=>document.getElementById('autocvat-colab-direct-status')?.textContent.includes('Đã lưu link Colab cố định'),'direct colab URL saved via POST /m31/sam3/colab_url');
+ const prevOpenLen=window.__opened.length;
+ document.getElementById('autocvat-colab-btn-yes').click();
+ assert(window.__opened.length===prevOpenLen+1&&window.__opened[window.__opened.length-1]==='https://colab.research.google.com/drive/demoDriveFile123','launchColabFlow opens saved Colab URL synchronously without await');
+ assert($('sam3-sync')&&$('sam3-sync').querySelector('svg'),'shared team GPU sync SVG button exists in quickbar');
+ document.getElementById('autocvat-colab-btn-later').click();
+ await wait(()=>document.getElementById('autocvat-colab-modal')?.style.display==='none','colab modal closes cleanly');
+ const helpBtn=document.querySelector('[data-m31-help="critic_run"]');
+ assert(helpBtn&&helpBtn.querySelector('svg'),'? SVG help button exists');
+ helpBtn.click();
+ await wait(()=>document.getElementById('autocvat-m31-help-popover')?.style.display==='block','? help popover opens');
+ assert(document.getElementById('autocvat-m31-help-body').textContent.includes('Không bao giờ tự xóa'),'help popover has clear explanation');
+ document.getElementById('autocvat-m31-help-close').click();
+ assert(document.getElementById('autocvat-m31-help-popover').style.display==='none','help popover closes');
+ const envEl=m31Tab.querySelector('.m31-env-top');
+ const envRect=envEl.getBoundingClientRect();
+ const critRect=$('critic-run').getBoundingClientRect();
+ const advRect=document.getElementById('autocvat-m31-advanced').getBoundingClientRect();
+ assert(envRect.width>0&&envRect.top<critRect.top&&critRect.top<advRect.top,'environment context sits ABOVE primary action buttons and collapsible advanced settings');
+ assert(!document.getElementById('autocvat-btn-reload-local')&&document.getElementById('autocvat-btn-restart-local'),'deduplicated local update button in Settings');
+ steps.push('no M31 banner + top env context + SVG ? popover + update dedup');
 
  // 1. Thiếu API / lỗi HTTP 500: báo lỗi rõ, không fallback, chưa có cache
  $('fetch').click();await wait(()=>!$('error').hidden,'api down error');
@@ -261,7 +358,14 @@ TEST = r"""
   m31_audit:{schema_version:'m31.core_output.v1',image_id:'frame_000',quality_score:51.3,score_kind:'heuristic',expected_edit_burden:1.46,estimated_n_gt_supported:3,interval:null,interval_status:'uncalibrated',route:'Hybrid-assisted',qc_flag:true,
    reasons:['uncalibrated_heuristic_mode','autoqc:b1:small_box','autoqc:b2:small_box'],box_decisions:[{box_id:'b2',action:'drop_candidate',p_tp_or_score:.27},{box_id:'b0',action:'keep',p_tp_or_score:.82},{box_id:'b1',action:'review',p_tp_or_score:.45},{box_id:'b3',action:'keep',p_tp_or_score:.78}],
    artifact_versions:{estimator_id:'heuristic_b1_t09_v1',policy_id:'rules_t09_v1_draft'},...over}});
- const call=async body=>{T.apiBody=body;$('fetch').click();await wait(()=>!m31Tab.dataset.busy,'audit call');};
+ const call=async body=>{
+   T.apiBody=body;T.apiDelayMs=160;
+   $('fetch').click();
+   await wait(()=>$('loading-bar')?.dataset.active==='true'&&$('fetch').classList.contains('m31-btn-loading')&&$('fetch').querySelector('svg'),'loading bar & spinning SVG button loader visible while running');
+   T.apiDelayMs=0;
+   await wait(()=>!m31Tab.dataset.busy,'audit call');
+   assert(!$('loading-bar').dataset.active&&!$('fetch').classList.contains('m31-btn-loading'),'loading bar & button state cleared after completion');
+ };
  await call(audit());
  const real=window.__autocvatM31.state.estimate;
  assert(real&&real.route==='HYBRID_ASSISTED'&&Math.abs(real.quality_score-.513)<1e-9,'core output mapped');
@@ -328,12 +432,63 @@ TEST = r"""
  assert(warnCodes().includes('cache'),'cache warning shown');
  await setFrame(1);
  assert($('error').hidden&&$('frame-results').hidden,'frame change clears stale error/estimate');
+ await wait(()=>$('cvat-count').textContent==='CVAT: 0 box','live cvat count empty frame 1');
  steps.push('guards+cache+frame-reset');
 
- // 5. Sub-tab Toàn Job CVAT (/m31/job/audit_batch)
+ // 4b. Chấm nhãn CVAT hiện có (audit_mode=cvat_existing): frame 1 trống (0 box -> Manual), frame 0 có 2 box + 1 AI box sót -> thêm mỗi box sót
+ T.api='ok';
+ T.cvatApiBody={status:'success',audit_mode:'cvat_existing',
+   prediction:{image_id:'frame_001',model_requested:'cvat_existing_annotations',model_resolved:'cvat_existing_annotations',weights_sha256:'0'.repeat(64),scope_id:'bdd10',latency_ms:42,boxes:[]},
+   m31_audit:{schema_version:'m31.core_output.v1',image_id:'frame_001',quality_score:null,score_kind:'r2_conformal',expected_edit_burden:null,estimated_n_gt_supported:null,interval:null,interval_status:'calibrated',route:'Manual',qc_flag:true,reasons:['no_predictions'],box_decisions:[],artifact_versions:{estimator_id:'track_a_light_linear',policy_id:'r2_v1'}}};
+ $('audit-cvat').click();
+ await wait(()=>!m31Tab.dataset.busy&&!$('frame-results').hidden,'cvat empty audit');
+ assert(T.lastForm.audit_mode==='cvat_existing'&&JSON.parse(T.lastForm.existing_boxes_json).length===0,'sent empty cvat boxes');
+ assert($('source-badge').textContent==='CVAT AUDIT'&&$('kpi-route').textContent==='MANUAL'&&warnCodes().includes('zero_box'),'empty cvat reports Manual + zero_box honestly');
+ assert($('preview').disabled&&$('apply').disabled,'empty cvat disables apply');
+
+ await setFrame(0);
+ await wait(()=>$('cvat-count').textContent==='CVAT: 2 box','frame 0 has 2 cvat boxes');
+ T.cvatApiBody={status:'success',audit_mode:'cvat_existing',
+   prediction:{image_id:'frame_000',model_requested:'cvat_existing_annotations',model_resolved:'cvat_existing_annotations',weights_sha256:'0'.repeat(64),scope_id:'bdd10',latency_ms:110,
+     boxes:[{box_id:'cvat_101',xyxy:[10,10,90,90],confidence:0.86,class_canonical:'car'},{box_id:'cvat_501',xyxy:[655,335,835,465],confidence:0.44,class_canonical:'car'}]},
+   detector_comparison:{detector_model:'bdd10_best.pt',n_cvat_boxes:2,n_detector_boxes:3,matched_count:2,missing_candidates:[{box_id:'miss_0',xyxy:[200,200,320,310],confidence:0.9,class_canonical:'truck'}]},
+   m31_audit:{schema_version:'m31.core_output.v1',image_id:'frame_000',quality_score:68.0,score_kind:'r2_conformal',expected_edit_burden:2.1,estimated_n_gt_supported:2,interval:[1.0,3.4],interval_status:'calibrated',route:'Hybrid-assisted',qc_flag:false,reasons:['detector_crosscheck_confidence','detector_missing_candidates:1'],box_decisions:[{box_id:'cvat_101',action:'keep',p_tp_or_score:0.86},{box_id:'cvat_501',action:'review',p_tp_or_score:0.44}],artifact_versions:{estimator_id:'track_a_light_linear',policy_id:'r2_v1'}}};
+ $('audit-cvat').click();
+ await wait(()=>!m31Tab.dataset.busy&&$('source-badge').textContent==='CVAT AUDIT','cvat existing non-empty audit');
+ assert(JSON.parse(T.lastForm.existing_boxes_json).length===2&&warnCodes().includes('missing_candidates'),'sent 2 existing cvat boxes + surfaced missing candidate');
+ const cvatRows=[...document.querySelectorAll('#autocvat-m31-boxes li')];
+ assert(cvatRows.length===3&&cvatRows[0].querySelector('input').disabled&&!cvatRows[2].querySelector('input').disabled,'existing cvat boxes locked, missing candidate checkable');
+ assert($('apply').textContent.includes('Thêm 1 box sót'),'apply label specifies adding missing box only');
+ const patchBeforeCvat=patches().length;
+ $('preview').click();await wait(()=>!$('apply').disabled,'preview cvat existing + missing');
+ $('apply').click();await wait(()=>patches().length===patchBeforeCvat+1,'apply missing box patch');
+ await wait(()=>$('cvat-count').textContent==='CVAT: 3 box','cvat count updated to 3 after adding missing');
+ $('undo').click();await wait(()=>patches().length===patchBeforeCvat+2,'undo added missing box');
+ await wait(()=>$('cvat-count').textContent==='CVAT: 2 box','cvat count restored to 2 after undo');
+ T.cvatApiBody=null;
+ steps.push('cvat existing audit + missing crosscheck');
+
+ // 4c. Phase A + SAM 3 FP16 Hybrid UI: Kiểm định 4 lỗi TIDE (Heterogeneous Critic + Self-Referential Alert + SAM 3 quick toggle + non-destructive missed apply)
+ assert($('sam3-mode')&&$('sam3-toggle')&&$('sam3-hw').textContent.includes('Colab'),'sam3 hybrid mode, quick toggle & hardware status rendered');
+ $('critic-run').click();
+ await wait(()=>!$('critic-results').hidden,'critic tide results shown');
+ assert(!$('critic-selfref').hidden&&$('critic-selfref').textContent.includes('SELF-REFERENTIAL'),'self-referential warning banner displayed');
+ assert($('critic-kpis').textContent.includes('Sót (Missed)')&&$('critic-list').children.length===4,'4 TIDE candidate rows rendered');
+ $('critic-preview').click();await wait(()=>document.getElementById('autocvat-m31-overlay'),'critic 4-color overlay drawn');
+ const patchBeforeCrit=patches().length;
+ $('critic-apply').click();await wait(()=>patches().length===patchBeforeCrit+1,'critic apply adds only missed box');
+ await wait(()=>$('cvat-count').textContent==='CVAT: 3 box','cvat count incremented to 3');
+ $('undo').click();await wait(()=>patches().length===patchBeforeCrit+2,'undo critic missed box');
+ await wait(()=>$('cvat-count').textContent==='CVAT: 2 box','cvat count restored to 2');
+ steps.push('heterogeneous critic 4-TIDE QA');
+
+ // 5. Sub-tab Toàn Job CVAT (/m31/critic/audit_job Temporal Mining + /m31/job/audit_batch)
  await setFrame(0);
  $('subtab-job').click();
  assert($('view-job').style.display==='block'&&$('view-frame').style.display==='none','job subtab visible');
+ $('temporal-audit').click();
+ await wait(()=>!$('temporal-results').hidden,'temporal mining rendered');
+ assert(T.lastTemporalPayload.frames.length===4&&$('temporal-kpis').textContent.includes('Gap (Mất box)')&&$('temporal-queue').textContent.includes('F.1'),'temporal video mining queue rendered');
  $('job-audit').click();
  await wait(()=>!$('job-results').hidden,'job audit rendered');
  assert(String(T.lastJobPayload.job_id)==='42'&&T.lastJobPayload.frames.length===4&&T.lastJobPayload.frames[0].boxes.length===2&&T.lastJobPayload.frames[3].boxes.length===1,'job audit payload: '+JSON.stringify(T.lastJobPayload));
@@ -380,8 +535,11 @@ def main():
         try:
             portfile = folder / 'profile' / 'DevToolsActivePort'
             for _ in range(200):
-                if portfile.exists() and portfile.read_text().strip():
-                    break
+                try:
+                    if portfile.exists() and portfile.read_text().strip():
+                        break
+                except PermissionError:
+                    pass
                 time.sleep(0.05)
             port = portfile.read_text().splitlines()[0]
             tabs = json.load(urllib.request.urlopen('http://127.0.0.1:' + port + '/json'))

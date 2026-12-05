@@ -795,7 +795,7 @@ class FaceLandmarkDetector:
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.16.0"
+    version="2.17.0"
 )
 
 app.add_middleware(
@@ -804,6 +804,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_private_network=True,
 )
 
 @app.middleware("http")
@@ -1292,7 +1293,7 @@ def health_check():
     available = get_available_models()
     return {
         "status": "online",
-        "service": "AutoCVAT Assistant API Server v2.16",
+        "service": "AutoCVAT Assistant API Server v2.17",
         "version": get_current_version(),
         "device": device,
         "device_name": device_name,
@@ -4091,6 +4092,166 @@ def _infer_normalized_from_image_bytes(
     return img, norm_pred, identity
 
 
+def _run_m31_cvat_existing_audit(
+    *,
+    file_bytes: bytes,
+    filename: Optional[str],
+    model_name: str,
+    image_id: Optional[str],
+    conf: float,
+    iou: float,
+    imgsz: int,
+    scope_id: str,
+    baseline: str,
+    metadata: Any,
+    existing_boxes: Any,
+    compare_detector: bool,
+) -> Dict[str, Any]:
+    """Audit existing CVAT boxes on an image frame (no fabricated boxes when CVAT is empty)."""
+    from m31_core.zip_ingest import _attach_detector_crosscheck_conf, _box_iou, build_prediction_record
+
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+    if isinstance(existing_boxes, str):
+        try:
+            existing_boxes = json.loads(existing_boxes)
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"Invalid existing_boxes_json: {e}")
+    if existing_boxes is None:
+        existing_boxes = []
+    if not isinstance(existing_boxes, list):
+        raise HTTPException(status_code=422, detail="existing_boxes_json must be a JSON array.")
+
+    try:
+        img = decode_image_bytes(file_bytes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    h, w = img.shape[:2]
+    img_hash = hashlib.sha256(file_bytes).hexdigest()
+    resolved_id = str(image_id) if image_id is not None else (Path(filename).stem if filename else img_hash[:12])
+
+    norm_raw_inputs: List[Dict[str, Any]] = []
+    explicit_confs: Dict[str, float] = {}
+    for idx, box in enumerate(existing_boxes):
+        if not isinstance(box, dict):
+            continue
+        xyxy = box.get("xyxy") or box.get("points") or box.get("bbox")
+        if not isinstance(xyxy, (list, tuple)) or len(xyxy) != 4:
+            continue
+        bid = str(box.get("box_id") or f"cvat_{box.get('cvat_shape_id', idx)}")
+        raw_conf = box.get("confidence")
+        if raw_conf is not None:
+            try:
+                cval = float(raw_conf)
+                explicit_confs[bid] = cval / 100.0 if cval > 1.0 else max(0.0, min(1.0, cval))
+            except (TypeError, ValueError):
+                raw_conf = None
+        norm_raw_inputs.append(
+            {
+                "box_id": bid,
+                "xyxy": [float(v) for v in xyxy],
+                "confidence": raw_conf,
+                "label": box.get("label") or box.get("class_canonical") or box.get("class_original") or "unknown",
+            }
+        )
+
+    norm_pred, had_missing_conf, dropped_invalid = build_prediction_record(
+        image_id=resolved_id,
+        image_hash=img_hash,
+        width=int(w),
+        height=int(h),
+        raw_boxes=norm_raw_inputs,
+        scope_id=scope_id,
+        model_requested="cvat_existing_annotations",
+        model_resolved="cvat_existing_annotations",
+        weights_sha256="0" * 64,
+    )
+
+    input_reasons: List[str] = []
+    if dropped_invalid:
+        input_reasons.append(f"cvat_invalid_boxes_dropped:{dropped_invalid}")
+
+    identity: Dict[str, Any] = {
+        "model_requested": "cvat_existing_annotations",
+        "model_resolved": "cvat_existing_annotations",
+        "weights_sha256": "0" * 64,
+    }
+    detector_comparison: Optional[Dict[str, Any]] = None
+    if compare_detector:
+        _, det_pred, det_identity = _infer_normalized_from_image_bytes(
+            file_bytes,
+            model_name=model_name,
+            scope_id=scope_id,
+            image_id=resolved_id,
+            filename=filename,
+            conf=conf,
+            iou=iou,
+            imgsz=imgsz,
+        )
+        identity = det_identity
+        if had_missing_conf and norm_pred["boxes"]:
+            _attach_detector_crosscheck_conf(norm_pred, det_pred)
+            for box in norm_pred["boxes"]:
+                if box["box_id"] in explicit_confs:
+                    box["confidence"] = round(explicit_confs[box["box_id"]], 6)
+            input_reasons.append("detector_crosscheck_confidence")
+
+        missing_candidates: List[Dict[str, Any]] = []
+        det_boxes = det_pred.get("boxes", [])
+        for m_idx, db in enumerate(det_boxes):
+            best_iou = max((_box_iou(db["xyxy"], cb["xyxy"]) for cb in norm_pred["boxes"]), default=0.0)
+            if best_iou < 0.45:
+                missing_candidates.append(
+                    {
+                        "box_id": f"miss_{m_idx}",
+                        "xyxy": db["xyxy"],
+                        "confidence": db["confidence"],
+                        "class_canonical": db["class_canonical"],
+                    }
+                )
+        detector_comparison = {
+            "detector_model": det_identity["model_resolved"],
+            "n_cvat_boxes": len(norm_pred["boxes"]),
+            "n_detector_boxes": len(det_boxes),
+            "matched_count": len(det_boxes) - len(missing_candidates),
+            "missing_candidates": missing_candidates,
+        }
+        if missing_candidates:
+            input_reasons.append(f"detector_missing_candidates:{len(missing_candidates)}")
+    elif had_missing_conf and norm_pred["boxes"]:
+        input_reasons.append("prelabel_confidence_missing_default_0.55")
+
+    px_stats = None
+    if str(baseline or "").lower() in ("r2", "ml"):
+        from m31_core.features import extract_image_quality_proxies
+
+        px_stats = extract_image_quality_proxies(img)
+    try:
+        audit = estimate_and_route(
+            norm_pred,
+            image_metadata=metadata,
+            baseline=baseline,
+            input_reasons=input_reasons,
+            image_stats=px_stats,
+        )
+    except GroundTruthForbiddenError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    resp: Dict[str, Any] = {
+        "status": "success",
+        "audit_mode": "cvat_existing",
+        "model_identity": identity,
+        "prediction": norm_pred,
+        "m31_audit": audit,
+    }
+    if detector_comparison is not None:
+        resp["detector_comparison"] = detector_comparison
+    return resp
+
+
 def _run_m31_image_bytes_audit(
     *,
     file_bytes: bytes,
@@ -4104,8 +4265,27 @@ def _run_m31_image_bytes_audit(
     export_xml: bool,
     baseline: str,
     metadata: Any,
+    audit_mode: str = "detector",
+    existing_boxes: Optional[Any] = None,
+    compare_detector: bool = False,
 ) -> Dict[str, Any]:
     """Shared fail-closed inference + M31 audit path for multipart and HTTPS extension proxy uploads."""
+    if str(audit_mode or "detector").strip().lower() == "cvat_existing":
+        return _run_m31_cvat_existing_audit(
+            file_bytes=file_bytes,
+            filename=filename,
+            model_name=model_name,
+            image_id=image_id,
+            conf=conf,
+            iou=iou,
+            imgsz=imgsz,
+            scope_id=scope_id,
+            baseline=baseline,
+            metadata=metadata,
+            existing_boxes=existing_boxes,
+            compare_detector=compare_detector,
+        )
+
     img, norm_pred, identity = _infer_normalized_from_image_bytes(
         file_bytes,
         model_name=model_name,
@@ -4135,6 +4315,7 @@ def _run_m31_image_bytes_audit(
         raise HTTPException(status_code=422, detail=str(e))
     resp: Dict[str, Any] = {
         "status": "success",
+        "audit_mode": "detector",
         "model_identity": identity,
         "prediction": norm_pred,
         "m31_audit": audit,
@@ -4157,13 +4338,16 @@ async def m31_audit_endpoint(
     export_xml: bool = Form(False),
     baseline: str = Form('B1'),
     image_metadata: Optional[str] = Form(None),
+    audit_mode: str = Form("detector"),
+    existing_boxes_json: Optional[str] = Form(None),
+    compare_detector: bool = Form(False),
 ):
     """M31 pre-label audit endpoint.
 
     Accepts:
       1) JSON matching m31.inference_request.v1 (strictly rejects GT fields with HTTP 400)
-      2) JSON with image_base64 (from HTTPS Extension Proxy smartFetch) -> fail-closed inference + audit
-      3) Multipart image upload -> fail-closed detector -> normalized xyxy/0..1 -> m31_core audit
+      2) JSON with image_base64 (from HTTPS Extension Proxy smartFetch) -> detector or cvat_existing audit
+      3) Multipart image upload -> detector or cvat_existing audit -> m31_core audit
     """
     if file is None:
         try:
@@ -4195,6 +4379,7 @@ async def m31_audit_endpoint(
                 req_imgsz = int(body.get("imgsz", imgsz))
             except (TypeError, ValueError) as e:
                 raise HTTPException(status_code=422, detail=f"Invalid numeric inference parameter: {e}")
+            raw_existing = body.get("existing_boxes") if body.get("existing_boxes") is not None else body.get("existing_boxes_json")
             return _run_m31_image_bytes_audit(
                 file_bytes=decoded_bytes,
                 filename=body.get("filename"),
@@ -4207,6 +4392,9 @@ async def m31_audit_endpoint(
                 export_xml=bool(body.get("export_xml", export_xml)),
                 baseline=str(body.get("baseline") or baseline),
                 metadata=meta_val,
+                audit_mode=str(body.get("audit_mode") or audit_mode),
+                existing_boxes=raw_existing,
+                compare_detector=bool(body.get("compare_detector", compare_detector)),
             )
 
         try:
@@ -4244,6 +4432,9 @@ async def m31_audit_endpoint(
         export_xml=export_xml,
         baseline=baseline,
         metadata=metadata,
+        audit_mode=audit_mode,
+        existing_boxes=existing_boxes_json,
+        compare_detector=compare_detector,
     )
 
 
@@ -4814,6 +5005,1343 @@ async def m31_job_audit_batch(request: Request):
     return res
 
 
+# ==============================================================================
+# M31 v2 · HETEROGENEOUS LABEL CRITIC & TEMPORAL VIDEO MINING (Phase A)
+# ==============================================================================
+def _run_single_critic_on_image(
+    img: np.ndarray,
+    model_name: str,
+    *,
+    conf: float = 0.25,
+    iou: float = 0.65,
+    imgsz: int = 640,
+) -> Dict[str, Any]:
+    """Run one local critic model on an already-decoded BGR image."""
+    from m31_core.label_critic import infer_model_family, normalize_ontology_label
+
+    model, identity = load_model_with_identity(model_name, strict=True)
+    res_list = model.predict(source=img, conf=conf, iou=iou, imgsz=imgsz, verbose=False)
+    names_map = getattr(model, "names", None) or {}
+    if isinstance(names_map, list):
+        names_dict = {i: str(v) for i, v in enumerate(names_map)}
+    elif isinstance(names_map, dict):
+        names_dict = {int(k): str(v) for k, v in names_map.items()}
+    else:
+        names_dict = {}
+
+    boxes_out: List[Dict[str, Any]] = []
+    if res_list and getattr(res_list[0], "boxes", None) is not None and res_list[0].boxes is not None:
+        r_boxes = res_list[0].boxes
+        xyxy_arr = r_boxes.xyxy.cpu().numpy() if hasattr(r_boxes.xyxy, "cpu") else np.asarray(r_boxes.xyxy)
+        conf_arr = r_boxes.conf.cpu().numpy() if hasattr(r_boxes.conf, "cpu") else np.asarray(r_boxes.conf)
+        cls_arr = r_boxes.cls.cpu().numpy() if hasattr(r_boxes.cls, "cpu") else np.asarray(r_boxes.cls)
+        for idx in range(len(xyxy_arr)):
+            cid = int(cls_arr[idx])
+            raw_lbl = names_dict.get(cid, str(cid))
+            boxes_out.append(
+                {
+                    "box_id": f"{Path(identity['model_resolved']).stem}_{idx}",
+                    "xyxy": [round(float(v), 2) for v in xyxy_arr[idx][:4]],
+                    "confidence": round(float(conf_arr[idx]), 4),
+                    "class_original": raw_lbl,
+                    "class_canonical": normalize_ontology_label(raw_lbl),
+                }
+            )
+
+    base = Path(identity["model_resolved"]).name.lower()
+    supported = None if ("yoloe" in base or not names_dict) else sorted(set(normalize_ontology_label(v) for v in names_dict.values()))
+    return {
+        "model_name": model_name,
+        "model_resolved": identity["model_resolved"],
+        "weights_sha256": identity["weights_sha256"],
+        "family": infer_model_family(identity["model_resolved"]),
+        "supported_classes": supported,
+        "boxes": boxes_out,
+    }
+
+
+_M31_SAM3_STATE: Dict[str, Any] = {
+    "enabled": False,
+    "active_mode": "off",  # off | remote | offline_cache | local
+    "remote_url": "",
+    "remote_gpu_name": "",
+    "connection_source": "none",  # none | local_pair | manual | shared_registry
+    "user_opted_out": False,
+    "shared_worker_version": "",
+    "shared_host_label": "",
+    "shared_updated_at": "",
+    "_shared_checked_at": 0.0,
+    "_shared_last_status": "idle",
+    "offline_cache": {},
+    "offline_source": None,
+    "local_worker_port": 8001,
+    "local_worker_pid": None,
+    "_github_nb_checked_at": 0.0,
+    "_github_nb_published": False,
+    "_github_nb_branch": "main",
+}
+
+
+def _probe_local_sam3_worker(host: str = "127.0.0.1", port: int = 8001, timeout: float = 0.35) -> Dict[str, Any]:
+    """Quick non-blocking check whether local port 8001 SAM 3 worker is online."""
+    import urllib.request
+
+    url = f"http://{host}:{int(port)}"
+    try:
+        with urllib.request.urlopen(f"{url}/health", timeout=timeout) as resp:
+            if resp.status == 200:
+                data = json.loads(resp.read().decode("utf-8"))
+                return {
+                    "online": True,
+                    "url": url,
+                    "fp16_active": bool(data.get("fp16_active")),
+                    "needs_colab": bool(data.get("needs_colab", not data.get("fp16_active"))),
+                    "service": str(data.get("service") or "sam3_fp16_worker"),
+                }
+    except Exception:
+        pass
+    return {"online": False, "url": url, "fp16_active": False, "needs_colab": True, "service": None}
+
+
+_SAM3_COLAB_CONFIG_PATH = Path(__file__).resolve().parent / "m31" / "sam3_colab_config.json"
+
+
+def _load_sam3_colab_config() -> Dict[str, Any]:
+    """Load persisted Google Colab direct URL, shared registry & team auth settings."""
+    default_cfg: Dict[str, Any] = {
+        "direct_colab_url": "",
+        "shared_registry_url": "",
+        "team_api_key": "",
+        "auto_connect_shared": True,
+        "prefer_github_direct": False,
+        "updated_at": "",
+    }
+    try:
+        if _SAM3_COLAB_CONFIG_PATH.is_file():
+            raw = json.loads(_SAM3_COLAB_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                default_cfg.update(raw)
+    except Exception:
+        pass
+    return default_cfg
+
+
+def _save_sam3_colab_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Persist Google Colab direct URL, shared registry & team auth settings to disk."""
+    from datetime import datetime, timezone
+
+    out = {
+        "direct_colab_url": str(cfg.get("direct_colab_url") or "").strip(),
+        "shared_registry_url": str(cfg.get("shared_registry_url") or "").strip(),
+        "team_api_key": str(cfg.get("team_api_key") or "").strip(),
+        "auto_connect_shared": bool(cfg.get("auto_connect_shared", True)),
+        "prefer_github_direct": bool(cfg.get("prefer_github_direct", False)),
+        "updated_at": str(cfg.get("updated_at") or datetime.now(timezone.utc).isoformat()),
+    }
+    _SAM3_COLAB_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _SAM3_COLAB_CONFIG_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return out
+
+
+def _normalize_shared_registry_url(raw_url: str) -> str:
+    """Validate and normalize Drive file share, Google Drive uc, GitHub Gist/Raw, or HTTP JSON registry URLs."""
+    s = str(raw_url or "").strip()
+    if not s:
+        return ""
+    m_file = re.match(r"^https?://drive\.google\.com/file/d/([A-Za-z0-9_-]+)", s, flags=re.IGNORECASE)
+    if m_file:
+        return f"https://drive.google.com/uc?export=download&id={m_file.group(1)}"
+    m_open = re.match(r"^https?://drive\.google\.com/open\?[^#]*\bid=([A-Za-z0-9_-]+)", s, flags=re.IGNORECASE)
+    if m_open:
+        return f"https://drive.google.com/uc?export=download&id={m_open.group(1)}"
+    if re.match(r"^https?://.+", s, flags=re.IGNORECASE):
+        return s
+    raise ValueError("Shared Registry URL không hợp lệ (cần bắt đầu bằng http:// hoặc https://).")
+
+
+def _fetch_shared_registry_record(registry_url: str, timeout: float = 4.0) -> Dict[str, Any]:
+    """Fetch live_worker.json metadata from Google Drive uc, GitHub Gist, or Raw URL."""
+    import requests as _req
+
+    resp = _req.get(
+        registry_url,
+        timeout=timeout,
+        allow_redirects=True,
+        headers={"User-Agent": "AutoCVAT/2.17", "Cache-Control": "no-cache"},
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    if isinstance(data, dict) and "files" in data and "api.github.com/gists/" in registry_url:
+        files_map = data.get("files") or {}
+        target = files_map.get("live_worker.json") or next(iter(files_map.values()), None) or {}
+        raw_content = str(target.get("content") or "{}")
+        data = json.loads(raw_content)
+    if not isinstance(data, dict):
+        raise ValueError("Registry payload is not a JSON object.")
+    return {
+        "remote_url": str(data.get("remote_url") or "").strip().rstrip("/"),
+        "gpu_name": str(data.get("gpu_name") or "").strip(),
+        "worker_version": str(data.get("worker_version") or "").strip(),
+        "host_label": str(data.get("host_label") or "").strip(),
+        "updated_at": str(data.get("updated_at") or "").strip(),
+    }
+
+
+def _discover_shared_sam3_worker(force: bool = False) -> Dict[str, Any]:
+    """Discover shared team Colab GPU worker from Drive/Gist registry and auto-enable when live."""
+    from m31_core.sam3_critic import check_sam3_remote_health
+
+    cfg = _load_sam3_colab_config()
+    reg_url = str(cfg.get("shared_registry_url") or "").strip()
+    team_key = str(cfg.get("team_api_key") or "").strip()
+    auto_on = bool(cfg.get("auto_connect_shared", True))
+
+    if not reg_url:
+        _M31_SAM3_STATE["_shared_last_status"] = "unconfigured"
+        return {"configured": False, "online": False, "detail": "Chưa cấu hình Shared Registry URL."}
+
+    now = time.time()
+    last_ts = float(_M31_SAM3_STATE.get("_shared_checked_at") or 0.0)
+    if not force and (now - last_ts) < 30.0:
+        cur_src = str(_M31_SAM3_STATE.get("connection_source") or "")
+        return {
+            "configured": True,
+            "online": bool(_M31_SAM3_STATE.get("remote_url") and cur_src == "shared_registry"),
+            "remote_url": _M31_SAM3_STATE.get("remote_url") if cur_src == "shared_registry" else "",
+            "gpu_name": _M31_SAM3_STATE.get("remote_gpu_name") if cur_src == "shared_registry" else "",
+            "worker_version": _M31_SAM3_STATE.get("shared_worker_version") or "",
+            "host_label": _M31_SAM3_STATE.get("shared_host_label") or "",
+            "cached": True,
+        }
+
+    _M31_SAM3_STATE["_shared_checked_at"] = now
+    try:
+        rec = _fetch_shared_registry_record(reg_url, timeout=4.0)
+    except Exception as e:
+        _M31_SAM3_STATE["_shared_last_status"] = "fetch_error"
+        return {"configured": True, "online": False, "detail": f"Không đọc được Shared Registry ({e})."}
+
+    _M31_SAM3_STATE["shared_worker_version"] = rec.get("worker_version") or ""
+    _M31_SAM3_STATE["shared_host_label"] = rec.get("host_label") or ""
+    _M31_SAM3_STATE["shared_updated_at"] = rec.get("updated_at") or ""
+
+    cand_url = rec.get("remote_url") or ""
+    if not cand_url:
+        if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
+            _M31_SAM3_STATE["enabled"] = False
+            _M31_SAM3_STATE["active_mode"] = "off"
+            _M31_SAM3_STATE["remote_url"] = ""
+            _M31_SAM3_STATE["remote_gpu_name"] = ""
+            _M31_SAM3_STATE["connection_source"] = "none"
+        _M31_SAM3_STATE["_shared_last_status"] = "host_offline"
+        return {"configured": True, "online": False, "detail": "Host Colab hiện đang tắt hoặc ngủ."}
+
+    try:
+        r_health = check_sam3_remote_health(cand_url, timeout=3.5, api_key=team_key or None)
+    except Exception as e:
+        if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
+            _M31_SAM3_STATE["enabled"] = False
+            _M31_SAM3_STATE["active_mode"] = "off"
+            _M31_SAM3_STATE["remote_url"] = ""
+            _M31_SAM3_STATE["remote_gpu_name"] = ""
+            _M31_SAM3_STATE["connection_source"] = "none"
+        _M31_SAM3_STATE["_shared_last_status"] = "unreachable"
+        return {
+            "configured": True,
+            "online": False,
+            "remote_url": cand_url,
+            "detail": f"Host Colab không phản hồi ({e}).",
+        }
+
+    gpu_name = str(((r_health or {}).get("hardware") or {}).get("gpu_name") or rec.get("gpu_name") or "Shared Colab GPU FP16")
+    worker_ver = str((r_health or {}).get("worker_version") or rec.get("worker_version") or "")
+    host_lbl = str((r_health or {}).get("host_label") or rec.get("host_label") or "Team Host")
+    if worker_ver:
+        _M31_SAM3_STATE["shared_worker_version"] = worker_ver
+    if host_lbl:
+        _M31_SAM3_STATE["shared_host_label"] = host_lbl
+    _M31_SAM3_STATE["_shared_last_status"] = "online"
+
+    cur_src = str(_M31_SAM3_STATE.get("connection_source") or "none")
+    can_apply = force or (auto_on and not _M31_SAM3_STATE.get("user_opted_out"))
+    if can_apply and (force or not _M31_SAM3_STATE.get("remote_url") or cur_src in ("none", "shared_registry")):
+        _M31_SAM3_STATE["remote_url"] = cand_url
+        _M31_SAM3_STATE["remote_gpu_name"] = gpu_name
+        _M31_SAM3_STATE["enabled"] = True
+        _M31_SAM3_STATE["active_mode"] = "remote"
+        _M31_SAM3_STATE["connection_source"] = "shared_registry"
+        if force:
+            _M31_SAM3_STATE["user_opted_out"] = False
+
+    return {
+        "configured": True,
+        "online": True,
+        "remote_url": cand_url,
+        "gpu_name": gpu_name,
+        "worker_version": _M31_SAM3_STATE["shared_worker_version"],
+        "host_label": _M31_SAM3_STATE["shared_host_label"],
+    }
+
+
+def _normalize_direct_colab_url(raw_url: str) -> str:
+    """Validate and normalize Colab or Google Drive file share URLs into direct Colab URLs."""
+    s = str(raw_url or "").strip()
+    if not s:
+        return ""
+    m_file = re.match(r"^https?://drive\.google\.com/file/d/([A-Za-z0-9_-]+)", s, flags=re.IGNORECASE)
+    if m_file:
+        return f"https://colab.research.google.com/drive/{m_file.group(1)}"
+    m_open = re.match(r"^https?://drive\.google\.com/open\?[^#]*\bid=([A-Za-z0-9_-]+)", s, flags=re.IGNORECASE)
+    if m_open:
+        return f"https://colab.research.google.com/drive/{m_open.group(1)}"
+    if re.match(r"^https?://colab\.research\.google\.com/(drive|gist|github)/.+", s, flags=re.IGNORECASE):
+        return s
+    if re.match(r"^https?://colab\.research\.google\.com/notebook#.*", s, flags=re.IGNORECASE):
+        return s
+    raise ValueError(
+        "URL không hợp lệ. Hỗ trợ link Google Colab (colab.research.google.com/drive|gist|github/...) "
+        "hoặc link chia sẻ Google Drive (drive.google.com/file/d/...)."
+    )
+
+
+def _resolve_colab_notebook_info(force_check: bool = False) -> Dict[str, Any]:
+    """Resolve local, saved Google Drive/Gist/GitHub direct Colab links for notebooks/AutoCVAT_SAM3_Colab.ipynb."""
+    import subprocess
+    import urllib.request
+
+    root = Path(__file__).resolve().parent
+    rel_path = "notebooks/AutoCVAT_SAM3_Colab.ipynb"
+    nb_path = root / rel_path
+    repo_slug = "basduy05/tool_auto_labeling_cvat"
+
+    branch = "main"
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=str(root),
+            stderr=subprocess.DEVNULL,
+            timeout=1.5,
+        ).decode("utf-8").strip()
+        if out and out != "HEAD":
+            branch = out
+    except Exception:
+        pass
+
+    cfg = _load_sam3_colab_config()
+    try:
+        direct_url = _normalize_direct_colab_url(cfg.get("direct_colab_url", ""))
+    except ValueError:
+        direct_url = ""
+    prefer_gh = bool(cfg.get("prefer_github_direct", False))
+
+    now = time.time()
+    if (not direct_url and not prefer_gh) and (
+        force_check or (now - float(_M31_SAM3_STATE.get("_github_nb_checked_at") or 0.0) > 60.0)
+    ):
+        published = False
+        pub_branch = branch
+        for cand_branch in dict.fromkeys([branch, "main"]):
+            raw_url = f"https://raw.githubusercontent.com/{repo_slug}/{cand_branch}/{rel_path}"
+            try:
+                req = urllib.request.Request(raw_url, method="HEAD", headers={"User-Agent": "AutoCVAT/2.17"})
+                with urllib.request.urlopen(req, timeout=0.8) as resp:
+                    if resp.status == 200:
+                        published = True
+                        pub_branch = cand_branch
+                        break
+            except Exception:
+                continue
+        _M31_SAM3_STATE["_github_nb_checked_at"] = now
+        _M31_SAM3_STATE["_github_nb_published"] = published
+        _M31_SAM3_STATE["_github_nb_branch"] = pub_branch
+
+    pub_branch = str(_M31_SAM3_STATE.get("_github_nb_branch") or branch)
+    published = bool(_M31_SAM3_STATE.get("_github_nb_published"))
+    github_colab_url = f"https://colab.research.google.com/github/{repo_slug}/blob/{pub_branch}/{rel_path}"
+
+    if direct_url:
+        has_direct_colab_url = True
+        effective_colab_url = direct_url
+        direct_source = "custom"
+    elif prefer_gh or published:
+        has_direct_colab_url = True
+        effective_colab_url = github_colab_url
+        direct_source = "github"
+    else:
+        has_direct_colab_url = False
+        effective_colab_url = "https://colab.research.google.com/"
+        direct_source = "upload"
+
+    return {
+        "notebook_exists": nb_path.is_file(),
+        "notebook_rel_path": rel_path,
+        "notebook_abs_path": str(nb_path),
+        "download_url": "/m31/sam3/colab_notebook",
+        "github_repo": repo_slug,
+        "github_branch": pub_branch,
+        "github_colab_url": github_colab_url,
+        "github_notebook_published": published,
+        "colab_upload_url": "https://colab.research.google.com/",
+        "direct_colab_url": direct_url,
+        "prefer_github_direct": prefer_gh,
+        "has_direct_colab_url": has_direct_colab_url,
+        "effective_colab_url": effective_colab_url,
+        "direct_source": direct_source,
+        "shared_registry_url": str(cfg.get("shared_registry_url") or ""),
+        "auto_connect_shared": bool(cfg.get("auto_connect_shared", True)),
+    }
+
+
+def _build_sam3_status_payload(root: Path, *, check_local_8001: bool = True) -> Dict[str, Any]:
+    from m31_core.sam3_critic import assess_sam3_hardware_capability
+
+    sam3_hw = assess_sam3_hardware_capability(root=root)
+    local_port = int(_M31_SAM3_STATE.get("local_worker_port") or 8001)
+    w8001 = _probe_local_sam3_worker(port=local_port) if check_local_8001 else {
+        "online": False,
+        "url": f"http://127.0.0.1:{local_port}",
+        "fp16_active": False,
+        "needs_colab": not bool(sam3_hw.get("can_run_local_fp16")),
+    }
+    nb_exists = (root / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb").is_file()
+    cfg = _load_sam3_colab_config()
+    return {
+        **sam3_hw,
+        "enabled": bool(_M31_SAM3_STATE.get("enabled")),
+        "active_mode": str(_M31_SAM3_STATE.get("active_mode") or "off"),
+        "remote_url": _M31_SAM3_STATE.get("remote_url") or "",
+        "remote_gpu_name": _M31_SAM3_STATE.get("remote_gpu_name") or "",
+        "connection_source": str(_M31_SAM3_STATE.get("connection_source") or "none"),
+        "shared_registry_configured": bool(str(cfg.get("shared_registry_url") or "").strip()),
+        "auto_connect_shared": bool(cfg.get("auto_connect_shared", True)),
+        "shared_worker_version": str(_M31_SAM3_STATE.get("shared_worker_version") or ""),
+        "shared_host_label": str(_M31_SAM3_STATE.get("shared_host_label") or ""),
+        "shared_updated_at": str(_M31_SAM3_STATE.get("shared_updated_at") or ""),
+        "offline_cache_count": len(_M31_SAM3_STATE["offline_cache"]),
+        "offline_source": _M31_SAM3_STATE.get("offline_source"),
+        "local_worker_8001_online": bool(w8001["online"]),
+        "local_worker_8001_url": w8001["url"],
+        "colab_notebook_ready": nb_exists,
+    }
+
+
+def _execute_critic_frame_audit(
+    *,
+    file_bytes: bytes,
+    filename: Optional[str],
+    image_id: Optional[str],
+    existing_boxes: Any,
+    critic_models: Sequence[str],
+    source_model_name: Optional[str],
+    use_mobilesam: bool,
+    conf: float,
+    iou: float,
+    imgsz: int,
+    qa_policy: Optional[Dict[str, Any]],
+    sam3_mode: str = "off",
+    sam3_remote_url: Optional[str] = None,
+    text_prompts: Optional[Sequence[str]] = None,
+    exemplar_boxes: Optional[Sequence[Dict[str, Any]]] = None,
+    allow_cpu_fp32: bool = False,
+) -> Dict[str, Any]:
+    from m31_core.label_critic import (
+        audit_cvat_labels_with_committee,
+        discover_available_critics,
+        evaluate_sam_box_boundaries,
+        infer_model_family,
+    )
+    from m31_core.sam3_critic import (
+        Sam3HardwareError,
+        extract_sam3_box_boundaries,
+        run_sam3_local_concept_critic,
+        run_sam3_remote_critic,
+    )
+
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+    if isinstance(existing_boxes, str):
+        try:
+            existing_boxes = json.loads(existing_boxes)
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"Invalid existing_boxes_json: {e}")
+    if existing_boxes is None:
+        existing_boxes = []
+    if not isinstance(existing_boxes, list):
+        raise HTTPException(status_code=422, detail="existing_boxes must be a JSON array.")
+
+    try:
+        img = decode_image_bytes(file_bytes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    h, w = img.shape[:2]
+    resolved_id = str(image_id) if image_id else (Path(filename).stem if filename else hashlib.sha256(file_bytes).hexdigest()[:12])
+
+    catalog = discover_available_critics(Path(__file__).resolve().parent)
+    sam3_mode_norm = str(sam3_mode or "off").strip().lower()
+    chosen_critics = [str(m).strip() for m in (critic_models or []) if str(m).strip() and str(m).strip().lower() != "sam3"]
+    if not chosen_critics and sam3_mode_norm == "off":
+        chosen_critics = catalog["recommended_committee"][:2]
+
+    source_identity: Optional[Dict[str, Any]] = None
+    if source_model_name and str(source_model_name).strip().lower() not in ("", "manual", "human", "none"):
+        src_clean = str(source_model_name).strip()
+        src_base = Path(src_clean).name.lower()
+        matched = next((c for c in catalog["critics"] if c["model_name"].lower() == src_clean.lower() or c["basename"].lower() == src_base), None)
+        if matched:
+            source_identity = {
+                "model_name": matched["model_name"],
+                "model_resolved": matched["basename"],
+                "weights_sha256": matched["weights_sha256"],
+                "family": matched["family"],
+            }
+        else:
+            source_identity = {"model_name": src_clean, "model_resolved": src_base, "family": infer_model_family(src_clean)}
+
+    t0 = time.perf_counter()
+    critic_runs: List[Dict[str, Any]] = []
+    for cname in chosen_critics:
+        try:
+            critic_runs.append(_run_single_critic_on_image(img, cname, conf=conf, iou=iou, imgsz=imgsz))
+        except ModelWeightsNotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Critic '{cname}' failed: {e}")
+
+    sam_boundaries: Dict[str, Dict[str, Any]] = {}
+    sam_used = False
+    sam3_meta: Optional[Dict[str, Any]] = None
+
+    if sam3_mode_norm in ("remote", "offline_cache", "local"):
+        prompts_clean = list(dict.fromkeys(str(p).strip() for p in (text_prompts or []) if str(p).strip()))
+        if not prompts_clean:
+            prompts_clean = list(dict.fromkeys(str(b.get("label") or "").strip() for b in existing_boxes if b.get("label")))
+        if not prompts_clean:
+            prompts_clean = [
+                "pedestrian",
+                "car",
+                "truck",
+                "bus",
+                "bicycle",
+                "motorcycle",
+                "traffic light",
+                "traffic sign",
+            ]
+        if sam3_mode_norm == "remote":
+            eff_url = str(sam3_remote_url or _M31_SAM3_STATE.get("remote_url") or "").strip()
+            if not eff_url:
+                raise HTTPException(status_code=400, detail="Chưa cấu hình Remote SAM 3 Worker URL (điền URL hoặc cấu hình trong /hub).")
+            team_key = str(_load_sam3_colab_config().get("team_api_key") or "").strip() or None
+            try:
+                s3_run, s3_bounds, sam3_meta = run_sam3_remote_critic(
+                    eff_url,
+                    file_bytes,
+                    image_id=resolved_id,
+                    text_prompts=prompts_clean,
+                    existing_boxes=existing_boxes,
+                    exemplar_boxes=exemplar_boxes,
+                    conf=conf,
+                    api_key=team_key,
+                )
+            except Exception as e:
+                retried = False
+                if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
+                    disc = _discover_shared_sam3_worker(force=True)
+                    new_url = str(disc.get("remote_url") or "").strip()
+                    if disc.get("online") and new_url and new_url != eff_url:
+                        s3_run, s3_bounds, sam3_meta = run_sam3_remote_critic(
+                            new_url,
+                            file_bytes,
+                            image_id=resolved_id,
+                            text_prompts=prompts_clean,
+                            existing_boxes=existing_boxes,
+                            exemplar_boxes=exemplar_boxes,
+                            conf=conf,
+                            api_key=team_key,
+                        )
+                        retried = True
+                if not retried:
+                    raise HTTPException(status_code=502, detail=f"Remote SAM 3 Worker lỗi: {e}")
+            critic_runs.append(s3_run)
+            sam_boundaries.update(s3_bounds)
+            sam_used = True
+        elif sam3_mode_norm == "offline_cache":
+            cached = _M31_SAM3_STATE["offline_cache"].get(resolved_id)
+            if cached is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Không tìm thấy image_id '{resolved_id}' trong SAM 3 Offline JSONL Cache ({len(_M31_SAM3_STATE['offline_cache'])} ảnh đã nạp).",
+                )
+            critic_runs.append(cached)
+            sam_boundaries.update(extract_sam3_box_boundaries(existing_boxes, cached.get("boxes") or []))
+            sam_used = True
+            sam3_meta = {"mode": "offline_cache", "precision": cached.get("precision", "fp16"), "source": _M31_SAM3_STATE.get("offline_source")}
+        elif sam3_mode_norm == "local":
+            weights_p = str(Path(__file__).resolve().parent / "weights" / "sam3.pt")
+            if not Path(weights_p).is_file() and (Path(__file__).resolve().parent / "sam3.pt").is_file():
+                weights_p = str(Path(__file__).resolve().parent / "sam3.pt")
+            try:
+                s3_run, s3_bounds, sam3_meta = run_sam3_local_concept_critic(
+                    img,
+                    text_prompts=prompts_clean,
+                    existing_boxes=existing_boxes,
+                    exemplar_boxes=exemplar_boxes,
+                    weights_path=weights_p,
+                    conf=conf,
+                    allow_cpu_fp32=allow_cpu_fp32,
+                )
+            except Sam3HardwareError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+            except FileNotFoundError as e:
+                raise HTTPException(status_code=404, detail=str(e))
+            critic_runs.append(s3_run)
+            sam_boundaries.update(s3_bounds)
+            sam_used = True
+
+    if use_mobilesam and not sam_used and existing_boxes and catalog.get("mobilesam_available"):
+        try:
+            sam_model = load_model("mobile_sam.pt")
+            sam_boundaries = evaluate_sam_box_boundaries(img, existing_boxes, sam_model)
+            sam_used = True
+        except Exception as e:
+            print(f"[AutoCVAT Server] MobileSAM boundary check skipped: {e}")
+
+    report = audit_cvat_labels_with_committee(
+        image_id=resolved_id,
+        cvat_boxes=existing_boxes,
+        critic_runs=critic_runs,
+        image_width=int(w),
+        image_height=int(h),
+        source_identity=source_identity,
+        sam_boundaries=sam_boundaries,
+        qa_policy=qa_policy,
+    )
+    report["latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+    report["critics_used"] = [
+        {"model_name": r["model_name"], "model_resolved": r["model_resolved"], "family": r["family"], "n_boxes": len(r["boxes"])}
+        for r in critic_runs
+    ]
+    report["mobilesam_used"] = sam_used
+    report["sam3_meta"] = sam3_meta
+    return {"status": "success", "critic_audit": report}
+
+
+@app.get("/m31/critic/catalog")
+async def m31_critic_catalog():
+    """Return available heterogeneous critic models, anti-circularity pairs, and SAM 3 FP16 readiness."""
+    from m31_core.label_critic import discover_available_critics
+
+    root = Path(__file__).resolve().parent
+    await run_in_threadpool(_discover_shared_sam3_worker, False)
+    critics_info = await run_in_threadpool(discover_available_critics, root)
+    sam3_status = await run_in_threadpool(_build_sam3_status_payload, root, check_local_8001=True)
+    return {
+        "status": "success",
+        **critics_info,
+        "sam3_status": sam3_status,
+    }
+
+
+@app.get("/m31/sam3/colab_info")
+async def m31_sam3_colab_info(force_check: bool = False):
+    """Return 1-click Google Colab notebook links, port 8001 status, and SAM 3 toggle state."""
+    root = Path(__file__).resolve().parent
+    await run_in_threadpool(_discover_shared_sam3_worker, bool(force_check))
+    nb_info = await run_in_threadpool(_resolve_colab_notebook_info, force_check)
+    sam3_status = await run_in_threadpool(_build_sam3_status_payload, root, check_local_8001=True)
+    return {
+        "status": "success",
+        **nb_info,
+        "sam3_status": sam3_status,
+    }
+
+
+@app.post("/m31/sam3/colab_url")
+async def m31_sam3_set_colab_url(request: Request):
+    """Persist direct Google Colab URL & Shared Team Registry settings cleanly."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Expected JSON body with 'direct_colab_url', 'shared_registry_url', or 'prefer_github_direct'.")
+
+    cfg = _load_sam3_colab_config()
+    if "direct_colab_url" in body:
+        raw_url = str(body.get("direct_colab_url") or "").strip()
+        try:
+            cfg["direct_colab_url"] = _normalize_direct_colab_url(raw_url)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    if "shared_registry_url" in body:
+        raw_reg = str(body.get("shared_registry_url") or "").strip()
+        try:
+            cfg["shared_registry_url"] = _normalize_shared_registry_url(raw_reg)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    if "auto_connect_shared" in body:
+        cfg["auto_connect_shared"] = bool(body.get("auto_connect_shared"))
+    if "prefer_github_direct" in body:
+        cfg["prefer_github_direct"] = bool(body.get("prefer_github_direct"))
+
+    from datetime import datetime, timezone
+
+    cfg["updated_at"] = datetime.now(timezone.utc).isoformat()
+    _save_sam3_colab_config(cfg)
+    _M31_SAM3_STATE["_shared_checked_at"] = 0.0
+    nb_info = await run_in_threadpool(_resolve_colab_notebook_info, False)
+    return {"status": "success", **nb_info}
+
+
+@app.post("/m31/sam3/sync_shared")
+async def m31_sam3_sync_shared():
+    """Force re-discovery & auto-connect to Shared Team SAM 3 GPU Worker from Drive/Gist registry."""
+    root = Path(__file__).resolve().parent
+    _M31_SAM3_STATE["user_opted_out"] = False
+    disc = await run_in_threadpool(_discover_shared_sam3_worker, True)
+    sam3_status = await run_in_threadpool(_build_sam3_status_payload, root, check_local_8001=True)
+    return {
+        "status": "success",
+        "discovery": disc,
+        "sam3_status": sam3_status,
+    }
+
+
+@app.get("/m31/sam3/colab_notebook")
+def m31_sam3_colab_notebook():
+    """Download the ready-to-run 1-click Google Colab SAM 3 FP16 notebook (.ipynb)."""
+    nb_path = Path(__file__).resolve().parent / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb"
+    if not nb_path.is_file():
+        raise HTTPException(status_code=404, detail="Không tìm thấy file notebooks/AutoCVAT_SAM3_Colab.ipynb.")
+    return FileResponse(
+        path=str(nb_path),
+        media_type="application/x-ipynb+json",
+        filename="AutoCVAT_SAM3_Colab.ipynb",
+    )
+
+
+@app.post("/m31/sam3/reveal_notebook")
+def m31_sam3_reveal_notebook():
+    """Open local file explorer highlighting AutoCVAT_SAM3_Colab.ipynb on Windows for fast drag-and-drop."""
+    import subprocess
+
+    nb_path = Path(__file__).resolve().parent / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb"
+    if not nb_path.is_file():
+        raise HTTPException(status_code=404, detail="Không tìm thấy file notebooks/AutoCVAT_SAM3_Colab.ipynb.")
+    if sys.platform.startswith("win"):
+        try:
+            subprocess.Popen(["explorer", "/select,", str(nb_path)])
+            return {"status": "success", "opened": True, "path": str(nb_path)}
+        except Exception as e:
+            return {"status": "warning", "opened": False, "path": str(nb_path), "detail": str(e)}
+    return {"status": "success", "opened": False, "path": str(nb_path)}
+
+
+@app.get("/m31/sam3/pair", response_class=HTMLResponse)
+async def m31_sam3_pair(url: str = "", format: str = "html"):
+    """1-click / 0-click pairing callback called from Google Colab output cell to connect & enable SAM 3 FP16."""
+    import html as html_lib
+    from m31_core.sam3_critic import check_sam3_remote_health
+
+    want_json = str(format or "html").strip().lower() == "json"
+    svg_x = "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:middle;margin-right:6px;'><circle cx='12' cy='12' r='10'/><line x1='15' y1='9' x2='9' y2='15'/><line x1='9' y1='9' x2='15' y2='15'/></svg>"
+    svg_warn = "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:middle;margin-right:6px;'><path d='M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg>"
+    svg_ok = "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:middle;margin-right:6px;'><path d='M22 11.08V12a10 10 0 1 1-5.93-9.14'/><polyline points='22 4 12 14.01 9 11.01'/></svg>"
+
+    clean_url = str(url or "").strip().rstrip("/")
+    if not clean_url or not (clean_url.startswith("http://") or clean_url.startswith("https://")):
+        if want_json:
+            return JSONResponse(status_code=400, content={"status": "error", "detail": "Thiếu URL Google Colab hợp lệ."})
+        return HTMLResponse(
+            status_code=400,
+            content=(
+                "<!doctype html><html lang='vi'><meta charset='utf-8'><body style='font-family:sans-serif;padding:28px;background:#fef2f2;'>"
+                "<div style='max-width:520px;margin:0 auto;border:3px solid #000;border-radius:8px;padding:20px;background:#fff;box-shadow:5px 5px 0 #000;'>"
+                f"<h2 style='margin:0 0 8px;color:#b91c1c;display:flex;align-items:center;'>{svg_x}Thiếu URL Google Colab hợp lệ</h2>"
+                "<p style='margin:0;color:#334155;'>Hãy bấm lại nút xanh ở Cell Colab (link phải bắt đầu bằng <code>https://</code>).</p>"
+                "</div></body></html>"
+            ),
+        )
+
+    team_key = str(_load_sam3_colab_config().get("team_api_key") or "").strip() or None
+    try:
+        remote_health = await run_in_threadpool(check_sam3_remote_health, clean_url, timeout=8.0, api_key=team_key)
+    except Exception as e:
+        if want_json:
+            return JSONResponse(status_code=502, content={"status": "error", "detail": str(e), "remote_url": clean_url})
+        safe_url = html_lib.escape(clean_url)
+        safe_err = html_lib.escape(str(e))
+        return HTMLResponse(
+            status_code=502,
+            content=(
+                "<!doctype html><html lang='vi'><meta charset='utf-8'><body style='font-family:sans-serif;padding:28px;background:#fffbeb;'>"
+                "<div style='max-width:560px;margin:0 auto;border:3px solid #000;border-radius:8px;padding:20px;background:#fff;box-shadow:5px 5px 0 #000;'>"
+                f"<h2 style='margin:0 0 8px;color:#b45309;display:flex;align-items:center;'>{svg_warn}Chưa kết nối được tới Google Colab Worker</h2>"
+                f"<p style='margin:0 0 8px;color:#334155;'>URL: <code>{safe_url}</code></p>"
+                f"<p style='margin:0 0 12px;color:#991b1b;font-size:13px;'>Chi tiết: {safe_err}</p>"
+                "<p style='margin:0;color:#475569;font-size:13px;'>Kiểm tra xem Cell Colab còn đang chạy không, đợi 3 giây rồi tải lại trang này (F5).</p>"
+                "</div></body></html>"
+            ),
+        )
+
+    gpu_name = str(((remote_health or {}).get("hardware") or {}).get("gpu_name") or "Colab GPU FP16")
+    _M31_SAM3_STATE["remote_url"] = clean_url
+    _M31_SAM3_STATE["remote_gpu_name"] = gpu_name
+    _M31_SAM3_STATE["enabled"] = True
+    _M31_SAM3_STATE["active_mode"] = "remote"
+    _M31_SAM3_STATE["connection_source"] = "local_pair"
+    _M31_SAM3_STATE["user_opted_out"] = False
+
+    if want_json:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "connected",
+                "gpu_name": gpu_name,
+                "remote_url": clean_url,
+                "enabled": True,
+                "active_mode": "remote",
+            },
+        )
+
+    safe_url = html_lib.escape(clean_url)
+    safe_gpu = html_lib.escape(gpu_name)
+    return HTMLResponse(
+        status_code=200,
+        content=(
+            "<!doctype html><html lang='vi'><meta charset='utf-8'><title>AutoCVAT · Đã kết nối SAM 3 Colab</title>"
+            "<body style='font-family:system-ui,sans-serif;padding:32px;background:#f8fafc;'>"
+            "<div style='max-width:560px;margin:0 auto;border:3px solid #000;border-radius:10px;padding:22px;background:#ecfdf5;box-shadow:6px 6px 0 #000;'>"
+            "<div style='display:inline-block;padding:3px 9px;background:#22c55e;border:2px solid #000;border-radius:4px;font-weight:900;font-size:12px;margin-bottom:10px;'>SAM 3 FP16 · CONNECTED</div>"
+            f"<h2 style='margin:0 0 8px;color:#065f46;display:flex;align-items:center;'>{svg_ok}Đã kết nối Google Colab thành công!</h2>"
+            f"<p style='margin:0 0 6px;color:#0f172a;font-weight:700;'>GPU: <code>{safe_gpu}</code></p>"
+            f"<p style='margin:0 0 14px;color:#334155;font-size:13px;'>Tunnel: <code>{safe_url}</code></p>"
+            "<p style='margin:0 0 16px;color:#0f172a;font-size:14px;'>Công tắc <strong>SAM 3 FP16</strong> trên CVAT Widget và M31 Hub đã tự động chuyển sang <strong>BẬT</strong>. Bạn có thể đóng tab này và quay lại gán nhãn ngay!</p>"
+            "<div style='display:flex;gap:8px;flex-wrap:wrap;'>"
+            "<a href='/hub' style='padding:9px 14px;background:#fbbf24;color:#000;text-decoration:none;font-weight:900;border:2px solid #000;border-radius:6px;box-shadow:2px 2px 0 #000;'>Mở M31 Hub</a>"
+            "<button onclick='window.close()' style='padding:9px 14px;background:#fff;color:#000;font-weight:900;border:2px solid #000;border-radius:6px;box-shadow:2px 2px 0 #000;cursor:pointer;'>Đóng tab này</button>"
+            "</div></div></body></html>"
+        ),
+    )
+
+
+@app.post("/m31/sam3/toggle")
+async def m31_sam3_toggle(request: Request):
+    """Fast 1-click ON/OFF toggle for SAM 3 FP16 Concept Critic across Widget & Hub."""
+    from m31_core.sam3_critic import assess_sam3_hardware_capability
+
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
+    root = Path(__file__).resolve().parent
+    hw = assess_sam3_hardware_capability(root=root)
+    req_enabled = body.get("enabled")
+    target_enabled = (not bool(_M31_SAM3_STATE.get("enabled"))) if req_enabled is None else bool(req_enabled)
+    req_mode = str(body.get("active_mode") or "").strip().lower()
+
+    if not target_enabled:
+        _M31_SAM3_STATE["enabled"] = False
+        _M31_SAM3_STATE["active_mode"] = "off"
+        _M31_SAM3_STATE["user_opted_out"] = True
+        return {
+            "status": "success",
+            "needs_setup": False,
+            "sam3_status": _build_sam3_status_payload(root, check_local_8001=False),
+        }
+
+    # Resolve best active mode when toggling ON
+    _M31_SAM3_STATE["user_opted_out"] = False
+    resolved_mode = req_mode if req_mode in ("remote", "offline_cache", "local") else ""
+    if not resolved_mode:
+        if not _M31_SAM3_STATE.get("remote_url"):
+            await run_in_threadpool(_discover_shared_sam3_worker, True)
+        if _M31_SAM3_STATE.get("remote_url"):
+            resolved_mode = "remote"
+        elif _M31_SAM3_STATE["offline_cache"]:
+            resolved_mode = "offline_cache"
+        elif hw.get("can_run_local_fp16") and hw.get("local_weights_found"):
+            resolved_mode = "local"
+
+    if not resolved_mode:
+        return {
+            "status": "needs_setup",
+            "needs_setup": True,
+            "detail": "Chưa có Google Colab URL, Offline JSONL Cache hay GPU cục bộ ≥ 8GB VRAM. Hãy bấm Kết nối Google Colab.",
+            "sam3_status": _build_sam3_status_payload(root, check_local_8001=True),
+        }
+
+    _M31_SAM3_STATE["enabled"] = True
+    _M31_SAM3_STATE["active_mode"] = resolved_mode
+    return {
+        "status": "success",
+        "needs_setup": False,
+        "sam3_status": _build_sam3_status_payload(root, check_local_8001=False),
+    }
+
+
+@app.post("/m31/sam3/config")
+async def m31_sam3_config(
+    request: Request,
+    jsonl_file: Optional[UploadFile] = File(None),
+):
+    """Configure SAM 3 FP16 Remote GPU Worker URL or load an m31.sam3_pred.v1 Offline JSONL cache."""
+    from m31_core.sam3_critic import (
+        assess_sam3_hardware_capability,
+        check_sam3_remote_health,
+        load_sam3_offline_jsonl,
+        parse_sam3_offline_jsonl_text,
+    )
+
+    if jsonl_file is not None:
+        raw_bytes = await jsonl_file.read()
+        try:
+            parsed = parse_sam3_offline_jsonl_text(raw_bytes.decode("utf-8"))
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"Invalid SAM 3 JSONL file: {e}")
+        _M31_SAM3_STATE["offline_cache"] = parsed
+        _M31_SAM3_STATE["offline_source"] = jsonl_file.filename or "uploaded.jsonl"
+        _M31_SAM3_STATE["enabled"] = bool(parsed)
+        _M31_SAM3_STATE["active_mode"] = "offline_cache" if parsed else "off"
+        return {
+            "status": "success",
+            "enabled": _M31_SAM3_STATE["enabled"],
+            "active_mode": _M31_SAM3_STATE["active_mode"],
+            "offline_cache_count": len(parsed),
+            "offline_source": _M31_SAM3_STATE["offline_source"],
+            "sample_image_ids": list(parsed.keys())[:10],
+        }
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Provide multipart 'jsonl_file' or JSON config body.")
+
+    remote_health = None
+    if body.get("clear_cache"):
+        _M31_SAM3_STATE["offline_cache"] = {}
+        _M31_SAM3_STATE["offline_source"] = None
+        if _M31_SAM3_STATE.get("active_mode") == "offline_cache":
+            _M31_SAM3_STATE["enabled"] = False
+            _M31_SAM3_STATE["active_mode"] = "off"
+    if "remote_url" in body:
+        url_val = str(body.get("remote_url") or "").strip().rstrip("/")
+        if url_val and body.get("ping", True):
+            team_key = str(_load_sam3_colab_config().get("team_api_key") or "").strip() or None
+            try:
+                remote_health = await run_in_threadpool(check_sam3_remote_health, url_val, api_key=team_key)
+            except Exception as e:
+                raise HTTPException(status_code=502, detail=f"Không kết nối được Remote SAM 3 Worker tại '{url_val}': {e}")
+        _M31_SAM3_STATE["remote_url"] = url_val
+        if url_val:
+            _M31_SAM3_STATE["remote_gpu_name"] = str(((remote_health or {}).get("hardware") or {}).get("gpu_name") or "Remote GPU")
+            _M31_SAM3_STATE["enabled"] = True
+            _M31_SAM3_STATE["active_mode"] = "remote"
+            _M31_SAM3_STATE["connection_source"] = "manual"
+            _M31_SAM3_STATE["user_opted_out"] = False
+        elif _M31_SAM3_STATE.get("active_mode") == "remote":
+            _M31_SAM3_STATE["remote_gpu_name"] = ""
+            _M31_SAM3_STATE["enabled"] = False
+            _M31_SAM3_STATE["active_mode"] = "off"
+            _M31_SAM3_STATE["connection_source"] = "none"
+    if body.get("offline_jsonl_path"):
+        p = Path(str(body["offline_jsonl_path"]))
+        if not p.is_absolute():
+            p = Path(__file__).resolve().parent / p
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail=f"SAM 3 JSONL file not found: {p}")
+        try:
+            parsed = load_sam3_offline_jsonl(p)
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"Invalid SAM 3 JSONL: {e}")
+        _M31_SAM3_STATE["offline_cache"] = parsed
+        _M31_SAM3_STATE["offline_source"] = str(p.name)
+        _M31_SAM3_STATE["enabled"] = bool(parsed)
+        _M31_SAM3_STATE["active_mode"] = "offline_cache" if parsed else "off"
+    if "enabled" in body:
+        _M31_SAM3_STATE["enabled"] = bool(body["enabled"])
+        if not _M31_SAM3_STATE["enabled"]:
+            _M31_SAM3_STATE["active_mode"] = "off"
+
+    return {
+        "status": "success",
+        "enabled": _M31_SAM3_STATE["enabled"],
+        "active_mode": _M31_SAM3_STATE["active_mode"],
+        "remote_url": _M31_SAM3_STATE["remote_url"],
+        "remote_gpu_name": _M31_SAM3_STATE["remote_gpu_name"],
+        "remote_health": remote_health,
+        "offline_cache_count": len(_M31_SAM3_STATE["offline_cache"]),
+        "offline_source": _M31_SAM3_STATE["offline_source"],
+        "hardware": assess_sam3_hardware_capability(root=Path(__file__).resolve().parent),
+    }
+
+
+@app.post("/m31/critic/audit_frame")
+async def m31_critic_audit_frame(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    image_id: Optional[str] = Form(None),
+    existing_boxes_json: Optional[str] = Form(None),
+    critic_models_json: Optional[str] = Form(None),
+    source_model_name: Optional[str] = Form(None),
+    use_mobilesam: bool = Form(False),
+    conf: float = Form(0.25),
+    iou: float = Form(0.65),
+    imgsz: int = Form(640),
+    qa_policy_json: Optional[str] = Form(None),
+    sam3_mode: str = Form("off"),
+    sam3_remote_url: Optional[str] = Form(None),
+    text_prompts_json: Optional[str] = Form(None),
+    exemplar_boxes_json: Optional[str] = Form(None),
+    allow_cpu_fp32: bool = Form(False),
+):
+    """Online Heterogeneous Label Critic (+ SAM 3 FP16 Concept/Exemplar) audit for a single CVAT frame."""
+    if file is None:
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Provide multipart 'file' or JSON with 'image_base64'.")
+        try:
+            reject_ground_truth(body)
+        except GroundTruthForbiddenError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        raw_b64 = str(body.get("image_base64") or "")
+        if "," in raw_b64 and raw_b64.strip().lower().startswith("data:"):
+            raw_b64 = raw_b64.split(",", 1)[1]
+        try:
+            decoded_bytes = base64.b64decode(raw_b64, validate=True)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Invalid image_base64: {e}")
+        raw_critics = body.get("critic_models") if body.get("critic_models") is not None else body.get("critic_models_json")
+        if isinstance(raw_critics, str):
+            raw_critics = json.loads(raw_critics) if raw_critics.strip().startswith("[") else [x.strip() for x in raw_critics.split(",") if x.strip()]
+        raw_boxes = body.get("existing_boxes") if body.get("existing_boxes") is not None else body.get("existing_boxes_json")
+        raw_policy = body.get("qa_policy") if body.get("qa_policy") is not None else body.get("qa_policy_json")
+        if isinstance(raw_policy, str):
+            raw_policy = json.loads(raw_policy)
+        raw_prompts = body.get("text_prompts") if body.get("text_prompts") is not None else body.get("text_prompts_json")
+        if isinstance(raw_prompts, str):
+            raw_prompts = json.loads(raw_prompts) if raw_prompts.strip().startswith("[") else [x.strip() for x in raw_prompts.split(",") if x.strip()]
+        raw_exemplars = body.get("exemplar_boxes") if body.get("exemplar_boxes") is not None else body.get("exemplar_boxes_json")
+        if isinstance(raw_exemplars, str):
+            raw_exemplars = json.loads(raw_exemplars)
+        return await run_in_threadpool(
+            _execute_critic_frame_audit,
+            file_bytes=decoded_bytes,
+            filename=body.get("filename"),
+            image_id=body.get("image_id"),
+            existing_boxes=raw_boxes,
+            critic_models=raw_critics or [],
+            source_model_name=body.get("source_model_name"),
+            use_mobilesam=bool(body.get("use_mobilesam", use_mobilesam)),
+            conf=float(body.get("conf", conf)),
+            iou=float(body.get("iou", iou)),
+            imgsz=int(body.get("imgsz", imgsz)),
+            qa_policy=raw_policy if isinstance(raw_policy, dict) else None,
+            sam3_mode=str(body.get("sam3_mode") or sam3_mode),
+            sam3_remote_url=body.get("sam3_remote_url") or sam3_remote_url,
+            text_prompts=raw_prompts or [],
+            exemplar_boxes=raw_exemplars or [],
+            allow_cpu_fp32=bool(body.get("allow_cpu_fp32", allow_cpu_fp32)),
+        )
+
+    file_bytes = await file.read()
+    critics_list: List[str] = []
+    if critic_models_json:
+        try:
+            parsed = json.loads(critic_models_json)
+            critics_list = parsed if isinstance(parsed, list) else [str(parsed)]
+        except Exception:
+            critics_list = [x.strip() for x in critic_models_json.split(",") if x.strip()]
+    policy_obj = None
+    if qa_policy_json:
+        try:
+            policy_obj = json.loads(qa_policy_json)
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"Invalid qa_policy_json: {e}")
+    prompts_list: List[str] = []
+    if text_prompts_json:
+        try:
+            p_val = json.loads(text_prompts_json)
+            prompts_list = p_val if isinstance(p_val, list) else [str(p_val)]
+        except Exception:
+            prompts_list = [x.strip() for x in text_prompts_json.split(",") if x.strip()]
+    exemplar_list: List[Dict[str, Any]] = []
+    if exemplar_boxes_json:
+        try:
+            e_val = json.loads(exemplar_boxes_json)
+            exemplar_list = e_val if isinstance(e_val, list) else []
+        except Exception:
+            exemplar_list = []
+
+    return await run_in_threadpool(
+        _execute_critic_frame_audit,
+        file_bytes=file_bytes,
+        filename=file.filename,
+        image_id=image_id,
+        existing_boxes=existing_boxes_json,
+        critic_models=critics_list,
+        source_model_name=source_model_name,
+        use_mobilesam=bool(use_mobilesam),
+        conf=float(conf),
+        iou=float(iou),
+        imgsz=int(imgsz),
+        qa_policy=policy_obj if isinstance(policy_obj, dict) else None,
+        sam3_mode=sam3_mode,
+        sam3_remote_url=sam3_remote_url,
+        text_prompts=prompts_list,
+        exemplar_boxes=exemplar_list,
+        allow_cpu_fp32=bool(allow_cpu_fp32),
+    )
+
+
+@app.post("/m31/critic/audit_job")
+async def m31_critic_audit_job(request: Request):
+    """Whole-Job Temporal Inconsistency Mining + structural QA summary for CVAT video/image sequences."""
+    from m31_core.temporal_mining import mine_temporal_inconsistencies
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    try:
+        reject_ground_truth(body)
+    except GroundTruthForbiddenError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    frames = body.get("frames")
+    if not isinstance(frames, list) or not frames:
+        raise HTTPException(status_code=422, detail="Field 'frames' must be a non-empty list.")
+
+    temporal = mine_temporal_inconsistencies(
+        frames,
+        match_iou=float(body.get("match_iou", 0.35)),
+        gap_iou=float(body.get("gap_iou", 0.35)),
+        context_radius=int(body.get("context_radius", 2)),
+    )
+    zero_box_frames = [int(f.get("frame", 0)) for f in frames if not (f.get("boxes") or [])]
+    total_boxes = sum(len(f.get("boxes") or []) for f in frames)
+    return {
+        "status": "success",
+        "job_id": body.get("job_id"),
+        "n_frames": len(frames),
+        "total_boxes": total_boxes,
+        "zero_box_frames": zero_box_frames,
+        "temporal_mining": temporal,
+    }
+
+
+# ==============================================================================
+# M31 v2 · DATA MINING ENGINE: DEDUP, SLICE MATRIX, QUEUE P(x) & ANTI-LEAKAGE
+# ==============================================================================
+@app.post("/m31/mining/analyze_batch")
+async def m31_mining_analyze_batch(request: Request):
+    """Run Embedding Dedup, Auto-Slice Matrix, and Value-per-Cost Mining Queue P(x) on an uploaded/audited batch."""
+    from m31_core.embedding_mining import (
+        compute_dhash64,
+        deduplicate_and_score_novelty,
+        extract_image_embedding,
+        infer_session_group,
+    )
+    from m31_core.mining_queue import build_mining_queue, estimate_annotation_cost_units
+    from m31_core.slice_eval import build_slice_matrix, tag_image_slices
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+
+    batch_id = str(body.get("batch_id") or "")
+    entry = _get_hub_batch_or_404(batch_id)
+    bundle = entry["audit_bundle"]
+    items = bundle.get("items") or []
+    if not items:
+        raise HTTPException(status_code=422, detail="Batch contains no images to mine.")
+
+    embedder = str(body.get("embedder") or "fast_descriptor")
+    cosine_thresh = float(body.get("cosine_thresh", 0.95))
+    dhash_thresh = int(body.get("dhash_hamming_thresh", 4))
+    budget_pct = float(body.get("budget_pct", 35.0))
+    exploration_pct = float(body.get("exploration_pct", 15.0)) / 100.0
+    temporal_spacing = int(body.get("temporal_spacing", 2))
+    max_slice_share = float(body.get("max_slice_share", 0.50))
+    w_raw = body.get("weights") or [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]
+    weights = (float(w_raw[0]), float(w_raw[1]), float(w_raw[2])) if len(w_raw) == 3 else (1 / 3, 1 / 3, 1 / 3)
+
+    img_bytes_map = entry.get("image_bytes_by_id") or {}
+    batch_dir = entry.get("batch_dir")
+
+    def _run_mining_sync() -> Dict[str, Any]:
+        emb_inputs: List[Dict[str, Any]] = []
+        slice_records: List[Dict[str, Any]] = []
+        used_backend = embedder
+
+        for idx, it in enumerate(items):
+            iid = str(it.image_id)
+            raw_b = img_bytes_map.get(iid)
+            if raw_b is None and batch_dir is not None:
+                cand_p = Path(batch_dir) / str(it.rel_path)
+                if cand_p.is_file():
+                    raw_b = cand_p.read_bytes()
+
+            img_bgr = None
+            if raw_b:
+                try:
+                    img_bgr = decode_image_bytes(raw_b)
+                except Exception:
+                    img_bgr = None
+
+            boxes = (it.prediction or {}).get("boxes") or []
+            w_img = int((it.prediction or {}).get("image_width") or 1280)
+            h_img = int((it.prediction or {}).get("image_height") or 720)
+            s_info = tag_image_slices(img_bgr, boxes, image_width=w_img, image_height=h_img)
+
+            # Extract embedding & dHash (fallback deterministic geometry vector when image bytes absent e.g. widget job-only)
+            if img_bgr is not None:
+                emb, used_backend = extract_image_embedding(img_bgr, backend=embedder)
+                dhash = compute_dhash64(img_bgr)
+            else:
+                vec = np.zeros(16, dtype=np.float32)
+                vec[0] = min(1.0, len(boxes) / 20.0)
+                vec[1] = float(s_info["stats"]["n_small"]) / max(1.0, len(boxes))
+                vec[2] = float(s_info["stats"]["max_overlap_iou"])
+                vec[3] = float(it.risk_score or 0.0)
+                vec[4 + (idx % 12)] = 0.05
+                nrm = float(np.linalg.norm(vec))
+                emb = vec / nrm if nrm > 1e-8 else vec
+                dhash = None
+
+            emb_inputs.append({"image_id": iid, "embedding": emb, "dhash": dhash})
+
+            q_score = it.audit.get("quality_score")
+            u_est = min(1.0, max(0.0, float(it.risk_score or 0.0)))
+            slice_records.append(
+                {
+                    "image_id": iid,
+                    "file_name": it.file_name,
+                    "slice_info": s_info,
+                    "quality_score": float(q_score) if q_score is not None else None,
+                    "uncertainty_u": u_est,
+                    "n_tide_errors": len(it.risk_reasons or []),
+                }
+            )
+
+        dedup = deduplicate_and_score_novelty(
+            emb_inputs,
+            cosine_thresh=cosine_thresh,
+            dhash_hamming_thresh=dhash_thresh,
+        )
+        slice_mat = build_slice_matrix(slice_records)
+
+        queue_candidates: List[Dict[str, Any]] = []
+        total_cost_unique = 0.0
+        for idx, (it, srec) in enumerate(zip(items, slice_records)):
+            iid = str(it.image_id)
+            d_info = dedup["per_image"].get(iid, {})
+            s_info = srec["slice_info"]
+            flags = s_info["flags"]
+            cost_c = estimate_annotation_cost_units(
+                n_boxes=len((it.prediction or {}).get("boxes") or []),
+                expected_edit_burden=it.audit.get("expected_edit_burden"),
+                is_crowded=bool(flags.get("crowded")),
+                is_night_or_blur=bool(s_info["lighting"] in ("night", "dusk") or flags.get("blurry")),
+            )
+            if not d_info.get("is_duplicate"):
+                total_cost_unique += cost_c
+            weak_tags = slice_mat["per_image_weak_tags"].get(iid, [])
+            primary_slice = weak_tags[0] if weak_tags else f"{s_info['lighting']}+normal"
+            queue_candidates.append(
+                {
+                    "image_id": iid,
+                    "file_name": it.file_name,
+                    "session_id": infer_session_group(it.file_name),
+                    "frame": idx,
+                    "uncertainty_u": srec["uncertainty_u"],
+                    "novelty_n": d_info.get("novelty_n", 0.5),
+                    "relevance_r": slice_mat["per_image_relevance"].get(iid, 0.2),
+                    "cost_c": cost_c,
+                    "is_duplicate": bool(d_info.get("is_duplicate", False)),
+                    "primary_slice": primary_slice,
+                    "weak_tags": weak_tags,
+                }
+            )
+
+        budget_cost = body.get("budget_cost")
+        if budget_cost is None:
+            budget_cost = max(0.5, round(total_cost_unique * (max(5.0, min(100.0, budget_pct)) / 100.0), 3))
+
+        queue = build_mining_queue(
+            queue_candidates,
+            budget_cost=float(budget_cost),
+            weights=weights,
+            exploration_pct=exploration_pct,
+            temporal_spacing=temporal_spacing,
+            max_slice_share=max_slice_share,
+            model_version=str(entry.get("scope_id") or "m31_v2"),
+        )
+
+        # Compact 2D concept map points for UI scatter plot
+        sel_ids = {r["sample"] for r in queue["selected_batch"]}
+        concept_points = []
+        for it, srec in zip(items, slice_records):
+            iid = str(it.image_id)
+            di = dedup["per_image"].get(iid, {})
+            concept_points.append(
+                {
+                    "image_id": iid,
+                    "file_name": it.file_name,
+                    "x": di.get("x_2d", 0.0),
+                    "y": di.get("y_2d", 0.0),
+                    "is_duplicate": bool(di.get("is_duplicate", False)),
+                    "selected": iid in sel_ids,
+                    "lighting": srec["slice_info"]["lighting"],
+                    "novelty_n": di.get("novelty_n", 0.0),
+                }
+            )
+
+        return {
+            "status": "success",
+            "batch_id": batch_id,
+            "embedder_used": used_backend,
+            "deduplication": {
+                "n_total": dedup["n_total"],
+                "n_unique": dedup["n_unique"],
+                "n_duplicates": dedup["n_duplicates"],
+                "duplicate_rate": dedup["duplicate_rate"],
+                "top_duplicate_clusters": [c for c in dedup["clusters"] if c["size"] > 1][:20],
+            },
+            "slice_matrix": {
+                "columns": slice_mat["columns"],
+                "rows": slice_mat["rows"],
+                "weak_slices": slice_mat["weak_slices"],
+            },
+            "mining_queue": queue,
+            "concept_map_points": concept_points,
+        }
+
+    result = await run_in_threadpool(_run_mining_sync)
+    entry["mining_analysis"] = result
+    return result
+
+
+@app.post("/m31/mining/check_split_leakage")
+async def m31_mining_check_split_leakage(request: Request):
+    """Verify Slide 17 Grouped Split & Cross-Split Near-Duplicate Anti-Leakage Gate."""
+    from m31_core.embedding_mining import check_grouped_split_leakage
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    records = body.get("records")
+    if not isinstance(records, list) or not records:
+        raise HTTPException(status_code=422, detail="Field 'records' must be a non-empty list.")
+    res = check_grouped_split_leakage(
+        records,
+        cosine_thresh=float(body.get("cosine_thresh", 0.93)),
+        dhash_hamming_thresh=int(body.get("dhash_hamming_thresh", 4)),
+    )
+    return {"status": "success", **res}
+
+
 def check_or_free_port(host: str, port: int, force_restart: bool = False) -> bool:
     """Kiểm tra xem cổng đã có tiến trình nào chiếm dụng chưa.
     Nếu là AutoCVAT đang chạy tốt, thông báo rõ ràng cho người dùng.
@@ -4857,16 +6385,73 @@ def check_or_free_port(host: str, port: int, force_restart: bool = False) -> boo
     return True
 
 
+def _ensure_local_sam3_worker_running(host: str = "127.0.0.1", port: int = 8001) -> Optional[Any]:
+    """Auto-start lightweight local SAM 3 worker on port 8001 alongside AutoCVAT server."""
+    import atexit
+    import subprocess
+
+    _M31_SAM3_STATE["local_worker_port"] = int(port)
+    probe = _probe_local_sam3_worker(host=host, port=port, timeout=0.45)
+    if probe.get("online"):
+        print(f"[SAM 3 Worker] Cong {port} da san sang tai {probe['url']}")
+        return None
+
+    worker_script = Path(__file__).resolve().parent / "tools" / "sam3_gpu_worker.py"
+    if not worker_script.is_file():
+        return None
+
+    try:
+        kwargs: Dict[str, Any] = {
+            "cwd": str(Path(__file__).resolve().parent),
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if sys.platform.startswith("win"):
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        proc = subprocess.Popen(
+            [sys.executable, str(worker_script), "--host", str(host), "--port", str(port)],
+            **kwargs,
+        )
+        _M31_SAM3_STATE["local_worker_pid"] = proc.pid
+
+        def _cleanup_worker():
+            try:
+                if proc.poll() is None:
+                    proc.terminate()
+            except Exception:
+                pass
+
+        atexit.register(_cleanup_worker)
+        for _ in range(12):
+            if _probe_local_sam3_worker(host=host, port=port, timeout=0.35).get("online"):
+                print(f"[SAM 3 Worker] Da tu dong khoi chay local worker tai http://{host}:{port}")
+                return proc
+            time.sleep(0.25)
+        print(f"[SAM 3 Worker] Da kich hoat nen tren http://{host}:{port} (PID {proc.pid})")
+        return proc
+    except Exception as e:
+        print(f"[SAM 3 Worker] Khong the tu dong khoi chay cong {port}: {e}")
+        return None
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="AutoCVAT Assistant Backend Server v2.8.1")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Host address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=5000, help="Port (default: 5000)")
+    parser.add_argument("--sam3-port", type=int, default=8001, help="Local SAM 3 worker port (default: 8001)")
+    parser.add_argument("--no-sam3-worker", action="store_true", help="Disable auto-starting local SAM 3 worker on port 8001")
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload on code change")
     parser.add_argument("--restart", action="store_true", help="Force restart if port is already in use")
     args = parser.parse_args()
 
     if not check_or_free_port(args.host, args.port, force_restart=args.restart):
         sys.exit(0)
+
+    if not args.no_sam3_worker:
+        _ensure_local_sam3_worker_running(host=args.host, port=args.sam3_port)
+
+    import threading
+    threading.Thread(target=lambda: _discover_shared_sam3_worker(force=True), daemon=True).start()
 
     try:
         load_model(DEFAULT_MODEL_NAME)
@@ -4876,6 +6461,7 @@ if __name__ == "__main__":
     print("\n" + "=" * 68)
     print(f"🚀 AutoCVAT Local API Server v2.0 starting on http://{args.host}:{args.port}")
     print(f"   API Docs & Health   : http://{args.host}:{args.port}/health")
+    print(f"   SAM 3 Local Worker  : http://{args.host}:{args.sam3_port}/health")
     print(f"   Model Evaluation    : http://{args.host}:{args.port}/models/evaluate")
     print(f"   A/B Comparison API  : http://{args.host}:{args.port}/predict_ab")
     print(f"   In-Browser Script   : http://{args.host}:{args.port}/widget.js")

@@ -205,3 +205,127 @@ def test_dev_local_update_check_job_export_and_zip_popup_parity():
         popup_members = [n for n in ext_zip.namelist() if n.endswith("popup.html")]
         assert popup_members
         assert "btn-open-hub" in ext_zip.read(popup_members[0]).decode("utf-8")
+
+
+def test_m31_audit_cvat_existing_empty_and_crosscheck(monkeypatch):
+    import base64
+    import cv2
+    import numpy as np
+
+    client = TestClient(server.app)
+    img = np.zeros((480, 640, 3), dtype=np.uint8)
+    ok, enc = cv2.imencode(".jpg", img)
+    assert ok
+    jpg_bytes = enc.tobytes()
+
+    # Fake detector returns 2 boxes so we can prove empty CVAT never fabricates boxes,
+    # while cross-check safely reports them as missing_candidates.
+    def fake_infer(file_bytes, **kwargs):
+        resolved_id = kwargs.get("image_id") or "frame_000"
+        det_pred = {
+            "schema_version": "m31.prediction.v1",
+            "image_id": resolved_id,
+            "image_hash": "a" * 64,
+            "image_width": 640,
+            "image_height": 480,
+            "model_requested": kwargs.get("model_name", "weights/bdd10_best.pt"),
+            "model_resolved": "bdd10_best.pt",
+            "weights_sha256": "b" * 64,
+            "class_names_source": "explicit_mapping_verified",
+            "scope_id": "bdd10",
+            "inference_config": {"imgsz": 640, "conf_threshold": 0.25, "iou_threshold": 0.65, "device": "cpu"},
+            "raw_confidence_scale": "0_1",
+            "boxes": [
+                {
+                    "box_id": "d0",
+                    "xyxy": [100.0, 120.0, 260.0, 280.0],
+                    "confidence": 0.91,
+                    "class_canonical": "car",
+                    "class_original": "car",
+                    "in_supported_scope": True,
+                    "raw_immutable": True,
+                },
+                {
+                    "box_id": "d1",
+                    "xyxy": [400.0, 140.0, 560.0, 320.0],
+                    "confidence": 0.87,
+                    "class_canonical": "truck",
+                    "class_original": "truck",
+                    "in_supported_scope": True,
+                    "raw_immutable": True,
+                },
+            ],
+        }
+        return img, det_pred, {
+            "model_requested": kwargs.get("model_name", "weights/bdd10_best.pt"),
+            "model_resolved": "bdd10_best.pt",
+            "weights_sha256": "b" * 64,
+        }
+
+    monkeypatch.setattr(server, "_infer_normalized_from_image_bytes", fake_infer)
+
+    # 1. Empty CVAT frame with compare_detector=False -> 0 boxes, Manual, never runs detector to fabricate labels
+    r_empty = client.post(
+        "/m31/audit",
+        files={"file": ("empty.jpg", jpg_bytes, "image/jpeg")},
+        data={
+            "image_id": "empty_f0",
+            "scope_id": "bdd10",
+            "baseline": "r2",
+            "audit_mode": "cvat_existing",
+            "existing_boxes_json": "[]",
+            "compare_detector": "false",
+        },
+    )
+    assert r_empty.status_code == 200, r_empty.text
+    d_empty = r_empty.json()
+    assert d_empty["audit_mode"] == "cvat_existing"
+    assert d_empty["prediction"]["boxes"] == []
+    assert d_empty["m31_audit"]["route"] == "Manual"
+    assert d_empty["m31_audit"]["quality_score"] is None
+    assert "no_predictions" in d_empty["m31_audit"]["reasons"]
+
+    # 2. Empty CVAT frame with compare_detector=True -> still audits CVAT as 0 boxes / Manual,
+    #    and surfaces detector boxes strictly in detector_comparison.missing_candidates
+    r_empty_cmp = client.post(
+        "/m31/audit",
+        files={"file": ("empty.jpg", jpg_bytes, "image/jpeg")},
+        data={
+            "image_id": "empty_f1",
+            "scope_id": "bdd10",
+            "baseline": "r2",
+            "audit_mode": "cvat_existing",
+            "existing_boxes_json": "[]",
+            "compare_detector": "true",
+        },
+    )
+    assert r_empty_cmp.status_code == 200, r_empty_cmp.text
+    d_cmp = r_empty_cmp.json()
+    assert d_cmp["prediction"]["boxes"] == []
+    assert d_cmp["m31_audit"]["route"] == "Manual"
+    assert len(d_cmp["detector_comparison"]["missing_candidates"]) == 2
+
+    # 3. CVAT has 1 car box via HTTPS image_base64 JSON proxy -> enriches missing conf + finds 1 missing truck
+    b64 = "data:image/jpeg;base64," + base64.b64encode(jpg_bytes).decode("ascii")
+    r_proxy = client.post(
+        "/m31/audit",
+        json={
+            "image_base64": b64,
+            "image_id": "cvat_f2",
+            "model_name": "weights/bdd10_best.pt",
+            "scope_id": "bdd10",
+            "baseline": "r2",
+            "audit_mode": "cvat_existing",
+            "compare_detector": True,
+            "existing_boxes": [{"box_id": "cvat_1", "label": "car", "xyxy": [102, 122, 258, 278]}],
+        },
+    )
+    assert r_proxy.status_code == 200, r_proxy.text
+    dp = r_proxy.json()
+    assert dp["audit_mode"] == "cvat_existing"
+    assert len(dp["prediction"]["boxes"]) == 1
+    assert dp["prediction"]["boxes"][0]["confidence"] == pytest.approx(0.91, rel=1e-3)
+    assert dp["detector_comparison"]["matched_count"] == 1
+    assert len(dp["detector_comparison"]["missing_candidates"]) == 1
+    assert dp["detector_comparison"]["missing_candidates"][0]["class_canonical"] == "truck"
+    assert dp["m31_audit"]["quality_score"] is not None
