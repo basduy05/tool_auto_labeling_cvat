@@ -1,7 +1,7 @@
 {
   "schema_version": "m31.t15.release_candidate.v1",
   "rc_version": "m31-r2-rc1",
-  "git_head": "56b5202e793f77c47798ecd6e1014599d0286046",
+  "git_head": "40cd93e8c0e590099209cd725911e27bb3442a61",
   "autocvat_baseline": {
     "version": "2.16.0",
     "head_commit": "e6b1077fe66b56e8f555f1dc60a1a8305f53e093"
@@ -26,7 +26,7 @@
     "m31_core/cli.py": "bbff3c218c82eafa4ab95650fdb931af0bcbe7fb5a47616f4a2cc72fd2985387",
     "m31_core/telemetry.py": "67234386b8f346fdc76c5087dec4da2ff91c4abdc12ca1001f9cd368cde96c2f",
     "detector_adapter.py": "f98a3f08a0674bf172e6e191112670f4e48b4283dd3dbd1a7a64081314605d1f",
-    "server.py": "6e84fa81fb6ed30b923fd237b04a9b3c3ce8b67c1d653809bacab42fc403b218"
+    "server.py": "67fbeda81006dacee4ee34a60e7a7dbea22019fe38e6a85b332c890058d3bd8b"
   },
   "r2_summary": {
     "detector_id": "bdd10_best.pt",

@@ -5120,10 +5120,30 @@ def _load_sam3_colab_config() -> Dict[str, Any]:
         if _SAM3_COLAB_CONFIG_PATH.is_file():
             raw = json.loads(_SAM3_COLAB_CONFIG_PATH.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
+                raw.pop("team_api_key", None)  # secret is never read from the committed JSON
                 default_cfg.update(raw)
     except Exception:
         pass
+    default_cfg["team_api_key"] = _load_sam3_team_key()
     return default_cfg
+
+
+def _sam3_team_key_file() -> Path:
+    return _SAM3_COLAB_CONFIG_PATH.parent / "sam3_team_key.local"
+
+
+def _load_sam3_team_key() -> str:
+    """Team key from env AUTOCVAT_TEAM_KEY, else the git-ignored local file m31/sam3_team_key.local."""
+    env_key = str(os.environ.get("AUTOCVAT_TEAM_KEY") or "").strip()
+    if env_key:
+        return env_key
+    try:
+        p = _sam3_team_key_file()
+        if p.is_file():
+            return p.read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
+    return ""
 
 
 def _save_sam3_colab_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
@@ -5133,7 +5153,6 @@ def _save_sam3_colab_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
     out = {
         "direct_colab_url": str(cfg.get("direct_colab_url") or "").strip(),
         "shared_registry_url": str(cfg.get("shared_registry_url") or "").strip(),
-        "team_api_key": str(cfg.get("team_api_key") or "").strip(),
         "auto_connect_shared": bool(cfg.get("auto_connect_shared", True)),
         "prefer_github_direct": bool(cfg.get("prefer_github_direct", False)),
         "updated_at": str(cfg.get("updated_at") or datetime.now(timezone.utc).isoformat()),

@@ -376,7 +376,6 @@ def test_shared_team_gpu_registry_auto_connect_opt_out_and_team_key_security(mon
             {
                 "direct_colab_url": "https://colab.research.google.com/drive/demoSharedNotebook",
                 "shared_registry_url": "https://drive.google.com/uc?export=download&id=demoRegId123",
-                "team_api_key": "acvt_team_secret_should_never_leak",
                 "auto_connect_shared": True,
                 "prefer_github_direct": False,
                 "updated_at": "",
@@ -385,6 +384,7 @@ def test_shared_team_gpu_registry_auto_connect_opt_out_and_team_key_security(mon
         encoding="utf-8",
     )
     monkeypatch.setattr(server, "_SAM3_COLAB_CONFIG_PATH", cfg_file)
+    monkeypatch.setenv("AUTOCVAT_TEAM_KEY", "acvt_team_secret_should_never_leak")
 
     captured_headers = []
 
@@ -520,3 +520,34 @@ def test_shared_team_gpu_registry_auto_connect_opt_out_and_team_key_security(mon
                 "_shared_checked_at": 0.0,
             }
         )
+
+
+def test_team_key_never_persisted_in_committed_config(monkeypatch, tmp_path):
+    """Team key must come from env / git-ignored local file and never be written to the committed JSON."""
+    import json
+    import server
+
+    cfg_file = tmp_path / "sam3_colab_config.json"
+    cfg_file.write_text(json.dumps({"direct_colab_url": "", "team_api_key": "legacy_leak"}), encoding="utf-8")
+    monkeypatch.setattr(server, "_SAM3_COLAB_CONFIG_PATH", cfg_file)
+    monkeypatch.delenv("AUTOCVAT_TEAM_KEY", raising=False)
+
+    # Legacy key inside JSON is ignored
+    assert server._load_sam3_colab_config()["team_api_key"] == ""
+
+    # Local git-ignored file is used
+    (tmp_path / "sam3_team_key.local").write_text("acvt_team_local_value", encoding="utf-8")
+    assert server._load_sam3_colab_config()["team_api_key"] == "acvt_team_local_value"
+
+    # Env var wins over local file
+    monkeypatch.setenv("AUTOCVAT_TEAM_KEY", "acvt_team_env_value")
+    assert server._load_sam3_colab_config()["team_api_key"] == "acvt_team_env_value"
+
+    # Saving never writes the secret to the JSON
+    server._save_sam3_colab_config(server._load_sam3_colab_config())
+    saved = cfg_file.read_text(encoding="utf-8")
+    assert "team_api_key" not in saved and "acvt_team_" not in saved
+
+    # The real repo config file ships without any key
+    real_cfg = Path(__file__).resolve().parent.parent / "m31" / "sam3_colab_config.json"
+    assert "team_api_key" not in real_cfg.read_text(encoding="utf-8")
