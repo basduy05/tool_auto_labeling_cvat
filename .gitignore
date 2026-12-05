@@ -98,3 +98,8 @@ scratch/t09_fixture_*/
 !reports/m31_t04_policy_decision_20261203/
 !reports/m31_t04_policy_decision_20261203/*.json
 !reports/m31_t04_policy_decision_20261203/*.txt
+
+# T-24 functional regression and release-gate evidence (no images or weights).
+!reports/m31_t24/
+!reports/m31_t24/*.json
+!reports/m31_t24/KET_LUAN_T24.txt

@@ -1,0 +1,244 @@
+<!doctype html><html lang="vi"><meta charset="utf-8">
+<title>Báo cáo kiểm thử T-24</title><style>
+body{font:16px/1.6 Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#172033;margin:0}
+main{max-width:1160px;margin:28px auto;background:white;padding:30px;border-radius:12px}
+h1,h2{color:#17466c}table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border:1px solid #cbd5e1;padding:12px;text-align:left;vertical-align:top}
+th{background:#eaf2f8}pre{background:#f1f5f9;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{font-size:13px;color:#586474}.status{padding:14px;background:#fff3cd;border-left:5px solid #ca8a04}
+li{margin:8px 0}a{color:#075985}</style><main>
+<h1>T-24 — Kiểm thử lõi, policy và dữ liệu</h1>
+<p>Người thực hiện: <b>Hoàng Nhật Anh</b> · Review: <b>Phạm Mạnh Hùng</b>.</p>
+<p>Theo WBS: 07/12 09:00–08/12 21:00/2026 (giờ Việt Nam), 3,25 giờ, P0; phụ thuộc chính thức T-14.</p>
+<p>Nguồn: m31/M31_Ke_Hoach_Phan_Cong_5_Thanh_Vien.xlsx, 2_WBS_Chi_Tiet!A28:T28.</p>
+<p class="status">Trạng thái: <b>BLOCKED</b>. Evidence theo phạm vi dưới đây; chưa nghiệm thu T-24.
+Review của Hùng: PENDING; không thay đổi trạng thái trong Excel.</p>
+<p>Repo: D:\tool_auto_labeling_cvat<br>Commit: 7967cb98b7ddb0700a63369fded93ec07a5934ad<br>Thời điểm UTC: 2026-12-05T02:27:02.194643+00:00</p>
+<h2>Kiểm tra đầu vào</h2><ul><li><b>FAIL</b> — -B -X utf8 tools/verify_and_lock_rc.py --check · <a href="preflight_1.log">log</a></li><li><b>PASS</b> — -B -X utf8 scripts/check_t02_manifest.py --root . · <a href="preflight_2.log">log</a></li><li><b>PASS</b> — -B -X utf8 tools/propagate_bundle.py --check · <a href="preflight_3.log">log</a></li></ul>
+<p>Chi tiết RC, split và bundle nằm trong log. Không tự tải weights khác, đổi targets, fit/calibrate lại hoặc khóa checksum để che lỗi.</p>
+<details><summary>Chẩn đoán checksum (chỉ đọc, không bỏ qua xác minh)</summary><pre>[
+  {
+    &quot;path&quot;: &quot;weights/bdd10_best.pt&quot;,
+    &quot;expected_sha256&quot;: &quot;47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0&quot;,
+    &quot;actual_sha256&quot;: &quot;47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0&quot;,
+    &quot;status&quot;: &quot;MATCH&quot;
+  },
+  {
+    &quot;path&quot;: &quot;reports/m31_t13/selection.json&quot;,
+    &quot;expected_sha256&quot;: &quot;f3e5a2b17cf99a623fc4513fc05f0441773ec7ee6c646c8429125e3b38259a75&quot;,
+    &quot;actual_sha256&quot;: &quot;aab8e56f5f45b9892d2ff026c3aa2f33ac1f36c2c27b02093473b615f6acd6ab&quot;,
+    &quot;status&quot;: &quot;FORMATTING_MISMATCH&quot;,
+    &quot;matching_serialization&quot;: {
+      &quot;indent&quot;: 2,
+      &quot;sort_keys&quot;: false,
+      &quot;ensure_ascii&quot;: false,
+      &quot;ending&quot;: &quot;&#x27;&#x27;&quot;,
+      &quot;newline&quot;: &quot;&#x27;\\r\\n&#x27;&quot;
+    }
+  },
+  {
+    &quot;path&quot;: &quot;reports/m31_t13/feature_schema.json&quot;,
+    &quot;expected_sha256&quot;: &quot;c486ed42c083ef04348ad304e7adb40e52887677d36ab5248fe2188c3621ed89&quot;,
+    &quot;actual_sha256&quot;: &quot;ab1a3049eaa1f5fc188076e81b7c1f88de6dbec14783dd0be4b3e492f354f88d&quot;,
+    &quot;status&quot;: &quot;FORMATTING_MISMATCH&quot;,
+    &quot;matching_serialization&quot;: {
+      &quot;indent&quot;: 2,
+      &quot;sort_keys&quot;: false,
+      &quot;ensure_ascii&quot;: false,
+      &quot;ending&quot;: &quot;&#x27;&#x27;&quot;,
+      &quot;newline&quot;: &quot;&#x27;\\r\\n&#x27;&quot;
+    }
+  },
+  {
+    &quot;path&quot;: &quot;reports/m31_t14/calibration.json&quot;,
+    &quot;expected_sha256&quot;: &quot;a0e824b5f39cd12228cfffc18de1bb61cffe897f512a276027b4d2d41f2fc54a&quot;,
+    &quot;actual_sha256&quot;: &quot;63dac4dc523a276c0e2081eea02463cea4099fd166052161f3c795e1c82d053e&quot;,
+    &quot;status&quot;: &quot;FORMATTING_MISMATCH&quot;,
+    &quot;matching_serialization&quot;: {
+      &quot;indent&quot;: 2,
+      &quot;sort_keys&quot;: false,
+      &quot;ensure_ascii&quot;: false,
+      &quot;ending&quot;: &quot;&#x27;&#x27;&quot;,
+      &quot;newline&quot;: &quot;&#x27;\\r\\n&#x27;&quot;
+    }
+  },
+  {
+    &quot;path&quot;: &quot;reports/m31_t14/policy.json&quot;,
+    &quot;expected_sha256&quot;: &quot;9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719&quot;,
+    &quot;actual_sha256&quot;: &quot;5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85&quot;,
+    &quot;status&quot;: &quot;FORMATTING_MISMATCH&quot;,
+    &quot;matching_serialization&quot;: {
+      &quot;indent&quot;: 2,
+      &quot;sort_keys&quot;: false,
+      &quot;ensure_ascii&quot;: false,
+      &quot;ending&quot;: &quot;&#x27;&#x27;&quot;,
+      &quot;newline&quot;: &quot;&#x27;\\r\\n&#x27;&quot;
+    }
+  },
+  {
+    &quot;path&quot;: &quot;configs/policy_v1.json&quot;,
+    &quot;expected_sha256&quot;: &quot;9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719&quot;,
+    &quot;actual_sha256&quot;: &quot;5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85&quot;,
+    &quot;status&quot;: &quot;FORMATTING_MISMATCH&quot;,
+    &quot;matching_serialization&quot;: {
+      &quot;indent&quot;: 2,
+      &quot;sort_keys&quot;: false,
+      &quot;ensure_ascii&quot;: false,
+      &quot;ending&quot;: &quot;&#x27;&#x27;&quot;,
+      &quot;newline&quot;: &quot;&#x27;\\r\\n&#x27;&quot;
+    }
+  },
+  {
+    &quot;path&quot;: &quot;configs/m31/scope_bdd10.json&quot;,
+    &quot;expected_sha256&quot;: &quot;af8943ac61259dd0410f68ad7a0007432d54d80c0e8ebadf10e70d065a262c73&quot;,
+    &quot;actual_sha256&quot;: &quot;f7a0d298c86caacedfe58cc664887844595107a1df55886a48bd43f0606623d3&quot;,
+    &quot;status&quot;: &quot;MISMATCH&quot;
+  },
+  {
+    &quot;path&quot;: &quot;m31/schema/m31_core_output.schema.json&quot;,
+    &quot;expected_sha256&quot;: &quot;9371df6be323a27b1004f1cb61871c7d40f54f8bcd6fa950a17558aeb5c410b2&quot;,
+    &quot;actual_sha256&quot;: &quot;340ce30ec07237a3266a195f312885a6fcc7162018bf29cc93c53c1d626ba928&quot;,
+    &quot;status&quot;: &quot;MISMATCH&quot;
+  },
+  {
+    &quot;path&quot;: &quot;reports/m31_t13/estimator.pkl&quot;,
+    &quot;expected_sha256&quot;: &quot;c76ada13e701b06e64fb2dc0f0207234f09f3dc2f7569ad23310220f1c129c85&quot;,
+    &quot;actual_sha256&quot;: &quot;c76ada13e701b06e64fb2dc0f0207234f09f3dc2f7569ad23310220f1c129c85&quot;,
+    &quot;status&quot;: &quot;MATCH&quot;
+  }
+]</pre></details>
+<h2>Thực hiện trong T-24</h2><ul><li>T-24 bổ sung regression bằng fixture tổng hợp cho identity/version mismatch, C90, xác suất box, dữ liệu NaN/Inf và API contract; không đo độ chính xác model.</li><li>R2 trả Manual khi prediction khác detector/hash/scope hoặc ML thiếu calibration; artifact không tương thích và kết quả số học không hợp lệ bị từ chối.</li><li>Split conformal chỉ hiệu chuẩn B_full: score_kind của box giữ ml_uncalibrated, interval_status của burden có thể calibrated.</li><li>Test Hub/ZIP dùng ảnh và model boundary tổng hợp có tên rõ ràng; parser/core/export chạy thật. Kiểm tra RC thực và detector thật vẫn giữ riêng, không được coi fixture là bằng chứng learned release.</li><li>Không đổi targets, weights, model fit, q hoặc policy. Mã runtime đã sửa cần được Duy đưa vào RC mới sau review; không ghi lại checksum cũ để che lỗi.</li></ul>
+<h2>Đối chiếu yêu cầu với test hiện có</h2>
+<table><tr><th>Mã</th><th>Tình huống cần đạt</th><th>Test đã có để kiểm tra</th></tr><tr><td>T24-01</td><td>Matcher công sửa: mỗi pred/GT được dùng tối đa một lần; empty, duplicate, missed, ignore và unsupported không bị bỏ qua.<p class="note">Primary 0.50/0.75; R2 0.10/0.50 là đối chiếu theo quyết định hiện tại. Không tự đổi targets.</p></td><td>tests/test_targets.py<br>tests/test_t04_r2_comparison.py</td></tr><tr><td>T24-02</td><td>Evaluator sai lớp phải TP=0, FP=1, FN=1; AP dùng confidence ranking, thiếu COCOeval phải ghi N/A.<p class="note">Không suy AP từ mean precision hoặc từ matcher edit-units.</p></td><td>tests/test_m31_t05.py<br>tests/test_targets.py<br>tests/test_t03_benchmark.py</td></tr><tr><td>T24-03</td><td>Missing/resolved weights, SHA-256/model identity mismatch và confidence 0..100 -&gt; 0..1 được kiểm tra.<p class="note">Không thay detector âm thầm hoặc dùng weights khác để làm test xanh.</p></td><td>tests/test_m31_t05.py<br>tests/test_t03_benchmark.py<br>tests/test_t07_profiler.py</td></tr><tr><td>T24-04</td><td>Empty/invalid/missing class, missing metadata, unsupported và gray box có hành vi an toàn; đủ ba route + QC.<p class="note">Gray box giữ để review; không tự bỏ QC hoặc tự nộp nhãn.</p></td><td>tests/test_t09_rules.py<br>tests/test_t09_api.py<br>tests/test_t13.py<br>tests/test_t14.py<br>tests/test_t24_release_guards.py</td></tr><tr><td>T24-05</td><td>GT/targets bị từ chối ở inference, kể cả trường lồng nhau; API/CLI/extractor không đọc GT online.<p class="note">GT chỉ thuộc evaluator/fit/calibration offline được chỉ định.</p></td><td>tests/test_t09_rules.py<br>tests/test_t09_api.py<br>tests/test_m31_t05.py<br>tests/test_t13.py<br>tests/test_t13_t14_t15.py</td></tr><tr><td>T24-06</td><td>Conformal dùng order statistic ceil((n+1)*0.90), clipping tại 0, q cố định; thiếu/không độc lập phải báo chưa hiệu chuẩn.<p class="note">C90 cho B_full; không coi đó là xác suất box đúng.</p></td><td>tests/test_t14.py<br>tests/test_t13_t14_t15.py<br>tests/test_t24_release_guards.py</td></tr><tr><td>T24-07</td><td>Version/hash mismatch của detector, estimator, calibration, policy, schema, scope và widget không bị bỏ qua.<p class="note">Không chạy --lock hoặc tắt verify_hashes để che lỗi RC.</p></td><td>tests/test_t13.py<br>tests/test_t14.py<br>tests/test_t13_t14_t15.py<br>tests/test_rc_integrity.py<br>tests/test_t24_release_guards.py</td></tr><tr><td>T24-08</td><td>Split/scene/hash separation; không fit/tune bằng Calib/Test/Pilot; raw boxes và unsupported giữ nguyên.<p class="note">Kiểm tra manifest không thay thế xác minh provenance checkpoint hoặc đọc lại toàn bộ ảnh/GT.</p></td><td>tests/test_t03_benchmark.py<br>tests/test_t07_profiler.py<br>tests/test_t09_rules.py<br>tests/test_t13.py<br>tests/test_t13_revision.py<br>tests/test_t14.py</td></tr><tr><td>T24-09</td><td>API/CLI/export round-trip và widget bundle nhất quán; ghi rõ mô phỏng, fixture, cache hoặc model thật.<p class="note">Live CVAT preview/apply/undo thuộc bằng chứng tích hợp T-15; TestClient/mock không thay thế.</p></td><td>tests/test_m31_t05.py<br>tests/test_t09_api.py<br>tests/test_hub_api_and_cvat_bridge.py<br>tests/test_zip_ingest_split.py<br>tests/test_t24_release_guards.py</td></tr></table>
+<p class="note">Có file test chưa có nghĩa tình huống đã đạt. Phải xem kết quả của đúng lần chạy. Coverage không thay nghiệm thu.</p>
+<h2>Các đầu vào cần lấy</h2><ul><li><b>Duy (T-15):</b> Bộ RC thống nhất, commit và frozen artifacts khớp manifest; integration_checks.json hoặc blocker CVAT thật. Sửa nguyên nhân lệch version trước khi khóa lại.</li><li><b>Kiên (T-03):</b> File weights/bdd10_best.pt đúng SHA-256 47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0; model identity, labels, inference config và provenance. Các test T-05 hiện còn cần fixture yolo11n.pt.</li><li><b>Hùng (T-04 / reviewer T-24):</b> Chốt bàn giao/review đúng primary 0.50/0.75 và bốn GT đã duyệt; bổ sung số đếm tay sau sửa. Rà theo R2 0.10/0.50 không tự thay nghiệm thu primary. Review kết quả T-24 và ghi bằng chứng, chưa điền trước xác nhận.</li></ul>
+<h2>Thứ tự thực hiện</h2><ol><li>Chụp commit, môi trường và hash các đầu vào; đọc bảng đối chiếu test trước khi chạy.</li><li>Chạy preflight để thấy thiếu file, version mismatch, split và bundle.</li><li>Chạy suite đã có, lưu JUnit XML và log; ghi pass/fail/error/skip theo kết quả thật.</li><li>Khi thực hiện T-24: bổ sung đúng tình huống còn thiếu hoặc sửa lỗi thuộc phạm vi; không viết lại test đã bao phủ.</li><li>Nhận RC thống nhất rồi chạy lại nhóm bị ảnh hưởng và regression release; không fit/tune bằng Test/Pilot.</li><li>Hùng review evidence; chỉ đánh dấu Done khi các tình huống bắt buộc đạt và không còn lỗi target/leak/version chặn phát hành.</li></ol>
+<h2>Lệnh chạy lại</h2><pre>cd D:\tool_auto_labeling_cvat
+python -B -X utf8 -m tools.m31_t24.run --out reports/m31_t24
+python -B -X utf8 -m tools.m31_t24.run --out reports/m31_t24 --run-tests</pre>
+<p>Mỗi lần chạy tạo thư mục mới; có test_results.json, log và JUnit khi chạy test. Mã thoát 2 nghĩa là còn lỗi hoặc chưa đủ evidence.</p>
+<h2>Kết quả test của lần này</h2><pre>{
+  &quot;command&quot;: [
+    &quot;C:\\Users\\Laptop\\AppData\\Local\\Programs\\Python\\Python313\\python.exe&quot;,
+    &quot;-B&quot;,
+    &quot;-X&quot;,
+    &quot;utf8&quot;,
+    &quot;-m&quot;,
+    &quot;pytest&quot;,
+    &quot;-q&quot;,
+    &quot;tests&quot;,
+    &quot;--ignore=tests/test_t10_mvp.py&quot;,
+    &quot;--disable-warnings&quot;,
+    &quot;--tb=short&quot;,
+    &quot;--junitxml=C:\\Users\\Laptop\\Documents\\Codex\\2026-12-02\\new-chat\\outputs\\T24_ThucHien_20261205\\T24_20261205T022702_028246Z\\junit.xml&quot;
+  ],
+  &quot;returncode&quot;: 1,
+  &quot;status&quot;: &quot;FAIL&quot;,
+  &quot;log&quot;: &quot;pytest.log&quot;,
+  &quot;passed&quot;: 139,
+  &quot;failed&quot;: 2,
+  &quot;errors&quot;: 0,
+  &quot;skipped&quot;: 0,
+  &quot;total&quot;: 141,
+  &quot;failed_cases&quot;: [
+    &quot;tests.test_rc_integrity::test_rc_manifest_checksums_and_baseline_match&quot;,
+    &quot;tests.test_t13_t14_t15::test_t15_api_r2_calibrated_end_to_end_and_edge_cases&quot;
+  ],
+  &quot;skipped_cases&quot;: [],
+  &quot;by_file&quot;: {
+    &quot;tests/test_hub_api_and_cvat_bridge.py&quot;: {
+      &quot;passed&quot;: 5,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_m31_t05.py&quot;: {
+      &quot;passed&quot;: 7,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_rc_integrity.py&quot;: {
+      &quot;passed&quot;: 0,
+      &quot;failed&quot;: 1,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t03_benchmark.py&quot;: {
+      &quot;passed&quot;: 7,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t04_r2_comparison.py&quot;: {
+      &quot;passed&quot;: 9,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t07_profiler.py&quot;: {
+      &quot;passed&quot;: 6,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t09_api.py&quot;: {
+      &quot;passed&quot;: 4,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t09_rules.py&quot;: {
+      &quot;passed&quot;: 19,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t13.py&quot;: {
+      &quot;passed&quot;: 12,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t13_revision.py&quot;: {
+      &quot;passed&quot;: 4,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t13_t14_t15.py&quot;: {
+      &quot;passed&quot;: 4,
+      &quot;failed&quot;: 1,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t14.py&quot;: {
+      &quot;passed&quot;: 15,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_t24_release_guards.py&quot;: {
+      &quot;passed&quot;: 27,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_targets.py&quot;: {
+      &quot;passed&quot;: 17,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    },
+    &quot;tests/test_zip_ingest_split.py&quot;: {
+      &quot;passed&quot;: 3,
+      &quot;failed&quot;: 0,
+      &quot;errors&quot;: 0,
+      &quot;skipped&quot;: 0
+    }
+  }
+}</pre>
+<p>Suite tests/ của M31. T-10 smoke 100 ảnh và root test_*.py của AutoCVAT không nằm trong lệnh này; không tuyên bố chạy toàn bộ CI hoặc live CVAT.</p>
+<h2>Điều kiện Done</h2><ul><li>Các yêu cầu T24-01..T24-09 có evidence chạy đúng commit và đầy đủ tình huống bắt buộc.</li><li>Không có failed/error hoặc skip chưa giải quyết trong tình huống nghiệm thu bắt buộc; collection thành công chưa đủ.</li><li>Frozen artifacts đầy đủ và checksum đúng; không còn scientific target hoặc split leak chặn learned release.</li><li>test_results.json, log, JUnit và ghi chú môi trường/phạm vi rõ ràng; không thay bằng tỷ lệ coverage.</li><li>Phạm Mạnh Hùng thực sự review; không tự ký thay.</li></ul>
+<p><a href="test_results.json">Mở kết quả JSON</a> · <a href="t24_plan.json">Mở kế hoạch chi tiết</a></p>
+</main></html>

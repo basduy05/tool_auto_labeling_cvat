@@ -5,6 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 import hashlib
 import json
+import math
 from pathlib import Path
 import pickle
 from typing import Any, Dict, Optional
@@ -36,6 +37,36 @@ def _load_widget_bundle_sha(root: Path) -> Optional[str]:
         return None
     doc = json.loads(manifest_p.read_text(encoding="utf-8"))
     return doc.get("canonical_sha256_lf")
+
+
+def _validate_r2_versions(bundle: Dict[str, Any]) -> None:
+    """Reject incompatible artifacts, including explicit caller-supplied bundles."""
+    try:
+        rel, sel, cal, pol = (bundle[k] for k in
+                              ('release_manifest', 'selection', 'calibration', 'policy'))
+        estimator_ids = (rel['estimator_id'], sel['selected_candidate'],
+                         cal['estimator_id'], pol['estimator_id'])
+        detector_ids = (rel['detector_id'], sel['detector_id'], cal['detector_id'])
+        if (not all(estimator_ids) or len(set(estimator_ids)) != 1
+                or not all(detector_ids) or len(set(detector_ids)) != 1
+                or rel['policy_id'] != pol['policy_id']
+                or len({rel['calibration_id'], cal['calibration_id'], pol['calibration_id']}) != 1
+                or not rel['scope_id'] or pol.get('qc_always_on') is not True):
+            raise ValueError('R2 release artifact versions or QC policy mismatch')
+        sha = sel['checkpoint_sha256']
+        if (not isinstance(sha, str) or len(sha) != 64
+                or any(c not in '0123456789abcdefABCDEF' for c in sha)
+                or sha != cal['checkpoint_sha256']):
+            raise ValueError('R2 release checkpoint identity mismatch')
+        if cal.get('interval_status') == 'calibrated':
+            q, n = cal['q'], cal['n_cal']
+            if (isinstance(q, bool) or not isinstance(q, (int, float))
+                    or not math.isfinite(q) or q < 0
+                    or type(n) is not int or n < 300 or cal['alpha'] != 0.1
+                    or cal['k_order_statistic'] != (9 * (n + 1) + 9) // 10):
+                raise ValueError('R2 release calibration is invalid for declared C90 policy')
+    except (KeyError, TypeError) as error:
+        raise ValueError('R2 release identity/calibration metadata is incomplete') from error
 
 
 def load_r2_release_bundle(
@@ -83,6 +114,7 @@ def load_r2_release_bundle(
         "policy_sha256": _file_sha256(base / "configs" / "policy_v1.json"),
         "widget_bundle_sha256": _load_widget_bundle_sha(base),
     }
+    _validate_r2_versions(bundle)
     if use_cache:
         _R2_BUNDLE_CACHE[cache_key] = bundle
     return bundle
@@ -120,6 +152,7 @@ def _route_r2_bundle(
 ) -> Dict[str, Any]:
     reject_ground_truth(prediction)
     reject_ground_truth(image_metadata)
+    _validate_r2_versions(bundle)
 
     sel = bundle["selection"]
     cal = bundle["calibration"]
@@ -131,7 +164,8 @@ def _route_r2_bundle(
 
     is_ml = sel.get("model_mode") != "rules" and artifact is not None
     is_cal = cal.get("interval_status") == "calibrated" and cal.get("q") is not None
-    base_score_kind = "ml_calibrated" if (is_ml and is_cal) else ("ml_uncalibrated" if is_ml else "heuristic")
+    # Split conformal calibrates B_full intervals, not the box classifier's probabilities.
+    base_score_kind = "ml_uncalibrated" if is_ml else "heuristic"
 
     versions = {
         "detector_id": f"{pred.get('model_resolved', 'unknown')}@{str(pred.get('weights_sha256', ''))[:12]}",
@@ -169,6 +203,14 @@ def _route_r2_bundle(
         return out
 
     boxes = prediction["boxes"]
+    if (prediction['model_resolved'] != sel['detector_id']
+            or prediction['weights_sha256'] != sel['checkpoint_sha256']
+            or prediction['scope_id'] != bundle['release_manifest']['scope_id']):
+        out['reasons'] = ['release_detector_or_scope_mismatch', 'effort_unavailable']
+        out['box_decisions'] = [
+            {'box_id': box['box_id'], 'action': 'review', 'p_tp_or_score': None,
+             'score_kind': base_score_kind, 'raw_preserved': True} for box in boxes]
+        return out
     supported = [b for b in boxes if b["in_supported_scope"]]
     if not supported:
         out["reasons"] = ["no_predictions"] if not boxes else ["no_supported_scope_predictions"]
@@ -182,6 +224,13 @@ def _route_r2_bundle(
             }
             for b in boxes
         ]
+        return out
+
+    if is_ml and not is_cal:
+        out['reasons'] = ['release_calibration_unavailable', 'effort_unavailable']
+        out['box_decisions'] = [
+            {'box_id': box['box_id'], 'action': 'review', 'p_tp_or_score': None,
+             'score_kind': base_score_kind, 'raw_preserved': True} for box in boxes]
         return out
 
     if not is_ml:
@@ -214,13 +263,21 @@ def _route_r2_bundle(
     meta = metadata_signals(image_metadata, rules_shim)
 
     X_all = vectorize_dict_rows(box_feats, artifact["box_features"])
-    probs = np.clip(artifact["box_classifier"].predict_proba(X_all)[:, 1], 0.0, 1.0).tolist()
+    raw_probs = np.asarray(artifact["box_classifier"].predict_proba(X_all), dtype=float)
+    if (raw_probs.shape != (len(boxes), 2) or not np.isfinite(raw_probs).all()
+            or (raw_probs < 0).any() or (raw_probs > 1).any()
+            or not np.allclose(raw_probs.sum(axis=1), 1.0, atol=1e-6)):
+        raise ValueError('Nonfinite or invalid R2 box probabilities')
+    probs = raw_probs[:, 1].tolist()
     supp_probs = [p for b, p in zip(boxes, probs) if b["in_supported_scope"]]
 
     full_img = attach_box_probs_to_image_features(img_feats, supp_probs)
     X_img = vectorize_dict_rows([full_img], artifact["image_features"])
-    b_hat = float(max(0.0, artifact["reg_b_full"].predict(X_img)[0]))
-    n_hat = float(max(0.0, artifact["reg_n_gt"].predict(X_img)[0]))
+    raw_b_hat = float(artifact["reg_b_full"].predict(X_img)[0])
+    raw_n_hat = float(artifact["reg_n_gt"].predict(X_img)[0])
+    if not math.isfinite(raw_b_hat) or not math.isfinite(raw_n_hat):
+        raise ValueError('Nonfinite R2 image prediction')
+    b_hat, n_hat = max(0.0, raw_b_hat), max(0.0, raw_n_hat)
 
     q_val = float(cal["q"]) if is_cal else None
     if is_cal and q_val is not None:

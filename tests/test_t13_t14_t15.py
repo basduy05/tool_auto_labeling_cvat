@@ -62,8 +62,8 @@ def test_t13_and_t14_frozen_artifacts_and_conformal_invariants():
     assert pol["qc_always_on"] is True
 
 
-def test_r2_bundle_hash_verification_fails_closed():
-    bundle = load_r2_release_bundle(ROOT, verify_hashes=True, use_cache=False)
+def test_r2_bundle_hash_verification_fails_closed(synthetic_release_root):
+    bundle = load_r2_release_bundle(synthetic_release_root, verify_hashes=True, use_cache=False)
     assert bundle["calibration"]["q"] > 0
 
     tampered = copy.deepcopy(bundle)
@@ -76,6 +76,12 @@ def test_r2_bundle_hash_verification_fails_closed():
     k1 = compute_r2_cache_key(dummy_pred, tampered, widget_bundle_sha256="1" * 64)
     k2 = compute_r2_cache_key(dummy_pred, tampered, widget_bundle_sha256="2" * 64)
     assert k1 != k2
+
+    # Mutating a declared file must fail hash verification, even when its JSON remains valid.
+    policy = synthetic_release_root / 'configs/policy_v1.json'
+    policy.write_bytes(policy.read_bytes() + b'\n')
+    with pytest.raises(ValueError, match='Checksum mismatch'):
+        load_r2_release_bundle(synthetic_release_root, verify_hashes=True, use_cache=False)
 
 
 def test_no_gt_features_reject_gt():
@@ -129,7 +135,7 @@ def test_t15_api_r2_calibrated_end_to_end_and_edge_cases(sample_image: Path):
     assert resp.status_code == 200, resp.text
     audit = resp.json()["m31_audit"]
     _schema_validator("m31_core_output.schema.json").validate(audit)
-    assert audit["score_kind"] == "ml_calibrated"
+    assert audit["score_kind"] == "ml_uncalibrated"  # C90 calibrates burden, not box probabilities.
     assert audit["interval_status"] == "calibrated"
     assert audit["qc_flag"] is True
     assert audit["artifact_versions"]["calibration_id"].startswith("split_conformal_r2_")

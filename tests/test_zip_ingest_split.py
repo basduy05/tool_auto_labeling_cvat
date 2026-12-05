@@ -69,7 +69,7 @@ def test_ingest_cvat_xml_corrupt_and_duplicate_detection(tmp_path: Path):
     assert res.predictions_by_image["dup_a"]["boxes"][0]["confidence"] == pytest.approx(0.91)
 
 
-def test_ingest_yolo_txt_and_split_strategies(tmp_path: Path):
+def test_ingest_yolo_txt_and_split_strategies(tmp_path: Path, r2_unit_runtime):
     img1 = _make_jpg_bytes(200, 100, (10, 20, 30))
     img2 = _make_jpg_bytes(200, 100, (90, 110, 130))
     img3 = _make_jpg_bytes(200, 100, (150, 170, 190))

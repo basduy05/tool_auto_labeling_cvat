@@ -1,0 +1,428 @@
+{
+  "schema_version": "m31.t24.test_results.v1",
+  "task_id": "T-24",
+  "status": "BLOCKED",
+  "task_done": false,
+  "review_status": "PENDING",
+  "assessed_at_utc": "2026-12-05T02:27:02.194643+00:00",
+  "repository": "D:\\tool_auto_labeling_cvat",
+  "commit": "7967cb98b7ddb0700a63369fded93ec07a5934ad",
+  "working_tree": [
+    " M m31_core/estimator.py",
+    " M tests/test_hub_api_and_cvat_bridge.py",
+    " M tests/test_t13_t14_t15.py",
+    " M tests/test_zip_ingest_split.py",
+    "?? m31/t24_plan.json",
+    "?? reports/m31_t09_tu_kiem_thu/",
+    "?? scratch/m31_hub_runs/",
+    "?? tests/conftest.py",
+    "?? tests/test_t24_release_guards.py",
+    "?? tools/m31_t24/"
+  ],
+  "python": "3.13.0 (tags/v3.13.0:60403a5, Oct  7 2024, 09:38:07) [MSC v.1941 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "source_workbook_sha256": "1b5fd2552cd331d4c416dbaad462d2502ca264ef4d5bce99e3f634a19548d9a5",
+  "plan_sha256": "c25eaed44297a7c176b70eba8f1a687cd424227008562ccaa0bc70f7f29cf267",
+  "protected_inputs_sha256": {
+    "artifacts/m31_t13/artifact_manifest.json": "2737e96d9deb5d31bdc75a22180c51ec7d9739e246616056fc242b4f05c499f4",
+    "artifacts/m31_t13/estimator.pkl": "bce1bde272bb4bda92afc063ce04f5bbaaa083a094ae46b024b402fd96370d19",
+    "artifacts/m31_t13/feature_schema.json": "7efaa948c664998c29db6427516154691d4062071fafec761b743211dc9b7a0a",
+    "artifacts/m31_t13_v2/artifact_manifest.json": "a31597d523d56129968b04e6c0c808295682ed04da64233cf0a8f80ba338ef36",
+    "artifacts/m31_t13_v2/estimator.pkl": "09eed65a908b571ea5ed7382020db3abcc08b44d90a54cd8eff719b01027ef36",
+    "artifacts/m31_t13_v2/feature_schema.json": "7efaa948c664998c29db6427516154691d4062071fafec761b743211dc9b7a0a",
+    "artifacts/m31_t13_v3/artifact_manifest.json": "b53956b930d6db1bc830e0dd9eb6189a8ab4edd5f0f7df7e861bd4cdfdf4abc8",
+    "artifacts/m31_t13_v3/estimator.pkl": "1bea779dd47a8d4b4f522829ece75dd50aed55861d46e290ef0aa35c3a3c5acb",
+    "artifacts/m31_t13_v3/feature_schema.json": "7efaa948c664998c29db6427516154691d4062071fafec761b743211dc9b7a0a",
+    "artifacts/m31_t14_v1/calib_residuals.jsonl": "1278c84981223f94d3ed57bc3ef5025955055345862733999bba251f8099aac3",
+    "artifacts/m31_t14_v1/calibration.json": "c20ca9d315486affcfc5b8e74d6181653fc3e933e7584895d66f938bf3fff656",
+    "artifacts/m31_t14_v1/execution_plan.json": "c7b6dfef7744129d1ed99bad89575297d7a079d81b49d60fce01de7299350752",
+    "artifacts/m31_t14_v1/policy.json": "d8c8b6d5fab49cf55600566117707aa24ecface5011e371fbd8778d0063af7d5",
+    "artifacts/m31_t14_v1/release_manifest.json": "a7e8ae7d81bd4623a9bfb2b339066e8430ceffe94f1f7cfa26059185f7c16b50",
+    "artifacts/m31_t14_v1/runtime_checks.json": "05efaf73489234987b4496d88ba582f4a31cce570cfb13d6fcc2c37eabb31ce1",
+    "artifacts/m31_t14_v1/runtime_source/m31_core/conformal.py": "c1648f94b9d2c9b817d968c154e9cb33eba93c3f7946f2db03b76e6c2d78e128",
+    "artifacts/m31_t14_v1/runtime_source/m31_core/release.py": "abea890530b8a34fd4bd838bd59efc318220c859f1afe8c1d8de0bb7c9282efa",
+    "artifacts/m31_t14_v1/split_audit.json": "0e63647dbf28e3e26ccf9071753f5199dd2384dbd56249128c544eaebb38b21c",
+    "artifacts/m31_t14_v1/tune_policy_comparison.csv": "d248a08e985ea32031f171f6a23c7778a3ea15b7d6c164092d31561987cb26af",
+    "artifacts/m31_t14_v1/tune_policy_selection.json": "a07e3b742b16584063c390d1994e30015bccfdef0b6a1ea705141c7adc7c1734",
+    "artifacts/m31_t14_v1/tune_runtime_audit.jsonl": "89f8ad50df52a645f322ec4d50df84132bae19ee09041988274a5b0173dc9be5",
+    "artifacts/m31_t14_v1_r1/calib_residuals.jsonl": "1278c84981223f94d3ed57bc3ef5025955055345862733999bba251f8099aac3",
+    "artifacts/m31_t14_v1_r1/calibration.json": "c20ca9d315486affcfc5b8e74d6181653fc3e933e7584895d66f938bf3fff656",
+    "artifacts/m31_t14_v1_r1/execution_plan.json": "c7b6dfef7744129d1ed99bad89575297d7a079d81b49d60fce01de7299350752",
+    "artifacts/m31_t14_v1_r1/policy.json": "d8c8b6d5fab49cf55600566117707aa24ecface5011e371fbd8778d0063af7d5",
+    "artifacts/m31_t14_v1_r1/release_manifest.json": "3250132d9bccef8ee3d153a93760e4d25e440c5088e42380f92eae9c0e0781fb",
+    "artifacts/m31_t14_v1_r1/runtime_checks.json": "9964f1f241a1ef1c7f25c4e0fa0e6411c0e37c75404fba6a3291150d49b41bc1",
+    "artifacts/m31_t14_v1_r1/runtime_source/m31_core/conformal.py": "c1648f94b9d2c9b817d968c154e9cb33eba93c3f7946f2db03b76e6c2d78e128",
+    "artifacts/m31_t14_v1_r1/runtime_source/m31_core/release.py": "92ce038e9f95ddda0798e44a83a8f7fe0455cb187ae054f574779a0f1212e233",
+    "artifacts/m31_t14_v1_r1/split_audit.json": "0e63647dbf28e3e26ccf9071753f5199dd2384dbd56249128c544eaebb38b21c",
+    "artifacts/m31_t14_v1_r1/tune_policy_comparison.csv": "d248a08e985ea32031f171f6a23c7778a3ea15b7d6c164092d31561987cb26af",
+    "artifacts/m31_t14_v1_r1/tune_policy_selection.json": "a07e3b742b16584063c390d1994e30015bccfdef0b6a1ea705141c7adc7c1734",
+    "artifacts/m31_t14_v1_r1/tune_runtime_audit.jsonl": "e7c4c402e7a13ad8c0cc20c8c75afa432474bbddcefeaa7dd247df04d94331cf",
+    "configs/contracts/datacontract_day10_standard.yaml": "a0c95f24420c369394bbef71572390623e3227b6c7f7cbd783cadb555004ca45",
+    "configs/contracts/datacontract_dms_face_pose.yaml": "e5e2d519e3339574cca839e2a7f8f45a07715bdfaadc04316ac73174d5ffe80d",
+    "configs/contracts/datacontract_job33_traffic.yaml": "d758aab18c3383853dcd6e5d072793d9b1811b85a0914543cd2753d98648ef65",
+    "configs/contracts/datacontract_strict_production.yaml": "bc2e45a02eb4c9a38129359a4c27018177eba46a4840121134cf05d097b75a3a",
+    "configs/m31/bdd10_scope_template.json": "2f74027bd63ad52bbe916806e0888c4e55bdf54354b6cb4267800151888ad40a",
+    "configs/m31/scope_bdd10.json": "f7a0d298c86caacedfe58cc664887844595107a1df55886a48bd43f0606623d3",
+    "configs/m31/t03_candidates_frozen.json": "17c8ed5d39000434b47bc92dec4969bee4cd6b6f8a8e3d204e7a2d07f4eb1b8d",
+    "configs/m31/t03_candidates_template.json": "7bc369de4ad0db57472dcd1ea364a5ac3aebaf271b7135a5ba06de6f318178aa",
+    "configs/policy_v1.json": "5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85",
+    "configs/road_day11_tags.csv": "9a7b0885ad2332248ba272c1a1ee2f2c5bc6b68f97a7101042128ed2e1567447",
+    "configs/rules_v1.json": "f8fe640e83af529c9d03e3732d02ab3e8e8f73d8b1dc4b3b9506490d93749228",
+    "configs/t04_matching_decision_20261203.json": "9132307ae146406ca609b5a245fb868cd0a818252e0779d7be8ef0593b20122c",
+    "configs/t13_v1.json": "b94cc54e7bb19ecfac34308c86ffbd88528d405cf1fb823f1add058d3bdb9878",
+    "configs/t13_v2_review.json": "ad19c9ffc85ed0ceb6288e0d70277f70766977afe545d81f89731af651873fed",
+    "configs/t13_v3_upstream.json": "728827c1d9a253f941b3196bf5fc4e4b11f0e450e4460ed32d5692ee31271b21",
+    "configs/t14_v1_plan.json": "e7fcba7e45e22d812e1114524acd181525360925d8802509ec791ac3eecdd472",
+    "data/manifest.jsonl": "d3c74040acb92046ca8ac028622a68e9a67c69665cb7d10945e407ff6789a825",
+    "data/pilot_manifest.jsonl": "c6e528731a67608cd41017de1363f60b507cfb8dd29b26e1568c5e51d7f9d8c0",
+    "detector_adapter.py": "7387e851f60e6a5063996e5dde61d89f9eb4114c3384268d7abe331fbd8363aa",
+    "m31/M31_Ke_Hoach_Phan_Cong_5_Thanh_Vien.xlsx": "1b5fd2552cd331d4c416dbaad462d2502ca264ef4d5bce99e3f634a19548d9a5",
+    "m31/schema/m31_core_output.schema.json": "340ce30ec07237a3266a195f312885a6fcc7162018bf29cc93c53c1d626ba928",
+    "m31_core/cli.py": "bbff3c218c82eafa4ab95650fdb931af0bcbe7fb5a47616f4a2cc72fd2985387",
+    "m31_core/estimator.py": "4e802f6081b5ed1e62abbc7056d9829dc99cce5e125f55277bc45df772511ec8",
+    "m31_core/features.py": "f51140ed97d70fb32619f9fb84ea66507864fec4fe08f554bb39e36966325e91",
+    "m31_core/telemetry.py": "0809ca0c8aea29ca063c8638ecfa8317012acba21307cbc26beabbe43f0feaed",
+    "releases/T04_R2_20261203/.gitattributes": "a3536ee644b3f2816de242f9f4c1d6891917791f841878ac688dcc72885545be",
+    "releases/T04_R2_20261203/README.md": "e23d9c6d935ccb1c3fedf86dc4e9120498b461f7d27c8c3413869a46833ce2a6",
+    "releases/T04_R2_20261203/evaluator_regression.json": "8a4a6780b1663f837a3dfee0dc45b458ba4149bc892046e68cbd8b68d6117d05",
+    "releases/T04_R2_20261203/manifest.jsonl": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+    "releases/T04_R2_20261203/t13_config.json": "c14856ad35428306c256e6b540d5461ac23e7b9adee95c6bf1c5c05412650563",
+    "releases/T04_R2_20261203/t13_input_receipt.json": "4763d27ead74ed06309ca23db8ba15c8264a28676b2db8ec8f88cca18dd39f5c",
+    "releases/T04_R2_20261203/t13_model/artifact_manifest.json": "5f1d0a0d2e343b4a9abfa79b22cd92106ca96c0fa0aef3368cd9eb3f363dc7c7",
+    "releases/T04_R2_20261203/t13_model/estimator.pkl": "c3f43abf7057c34fe97448f2e4b38e8c96830d14225d5bcbb516387df0a111a8",
+    "releases/T04_R2_20261203/t13_model/feature_schema.json": "7efaa948c664998c29db6427516154691d4062071fafec761b743211dc9b7a0a",
+    "releases/T04_R2_20261203/t13_r2_loader.patch": "2a33c9e2fc887bb78c6c6d94439da89f7dae1ddc8ebdc961962507bcf815d383",
+    "releases/T04_R2_20261203/t13_reports/class_metrics.csv": "3d8865053e7b803c0a2ae2f83c2afce7eda52fc83a34369f4863014d14553b19",
+    "releases/T04_R2_20261203/t13_reports/data_checks.json": "6f6a94557b70a19aefeb3a4405e7fe4c6ca9662a02fb2ac4b5997efb8839fcc8",
+    "releases/T04_R2_20261203/t13_reports/experiment_plan.json": "a98fe0d2ce168c4a70e1b79a51d3db9ccfabc0c17354f1b610a1bcd836e12fdf",
+    "releases/T04_R2_20261203/t13_reports/runtime_smoke.json": "8fb193ad21a8f3034669992a78d86a48fbb0b7c3a88fc35509e3eda62cd2cee6",
+    "releases/T04_R2_20261203/t13_reports/selected_tune_audit.jsonl": "5862817de0d1d06dd1d4d85fe17968857b15cf974cbcad460c9231025c813dac",
+    "releases/T04_R2_20261203/t13_reports/selection.json": "93a52e192eab4b14923378f9451caec4468839a07da9b81e1d0a0f325d71845d",
+    "releases/T04_R2_20261203/t13_reports/test_log.txt": "f29835dfb3b94158f8ee505c0edd412e788ba310c6d64fdc49a61aa04daaebdc",
+    "releases/T04_R2_20261203/t13_reports/test_results.json": "5119fb81a777bfe5b73b6d191d96de6ff013a93bf68e6a3bdbf9e3f2c5cda2ea",
+    "releases/T04_R2_20261203/t13_reports/tune_comparison.csv": "1e723cef73c79763aa0e502c470196774b61441f700514de20a53073f35f0a8a",
+    "releases/T04_R2_20261203/t13_reports/tune_predictions.jsonl": "d734992a2f9cda0be2358d8cf8aa1de75f9111003255be69049b4300c9050ffc",
+    "releases/T04_R2_20261203/targets.jsonl": "b1bd4141a0bdf4b10d94256af21e94fa53427a0f1b7ecc6ff05773e71b803123",
+    "releases/T04_v2_20261203/.gitattributes": "a3536ee644b3f2816de242f9f4c1d6891917791f841878ac688dcc72885545be",
+    "releases/T04_v2_20261203/CHANGELOG.md": "f05ba5d21b0e23c14f4efef6714c2ab961cc5641c7ad960f367313294b66b911",
+    "releases/T04_v2_20261203/decisions_and_diff.json": "20f6063081d5b478231418264f0a22490b1977c657ec1f0bc17910e53eae448c",
+    "releases/T04_v2_20261203/evaluator_regression.json": "1c7cdb3cbb754c2373ca34c458d01e12b042515a424e77a696963022e5a5cfa5",
+    "releases/T04_v2_20261203/gt/b4e3816e-6cd8a1fe.json": "bbe6f2aa92e72692add7a01b8354906edfbbaf58994b68e585ce49f2d0c43119",
+    "releases/T04_v2_20261203/gt/b8a835db-a66cff4d.json": "741bba4c21415b8c144021df2ecdd5b17900fd2f5e41ad98e4db418ba932ab07",
+    "releases/T04_v2_20261203/gt/ba4bcdc5-06e22f87.json": "a692922aaf836b9d0825efb209a66330d92aeb109ed14746a6abf34ed7c38322",
+    "releases/T04_v2_20261203/gt/c1504278-565f9d8f.json": "9f0216fbead06257b1a68c6c724c2b852dd091dd9abc454e29dda114987fe422",
+    "releases/T04_v2_20261203/manifest.jsonl": "cd1791b3baaf809e68a7595d277f4e5d7cfba3471dc886f39f3c1069957e7bfd",
+    "releases/T04_v2_20261203/targets.jsonl": "e0e465c90937ef3a9ac8fdb220a83a06f73a15b2addaeb04b1697e86e764528c",
+    "releases/rc_v1/integration_checks.json": "d44f9d96aa7f66e767d2c786a2456f7da8e2512e4afeba1e1c3d7b065604418d",
+    "releases/rc_v1/release_candidate.json": "b4af5b958aa7c6a6af2efef7196588b15964756d304c26d93f8eabb9b6c9f124",
+    "reports/m31_t04/targets.jsonl": "bb19575ff42eb0d78d465613dac84cd26bb22941bb8724ff17886846ec76aa6c",
+    "reports/m31_t13/estimator.pkl": "c76ada13e701b06e64fb2dc0f0207234f09f3dc2f7569ad23310220f1c129c85",
+    "reports/m31_t13/feature_schema.json": "ab1a3049eaa1f5fc188076e81b7c1f88de6dbec14783dd0be4b3e492f354f88d",
+    "reports/m31_t13/selection.json": "aab8e56f5f45b9892d2ff026c3aa2f33ac1f36c2c27b02093473b615f6acd6ab",
+    "reports/m31_t14/calibration.json": "63dac4dc523a276c0e2081eea02463cea4099fd166052161f3c795e1c82d053e",
+    "reports/m31_t14/policy.json": "5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85",
+    "reports/m31_t14/release_manifest.json": "9e419a3d94fc888e39702f4a88be179b78d83022b7dd215fa9a11d138447eb43",
+    "reports/targets_review.csv": "82ee5d151ba90e7d7c34e62a3efcb87382bf3aef1ceff0a29a035e28c6cba586",
+    "server.py": "927c93bd01d96cbbc148460f42be450b9f78512fd9e6bfbb73913501a73235ba",
+    "weights/bdd10_best.pt": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0"
+  },
+  "scope_note": "Suite tests/ của M31. T-10 smoke 100 ảnh và root test_*.py của AutoCVAT không nằm trong lệnh này; không tuyên bố chạy toàn bộ CI hoặc live CVAT.",
+  "preflight": [
+    {
+      "command": [
+        "C:\\Users\\Laptop\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verify_and_lock_rc.py",
+        "--check"
+      ],
+      "returncode": 1,
+      "status": "FAIL",
+      "log": "preflight_1.log"
+    },
+    {
+      "command": [
+        "C:\\Users\\Laptop\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "scripts/check_t02_manifest.py",
+        "--root",
+        "."
+      ],
+      "returncode": 0,
+      "status": "PASS",
+      "log": "preflight_2.log"
+    },
+    {
+      "command": [
+        "C:\\Users\\Laptop\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/propagate_bundle.py",
+        "--check"
+      ],
+      "returncode": 0,
+      "status": "PASS",
+      "log": "preflight_3.log"
+    }
+  ],
+  "tests": {
+    "command": [
+      "C:\\Users\\Laptop\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+      "-B",
+      "-X",
+      "utf8",
+      "-m",
+      "pytest",
+      "-q",
+      "tests",
+      "--ignore=tests/test_t10_mvp.py",
+      "--disable-warnings",
+      "--tb=short",
+      "--junitxml=C:\\Users\\Laptop\\Documents\\Codex\\2026-12-02\\new-chat\\outputs\\T24_ThucHien_20261205\\T24_20261205T022702_028246Z\\junit.xml"
+    ],
+    "returncode": 1,
+    "status": "FAIL",
+    "log": "pytest.log",
+    "passed": 139,
+    "failed": 2,
+    "errors": 0,
+    "skipped": 0,
+    "total": 141,
+    "failed_cases": [
+      "tests.test_rc_integrity::test_rc_manifest_checksums_and_baseline_match",
+      "tests.test_t13_t14_t15::test_t15_api_r2_calibrated_end_to_end_and_edge_cases"
+    ],
+    "skipped_cases": [],
+    "by_file": {
+      "tests/test_hub_api_and_cvat_bridge.py": {
+        "passed": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_m31_t05.py": {
+        "passed": 7,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_rc_integrity.py": {
+        "passed": 0,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t03_benchmark.py": {
+        "passed": 7,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t04_r2_comparison.py": {
+        "passed": 9,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t07_profiler.py": {
+        "passed": 6,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t09_api.py": {
+        "passed": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t09_rules.py": {
+        "passed": 19,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t13.py": {
+        "passed": 12,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t13_revision.py": {
+        "passed": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t13_t14_t15.py": {
+        "passed": 4,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t14.py": {
+        "passed": 15,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_t24_release_guards.py": {
+        "passed": 27,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_targets.py": {
+        "passed": 17,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "tests/test_zip_ingest_split.py": {
+        "passed": 3,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    }
+  },
+  "tested_source_sha256": {
+    "detector_adapter.py": "7387e851f60e6a5063996e5dde61d89f9eb4114c3384268d7abe331fbd8363aa",
+    "m31_core/__init__.py": "b5ee6372c2df1bd87ee5033795ac40f955f04dc3ed5711be25c5101d29bfdad4",
+    "m31_core/autoqc.py": "dded66c21a9be7a6f85419b80f70c1018a66999e00f117e77eaa4fb3ddc25304",
+    "m31_core/baselines.py": "0de28403066947c4ee41d0dc766f85941b1171032d05889b5bb590e171ac5ccc",
+    "m31_core/batch_audit.py": "6b633c25b987612de8c66cc46b00f27fc91bc7d31425c2457bbf39618923aac2",
+    "m31_core/cli.py": "bbff3c218c82eafa4ab95650fdb931af0bcbe7fb5a47616f4a2cc72fd2985387",
+    "m31_core/conformal.py": "c1648f94b9d2c9b817d968c154e9cb33eba93c3f7946f2db03b76e6c2d78e128",
+    "m31_core/cvat_bridge.py": "b626f567678a3502928c43ffd36a16ce0af342d4c952a2bb6f4285516d12f360",
+    "m31_core/estimator.py": "4e802f6081b5ed1e62abbc7056d9829dc99cce5e125f55277bc45df772511ec8",
+    "m31_core/evaluator.py": "7ee344035256a6fdf2dd494dcce8046e38c806e397ba86dd856c2bd9a811a12c",
+    "m31_core/exporter.py": "4ea211eba8170b8c835320ba27dec7d96b5e83bf1269c2796ad151078261e115",
+    "m31_core/features.py": "f51140ed97d70fb32619f9fb84ea66507864fec4fe08f554bb39e36966325e91",
+    "m31_core/guards.py": "e9d26ec2a994773a577a9f6289b4d68b8075123c88254a20c29ca2aaec833e8f",
+    "m31_core/metadata.py": "8b5f21e59e6ba372d87c42e6a0e7dc0ae29cbdd4651d8d2c360008ed6dac4c3a",
+    "m31_core/ml_estimator.py": "b78592440b813a5086c266fc5f45cc27f5995fec3f0fe14119014832d29dbbd3",
+    "m31_core/release.py": "92ce038e9f95ddda0798e44a83a8f7fe0455cb187ae054f574779a0f1212e233",
+    "m31_core/router_rules.py": "91744152c471aa2f1c651cfb40ccf653766990ca85b3566919861a01c6c2beb4",
+    "m31_core/telemetry.py": "0809ca0c8aea29ca063c8638ecfa8317012acba21307cbc26beabbe43f0feaed",
+    "m31_core/zip_ingest.py": "f50f2a774f44c2f8bd25849a745b10c97fd2163e9dcfef655638c63fadd7cd13",
+    "server.py": "927c93bd01d96cbbc148460f42be450b9f78512fd9e6bfbb73913501a73235ba",
+    "tests/conftest.py": "8bf0f66a5bfb46a685faff9e2dbcfb827586ddac7edf6fed27bccf8507c3fa63",
+    "tests/test_hub_api_and_cvat_bridge.py": "c3ab5b159e0fa833d6f60579a3a3da64c29ce1fe99676ca9e3fc1bdd1e73402b",
+    "tests/test_m31_t05.py": "0b988c3e1bc26dbc1dadf880b92ea0bbd853b41d4616a40a943f54b75c05bd62",
+    "tests/test_rc_integrity.py": "b00fcffa623b14f139c8b779b35d2944985cb392de253881315a86264c679cd0",
+    "tests/test_t03_benchmark.py": "e63f8cf7eddea1f70ba4fdc47e787ff26f71e5439a4c2747d5c7ddc6abcf9bab",
+    "tests/test_t04_r2_comparison.py": "236df66f829eb96217ab00d252a80b31b64ec65811f008e4fef2bb99c02c3997",
+    "tests/test_t07_profiler.py": "ee72753a9b85f16289a7fdf13ca7d32f0123a3ce9f604411ccbc385ebe28a6ad",
+    "tests/test_t09_api.py": "ef91492b0cb9ade74a0bc7887539ab212008521663a50db398bb1895321ec5b9",
+    "tests/test_t09_rules.py": "b5cb05b79fd758076cf2b3c01545bea0a14e1e13eebcaef43734b8fbd73f4932",
+    "tests/test_t10_mvp.py": "1b8750c866fc26e724769f2257a64370b8ca6ed01f18842f62990788732e1e2c",
+    "tests/test_t13.py": "fd6d098183bb462dec1b30d90dbd09580c41aed5f2e4863269b2a5495ea9951d",
+    "tests/test_t13_revision.py": "a3178b31ce03acd836b5f81f4740e4b5d84f1c900501d3c71a54f010c2c04f7b",
+    "tests/test_t13_t14_t15.py": "f6dc8ccd5c7230ec4f22cc5278601f01741a13f3ec1594012337f19c7d9b8e5b",
+    "tests/test_t14.py": "cff8d12b897c7754c2524c1bcf97111c2cc66c36b073c9577e4f2b9a922fefcd",
+    "tests/test_t24_release_guards.py": "00d6950c4067b0806c1ed791477cb230719c796e901a4dc5a47fd5a1ae0f249a",
+    "tests/test_targets.py": "34e0b450d947576d72448688fb33736ae82545d07782a86ee42f1c413742a82f",
+    "tests/test_zip_ingest_split.py": "b4a9e4d97b9081571498684eb73d571927d3b8d52f0fd0da20a283b9f66232f6",
+    "tools/m31_t24/__init__.py": "75d101fdb423c290d2109f95b6fb230d5836a8460e47b2b64261ed338e14eef1",
+    "tools/m31_t24/release_diagnostics.py": "178616ad40fb1b1b6ce221ddf0f5af32f93a53a8259e6e44be55d421e1d586a9",
+    "tools/m31_t24/run.py": "a03533801b78d0b9d3633f6cf711ca7ab042b766d8b8eb19a054f00f27739694"
+  },
+  "release_diagnostics": [
+    {
+      "path": "weights/bdd10_best.pt",
+      "expected_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+      "actual_sha256": "47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0",
+      "status": "MATCH"
+    },
+    {
+      "path": "reports/m31_t13/selection.json",
+      "expected_sha256": "f3e5a2b17cf99a623fc4513fc05f0441773ec7ee6c646c8429125e3b38259a75",
+      "actual_sha256": "aab8e56f5f45b9892d2ff026c3aa2f33ac1f36c2c27b02093473b615f6acd6ab",
+      "status": "FORMATTING_MISMATCH",
+      "matching_serialization": {
+        "indent": 2,
+        "sort_keys": false,
+        "ensure_ascii": false,
+        "ending": "''",
+        "newline": "'\\r\\n'"
+      }
+    },
+    {
+      "path": "reports/m31_t13/feature_schema.json",
+      "expected_sha256": "c486ed42c083ef04348ad304e7adb40e52887677d36ab5248fe2188c3621ed89",
+      "actual_sha256": "ab1a3049eaa1f5fc188076e81b7c1f88de6dbec14783dd0be4b3e492f354f88d",
+      "status": "FORMATTING_MISMATCH",
+      "matching_serialization": {
+        "indent": 2,
+        "sort_keys": false,
+        "ensure_ascii": false,
+        "ending": "''",
+        "newline": "'\\r\\n'"
+      }
+    },
+    {
+      "path": "reports/m31_t14/calibration.json",
+      "expected_sha256": "a0e824b5f39cd12228cfffc18de1bb61cffe897f512a276027b4d2d41f2fc54a",
+      "actual_sha256": "63dac4dc523a276c0e2081eea02463cea4099fd166052161f3c795e1c82d053e",
+      "status": "FORMATTING_MISMATCH",
+      "matching_serialization": {
+        "indent": 2,
+        "sort_keys": false,
+        "ensure_ascii": false,
+        "ending": "''",
+        "newline": "'\\r\\n'"
+      }
+    },
+    {
+      "path": "reports/m31_t14/policy.json",
+      "expected_sha256": "9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719",
+      "actual_sha256": "5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85",
+      "status": "FORMATTING_MISMATCH",
+      "matching_serialization": {
+        "indent": 2,
+        "sort_keys": false,
+        "ensure_ascii": false,
+        "ending": "''",
+        "newline": "'\\r\\n'"
+      }
+    },
+    {
+      "path": "configs/policy_v1.json",
+      "expected_sha256": "9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719",
+      "actual_sha256": "5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85",
+      "status": "FORMATTING_MISMATCH",
+      "matching_serialization": {
+        "indent": 2,
+        "sort_keys": false,
+        "ensure_ascii": false,
+        "ending": "''",
+        "newline": "'\\r\\n'"
+      }
+    },
+    {
+      "path": "configs/m31/scope_bdd10.json",
+      "expected_sha256": "af8943ac61259dd0410f68ad7a0007432d54d80c0e8ebadf10e70d065a262c73",
+      "actual_sha256": "f7a0d298c86caacedfe58cc664887844595107a1df55886a48bd43f0606623d3",
+      "status": "MISMATCH"
+    },
+    {
+      "path": "m31/schema/m31_core_output.schema.json",
+      "expected_sha256": "9371df6be323a27b1004f1cb61871c7d40f54f8bcd6fa950a17558aeb5c410b2",
+      "actual_sha256": "340ce30ec07237a3266a195f312885a6fcc7162018bf29cc93c53c1d626ba928",
+      "status": "MISMATCH"
+    },
+    {
+      "path": "reports/m31_t13/estimator.pkl",
+      "expected_sha256": "c76ada13e701b06e64fb2dc0f0207234f09f3dc2f7569ad23310220f1c129c85",
+      "actual_sha256": "c76ada13e701b06e64fb2dc0f0207234f09f3dc2f7569ad23310220f1c129c85",
+      "status": "MATCH"
+    }
+  ],
+  "missing_mapped_test_files": [],
+  "protected_input_changes": []
+}

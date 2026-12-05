@@ -1,0 +1,196 @@
+{
+  "schema_version": "m31.t24.preparation.v1",
+  "task_id": "T-24",
+  "title": "Kiểm thử lõi, policy và dữ liệu",
+  "owner": "Hoàng Nhật Anh",
+  "reviewer": "Phạm Mạnh Hùng",
+  "source": {
+    "workbook": "m31/M31_Ke_Hoach_Phan_Cong_5_Thanh_Vien.xlsx",
+    "sheet": "2_WBS_Chi_Tiet",
+    "range": "A28:T28"
+  },
+  "schedule": {
+    "start": "2026-12-07T09:00:00+07:00",
+    "deadline": "2026-12-08T21:00:00+07:00",
+    "execution_hours": 3.25,
+    "priority": "P0"
+  },
+  "formal_dependency": "T-14",
+  "required_inputs": "Core và frozen artifacts.",
+  "required_outputs": [
+    "tests/",
+    "test_results.json"
+  ],
+  "acceptance": "Các test chức năng bắt buộc đều pass; không đợi cuối dự án mới viết test targets/split.",
+  "fallback": "Lỗi scientific target hoặc leak chặn learned release; rules/fixture mode phải được gắn nhãn đúng.",
+  "requirements": [
+    {
+      "id": "T24-01",
+      "requirement": "Matcher công sửa: mỗi pred/GT được dùng tối đa một lần; empty, duplicate, missed, ignore và unsupported không bị bỏ qua.",
+      "source_cell": "D28 (1, 2)",
+      "tests": [
+        "tests/test_targets.py",
+        "tests/test_t04_r2_comparison.py"
+      ],
+      "note": "Primary 0.50/0.75; R2 0.10/0.50 là đối chiếu theo quyết định hiện tại. Không tự đổi targets."
+    },
+    {
+      "id": "T24-02",
+      "requirement": "Evaluator sai lớp phải TP=0, FP=1, FN=1; AP dùng confidence ranking, thiếu COCOeval phải ghi N/A.",
+      "source_cell": "D28 (5)",
+      "tests": [
+        "tests/test_m31_t05.py",
+        "tests/test_targets.py",
+        "tests/test_t03_benchmark.py"
+      ],
+      "note": "Không suy AP từ mean precision hoặc từ matcher edit-units."
+    },
+    {
+      "id": "T24-03",
+      "requirement": "Missing/resolved weights, SHA-256/model identity mismatch và confidence 0..100 -> 0..1 được kiểm tra.",
+      "source_cell": "D28 (1, 5)",
+      "tests": [
+        "tests/test_m31_t05.py",
+        "tests/test_t03_benchmark.py",
+        "tests/test_t07_profiler.py"
+      ],
+      "note": "Không thay detector âm thầm hoặc dùng weights khác để làm test xanh."
+    },
+    {
+      "id": "T24-04",
+      "requirement": "Empty/invalid/missing class, missing metadata, unsupported và gray box có hành vi an toàn; đủ ba route + QC.",
+      "source_cell": "D28 (2)",
+      "tests": [
+        "tests/test_t09_rules.py",
+        "tests/test_t09_api.py",
+        "tests/test_t13.py",
+        "tests/test_t14.py",
+        "tests/test_t24_release_guards.py"
+      ],
+      "note": "Gray box giữ để review; không tự bỏ QC hoặc tự nộp nhãn."
+    },
+    {
+      "id": "T24-05",
+      "requirement": "GT/targets bị từ chối ở inference, kể cả trường lồng nhau; API/CLI/extractor không đọc GT online.",
+      "source_cell": "D28 (2)",
+      "tests": [
+        "tests/test_t09_rules.py",
+        "tests/test_t09_api.py",
+        "tests/test_m31_t05.py",
+        "tests/test_t13.py",
+        "tests/test_t13_t14_t15.py"
+      ],
+      "note": "GT chỉ thuộc evaluator/fit/calibration offline được chỉ định."
+    },
+    {
+      "id": "T24-06",
+      "requirement": "Conformal dùng order statistic ceil((n+1)*0.90), clipping tại 0, q cố định; thiếu/không độc lập phải báo chưa hiệu chuẩn.",
+      "source_cell": "D28 (1)",
+      "tests": [
+        "tests/test_t14.py",
+        "tests/test_t13_t14_t15.py",
+        "tests/test_t24_release_guards.py"
+      ],
+      "note": "C90 cho B_full; không coi đó là xác suất box đúng."
+    },
+    {
+      "id": "T24-07",
+      "requirement": "Version/hash mismatch của detector, estimator, calibration, policy, schema, scope và widget không bị bỏ qua.",
+      "source_cell": "D28 (1, 5)",
+      "tests": [
+        "tests/test_t13.py",
+        "tests/test_t14.py",
+        "tests/test_t13_t14_t15.py",
+        "tests/test_rc_integrity.py",
+        "tests/test_t24_release_guards.py"
+      ],
+      "note": "Không chạy --lock hoặc tắt verify_hashes để che lỗi RC."
+    },
+    {
+      "id": "T24-08",
+      "requirement": "Split/scene/hash separation; không fit/tune bằng Calib/Test/Pilot; raw boxes và unsupported giữ nguyên.",
+      "source_cell": "D28 (3)",
+      "tests": [
+        "tests/test_t03_benchmark.py",
+        "tests/test_t07_profiler.py",
+        "tests/test_t09_rules.py",
+        "tests/test_t13.py",
+        "tests/test_t13_revision.py",
+        "tests/test_t14.py"
+      ],
+      "note": "Kiểm tra manifest không thay thế xác minh provenance checkpoint hoặc đọc lại toàn bộ ảnh/GT."
+    },
+    {
+      "id": "T24-09",
+      "requirement": "API/CLI/export round-trip và widget bundle nhất quán; ghi rõ mô phỏng, fixture, cache hoặc model thật.",
+      "source_cell": "D28 (1, 3, 5)",
+      "tests": [
+        "tests/test_m31_t05.py",
+        "tests/test_t09_api.py",
+        "tests/test_hub_api_and_cvat_bridge.py",
+        "tests/test_zip_ingest_split.py",
+        "tests/test_t24_release_guards.py"
+      ],
+      "note": "Live CVAT preview/apply/undo thuộc bằng chứng tích hợp T-15; TestClient/mock không thay thế."
+    }
+  ],
+  "preflight_commands": [
+    [
+      "tools/verify_and_lock_rc.py",
+      "--check"
+    ],
+    [
+      "scripts/check_t02_manifest.py",
+      "--root",
+      "."
+    ],
+    [
+      "tools/propagate_bundle.py",
+      "--check"
+    ]
+  ],
+  "pytest_args": [
+    "-q",
+    "tests",
+    "--ignore=tests/test_t10_mvp.py",
+    "--disable-warnings",
+    "--tb=short"
+  ],
+  "test_scope_note": "Suite tests/ của M31. T-10 smoke 100 ảnh và root test_*.py của AutoCVAT không nằm trong lệnh này; không tuyên bố chạy toàn bộ CI hoặc live CVAT.",
+  "implementation_notes": [
+    "T-24 bổ sung regression bằng fixture tổng hợp cho identity/version mismatch, C90, xác suất box, dữ liệu NaN/Inf và API contract; không đo độ chính xác model.",
+    "R2 trả Manual khi prediction khác detector/hash/scope hoặc ML thiếu calibration; artifact không tương thích và kết quả số học không hợp lệ bị từ chối.",
+    "Split conformal chỉ hiệu chuẩn B_full: score_kind của box giữ ml_uncalibrated, interval_status của burden có thể calibrated.",
+    "Test Hub/ZIP dùng ảnh và model boundary tổng hợp có tên rõ ràng; parser/core/export chạy thật. Kiểm tra RC thực và detector thật vẫn giữ riêng, không được coi fixture là bằng chứng learned release.",
+    "Không đổi targets, weights, model fit, q hoặc policy. Mã runtime đã sửa cần được Duy đưa vào RC mới sau review; không ghi lại checksum cũ để che lỗi."
+  ],
+  "input_requests": [
+    {
+      "from": "Duy (T-15)",
+      "need": "Bộ RC thống nhất, commit và frozen artifacts khớp manifest; integration_checks.json hoặc blocker CVAT thật. Sửa nguyên nhân lệch version trước khi khóa lại."
+    },
+    {
+      "from": "Kiên (T-03)",
+      "need": "File weights/bdd10_best.pt đúng SHA-256 47a879aff374b22093da1744812f15b8b586e3b15b7a9b52a099f4c7d1e43ac0; model identity, labels, inference config và provenance. Các test T-05 hiện còn cần fixture yolo11n.pt."
+    },
+    {
+      "from": "Hùng (T-04 / reviewer T-24)",
+      "need": "Chốt bàn giao/review đúng primary 0.50/0.75 và bốn GT đã duyệt; bổ sung số đếm tay sau sửa. Rà theo R2 0.10/0.50 không tự thay nghiệm thu primary. Review kết quả T-24 và ghi bằng chứng, chưa điền trước xác nhận."
+    }
+  ],
+  "execution_order": [
+    "Chụp commit, môi trường và hash các đầu vào; đọc bảng đối chiếu test trước khi chạy.",
+    "Chạy preflight để thấy thiếu file, version mismatch, split và bundle.",
+    "Chạy suite đã có, lưu JUnit XML và log; ghi pass/fail/error/skip theo kết quả thật.",
+    "Khi thực hiện T-24: bổ sung đúng tình huống còn thiếu hoặc sửa lỗi thuộc phạm vi; không viết lại test đã bao phủ.",
+    "Nhận RC thống nhất rồi chạy lại nhóm bị ảnh hưởng và regression release; không fit/tune bằng Test/Pilot.",
+    "Hùng review evidence; chỉ đánh dấu Done khi các tình huống bắt buộc đạt và không còn lỗi target/leak/version chặn phát hành."
+  ],
+  "done_requires": [
+    "Các yêu cầu T24-01..T24-09 có evidence chạy đúng commit và đầy đủ tình huống bắt buộc.",
+    "Không có failed/error hoặc skip chưa giải quyết trong tình huống nghiệm thu bắt buộc; collection thành công chưa đủ.",
+    "Frozen artifacts đầy đủ và checksum đúng; không còn scientific target hoặc split leak chặn learned release.",
+    "test_results.json, log, JUnit và ghi chú môi trường/phạm vi rõ ràng; không thay bằng tỷ lệ coverage.",
+    "Phạm Mạnh Hùng thực sự review; không tự ký thay."
+  ]
+}

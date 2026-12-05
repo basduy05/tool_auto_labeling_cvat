@@ -15,7 +15,6 @@ import server
 from m31_core import cvat_bridge
 
 ROOT = Path(__file__).resolve().parent.parent
-SAMPLE_IMAGES = sorted((ROOT / "data" / "raw" / "bdd100k" / "images" / "100k" / "val").glob("*.jpg"))[:2]
 
 
 def test_hub_ui_and_telemetry_convert_endpoint():
@@ -41,13 +40,13 @@ def test_hub_ui_and_telemetry_convert_endpoint():
     jsonschema.validate(body["records"][0], schema)
 
 
-def test_dataset_zip_upload_audit_split_and_exports():
+def test_dataset_zip_upload_audit_split_and_exports(r2_unit_runtime, sample_jpegs):
     client = TestClient(server.app)
 
-    # Build a tiny real-image ZIP (2 BDD val images)
+    # Synthetic JPEGs and detector boundary; actual parsing/core/split/export run.
     zbuf = io.BytesIO()
     with zipfile.ZipFile(zbuf, "w") as zf:
-        for p in SAMPLE_IMAGES:
+        for p in sample_jpegs:
             zf.write(p, arcname=p.name)
 
     # Reject GT in default_metadata
@@ -90,7 +89,7 @@ def test_dataset_zip_upload_audit_split_and_exports():
         assert ctype in er.headers.get("content-type", "")
 
 
-def test_widget_job_audit_batch_and_gt_guard():
+def test_widget_job_audit_batch_and_gt_guard(r2_unit_runtime):
     client = TestClient(server.app)
 
     bad = client.post(
@@ -125,7 +124,7 @@ def test_widget_job_audit_batch_and_gt_guard():
     assert res["qa_queue"][0]["frame"] == 1  # zero-box frame ranked highest risk
 
 
-def test_cvat_bridge_audit_task_and_apply_tags_mocked(monkeypatch):
+def test_cvat_bridge_audit_task_and_apply_tags_mocked(monkeypatch, r2_unit_runtime):
     def fake_req_json(method, url, headers, **kwargs):
         if method == "GET" and url.endswith("/api/jobs") and "task_id" in kwargs.get("params", {}):
             return {"results": [{"id": 101, "task_id": 77, "start_frame": 0}]}
@@ -167,10 +166,21 @@ def test_cvat_bridge_audit_task_and_apply_tags_mocked(monkeypatch):
     assert tag_res.json()["tags_created"] >= 2
 
 
-def test_dev_local_update_check_job_export_and_zip_popup_parity():
+def test_dev_local_update_check_job_export_and_zip_popup_parity(r2_unit_runtime, monkeypatch):
     client = TestClient(server.app)
 
-    r_upd = client.get("/api/update/check")
+    # Deterministic dirty checkout: never fetch Git or contact GitHub from this test.
+    import subprocess
+    import urllib.request
+    def fake_git(args, **kwargs):
+        output = ' M tests/synthetic.py\n' if args[1] == 'status' else '1' * 40 + '\n'
+        return subprocess.CompletedProcess(args, 0, stdout=output, stderr='')
+    def offline(*args, **kwargs):
+        raise OSError('Synthetic update test: network disabled')
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess, 'run', fake_git)
+        patch.setattr(urllib.request, 'urlopen', offline)
+        r_upd = client.get("/api/update/check")
     assert r_upd.status_code == 200
     upd = r_upd.json()
     assert upd["local_mode"] == "dev_local_changes"

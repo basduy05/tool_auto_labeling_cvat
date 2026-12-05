@@ -1,0 +1,31 @@
+T-24 — Kiểm thử lõi, policy và dữ liệu
+Người thực hiện: Hoàng Nhật Anh. Reviewer theo kế hoạch: Phạm Mạnh Hùng (chưa xác nhận review).
+Bản nền: 7967cb9; mã đang kiểm tra có thay đổi chưa commit. SHA-256 từng file nằm trong test_results.json.
+
+Kết quả: 139 passed, 2 failed, 0 errors, 0 skipped; 28 subtests passed theo log pytest.
+Regression mới T-24: 27/27 passed. Giả lập thiếu ảnh BDD100K vẫn thu thập đủ 141 test.
+Phạm vi: tests/ M31, loại T-10 smoke 100 ảnh; không phải toàn bộ CI hoặc live CVAT.
+
+Đã thực hiện:
+- Tái hiện và sửa lỗi R2 dùng calibration công sửa để gắn nhãn box probability đã hiệu chuẩn.
+- Chặn prediction khác detector/hash/scope; giữ raw và trả Manual.
+- Chặn artifact lệch estimator/calibration/policy/checkpoint, q/order statistic không hợp lệ, NaN/Inf và xác suất không hợp lệ.
+- ML thiếu calibration không được đưa sang assisted.
+- Test Hub/ZIP/API dùng fixture tổng hợp; parser/core/export chạy thật. Không gọi đó là benchmark model.
+- Test hash loader dùng bộ fixture riêng, kiểm tra file bị sửa phải bị từ chối; kiểm tra RC thật vẫn được giữ.
+- Lấy đúng bdd10_best.pt và yolo11n.pt; xác minh SHA-256. Nguồn và hash trong weights_receipt.json.
+- Test model identity thật của T-05 đạt. API nạp được model BDD10 nhưng audit R2 bị từ chối vì checksum.
+- Không sửa targets, model fit, calibration q, policy hoặc Excel. Kiểm tra trước/sau không phát hiện thay đổi đầu vào bảo vệ.
+
+Hai test chưa đạt:
+1. test_rc_manifest_checksums_and_baseline_match: RC không khớp các file thực tế.
+2. test_t15_api_r2_calibrated_end_to_end_and_edge_cases: HTTP 422 vì checksum selection.json; không còn lỗi thiếu weights.
+
+Chẩn đoán: 5 JSON của T-13/T-14 khớp hash kỳ vọng khi serialize indent=2, CRLF và không newline cuối. Đây là mismatch định dạng. Scope/schema vẫn mismatch; mã nguồn/widget đã thay đổi cần RC tương ứng. Không tự ghi đè manifest hoặc tắt kiểm tra hash.
+
+Cần chốt tiếp:
+- Duy review runtime guard và tạo/kiểm chứng RC thống nhất cho mã hiện tại; không chỉ đổi hash để làm test xanh. Xác nhận môi trường sklearn tương thích artifact: đã quan sát cảnh báo model lưu bằng sklearn 1.9.0 trong môi trường 1.5.2.
+- Hùng review T-24 và chốt đầu vào T-04 theo primary 0.50/0.75. Bốn xác nhận đếm sau sửa trong hồ sơ main vẫn chờ; không dùng bản rà 0.10/0.50 để tự thay nghiệm thu.
+- Sau khi nhận RC đúng phiên bản, chạy lại lệnh trong BAO_CAO_T24.html. Không dùng Test/Pilot để chỉnh model/policy.
+
+Trạng thái nghiệm thu: BLOCKED bởi tính nhất quán RC và chờ review. Chưa đánh dấu Done.

@@ -1,0 +1,77 @@
+{
+  "development_images": 2000,
+  "pilot_images": 30,
+  "split_counts": {
+    "MetaTrain": 1000,
+    "Tune": 400,
+    "Calib": 300,
+    "Test": 300,
+    "Pilot": 30
+  },
+  "tune_benchmark_images": 200,
+  "tune_smoke_images": 20,
+  "pairs_checked": 10,
+  "pairwise_overlap": [
+    {
+      "left": "MetaTrain",
+      "right": "Tune",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "MetaTrain",
+      "right": "Calib",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "MetaTrain",
+      "right": "Test",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "MetaTrain",
+      "right": "Pilot",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "Tune",
+      "right": "Calib",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "Tune",
+      "right": "Test",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "Tune",
+      "right": "Pilot",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "Calib",
+      "right": "Test",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "Calib",
+      "right": "Pilot",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    },
+    {
+      "left": "Test",
+      "right": "Pilot",
+      "scene_id_overlap": 0,
+      "image_sha256_overlap": 0
+    }
+  ]
+}
+PASS: Split structure and clip/hash separation. Checkpoint provenance unverified.
