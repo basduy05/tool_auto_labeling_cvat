@@ -1,6 +1,6 @@
 {
   "source": "web_client/devtools_snippet.js",
-  "canonical_sha256_lf": "a9e1b6cb993131d1a91aadeb561e1d1f62bfaaf1052af67fddcfc79627bd3793",
+  "canonical_sha256_lf": "121b66aabffafc0c1be5b9db3276f1c2f66daac1a04a867af7944d67d6dccd14",
   "note": "canonical_sha256_lf = SHA-256 của snippet với xuống dòng LF (trùng blob git). Lệnh --check chuẩn hóa LF trước khi so sánh các bản bundle.",
   "targets": [
     "AutoCVAT_Extension.zip:bundle.js",
