@@ -101,3 +101,6 @@ scratch/t09_fixture_*/
 
 # Secrets: SAM 3 shared team key must never be committed
 m31/sam3_team_key.local
+m31/cohere_api_key.local
+m31/cohere-key-*.local
+m31/sam3_colab_config.local.json

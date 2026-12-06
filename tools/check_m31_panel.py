@@ -1,4 +1,4 @@
-"""Kiểm thử end-to-end tab M31 đã thiết kế lại (Neo-Brutalist, 100% nối Backend) trên trang CVAT giả lập.
+﻿"""Kiểm thử end-to-end tab M31 đã thiết kế lại (Neo-Brutalist, 100% nối Backend) trên trang CVAT giả lập.
 
 Nạp NGUYÊN web_client/devtools_snippet.js (không trích hàm) vào một trang mô phỏng CVAT:
 canvas nền, ô chọn frame, window.cvat.job và REST /api/jobs/<id> giả lập.
@@ -160,7 +160,7 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8"><title>CVAT mock · 
    {id:3,name:'truck',type:'rectangle',color:'#3b82f6',attributes:[]},{id:4,name:'motor',type:'any',color:'#a855f7',attributes:[]}];
  window.cvat={job:{id:42,startFrame:0,stopFrame:9,labels,frames:{get:async f=>({filename:(T.nameOverride||{})[f]||'bdd_demo/frame_'+String(f).padStart(3,'0')+'.jpg'})},
    annotations:{hasUnsavedChanges:()=>T.unsaved,clear:async()=>{},get:async()=>[],import:async()=>{}},actions:{get:async()=>({undo:[],redo:[]})}}};
- window.__opened=[];window.open=(u,t,f)=>{window.__opened.push(u);return null;};
+ window.__opened=[];window.open=(u,t,f)=>{const i=window.__opened.push(u)-1;return {closed:false,location:{replace(v){window.__opened[i]=v;}}};};
  const input=document.querySelector('.cvat-player-frame-selector input');
  input.addEventListener('change',()=>window.__drawFrame(Number(input.value)));
  const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{'Content-Type':'application/json'}});
@@ -245,9 +245,49 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8"><title>CVAT mock · 
       status:'success',batch_id:'batch_job42',
       summary:{n_images:4,total_boxes:5,zero_box_images:1,qa_queue_size:1,total_expected_edit_burden:4.2,
         aggregate_conformal_sum_bounds:[1.8,7.1],quality_gate:'REVIEW_WARNING',warnings:['Zero-box frame 1'],
-        route_counts:{'Full-assisted':2,'Hybrid-assisted':1,'Manual':1}},
-      qa_queue:[{rank:1,frame:3,file_name:'bdd_demo/frame_003.jpg',route:'MANUAL',risk_score:0.88}]
+        route_counts:{'Full-assisted':2,'Hybrid-assisted':1,'Manual':1},
+        per_category_metrics:[{category:'car',n_boxes:5,box_share_pct:100,keep:2,review:2,drop_candidate:1,category_quality_score:68.5,risk_level:'WARNING',is_safety_critical:false,in_supported_scope:true}]},
+      qa_queue:[{rank:1,frame:3,file_name:'bdd_demo/frame_003.jpg',route:'Manual',quality_score:68.5234,expected_edit_burden:4.219,interval:[1.8,7.1],n_boxes:1,risk_score:0.8812,
+        box_decisions:{keep:0,review:0,drop_candidate:1},
+        box_details:[{box_id:'cvat_0',object_id:'99',label:'car',confidence:0.55,confidence_missing:true,p_tp:0.32,action:'drop_candidate',box_status:'problem',has_actual_error:true,recommendation:'ĐỀ XUẤT SỬA HOẶC XÓA',in_supported_scope:true,is_safety_critical:false,xyxy:[120,160,360,340],width_px:240,height_px:180,area_pct:4.69,is_small:false,issue_reasons:['p_tp thấp cần sửa hoặc xóa']}],
+        risk_reasons:['missing_metadata','missing_confidence','unsupported_scope=2','uncertain_boxes=3']}]
     });
+  }
+  if(url==='http://127.0.0.1:5000/m31/cohere/settings'){
+    return json({configured:true,source:'local'});
+  }
+  if(url==='http://127.0.0.1:5000/m31/dataset/batch_job42/explain_pass'){
+    const b=JSON.parse(opt.body||'{}');
+    if(b.pass_type==='overview'){
+      return json({
+        overview:'### Tổng quan Job #42\n- **Trạng thái**: Cần rà soát `Manual` trên Frame 3.\n\n| Hạng mục | Giá trị |\n| --- | --- |\n| Object #99 | **ĐỀ XUẤT SỬA** |\n| p_tp | `0.32` |',
+        frame_explanations:{},model_used:'command-a-reasoning-08-2025',detail_mode:b.detail_mode||'detailed'
+      });
+    }
+    return json({
+      overview:null,
+      frame_explanations:{'3':'### Frame 3\n- **Object #99 (car)**: `p_tp=0.32`, kích thước `240x180`, đề xuất **ĐỀ XUẤT SỬA HOẶC XÓA**.\n\n| Box | Trạng thái |\n| --- | --- |\n| #99 | Problem |'},
+      model_used:'command-a-reasoning-08-2025',detail_mode:b.detail_mode||'detailed'
+    });
+  }
+  if(url==='http://127.0.0.1:5000/m31/assets/mascots'){
+    return json({mascots:['pikachu.gif','snorlax.gif','kirby.gif','nyan.gif']});
+  }
+  if(url.startsWith('http://127.0.0.1:5000/m31/assets/mascot/')){
+    // Minimal valid 1x1 transparent GIF89a header + trailer (64+ bytes padded)
+    const gifBytes=new Uint8Array(72);
+    gifBytes.set([0x47,0x49,0x46,0x38,0x39,0x61,1,0,1,0,0x80,0,0,0,0,0,255,255,255,0x21,0xF9,4,1,0,0,0,0,0x2C,0,0,0,0,1,0,1,0,0,2,2,0x44,1,0,0x3B]);
+    return new Response(new Blob([gifBytes],{type:'image/gif'}),{status:200,headers:{'Content-Type':'image/gif'}});
+  }
+  if(url==='http://127.0.0.1:5000/m31/dataset/batch_job42/explain_full'){
+    return json({
+      overview:'### Tổng quan Job #42\n- **Trạng thái**: Cần rà soát `Manual` trên Frame 3.\n- *Hành động*: Kiểm tra object #99.',
+      frame_explanations:{'3':'### Frame 3\n- **Object #99 (car)**: `p_tp=0.32`, kích thước `240x180`, đề xuất **ĐỀ XUẤT SỬA HOẶC XÓA**.'},
+      passes:2,total_flagged:1,model_used:'command-a-reasoning-08-2025'
+    });
+  }
+  if(url==='http://127.0.0.1:5000/m31/dataset/batch_job42/explain'){
+    return json({answer:'**Kết quả Frame 3**: Kiểm tra `Object #99` (car).'});
   }
   if(url==='http://127.0.0.1:5000/m31/dataset/upload_audit'){
     T.lastZipForm=Object.fromEntries(opt.body.entries());
@@ -321,7 +361,8 @@ TEST = r"""
  await wait(()=>document.getElementById('autocvat-colab-direct-status')?.textContent.includes('Đã lưu link Colab cố định'),'direct colab URL saved via POST /m31/sam3/colab_url');
  const prevOpenLen=window.__opened.length;
  document.getElementById('autocvat-colab-btn-yes').click();
- assert(window.__opened.length===prevOpenLen+1&&window.__opened[window.__opened.length-1]==='https://colab.research.google.com/drive/demoDriveFile123','launchColabFlow opens saved Colab URL synchronously without await');
+ assert(window.__opened.length===prevOpenLen+1,'launchColabFlow reserves the tab synchronously');
+ await wait(()=>window.__opened[prevOpenLen]==='https://colab.research.google.com/drive/demoDriveFile123','launchColabFlow navigates to the refreshed notebook URL');
  assert($('sam3-sync')&&$('sam3-sync').querySelector('svg'),'shared team GPU sync SVG button exists in quickbar');
  document.getElementById('autocvat-colab-btn-later').click();
  await wait(()=>document.getElementById('autocvat-colab-modal')?.style.display==='none','colab modal closes cleanly');
@@ -362,8 +403,11 @@ TEST = r"""
    T.apiBody=body;T.apiDelayMs=160;
    $('fetch').click();
    await wait(()=>$('loading-bar')?.dataset.active==='true'&&$('fetch').classList.contains('m31-btn-loading')&&$('fetch').querySelector('svg'),'loading bar & spinning SVG button loader visible while running');
+   assert(document.querySelector('#autocvat-m31-frame-beacon[data-scanning="true"] .m31-liquid-canvas'),'liquid pixel wave canvas visible while scanning');
+   assert(document.querySelector('#autocvat-m31-frame-beacon[data-scanning="true"] .m31-cot-hud'),'real-time CoT HUD visible while scanning');
    T.apiDelayMs=0;
    await wait(()=>!m31Tab.dataset.busy,'audit call');
+   assert(!document.querySelector('#autocvat-m31-frame-beacon[data-scanning="true"]'),'audit scan cleared');
    assert(!$('loading-bar').dataset.active&&!$('fetch').classList.contains('m31-btn-loading'),'loading bar & button state cleared after completion');
  };
  await call(audit());
@@ -372,7 +416,7 @@ TEST = r"""
  assert($('source-badge').dataset.source==='api'&&!$('frame-results').hidden,'api source + results visible');
  assert($('kpi-score').textContent==='51.3'&&$('kpi-route').textContent==='HYBRID','kpi values');
  assert(T.lastForm.model_name==='weights/bdd10_best.pt'&&T.lastForm.scope_id==='bdd10'&&T.lastForm.image_id==='frame_000'&&JSON.parse(T.lastForm.image_metadata).scene==='highway','form fields sent to backend');
- assert(real.qc_flags.includes('small_box ×2')&&warnCodes().includes('heuristic')&&warnCodes().includes('uncalibrated')&&warnCodes().includes('unmapped_label'),'warnings populated');
+ assert(real.qc_flags.includes('Box nhỏ, nên phóng to khi rà ×2')&&warnCodes().includes('heuristic')&&warnCodes().includes('uncalibrated')&&warnCodes().includes('unmapped_label'),'warnings populated');
  const rawBefore=JSON.stringify(real);
  assert(Object.isFrozen(real)&&Object.isFrozen(real.boxes[0])&&Object.isFrozen(real.boxes[0].bbox),'raw frozen');
 
@@ -382,8 +426,13 @@ TEST = r"""
  const zone=z=>rows.find(li=>li.dataset.zone===z);
  assert(zone('grey').querySelector('input').checked&&!zone('delete').querySelector('input').checked,'grey included, red excluded');
  assert($('apply').disabled,'apply requires preview');
+ assert(!document.getElementById('autocvat-m31-preview-clear'),'preview-clear merged into single preview toggle button');
+ const stickyBtns = document.querySelectorAll('#autocvat-m31-frame-results .m31-action-sticky button');
+ assert(stickyBtns.length === 3 && [...stickyBtns].every(b => b.querySelector('svg')),'action bar has exactly 3 buttons and every button has an SVG icon');
  $('preview').click();await wait(()=>document.getElementById('autocvat-m31-overlay'),'overlay drawn');
- await wait(()=>!$('apply').disabled,'apply enabled after preview');
+ await wait(()=>!$('apply').disabled && $('preview').dataset.overlayOpen === 'true','apply enabled and preview button toggled to hide state');
+ $('preview').click();await wait(()=>!document.getElementById('autocvat-m31-overlay') && $('preview').dataset.overlayOpen === 'false','clicking preview again hides overlay');
+ $('preview').click();await wait(()=>document.getElementById('autocvat-m31-overlay') && !$('apply').disabled,'clicking preview again restores overlay');
  assert(document.querySelectorAll('#autocvat-m31-overlay rect').length===4,'overlay shows all raw boxes');
  assert($('preview-note').textContent.includes('frame đang có 1 annotation'),'existing annotation count');
  window.__shotTarget='autocvat-m31-view-frame';window.__shot='02_m31_preview_overlay';await new Promise(r=>window.__shotDone=r);
@@ -450,15 +499,19 @@ TEST = r"""
  await wait(()=>$('cvat-count').textContent==='CVAT: 2 box','frame 0 has 2 cvat boxes');
  T.cvatApiBody={status:'success',audit_mode:'cvat_existing',
    prediction:{image_id:'frame_000',model_requested:'cvat_existing_annotations',model_resolved:'cvat_existing_annotations',weights_sha256:'0'.repeat(64),scope_id:'bdd10',latency_ms:110,
-     boxes:[{box_id:'cvat_101',xyxy:[10,10,90,90],confidence:0.86,class_canonical:'car'},{box_id:'cvat_501',xyxy:[655,335,835,465],confidence:0.44,class_canonical:'car'}]},
+     boxes:[{box_id:'cvat_101',xyxy:[10,10,29,29],confidence:0.25,class_canonical:'car'},{box_id:'cvat_501',xyxy:[655,335,835,465],confidence:0.44,class_canonical:'car'}]},
+   confidence_sources:{cvat_101:'fallback',cvat_501:'detector_overlap'},
+   detector_overlap_labels:{cvat_501:'bus'},
    detector_comparison:{detector_model:'bdd10_best.pt',n_cvat_boxes:2,n_detector_boxes:3,matched_count:2,missing_candidates:[{box_id:'miss_0',xyxy:[200,200,320,310],confidence:0.9,class_canonical:'truck'}]},
-   m31_audit:{schema_version:'m31.core_output.v1',image_id:'frame_000',quality_score:68.0,score_kind:'r2_conformal',expected_edit_burden:2.1,estimated_n_gt_supported:2,interval:[1.0,3.4],interval_status:'calibrated',route:'Hybrid-assisted',qc_flag:false,reasons:['detector_crosscheck_confidence','detector_missing_candidates:1'],box_decisions:[{box_id:'cvat_101',action:'keep',p_tp_or_score:0.86},{box_id:'cvat_501',action:'review',p_tp_or_score:0.44}],artifact_versions:{estimator_id:'track_a_light_linear',policy_id:'r2_v1'}}};
+   m31_audit:{schema_version:'m31.core_output.v1',image_id:'frame_000',quality_score:68.0,score_kind:'r2_conformal',expected_edit_burden:2.1,estimated_n_gt_supported:2,interval:[1.0,3.4],interval_status:'calibrated',route:'Hybrid-assisted',qc_flag:false,reasons:['detector_crosscheck_confidence','detector_missing_candidates:1','autoqc:cvat_101:small_box'],box_decisions:[{box_id:'cvat_101',action:'keep',p_tp_or_score:0.86},{box_id:'cvat_501',action:'review',p_tp_or_score:0.44}],artifact_versions:{estimator_id:'track_a_light_linear',policy_id:'r2_v1'}}};
  $('audit-cvat').click();
  await wait(()=>!m31Tab.dataset.busy&&$('source-badge').textContent==='CVAT AUDIT','cvat existing non-empty audit');
  assert(JSON.parse(T.lastForm.existing_boxes_json).length===2&&warnCodes().includes('missing_candidates'),'sent 2 existing cvat boxes + surfaced missing candidate');
  const cvatRows=[...document.querySelectorAll('#autocvat-m31-boxes li')];
  assert(cvatRows.length===3&&cvatRows[0].querySelector('input').disabled&&!cvatRows[2].querySelector('input').disabled,'existing cvat boxes locked, missing candidate checkable');
- assert($('apply').textContent.includes('Thêm 1 box sót'),'apply label specifies adding missing box only');
+ assert(cvatRows[0].textContent.includes('Box nhỏ')&&cvatRows[0].textContent.includes('điểm thay thế')&&!cvatRows[0].textContent.includes('0.25'),'existing box explains geometry and fallback confidence');
+ assert(cvatRows[1].textContent.includes('Detector gợi ý lớp bus')&&!cvatRows[1].textContent.includes('thiếu nhãn job'),'detector disagreement shown without a false label warning');
+ assert($('apply').textContent.includes('Thêm 1 box gợi ý'),'apply label specifies adding only the detector candidate');
  const patchBeforeCvat=patches().length;
  $('preview').click();await wait(()=>!$('apply').disabled,'preview cvat existing + missing');
  $('apply').click();await wait(()=>patches().length===patchBeforeCvat+1,'apply missing box patch');
@@ -491,8 +544,74 @@ TEST = r"""
  assert(T.lastTemporalPayload.frames.length===4&&$('temporal-kpis').textContent.includes('Gap (Mất box)')&&$('temporal-queue').textContent.includes('F.1'),'temporal video mining queue rendered');
  $('job-audit').click();
  await wait(()=>!$('job-results').hidden,'job audit rendered');
+ await wait(()=>document.getElementById('autocvat-m31-nyancat')?.querySelector('img'),'pure mascot GIF rendered');
  assert(String(T.lastJobPayload.job_id)==='42'&&T.lastJobPayload.frames.length===4&&T.lastJobPayload.frames[0].boxes.length===2&&T.lastJobPayload.frames[3].boxes.length===1,'job audit payload: '+JSON.stringify(T.lastJobPayload));
  assert($('job-gate-badge').textContent==='GATE: REVIEW_WARNING'&&$('job-kpis').textContent.includes('4 / 5'),'job kpis rendered');
+ $('job-chat').click();
+ const jobChatPanel = document.getElementById('autocvat-m31-job-chat-panel');
+ assert(jobChatPanel && jobChatPanel.dataset.nativeChat === 'true' && jobChatPanel.dataset.batch === 'batch_job42' && !document.getElementById('autocvat-m31-job-chat-host').hidden,'widget opens native multi-turn Cohere chat right inside panel');
+ assert(!window.__opened.some(u => u.includes('#cohere')),'chat with Cohere stays inside widget and does not open an external tab');
+ assert($('job-queue').textContent.includes('Thiếu metadata ảnh')&&$('job-queue').textContent.includes('2 box ngoài phạm vi model'),'job queue explains reasons for review');
+ $('job-queue').querySelector('button').click();
+ const framePopup = () => document.getElementById('autocvat-m31-frame-popup');
+ await wait(() => framePopup()?.dataset.nativeWidget === 'true','QA frame opens native in-widget explanation popup');
+ assert(!framePopup().querySelector('iframe'),'frame popup does not embed a localhost iframe');
+ assert(framePopup().dataset.draggable === 'true','frame popup is draggable');
+ assert(framePopup().dataset.batch === 'batch_job42' && framePopup().dataset.frame === '3' && framePopup().textContent.includes('Frame 3'),'popup displays selected job and frame natively');
+ assert(framePopup().textContent.includes('Full-assisted') && framePopup().textContent.includes('Hybrid-assisted') && framePopup().textContent.includes('Manual'),'popup shows all 3 processing routes');
+ assert(!framePopup().textContent.includes('**'),'markdown asterisks rendered cleanly without raw ** in popup');
+ assert(framePopup().querySelector('table.m31-md-table tbody tr') && !framePopup().textContent.includes('| --- |'),'AI markdown table rendered cleanly as HTML table in popup');
+ const nyanCat = document.getElementById('autocvat-m31-nyancat');
+ assert(nyanCat && !nyanCat.querySelector('.m31-nyan-bubble') && !nyanCat.querySelector('.m31-nyan-doc'),'mascot renders pure GIF without text bubble or doc border badge');
+ const nyanSprite = nyanCat.querySelector('.m31-nyan-sprite');
+ const nyanStyle = getComputedStyle(nyanSprite);
+ assert(nyanStyle.borderTopStyle === 'none' && (nyanStyle.backgroundColor === 'rgba(0, 0, 0, 0)' || nyanStyle.backgroundColor === 'transparent'),'mascot container has no border or solid background');
+ const nyanRect = nyanCat.getBoundingClientRect();
+ assert(nyanRect.left <= 40 && nyanRect.bottom >= window.innerHeight - 40,'report mascot fixed at bottom-left outside image frame');
+ const beaconBtn = document.querySelector('#autocvat-m31-frame-beacon .m31-frame-issues');
+ assert(beaconBtn && beaconBtn.textContent.includes('Problem') && beaconBtn.querySelector('svg') && beaconBtn.dataset.frame === '3','Problem SVG button is highlighted on frame 3');
+ const ov = document.getElementById('autocvat-m31-overlay');
+ assert(ov,'problem bboxes highlighted on frame');
+ const cv = document.getElementById('cvat_canvas_background');
+ const cvRect = cv.getBoundingClientRect();
+ const testX = cvRect.left + (25 / (cv.width || 1280)) * cvRect.width;
+ const testY = cvRect.top + (25 / (cv.height || 720)) * cvRect.height;
+ window.dispatchEvent(new MouseEvent('mousemove', {clientX:testX,clientY:testY,bubbles:true}));
+ const tt = document.getElementById('autocvat-m31-box-tooltip');
+ assert(tt && tt.style.display === 'block' && tt.textContent.includes('Object #99'),'coordinate hover over problem bbox opens Box Inspector tooltip reliably');
+ window.dispatchEvent(new MouseEvent('mousemove', {clientX:2,clientY:2,bubbles:true}));
+ await wait(() => tt.style.display === 'none','tooltip hides cleanly when moving away from all boxes');
+ assert($('job-queue').querySelector('[aria-current=true]').dataset.frame === '3','QA row marked active');
+ framePopup().querySelector('button[aria-label="Đóng chi tiết frame"]').click();
+ assert(!framePopup(),'frame detail popup can be closed');
+ nyanCat.click();
+ await wait(() => document.getElementById('autocvat-m31-report-modal'),'clicking Nyan Cat opens full report modal');
+ assert(document.getElementById('autocvat-m31-nyancat'),'mascot stays fixed until user clicks x dismiss button');
+ const repModal = document.getElementById('autocvat-m31-report-modal');
+ assert(repModal.dataset.draggable === 'true' && !repModal.textContent.includes('**'),'full report modal is draggable and renders Markdown cleanly');
+ repModal.querySelector('button[aria-label="Đóng chi tiết"], .autocvat-btn-primary')?.click();
+ await wait(() => !document.getElementById('autocvat-m31-report-modal') && framePopup(),'Xem chi tiết Popup reopens frame popup cleanly');
+ framePopup().querySelector('button[aria-label="Đóng chi tiết frame"]').click();
+ $('job-open-report').click();
+ await wait(() => document.getElementById('autocvat-m31-report-modal'),'persistent open report button in main widget works');
+ document.getElementById('autocvat-m31-report-modal').querySelector('.autocvat-btn-secondary').click();
+ const repBanner = document.getElementById('autocvat-m31-report-banner');
+ assert(repBanner && !repBanner.hidden && repBanner.textContent.includes('Job #42'),'persistent top report banner visible across M31 tab');
+ $('subtab-frame').click();
+ assert(!repBanner.hidden,'top report banner stays visible even when switching to Frame subtab');
+ document.getElementById('autocvat-m31-report-banner-open').click();
+ await wait(() => document.getElementById('autocvat-m31-report-modal'),'top banner button reopens full report modal');
+ document.getElementById('autocvat-m31-report-modal').querySelector('.autocvat-btn-secondary').click();
+ document.getElementById('autocvat-m31-nyancat').querySelector('button[aria-label="Ẩn thông báo báo cáo"]').click();
+ assert(!document.getElementById('autocvat-m31-nyancat'),'mascot closes only when user clicks x dismiss button');
+ $('subtab-job').click();
+ const detailSel = document.getElementById('autocvat-cohere-detail-mode');
+ assert(detailSel && detailSel.querySelector('option[value="concise"]') && detailSel.querySelector('option[value="detailed"]'),'Cohere detail mode setting exists');
+ const inlineCohere = document.getElementById('autocvat-cohere-inline');
+ inlineCohere.open = true;
+ await wait(() => inlineCohere.querySelector('[data-native-cohere="true"]'),'inline Cohere native settings rendered');
+ assert(!inlineCohere.querySelector('iframe'),'widget settings does not embed a localhost iframe');
+ inlineCohere.open = false;
  $('job-strategy').value='load_balanced_effort';$('job-strategy').dispatchEvent(new Event('change'));
  assert($('job-exports').innerHTML.includes('strategy=load_balanced_effort'),'export strategy updated');
  window.__shotTarget='autocvat-m31-view-job';window.__shot='05_job_audit_panel';await new Promise(r=>window.__shotDone=r);

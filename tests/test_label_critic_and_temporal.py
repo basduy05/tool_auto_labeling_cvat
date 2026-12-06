@@ -190,3 +190,55 @@ def test_critic_api_endpoints_catalog_frame_and_job(monkeypatch):
     )
     assert r_job.status_code == 200, r_job.text
     assert r_job.json()["temporal_mining"]["summary"]["temporal_gap"] == 1
+
+
+def test_strict_source_detector_exclusion_and_wbf_objectlab():
+    """Source detector in critic_runs must be auto-excluded so it cannot self-confirm its own FP."""
+    src_sha = "1" * 64
+    indep_sha = "2" * 64
+    source_id = {"model_resolved": "bdd10_best.pt", "weights_sha256": src_sha, "family": "yolo26s_bdd10"}
+
+    # CVAT pre-labels produced by bdd10_best.pt: 1 real car + 1 spurious phantom car
+    cvat_boxes = [
+        {"box_id": "p0", "label": "car", "xyxy": [100, 100, 220, 200], "confidence": 0.92},
+        {"box_id": "p_fp", "label": "car", "xyxy": [700, 400, 820, 500], "confidence": 0.78},
+    ]
+    run_source = {
+        "model_name": "weights/bdd10_best.pt",
+        "model_resolved": "bdd10_best.pt",
+        "weights_sha256": src_sha,
+        "family": "yolo26s_bdd10",
+        "supported_classes": ["car", "truck", "pedestrian"],
+        "boxes": [
+            {"box_id": "s0", "xyxy": [100, 100, 220, 200], "confidence": 0.92, "class_canonical": "car"},
+            {"box_id": "s1", "xyxy": [700, 400, 820, 500], "confidence": 0.78, "class_canonical": "car"},
+        ],
+    }
+    run_indep = {
+        "model_name": "yolo11m.pt",
+        "model_resolved": "yolo11m.pt",
+        "weights_sha256": indep_sha,
+        "family": "yolo11_coco",
+        "supported_classes": ["car", "truck", "pedestrian"],
+        "boxes": [
+            {"box_id": "i0", "xyxy": [102, 101, 219, 199], "confidence": 0.90, "class_canonical": "car"},
+            {"box_id": "i_miss", "xyxy": [320, 160, 400, 250], "confidence": 0.84, "class_canonical": "pedestrian"},
+        ],
+    }
+
+    report = audit_cvat_labels_with_committee(
+        image_id="excl_01",
+        cvat_boxes=cvat_boxes,
+        critic_runs=[run_source, run_indep],
+        source_identity=source_id,
+    )
+    assert report["independence"]["excluded_source_critics"] == ["bdd10_best.pt"]
+    assert report["independence"]["effective_committee_size"] == 1
+    assert report["independence"]["self_referential_warning"] is False
+    assert report["tide_counts"]["suspected_spurious"] == 1
+    assert report["candidates"]["suspected_spurious"][0]["box_id"] == "p_fp"
+    assert "objectlab_score" in report["candidates"]["suspected_spurious"][0]
+    assert report["tide_counts"]["suspected_missed"] == 1
+    assert "objectlab_score" in report["candidates"]["suspected_missed"][0]
+    assert isinstance(report["objectlab_image_quality"], float)
+

@@ -63,9 +63,39 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+VIETNAM_CVAT_ONTOLOGY_ALIASES: Dict[str, str] = {
+    "motorbike": "motorcycle",
+    "motor": "motorcycle",
+    "scooter": "motorcycle",
+    "moped": "motorcycle",
+    "xe may": "motorcycle",
+    "three wheeler": "motorcycle",
+    "3 wheeler": "motorcycle",
+    "rickshaw": "motorcycle",
+    "tuk tuk": "motorcycle",
+    "cyclos": "bicycle",
+    "cyclist": "rider",
+    "motorcyclist": "rider",
+    "person": "pedestrian",
+    "human": "pedestrian",
+    "people": "pedestrian",
+    "walker": "pedestrian",
+    "bike": "bicycle",
+    "van": "car",
+    "suv": "car",
+    "taxi": "car",
+    "pickup": "truck",
+    "lorry": "truck",
+    "coach": "bus",
+    "tram": "train",
+}
+
+
 def _normalize_class_name(raw_name: str) -> str:
-    cleaned = str(raw_name or "").strip().lower().replace("_", " ")
-    return BDD10_VERIFIED_PRED_ALIASES.get(cleaned, cleaned)
+    cleaned = str(raw_name or "").strip().lower().replace("_", " ").replace("-", " ")
+    cleaned = " ".join(cleaned.split())
+    mapped = BDD10_VERIFIED_PRED_ALIASES.get(cleaned, cleaned)
+    return VIETNAM_CVAT_ONTOLOGY_ALIASES.get(mapped, mapped)
 
 
 def _clip_xyxy(xyxy: Sequence[float], width: int, height: int) -> Optional[List[float]]:
@@ -585,14 +615,19 @@ def _box_iou(a: Sequence[float], b: Sequence[float]) -> float:
     return inter / union if union > 0.0 else 0.0
 
 
-def _attach_detector_crosscheck_conf(prelabel_pred: Dict[str, Any], det_pred: Dict[str, Any]) -> None:
-    """Enrich existing pre-labels missing real confidence using best IoU match from detector."""
+def _attach_detector_crosscheck_conf(prelabel_pred: Dict[str, Any], det_pred: Dict[str, Any]) -> Dict[str, str]:
+    """Enrich confidence and return the detector class behind each substituted score."""
     det_boxes = det_pred.get("boxes", [])
+    scored_classes = {}
     for box in prelabel_pred.get("boxes", []):
         best_conf = 0.25
         for db in det_boxes:
             iou = _box_iou(box["xyxy"], db["xyxy"])
             if iou >= 0.40:
                 bonus = 1.0 if db["class_canonical"] == box["class_canonical"] else 0.70
-                best_conf = max(best_conf, float(db["confidence"]) * bonus)
+                match_conf = float(db["confidence"]) * bonus
+                if match_conf > best_conf:
+                    best_conf = match_conf
+                    scored_classes[box["box_id"]] = db["class_canonical"]
         box["confidence"] = round(min(1.0, max(0.05, best_conf)), 6)
+    return scored_classes

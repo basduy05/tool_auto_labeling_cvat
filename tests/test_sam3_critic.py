@@ -167,9 +167,264 @@ def test_sam3_gpu_worker_app_health_and_predict():
     assert "needs_colab" in rh.json()
 
 
+@pytest.mark.parametrize(
+    ("log", "expected"),
+    [
+        ('ERR Post "https://api.trycloudflare.com/tunnel": EOF\n', None),
+        ("INF | https://api.trycloudflare.com |\n", None),
+        (
+            "INF requesting https://api.trycloudflare.com/tunnel\n"
+            "2026-12-05T03:00:00Z INF |  https://team-worker.trycloudflare.com  |\n",
+            "https://team-worker.trycloudflare.com",
+        ),
+    ],
+)
+def test_colab_quick_tunnel_log_uses_only_the_assigned_worker_url(log, expected):
+    import ast
+    import io
+    import json
+    import queue
+    import re
+    from collections import deque
+    from types import SimpleNamespace
+
+    notebook_path = Path(__file__).resolve().parents[1] / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb"
+    notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+    source = next("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code")
+    function = next(
+        node for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.FunctionDef) and node.name == "_read_tunnel_log"
+    )
+    namespace = {"re": re}
+    exec(compile(ast.Module(body=[function], type_ignores=[]), str(notebook_path), "exec"), namespace)
+
+    urls = queue.Queue()
+    log_tail = deque(maxlen=12)
+    namespace["_read_tunnel_log"](SimpleNamespace(stdout=io.StringIO(log)), log_tail, urls)
+
+    assert urls.get_nowait() == expected
+    assert urls.empty()
+    assert list(log_tail) == log.splitlines()
+
+
+def _load_colab_tunnel_helpers(*names, **namespace):
+    import ast
+    import json
+
+    notebook = Path(__file__).resolve().parents[1] / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb"
+    cells = json.loads(notebook.read_text(encoding="utf-8"))["cells"]
+    source = next("".join(cell["source"]) for cell in cells if cell["cell_type"] == "code")
+    definitions = [node for node in ast.walk(ast.parse(source))
+                   if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names]
+    exec(compile(ast.Module(body=definitions, type_ignores=[]), str(notebook), "exec"), namespace)
+    return namespace
+
+
+@pytest.mark.parametrize(("rejections", "success"), [(2, True), (4, False)])
+def test_colab_quick_tunnel_429_keeps_the_same_origin_and_backs_off(rejections, success):
+    from types import SimpleNamespace
+
+    sleeps = []
+    chosen = []
+    ns = _load_colab_tunnel_helpers("_QuickTunnelRateLimit", "_connect_tunnel",
+                                    time=SimpleNamespace(sleep=sleeps.append))
+    def open_tunnel(worker_url, protocol=None):
+        chosen.append((worker_url, protocol))
+        if len(chosen) <= rejections:
+            raise ns["_QuickTunnelRateLimit"]("provisioning HTTP 429")
+        return "process", "https://assigned.trycloudflare.com"
+
+    ns["_open_tunnel"] = open_tunnel
+    origin = "http://127.0.0.1:40035"
+    if success:
+        assert ns["_connect_tunnel"](origin) == ("process", "https://assigned.trycloudflare.com")
+    else:
+        with pytest.raises(RuntimeError, match="Named Tunnel"):
+            ns["_connect_tunnel"](origin)
+    assert sleeps == [120, 240, 480][:len(chosen) - 1]
+    assert chosen == [(origin, None)] * (min(rejections, 3) + 1)
+
+
+def test_colab_named_tunnel_uses_fixed_hostname_and_passes_secret_only_in_environment():
+    import io
+    import os
+    import re
+    import subprocess
+    import threading
+    import urllib.parse
+    from collections import deque
+    from types import SimpleNamespace
+
+    secret = "simulated-tunnel-token"
+    probes = []
+    wanted_url = "https://gpu.example.org"
+    process = SimpleNamespace(stdout=io.StringIO("INF tunnel connected"), poll=lambda: None)
+
+    def spawn(command, **kwargs):
+        assert command[-1] == "run"
+        assert "--url" not in command
+        assert not any(secret in arg for arg in command)
+        assert kwargs["env"]["TUNNEL_TOKEN"] == secret
+        return process
+
+    def wait(url, *, timeout, is_running):
+        assert is_running()
+        probes.append((url, timeout))
+
+    ns = _load_colab_tunnel_helpers(
+        "_QuickTunnelRateLimit", "_connect_tunnel", "_open_tunnel", "_read_tunnel_log", "_named_tunnel_url",
+        os=os, re=re, urllib=urllib, deque=deque, threading=threading, CLOUDFLARED_BIN="cloudflared",
+        subprocess=SimpleNamespace(Popen=spawn, PIPE=subprocess.PIPE, STDOUT=subprocess.STDOUT),
+        _wait_for_worker=wait,
+    )
+    assert ns["_named_tunnel_url"](wanted_url + "/") == wanted_url
+    for bad in ("http://gpu.example.org", "https://foo.trycloudflare.com", "https://gpu.example.org/route"):
+        with pytest.raises(ValueError, match="Named Tunnel"):
+            ns["_named_tunnel_url"](bad)
+    assert ns["_connect_tunnel"]("http://127.0.0.1:8787", wanted_url, secret) == (process, wanted_url)
+    assert probes == [(wanted_url, 90)]
+
+    tail = deque()
+    log = SimpleNamespace(stdout=io.StringIO("prefix " + secret + " " + "x" * 580))
+    ns["_read_tunnel_log"](log, tail, None, secret)
+    assert secret not in tail[0] and "[đã ẩn]" in tail[0]
+
+
+def test_colab_waits_for_its_own_worker_before_publishing_a_named_tunnel(monkeypatch):
+    import io
+    import json
+    import urllib.request
+    from types import SimpleNamespace
+
+    seen = []
+    sleeps = []
+    instance_ids = iter(["another-runtime", "current-runtime"])
+    def fetch(request, timeout):
+        seen.append(request.full_url)
+        body = {"status": "ok", "service": "sam3_fp16_worker", "worker_instance": next(instance_ids)}
+        response = io.BytesIO(json.dumps(body).encode())
+        response.status = 200
+        return response
+
+    monkeypatch.setattr(urllib.request, "urlopen", fetch)
+    ns = _load_colab_tunnel_helpers(
+        "_wait_for_worker", urllib=urllib, json=json, WORKER_INSTANCE_ID="current-runtime",
+        time=SimpleNamespace(monotonic=lambda: 0, sleep=sleeps.append),
+    )
+    ns["_wait_for_worker"]("https://gpu.example.org", timeout=5, is_running=lambda: True)
+    assert sleeps == [1]
+    assert seen == ["https://gpu.example.org/health?_autocvat_probe=current-runtime"] * 2
+
+
+def test_colab_worker_retries_oom_with_smaller_prompt_batches_and_no_partial_results():
+    import ast
+    import json
+    import threading
+    import time
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI, HTTPException, Request
+    from fastapi.concurrency import run_in_threadpool
+
+    class GPUOutOfMemory(RuntimeError):
+        pass
+
+    class Array:
+        def __init__(self, data):
+            self.data = data
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self.data
+
+    class Boxes:
+        def __init__(self, count):
+            self.xyxy = Array(np.tile([1, 2, 10, 12], (count, 1)))
+            self.conf = Array(np.full(count, 0.9))
+            self.cls = Array(np.arange(count))
+
+        def __len__(self):
+            return len(self.conf.data)
+
+    class Predictor:
+        def __init__(self):
+            self.args = SimpleNamespace()
+            self.calls = []
+            self.resets = 0
+            self.results = None
+            self.fail_all = False
+
+        def set_image(self, image):
+            self.image = image
+
+        def reset_image(self):
+            self.resets += 1
+            self.image = None
+
+        def __call__(self, *, text):
+            self.calls.append((self.args.imgsz, tuple(text)))
+            if self.fail_all or (self.args.imgsz == 1008 and text[0] == "truck"):
+                raise GPUOutOfMemory("simulated GPU error")
+            self.results = [SimpleNamespace(boxes=Boxes(len(text)), names=text, masks=None)]
+            return self.results
+
+    notebook_path = Path(__file__).resolve().parents[1] / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb"
+    notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+    source = next("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code")
+    functions = {"_run_sam3", "predict_concepts"}
+    body = [
+        node for node in ast.walk(ast.parse(source))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in functions
+    ]
+    app = FastAPI()
+    predictor = Predictor()
+    cache_clears = []
+    namespace = {
+        "app": app, "Request": Request, "HTTPException": HTTPException, "run_in_threadpool": run_in_threadpool,
+        "base64": base64, "cv2": cv2, "np": np, "time": time, "TEAM_KEY": "", "_GPU_NAME": "Tesla T4",
+        "WORKER_VERSION": "test", "WEIGHTS_SHA256": "fixture", "_PREDICTOR": predictor,
+        "_INFER_LOCK": threading.Lock(),
+        "torch": SimpleNamespace(OutOfMemoryError=GPUOutOfMemory,
+                                 cuda=SimpleNamespace(empty_cache=lambda: cache_clears.append(True))),
+    }
+    exec(compile(ast.Module(body=body, type_ignores=[]), str(notebook_path), "exec"), namespace)
+
+    prompts = ["car", "bus", "truck", "pedestrian", "bicycle"]
+    client = TestClient(app)
+    payload = {
+        "image_id": "fixture",
+        "image_base64": base64.b64encode(_make_jpg_bytes()).decode(),
+        "text_prompts": prompts,
+    }
+    response = client.post("/sam3/predict_concepts", json=payload)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert [box["class_original"] for box in result["critic_run"]["boxes"]] == prompts
+    assert result["meta"]["imgsz"] == 672
+    assert predictor.calls == [(1008, ("car", "bus")), (1008, ("truck", "pedestrian"))] + [
+        (672, (prompt,)) for prompt in prompts
+    ]
+    assert cache_clears == [True]
+    assert predictor.resets == 2
+    assert predictor.results is None
+
+    predictor.fail_all = True
+    failure = client.post("/sam3/predict_concepts", json=payload)
+    assert failure.status_code == 503
+    assert "VRAM" in failure.json()["detail"]
+    assert [size for size, _ in predictor.calls[-3:]] == [1008, 672, 448]
+    assert predictor.results is None
+
+
 def test_sam3_colab_notebook_pair_toggle_and_ui_deduplication(monkeypatch):
     import json as json_mod
     import m31_core.sam3_critic as sc
+
+    monkeypatch.setattr(server, "_load_sam3_colab_config", lambda: {})
+    monkeypatch.setattr(sc, "assess_sam3_hardware_capability", lambda **_: {"can_run_local_fp16": False})
 
     # Reset SAM 3 state cleanly before testing
     server._M31_SAM3_STATE["enabled"] = False
@@ -267,6 +522,62 @@ def test_sam3_colab_notebook_pair_toggle_and_ui_deduplication(monkeypatch):
     server._M31_SAM3_STATE["remote_gpu_name"] = ""
 
 
+def test_colab_github_mode_opens_the_published_commit_matching_the_local_notebook(monkeypatch, tmp_path):
+    import subprocess
+    import urllib.request
+
+    rel = Path("notebooks/AutoCVAT_SAM3_Colab.ipynb")
+    notebook = tmp_path / rel
+    notebook.parent.mkdir()
+    def git(*args):
+        result = subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True)
+        return result.stdout.strip()
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Notebook test")
+    git("config", "user.email", "notebook@example.invalid")
+    notebook.write_text("v1.3.0", encoding="utf-8")
+    git("add", str(rel))
+    git("commit", "-m", "Old release")
+    old = git("rev-parse", "HEAD")
+    git("update-ref", "refs/remotes/origin/main", old)
+    git("switch", "-c", "feature/notebook")
+    notebook.write_text("v1.3.4", encoding="utf-8")
+    git("add", str(rel))
+    git("commit", "-m", "Updated notebook")
+    published = git("rev-parse", "HEAD")
+    git("update-ref", "refs/remotes/origin/feature/notebook", published)
+
+    config = {"prefer_github_direct": True, "direct_colab_url": "https://colab.research.google.com/drive/old"}
+    monkeypatch.setattr(server, "__file__", str(tmp_path / "server.py"))
+    monkeypatch.setattr(server, "_load_sam3_colab_config", lambda: config)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *_a, **_k: pytest.fail("Private mode must not probe public GitHub"))
+
+    info = server._resolve_colab_notebook_info(force_check=True)
+    assert info["direct_source"] == "github"
+    assert info["github_branch"] == "feature/notebook"
+    assert info["github_revision"] == published
+    assert info["effective_colab_url"].endswith(f"/blob/{published}/{rel.as_posix()}")
+    assert info["github_notebook_published"] is True
+
+    notebook.write_text("unpublished local update", encoding="utf-8")
+    info = server._resolve_colab_notebook_info()
+    assert info["direct_source"] == "custom"
+    assert info["effective_colab_url"] == config["direct_colab_url"]
+    assert info["github_revision"] == ""
+
+    saved_link = config.pop("direct_colab_url")
+    info = server._resolve_colab_notebook_info()
+    assert info["direct_source"] == "upload"
+    assert info["has_direct_colab_url"] is False
+
+    config["direct_colab_url"] = saved_link
+    config["prefer_github_direct"] = False
+    info = server._resolve_colab_notebook_info()
+    assert info["direct_source"] == "custom"
+    assert info["effective_colab_url"] == config["direct_colab_url"]
+
+
 def test_direct_colab_url_persistence_and_one_cell_notebook_and_json_pair(monkeypatch, tmp_path):
     """Verify persistent Drive/Colab URL normalization, CORS PNA JSON pairing, and 1-cell Drive-cached notebook."""
     from fastapi.testclient import TestClient
@@ -299,7 +610,8 @@ def test_direct_colab_url_persistence_and_one_cell_notebook_and_json_pair(monkey
     assert d_save["has_direct_colab_url"] is True
     assert d_save["effective_colab_url"] == "https://colab.research.google.com/drive/1AbCdEfGhIjKlMnOp"
     assert d_save["direct_source"] == "custom"
-    assert cfg_file.is_file()
+    assert not cfg_file.exists()
+    assert cfg_file.with_suffix(".local.json").is_file()
 
     # 2) GET /m31/sam3/colab_info reads persisted URL immediately
     r_info = client.get("/m31/sam3/colab_info")
@@ -522,6 +834,281 @@ def test_shared_team_gpu_registry_auto_connect_opt_out_and_team_key_security(mon
         )
 
 
+def test_hybrid_colab_keeps_personal_worker_until_explicit_team_switch(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from m31_core import sam3_critic
+
+    group_url = "https://team.trycloudflare.com"
+    personal_url = "https://personal.trycloudflare.com"
+    team_key = "hybrid-test-key"
+    configured_key = team_key
+    registry_url = group_url
+    registry_online = True
+    refresh_started, release_refresh = Event(), Event()
+    hold_refresh = False
+
+    def fake_health_get(url, headers, timeout):
+        if url == f"{group_url}/health":
+            if not registry_online:
+                raise OSError("team worker offline")
+            if hold_refresh:
+                refresh_started.set()
+                assert release_refresh.wait(8)
+            info = {"status": "ok", "hardware": {"gpu_name": "Team T4"}}
+        else:
+            assert url == f"{personal_url}/health"
+            info = {
+                "status": "ok",
+                "worker_mode": "personal",
+                "auth_required": True,
+                "auth_verified": headers.get("X-AutoCVAT-Team-Key") == team_key,
+                "hardware": {"gpu_name": "Personal T4"},
+            }
+        return type("Response", (), {"raise_for_status": lambda self: None, "json": lambda self: info})()
+
+    state = dict(server._M31_SAM3_STATE, remote_url="", connection_source="none",
+                 active_mode="off", enabled=False, user_opted_out=False, _shared_checked_at=0.0)
+    monkeypatch.setattr(server, "_M31_SAM3_STATE", state)
+    monkeypatch.setattr(server, "_load_sam3_colab_config", lambda: {
+        "team_api_key": configured_key, "shared_registry_url": "https://example.com/registry",
+        "auto_connect_shared": True,
+    })
+    monkeypatch.setattr(server, "_fetch_shared_registry_record", lambda *_args, **_kw: {"remote_url": registry_url})
+    monkeypatch.setattr(sam3_critic.requests, "get", fake_health_get)
+    monkeypatch.setattr(server, "_resolve_colab_notebook_info", lambda *_args: {})
+    monkeypatch.setattr(server, "_build_sam3_status_payload", lambda *_args, **_kw: {
+        key: state[key] for key in ("remote_url", "enabled", "connection_source", "active_mode")
+    })
+
+    client = TestClient(server.app)
+    endpoint = "/m31/sam3"
+    assert client.get(f"{endpoint}/colab_info?force_check=true").json()["sam3_status"]["remote_url"] == group_url
+
+    configured_key = "wrong-key"
+    failed_pair = client.get(f"{endpoint}/pair", params={"url": personal_url, "format": "json"})
+    assert failed_pair.status_code == 502
+    assert "AUTOCVAT_TEAM_KEY" in failed_pair.json()["detail"]
+    assert state["remote_url"] == group_url
+
+    configured_key = team_key
+    hold_refresh = True
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        pending = executor.submit(client.get, f"{endpoint}/colab_info?force_check=true")
+        try:
+            assert refresh_started.wait(5)
+            paired = client.get(f"{endpoint}/pair", params={"url": personal_url, "format": "json"})
+        finally:
+            release_refresh.set()
+        assert pending.result(timeout=8).json()["sam3_status"]["remote_url"] == personal_url
+    hold_refresh = False
+    assert paired.status_code == 200
+    assert paired.json()["connection_source"] == "personal_colab"
+    assert team_key not in paired.text
+    refreshed = client.get(f"{endpoint}/colab_info?force_check=true").json()["sam3_status"]
+    assert refreshed["connection_source"] == "personal_colab" and refreshed["remote_url"] == personal_url
+
+    registry_url = personal_url
+    invalid_switch = client.post(f"{endpoint}/sync_shared").json()
+    assert invalid_switch["discovery"]["online"] is False
+    assert state["remote_url"] == personal_url
+
+    registry_url = group_url
+    registry_online = False
+    failed_switch = client.post(f"{endpoint}/sync_shared").json()
+    assert failed_switch["discovery"]["online"] is False
+    assert state["remote_url"] == personal_url
+
+    registry_online = True
+    switched = client.post(f"{endpoint}/sync_shared").json()["sam3_status"]
+    assert switched["connection_source"] == "shared_registry" and switched["remote_url"] == group_url
+
+    manual = client.post(f"{endpoint}/config", json={"remote_url": personal_url})
+    assert manual.status_code == 200
+    assert state["connection_source"] == "personal_colab"
+
+
+def test_colab_personal_failure_does_not_resend_frame_to_team(monkeypatch):
+    from m31_core import sam3_critic
+
+    personal_url = "https://personal.trycloudflare.com"
+    group_url = "https://team.trycloudflare.com"
+    state = dict(server._M31_SAM3_STATE, remote_url=personal_url, connection_source="personal_colab")
+    monkeypatch.setattr(server, "_M31_SAM3_STATE", state)
+    monkeypatch.setattr(server, "_load_sam3_colab_config", lambda: {})
+    monkeypatch.setattr(server, "_discover_shared_sam3_worker",
+                        lambda **_kw: pytest.fail("Personal inference must not fall back to the team"))
+    urls = []
+
+    def failed_remote(url, *_args, **_kw):
+        urls.append(url)
+        # Model a switch from another tab while this inference is pending.
+        state.update(remote_url=group_url, connection_source="shared_registry")
+        raise RuntimeError("personal worker disconnected")
+
+    monkeypatch.setattr(sam3_critic, "run_sam3_remote_critic", failed_remote)
+    with pytest.raises(server.HTTPException) as error:
+        server._execute_critic_frame_audit(
+            file_bytes=_make_jpg_bytes(), filename="probe.jpg", image_id="probe",
+            existing_boxes=[], critic_models=[], source_model_name=None, use_mobilesam=False,
+            conf=0.25, iou=0.5, imgsz=640, qa_policy=None, sam3_mode="remote",
+        )
+    assert error.value.status_code == 502
+    assert urls == [personal_url]
+
+
+def test_shared_colab_retry_accepts_new_team_url_after_restart(monkeypatch):
+    from m31_core import sam3_critic
+
+    old_url = "https://old-team.trycloudflare.com"
+    new_url = "https://new-team.trycloudflare.com"
+    state = dict(server._M31_SAM3_STATE, remote_url=old_url, connection_source="shared_registry")
+    monkeypatch.setattr(server, "_M31_SAM3_STATE", state)
+    monkeypatch.setattr(server, "_load_sam3_colab_config", lambda: {})
+    urls = []
+
+    def refresh_team(*, force=False):
+        assert force
+        state["remote_url"] = new_url
+        return {"online": True, "remote_url": new_url}
+
+    def run_remote(url, *_args, **_kwargs):
+        urls.append(url)
+        if url == old_url:
+            raise RuntimeError("team worker restarted")
+        return {
+            "model_name": "sam3.pt", "model_resolved": "sam3.pt", "weights_sha256": "fixture",
+            "family": "sam3_pcs_foundation", "boxes": [], "supported_classes": None,
+        }, {}, {"mode": "remote"}
+
+    monkeypatch.setattr(server, "_discover_shared_sam3_worker", refresh_team)
+    monkeypatch.setattr(sam3_critic, "run_sam3_remote_critic", run_remote)
+    output = server._execute_critic_frame_audit(
+        file_bytes=_make_jpg_bytes(), filename="probe.jpg", image_id="probe",
+        existing_boxes=[], critic_models=[], source_model_name=None, use_mobilesam=False,
+        conf=0.25, iou=0.5, imgsz=640, qa_policy=None, sam3_mode="remote",
+    )
+    assert output["status"] == "success"
+    assert urls == [old_url, new_url]
+
+
+def test_colab_notebook_personal_is_authenticated_and_does_not_publish_registry(tmp_path):
+    import ast
+    import hmac
+    import json
+    import time
+
+    from fastapi import FastAPI, Request
+
+    notebook_path = Path(__file__).resolve().parents[1] / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb"
+    notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+    source = next("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code")
+    tree = ast.parse(source)
+    selected = {"_has_team_key", "health", "_publish_live_worker"}
+    body = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name in selected]
+    registry = tmp_path / "live_worker.json"
+    registry.write_text('{"remote_url":"https://team.trycloudflare.com"}', encoding="utf-8")
+    original = registry.read_bytes()
+    app = FastAPI()
+    namespace = {
+        "app": app, "Request": Request, "hmac": hmac, "json": json, "time": time,
+        "TEAM_KEY": "test-local-colab", "WORKER_MODE": "personal", "PUBLISH_SHARED_WORKER": False,
+        "DRIVE_LIVE_WORKER": registry, "drive_ready": True, "_GPU_NAME": "T4",
+        "WORKER_VERSION": "test", "HOST_LABEL": "test worker", "WEIGHTS_PATH": "fixture.pt",
+        "WORKER_INSTANCE_ID": "fixture-runtime",
+        "_VRAM_GB": 15, "_CC_MAJ": 7, "_CC_MIN": 5,
+        "_get_secret": lambda _: pytest.fail("Personal workers must not request registry credentials."),
+    }
+    exec(compile(ast.Module(body=body, type_ignores=[]), str(notebook_path), "exec"), namespace)
+    publish = namespace["_publish_live_worker"]
+    assert publish("https://personal.trycloudflare.com") == []
+    assert publish("") == []
+    assert registry.read_bytes() == original
+
+    client = TestClient(app)
+    health = client.get("/health")
+    assert health.json()["worker_mode"] == "personal"
+    assert health.json()["auth_required"] is True
+    assert health.json()["auth_verified"] is False
+    authorized = client.get("/health", headers={"X-AutoCVAT-Team-Key": "test-local-colab"})
+    assert authorized.json()["auth_verified"] is True
+    assert "test-local-colab" not in authorized.text
+
+    namespace.update(WORKER_MODE="shared", PUBLISH_SHARED_WORKER=True, _get_secret=lambda _: "")
+    assert publish("https://new-team.trycloudflare.com")
+    assert json.loads(registry.read_bytes())["remote_url"] == "https://new-team.trycloudflare.com"
+    assert publish("")
+    assert json.loads(registry.read_bytes())["remote_url"] == ""
+
+
+def test_colab_update_only_runs_a_newer_verified_worker_and_keeps_form_values(monkeypatch, tmp_path):
+    import ast
+    import hashlib
+    import io
+    import json
+    import os
+    import re
+    import urllib.request
+
+    p = Path(__file__).resolve().parents[1] / "notebooks" / "AutoCVAT_SAM3_Colab.ipynb"
+    code = "".join(json.loads(p.read_text(encoding="utf-8"))["cells"][1]["source"])
+    definitions = [
+        node for node in ast.parse(code).body
+        if isinstance(node, ast.FunctionDef) and node.name in {"_notebook_worker_update", "_check_colab_update"}
+    ]
+    scope = {
+        "ast": ast, "base64": base64, "hashlib": hashlib, "json": json, "os": os, "re": re, "urllib": urllib,
+        "Path": lambda _name: tmp_path, "WORKER_VERSION": "1.3.6", "_COLAB_UPDATE_PROTOCOL": 1,
+        "_COLAB_NOTEBOOK_PATH": "notebooks/AutoCVAT_SAM3_Colab.ipynb",
+        "_COLAB_REPO": "basduy05/tool_auto_labeling_cvat", "CHECK_COLAB_UPDATE": True,
+        "COLAB_UPDATE_REF": "main", "WORKER_MODE": "personal",
+    }
+    exec(compile(ast.Module(body=definitions, type_ignores=[]), str(p), "exec"), scope)
+
+    def response_blob(version, *, protocol=1):
+        remote = [
+            'WORKER_MODE = "shared"\n',
+            f'WORKER_VERSION = "{version}"\n',
+            f'_COLAB_UPDATE_PROTOCOL = {protocol}\n',
+            'if _colab_update is None:\n',
+            '    launched_mode = WORKER_MODE\n',
+        ]
+        raw = json.dumps({"cells": [{"cell_type": "code", "source": remote}]}).encode()
+        oid = hashlib.sha1(f"blob {len(raw)}".encode() + bytes(1) + raw, usedforsecurity=False).hexdigest()
+        return {
+            "path": scope["_COLAB_NOTEBOOK_PATH"], "encoding": "base64",
+            "content": base64.b64encode(raw).decode(), "sha": oid,
+        }
+
+    load = scope["_notebook_worker_update"]
+    assert load(response_blob("1.3.5")) is None
+    assert load(response_blob("1.3.6")) is None
+    with pytest.raises(ValueError, match="hash"):
+        load(dict(response_blob("1.3.7"), sha="wrong"))
+    with pytest.raises(ValueError, match="protocol|launcher"):
+        load(response_blob("1.3.7", protocol=2))
+
+    def open_update(request, timeout):
+        assert request.full_url == (
+            "https://api.github.com/repos/basduy05/tool_auto_labeling_cvat/contents/"
+            "notebooks/AutoCVAT_SAM3_Colab.ipynb?ref=main"
+        )
+        assert request.get_header("Authorization") == "Bearer test-read-only-token"
+        assert timeout == 10
+        return io.BytesIO(json.dumps(response_blob("1.3.7")).encode())
+
+    monkeypatch.setenv("AUTOCVAT_GITHUB_READ_TOKEN", "test-read-only-token")
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda handler: SimpleNamespace(open=open_update))
+    version, updated = scope["_check_colab_update"]()
+    assert version == "1.3.7"
+    assert (tmp_path / "AutoCVAT_SAM3_Colab_v1.3.7.ipynb").is_file()
+    exec(updated, scope)
+    assert scope["launched_mode"] == "personal"
+
+
 def test_team_key_never_persisted_in_committed_config(monkeypatch, tmp_path):
     """Team key must come from env / git-ignored local file and never be written to the committed JSON."""
     import json
@@ -544,8 +1131,10 @@ def test_team_key_never_persisted_in_committed_config(monkeypatch, tmp_path):
     assert server._load_sam3_colab_config()["team_api_key"] == "acvt_team_env_value"
 
     # Saving never writes the secret to the JSON
+    original = cfg_file.read_bytes()
     server._save_sam3_colab_config(server._load_sam3_colab_config())
-    saved = cfg_file.read_text(encoding="utf-8")
+    saved = cfg_file.with_suffix(".local.json").read_text(encoding="utf-8")
+    assert cfg_file.read_bytes() == original
     assert "team_api_key" not in saved and "acvt_team_" not in saved
 
     # The real repo config file ships without any key

@@ -1,7 +1,7 @@
 # 🚀 AutoCVAT Assistant - Trợ Lý AI Gán Nhãn Tự Động Trực Tiếp Trên CVAT
 
 <!-- autocvat-release:start -->
-**Phiên bản hiện tại** `v2.16.0` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.16.0.zip`
+**Phiên bản hiện tại** `v2.18.0` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.18.0.zip`
 <!-- autocvat-release:end -->
 
 > **Hệ thống trợ lý AI gán nhãn thông minh (Interactive In-Browser Assistant & Chrome Extension)** tích hợp trực tiếp vào CVAT với mô hình chuyên biệt cho bài toán xe tự hành ADAS, Pose Skeleton (`person_vf17`) và Face Landmarks (Lông mày, mắt, sống mũi, môi) trên cả môi trường Local & Online.
@@ -65,7 +65,7 @@ Trong thư mục dự án AutoCVAT vừa tải về:
    * Tự động tạo môi trường ảo độc lập `venv\`.
    * Tự động cài đặt đầy đủ tất cả các gói AI (`fastapi`, `uvicorn`, `torch`, `ultralytics`, `mediapipe`, `opencv-python`).
    * Tự động đăng ký giao thức 1-Click `autocvat://` vào Windows Registry.
-3. Khi hoàn tất, nhấp đúp **`Start_AutoCVAT_Server.bat`** để khởi chạy Server AI tại địa chỉ `http://127.0.0.1:5000`.
+3. Khi hoàn tất, nhấp đúp **`Start_AutoCVAT_Server.bat`** để chạy Server AI trong nền tại `http://127.0.0.1:5000`. Trong terminal, dùng `python server.py -d` (hoặc `--daemon`). Nhật ký được ghi vào `scratch/autocvat_server.log`. Dùng `python server.py` để xem log trực tiếp trong terminal.
 
 ---
 

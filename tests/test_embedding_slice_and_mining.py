@@ -144,3 +144,67 @@ def test_mining_endpoints_and_hub_ui():
     assert r_leak.status_code == 200
     assert r_leak.json()["passed"] is False
     assert r_leak.json()["group_leakage_count"] == 1
+
+
+def test_mining_queue_no_cost_paradox_and_ppal_rare_class_boost():
+    """High-error frames must outrank low-error frames, and PPAL rare classes must boost P(x)."""
+    high_err_cost = estimate_annotation_cost_units(n_boxes=6, expected_edit_burden=14.0)
+    low_err_cost = estimate_annotation_cost_units(n_boxes=6, expected_edit_burden=1.0)
+    q1 = build_mining_queue(
+        [
+            {
+                "image_id": "low_err",
+                "uncertainty_u": 0.20,
+                "novelty_n": 0.50,
+                "relevance_r": 0.50,
+                "expected_edit_burden": 1.0,
+                "cost_c": low_err_cost,
+                "primary_slice": "day+normal",
+            },
+            {
+                "image_id": "high_err",
+                "uncertainty_u": 0.85,
+                "novelty_n": 0.50,
+                "relevance_r": 0.50,
+                "expected_edit_burden": 14.0,
+                "cost_c": high_err_cost,
+                "primary_slice": "day+normal",
+            },
+        ],
+        budget_count=2,
+        exploration_pct=0.0,
+        temporal_spacing=0,
+    )
+    by_id = {row["sample"]: row for row in q1["selected_batch"]}
+    assert by_id["high_err"]["P"] > by_id["low_err"]["P"]
+
+    same_cost = estimate_annotation_cost_units(n_boxes=3, expected_edit_burden=2.0)
+    q2 = build_mining_queue(
+        [
+            {
+                "image_id": "car_only",
+                "uncertainty_u": 0.50,
+                "novelty_n": 0.50,
+                "relevance_r": 0.40,
+                "cost_c": same_cost,
+                "categories": ["car", "car", "car"],
+                "primary_slice": "day+normal",
+            },
+            {
+                "image_id": "with_rider",
+                "uncertainty_u": 0.50,
+                "novelty_n": 0.50,
+                "relevance_r": 0.40,
+                "cost_c": same_cost,
+                "categories": ["car", "rider"],
+                "primary_slice": "day+normal",
+            },
+        ],
+        budget_count=2,
+        exploration_pct=0.0,
+        temporal_spacing=0,
+    )
+    by_id_2 = {row["sample"]: row for row in q2["selected_batch"]}
+    assert by_id_2["with_rider"]["ppal_diff_mult"] > by_id_2["car_only"]["ppal_diff_mult"]
+    assert by_id_2["with_rider"]["P"] > by_id_2["car_only"]["P"]
+

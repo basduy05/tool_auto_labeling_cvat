@@ -1,5 +1,5 @@
-/**
- * AutoCVAT v2.17.0 - In-Browser Smart Annotation Assistant
+﻿/**
+ * AutoCVAT v2.22.0 - In-Browser Smart Annotation Assistant
  * 
  * Các nâng cấp đặc biệt v2.8:
  * - Hỗ trợ Closed-set Detector: YOLO26m (80 lớp COCO chuẩn siêu tốc độ).
@@ -28,7 +28,7 @@
     if (oldAb) oldAb.remove();
 
     window.__AUTOCVAT_LOADED__ = true;
-    const APP_VERSION = '2.17.0';
+    const APP_VERSION = '2.22.0';
     const APP_COMMIT_SHA = '1afe344';
 
     // =========================================================================
@@ -79,6 +79,10 @@ const ICONS = {
         database: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>`,
         sliders: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>`,
         externalLink: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`,
+        eyeOff: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`,
+        messageCircle: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>`,
+        layers: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>`,
+        chevronDown: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`,
         help: `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
     };
 
@@ -155,12 +159,18 @@ const ICONS = {
     styleElement.textContent = `
         
 
-        /* Custom Slim Scrollbars */
+        /* Custom Slim Scrollbars (System Design AutoCVAT) */
         #autocvat-widget-root ::-webkit-scrollbar,
         #autocvat-preview-modal ::-webkit-scrollbar,
         #autocvat-ab-modal ::-webkit-scrollbar,
         #autocvat-global-popover::-webkit-scrollbar,
         #autocvat-global-popover ::-webkit-scrollbar,
+        #autocvat-m31-frame-popup::-webkit-scrollbar,
+        #autocvat-m31-frame-popup ::-webkit-scrollbar,
+        #autocvat-m31-report-modal::-webkit-scrollbar,
+        #autocvat-m31-report-modal ::-webkit-scrollbar,
+        #autocvat-m31-job-queue::-webkit-scrollbar,
+        .m31-chat-log::-webkit-scrollbar,
         .autocvat-table-container::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -170,6 +180,12 @@ const ICONS = {
         #autocvat-ab-modal ::-webkit-scrollbar-track,
         #autocvat-global-popover::-webkit-scrollbar-track,
         #autocvat-global-popover ::-webkit-scrollbar-track,
+        #autocvat-m31-frame-popup::-webkit-scrollbar-track,
+        #autocvat-m31-frame-popup ::-webkit-scrollbar-track,
+        #autocvat-m31-report-modal::-webkit-scrollbar-track,
+        #autocvat-m31-report-modal ::-webkit-scrollbar-track,
+        #autocvat-m31-job-queue::-webkit-scrollbar-track,
+        .m31-chat-log::-webkit-scrollbar-track,
         .autocvat-table-container::-webkit-scrollbar-track {
             background: #f1f5f9;
             border-radius: 3px;
@@ -179,6 +195,12 @@ const ICONS = {
         #autocvat-ab-modal ::-webkit-scrollbar-thumb,
         #autocvat-global-popover::-webkit-scrollbar-thumb,
         #autocvat-global-popover ::-webkit-scrollbar-thumb,
+        #autocvat-m31-frame-popup::-webkit-scrollbar-thumb,
+        #autocvat-m31-frame-popup ::-webkit-scrollbar-thumb,
+        #autocvat-m31-report-modal::-webkit-scrollbar-thumb,
+        #autocvat-m31-report-modal ::-webkit-scrollbar-thumb,
+        #autocvat-m31-job-queue::-webkit-scrollbar-thumb,
+        .m31-chat-log::-webkit-scrollbar-thumb,
         .autocvat-table-container::-webkit-scrollbar-thumb {
             background: #000000;
             border: 1px solid #000000;
@@ -189,8 +211,23 @@ const ICONS = {
         #autocvat-ab-modal ::-webkit-scrollbar-thumb:hover,
         #autocvat-global-popover::-webkit-scrollbar-thumb:hover,
         #autocvat-global-popover ::-webkit-scrollbar-thumb:hover,
+        #autocvat-m31-frame-popup::-webkit-scrollbar-thumb:hover,
+        #autocvat-m31-frame-popup ::-webkit-scrollbar-thumb:hover,
+        #autocvat-m31-report-modal::-webkit-scrollbar-thumb:hover,
+        #autocvat-m31-report-modal ::-webkit-scrollbar-thumb:hover,
+        #autocvat-m31-job-queue::-webkit-scrollbar-thumb:hover,
+        .m31-chat-log::-webkit-scrollbar-thumb:hover,
         .autocvat-table-container::-webkit-scrollbar-thumb:hover {
             background: #fbbf24;
+        }
+        #autocvat-m31-frame-popup,
+        #autocvat-m31-frame-popup *,
+        #autocvat-m31-report-modal,
+        #autocvat-m31-report-modal *,
+        #autocvat-m31-job-queue,
+        .m31-chat-log {
+            scrollbar-width: thin;
+            scrollbar-color: #000000 #f1f5f9;
         }
 
         :root {
@@ -210,7 +247,7 @@ const ICONS = {
             transform-origin: center center;
         }
 
-        /* Đồng bộ hóa 100% font chữ Manrope Bold cho toàn bộ các phần tử */
+        /* Đồng bộ hóa 100% font chữ Manrope Bold & Handjet System Design cho toàn bộ Widget & Floating HUD */
         #autocvat-widget-root,
         #autocvat-widget-root *,
         #autocvat-preview-modal,
@@ -218,7 +255,21 @@ const ICONS = {
         #autocvat-ab-modal,
         #autocvat-ab-modal *,
         #autocvat-global-popover,
-        #autocvat-global-popover * {
+        #autocvat-global-popover *,
+        #autocvat-m31-frame-beacon,
+        #autocvat-m31-frame-beacon *,
+        #autocvat-m31-frame-popup,
+        #autocvat-m31-frame-popup *,
+        #autocvat-m31-report-modal,
+        #autocvat-m31-report-modal *,
+        #autocvat-m31-box-tooltip,
+        #autocvat-m31-box-tooltip *,
+        #autocvat-m31-nyancat,
+        #autocvat-m31-nyancat *,
+        #autocvat-m31-help-popover,
+        #autocvat-m31-help-popover *,
+        #autocvat-colab-modal,
+        #autocvat-colab-modal * {
             font-family: var(--autocvat-font-body);
             font-weight: 700;
         }
@@ -1831,7 +1882,7 @@ const ICONS = {
                         #autocvat-tab-m31 #autocvat-m31-warnings li[data-level="error"] { border-color:#dc2626; background:#fef2f2; color:#7f1d1d; }
                         #autocvat-tab-m31 #autocvat-m31-warnings li[data-level="info"] { border-color:#0284c7; background:#f0f9ff; color:#075985; }
                         #autocvat-tab-m31 #autocvat-m31-boxes li { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 6px; border-left:4px solid var(--zone); border-radius:3px; background:#f8fafc; font-weight:700; }
-                        #autocvat-tab-m31 #autocvat-m31-boxes li span { color:#475569; text-align:right; font-weight:600; font-size:9.5px; }
+                        #autocvat-tab-m31 #autocvat-m31-boxes li span { color:#475569; text-align:right; font-weight:600; font-size:10px; min-width:0; overflow-wrap:anywhere; }
                         #autocvat-tab-m31 .m31-error { border:2px solid #dc2626; background:#fef2f2; color:#7f1d1d; border-radius:6px; padding:7px 9px; font-size:10.5px; font-weight:700; margin-bottom:8px; line-height:1.4; box-shadow:2px 2px 0 #dc2626; }
                         #autocvat-tab-m31 #autocvat-m31-status { font-size:10.5px; font-weight:700; margin:0 0 6px; overflow-wrap:anywhere; min-height:14px; }
                         #autocvat-tab-m31 #autocvat-m31-status[data-level="error"] { color:#b91c1c; }
@@ -1841,6 +1892,245 @@ const ICONS = {
                         #autocvat-tab-m31 th, #autocvat-tab-m31 td { border-bottom:1px solid #cbd5e1; padding:4px 5px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
                         #autocvat-tab-m31 #autocvat-m31-frames tr { cursor:pointer; }
                         #autocvat-tab-m31 #autocvat-m31-frames tr.active, #autocvat-tab-m31 #autocvat-m31-frames tr:hover { background:#fef3c7; }
+                        #autocvat-tab-m31 .m31-kpi strong,
+                        #autocvat-m31-loading-elapsed,
+                        #autocvat-m31-frame-beacon .m31-cot-timer {
+                            font-family: var(--autocvat-font-pixel) !important;
+                            letter-spacing: 0.03em;
+                        }
+                        #autocvat-m31-frame-beacon {
+                            position: fixed;
+                            left: 0;
+                            top: 0;
+                            box-sizing: border-box;
+                            border: 2.5px solid #fbbf24;
+                            border-radius: 4px;
+                            pointer-events: none;
+                            z-index: 2147483641;
+                            overflow: visible;
+                            will-change: transform, width, height;
+                        }
+                        #autocvat-m31-frame-beacon[data-scanning="true"] {
+                            border-color: transparent;
+                        }
+                        #autocvat-m31-frame-beacon .m31-liquid-canvas {
+                            display: none;
+                            position: absolute;
+                            left: -14px;
+                            top: -14px;
+                            pointer-events: none;
+                            z-index: 0;
+                        }
+                        #autocvat-m31-frame-beacon[data-scanning="true"] .m31-liquid-canvas {
+                            display: block;
+                        }
+                        #autocvat-m31-frame-beacon .m31-frame-issues {
+                            pointer-events: auto;
+                            position: absolute;
+                            top: 8px;
+                            left: 8px;
+                            z-index: 2;
+                            width: auto;
+                            margin: 0;
+                        }
+                        #autocvat-m31-frame-beacon .m31-cot-hud {
+                            display: none;
+                            position: absolute;
+                            left: 10px;
+                            bottom: 10px;
+                            z-index: 2;
+                            max-width: min(430px, calc(100% - 20px));
+                            min-width: min(260px, calc(100% - 20px));
+                            padding: 0;
+                            background: #ffffff;
+                            color: #0f172a;
+                            border: 2.5px solid #000000;
+                            border-radius: 6px;
+                            box-shadow: 4px 4px 0 #000000;
+                            pointer-events: auto;
+                            overflow: hidden;
+                        }
+                        #autocvat-m31-frame-beacon[data-scanning="true"] .m31-cot-hud {
+                            display: block;
+                        }
+                        #autocvat-m31-frame-beacon[data-centered="true"] .m31-cot-hud {
+                            left: 50%;
+                            top: 50%;
+                            bottom: auto;
+                            transform: translate(-50%, -50%);
+                            max-width: min(460px, 88%);
+                            min-width: min(310px, 80%);
+                            box-shadow: 6px 6px 0 #000000;
+                        }
+                        .m31-cot-head {
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            gap: 8px;
+                            padding: 5px 9px;
+                            background: #fbbf24;
+                            border-bottom: 2px solid #000000;
+                        }
+                        .m31-cot-brand {
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 6px;
+                            font-size: 10.5px;
+                            font-weight: 900;
+                            letter-spacing: 0.02em;
+                            color: #000000;
+                            text-transform: uppercase;
+                        }
+                        .m31-cot-orb {
+                            width: 10px;
+                            height: 10px;
+                            border-radius: 50%;
+                            flex-shrink: 0;
+                            border: 1.5px solid #000000;
+                            background: conic-gradient(from 0deg, #ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444);
+                            animation: autocvat-spin 1.1s linear infinite;
+                        }
+                        .m31-cot-timer {
+                            font-size: 16px;
+                            line-height: 1;
+                            color: #000000;
+                            font-weight: 900;
+                            font-variant-numeric: tabular-nums;
+                        }
+                        .m31-cot-body {
+                            padding: 7px 9px;
+                            background: #ffffff;
+                        }
+                        .m31-cot-stream {
+                            font-size: 11px;
+                            line-height: 1.42;
+                            font-weight: 800;
+                            color: #0f172a;
+                            min-height: 16px;
+                        }
+                        .m31-cot-cursor {
+                            display: inline-block;
+                            width: 6px;
+                            height: 11px;
+                            margin-left: 3px;
+                            vertical-align: -1px;
+                            background: #000000;
+                            animation: m31-cot-blink 0.75s steps(2, start) infinite;
+                        }
+                        .m31-cot-prev {
+                            margin-top: 3px;
+                            font-size: 9.5px;
+                            line-height: 1.3;
+                            font-weight: 600;
+                            color: #475569;
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                        }
+                        .m31-cot-progress {
+                            display: none;
+                            margin-top: 6px;
+                            border: 1.5px solid #000000;
+                            border-radius: 4px;
+                            background: #f1f5f9;
+                            height: 12px;
+                            position: relative;
+                            overflow: hidden;
+                        }
+                        .m31-cot-progress[data-active="true"] {
+                            display: block;
+                        }
+                        .m31-cot-progress-fill {
+                            height: 100%;
+                            width: 0%;
+                            background: #fbbf24;
+                            border-right: 1.5px solid #000000;
+                            transition: width 0.25s ease;
+                        }
+                        .m31-cot-progress-txt {
+                            position: absolute;
+                            inset: 0;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            font-size: 8.5px;
+                            font-weight: 900;
+                            color: #000000;
+                            letter-spacing: 0.02em;
+                        }
+                        #autocvat-m31-report-banner {
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            gap: 8px;
+                            padding: 7px 9px;
+                            margin-bottom: 8px;
+                            background: #fbbf24;
+                            color: #000000;
+                            border: 2px solid #000000;
+                            border-radius: 6px;
+                            box-shadow: 3px 3px 0 #000000;
+                        }
+                        #autocvat-m31-report-banner[hidden] {
+                            display: none;
+                        }
+                        @keyframes m31-cot-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+                        @media (prefers-reduced-motion: reduce) {
+                            .m31-cot-orb, .m31-cot-cursor { animation: none; }
+                        }
+                        #autocvat-m31-frame-popup { position:fixed; z-index:2147483642; background:#fff; color:#0f172a; border:2.5px solid #000; border-radius:6px; box-shadow:5px 5px 0 #000; width:min(440px,calc(100vw - 24px)); font:700 12px/1.4 var(--autocvat-font-body, system-ui); }
+                        #autocvat-m31-frame-popup .m31-frame-popup-head { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fbbf24; padding:6px 9px; border-bottom:2px solid #000; cursor:grab; user-select:none; }
+                        #autocvat-m31-frame-popup .m31-frame-popup-body { padding:10px; max-height:min(490px,calc(100dvh - 110px)); overflow-y:auto; display:grid; gap:8px; }
+                        #autocvat-m31-frame-popup .m31-popup-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+                        #autocvat-m31-frame-popup .m31-popup-stat { background:#f8fafc; border:1.5px solid #000; border-radius:4px; padding:5px 7px; }
+                        #autocvat-m31-frame-popup .m31-popup-stat small { display:block; font-size:9px; color:#475569; text-transform:uppercase; }
+                        #autocvat-m31-frame-popup .m31-popup-stat strong { font-family:var(--autocvat-font-pixel); font-size:16px; color:#0f172a; line-height:1.1; }
+                        .m31-routes-bar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+                        .m31-route-pill { border:1.5px solid #000; border-radius:4px; padding:5px 6px; background:#f8fafc; color:#475569; font-size:10px; line-height:1.25; }
+                        .m31-route-pill[data-active="true"] { background:#fbbf24; color:#000; box-shadow:2px 2px 0 #000; }
+                        .m31-route-pill strong { display:block; font-size:10.5px; font-weight:900; color:#000; }
+                        .m31-md { font-size:11px; line-height:1.48; color:#0f172a; font-weight:600; }
+                        .m31-md h4 { margin:6px 0 3px; font-size:11.5px; font-weight:900; color:#000; }
+                        .m31-md h4:first-child { margin-top:0; }
+                        .m31-md p { margin:3px 0; }
+                        .m31-md ul, .m31-md ol { margin:3px 0 4px 16px; padding:0; }
+                        .m31-md li { margin:2px 0; }
+                        .m31-md code { background:#f1f5f9; border:1px solid #cbd5e1; border-radius:3px; padding:0 3px; font-family:Consolas,monospace; font-size:10px; }
+                        .m31-md strong { font-weight:900; color:#000; }
+                        .m31-md-table-wrap { width:100%; overflow-x:auto; margin:6px 0; border:1.5px solid #000; border-radius:4px; background:#fff; }
+                        .m31-md-table { width:100%; border-collapse:collapse; font-size:10px; line-height:1.35; }
+                        .m31-md-table th, .m31-md-table td { border:1px solid #cbd5e1; padding:4px 6px; text-align:left; vertical-align:top; word-break:break-word; }
+                        .m31-md-table thead th { background:#fef3c7; color:#000; font-weight:900; border-bottom:1.5px solid #000; white-space:nowrap; }
+                        .m31-md-table tbody tr:nth-child(even) { background:#f8fafc; }
+                        .m31-md-hr { border:0; border-top:1.5px dashed #94a3b8; margin:6px 0; }
+                        .m31-md-pre { margin:5px 0; padding:6px 8px; background:#0f172a; color:#f8fafc; border:1.5px solid #000; border-radius:4px; overflow-x:auto; font-family:Consolas,monospace; font-size:10px; line-height:1.4; }
+                        .m31-md-pre code { background:transparent; border:none; color:inherit; padding:0; }
+                        #autocvat-m31-box-tooltip { position:fixed; z-index:2147483645; width:min(310px,calc(100vw - 24px)); background:#fff; color:#0f172a; border:2px solid #000; border-radius:6px; box-shadow:4px 4px 0 #000; pointer-events:none; overflow:hidden; display:none; }
+                        #autocvat-m31-box-tooltip .m31-tt-head { display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fbbf24; border-bottom:2px solid #000; padding:5px 8px; font-size:11px; font-weight:900; color:#000; }
+                        #autocvat-m31-box-tooltip .m31-tt-body { padding:7px 8px; display:grid; gap:5px; font-size:10.5px; }
+                        #autocvat-m31-box-tooltip .m31-tt-kv { display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:10px; }
+                        #autocvat-m31-box-tooltip .m31-tt-cell { background:#f8fafc; border:1px solid #cbd5e1; border-radius:3px; padding:3px 5px; }
+                        #autocvat-m31-nyancat { position:fixed; left:16px !important; bottom:16px !important; top:auto !important; z-index:2147483644; display:inline-flex; align-items:flex-start; cursor:pointer; pointer-events:auto; background:transparent !important; border:none !important; box-shadow:none !important; padding:0 !important; animation:none !important; }
+        #autocvat-m31-nyancat .m31-nyan-sprite { position:relative; width:88px; height:88px; flex-shrink:0; border:none !important; border-radius:0 !important; box-shadow:none !important; background:transparent !important; padding:0 !important; overflow:visible; animation:none !important; }
+        #autocvat-m31-nyancat .m31-nyan-sprite img { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; display:block; border:none !important; border-radius:0 !important; background:transparent !important; padding:0 !important; box-shadow:none !important; }
+        #autocvat-m31-nyancat .m31-nyan-close { position:absolute; top:-4px; right:-4px; width:16px; height:16px; border:none; border-radius:50%; background:rgba(15,23,42,0.72); color:#fff; font-size:10px; font-weight:900; line-height:1; cursor:pointer; padding:0; display:inline-flex; align-items:center; justify-content:center; opacity:0.35; transition:opacity 0.15s ease; }
+        #autocvat-m31-nyancat:hover .m31-nyan-close, #autocvat-m31-nyancat .m31-nyan-close:focus-visible { opacity:1; }
+                        #autocvat-m31-report-modal { position:fixed; z-index:2147483643; background:#fff; color:#0f172a; border:2.5px solid #000; border-radius:8px; box-shadow:7px 7px 0 #000; width:min(760px,calc(100vw - 24px)); max-height:84dvh; display:flex; flex-direction:column; overflow:hidden; }
+                        #autocvat-m31-report-modal .m31-report-head { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fbbf24; padding:8px 12px; border-bottom:2.5px solid #000; cursor:grab; user-select:none; }
+                        #autocvat-m31-report-modal .m31-report-body { padding:12px; overflow-y:auto; display:grid; gap:10px; }
+                        #autocvat-tab-m31 #autocvat-m31-job-queue { max-height:220px; overflow-y:auto; padding-right:4px; scrollbar-gutter:stable; }
+                        #autocvat-tab-m31 #autocvat-m31-job-queue li[aria-current="true"] { background:#fef3c7; }
+                        .m31-chat-panel { background:#ffffff; border:2px solid #000000; border-radius:6px; box-shadow:3px 3px 0 #000000; overflow:hidden; margin-top:4px; }
+                        .m31-chat-head { display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fbbf24; padding:5px 8px; border-bottom:2px solid #000000; font-size:10.5px; font-weight:900; color:#000000; }
+                        .m31-chat-scope { padding:5px 7px; background:#fffbeb; border-bottom:1.5px solid #cbd5e1; display:flex; flex-direction:column; gap:5px; }
+                        .m31-chat-chips { display:flex; flex-wrap:wrap; gap:4px; }
+                        .m31-chat-chip { background:#ffffff; color:#0f172a; border:1.5px solid #000000; border-radius:4px; padding:2px 6px; font-size:9.5px; font-weight:800; cursor:pointer; }
+                        .m31-chat-chip:hover { background:#fef08a; }
+                        .m31-chat-log { max-height:210px; overflow-y:auto; display:grid; gap:6px; padding:7px; background:#fafaf9; border-bottom:1.5px solid #cbd5e1; }
+                        .m31-chat-msg { border:1.5px solid #000000; border-radius:5px; padding:5px 7px; font-size:10.5px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+                        .m31-chat-msg[data-role="user"] { background:#fef3c7; color:#0f172a; font-weight:800; }
+                        .m31-chat-msg[data-role="assistant"] { background:#ffffff; color:#0f172a; font-weight:600; }
+                        .m31-chat-foot { padding:7px; background:#ffffff; display:flex; gap:6px; align-items:center; }
                         #autocvat-tab-m31 .m31-export-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:8px; }
                         #autocvat-tab-m31 .m31-export-row a { box-sizing:border-box; width:100%; margin:0; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
                         .m31-help-btn { display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px; min-width:17px; padding:0; border:1.5px solid #000000; border-radius:50%; background:#fef08a; color:#000000; font-size:10px; font-weight:900; line-height:1; cursor:pointer; box-shadow:1px 1px 0 #000; flex-shrink:0; transition:transform 0.1s ease, background 0.1s ease; }
@@ -1863,6 +2153,8 @@ const ICONS = {
                         #autocvat-tab-m31 details.m31-advanced > summary::-webkit-details-marker { display:none; }
                         #autocvat-tab-m31 details.m31-advanced[open] > summary { padding-bottom:7px; margin-bottom:7px; border-bottom:1.5px dashed #cbd5e1; }
                         #autocvat-tab-m31 .m31-action-sticky { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; padding-bottom:8px; border-bottom:1.5px dashed #cbd5e1; }
+                        #autocvat-tab-m31 .m31-action-sticky.m31-action-3 { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+                        #autocvat-tab-m31 .m31-action-sticky.m31-action-3 button { padding:6px 4px; font-size:9.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
                         #autocvat-tab-m31 .m31-env-top { margin-bottom:8px; padding-bottom:8px; border-bottom:1.5px dashed #cbd5e1; }
                         #autocvat-m31-help-popover { position:fixed; z-index:2147483647; width:275px; max-width:90vw; background:#fffbeb; color:#0f172a; border:2.5px solid #000000; border-radius:6px; box-shadow:5px 5px 0px #000000; padding:10px 11px; font-size:11px; line-height:1.45; display:none; }
                         #autocvat-m31-help-popover .m31-pop-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; font-weight:900; font-size:11.5px; color:#000; }
@@ -1870,6 +2162,25 @@ const ICONS = {
                         #autocvat-colab-modal { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:460px; max-width:94vw; background:#fafaf9; border:3px solid #000000; border-radius:8px; box-shadow:8px 8px 0px #000000; z-index:2147483647; display:none; flex-direction:column; overflow:hidden; font-family:inherit; }
                         #autocvat-colab-backdrop { position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:2147483646; display:none; }
                     </style>
+
+                    <!-- THANH BÁO CÁO TỔNG QUAN CỐ ĐỊNH TRÊN WIDGET CHÍNH (HIỂN THỊ XUYÊN SUỐT MỌI SUB-TAB) -->
+                    <div id="autocvat-m31-report-banner" hidden>
+                        <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
+                            <svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" style="flex-shrink:0;" aria-hidden="true">
+                                <rect x="2" y="1" width="10" height="14" fill="#000"/>
+                                <rect x="3" y="2" width="8" height="12" fill="#fff"/>
+                                <rect x="8" y="2" width="3" height="3" fill="#fde68a"/>
+                                <rect x="4" y="6" width="6" height="1.5" fill="#000"/>
+                                <rect x="4" y="9" width="6" height="1.5" fill="#000"/>
+                                <rect x="4" y="11.5" width="4" height="1.5" fill="#000"/>
+                            </svg>
+                            <div style="min-width:0;">
+                                <div id="autocvat-m31-report-banner-title" style="font-size:10.5px;font-weight:900;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Báo cáo Tổng quan Job</div>
+                                <div id="autocvat-m31-report-banner-sub" style="font-size:9px;font-weight:800;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Nhấn để xem phân tích chi tiết &amp; lỗi từng frame</div>
+                            </div>
+                        </div>
+                        <button type="button" id="autocvat-m31-report-banner-open" class="autocvat-btn-secondary" style="width:auto;padding:4px 9px;font-size:10px;background:#fff;box-shadow:2px 2px 0 #000;"><span class="m31-svg-ic">${ICONS.fileText}</span><span>Mở Báo cáo</span></button>
+                    </div>
 
                     <!-- THANH BẬT/TẮT NHANH GOOGLE COLAB (SAM 3 FP16) NGAY ĐẦU TAB M31 (KHÔNG KHUNG ĐEN) -->
                     <div id="autocvat-m31-sam3-quickbar" class="m31-sam3-bar" data-connected="false">
@@ -1881,7 +2192,7 @@ const ICONS = {
                             </span>
                         </label>
                         <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-                            <button type="button" id="autocvat-m31-sam3-sync" class="autocvat-btn-secondary" style="width:auto;padding:4px 7px;font-size:9.5px;box-shadow:2px 2px 0 #000;" title="Đồng bộ lại GPU Team từ Shared Registry"><span class="m31-svg-ic">${ICONS.reload}</span></button>
+                            <button type="button" id="autocvat-m31-sam3-sync" class="autocvat-btn-secondary" style="width:auto;padding:4px 7px;font-size:9.5px;box-shadow:2px 2px 0 #000;" title="Dùng GPU nhóm" aria-label="Dùng GPU nhóm"><span class="m31-svg-ic">${ICONS.reload}</span></button>
                             <button type="button" id="autocvat-m31-colab-open" class="autocvat-btn-primary" style="width:auto;padding:4px 8px;font-size:9.5px;box-shadow:2px 2px 0 #000;">${ICONS.bolt} <span>Colab</span></button>
                             <button type="button" class="m31-help-btn" data-m31-help="sam3_quickbar" aria-label="Giải thích SAM 3 Colab">${ICONS.help}</button>
                         </div>
@@ -1889,9 +2200,9 @@ const ICONS = {
 
                     <!-- THANH CHUYỂN 3 CHẾ ĐỘ ĐỒNG BỘ PHONG CÁCH AUTOCVAT -->
                     <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                        <button type="button" id="autocvat-m31-subtab-frame" class="autocvat-btn-primary" style="flex: 1; padding: 6px 4px; font-size: 10.5px; box-shadow: 2px 2px 0 #000;">Frame này</button>
-                        <button type="button" id="autocvat-m31-subtab-job" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10.5px;">Toàn Job CVAT</button>
-                        <button type="button" id="autocvat-m31-subtab-zip" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10.5px;">Upload .ZIP</button>
+                        <button type="button" id="autocvat-m31-subtab-frame" class="autocvat-btn-primary" style="flex: 1; padding: 6px 4px; font-size: 10px; box-shadow: 2px 2px 0 #000;"><span class="m31-svg-ic">${ICONS.image}</span><span>Frame này</span></button>
+                        <button type="button" id="autocvat-m31-subtab-job" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10px;"><span class="m31-svg-ic">${ICONS.layers}</span><span>Toàn Job CVAT</span></button>
+                        <button type="button" id="autocvat-m31-subtab-zip" class="autocvat-btn-secondary" style="flex: 1; padding: 6px 4px; font-size: 10px;"><span class="m31-svg-ic">${ICONS.package}</span><span>Upload .ZIP</span></button>
                     </div>
 
                     <!-- THANH HIỂN THỊ LOADING ĐỘNG KHI ĐANG CHẠY TÁC VỤ M31 -->
@@ -1997,11 +2308,10 @@ const ICONS = {
                                     <span style="display:flex;align-items:center;gap:4px;">Xem trước &amp; Áp dụng vào CVAT <button type="button" class="m31-help-btn" data-m31-help="apply_bar" aria-label="Giải thích Áp dụng và Hoàn tác">${ICONS.help}</button></span>
                                     <span id="autocvat-m31-frame-title" style="font-size:9.5px;color:#475569;text-transform:none;">--</span>
                                 </div>
-                                <div class="m31-action-sticky">
-                                    <button type="button" id="autocvat-m31-preview" class="autocvat-btn-secondary" style="font-size:10px;padding:6px;"><span class="m31-svg-ic">${ICONS.eye}</span><span>Xem trước Overlay</span></button>
-                                    <button type="button" id="autocvat-m31-apply" class="autocvat-btn-primary" style="font-size:10px;padding:6px;"><span class="m31-svg-ic">${ICONS.check}</span><span>Áp dụng vào CVAT</span></button>
-                                    <button type="button" id="autocvat-m31-preview-clear" class="autocvat-btn-secondary" style="font-size:10px;padding:5px;">Ẩn overlay</button>
-                                    <button type="button" id="autocvat-m31-undo" class="autocvat-btn-secondary" style="font-size:10px;padding:5px;"><span class="m31-svg-ic">${ICONS.undo}</span><span>Hoàn tác M31</span></button>
+                                <div class="m31-action-sticky m31-action-3">
+                                    <button type="button" id="autocvat-m31-preview" class="autocvat-btn-secondary" data-overlay-open="false"><span class="m31-svg-ic">${ICONS.eye}</span><span>Xem trước Overlay</span></button>
+                                    <button type="button" id="autocvat-m31-apply" class="autocvat-btn-primary"><span class="m31-svg-ic">${ICONS.check}</span><span>Áp dụng vào CVAT</span></button>
+                                    <button type="button" id="autocvat-m31-undo" class="autocvat-btn-secondary"><span class="m31-svg-ic">${ICONS.undo}</span><span>Hoàn tác M31</span></button>
                                 </div>
                                 <p id="autocvat-m31-plan" style="margin:0 0 6px;font-size:10px;color:#475569;font-weight:700;"></p>
                                 <p id="autocvat-m31-preview-note" style="margin:0 0 6px;font-size:10px;color:#334155;"></p>
@@ -2100,6 +2410,10 @@ const ICONS = {
                                     <button type="button" class="m31-help-btn" data-m31-help="job_audit" aria-label="Giải thích Chấm điểm toàn Job">${ICONS.help}</button>
                                 </div>
                             </div>
+                            <label style="display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:800;color:#0f172a;cursor:pointer;margin-bottom:6px;padding:5px 7px;background:#fffbeb;border:1.5px solid #000;border-radius:4px;">
+                                <input type="checkbox" id="autocvat-m31-job-visual-tta" checked style="width:13px;height:13px;accent-color:#0f172a;margin:0;">
+                                <span style="flex:1;">Đối chiếu Ảnh thật + Lật ảnh Flip-TTA (ObjectLab) lọc báo giả</span>
+                            </label>
                             <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 6px; padding-top: 6px; border-top: 1.5px dashed #cbd5e1;">
                                 <div>
                                     <label style="font-size: 9.5px; font-weight: 800; color: #475569;">Chiến lược trích xuất XML:</label>
@@ -2135,13 +2449,23 @@ const ICONS = {
                                 </div>
                             </div>
                             <div id="autocvat-m31-job-kpis" class="m31-kpi-grid"></div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px;">
+                                <button type="button" class="autocvat-btn-primary" id="autocvat-m31-job-chat" style="margin:0;"><span class="m31-svg-ic">${ICONS.messageCircle}</span><span>Hỏi Cohere về Job</span></button>
+                                <button type="button" class="autocvat-btn-secondary" id="autocvat-m31-job-open-report" style="margin:0;"><span class="m31-svg-ic">${ICONS.fileText}</span><span>Xem Báo cáo Tổng hợp</span></button>
+                            </div>
+                            <div id="autocvat-m31-job-chat-host" hidden style="margin-bottom:8px;"></div>
+                            <div class="m31-card">
+                                <div class="m31-card-head"><span>Đánh giá theo từng Category nhãn</span></div>
+                                <div id="autocvat-m31-job-categories" style="overflow-x:auto;"></div>
+                            </div>
                             <div class="m31-card">
                                 <div class="m31-card-head"><span>Trích xuất dữ liệu Job</span></div>
                                 <div id="autocvat-m31-job-exports" class="m31-export-row"></div>
                             </div>
                             <div class="m31-card">
-                                <div class="m31-card-head"><span>Top Frame Rủi ro QA (bấm để nhảy frame)</span></div>
-                                <ul id="autocvat-m31-job-queue" aria-label="Top frame rủi ro QA"></ul>
+                                <div class="m31-card-head"><span>Frame cần kiểm tra</span><span id="autocvat-m31-job-queue-count"></span></div>
+                                <ul id="autocvat-m31-job-queue" aria-label="Danh sách frame cần kiểm tra"></ul>
+                                <button id="autocvat-m31-job-queue-more" type="button" class="autocvat-btn-secondary" hidden><span class="m31-svg-ic">${ICONS.chevronDown}</span><span>Xem thêm frame</span></button>
                             </div>
                         </div>
                     </div>
@@ -2160,7 +2484,7 @@ const ICONS = {
                             </div>
                             <div style="display: grid; gap: 6px; margin-bottom: 8px;">
                                 <button type="button" id="autocvat-m31-zip-pick" class="autocvat-btn-primary"><span class="m31-svg-ic">${ICONS.bolt}</span><span>Phân tích &amp; Chấm điểm Dataset .ZIP</span></button>
-                                <button type="button" id="autocvat-m31-open-hub" class="autocvat-btn-secondary">Mở M31 Control Hub (/hub) · Data Mining &amp; Đẩy CVAT</button>
+                                <button type="button" id="autocvat-m31-open-hub" class="autocvat-btn-secondary"><span class="m31-svg-ic">${ICONS.externalLink}</span><span>Mở M31 Control Hub (/hub) · Data Mining &amp; Đẩy CVAT</span></button>
                             </div>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 6px; border-top: 1.5px dashed #cbd5e1;">
                                 <div>
@@ -2187,6 +2511,9 @@ const ICONS = {
                                 <div class="m31-card-head"><span>Kết quả Phân tích Dataset</span></div>
                                 <p id="autocvat-m31-zip-summary" style="margin:0 0 8px;font-size:10.5px;font-weight:700;color:#0f172a;"></p>
                                 <div id="autocvat-m31-zip-kpis" class="m31-kpi-grid"></div>
+                                <button type="button" class="autocvat-btn-primary" id="autocvat-m31-zip-chat" style="margin:6px 0 8px;"><span class="m31-svg-ic">${ICONS.messageCircle}</span><span>Hỏi Cohere về dataset này</span></button>
+                                <div id="autocvat-m31-zip-chat-host" hidden style="margin-bottom:8px;"></div>
+                                <div id="autocvat-m31-zip-categories" style="overflow-x:auto;margin-top:8px;"></div>
                                 <div id="autocvat-m31-zip-exports" class="m31-export-row"></div>
                             </div>
                         </div>
@@ -2299,6 +2626,23 @@ const ICONS = {
                             </div>
                         </div>
                     </div>
+
+                    <section style="background:#fff;border:2.5px solid #000;border-radius:6px;box-shadow:3px 3px 0 #000;padding:10px;margin-bottom:12px;" aria-labelledby="autocvat-cohere-settings-title">
+                        <h3 id="autocvat-cohere-settings-title" style="font-weight:800;font-size:11.5px;margin:0 0 6px;">Cohere</h3>
+                        <p style="font-size:10.5px;color:#475569;margin:0 0 8px;">Lưu khóa API để hỏi về lỗi và cách cải thiện dataset.</p>
+                        <details id="autocvat-cohere-inline">
+                            <summary class="autocvat-btn-secondary" style="width:auto;cursor:pointer;">Cài đặt khóa Cohere</summary>
+                            <div id="autocvat-cohere-inline-host" style="margin-top:8px;"></div>
+                            <button type="button" id="autocvat-cohere-settings" class="autocvat-btn-secondary" style="width:auto;margin-top:6px;">Mở cài đặt ở tab riêng</button>
+                        </details>
+                        <div style="margin-top:8px;padding:7px 9px;border:1.5px solid #000;border-radius:5px;background:#fffbeb;display:grid;gap:4px;">
+                            <label for="autocvat-cohere-detail-mode" style="font-size:10.5px;font-weight:900;color:#0f172a;">Loại giải thích Cohere AI (Reasoning Mode)</label>
+                            <select id="autocvat-cohere-detail-mode" class="autocvat-select" style="font-size:10.5px;padding:5px 7px;">
+                                <option value="detailed">Chi tiết (Đa lượt + Từng Frame &amp; Object ID)</option>
+                                <option value="concise">Ngắn gọn (Tóm tắt nhanh 1 lượt · Tiết kiệm quota)</option>
+                            </select>
+                        </div>
+                    </section>
 
                     <!-- CẬP NHẬT HỆ THỐNG TỰ ĐỘNG (AUTO-UPDATE · 3 NÚT RÕ RÀNG KHÔNG TRÙNG LẶP) -->
                     <div style="background: #ffffff; border: 2.5px solid #000000; border-radius: 6px; box-shadow: 3px 3px 0px #000000; padding: 10px; margin-bottom: 12px;">
@@ -2443,7 +2787,7 @@ const ICONS = {
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                         <span style="font-size:9.5px;color:#475569;line-height:1.35;flex:1;">Lần đầu tải .ipynb lên Colab → <strong>File → Save a copy in Drive</strong> → dán link Drive vào đây. Lần sau mở thẳng 1-Click, không tải lại.</span>
-                        <button type="button" id="autocvat-colab-use-gh" class="autocvat-btn-secondary" style="width:auto;padding:4px 7px;font-size:9.5px;" title="Mở thẳng notebook từ repo GitHub của dự án">Dùng link GitHub repo</button>
+                        <button type="button" id="autocvat-colab-use-gh" class="autocvat-btn-secondary" style="width:auto;padding:4px 7px;font-size:9.5px;" title="Mở thẳng notebook từ repo GitHub của dự án">Theo bản cập nhật GitHub</button>
                     </div>
                     <div id="autocvat-colab-direct-status" style="font-size:9.5px;font-weight:700;margin-top:4px;display:none;"></div>
                     <div style="margin-top:8px;padding-top:7px;border-top:1px dashed #cbd5e1;">
@@ -2451,7 +2795,7 @@ const ICONS = {
                         <div style="display:flex;gap:5px;align-items:center;">
                             <input type="text" id="autocvat-colab-registry-url" class="autocvat-input" placeholder="https://drive.google.com/uc?export=download&id=..." style="flex:1;font-size:10px;padding:4px 7px;">
                             <button type="button" id="autocvat-colab-registry-save" class="autocvat-btn-secondary" style="width:auto;padding:5px 8px;font-size:10px;">Lưu</button>
-                            <button type="button" id="autocvat-colab-sync-shared" class="autocvat-btn-primary" style="width:auto;padding:5px 8px;font-size:10px;background:#22c55e;"><span class="m31-svg-ic">${ICONS.reload}</span><span>Đồng bộ GPU Team</span></button>
+                            <button type="button" id="autocvat-colab-sync-shared" class="autocvat-btn-primary" style="width:auto;padding:5px 8px;font-size:10px;background:#22c55e;"><span class="m31-svg-ic">${ICONS.reload}</span><span>Dùng GPU nhóm</span></button>
                         </div>
                     </div>
                 </div>
@@ -4256,6 +4600,7 @@ const ICONS = {
     // =========================================================================
     let currentPreviewShapes = [];
     let previewOverlayResizeHandler = null;
+    let previewOverlayRafId = null;
 
     function updatePreviewOverlayPosition() {
         const svg = document.getElementById('autocvat-canvas-overlay');
@@ -4264,8 +4609,9 @@ const ICONS = {
                          document.querySelector('canvas');
         if (svg && bgCanvas) {
             const rect = bgCanvas.getBoundingClientRect();
-            svg.style.setProperty('left', `${rect.left}px`, 'important');
-            svg.style.setProperty('top', `${rect.top}px`, 'important');
+            svg.style.setProperty('left', '0px', 'important');
+            svg.style.setProperty('top', '0px', 'important');
+            svg.style.setProperty('transform', `translate3d(${rect.left}px, ${rect.top}px, 0)`, 'important');
             svg.style.setProperty('width', `${rect.width}px`, 'important');
             svg.style.setProperty('height', `${rect.height}px`, 'important');
         }
@@ -4495,15 +4841,31 @@ const ICONS = {
         });
 
         document.body.appendChild(svg);
+        updatePreviewOverlayPosition();
 
         if (!previewOverlayResizeHandler) {
             previewOverlayResizeHandler = () => updatePreviewOverlayPosition();
             window.addEventListener('resize', previewOverlayResizeHandler);
             window.addEventListener('wheel', previewOverlayResizeHandler, { passive: true });
         }
+        const trackPreviewLoop = () => {
+            const activeSvg = document.getElementById('autocvat-canvas-overlay');
+            if (!activeSvg || !activeSvg.isConnected) {
+                previewOverlayRafId = null;
+                return;
+            }
+            updatePreviewOverlayPosition();
+            previewOverlayRafId = requestAnimationFrame(trackPreviewLoop);
+        };
+        if (previewOverlayRafId) cancelAnimationFrame(previewOverlayRafId);
+        previewOverlayRafId = requestAnimationFrame(trackPreviewLoop);
     }
 
     function removePreviewOverlay() {
+        if (previewOverlayRafId) {
+            cancelAnimationFrame(previewOverlayRafId);
+            previewOverlayRafId = null;
+        }
         const olds = document.querySelectorAll('#autocvat-canvas-overlay');
         olds.forEach(o => o.remove());
         if (previewOverlayResizeHandler) {
@@ -7616,6 +7978,98 @@ const ICONS = {
     if (btnBannerUpdate) {
         btnBannerUpdate.addEventListener('click', applyAutoUpdate);
     }
+    function coherePanelUrl(base, params) {
+        if (!URL.canParse(base)) return null;
+        const url = new URL(base);
+        if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || !['http:', 'https:'].includes(url.protocol)) return null;
+        return url.origin + '/hub/cohere-embed?' + new URLSearchParams(params).toString();
+    }
+
+    const cohereSettingsBase = () => (CONFIG.serverUrl || 'http://127.0.0.1:5000').trim().replace(/\/+$/, '');
+    document.getElementById('autocvat-cohere-settings')?.addEventListener('click', () => {
+        window.open(cohereSettingsBase() + '/hub#settings', '_blank', 'noopener');
+    });
+    const cohereDetailSel = document.getElementById('autocvat-cohere-detail-mode');
+    if (cohereDetailSel) {
+        try {
+            const savedMode = localStorage.getItem('autocvat_m31_cohere_detail') || 'detailed';
+            cohereDetailSel.value = (savedMode === 'concise' || savedMode === 'detailed') ? savedMode : 'detailed';
+        } catch {}
+        cohereDetailSel.addEventListener('change', () => {
+            try { localStorage.setItem('autocvat_m31_cohere_detail', cohereDetailSel.value || 'detailed'); } catch {}
+        });
+    }
+    const inlineCohere = document.getElementById('autocvat-cohere-inline');
+    inlineCohere?.addEventListener('toggle', async () => {
+        const host = document.getElementById('autocvat-cohere-inline-host');
+        if (!host) return;
+        if (!inlineCohere.open) {
+            host.replaceChildren();
+            return;
+        }
+        const base = cohereSettingsBase();
+        host.innerHTML = `
+            <div data-native-cohere="true" style="padding:10px;border:2px solid #000;border-radius:6px;background:#fff;box-shadow:2px 2px 0 #000;display:grid;gap:7px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <span style="font-size:11px;font-weight:900;color:#0f172a;">Cài đặt khóa Cohere (Trên Widget)</span>
+                    <span id="autocvat-cohere-status-pill" style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:4px;border:1px solid #000;background:#f1f5f9;color:#334155;">Đang kiểm tra…</span>
+                </div>
+                <input type="password" id="autocvat-cohere-key-input" placeholder="Dán COHERE_API_KEY (lưu cục bộ trên server)…" style="width:100%;box-sizing:border-box;padding:6px 8px;border:1.5px solid #000;border-radius:4px;font-size:11px;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" id="autocvat-cohere-save-btn" class="autocvat-btn-primary" style="flex:1;padding:6px 8px;font-size:10.5px;">Lưu khóa</button>
+                    <button type="button" id="autocvat-cohere-del-btn" class="autocvat-btn-secondary" style="width:auto;padding:6px 8px;font-size:10.5px;">Xóa khóa</button>
+                    <a href="${base}/hub#settings" target="_blank" rel="noopener noreferrer" class="autocvat-btn-secondary" style="width:auto;padding:6px 8px;font-size:10.5px;text-decoration:none;">Mở /hub</a>
+                </div>
+                <div id="autocvat-cohere-inline-msg" style="font-size:10px;color:#475569;min-height:13px;"></div>
+            </div>
+        `;
+        const pill = document.getElementById('autocvat-cohere-status-pill');
+        const msgEl = document.getElementById('autocvat-cohere-inline-msg');
+        const refreshStatus = async () => {
+            try {
+                const r = await smartFetch(base + '/m31/cohere/settings', { method: 'GET' });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const d = await r.json();
+                if (pill) {
+                    pill.textContent = d.configured ? `Đã cấu hình (${d.source || 'local'})` : 'Chưa có khóa';
+                    pill.style.background = d.configured ? '#dcfce7' : '#fef3c7';
+                    pill.style.color = d.configured ? '#14532d' : '#92400e';
+                }
+            } catch (e) {
+                if (pill) pill.textContent = 'Cục bộ / Chờ Server';
+                if (msgEl) msgEl.textContent = 'Không kiểm tra được từ trang ngoài — hãy bấm "Mở /hub" hoặc kiểm tra server.';
+            }
+        };
+        document.getElementById('autocvat-cohere-save-btn')?.addEventListener('click', async () => {
+            const val = (document.getElementById('autocvat-cohere-key-input')?.value || '').trim();
+            if (!val) { if (msgEl) msgEl.textContent = 'Vui lòng nhập khóa Cohere trước.'; return; }
+            try {
+                const r = await smartFetch(base + '/m31/cohere/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ api_key: val })
+                });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status));
+                if (document.getElementById('autocvat-cohere-key-input')) document.getElementById('autocvat-cohere-key-input').value = '';
+                if (msgEl) { msgEl.style.color = '#15803d'; msgEl.textContent = 'Đã lưu khóa Cohere cục bộ thành công.'; }
+                refreshStatus();
+            } catch (e) {
+                if (msgEl) { msgEl.style.color = '#b91c1c'; msgEl.textContent = 'Lưu thất bại: ' + (e.message || e); }
+            }
+        });
+        document.getElementById('autocvat-cohere-del-btn')?.addEventListener('click', async () => {
+            try {
+                const r = await smartFetch(base + '/m31/cohere/settings', { method: 'DELETE' });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                if (msgEl) { msgEl.style.color = '#334155'; msgEl.textContent = 'Đã xóa khóa Cohere đã lưu.'; }
+                refreshStatus();
+            } catch (e) {
+                if (msgEl) { msgEl.style.color = '#b91c1c'; msgEl.textContent = 'Không xóa được: ' + (e.message || e); }
+            }
+        });
+        refreshStatus();
+    });
     const btnRestartLocal = document.getElementById('autocvat-btn-restart-local');
     if (btnRestartLocal) {
         btnRestartLocal.addEventListener('click', async () => {
@@ -9286,6 +9740,49 @@ quality_gate_policy:
     const M31_ZONE_COLORS = { keep: '#16a34a', grey: '#f97316', delete: '#dc2626', base: '#2563eb', missing: '#7c3aed' };
     const M31_ZONE_TEXT = { keep: 'Giữ', grey: 'Cần review', delete: 'Đề xuất bỏ', missing: 'AI gợi ý thêm' };
 
+    const M31_GEOMETRY_REASONS = {
+        small_box: 'Box nhỏ, nên phóng to khi rà',
+        degenerate_shape: 'Box quá hẹp hoặc diện tích quá nhỏ',
+        touches_image_edge: 'Box chạm mép ảnh',
+        overlap: 'Box chồng lấn với box khác',
+        duplicate_shape: 'Box chồng gần trùng, kiểm tra nhãn lặp'
+    };
+    const M31_METADATA_FIELDS = { weather: 'thời tiết', scene: 'bối cảnh', timeofday: 'thời điểm trong ngày' };
+    const m31MetadataField = field => M31_METADATA_FIELDS[field] || 'bối cảnh ảnh';
+
+    function m31FrameAuditReasons(reasons) {
+        const details = [];
+        const badFields = reasons.filter(reason => reason.startsWith('missing_or_unknown_metadata:'))
+            .map(reason => m31MetadataField(reason.split(':')[1]));
+        if (reasons.includes('missing_metadata')) details.push('Chưa có metadata thời tiết, bối cảnh và thời điểm trong ngày.');
+        if (badFields.length) details.push('Thiếu hoặc sai metadata: ' + badFields.join(', ') + '.');
+        if (reasons.some(reason => reason.startsWith('prelabel_confidence_missing'))) {
+            details.push('Thiếu confidence gốc trong nhãn CVAT. Điểm thay thế chỉ dùng để ưu tiên rà.');
+        }
+        if (reasons.includes('detector_crosscheck_confidence')) {
+            details.push('CVAT thiếu confidence gốc cho một số box. Điểm từ detector đối chiếu hoặc giá trị thay thế chỉ dùng để tham khảo.');
+        }
+        return details;
+    }
+
+    function m31QueueReasons(row) {
+        const details = [], invalid = [];
+        for (const reason of row.risk_reasons || []) {
+            const [kind, value] = String(reason).split('=', 2);
+            if (kind === 'invalid_metadata') invalid.push(m31MetadataField(value));
+            if (kind === 'missing_metadata') details.push('Thiếu metadata ảnh');
+            if (kind === 'missing_confidence') details.push('Thiếu confidence gốc của nhãn');
+            if (kind === 'unsupported_scope') details.push(value + ' box ngoài phạm vi model');
+            if (kind === 'uncertain_boxes') details.push(value + ' box được chuyển sang rà');
+            if (kind === 'safety_low_conf') details.push(value + ' box lớp quan trọng có điểm thấp');
+            if (kind === 'b_upper') details.push((row.interval ? 'Cận trên công sửa ước tính ' : 'Công sửa ước tính ') + value);
+            if (kind === 'zero_box') details.push('Chưa có box, rà toàn ảnh');
+            if (kind === 'adverse_env') details.push('Điều kiện thời tiết hoặc ánh sáng khó');
+        }
+        if (invalid.length) details.push('Thiếu hoặc sai metadata: ' + invalid.join(', '));
+        return details.join(' · ');
+    }
+
     function m31BoxZone(box, thresholds, heuristic = false) {
         if (['keep', 'grey', 'delete'].includes(box.zone)) return box.zone;
         // Điểm heuristic không phải xác suất: không áp ngưỡng P(TP)/P(FP), để người review.
@@ -9312,9 +9809,16 @@ quality_gate_policy:
         const zones = { keep: 'keep', review: 'grey', drop_candidate: 'delete' };
         const base = value => typeof value === 'string' ? value.split(/[\\/]/).pop() : value;
         const fallback = pred.scope_id === 'coco7_bdd10_fallback';
-        const flags = new Map();
-        for (const reason of audit.reasons || []) {
-            const flag = String(reason).replace(/^autoqc:.*:/, '');
+        const flags = new Map(), boxFlags = new Map();
+        const auditReasons = (audit.reasons || []).map(String);
+        for (const reason of auditReasons) {
+            const geometry = /^autoqc:(.+):([^:]+)$/.exec(reason);
+            const flag = geometry ? (M31_GEOMETRY_REASONS[geometry[2]] || geometry[2]) : reason;
+            if (geometry && M31_GEOMETRY_REASONS[geometry[2]]) {
+                const details = boxFlags.get(geometry[1]) || [];
+                details.push(flag);
+                boxFlags.set(geometry[1], details);
+            }
             flags.set(flag, (flags.get(flag) || 0) + 1);
         }
         return {
@@ -9330,9 +9834,14 @@ quality_gate_policy:
                 interval_status: audit.interval_status, unavailable: audit.expected_edit_burden === null },
             route: audit.route,
             qc_flags: [...flags].map(([flag, count]) => count > 1 ? flag + ' ×' + count : flag),
+            audit_reasons: m31FrameAuditReasons(auditReasons),
             boxes: (Array.isArray(pred.boxes) ? pred.boxes : []).map(box => {
                 const decision = decisions.get(box.box_id), value = decision?.p_tp_or_score ?? null;
                 return { box_id: box.box_id, label: box.class_canonical, bbox: box.xyxy, conf: box.confidence, score: value,
+                    confidence_source: body.confidence_sources?.[box.box_id],
+                    compared_label: body.detector_overlap_labels?.[box.box_id],
+                    in_scope: box.in_supported_scope,
+                    review_details: boxFlags.get(box.box_id) || [],
                     p_tp: audit.score_kind === 'heuristic' ? null : value, zone: zones[decision?.action] || 'grey' };
             }),
             missing_boxes: Array.isArray(body.detector_comparison?.missing_candidates)
@@ -9386,7 +9895,10 @@ quality_gate_policy:
             ids.add(id);
             boxes.push({ box_id: id, label: box.label.trim(), bbox: bbox.slice(), conf: num(box.conf) ? box.conf : null,
                 p_tp: !heuristic && num(box.p_tp) ? box.p_tp : null, p_fp: !heuristic && num(box.p_fp) ? box.p_fp : null,
-                score: num(box.score) ? box.score : null, zone: m31BoxZone(box, raw.thresholds, heuristic) });
+                score: num(box.score) ? box.score : null, zone: m31BoxZone(box, raw.thresholds, heuristic),
+                confidence_source: text(box.confidence_source), compared_label: text(box.compared_label),
+                in_scope: box.in_scope !== false,
+                review_details: Array.isArray(box.review_details) ? box.review_details.map(String) : [] });
         });
         if (errors.length) return { errors, estimate: null };
         const missingBoxes = (Array.isArray(raw.missing_boxes) ? raw.missing_boxes : []).filter(box => {
@@ -9415,6 +9927,7 @@ quality_gate_policy:
                 expected_edits: effort.expected_edits && typeof effort.expected_edits === 'object' ? { ...effort.expected_edits } : null },
             route,
             qc_flags: Array.isArray(raw.qc_flags) ? raw.qc_flags.map(String) : [],
+            audit_reasons: Array.isArray(raw.audit_reasons) ? raw.audit_reasons.map(String) : [],
             boxes,
             missing_boxes: missingBoxes,
             detector_comparison: raw.detector_comparison && typeof raw.detector_comparison === 'object' ? { ...raw.detector_comparison } : null,
@@ -9451,11 +9964,14 @@ quality_gate_policy:
                     : 'ZERO-BOX — model trả 0 box. Không có nghĩa là ảnh sạch: cần kiểm tra/gán tay toàn ảnh.'
             });
         }
+        for (const [index, detail] of (estimate.audit_reasons || []).entries()) {
+            out.push({ code: 'audit_evidence_' + index, level: 'warn', text: detail });
+        }
         if (estimate.audit_mode === 'cvat_existing' && estimate.missing_boxes?.length) {
             out.push({
                 code: 'missing_candidates',
                 level: 'info',
-                text: 'AI Đối chiếu phát hiện thêm ' + estimate.missing_boxes.length + ' box CVAT đang thiếu. Có thể xem overlay và bấm "Thêm box sót vào CVAT".'
+                text: 'Detector gợi ý ' + estimate.missing_boxes.length + ' vùng chưa khớp box CVAT. Mở overlay để xác nhận trước khi thêm.'
             });
         }
         if (!estimate.scope) out.push({ code: 'scope_missing', level: 'warn', text: 'Thiếu thông tin scope — không biết ảnh có thuộc phạm vi hiệu chuẩn hay không.' });
@@ -9832,8 +10348,21 @@ quality_gate_policy:
         let lastSam3Status = {};
         let lastColabInfo = null;
 
+        const savedColabLink = value => {
+            try {
+                const url = new URL(value);
+                if (url.origin === 'https://colab.research.google.com' && /^\/(drive|github|gist)\/.+/.test(url.pathname)) {
+                    return url.href;
+                }
+            } catch {}
+            return '';
+        };
+
         const applyColabInfoUi = (info = {}) => {
             lastColabInfo = info || null;
+            if (typeof info.direct_colab_url === 'string') {
+                store.set('sam3_saved_colab_link', savedColabLink(info.direct_colab_url));
+            }
             if (colabDirectUrl && document.activeElement !== colabDirectUrl) {
                 colabDirectUrl.value = info.direct_colab_url || (info.prefer_github_direct ? (info.github_colab_url || '') : '');
             }
@@ -9844,7 +10373,7 @@ quality_gate_policy:
             if (yesBtn && !yesBtn.disabled) {
                 const txt = info.has_direct_colab_url
                     ? 'Có · Mở thẳng Notebook trên Google Colab'
-                    : 'Có · Mở Google Colab &amp; Tải Notebook (lần đầu)';
+                    : 'Có · Mở Google Colab &amp; Tải Notebook';
                 yesBtn.innerHTML = `<span class="m31-svg-ic">${ICONS.bolt}</span><span>${txt}</span>`;
             }
             if (colabDirectFallback && info.effective_colab_url) {
@@ -9886,11 +10415,10 @@ quality_gate_policy:
             if (sam3Quickbar) sam3Quickbar.dataset.connected = isOn ? 'true' : 'false';
             if (sam3Pill) {
                 if (isOn && activeMode === 'remote') {
-                    const isShared = s3.connection_source === 'shared_registry';
                     const gpuTxt = s3.remote_gpu_name || 'Colab GPU FP16';
-                    sam3Pill.textContent = isShared
-                        ? `ĐANG BẬT · Shared Team GPU (${gpuTxt})`
-                        : `ĐANG BẬT · ${gpuTxt}`;
+                    const source = s3.connection_source === 'shared_registry' ? 'GPU nhóm'
+                        : (s3.connection_source === 'personal_colab' ? 'Colab cá nhân' : 'Colab');
+                    sam3Pill.textContent = `ĐANG BẬT · ${source} (${gpuTxt})`;
                     sam3Pill.style.color = '#15803d';
                 } else if (isOn && activeMode === 'offline_cache') {
                     sam3Pill.textContent = `ĐANG BẬT · Offline Cache (${cacheCnt} ảnh)`;
@@ -9941,7 +10469,7 @@ quality_gate_policy:
             refreshColabInfo(false);
         };
 
-        const startColabPairPolling = () => {
+        const startColabPairPolling = previousRemoteUrl => {
             stopColabPoll();
             colabPollTimer = setInterval(async () => {
                 if (!colabModal || colabModal.style.display === 'none') { stopColabPoll(); return; }
@@ -9951,7 +10479,7 @@ quality_gate_policy:
                     const d = await r.json();
                     const s3 = d.sam3_status || {};
                     applySam3UiState(s3);
-                    if (s3.enabled && s3.remote_url) {
+                    if (s3.enabled && s3.active_mode === 'remote' && s3.remote_url && s3.remote_url !== previousRemoteUrl) {
                         if (colabWaitStatus) {
                             colabWaitStatus.style.color = '#15803d';
                             colabWaitStatus.innerHTML = `<span class="m31-svg-ic">${ICONS.checkCircle}</span><span>Đã kết nối Google Colab thành công (${s3.remote_gpu_name || 'GPU FP16'})! Tự đóng sau 1.5 giây…</span>`;
@@ -9990,35 +10518,50 @@ quality_gate_policy:
         };
 
         const launchColabFlow = async () => {
-            const info = lastColabInfo || {};
-            const hasDirect = Boolean(info.has_direct_colab_url && info.effective_colab_url);
-            const targetUrl = hasDirect
-                ? info.effective_colab_url
-                : (info.colab_upload_url || 'https://colab.research.google.com/');
-            // Mở tab đồng bộ ngay trong user gesture để Chrome không bao giờ chặn popup
-            const openedWin = window.open(targetUrl, '_blank', 'noopener');
+            // Reserve the tab in the click handler before fetching the current notebook link.
+            const openedWin = window.open('about:blank', '_blank');
+            if (openedWin) openedWin.opener = null;
 
             const yesBtn = document.getElementById('autocvat-colab-btn-yes');
+            const originalLabel = yesBtn?.innerHTML;
             if (yesBtn) {
                 yesBtn.disabled = true;
                 yesBtn.classList.add('m31-btn-loading');
                 yesBtn.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Đang mở Google Colab…</span>`;
             }
             if (colabSteps) colabSteps.style.display = 'block';
-            if (colabDirectFallback) {
-                colabDirectFallback.href = targetUrl;
-                colabDirectFallback.style.display = 'inline-flex';
-            }
+            const freshInfo = await refreshColabInfo();
+            const info = freshInfo || {};
+            const directUrl = freshInfo
+                ? (info.has_direct_colab_url ? info.effective_colab_url : '')
+                : savedColabLink(store.get('sam3_saved_colab_link', ''));
+            const targetUrl = directUrl || (freshInfo ? (info.colab_upload_url || 'https://colab.research.google.com/') : '');
 
             try {
-                if (hasDirect) {
-                    if (colabStepsMsg) {
-                        colabStepsMsg.innerHTML = `<span class="m31-svg-ic" style="color:#15803d;">${ICONS.checkCircle}</span> <span>${openedWin ? 'Đã mở thẳng Notebook trên Google Colab!' : 'Bấm nút "Mở link Colab thủ công" bên dưới để mở thẳng Notebook!'} Chọn Runtime → T4 GPU (nếu chưa chọn), rồi bấm 1 nút Play duy nhất để tự kết nối.</span>`;
+                if (!targetUrl) {
+                    if (openedWin && !openedWin.closed) openedWin.close();
+                    if (colabDirectFallback) colabDirectFallback.style.display = 'none';
+                    if (colabStepsMsg) colabStepsMsg.textContent = 'AutoCVAT Server chưa phản hồi và máy này chưa lưu link notebook. Hãy bật Server rồi bấm Colab lại.';
+                    if (colabWaitStatus) colabWaitStatus.textContent = '';
+                    return;
+                }
+                if (openedWin && !openedWin.closed) openedWin.location.replace(targetUrl);
+                if (colabDirectFallback) {
+                    colabDirectFallback.href = targetUrl;
+                    colabDirectFallback.style.display = 'inline-flex';
+                }
+                if (directUrl) {
+                    if (colabStepsMsg && !freshInfo) {
+                        colabStepsMsg.textContent = 'Đang dùng link notebook đã lưu. Bật AutoCVAT Server để ghép đôi với worker.';
+                    } else if (colabStepsMsg) {
+                        colabStepsMsg.innerHTML = `<span class="m31-svg-ic" style="color:#15803d;">${ICONS.checkCircle}</span> <span>${openedWin ? 'Đã mở thẳng Notebook trên Google Colab!' : 'Bấm nút "Mở link Colab thủ công" bên dưới để mở thẳng Notebook!'} Trong notebook, chọn WORKER_MODE=personal cho Colab cá nhân hoặc shared để chạy GPU nhóm, rồi bấm Play.</span>`;
                     }
                 } else {
                     await triggerNotebookDownload();
                     if (colabStepsMsg) {
-                        colabStepsMsg.innerHTML = `<span class="m31-svg-ic">${ICONS.download}</span> <span>Đã tải AutoCVAT_SAM3_Colab.ipynb (lần đầu) và mở Google Colab! Tải file lên Colab → <strong>File → Save a copy in Drive</strong> rồi dán link Drive vào ô bên dưới để lần sau mở thẳng 1-Click.</span>`;
+                        colabStepsMsg.textContent = info.prefer_github_direct
+                            ? 'GitHub chưa có notebook khớp với bản đang chạy. Đã tải file đúng phiên bản. Trong Colab, chọn File → Upload notebook.'
+                            : 'Đã tải AutoCVAT_SAM3_Colab.ipynb. Trong Colab, chọn File → Upload notebook.';
                     }
                     refreshColabInfo(false);
                 }
@@ -10026,14 +10569,16 @@ quality_gate_policy:
                     colabWaitStatus.style.color = '#0369a1';
                     colabWaitStatus.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Đang chờ bạn bấm nút Play duy nhất trong Colab để tự kết nối…</span>`;
                 }
-                startColabPairPolling();
+                const previous = info.sam3_status || lastSam3Status;
+                startColabPairPolling(previous?.enabled && previous.active_mode === 'remote' ? previous.remote_url : '');
             } catch (e) {
                 if (colabStepsMsg) colabStepsMsg.textContent = 'Không lấy được file từ Server local (Port 5000). Hãy chắc chắn AutoCVAT Server đang chạy.';
             } finally {
                 if (yesBtn) {
                     yesBtn.disabled = false;
                     yesBtn.classList.remove('m31-btn-loading');
-                    applyColabInfoUi(lastColabInfo || info);
+                    if (lastColabInfo || freshInfo) applyColabInfoUi(lastColabInfo || freshInfo);
+                    else yesBtn.innerHTML = originalLabel;
                 }
             }
         };
@@ -10057,9 +10602,9 @@ quality_gate_policy:
                 if (colabDirectStatus) {
                     colabDirectStatus.style.display = 'block';
                     colabDirectStatus.style.color = '#15803d';
-                    colabDirectStatus.textContent = d.has_direct_colab_url
-                        ? `Đã lưu link Colab cố định (${d.direct_source}): lần sau bấm 1 nút là vào thẳng!`
-                        : 'Đã xóa link cố định (sẽ tải file .ipynb khi mở Colab).';
+                    colabDirectStatus.textContent = d.prefer_github_direct
+                        ? 'Đã chọn mở notebook theo bản cập nhật GitHub.'
+                        : (d.has_direct_colab_url ? 'Đã lưu link Colab cố định.' : 'Đã xóa link Colab cố định.');
                 }
             } catch (e) {
                 if (colabDirectStatus) {
@@ -10084,7 +10629,7 @@ quality_gate_policy:
         });
         document.getElementById('autocvat-colab-use-gh')?.addEventListener('click', () => {
             saveDirectColabSetting(
-                { direct_colab_url: '', prefer_github_direct: true },
+                { prefer_github_direct: true },
                 document.getElementById('autocvat-colab-use-gh')
             );
         });
@@ -10117,6 +10662,7 @@ quality_gate_policy:
                         : (disc.detail || 'Host Colab chưa chạy.');
                 }
                 if (disc.online) {
+                    stopColabPoll();
                     status(`Đã kết nối Shared Team GPU (${disc.gpu_name || 'Colab FP16'}).`, 'ok');
                 } else {
                     status(disc.detail || 'Host Colab hiện chưa online.', 'info');
@@ -10329,9 +10875,1286 @@ quality_gate_policy:
             renderEstimate();
             renderFrames();
         };
+        let jobReview = null;
+        let frameScan = null;
+        let frameBeacon = null;
+        let framePopup = null;
+        let popupRequest = 0;
+        let beaconRafId = null;
+        let cotTimerId = null;
+        let cotActiveLine = 'Đang khởi chạy pipeline M31…';
+        let cotPrevLine = '';
+        let cotCharIdx = 0;
+        let cotStartMs = 0;
+        let cotProgressPct = null;
+        let cotProgressText = '';
+
+        const setCotProgress = (pct, label) => {
+            if (pct === null || pct === undefined) {
+                cotProgressPct = null;
+                cotProgressText = '';
+            } else {
+                cotProgressPct = Math.max(0, Math.min(100, Number(pct)));
+                cotProgressText = String(label || (Math.round(cotProgressPct) + '%'));
+            }
+            const wrap = frameBeacon?.querySelector('.m31-cot-progress');
+            if (wrap) {
+                wrap.dataset.active = cotProgressPct === null ? 'false' : 'true';
+                const fill = wrap.querySelector('.m31-cot-progress-fill');
+                const txt = wrap.querySelector('.m31-cot-progress-txt');
+                if (fill && cotProgressPct !== null) fill.style.width = cotProgressPct + '%';
+                if (txt) txt.textContent = cotProgressText;
+            }
+        };
+
+        const getAuditCanvas = () => document.getElementById('cvat_canvas_background') ||
+            document.querySelector('.cvat-canvas-container canvas');
+
+        const pushCotLive = (lineText) => {
+            const msg = String(lineText || '').trim();
+            if (!msg || msg === cotActiveLine) return;
+            if (cotActiveLine && cotActiveLine !== 'Đang khởi chạy pipeline M31…') {
+                cotPrevLine = 'OK · ' + cotActiveLine;
+            }
+            cotActiveLine = msg;
+            cotCharIdx = 0;
+        };
+
+        const setCotThought = (stepsOrText) => {
+            if (Array.isArray(stepsOrText) && stepsOrText.length) {
+                cotActiveLine = String(stepsOrText[0] || '');
+            } else if (typeof stepsOrText === 'string' && stepsOrText.trim()) {
+                cotActiveLine = stepsOrText.trim();
+            }
+            cotPrevLine = '';
+            cotCharIdx = 0;
+        };
+
+        const _stopBeaconLoop = () => {
+            if (beaconRafId) {
+                cancelAnimationFrame(beaconRafId);
+                beaconRafId = null;
+            }
+            if (cotTimerId) {
+                clearInterval(cotTimerId);
+                cotTimerId = null;
+            }
+        };
+
+        const _drawLiquidPixelWave = (liqCanvas, w, h, tSec) => {
+            const pad = 14;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const cw = Math.max(1, Math.round((w + pad * 2) * dpr));
+            const ch = Math.max(1, Math.round((h + pad * 2) * dpr));
+            if (liqCanvas.width !== cw || liqCanvas.height !== ch) {
+                liqCanvas.width = cw;
+                liqCanvas.height = ch;
+                liqCanvas.style.width = (w + pad * 2) + 'px';
+                liqCanvas.style.height = (h + pad * 2) + 'px';
+            }
+            const ctx = liqCanvas.getContext('2d');
+            if (!ctx) return;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w + pad * 2, h + pad * 2);
+
+            // 1) Apple Intelligence Luminous Aurora Rounded Border
+            const rr = (rx, ry, rw, rh, rad) => {
+                const r = Math.min(rad, rw * 0.5, rh * 0.5);
+                ctx.beginPath();
+                ctx.moveTo(rx + r, ry);
+                ctx.lineTo(rx + rw - r, ry);
+                ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + r);
+                ctx.lineTo(rx + rw, ry + rh - r);
+                ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - r, ry + rh);
+                ctx.lineTo(rx + r, ry + rh);
+                ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - r);
+                ctx.lineTo(rx, ry + r);
+                ctx.quadraticCurveTo(rx, ry, rx + r, ry);
+                ctx.closePath();
+            };
+
+            const cx = pad + w * 0.5;
+            const cy = pad + h * 0.5;
+            const angle = (tSec * 1.55) % (Math.PI * 2);
+            let auroraGrad;
+            if (typeof ctx.createConicGradient === 'function') {
+                auroraGrad = ctx.createConicGradient(angle, cx, cy);
+                auroraGrad.addColorStop(0.00, '#ff5f8f');
+                auroraGrad.addColorStop(0.18, '#f557b8');
+                auroraGrad.addColorStop(0.36, '#bc82f3');
+                auroraGrad.addColorStop(0.54, '#7e96ff');
+                auroraGrad.addColorStop(0.72, '#4fd1ff');
+                auroraGrad.addColorStop(0.88, '#ffb35c');
+                auroraGrad.addColorStop(1.00, '#ff5f8f');
+            } else {
+                auroraGrad = ctx.createLinearGradient(pad, pad, pad + w, pad + h);
+                auroraGrad.addColorStop(0.0, '#ff5f8f');
+                auroraGrad.addColorStop(0.35, '#bc82f3');
+                auroraGrad.addColorStop(0.7, '#4fd1ff');
+                auroraGrad.addColorStop(1.0, '#ffb35c');
+            }
+            const pulse = 0.86 + 0.14 * Math.sin(tSec * 2.5);
+
+            ctx.save();
+            // Outer soft aurora glow
+            ctx.strokeStyle = auroraGrad;
+            ctx.lineWidth = 14;
+            ctx.globalAlpha = 0.24 * pulse;
+            ctx.shadowColor = '#bc82f3';
+            ctx.shadowBlur = 18;
+            rr(pad, pad, w, h, 10);
+            ctx.stroke();
+
+            // Mid vivid halo
+            ctx.lineWidth = 6;
+            ctx.globalAlpha = 0.62 * pulse;
+            ctx.shadowColor = '#60a5fa';
+            ctx.shadowBlur = 9;
+            rr(pad, pad, w, h, 10);
+            ctx.stroke();
+
+            // Crisp luminous inner edge
+            ctx.lineWidth = 2.2;
+            ctx.globalAlpha = 0.94;
+            ctx.shadowBlur = 0;
+            rr(pad, pad, w, h, 10);
+            ctx.stroke();
+            ctx.restore();
+
+            // 2) Calm, Uniform-Size 3D Square Tiles Single Diagonal Wave (AutoCVAT White / Yellow / Black translucent)
+            const step = 18;
+            const sqSize = 10;
+            ctx.save();
+            rr(pad + 2, pad + 2, Math.max(0, w - 4), Math.max(0, h - 4), 8);
+            ctx.clip();
+            const cols = Math.ceil(w / step);
+            const rows = Math.ceil(h / step);
+            for (let gy = 0; gy < rows; gy++) {
+                for (let gx = 0; gx < cols; gx++) {
+                    // Single calm diagonal wave from top-left to bottom-right (synchronized across uniform 10x10 squares)
+                    const diag = (gx / Math.max(1, cols) + gy / Math.max(1, rows)) * 1.1 - tSec * 0.58;
+                    const sWave = Math.sin(diag * Math.PI);
+                    const crest = Math.pow(Math.max(0, sWave), 2.6);
+                    if (crest < 0.04) continue;
+
+                    const baseX = pad + gx * step + 4;
+                    const baseY = pad + gy * step + 4;
+                    const lift = crest * 4.5;
+
+                    // Subtle ground shadow directly under elevated square
+                    ctx.fillStyle = `rgba(15, 23, 42, ${(crest * 0.22).toFixed(3)})`;
+                    ctx.fillRect(baseX + lift * 0.55, baseY + lift * 0.72, sqSize, sqSize);
+
+                    // Uniform 10x10 square tile floating smoothly upward
+                    const tx = baseX - lift * 0.42;
+                    const ty = baseY - lift * 0.62;
+                    const alphaTile = 0.14 + crest * 0.34;
+                    ctx.fillStyle = ((gx + gy) % 3 === 0)
+                        ? `rgba(255, 255, 255, ${alphaTile.toFixed(3)})`
+                        : `rgba(251, 191, 36, ${alphaTile.toFixed(3)})`;
+                    ctx.fillRect(tx, ty, sqSize, sqSize);
+
+                    ctx.strokeStyle = `rgba(0, 0, 0, ${(0.14 + crest * 0.28).toFixed(3)})`;
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(tx, ty, sqSize, sqSize);
+                    if (crest > 0.35) {
+                        ctx.fillStyle = `rgba(254, 249, 195, ${(crest * 0.38).toFixed(3)})`;
+                        ctx.fillRect(tx + 0.5, ty + 0.5, sqSize - 1, 1.5);
+                    }
+                }
+            }
+            ctx.restore();
+        };
+
+        let reportModal = null;
+        let nyanCatEl = null;
+        let boxTooltipEl = null;
+
+        const m31FmtNum = (v, d = 1) => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v).toFixed(d) : 'N/A';
+
+        const hideBoxTooltip = () => {
+            if (boxTooltipEl) boxTooltipEl.style.display = 'none';
+        };
+
+        const appendInlineMd = (parent, lineStr) => {
+            const tokenRe = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+            let last = 0;
+            let match;
+            while ((match = tokenRe.exec(lineStr)) !== null) {
+                if (match.index > last) parent.append(document.createTextNode(lineStr.slice(last, match.index)));
+                const tok = match[0];
+                if (tok.startsWith('**') && tok.endsWith('**')) {
+                    parent.append(node('strong', { text: tok.slice(2, -2) }));
+                } else if (tok.startsWith('*') && tok.endsWith('*')) {
+                    const em = document.createElement('em');
+                    em.textContent = tok.slice(1, -1);
+                    parent.append(em);
+                } else if (tok.startsWith('`') && tok.endsWith('`')) {
+                    const cd = document.createElement('code');
+                    cd.textContent = tok.slice(1, -1);
+                    parent.append(cd);
+                }
+                last = match.index + tok.length;
+            }
+            if (last < lineStr.length) parent.append(document.createTextNode(lineStr.slice(last)));
+        };
+
+        const renderSafeMarkdown = (container, rawText) => {
+            if (!container) return;
+            container.replaceChildren();
+            container.classList.add('m31-md');
+            const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+            let listEl = null;
+            let listTag = null;
+            const flushList = () => {
+                if (listEl) { container.append(listEl); listEl = null; listTag = null; }
+            };
+            const isTableSep = (s) => /^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(s.trim());
+            const splitTableRow = (s) => {
+                let t = s.trim();
+                if (t.startsWith('|')) t = t.slice(1);
+                if (t.endsWith('|')) t = t.slice(0, -1);
+                return t.split('|').map(c => c.trim());
+            };
+            const parseAligns = (s) => splitTableRow(s).map(cell => {
+                const l = cell.startsWith(':'), r = cell.endsWith(':');
+                return (l && r) ? 'center' : (r ? 'right' : 'left');
+            });
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) { flushList(); continue; }
+
+                // Fenced code block
+                if (line.startsWith('```')) {
+                    flushList();
+                    const codeLines = [];
+                    i++;
+                    while (i < lines.length && !lines[i].trim().startsWith('```')) {
+                        codeLines.push(lines[i]);
+                        i++;
+                    }
+                    const pre = document.createElement('pre');
+                    pre.className = 'm31-md-pre';
+                    const code = document.createElement('code');
+                    code.textContent = codeLines.join('\n');
+                    pre.append(code);
+                    container.append(pre);
+                    continue;
+                }
+
+                // GFM Markdown Table (header + separator + body rows)
+                if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+                    flushList();
+                    const headers = splitTableRow(line);
+                    const aligns = parseAligns(lines[i + 1]);
+                    i += 2;
+                    const rows = [];
+                    while (i < lines.length) {
+                        const rowLine = lines[i].trim();
+                        if (!rowLine || !rowLine.includes('|')) { i--; break; }
+                        if (isTableSep(rowLine)) { i++; continue; }
+                        rows.push(splitTableRow(rowLine));
+                        i++;
+                    }
+                    const wrap = document.createElement('div');
+                    wrap.className = 'm31-md-table-wrap';
+                    const table = document.createElement('table');
+                    table.className = 'm31-md-table';
+                    const thead = document.createElement('thead');
+                    const trH = document.createElement('tr');
+                    headers.forEach((cell, idx) => {
+                        const th = document.createElement('th');
+                        if (aligns[idx]) th.style.textAlign = aligns[idx];
+                        appendInlineMd(th, cell);
+                        trH.append(th);
+                    });
+                    thead.append(trH);
+                    table.append(thead);
+                    if (rows.length) {
+                        const tbody = document.createElement('tbody');
+                        rows.forEach(rCells => {
+                            const tr = document.createElement('tr');
+                            const colCount = Math.max(headers.length, rCells.length);
+                            for (let c = 0; c < colCount; c++) {
+                                const td = document.createElement('td');
+                                if (aligns[c]) td.style.textAlign = aligns[c];
+                                appendInlineMd(td, rCells[c] || '');
+                                tr.append(td);
+                            }
+                            tbody.append(tr);
+                        });
+                        table.append(tbody);
+                    }
+                    wrap.append(table);
+                    container.append(wrap);
+                    continue;
+                }
+
+                // Horizontal rule
+                if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(line)) {
+                    flushList();
+                    const hr = document.createElement('hr');
+                    hr.className = 'm31-md-hr';
+                    container.append(hr);
+                    continue;
+                }
+
+                const hMatch = line.match(/^#{1,4}\s+(.+)$/);
+                if (hMatch) {
+                    flushList();
+                    const h4 = node('h4');
+                    appendInlineMd(h4, hMatch[1]);
+                    container.append(h4);
+                    continue;
+                }
+                const ulMatch = line.match(/^[-*]\s+(.+)$/);
+                if (ulMatch) {
+                    if (listTag !== 'ul') { flushList(); listTag = 'ul'; listEl = document.createElement('ul'); }
+                    const li = document.createElement('li');
+                    appendInlineMd(li, ulMatch[1]);
+                    listEl.append(li);
+                    continue;
+                }
+                const olMatch = line.match(/^\d+[.)]\s+(.+)$/);
+                if (olMatch) {
+                    if (listTag !== 'ol') { flushList(); listTag = 'ol'; listEl = document.createElement('ol'); }
+                    const li = document.createElement('li');
+                    appendInlineMd(li, olMatch[1]);
+                    listEl.append(li);
+                    continue;
+                }
+                flushList();
+                const p = document.createElement('p');
+                appendInlineMd(p, line);
+                container.append(p);
+            }
+            flushList();
+        };
+
+        const renderThreeRoutesBar = (activeRoute, routeCounts = null) => {
+            const norm = String(activeRoute || '').toLowerCase();
+            const specs = [
+                { key: 'Full-assisted', match: 'full', desc: 'Đạt chuẩn, giữ tự động' },
+                { key: 'Hybrid-assisted', match: 'hybrid', desc: 'Rà nhanh box biên' },
+                { key: 'Manual', match: 'manual', desc: 'Sửa thủ công toàn cảnh' },
+            ];
+            const bar = node('div', { class: 'm31-routes-bar' });
+            for (const sp of specs) {
+                const isActive = !routeCounts && norm.includes(sp.match);
+                const cnt = routeCounts ? Number(routeCounts[sp.key] || 0) : null;
+                const pill = node('div', {
+                    class: 'm31-route-pill',
+                    'data-active': isActive ? 'true' : (routeCounts && cnt > 0 ? 'true' : 'false'),
+                },
+                    node('strong', { text: cnt !== null ? `${sp.key}: ${cnt}` : (isActive ? `${sp.key} (Đang chọn)` : sp.key) }),
+                    node('div', { text: sp.desc, style: 'font-size:9px;margin-top:2px;' })
+                );
+                bar.append(pill);
+            }
+            return bar;
+        };
+
+        const removeNyanCat = () => {
+            nyanCatEl?.remove();
+            nyanCatEl = null;
+        };
+
+        const closeFullReportModal = () => {
+            reportModal?.remove();
+            reportModal = null;
+        };
+
+        const openFullReportModal = () => {
+            if (!jobReview) return;
+            closeFullReportModal();
+            const s = jobReview.summary || {};
+            const meta = jobReview.cohereMeta || {};
+            const issuesList = [...(jobReview.issues?.values() || [])].sort((a, b) => (b.risk_score || 0) - (a.risk_score || 0) || a.frame - b.frame);
+
+            const closeBtn = node('button', {
+                type: 'button',
+                class: 'autocvat-btn-secondary',
+                text: 'Đóng',
+                style: 'width:auto;padding:4px 10px;font-size:10.5px;',
+                onclick: closeFullReportModal
+            });
+            const head = node('div', { class: 'm31-report-head' },
+                node('div', {},
+                    node('strong', { text: `BÁO CÁO CHI TIẾT TOÀN JOB #${jobReview.job}`, style: 'font-size:13px;font-weight:900;color:#000;' }),
+                    node('div', { text: `Quality Gate: ${s.quality_gate || '--'} · ${s.n_images || 0} ảnh · ${s.total_boxes || 0} box${meta.passes ? ' · Cohere ' + meta.passes + ' pass (' + (meta.modelUsed || '') + ')' : ''}`, style: 'font-size:10px;color:#0f172a;' })
+                ),
+                closeBtn
+            );
+
+            const body = node('div', { class: 'm31-report-body' });
+
+            // 1. 3-Route Breakdown
+            const routesCard = node('div', { class: 'm31-card' },
+                node('div', { class: 'm31-card-head' }, node('span', { text: 'Phân bổ 3 Luồng Xử Lý (Full / Hybrid / Manual)' })),
+                renderThreeRoutesBar(null, s.route_counts || {})
+            );
+            body.append(routesCard);
+
+            // 2. Per-Category Table
+            const catRows = s.per_category_metrics || [];
+            if (catRows.length) {
+                const catCard = node('div', { class: 'm31-card' },
+                    node('div', { class: 'm31-card-head' }, node('span', { text: 'Chất lượng theo từng Category nhãn' }))
+                );
+                const tbl = node('table', { style: 'width:100%;border-collapse:collapse;font-size:10.5px;' });
+                tbl.innerHTML = '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:4px 6px;border-bottom:1.5px solid #000;">Category</th><th style="padding:4px 6px;border-bottom:1.5px solid #000;">Boxes</th><th style="padding:4px 6px;border-bottom:1.5px solid #000;">K / R / D</th><th style="padding:4px 6px;border-bottom:1.5px solid #000;">Score</th><th style="padding:4px 6px;border-bottom:1.5px solid #000;">Risk</th></tr></thead>';
+                const tb = node('tbody');
+                for (const c of catRows) {
+                    tb.append(node('tr', { style: 'border-bottom:1px solid #e2e8f0;' },
+                        node('td', { text: c.category + (c.is_safety_critical ? ' [S]' : '') + (c.in_supported_scope === false ? ' [OOS]' : ''), style: 'padding:4px 6px;font-weight:800;' }),
+                        node('td', { text: `${c.n_boxes} (${c.box_share_pct}%)`, style: 'padding:4px 6px;' }),
+                        node('td', { text: `${c.keep}/${c.review}/${c.drop_candidate}`, style: 'padding:4px 6px;' }),
+                        node('td', { text: m31FmtNum(c.category_quality_score, 1), style: 'padding:4px 6px;' }),
+                        node('td', { text: c.risk_level || 'OK', style: 'padding:4px 6px;font-weight:800;' })
+                    ));
+                }
+                tbl.append(tb);
+                catCard.append(tbl);
+                body.append(catCard);
+            }
+
+            // 3. Cohere Overview
+            const aiCard = node('div', { class: 'm31-card' },
+                node('div', { class: 'm31-card-head' }, node('span', { text: 'Phân tích Tổng thể từ Cohere AI' }))
+            );
+            const aiBody = node('div');
+            renderSafeMarkdown(aiBody, jobReview.cohereSummary || 'Chưa có phân tích Cohere cho Job này.');
+            aiCard.append(aiBody);
+            body.append(aiCard);
+
+            // 4. Flagged Frames + "Xem chi tiết Popup" button
+            const framesCard = node('div', { class: 'm31-card' },
+                node('div', { class: 'm31-card-head' }, node('span', { text: `Chi tiết từng Frame & Object có vấn đề (${issuesList.length} frame)` }))
+            );
+            if (!issuesList.length) {
+                framesCard.append(node('div', { text: 'Không ghi nhận frame lỗi nào trong Job này.', style: 'font-size:11px;color:#475569;' }));
+            } else {
+                const listWrap = node('div', { style: 'display:grid;gap:8px;' });
+                for (const item of issuesList) {
+                    const frameExp = jobReview.frameAnswers?.get(item.frame) || '';
+                    const boxChips = (item.box_details || []).filter(b => b.action !== 'keep' || b.issue_reasons?.length).slice(0, 6).map(b =>
+                        `#${b.object_id} ${b.label} (${b.recommendation})`
+                    ).join(' · ');
+                    const viewBtn = node('button', {
+                        type: 'button',
+                        class: 'autocvat-btn-primary',
+                        text: 'Xem chi tiết Popup',
+                        style: 'width:auto;padding:4px 10px;font-size:10px;',
+                        onclick: () => {
+                            closeFullReportModal();
+                            revealAuditFrame(item.frame);
+                        }
+                    });
+                    const fCard = node('div', { style: 'border:1.5px solid #000;border-radius:5px;padding:8px;background:#fafaf9;display:grid;gap:5px;' },
+                        node('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;' },
+                            node('strong', { text: `Frame ${item.frame} · Route: ${item.route || 'Manual'} · Q=${m31FmtNum(item.quality_score, 1)} · Risk=${m31FmtNum(item.risk_score, 1)} (${item.n_boxes ?? 0} box)`, style: 'font-size:11px;color:#000;' }),
+                            viewBtn
+                        ),
+                        boxChips ? node('div', { text: 'Object nổi bật: ' + boxChips, style: 'font-size:10px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:3px;padding:3px 6px;' }) : null
+                    );
+                    if (frameExp) {
+                        const expBox = node('div', { style: 'border-top:1px dashed #cbd5e1;padding-top:4px;' });
+                        renderSafeMarkdown(expBox, frameExp);
+                        fCard.append(expBox);
+                    } else if (Array.isArray(item.risk_reasons) && item.risk_reasons.length) {
+                        fCard.append(node('div', { text: 'Dấu hiệu: ' + item.risk_reasons.join(' · '), style: 'font-size:10px;color:#475569;' }));
+                    }
+                    listWrap.append(fCard);
+                }
+                framesCard.append(listWrap);
+            }
+            body.append(framesCard);
+
+            reportModal = node('section', {
+                id: 'autocvat-m31-report-modal',
+                role: 'dialog',
+                'aria-label': 'Báo cáo Chi tiết Job ' + jobReview.job,
+                'data-draggable': 'true',
+                onkeydown: event => { if (event.key === 'Escape') closeFullReportModal(); }
+            }, head, body);
+            document.body.append(reportModal);
+            reportModal.style.left = Math.max(12, Math.round((innerWidth - reportModal.offsetWidth) / 2)) + 'px';
+            reportModal.style.top = Math.max(12, Math.round((innerHeight - reportModal.offsetHeight) / 2)) + 'px';
+            if (typeof makeDraggable === 'function') makeDraggable(reportModal, head);
+        };
+
+        const M31_MASCOTS = ['pikachu.gif', 'snorlax.gif', 'kirby.gif', 'nyan.gif'];
+        let cachedMascotList = null;
+        let lastMascotName = null;
+
+        const pickNextMascot = (pool) => {
+            const list = Array.isArray(pool) && pool.length ? pool : M31_MASCOTS;
+            let idx = Math.floor(Math.random() * list.length);
+            if (list.length > 1 && list[idx] === lastMascotName) {
+                const others = list.filter(n => n !== lastMascotName);
+                const chosen = others[Math.floor(Math.random() * others.length)];
+                lastMascotName = chosen;
+                return chosen;
+            }
+            lastMascotName = list[idx];
+            return list[idx];
+        };
+
+        const spawnNyanCatDelivery = (onOpenReport) => {
+            removeNyanCat();
+
+            // Fixed at bottom-left of screen with pure transparent animated GIF (no border/card/bubble); ONLY closes when user clicks 'x'
+            const catSvgFallback = `<svg width="78" height="78" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="4" fill="#000"/><rect x="22" y="4" width="4" height="4" fill="#000"/>
+                <rect x="7" y="5" width="2" height="3" fill="#f9a8d4"/><rect x="23" y="5" width="2" height="3" fill="#f9a8d4"/>
+                <rect x="6" y="8" width="20" height="18" fill="#000"/>
+                <rect x="7" y="9" width="18" height="16" fill="#e2e8f0"/>
+                <rect x="10" y="13" width="3" height="3" fill="#000"/><rect x="19" y="13" width="3" height="3" fill="#000"/>
+                <rect x="11" y="13" width="1" height="1" fill="#fff"/><rect x="20" y="13" width="1" height="1" fill="#fff"/>
+                <rect x="15" y="16" width="2" height="2" fill="#f472b6"/>
+                <rect x="13" y="18" width="6" height="2" fill="#000"/>
+                <rect x="8" y="16" width="3" height="2" fill="#fda4af"/><rect x="21" y="16" width="3" height="2" fill="#fda4af"/>
+            </svg>`;
+
+            const mascotFile = pickNextMascot(cachedMascotList);
+            const catCard = node('div', { class: 'm31-nyan-sprite' });
+            const visualSlot = node('div', { style: 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;' });
+            visualSlot.innerHTML = catSvgFallback;
+            catCard.append(visualSlot);
+
+            const loadMascotAsset = (chosenName) => {
+                if (!chosenName || !catCard.isConnected) return;
+                if (nyanCatEl) nyanCatEl.setAttribute('data-mascot', chosenName);
+                const mascotUrl = apiUrl() + '/m31/assets/mascot/' + encodeURIComponent(chosenName);
+                smartFetch(mascotUrl, { method: 'GET' }).then(r => (r.ok ? r.blob() : null)).then(blob => {
+                    if (!blob || blob.size < 64 || !catCard.isConnected) return;
+                    const objUrl = URL.createObjectURL(blob);
+                    const img = document.createElement('img');
+                    img.alt = 'Mascot Báo cáo AutoCVAT';
+                    img.src = objUrl;
+                    img.onerror = () => { try { URL.revokeObjectURL(objUrl); } catch {} };
+                    visualSlot.replaceChildren(img);
+                }).catch(() => {});
+            };
+
+            // Sync mascot catalog from server once if available (prefers .gif, supports custom GIFs dropped in mascots dir)
+            try {
+                if (Array.isArray(cachedMascotList) && cachedMascotList.length) {
+                    loadMascotAsset(mascotFile);
+                } else {
+                    smartFetch(apiUrl() + '/m31/assets/mascots', { method: 'GET' })
+                        .then(r => (r.ok ? r.json() : null))
+                        .then(data => {
+                            const list = Array.isArray(data?.mascots) && data.mascots.length ? data.mascots : null;
+                            if (list) cachedMascotList = list;
+                            const chosen = (list && !list.includes(mascotFile)) ? pickNextMascot(list) : mascotFile;
+                            loadMascotAsset(chosen);
+                        })
+                        .catch(() => { loadMascotAsset(mascotFile); });
+                }
+            } catch {
+                loadMascotAsset(mascotFile);
+            }
+
+            const dismissBtn = node('button', {
+                type: 'button',
+                class: 'm31-nyan-close',
+                text: 'x',
+                'aria-label': 'Ẩn thông báo báo cáo',
+                onclick: (e) => { e.stopPropagation(); removeNyanCat(); }
+            });
+            nyanCatEl = node('div', {
+                id: 'autocvat-m31-nyancat',
+                'data-mascot': mascotFile,
+                role: 'button',
+                tabIndex: 0,
+                title: 'Báo cáo chi tiết đã xong! Nhấn để mở báo cáo.',
+                'aria-label': 'Mở báo cáo chi tiết toàn Job',
+                onclick: () => { onOpenReport(); },
+                onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenReport(); } }
+            }, catCard, dismissBtn);
+            document.body.append(nyanCatEl);
+        };
+
+        function closeFramePopup() {
+            framePopup?.remove();
+            framePopup = null;
+        }
+
+        function renderAuditBeacon() {
+            const job = getJobIdFromUrl(), frame = getCurrentFrameNumber();
+            const sameJob = jobReview !== null && jobReview.job === job;
+            const issue = sameJob ? jobReview.issues.get(frame) : null;
+            const scanning = frameScan !== null && frameScan.job === job && frameScan.frame === frame;
+            const canvas = getAuditCanvas();
+            if (framePopup && (framePopup.dataset.job !== String(job) || Number(framePopup.dataset.frame) !== frame)) closeFramePopup();
+            const queue = el('job-queue');
+            const current = queue?.querySelector('[aria-current="true"]');
+            if (current && Number(current.dataset.frame) !== frame) current.removeAttribute('aria-current');
+            if (issue && queue) queue.querySelector('[data-frame="' + frame + '"]')?.setAttribute('aria-current', 'true');
+            if ((!issue && !scanning) || !canvas) {
+                _stopBeaconLoop();
+                frameBeacon?.remove();
+                frameBeacon = null;
+                if (sameJob && !scanning && (issue || jobReview?.shapesByFrame?.has(frame)) && overlayMode === 'none' && userHidOverlayFrame !== frame && activeOverlayFrame !== frame) {
+                    drawProblemBoxesOverlay(frame);
+                } else if (!sameJob && overlayMode === 'problem' && activeOverlayFrame !== null) {
+                    removeOverlay();
+                }
+                return;
+            }
+            if (sameJob && !scanning && (issue || jobReview?.shapesByFrame?.has(frame)) && overlayMode === 'none' && userHidOverlayFrame !== frame && activeOverlayFrame !== frame) {
+                drawProblemBoxesOverlay(frame);
+            }
+            if (!frameBeacon) {
+                frameBeacon = node('div', { id: 'autocvat-m31-frame-beacon' },
+                    node('canvas', { class: 'm31-liquid-canvas', 'aria-hidden': 'true' }),
+                    node('button', { type: 'button', class: 'autocvat-btn-primary m31-frame-issues', onclick: () => {
+                        const activeFrame = getCurrentFrameNumber();
+                        if (jobReview?.job === getJobIdFromUrl() && jobReview.issues.has(activeFrame)) openFramePopup(activeFrame);
+                    } }),
+                    node('div', { class: 'm31-cot-hud', role: 'status', 'aria-live': 'polite' },
+                        node('div', { class: 'm31-cot-head' },
+                            node('span', { class: 'm31-cot-brand' },
+                                node('span', { class: 'm31-cot-orb', 'aria-hidden': 'true' }),
+                                node('span', { text: 'M31 AI · Chain-of-Thought' })
+                            ),
+                            node('span', { class: 'm31-cot-timer', text: '0.0s' })
+                        ),
+                        node('div', { class: 'm31-cot-body' },
+                            node('div', { class: 'm31-cot-stream' }),
+                            node('div', { class: 'm31-cot-prev' }),
+                            node('div', { class: 'm31-cot-progress', 'data-active': 'false' },
+                                node('div', { class: 'm31-cot-progress-fill' }),
+                                node('div', { class: 'm31-cot-progress-txt' })
+                            )
+                        )
+                    )
+                );
+                document.body.append(frameBeacon);
+            }
+            const progWrap = frameBeacon.querySelector('.m31-cot-progress');
+            if (progWrap) {
+                progWrap.dataset.active = cotProgressPct === null ? 'false' : 'true';
+                const fill = progWrap.querySelector('.m31-cot-progress-fill');
+                const txt = progWrap.querySelector('.m31-cot-progress-txt');
+                if (fill && cotProgressPct !== null) fill.style.width = cotProgressPct + '%';
+                if (txt) txt.textContent = cotProgressText;
+            }
+            const syncRect = () => {
+                const target = getAuditCanvas();
+                if (!target || !frameBeacon) return null;
+                const rect = target.getBoundingClientRect();
+                frameBeacon.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
+                frameBeacon.style.width = rect.width + 'px';
+                frameBeacon.style.height = rect.height + 'px';
+                return rect;
+            };
+            const rect0 = syncRect();
+            frameBeacon.dataset.scanning = String(scanning);
+            const badge = frameBeacon.querySelector('.m31-frame-issues');
+            if (badge) {
+                badge.style.display = (scanning || issue) ? 'inline-flex' : 'none';
+                badge.disabled = !issue;
+                badge.dataset.frame = String(frame);
+                if (scanning && !issue) {
+                    badge.title = 'Đang quét Frame ' + frame;
+                    badge.innerHTML = `<span class="m31-svg-ic autocvat-spin">${ICONS.loader}</span><span>Frame ${frame}</span>`;
+                } else {
+                    badge.title = 'Xem vấn đề Frame ' + frame;
+                    badge.innerHTML = `<span class="m31-svg-ic">${ICONS.alertTriangle}</span><span>Problem</span>`;
+                }
+            }
+
+            if (scanning) {
+                cotStartMs = cotStartMs || performance.now();
+                const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                if (!cotTimerId) {
+                    cotTimerId = setInterval(() => {
+                        if (!frameBeacon || frameBeacon.dataset.scanning !== 'true') return;
+                        const streamEl = frameBeacon.querySelector('.m31-cot-stream');
+                        const prevEl = frameBeacon.querySelector('.m31-cot-prev');
+                        const timerEl = frameBeacon.querySelector('.m31-cot-timer');
+                        if (timerEl) timerEl.textContent = ((performance.now() - cotStartMs) / 1000).toFixed(1) + 's';
+                        const activeLine = cotActiveLine || 'Đang phân tích frame…';
+                        if (cotCharIdx < activeLine.length) {
+                            cotCharIdx = Math.min(activeLine.length, cotCharIdx + 4);
+                        }
+                        if (streamEl) {
+                            streamEl.textContent = activeLine.slice(0, cotCharIdx);
+                            streamEl.append(node('span', { class: 'm31-cot-cursor', 'aria-hidden': 'true' }));
+                        }
+                        if (prevEl) prevEl.textContent = cotPrevLine;
+                    }, 35);
+                }
+                if (!beaconRafId) {
+                    const loop = (now) => {
+                        if (!frameBeacon || !frameBeacon.isConnected) {
+                            _stopBeaconLoop();
+                            return;
+                        }
+                        const r = syncRect();
+                        if (r && frameBeacon.dataset.scanning === 'true' && !reduceMotion) {
+                            const liqCanvas = frameBeacon.querySelector('.m31-liquid-canvas');
+                            if (liqCanvas) _drawLiquidPixelWave(liqCanvas, r.width, r.height, now * 0.001);
+                        }
+                        beaconRafId = requestAnimationFrame(loop);
+                    };
+                    if (rect0 && !reduceMotion) {
+                        const liqCanvas = frameBeacon.querySelector('.m31-liquid-canvas');
+                        if (liqCanvas) _drawLiquidPixelWave(liqCanvas, rect0.width, rect0.height, performance.now() * 0.001);
+                    }
+                    beaconRafId = requestAnimationFrame(loop);
+                }
+            } else {
+                if (cotTimerId) { clearInterval(cotTimerId); cotTimerId = null; }
+                cotStartMs = 0;
+                if (!beaconRafId) {
+                    const trackOnly = () => {
+                        if (!frameBeacon || !frameBeacon.isConnected) {
+                            _stopBeaconLoop();
+                            return;
+                        }
+                        syncRect();
+                        beaconRafId = requestAnimationFrame(trackOnly);
+                    };
+                    beaconRafId = requestAnimationFrame(trackOnly);
+                }
+            }
+        }
+
+        function openFramePopup(frame) {
+            const job = getJobIdFromUrl();
+            if (jobReview?.job !== job || getCurrentFrameNumber() !== frame || !jobReview.issues.has(frame)) return;
+            if (framePopup && Number(framePopup.dataset.frame) === frame) return;
+            closeFramePopup();
+            const issue = jobReview.issues.get(frame) || {};
+            const base = jobReview.base || apiUrl();
+            const hubHref = base + '/hub?batch=' + encodeURIComponent(jobReview.batchId) + '#cohere';
+
+            const close = node('button', {
+                type: 'button',
+                class: 'autocvat-btn-secondary',
+                'aria-label': 'Đóng chi tiết frame',
+                text: 'Đóng',
+                style: 'width:auto;padding:3px 9px;font-size:10.5px;',
+                onclick: closeFramePopup
+            });
+            const openReportBtn = node('button', {
+                type: 'button',
+                class: 'autocvat-btn-secondary',
+                style: 'width:auto;padding:3px 8px;font-size:10px;display:inline-flex;align-items:center;gap:4px;',
+                onclick: openFullReportModal
+            });
+            openReportBtn.innerHTML = `<span class="m31-svg-ic">${ICONS.fileText}</span><span>Báo cáo Job</span>`;
+            const openHub = node('a', {
+                href: hubHref,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                style: 'font-size:10.5px;font-weight:800;color:#0f172a;text-decoration:underline;display:inline-flex;align-items:center;gap:3px;'
+            });
+            openHub.innerHTML = `<span class="m31-svg-ic">${ICONS.externalLink}</span><span>Mở Hub</span>`;
+            const heading = node('div', { class: 'm31-frame-popup-head' },
+                node('strong', { text: `Kiểm định Job #${job} · Frame ${frame}` }),
+                node('div', { style: 'display:flex;align-items:center;gap:6px;' }, openReportBtn, openHub, close)
+            );
+
+            // All 3 routes strip
+            const routesBar = renderThreeRoutesBar(issue.route || 'Manual');
+
+            const statsGrid = node('div', { class: 'm31-popup-grid' },
+                node('div', { class: 'm31-popup-stat' },
+                    node('small', { text: 'Quality / Risk' }),
+                    node('strong', { text: `${m31FmtNum(issue.quality_score, 1)} · R=${m31FmtNum(issue.risk_score, 1)}` })
+                ),
+                node('div', { class: 'm31-popup-stat' },
+                    node('small', { text: 'B_hat [Conformal]' }),
+                    node('strong', {
+                        text: issue.expected_edit_burden != null
+                            ? (Array.isArray(issue.interval)
+                                ? `${m31FmtNum(issue.expected_edit_burden, 1)} [${m31FmtNum(issue.interval[0], 1)}..${m31FmtNum(issue.interval[1], 1)}]`
+                                : m31FmtNum(issue.expected_edit_burden, 1))
+                            : 'N/A'
+                    })
+                )
+            );
+
+            const boxDetails = Array.isArray(issue.box_details) ? issue.box_details : [];
+            const boxSummaryCard = node('div', { style: 'padding:6px 8px;border:1.5px solid #000;border-radius:4px;background:#f8fafc;font-size:10.5px;display:grid;gap:4px;' },
+                node('div', {
+                    text: `Số box Frame ${frame}: ${issue.n_boxes ?? 0} (Giữ: ${issue.box_decisions?.keep || 0} · Rà: ${issue.box_decisions?.review || 0} · Bỏ/Sửa: ${issue.box_decisions?.drop_candidate || 0})`,
+                    style: 'font-weight:900;color:#0f172a;'
+                })
+            );
+            if (boxDetails.length) {
+                const pillsRow = node('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;' });
+                for (const b of boxDetails.slice(0, 12)) {
+                    const col = b.action === 'drop_candidate' ? '#fee2e2' : (b.action === 'review' ? '#fef3c7' : '#dcfce7');
+                    pillsRow.append(node('span', {
+                        text: `#${b.object_id} ${b.label} (${b.width_px}x${b.height_px})`,
+                        style: `padding:1px 5px;border:1px solid #000;border-radius:3px;font-size:9.5px;font-weight:800;background:${col};color:#000;`
+                    }));
+                }
+                boxSummaryCard.append(pillsRow);
+            }
+
+            const reasons = Array.isArray(issue.risk_reasons) ? issue.risk_reasons : [];
+            const reasonCard = node('div', { style: 'padding:7px 8px;border:1.5px solid #000;border-radius:4px;background:#fffbeb;font-size:10.5px;' },
+                node('div', { style: 'font-weight:800;margin-bottom:3px;color:#92400e;', text: 'Dấu hiệu cần QA kiểm tra (trỏ chuột vào bbox trên ảnh để xem chi tiết từng box):' }),
+                node('div', { style: 'color:#0f172a;', text: reasons.length ? reasons.join(' · ') : 'Kiểm tra thủ công theo hàng đợi rủi ro.' })
+            );
+
+            const qInput = node('input', {
+                type: 'text',
+                placeholder: 'Hỏi Cohere trực tiếp trên Widget về frame ' + frame + '…',
+                style: 'flex:1;min-width:0;padding:5px 7px;border:1.5px solid #000;border-radius:4px;font-size:11px;'
+            });
+            const qBtn = node('button', {
+                type: 'button',
+                class: 'autocvat-btn-primary',
+                text: 'Hỏi AI',
+                style: 'width:auto;padding:5px 10px;font-size:10.5px;'
+            });
+            const explainFrameBtn = node('button', {
+                type: 'button',
+                class: 'autocvat-btn-secondary',
+                text: `Giải thích chi tiết Frame ${frame} & các Object`,
+                style: 'padding:5px 8px;font-size:10.5px;'
+            });
+
+            // ONLY show frame-specific explanation (never dump job-level overview here)
+            const cachedFrameAnswer = jobReview.frameAnswers?.get(frame) || '';
+            const frameHistory = [];
+            const frameChatLog = node('div', {
+                class: 'm31-chat-log',
+                style: 'max-height:185px;border:1.5px solid #000;border-radius:4px;display:grid;'
+            });
+            const appendPopupTurn = (role, txt) => {
+                frameChatLog.style.display = 'grid';
+                const item = node('div', { class: 'm31-chat-msg', 'data-role': role });
+                const bodyEl = node('div');
+                if (role === 'assistant') renderSafeMarkdown(bodyEl, txt);
+                else bodyEl.textContent = txt;
+                item.append(
+                    node('div', { style: 'font-size:9px;font-weight:900;text-transform:uppercase;color:#475569;margin-bottom:2px;', text: role === 'user' ? 'Bạn' : 'Cohere AI' }),
+                    bodyEl
+                );
+                frameChatLog.append(item);
+                frameChatLog.scrollTop = frameChatLog.scrollHeight;
+            };
+            if (cachedFrameAnswer) {
+                appendPopupTurn('assistant', cachedFrameAnswer);
+                explainFrameBtn.style.display = 'none';
+            } else {
+                frameChatLog.append(node('div', { style: 'font-size:10.5px;color:#475569;', text: `Chưa có giải thích riêng cho Frame ${frame}. Bấm nút bên dưới để Cohere AI phân tích từng Object ID & hướng sửa cụ thể.` }));
+            }
+
+            explainFrameBtn.onclick = async () => {
+                explainFrameBtn.disabled = true;
+                explainFrameBtn.textContent = 'Đang giải thích chi tiết…';
+                try {
+                    const resp = await smartFetch(base + '/m31/dataset/' + encodeURIComponent(jobReview.batchId) + '/frames/' + frame + '/explain', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    const d = await resp.json().catch(() => ({}));
+                    if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
+                    const ans = d.answer || 'Đã hoàn tất phân tích frame.';
+                    if (jobReview.frameAnswers) jobReview.frameAnswers.set(frame, ans);
+                    frameChatLog.replaceChildren();
+                    appendPopupTurn('assistant', ans);
+                    explainFrameBtn.style.display = 'none';
+                } catch (err) {
+                    appendPopupTurn('assistant', 'Không gọi được Cohere (' + (err.message || err) + '). Kiểm tra khóa Cohere trong Cài đặt.');
+                    explainFrameBtn.disabled = false;
+                    explainFrameBtn.textContent = `Giải thích chi tiết Frame ${frame} & các Object`;
+                }
+            };
+
+            const sendPopupQuestion = async () => {
+                const question = (qInput.value || '').trim() || `Giải thích chi tiết Job #${job} Frame ${frame}: các Object ID nào cần sửa/xóa và thứ tự xử lý trên CVAT?`;
+                qInput.value = '';
+                if (!cachedFrameAnswer && !frameHistory.length && frameChatLog.firstElementChild && !frameChatLog.firstElementChild.dataset?.role) {
+                    frameChatLog.replaceChildren();
+                }
+                appendPopupTurn('user', question);
+                qBtn.disabled = true;
+                qBtn.textContent = 'Đang hỏi…';
+                try {
+                    const resp = await smartFetch(base + '/m31/dataset/' + encodeURIComponent(jobReview.batchId) + '/explain', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ question, qa_rank: issue.rank || null, frame, history: frameHistory.slice(-6) })
+                    });
+                    const d = await resp.json().catch(() => ({}));
+                    if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
+                    const ans = d.answer || 'Đã hoàn tất giải thích.';
+                    frameHistory.push({ role: 'user', content: question }, { role: 'assistant', content: ans.slice(0, 3600) });
+                    if (jobReview.frameAnswers) jobReview.frameAnswers.set(frame, ans);
+                    appendPopupTurn('assistant', ans);
+                } catch (err) {
+                    appendPopupTurn('assistant', 'Không gọi được Cohere (' + (err.message || err) + '). Kiểm tra khóa Cohere trong Cài đặt.');
+                } finally {
+                    qBtn.disabled = false;
+                    qBtn.textContent = 'Hỏi AI';
+                }
+            };
+            qBtn.onclick = sendPopupQuestion;
+            qInput.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPopupQuestion(); }
+            });
+
+            const body = node('div', { class: 'm31-frame-popup-body' },
+                routesBar,
+                statsGrid,
+                boxSummaryCard,
+                reasonCard,
+                explainFrameBtn,
+                frameChatLog,
+                node('div', { style: 'display:flex;gap:6px;align-items:center;' }, qInput, qBtn)
+            );
+
+            framePopup = node('section', {
+                id: 'autocvat-m31-frame-popup',
+                role: 'dialog',
+                'aria-label': 'Kiểm định Frame ' + frame,
+                'data-native-widget': 'true',
+                'data-draggable': 'true',
+                'data-frame': frame,
+                'data-job': job,
+                'data-batch': jobReview.batchId,
+                onkeydown: event => { if (event.key === 'Escape') closeFramePopup(); }
+            }, heading, body);
+            document.body.append(framePopup);
+            const canvas = getAuditCanvas()?.getBoundingClientRect();
+            const widget = document.getElementById('autocvat-widget-root')?.getBoundingClientRect();
+            const popupWidth = framePopup.offsetWidth;
+            framePopup.style.left = Math.max(12, Math.min(
+                innerWidth - popupWidth - 12, widget ? widget.left - popupWidth - 12 : innerWidth - popupWidth - 16,
+            )) + 'px';
+            framePopup.style.top = Math.max(8, Math.min((canvas?.top || 16) + 18, innerHeight - framePopup.offsetHeight - 12)) + 'px';
+            if (typeof makeDraggable === 'function') makeDraggable(framePopup, heading);
+        }
+
+        function ensureBoxTooltip() {
+            if (!boxTooltipEl || !boxTooltipEl.isConnected) {
+                boxTooltipEl = node('div', { id: 'autocvat-m31-box-tooltip', role: 'tooltip' });
+                document.body.append(boxTooltipEl);
+            }
+            return boxTooltipEl;
+        }
+
+        function showBoxTooltip(bxDetail, clientX, clientY) {
+            const tt = ensureBoxTooltip();
+            const tags = [
+                bxDetail.flip_tta_consistent ? '[FLIP-TTA OK]' : '',
+                bxDetail.is_safety_critical ? '[SAFETY]' : '',
+                bxDetail.in_supported_scope === false ? '[OOS]' : '',
+                bxDetail.is_small ? '[NHỎ]' : '',
+            ].filter(Boolean).join(' ');
+            const bStatus = bxDetail.box_status || (bxDetail.has_actual_error ? 'problem' : (bxDetail.action === 'keep' ? 'ok' : 'unverified'));
+            const act = bxDetail.action || 'review';
+            const actBg = bStatus === 'problem' ? (act === 'drop_candidate' ? '#fee2e2' : '#fef3c7') : (bStatus === 'ok' ? '#dcfce7' : '#e0f2fe');
+            const actFg = bStatus === 'problem' ? (act === 'drop_candidate' ? '#991b1b' : '#92400e') : (bStatus === 'ok' ? '#166534' : '#075985');
+            const confStr = bxDetail.confidence != null
+                ? (bxDetail.confidence_missing ? `${Number(bxDetail.confidence).toFixed(2)} (mặc định thiếu từ CVAT)` : Number(bxDetail.confidence).toFixed(2))
+                : 'N/A';
+            const reasons = Array.isArray(bxDetail.issue_reasons) && bxDetail.issue_reasons.length
+                ? bxDetail.issue_reasons
+                : ['Kiểm tra đối tượng trên frame.'];
+
+            const head = node('div', { class: 'm31-tt-head' },
+                node('span', { text: `Object #${bxDetail.object_id} · ${bxDetail.label}` }),
+                tags ? node('span', { text: tags, style: 'font-size:9px;background:#000;color:#fbbf24;padding:1px 4px;border-radius:3px;' }) : null
+            );
+            const verdict = node('div', {
+                text: `Trạng thái: ${bxDetail.recommendation || act}`,
+                style: `padding:4px 6px;border:1.5px solid #000;border-radius:4px;font-weight:900;font-size:10.5px;background:${actBg};color:${actFg};`
+            });
+            const kv = node('div', { class: 'm31-tt-kv' },
+                node('div', { class: 'm31-tt-cell' }, node('div', { text: 'Confidence', style: 'font-size:9px;color:#475569;' }), node('div', { text: confStr, style: 'font-weight:900;' })),
+                node('div', { class: 'm31-tt-cell' }, node('div', { text: 'p_tp (Độ tin cậy thật)', style: 'font-size:9px;color:#475569;' }), node('div', { text: bxDetail.p_tp != null ? Number(bxDetail.p_tp).toFixed(2) : 'N/A', style: 'font-weight:900;' })),
+                node('div', { class: 'm31-tt-cell' }, node('div', { text: 'Kích thước (W×H)', style: 'font-size:9px;color:#475569;' }), node('div', { text: `${bxDetail.width_px ?? '?'} × ${bxDetail.height_px ?? '?'} px`, style: 'font-weight:900;' })),
+                node('div', { class: 'm31-tt-cell' }, node('div', { text: 'Tỷ lệ khung hình', style: 'font-size:9px;color:#475569;' }), node('div', { text: `${bxDetail.area_pct ?? '?'}% ảnh`, style: 'font-weight:900;' }))
+            );
+            const issueList = node('ul', { style: 'margin:2px 0 0 14px;padding:0;font-size:10px;line-height:1.35;color:#0f172a;' });
+            for (const r of reasons) issueList.append(node('li', { text: r }));
+            const body = node('div', { class: 'm31-tt-body' },
+                verdict,
+                kv,
+                node('div', {},
+                    node('div', { text: bStatus === 'problem' ? 'Lý do lỗi của Object:' : 'Thông tin kiểm định Object:', style: 'font-size:9.5px;font-weight:900;color:' + (bStatus === 'problem' ? '#92400e' : '#0369a1') + ';' }),
+                    issueList
+                )
+            );
+            tt.replaceChildren(head, body);
+            tt.style.display = 'block';
+            const left = Math.min(innerWidth - tt.offsetWidth - 12, Math.max(10, clientX + 16));
+            const top = Math.min(innerHeight - tt.offsetHeight - 12, Math.max(10, clientY + 14));
+            tt.style.left = left + 'px';
+            tt.style.top = top + 'px';
+        }
+
+        let activeOverlayBoxes = [];
+        let activeOverlayByObjId = new Map();
+        let activeOverlayFrame = null;
+        let activeOverlayImgSize = null;
+        let overlayMode = 'none';
+        let userHidOverlayFrame = null;
+        let overlayMouseMoveFn = null;
+        let tooltipHideTimer = null;
+
+        const scheduleHideTooltip = () => {
+            if (tooltipHideTimer) return;
+            tooltipHideTimer = setTimeout(() => {
+                tooltipHideTimer = null;
+                hideBoxTooltip();
+            }, 90);
+        };
+
+        const cancelHideTooltip = () => {
+            if (tooltipHideTimer) {
+                clearTimeout(tooltipHideTimer);
+                tooltipHideTimer = null;
+            }
+        };
+
+        const attachCoordinateHover = () => {
+            if (overlayMouseMoveFn) return;
+            overlayMouseMoveFn = (ev) => {
+                if (!activeOverlayBoxes.length) return;
+                const elTarget = ev.target && ev.target.nodeType === 1 ? ev.target : null;
+                const overUi = elTarget?.closest?.('#autocvat-widget-root, #autocvat-m31-frame-popup, #autocvat-m31-report-modal, #autocvat-m31-nyancat');
+                if (overUi) { cancelHideTooltip(); hideBoxTooltip(); return; }
+
+                // 1) Exact match via CVAT native SVG shape DOM element (immune to pan/zoom/CSS transforms)
+                const cvatShape = elTarget?.closest?.('[id^="cvat_canvas_shape_"]');
+                if (cvatShape) {
+                    const sid = String(cvatShape.id).replace(/^cvat_canvas_shape_/, '');
+                    const hitById = activeOverlayByObjId.get(sid);
+                    if (hitById) {
+                        cancelHideTooltip();
+                        showBoxTooltip(hitById.detail, ev.clientX, ev.clientY);
+                        return;
+                    }
+                }
+
+                // 2) Canvas pixel-coordinate projection match using real natural image dimensions
+                const target = document.getElementById('cvat_canvas_background') || document.querySelector('.cvat-canvas-container canvas');
+                if (!target) { scheduleHideTooltip(); return; }
+                const rect = target.getBoundingClientRect();
+                if (!rect.width || !rect.height) { scheduleHideTooltip(); return; }
+                if (ev.clientX < rect.left || ev.clientX > rect.right || ev.clientY < rect.top || ev.clientY > rect.bottom) {
+                    scheduleHideTooltip();
+                    return;
+                }
+                const natW = Number((activeOverlayImgSize && activeOverlayImgSize[0]) || target.width || rect.width);
+                const natH = Number((activeOverlayImgSize && activeOverlayImgSize[1]) || target.height || rect.height);
+                const scaleX = natW / rect.width;
+                const scaleY = natH / rect.height;
+                const ix = (ev.clientX - rect.left) * scaleX;
+                const iy = (ev.clientY - rect.top) * scaleY;
+                const tolX = 6 * scaleX;
+                const tolY = 6 * scaleY;
+
+                let best = null;
+                for (const item of activeOverlayBoxes) {
+                    if (ix >= item.x1 - tolX && ix <= item.x2 + tolX && iy >= item.y1 - tolY && iy <= item.y2 + tolY) {
+                        if (!best) { best = item; continue; }
+                        if (item.isProblem && !best.isProblem) { best = item; continue; }
+                        if (item.isProblem === best.isProblem && item.area < best.area) { best = item; }
+                    }
+                }
+                if (best) {
+                    cancelHideTooltip();
+                    showBoxTooltip(best.detail, ev.clientX, ev.clientY);
+                } else {
+                    scheduleHideTooltip();
+                }
+            };
+            document.addEventListener('pointermove', overlayMouseMoveFn, { capture: true, passive: true });
+            document.addEventListener('mousemove', overlayMouseMoveFn, { capture: true, passive: true });
+            window.addEventListener('mousemove', overlayMouseMoveFn, { passive: true });
+        };
+
+        function drawProblemBoxesOverlay(frame) {
+            const issue = jobReview?.issues?.get(frame);
+            const rawBoxes = jobReview?.shapesByFrame?.get(frame) || [];
+            if (!issue && !rawBoxes.length) { removeOverlay(); return false; }
+            const canvas = document.getElementById('cvat_canvas_background') || document.querySelector('.cvat-canvas-container canvas');
+            if (!canvas) return false;
+            removeOverlay();
+            overlayMode = 'problem';
+            activeOverlayFrame = frame;
+            const imgW = Number((issue?.image_size && issue.image_size[0]) || canvas.width || 1280);
+            const imgH = Number((issue?.image_size && issue.image_size[1]) || canvas.height || 720);
+            activeOverlayImgSize = [imgW, imgH];
+
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.id = 'autocvat-m31-overlay';
+            const place = () => {
+                const target = document.getElementById('cvat_canvas_background') || document.querySelector('.cvat-canvas-container canvas');
+                if (!target) return;
+                const rect = target.getBoundingClientRect();
+                svg.setAttribute('viewBox', '0 0 ' + imgW + ' ' + imgH);
+                svg.style.cssText = 'position:fixed;left:0px;top:0px;transform:translate3d(' + rect.left + 'px,' + rect.top + 'px,0);width:' + rect.width + 'px;height:' + rect.height + 'px;pointer-events:none;z-index:2147483640;will-change:transform;';
+            };
+            svg.setAttribute('preserveAspectRatio', 'none');
+            const detailList = Array.isArray(issue?.box_details) ? issue.box_details : [];
+            const detailById = new Map(detailList.map(d => [String(d.box_id), d]));
+            const cw = imgW;
+            const ch = imgH;
+            const nextHitBoxes = [];
+            const nextByObjId = new Map();
+
+            rawBoxes.forEach((bx, idx) => {
+                const [x1, y1, x2, y2] = bx.xyxy || [];
+                if (!(x2 > x1 && y2 > y1)) return;
+                const d = detailById.get(String(bx.box_id)) || detailList[idx] || {
+                    box_id: bx.box_id || ('box_' + idx),
+                    object_id: bx.object_id ?? idx,
+                    label: bx.label || 'obj',
+                    confidence: bx.confidence,
+                    confidence_missing: bx.confidence == null,
+                    p_tp: null,
+                    action: 'review',
+                    box_status: 'unverified',
+                    has_actual_error: false,
+                    recommendation: 'HỢP LỆ HÌNH HỌC',
+                    width_px: Math.round(x2 - x1),
+                    height_px: Math.round(y2 - y1),
+                    area_pct: Number((((x2 - x1) * (y2 - y1)) / Math.max(1, cw * ch) * 100).toFixed(2)),
+                    issue_reasons: ['Không có lỗi hình học/trùng lặp; chưa đối chiếu detector ảnh thật.']
+                };
+                const bStatus = d.box_status || (d.has_actual_error ? 'problem' : (d.action === 'keep' ? 'ok' : 'unverified'));
+                const isProblem = bStatus === 'problem';
+                const col = isProblem ? (d.action === 'drop_candidate' ? '#dc2626' : '#f59e0b') : (bStatus === 'ok' ? '#16a34a' : '#38bdf8');
+                const hitEntry = { x1, y1, x2, y2, area: (x2 - x1) * (y2 - y1), isProblem, detail: d };
+                nextHitBoxes.push(hitEntry);
+                if (d.object_id != null) nextByObjId.set(String(d.object_id), hitEntry);
+                if (bx.object_id != null) nextByObjId.set(String(bx.object_id), hitEntry);
+
+                const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                Object.entries({
+                    x: x1, y: y1, width: x2 - x1, height: y2 - y1,
+                    fill: col, 'fill-opacity': isProblem ? '0.20' : '0.03',
+                    stroke: col, 'stroke-width': isProblem ? '3.5' : '1.5',
+                    'stroke-dasharray': isProblem ? '7,4' : '',
+                    'vector-effect': 'non-scaling-stroke',
+                    'pointer-events': 'none'
+                }).forEach(([k, v]) => rect.setAttribute(k, v));
+                svg.append(rect);
+
+                if (isProblem) {
+                    const tagText = `#${d.object_id} ${d.label} · ${d.action === 'drop_candidate' ? 'Drop' : 'Fix'}`;
+                    const pillGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                    pillGroup.setAttribute('pointer-events', 'all');
+                    pillGroup.style.cursor = 'pointer';
+                    const ty = Math.max(18, y1 - 5);
+                    const pillW = Math.max(66, tagText.length * 7.2 + 10);
+                    const pillBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    Object.entries({
+                        x: x1, y: Math.max(0, ty - 14), width: pillW, height: 18, rx: 3,
+                        fill: '#fbbf24', stroke: '#000000', 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke'
+                    }).forEach(([k, v]) => pillBg.setAttribute(k, v));
+                    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    Object.entries({
+                        x: x1 + 5, y: Math.max(12, ty - 1), fill: '#000000',
+                        'font-size': '11.5', 'font-weight': '900'
+                    }).forEach(([k, v]) => txt.setAttribute(k, v));
+                    txt.textContent = tagText;
+                    pillGroup.append(pillBg, txt);
+                    pillGroup.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        openFramePopup(frame);
+                    });
+                    svg.append(pillGroup);
+                }
+            });
+
+            const missedList = Array.isArray(issue?.suspected_missed) ? issue.suspected_missed : [];
+            for (const m of missedList) {
+                const [mx1, my1, mx2, my2] = m.xyxy || [];
+                if (!(mx2 > mx1 && my2 > my1)) continue;
+                const mDetail = {
+                    object_id: m.box_id || 'miss',
+                    label: m.label || 'object',
+                    confidence: m.confidence,
+                    confidence_missing: false,
+                    p_tp: m.wbf_confidence ?? m.confidence,
+                    action: 'review',
+                    box_status: 'problem',
+                    has_actual_error: true,
+                    recommendation: 'NGHI BỎ SÓT NHÃN (THÊM BOX)',
+                    width_px: Math.round(mx2 - mx1),
+                    height_px: Math.round(my2 - my1),
+                    area_pct: Number((((mx2 - mx1) * (my2 - my1)) / Math.max(1, cw * ch) * 100).toFixed(2)),
+                    issue_reasons: [m.reason || 'Visual Critic + Flip-TTA phát hiện đối tượng chưa được gán nhãn trên CVAT.']
+                };
+                nextHitBoxes.push({ x1: mx1, y1: my1, x2: mx2, y2: my2, area: (mx2 - mx1) * (my2 - my1), isProblem: true, detail: mDetail });
+                const mRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                Object.entries({
+                    x: mx1, y: my1, width: mx2 - mx1, height: my2 - my1,
+                    fill: '#0284c7', 'fill-opacity': '0.16',
+                    stroke: '#0284c7', 'stroke-width': '3', 'stroke-dasharray': '5,4',
+                    'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none'
+                }).forEach(([k, v]) => mRect.setAttribute(k, v));
+                svg.append(mRect);
+            }
+
+            activeOverlayBoxes = nextHitBoxes;
+            activeOverlayByObjId = nextByObjId;
+            document.body.append(svg);
+            _startOverlayTracking(svg, place);
+            attachCoordinateHover();
+            return true;
+        }
+
+        async function revealAuditFrame(frame) {
+            const request = ++popupRequest;
+            closeFramePopup();
+            if (getCurrentFrameNumber() !== frame) jumpToCvatFrame(frame);
+            for (let attempt = 0; attempt < 20; attempt++) {
+                if (state.stopped || request !== popupRequest || jobReview?.job !== getJobIdFromUrl()) return;
+                if (getCurrentFrameNumber() === frame) {
+                    renderAuditBeacon();
+                    drawProblemBoxesOverlay(frame);
+                    openFramePopup(frame);
+                    return;
+                }
+                await new Promise(resolve => setTimeout(resolve, 75));
+            }
+            status('CVAT chưa mở được Frame ' + frame + '.', 'error');
+        }
+
         const withBusy = async (fn, opts = {}) => {
             if (state.busy) return;
             state.busy = true;
+            if (opts.cotSteps) {
+                setCotThought(opts.cotSteps);
+            } else {
+                const lbl = String(opts.barText || opts.label || '').toLowerCase();
+                if (lbl.includes('critic') || lbl.includes('lỗi')) {
+                    setCotThought([
+                        'Đang trích xuất ảnh frame & đọc nhãn CVAT hiện có…',
+                        'Chạy Hội đồng Critic độc lập + MobileSAM / SAM 3 FP16…',
+                        'Hợp nhất WBF & tính điểm ObjectLab cho 4 nhóm lỗi TIDE…',
+                        'Tổng hợp vùng sót/dư & hoàn thiện kết quả QA…'
+                    ]);
+                } else {
+                    setCotThought([
+                        opts.barText || opts.label || 'Đang khởi chạy pipeline M31…',
+                        'Trích xuất đặc trưng độ tin cậy & ngữ cảnh môi trường…',
+                        'Hiệu chỉnh Conformal B_hat & phân luồng Full / Hybrid / Manual…',
+                        'Đóng gói danh sách QA ưu tiên cho annotator…'
+                    ]);
+                }
+            }
+            if (opts.scan && getJobIdFromUrl()) {
+                frameScan = { job:getJobIdFromUrl(), frame:getCurrentFrameNumber() };
+                renderAuditBeacon();
+            }
             root.dataset.busy = 'true';
             const btn = opts.btn || null;
             const origHtml = btn ? btn.innerHTML : null;
@@ -10366,6 +12189,10 @@ quality_gate_policy:
                     btn.innerHTML = origHtml;
                 }
                 state.busy = false;
+                frameScan = null;
+                setCotProgress(null);
+                if (frameBeacon) delete frameBeacon.dataset.centered;
+                renderAuditBeacon();
                 delete root.dataset.busy;
                 runBtns.forEach(b => { b.disabled = false; });
                 renderEstimate();
@@ -10440,6 +12267,10 @@ quality_gate_policy:
                 if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job (/tasks/X/jobs/Y) trước khi gọi API.'); return; }
                 if (!/^https?:\/\//i.test(url)) { showError('Server URL không hợp lệ.', 'Kiểm tra lại URL server ở Tab Cấu hình.'); return; }
                 state.estimate = null; removeOverlay(); renderEstimate();
+                pushCotLive(isCvatAudit
+                    ? `Đang đọc nhãn CVAT hiện có trên Frame ${frame}…`
+                    : `Đang chụp canvas & chuẩn bị Frame ${frame} gửi AI…`
+                );
                 status(
                     isCvatAudit
                         ? 'Đang đọc nhãn CVAT & chấm điểm frame ' + frame + '…'
@@ -10456,6 +12287,7 @@ quality_gate_policy:
                             pill.textContent = 'CVAT: ' + existingBoxes.length + ' box';
                             pill.dataset.cvatEmpty = existingBoxes.length === 0 ? 'true' : 'false';
                         }
+                        pushCotLive(`Đã đọc ${existingBoxes.length} box CVAT trên Frame ${frame} · đang tải ảnh frame…`);
                     } catch (err) {
                         showError('Không đọc được nhãn hiện có từ CVAT.', String(err?.message || err));
                         status('Đọc nhãn CVAT thất bại.', 'error');
@@ -10466,6 +12298,10 @@ quality_gate_policy:
                 const imageId = (imageName || 'frame_' + frame).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
                 const image = await getFrameBlob(job, frame, 'api', false).catch(() => null);
                 if (!image) { showError('Không tải được ảnh frame ' + frame + ' từ CVAT.', 'Kiểm tra kết nối CVAT.'); status('Tải ảnh thất bại.', 'error'); return; }
+                pushCotLive(isCvatAudit
+                    ? `Đang chấm điểm M31 Core R2 (Conformal C90) cho ${existingBoxes?.length || 0} box Frame ${frame}…`
+                    : `Đang chạy Detector ${state.model} + Conformal C90 trên Frame ${frame}…`
+                );
                 let response;
                 try {
                     const form = new FormData();
@@ -10511,6 +12347,7 @@ quality_gate_policy:
                 if (raw && typeof raw === 'object' && raw.latency_ms === undefined) raw.latency_ms = Math.round(performance.now() - started);
                 const estimate = accept(raw, 'api');
                 if (!estimate) { status('Dữ liệu sai hợp đồng.', 'error'); return; }
+                if (getJobIdFromUrl() !== job || getCurrentFrameNumber() !== frame || state.stopped) return;
                 if (estimate.frame !== frame) { showError('Lệch số frame (' + estimate.frame + ' != ' + frame + ').', 'Không dùng kết quả lệch.'); return; }
                 store.set(cacheKey(job, frame), { saved_at: new Date().toISOString(), raw });
                 select(estimate);
@@ -10525,7 +12362,7 @@ quality_gate_policy:
                     status('Đã AI sinh Pre-label & chấm frame ' + frame + ' (' + estimate.route + ').', 'ok');
                 }
             }, {
-                btn: isCvatAudit ? el('audit-cvat') : el('fetch'),
+                btn: isCvatAudit ? el('audit-cvat') : el('fetch'), scan: true,
                 label: isCvatAudit ? 'Đang chấm điểm…' : 'Đang vẽ nhãn…',
                 barText: isCvatAudit ? 'Đang chấm điểm R2 (C90) các nhãn hiện có trên CVAT…' : 'AI đang phát hiện & lọc khung nhãn cho frame hiện tại…'
             });
@@ -10604,11 +12441,21 @@ quality_gate_policy:
                 if (!el('apply')) return;
                 el('apply').innerHTML = `<span class="m31-svg-ic">${ICONS.check}</span><span>${txt}</span>`;
             };
+            const syncPreviewToggleBtn = () => {
+                const btn = el('preview');
+                if (!btn) return;
+                const isOpen = overlayMode === 'preview' && !!document.getElementById('autocvat-m31-overlay');
+                btn.dataset.overlayOpen = isOpen ? 'true' : 'false';
+                btn.innerHTML = isOpen
+                    ? `<span class="m31-svg-ic">${ICONS.eyeOff}</span><span>Ẩn overlay</span>`
+                    : `<span class="m31-svg-ic">${ICONS.eye}</span><span>Xem trước Overlay</span>`;
+            };
 
             if (!estimate) {
                 if (el('audit-cvat')) el('audit-cvat').disabled = state.busy;
                 el('fetch').disabled = el('cache').disabled = state.busy;
                 el('preview').disabled = el('apply').disabled = true;
+                syncPreviewToggleBtn();
                 setApplyLabel('Áp dụng vào CVAT');
                 renderActions();
                 return;
@@ -10644,7 +12491,8 @@ quality_gate_policy:
             row('Scope & Độ trễ', (estimate.scope?.dataset || '—') + (estimate.latency_ms !== null ? ' · ' + estimate.latency_ms + ' ms' : ''));
             row('QC Flags', estimate.qc_flags.length ? estimate.qc_flags.join(', ') : 'Không có cảnh báo');
 
-            const warnings = m31Warnings(estimate, { currentFrame, cvatImage, unmapped: plan.items.filter(item => !item.label).map(item => item.box.label) });
+            const warnings = m31Warnings(estimate, { currentFrame, cvatImage,
+                unmapped: plan.items.filter(item => !item.isExistingCvat && !item.label).map(item => item.box.label) });
             for (const warning of warnings) {
                 el('warnings').append(node('li', { 'data-level': warning.level, 'data-code': warning.code, text: warning.text }));
             }
@@ -10664,10 +12512,27 @@ quality_gate_policy:
                         renderEstimate();
                     };
                 }
-                const rightInfo = (item.isExistingCvat ? 'Đã có trên CVAT · ' : '') + M31_ZONE_TEXT[item.zone] +
-                    (box.p_tp !== null ? ' · P(TP) ' + box.p_tp.toFixed(2) : '') +
-                    (box.conf !== null ? ' · conf ' + box.conf.toFixed(2) : '') +
-                    (item.label ? '' : ' · thiếu nhãn job');
+                const details = [item.isExistingCvat && item.zone === 'grey' ? 'Rà box đã có' : M31_ZONE_TEXT[item.zone]];
+                if (box.in_scope === false) details.push('Lớp ngoài phạm vi ' + (estimate.scope?.dataset || 'model'));
+                details.push(...(box.review_details || []));
+                if (item.isExistingCvat) {
+                    if (box.confidence_source === 'detector_overlap') {
+                        details.push(box.compared_label && box.compared_label !== box.label
+                            ? 'Detector gợi ý lớp ' + box.compared_label
+                            : 'Có box detector chồng vùng');
+                    } else if (box.confidence_source === 'cvat' && box.conf !== null) {
+                        details.push('Confidence lưu trên CVAT ' + box.conf.toFixed(2));
+                    } else if (box.confidence_source === 'fallback') {
+                        details.push('Thiếu confidence gốc, dùng điểm thay thế');
+                    } else {
+                        details.push('Chưa rõ nguồn confidence');
+                    }
+                } else {
+                    if (box.p_tp !== null) details.push('Điểm M31 ' + box.p_tp.toFixed(2));
+                    if (box.conf !== null) details.push('Confidence detector ' + box.conf.toFixed(2));
+                    if (!item.label) details.push('Chưa có nhãn phù hợp để thêm vào CVAT');
+                }
+                const rightInfo = details.join(' · ');
                 el('boxes').append(node('li', { 'data-zone': item.zone, style: '--zone:' + M31_ZONE_COLORS[item.zone] },
                     node('label', {}, check, ' ' + box.label + ' · ' + box.box_id),
                     node('span', { text: rightInfo })));
@@ -10676,8 +12541,8 @@ quality_gate_policy:
             if (estimate.audit_mode === 'cvat_existing') {
                 el('plan').textContent = plan.blocked ? plan.blocked :
                     `CVAT hiện có ${counts.cvat_existing} box (Giữ ${counts.keep} · Review ${counts.grey_included} · Bỏ ${counts.delete_excluded})` +
-                    (counts.missing ? ` · AI tìm thêm ${counts.missing} box sót (sẽ thêm ${counts.create} box mới vào CVAT).` : ' · Không phát hiện thêm box sót.');
-                setApplyLabel(counts.create ? `Thêm ${counts.create} box sót vào CVAT` : 'Không có box sót để thêm');
+                    (counts.missing ? ` · Detector gợi ý ${counts.missing} vùng chưa khớp (${counts.create} box có thể thêm).` : ' · Chưa có gợi ý vùng cần thêm box.');
+                setApplyLabel(counts.create ? `Thêm ${counts.create} box gợi ý vào CVAT` : 'Chưa có box gợi ý để thêm');
             } else {
                 el('plan').textContent = plan.blocked ? plan.blocked :
                     `Raw ${counts.raw} box → đưa ${counts.create} box vào CVAT (review cam: ${counts.grey_included}, bỏ đỏ: ${counts.delete_excluded}${counts.unmapped ? ', thiếu nhãn: ' + counts.unmapped : ''}).`;
@@ -10690,6 +12555,7 @@ quality_gate_policy:
                 (estimate.audit_mode === 'cvat_existing' ? plan.items.length > 0 : (counts.create > 0 && !applied));
             const canApply = !plan.blocked && counts.create > 0 && !blockingWarning && !applied && !state.busy;
             el('preview').disabled = !canPreview;
+            syncPreviewToggleBtn();
             el('apply').disabled = !canApply || state.previewKey !== planKey(plan);
             el('apply').title = el('apply').disabled && canApply ? 'Bấm "Xem trước Overlay" trước khi áp dụng.' : '';
             if (el('audit-cvat')) el('audit-cvat').disabled = state.busy;
@@ -10700,14 +12566,45 @@ quality_gate_policy:
         const planKey = plan => state.estimate ? state.estimate.source + ':' + state.estimate.frame + ':' +
             plan.items.filter(item => item.include).map(item => item.box.box_id).join(',') : null;
 
-        // ------------------------- Overlay preview -------------------------
-        let overlayTimer = null;
+        // ------------------------- Overlay preview (60fps frame-locked rAF) -------------------------
+        let overlayRafId = null;
         function removeOverlay() {
+            if (overlayRafId) {
+                cancelAnimationFrame(overlayRafId);
+                overlayRafId = null;
+            }
+            activeOverlayBoxes = [];
+            activeOverlayByObjId = new Map();
+            activeOverlayFrame = null;
+            activeOverlayImgSize = null;
+            overlayMode = 'none';
+            cancelHideTooltip();
+            if (overlayMouseMoveFn) {
+                document.removeEventListener('pointermove', overlayMouseMoveFn, { capture: true });
+                document.removeEventListener('mousemove', overlayMouseMoveFn, { capture: true });
+                window.removeEventListener('mousemove', overlayMouseMoveFn);
+                overlayMouseMoveFn = null;
+            }
+            hideBoxTooltip();
             document.getElementById('autocvat-m31-overlay')?.remove();
-            if (overlayTimer) { clearInterval(overlayTimer); overlayTimer = null; }
         }
+        const _startOverlayTracking = (svg, placeFn) => {
+            placeFn();
+            const tick = () => {
+                if (!svg.isConnected) {
+                    overlayRafId = null;
+                    return;
+                }
+                placeFn();
+                overlayRafId = requestAnimationFrame(tick);
+            };
+            overlayRafId = requestAnimationFrame(tick);
+        };
         const drawOverlay = plan => {
             removeOverlay();
+            overlayMode = 'preview';
+            activeOverlayFrame = state.estimate?.frame ?? getCurrentFrameNumber();
+            userHidOverlayFrame = null;
             const canvas = document.getElementById('cvat_canvas_background') || document.querySelector('.cvat-canvas-container canvas');
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             svg.id = 'autocvat-m31-overlay';
@@ -10716,7 +12613,7 @@ quality_gate_policy:
                 if (!target) return;
                 const rect = target.getBoundingClientRect();
                 svg.setAttribute('viewBox', '0 0 ' + (target.width || rect.width) + ' ' + (target.height || rect.height));
-                svg.style.cssText = 'position:fixed;left:' + rect.left + 'px;top:' + rect.top + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px;pointer-events:none;z-index:2147483640;';
+                svg.style.cssText = 'position:fixed;left:0px;top:0px;transform:translate3d(' + rect.left + 'px,' + rect.top + 'px,0);width:' + rect.width + 'px;height:' + rect.height + 'px;pointer-events:none;z-index:2147483640;will-change:transform;';
             };
             svg.setAttribute('preserveAspectRatio', 'none');
             for (const item of plan.items) {
@@ -10733,12 +12630,19 @@ quality_gate_policy:
                 svg.append(rect, text);
             }
             document.body.append(svg);
-            place();
-            overlayTimer = setInterval(place, 300);
+            _startOverlayTracking(svg, place);
             return !!canvas;
         };
 
         el('preview').onclick = async () => {
+            if (overlayMode === 'preview' && document.getElementById('autocvat-m31-overlay')) {
+                removeOverlay();
+                userHidOverlayFrame = getCurrentFrameNumber();
+                state.previewKey = null;
+                el('preview-note').textContent = '';
+                renderEstimate();
+                return;
+            }
             const plan = currentPlan();
             const counts = m31PlanCounts(plan);
             const job = getJobIdFromUrl(), frame = state.estimate.frame;
@@ -10754,7 +12658,6 @@ quality_gate_policy:
                 (hasCanvas ? ' Xanh = giữ, cam gạch = review, đỏ gạch = đề xuất bỏ.' : ' Không tìm thấy canvas CVAT.');
             renderEstimate();
         };
-        el('preview-clear').onclick = () => { removeOverlay(); state.previewKey = null; el('preview-note').textContent = ''; renderEstimate(); };
 
         // ------------------------- Apply & Undo -------------------------
         const actionsKey = job => 'actions:' + location.origin + ':' + job;
@@ -10847,7 +12750,7 @@ quality_gate_policy:
         }, { btn: el('undo'), label: 'Đang hoàn tác…', barText: 'Đang xóa các box M31 vừa tạo để hoàn tác…' });
 
         // ------------------------- Shared Batch Helpers (KPI + Exports) -------------------------
-        const renderBatchKpis = (container, s) => {
+        const renderBatchKpis = (container, s, isCvatAudit = false) => {
             if (!container || !s) return;
             const rc = s.route_counts || {}, bnd = s.aggregate_conformal_sum_bounds || [0, 0];
             const kpi = (lbl, val, color) => node('div', { class: 'm31-kpi' },
@@ -10856,7 +12759,7 @@ quality_gate_policy:
             container.replaceChildren(
                 kpi('Ảnh / Box thô', `${s.n_images} / ${s.total_boxes}`, '#0284c7'),
                 kpi('Full / Hybrid / Manual', `${rc['Full-assisted']||0} / ${rc['Hybrid-assisted']||0} / ${rc['Manual']||0}`, '#16a34a'),
-                kpi('Tổng B_hat [C90]', `${s.total_expected_edit_burden} [${bnd[0]}–${bnd[1]}]`, '#d97706'),
+                kpi(isCvatAudit ? 'Công sửa ước tính [C90 tham chiếu]' : 'Tổng B_hat [C90]', `${s.total_expected_edit_burden} [${bnd[0]}–${bnd[1]}]`, '#d97706'),
                 kpi('Zero-box / QA', `${s.zero_box_images} / ${s.qa_queue_size}`, '#dc2626')
             );
         };
@@ -10864,16 +12767,145 @@ quality_gate_policy:
             if (!container || !batchId) return;
             container.dataset.batchId = batchId;
             container.dataset.apiBase = base;
-            const mkLink = (label, href, primary = false) => node('a', {
-                href, target: '_blank', text: label,
-                class: primary ? 'autocvat-btn-primary' : 'autocvat-btn-secondary',
-                style: 'font-size:10px;padding:6px 4px;text-decoration:none;width:100%;'
-            });
+            const mkLink = (label, href, primary = false) => {
+                const a = node('a', {
+                    href, target: '_blank',
+                    class: primary ? 'autocvat-btn-primary' : 'autocvat-btn-secondary',
+                    style: 'font-size:10px;padding:6px 4px;text-decoration:none;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;'
+                });
+                a.innerHTML = `<span class="m31-svg-ic">${ICONS.download}</span><span>${label}</span>`;
+                return a;
+            };
             container.replaceChildren(
                 mkLink('XML tách (.zip)', base + '/m31/dataset/' + encodeURIComponent(batchId) + '/export?format=split_xml_zip&strategy=' + encodeURIComponent(strategy), true),
                 mkLink('QA Queue (.csv)', base + '/m31/dataset/' + encodeURIComponent(batchId) + '/export?format=csv'),
                 mkLink('Báo cáo (.html)', base + '/m31/dataset/' + encodeURIComponent(batchId) + '/export?format=html')
             );
+        };
+
+        const mountNativeCohereChat = (hostEl, { panelId, apiBase, batchId, qaQueue, title, initialSummary }) => {
+            if (!hostEl) return;
+            hostEl.hidden = false;
+            const existing = document.getElementById(panelId);
+            if (existing && existing.dataset.batch === String(batchId)) return;
+
+            const history = [];
+            const scopeSel = node('select', { class: 'autocvat-select', style: 'font-size:10px;padding:3px 6px;' });
+            scopeSel.add(new Option('Toàn bộ kết quả kiểm định', ''));
+            for (const row of (qaQueue || [])) {
+                const label = row.frame != null
+                    ? `QA #${row.rank} · Frame ${row.frame} · ${row.file_name}`
+                    : `QA #${row.rank} · ${row.file_name}`;
+                scopeSel.add(new Option(label, String(row.rank)));
+            }
+
+            const logBox = node('div', { class: 'm31-chat-log', role: 'log', 'aria-live': 'polite' });
+            const statusLine = node('div', { style: 'padding:0 7px 6px;font-size:9.5px;font-weight:700;color:#475569;min-height:13px;background:#fff;' });
+            const appendMsg = (role, txt) => {
+                const msg = node('div', { class: 'm31-chat-msg', 'data-role': role });
+                const bodyEl = node('div');
+                if (role === 'assistant') renderSafeMarkdown(bodyEl, txt);
+                else bodyEl.textContent = txt;
+                msg.append(
+                    node('div', { style: 'font-size:9px;font-weight:900;text-transform:uppercase;color:#475569;margin-bottom:2px;', text: role === 'user' ? 'Bạn' : 'Cohere AI' }),
+                    bodyEl
+                );
+                logBox.append(msg);
+                logBox.scrollTop = logBox.scrollHeight;
+            };
+            if (initialSummary) {
+                appendMsg('assistant', initialSummary);
+            } else {
+                logBox.append(node('div', { style: 'font-size:10px;color:#64748b;', text: 'Đặt câu hỏi trực tiếp về lỗi nhãn, category rủi ro hoặc thứ tự kiểm tra — không cần rời khỏi CVAT.' }));
+            }
+
+            const qIn = node('input', {
+                type: 'text',
+                placeholder: 'Nhập câu hỏi cho Cohere về kết quả audit…',
+                style: 'flex:1;min-width:0;padding:5px 7px;border:1.5px solid #000;border-radius:4px;font-size:10.5px;'
+            });
+            const qSend = node('button', { type: 'button', class: 'autocvat-btn-primary', text: 'Gửi', style: 'width:auto;padding:5px 11px;font-size:10.5px;' });
+
+            const ask = async (customText) => {
+                const q = String(customText || qIn.value || '').trim();
+                if (!q) return;
+                if (!customText) qIn.value = '';
+                if (!history.length && !initialSummary && logBox.firstElementChild?.dataset?.role == null) {
+                    logBox.replaceChildren();
+                }
+                appendMsg('user', q);
+                qSend.disabled = true;
+                qIn.disabled = true;
+                qSend.textContent = 'Đang trả lời…';
+                statusLine.style.color = '#0369a1';
+                statusLine.textContent = 'Đang hỏi Cohere trực tiếp trên Widget…';
+                try {
+                    const resp = await smartFetch(apiBase + '/m31/dataset/' + encodeURIComponent(batchId) + '/explain', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            question: q,
+                            qa_rank: scopeSel.value ? Number(scopeSel.value) : null,
+                            history: history.slice(-6)
+                        })
+                    });
+                    const d = await resp.json().catch(() => ({}));
+                    if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
+                    const ans = d.answer || 'Đã hoàn tất phân tích.';
+                    history.push({ role: 'user', content: q }, { role: 'assistant', content: ans.slice(0, 3600) });
+                    appendMsg('assistant', ans);
+                    statusLine.textContent = '';
+                } catch (err) {
+                    const msg = String(err?.message || err);
+                    appendMsg('assistant', 'Lỗi gọi Cohere: ' + msg);
+                    statusLine.style.color = '#b91c1c';
+                    statusLine.textContent = 'Kiểm tra lại khóa Cohere trong Tab Cấu hình -> Cài đặt khóa Cohere.';
+                } finally {
+                    qSend.disabled = false;
+                    qIn.disabled = false;
+                    qSend.textContent = 'Gửi';
+                    qIn.focus();
+                }
+            };
+            qSend.onclick = () => ask();
+            qIn.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); }
+            });
+            scopeSel.addEventListener('change', () => {
+                history.length = 0;
+                logBox.replaceChildren();
+                statusLine.style.color = '#475569';
+                statusLine.textContent = 'Đã đổi phạm vi câu hỏi.';
+            });
+
+            const chips = node('div', { class: 'm31-chat-chips' },
+                ...[
+                    'Tóm tắt các lỗi chính cần chú ý',
+                    'Category nào đang rủi ro cao nhất?',
+                    'Nên rà soát và sửa theo thứ tự nào?'
+                ].map(p => node('button', { type: 'button', class: 'm31-chat-chip', text: p, onclick: () => ask(p) }))
+            );
+
+            const panel = node('div', {
+                id: panelId,
+                class: 'm31-chat-panel',
+                'data-native-chat': 'true',
+                'data-batch': String(batchId)
+            },
+                node('div', { class: 'm31-chat-head' },
+                    node('span', { text: title || 'Chat trực tiếp với Cohere AI' }),
+                    node('div', { style: 'display:flex;gap:4px;' },
+                        node('button', { type: 'button', class: 'autocvat-btn-secondary', style: 'width:auto;padding:2px 6px;font-size:9.5px;', text: 'Xóa', onclick: () => { history.length = 0; logBox.replaceChildren(); statusLine.textContent = 'Đã làm mới cuộc trò chuyện.'; } }),
+                        node('button', { type: 'button', class: 'autocvat-btn-secondary', style: 'width:auto;padding:2px 6px;font-size:9.5px;', text: 'Ẩn', onclick: () => { hostEl.hidden = true; } })
+                    )
+                ),
+                node('div', { class: 'm31-chat-scope' }, scopeSel, chips),
+                logBox,
+                node('div', { class: 'm31-chat-foot' }, qIn, qSend),
+                statusLine
+            );
+            hostEl.replaceChildren(panel);
+            qIn.focus();
         };
 
         // ------------------------- Sub-tab 2: Whole-Job CVAT Audit -------------------------
@@ -10888,7 +12920,9 @@ quality_gate_policy:
                 clearError();
                 try {
                     const job = getJobIdFromUrl(), url = apiUrl();
-                    if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job CVAT (/tasks/X/jobs/Y) để quét.'); return; }
+                    if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job (/tasks/X/jobs/Y) để quét.'); return; }
+                    const initialFrame = getCurrentFrameNumber();
+                    pushCotLive(`Đang đọc danh sách frame & nhãn CVAT của Job #${job}…`);
                     status('Đang đọc toàn bộ frames & annotations của Job #' + job + '…', 'info');
                     const metaResp = await fetch('/api/jobs/' + job + '/data/meta', { credentials: 'include' });
                     if (!metaResp.ok) throw new Error('Không đọc được data/meta job #' + job + ' (HTTP ' + metaResp.status + ')');
@@ -10903,16 +12937,39 @@ quality_gate_policy:
                     }
                     const saved = await readCvatJobAnnotations(job);
                     const shapesByFrame = new Map();
-                    (saved.shapes || []).forEach(sh => {
+                    (saved.shapes || []).forEach((sh, idx) => {
                         if (sh.type !== 'rectangle' || !Array.isArray(sh.points) || sh.points.length !== 4) return;
                         const f = Number(sh.frame || 0);
                         if (!shapesByFrame.has(f)) shapesByFrame.set(f, []);
-                        shapesByFrame.get(f).push({ label: idToLabel[String(sh.label_id)] || 'unknown', xyxy: sh.points.map(Number), confidence: null });
+                        const shapeObjId = sh.id ?? idx;
+                        shapesByFrame.get(f).push({
+                            box_id: 'cvat_' + shapeObjId,
+                            object_id: shapeObjId,
+                            label: idToLabel[String(sh.label_id)] || 'unknown',
+                            xyxy: sh.points.map(Number),
+                            confidence: null
+                        });
                     });
                     const framesPayload = (metaJson.frames || []).map((fm, idx) => {
                         const fnum = startFrame + idx;
                         return { frame: fnum, file_name: fm.name || ('frame_' + fnum + '.jpg'), image_width: Number(fm.width || 1280), image_height: Number(fm.height || 720), boxes: shapesByFrame.get(fnum) || [] };
                     });
+
+                    // Real-time visual frame stepping so CVAT moves frame-by-frame with the active pipeline
+                    if (framesPayload.length > 0) {
+                        const stepStride = framesPayload.length > 20 ? Math.max(1, Math.floor(framesPayload.length / 12)) : 1;
+                        for (let i = 0; i < framesPayload.length; i += stepStride) {
+                            if (state.stopped || job !== getJobIdFromUrl()) return;
+                            const fp = framesPayload[i];
+                            jumpToCvatFrame(fp.frame);
+                            frameScan = { job, frame: fp.frame };
+                            renderAuditBeacon();
+                            pushCotLive(`Đang quét Frame ${fp.frame} (${i + 1}/${framesPayload.length}) · ${fp.boxes.length} box CVAT…`);
+                            if (framesPayload.length > 1) await new Promise(r => setTimeout(r, 45));
+                        }
+                    }
+
+                    pushCotLive(`Đang chạy M31 Core Conformal C90 & Per-Category Quality cho ${framesPayload.length} frame…`);
                     const auditResp = await smartFetch(url + '/m31/job/audit_batch', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -10927,6 +12984,7 @@ quality_gate_policy:
                     });
                     const data = await auditResp.json();
                     if (!auditResp.ok) throw new Error(data.detail || ('HTTP ' + auditResp.status));
+                    if (job !== getJobIdFromUrl() || state.stopped) return;
                     const s = data.summary || {};
                     el('job-results').hidden = false;
                     const gateColors = { PASS_TO_CVAT: ['#dcfce7', '#14532d'], REVIEW_WARNING: ['#fef3c7', '#92400e'], HOLD_LOW_QUALITY: ['#fef2f2', '#991b1b'] };
@@ -10934,21 +12992,315 @@ quality_gate_policy:
                     el('job-gate').style.background = bg; el('job-gate').style.color = fg;
                     el('job-gate-badge').textContent = 'GATE: ' + (s.quality_gate || '—');
                     el('job-summary').textContent = `Job #${job} · ${(s.warnings || []).length} cảnh báo`;
-                    renderBatchKpis(el('job-kpis'), s);
+                    const renderCategoryBreakdown = (container, summary) => {
+                        if (!container) return;
+                        container.replaceChildren();
+                        const rows = summary?.per_category_metrics || [];
+                        if (!rows.length) {
+                            container.append(node('div', { text: 'Không có box/category nào.', style: 'font-size:10px;color:#64748b;' }));
+                            return;
+                        }
+                        const riskColors = {
+                            HIGH_RISK: ['#fee2e2', '#991b1b'],
+                            WARNING: ['#fef3c7', '#92400e'],
+                            OK: ['#dcfce7', '#166534']
+                        };
+                        const tbl = node('table', { style: 'width:100%;border-collapse:collapse;font-size:10px;' });
+                        const thead = node('thead');
+                        thead.append(node('tr', { style: 'background:#f1f5f9;text-align:left;' },
+                            node('th', { text: 'Category', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                            node('th', { text: 'Boxes', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                            node('th', { text: 'K/R/D', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                            node('th', { text: 'Score', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                            node('th', { text: 'Risk', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' })
+                        ));
+                        const tbody = node('tbody');
+                        for (const c of rows) {
+                            const [rbg, rfg] = riskColors[c.risk_level] || ['#f1f5f9', '#334155'];
+                            const lbl = c.category + (c.is_safety_critical ? ' [S]' : '') + (c.in_supported_scope === false ? ' [OOS]' : '');
+                            tbody.append(node('tr', { style: 'border-bottom:1px solid #e2e8f0;' },
+                                node('td', { text: lbl, style: 'padding:4px 5px;font-weight:700;' }),
+                                node('td', { text: `${c.n_boxes} (${c.box_share_pct}%)`, style: 'padding:4px 5px;' }),
+                                node('td', { text: `${c.keep}/${c.review}/${c.drop_candidate}`, style: 'padding:4px 5px;font-weight:700;' }),
+                                node('td', { text: String(c.category_quality_score ?? '—'), style: 'padding:4px 5px;font-weight:700;' }),
+                                node('td', { style: 'padding:4px 5px;' },
+                                    node('span', { text: c.risk_level || 'OK', style: `padding:1px 4px;border-radius:3px;font-size:9px;font-weight:800;background:${rbg};color:${rfg};` })
+                                )
+                            ));
+                        }
+                        tbl.append(thead, tbody);
+                        container.append(tbl);
+                    };
+                    renderBatchKpis(el('job-kpis'), s, true);
+                    renderCategoryBreakdown(el('job-categories'), s);
                     renderExportRow(el('job-exports'), url, data.batch_id, el('job-strategy')?.value || 'by_route');
+                    const jobChatHost = document.getElementById('autocvat-m31-job-chat-host');
+                    if (jobChatHost) { jobChatHost.hidden = true; jobChatHost.replaceChildren(); }
+                    el('job-chat').onclick = () => {
+                        if (!jobChatHost) return;
+                        const existingPanel = document.getElementById('autocvat-m31-job-chat-panel');
+                        if (!jobChatHost.hidden && existingPanel?.dataset.batch === String(data.batch_id)) {
+                            jobChatHost.hidden = true;
+                            return;
+                        }
+                        mountNativeCohereChat(jobChatHost, {
+                            panelId: 'autocvat-m31-job-chat-panel',
+                            apiBase: url,
+                            batchId: data.batch_id,
+                            qaQueue: data.qa_queue || [],
+                            title: `Cohere AI · Job #${job}`,
+                            initialSummary: jobReview?.cohereSummary || null
+                        });
+                    };
                     const qList = el('job-queue');
-                    qList.replaceChildren();
-                    for (const q of (data.qa_queue || []).slice(0, 12)) {
-                        const jumpBtn = node('button', { type: 'button', class: 'autocvat-btn-secondary', style: 'width:auto;padding:3px 7px;font-size:10px;', text: `F.${q.frame} · ${q.route.replace('_ASSISTED', '')}`, onclick: () => jumpToCvatFrame(q.frame) });
-                        qList.append(node('li', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #e2e8f0;' },
-                            node('span', { text: `#${q.rank} ${q.file_name} (risk ${q.risk_score})`, style: 'font-size:10px;font-weight:700;' }), jumpBtn));
+                    const items = data.items?.length ? data.items : (data.qa_queue || []);
+                    const flagged = items.filter(row => Number.isInteger(row.frame) && (
+                        row.route?.toLowerCase() === 'manual' ||
+                        (row.risk_reasons || []).some(reason => !reason.startsWith('b_upper=')) ||
+                        Object.keys(row.geometry_flags || {}).length ||
+                        row.box_decisions?.review > 0 || row.box_decisions?.drop_candidate > 0
+                    )).sort((a, b) => b.risk_score - a.risk_score || a.frame - b.frame);
+                    jobReview = {
+                        job,
+                        base: url,
+                        batchId: data.batch_id,
+                        summary: s,
+                        shapesByFrame,
+                        cohereSummary: null,
+                        cohereMeta: null,
+                        frameAnswers: new Map(),
+                        issues: new Map(flagged.map(row => [row.frame, row]))
+                    };
+                    if (el('job-open-report')) {
+                        el('job-open-report').onclick = openFullReportModal;
                     }
-                    status('Đã audit xong toàn Job #' + job + ' (' + s.n_images + ' ảnh).', 'ok');
+                    const repBanner = document.getElementById('autocvat-m31-report-banner');
+                    const repBannerOpen = document.getElementById('autocvat-m31-report-banner-open');
+                    const repBannerTitle = document.getElementById('autocvat-m31-report-banner-title');
+                    const repBannerSub = document.getElementById('autocvat-m31-report-banner-sub');
+                    if (repBanner && repBannerOpen) {
+                        repBannerOpen.onclick = openFullReportModal;
+                        if (repBannerTitle) repBannerTitle.textContent = `Báo cáo Tổng quan Job #${job}`;
+                        if (repBannerSub) repBannerSub.textContent = `${s.quality_gate || 'OK'} · ${flagged.length} frame QA · Nhấn để mở lại`;
+                        repBanner.hidden = false;
+                    }
+                    closeFramePopup();
+                    closeFullReportModal();
+                    removeNyanCat();
+                    qList.replaceChildren();
+                    el('job-queue-count').textContent = flagged.length + ' / ' + s.n_images;
+                    const more = el('job-queue-more');
+                    let visible = 0;
+                    const showMore = () => {
+                        for (const q of flagged.slice(visible, visible + 20)) {
+                            const jumpBtn = node('button', { type: 'button', class: 'autocvat-btn-secondary',
+                                style: 'width:auto;padding:3px 7px;font-size:10px;', text: 'Xem Frame ' + q.frame,
+                                onclick: () => revealAuditFrame(q.frame) });
+                            const reason = m31QueueReasons(q);
+                            const geometryCount = Object.values(q.geometry_flags || {}).reduce((count, n) => count + n, 0);
+                            const decisions = q.box_decisions || {};
+                            const extraReview = decisions.review && !(q.risk_reasons || []).some(value => value.startsWith('uncertain_boxes='));
+                            const errCnt = q.actual_problem_boxes;
+                            const details = [
+                                (errCnt != null ? errCnt + ' box lỗi thực sự' : ''),
+                                reason,
+                                extraReview ? decisions.review + ' box cần rà' : '',
+                                decisions.drop_candidate ? decisions.drop_candidate + ' box đề xuất bỏ' : '',
+                                geometryCount ? geometryCount + ' dấu hiệu hình học' : ''
+                            ].filter(Boolean).join(' · ');
+                            qList.append(node('li', { 'data-frame':q.frame,
+                                style:'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;padding:5px 0;border-bottom:1px solid #e2e8f0;' },
+                                node('div', {style:'min-width:0;overflow-wrap:anywhere;'},
+                                    node('div', {text:`Frame ${q.frame} · ${q.file_name} · ${q.route || '—'}`, style:'font-size:10px;font-weight:700;'}),
+                                    details ? node('div', {text:details, style:'margin-top:2px;font-size:10px;color:#475569;'}) : null), jumpBtn));
+                        }
+                        visible += 20;
+                        more.style.display = visible < flagged.length ? 'inline-flex' : 'none';
+                        more.hidden = visible >= flagged.length;
+                        renderAuditBeacon();
+                    };
+                    more.onclick = showMore;
+                    if (!flagged.length) qList.append(node('li', {text:'Audit chưa ghi nhận frame cần kiểm tra thêm.'}));
+                    showMore();
+
+                    // Stage 2 (Two-Stage Triage + ObjectLab Visual Flip-TTA Verification on top priority frames)
+                    const useVisualTta = !!document.getElementById('autocvat-m31-job-visual-tta')?.checked;
+                    const blobToBase64 = (blob) => new Promise((resolve, reject) => {
+                        const fr = new FileReader();
+                        fr.onload = () => resolve(String(fr.result || ''));
+                        fr.onerror = () => reject(fr.error);
+                        fr.readAsDataURL(blob);
+                    });
+                    if (useVisualTta && flagged.length) {
+                        const visCandidates = flagged
+                            .filter(r => (r.triage_priority === 'HIGH' || r.triage_priority === 'MEDIUM' || (r.n_boxes || 0) > 0))
+                            .slice(0, 4);
+                        if (visCandidates.length) {
+                            for (let vi = 0; vi < visCandidates.length; vi++) {
+                                if (state.stopped || job !== getJobIdFromUrl()) return;
+                                const vf = visCandidates[vi];
+                                jumpToCvatFrame(vf.frame);
+                                frameScan = { job, frame: vf.frame };
+                                renderAuditBeacon();
+                                pushCotLive(`Stage 2 (ObjectLab Flip-TTA): Đang đối chiếu ảnh thật Frame ${vf.frame} (${vi + 1}/${visCandidates.length})…`);
+                                setCotProgress(Math.round(((vi + 1) / visCandidates.length) * 100), `Flip-TTA ${vi + 1}/${visCandidates.length}`);
+                                try {
+                                    const fBlob = await getFrameBlob(job, vf.frame, 'api', true);
+                                    if (fBlob && fBlob.size > 128) {
+                                        const b64 = await blobToBase64(fBlob);
+                                        const vResp = await smartFetch(url + '/m31/job/verify_frame_visual', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({
+                                                batch_id: data.batch_id,
+                                                frame: vf.frame,
+                                                image_base64: b64,
+                                                use_flip_tta: true
+                                            })
+                                        });
+                                        if (vResp.ok) {
+                                            const vJson = await vResp.json();
+                                            const targetIssue = jobReview.issues.get(vf.frame);
+                                            if (targetIssue) {
+                                                targetIssue.box_details = vJson.box_details || targetIssue.box_details;
+                                                targetIssue.suspected_missed = vJson.suspected_missed || [];
+                                                targetIssue.actual_problem_boxes = vJson.actual_problem_boxes ?? targetIssue.actual_problem_boxes;
+                                                targetIssue.visual_verified = true;
+                                            }
+                                        }
+                                    }
+                                } catch {}
+                            }
+                        }
+                    }
+
+                    // Stage 3: Centered Double-Check + Incremental Multi-Pass Cohere Synthesis with Real-Time Progress
+                    if (frameBeacon) frameBeacon.dataset.centered = 'true';
+                    let detailMode = 'detailed';
+                    try {
+                        detailMode = localStorage.getItem('autocvat_m31_cohere_detail') || 'detailed';
+                    } catch {}
+                    pushCotLive('Hệ thống đang tối ưu giải thích để bạn dễ hiểu, vui lòng chờ mình chút nhé…');
+                    let cohereBox = document.getElementById('autocvat-m31-job-cohere-summary');
+                    if (!cohereBox && el('job-results')) {
+                        cohereBox = node('div', {
+                            id: 'autocvat-m31-job-cohere-summary',
+                            class: 'm31-card',
+                            style: 'margin-top:8px;'
+                        });
+                        el('job-results').append(cohereBox);
+                    }
+                    let cohereReady = false;
+                    if (cohereBox) {
+                        cohereBox.replaceChildren(
+                            node('div', { class: 'm31-card-head' }, node('span', { text: 'Giải nghĩa Tổng thể từ Cohere AI' })),
+                            node('div', { style: 'font-size:10.5px;color:#475569;', text: 'Hệ thống đang tối ưu giải thích để bạn dễ hiểu, vui lòng chờ mình chút nhé…' })
+                        );
+                        try {
+                            const stResp = await smartFetch(url + '/m31/cohere/settings', { method: 'GET' });
+                            const stJson = stResp.ok ? await stResp.json() : {};
+                            if (stJson.configured) {
+                                const chunkList = [];
+                                const chunkSize = 6;
+                                const cappedFlagged = flagged.slice(0, 30);
+                                if (detailMode === 'detailed' && cappedFlagged.length) {
+                                    for (let ci = 0; ci < cappedFlagged.length; ci += chunkSize) {
+                                        chunkList.push(cappedFlagged.slice(ci, ci + chunkSize).map(r => r.frame));
+                                    }
+                                }
+                                const totalPasses = 1 + chunkList.length;
+                                let completedPasses = 0;
+                                let lastModel = 'command-a';
+
+                                // Pass 1: Overview
+                                setCotProgress(Math.max(8, Math.round((1 / totalPasses) * 50)), `Lượt 1/${totalPasses} · Tổng quan Job (${detailMode === 'concise' ? 'Ngắn gọn' : 'Chi tiết'})`);
+                                pushCotLive(`Hệ thống đang tối ưu giải thích (${detailMode === 'concise' ? 'Ngắn gọn' : 'Chi tiết'}) — Lượt 1/${totalPasses}: Tổng quan Job #${job} & 3 luồng…`);
+                                const ovResp = await smartFetch(url + '/m31/dataset/' + encodeURIComponent(data.batch_id) + '/explain_pass', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ pass_type: 'overview', frames: [], detail_mode: detailMode })
+                                });
+                                const ovJson = await ovResp.json().catch(() => ({}));
+                                if (ovResp.ok && ovJson.overview) {
+                                    cohereReady = true;
+                                    completedPasses = 1;
+                                    lastModel = ovJson.model_used || lastModel;
+                                    jobReview.cohereSummary = ovJson.overview;
+                                    setCotProgress(Math.round((1 / totalPasses) * 100), `Xong Lượt 1/${totalPasses} (${Math.round((1 / totalPasses) * 100)}%)`);
+
+                                    // Pass 2..K: Flagged Frame chunks (when detailed mode is selected)
+                                    for (let pIdx = 0; pIdx < chunkList.length; pIdx++) {
+                                        if (state.stopped || job !== getJobIdFromUrl()) break;
+                                        const cFrames = chunkList[pIdx];
+                                        const curPass = pIdx + 2;
+                                        const pctStart = Math.round(((curPass - 0.5) / totalPasses) * 100);
+                                        pushCotLive(`Lượt ${curPass}/${totalPasses}: Đang giải thích Frame [${cFrames.join(', ')}] & từng Object có lỗi…`);
+                                        setCotProgress(pctStart, `Lượt ${curPass}/${totalPasses} · Frame ${cFrames.join(',')}`);
+                                        const fResp = await smartFetch(url + '/m31/dataset/' + encodeURIComponent(data.batch_id) + '/explain_pass', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ pass_type: 'frames', frames: cFrames, detail_mode: detailMode })
+                                        });
+                                        if (!fResp.ok) {
+                                            if (fResp.status === 429) break;
+                                            continue;
+                                        }
+                                        const fJson = await fResp.json().catch(() => ({}));
+                                        completedPasses = curPass;
+                                        lastModel = fJson.model_used || lastModel;
+                                        const fExp = fJson.frame_explanations || {};
+                                        Object.entries(fExp).forEach(([fk, fv]) => {
+                                            if (fv) jobReview.frameAnswers.set(Number(fk), fv);
+                                        });
+                                        const pctDone = Math.round((completedPasses / totalPasses) * 100);
+                                        setCotProgress(pctDone, `Lượt ${completedPasses}/${totalPasses} (${pctDone}%)`);
+                                    }
+
+                                    jobReview.cohereMeta = {
+                                        passes: completedPasses,
+                                        totalFlagged: flagged.length,
+                                        modelUsed: lastModel,
+                                        detailMode
+                                    };
+                                    const mdBody = node('div');
+                                    renderSafeMarkdown(mdBody, jobReview.cohereSummary);
+                                    cohereBox.replaceChildren(
+                                        node('div', { class: 'm31-card-head' },
+                                            node('span', { text: `Giải nghĩa Tổng thể từ Cohere AI (${completedPasses}/${totalPasses} lượt · ${lastModel} · ${detailMode === 'concise' ? 'Ngắn gọn' : 'Chi tiết'})` })
+                                        ),
+                                        mdBody
+                                    );
+                                } else {
+                                    cohereBox.lastElementChild.textContent = ovJson.detail || ('Cohere HTTP ' + ovResp.status);
+                                }
+                            } else {
+                                cohereBox.lastElementChild.textContent = 'Cohere chưa cấu hình khóa — nhập khóa ở mục "Cài đặt khóa Cohere" để AI tự tổng hợp vấn đề.';
+                            }
+                        } catch {
+                            cohereBox.lastElementChild.textContent = 'Không kết nối được Cohere cục bộ lúc Double-Check — xem số liệu chi tiết bên trên.';
+                        }
+                    }
+
+                    // Return to first problem frame (prioritizing frames with actual_problem_boxes > 0) & highlight boxes cleanly
+                    const prioritized = [...flagged].sort((a, b) => (b.actual_problem_boxes || 0) - (a.actual_problem_boxes || 0) || (b.risk_score || 0) - (a.risk_score || 0));
+                    const returnFrame = prioritized.length ? prioritized[0].frame : initialFrame;
+                    setCotProgress(null);
+                    if (frameBeacon) delete frameBeacon.dataset.centered;
+                    pushCotLive(`Hoàn tất Double-Check · Quay về Frame ${returnFrame} & hiển thị kết quả…`);
+                    if (getCurrentFrameNumber() !== returnFrame) {
+                        jumpToCvatFrame(returnFrame);
+                        await new Promise(r => setTimeout(r, 80));
+                    }
+                    frameScan = { job, frame: returnFrame };
+                    renderAuditBeacon();
+                    drawProblemBoxesOverlay(returnFrame);
+                    spawnNyanCatDelivery(openFullReportModal);
+                    status('Đã audit & Double-Check xong toàn Job #' + job + ' (' + s.n_images + ' ảnh) · ' + (cohereReady ? 'Cohere đã tối ưu báo cáo (' + (jobReview.cohereMeta?.passes || 1) + ' lượt).' : 'Sẵn sàng xem Báo cáo Tổng hợp.'), 'ok');
                 } catch (err) {
                     showError('Không audit được toàn Job.', String(err.message || err));
                     status('Lỗi audit toàn Job.', 'error');
                 }
-            }, { btn: el('job-audit'), label: 'Đang quét Job…', barText: 'Đang chấm điểm toàn bộ Job CVAT & tạo báo cáo…' });
+            }, { btn: el('job-audit'), scan: true, label: 'Đang quét Job…', barText: 'Đang chấm điểm toàn bộ Job CVAT & tạo báo cáo…' });
         }
 
         // ------------------------- Sub-tab 3: Upload .ZIP & Split -------------------------
@@ -11007,7 +13359,55 @@ quality_gate_policy:
                     el('zip-results').hidden = false;
                     el('zip-summary').textContent = `${state.zipFile.name} · Định dạng: ${data.detected_format} · Gate: ${s.quality_gate}`;
                     renderBatchKpis(el('zip-kpis'), s);
+                    if (el('zip-categories')) {
+                        const zc = el('zip-categories');
+                        zc.replaceChildren();
+                        const rows = s.per_category_metrics || [];
+                        if (rows.length) {
+                            const riskColors = { HIGH_RISK: ['#fee2e2', '#991b1b'], WARNING: ['#fef3c7', '#92400e'], OK: ['#dcfce7', '#166534'] };
+                            const tbl = node('table', { style: 'width:100%;border-collapse:collapse;font-size:10px;' });
+                            tbl.append(node('thead', {}, node('tr', { style: 'background:#f1f5f9;text-align:left;' },
+                                node('th', { text: 'Category', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                                node('th', { text: 'Boxes', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                                node('th', { text: 'K/R/D', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                                node('th', { text: 'Score', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' }),
+                                node('th', { text: 'Risk', style: 'padding:4px 5px;border-bottom:1px solid #cbd5e1;' })
+                            )));
+                            const tb = node('tbody');
+                            for (const c of rows) {
+                                const [rbg, rfg] = riskColors[c.risk_level] || ['#f1f5f9', '#334155'];
+                                const lbl = c.category + (c.is_safety_critical ? ' [S]' : '') + (c.in_supported_scope === false ? ' [OOS]' : '');
+                                tb.append(node('tr', { style: 'border-bottom:1px solid #e2e8f0;' },
+                                    node('td', { text: lbl, style: 'padding:4px 5px;font-weight:700;' }),
+                                    node('td', { text: `${c.n_boxes} (${c.box_share_pct}%)`, style: 'padding:4px 5px;' }),
+                                    node('td', { text: `${c.keep}/${c.review}/${c.drop_candidate}`, style: 'padding:4px 5px;font-weight:700;' }),
+                                    node('td', { text: String(c.category_quality_score ?? '—'), style: 'padding:4px 5px;font-weight:700;' }),
+                                    node('td', { style: 'padding:4px 5px;' }, node('span', { text: c.risk_level || 'OK', style: `padding:1px 4px;border-radius:3px;font-size:9px;font-weight:800;background:${rbg};color:${rfg};` }))
+                                ));
+                            }
+                            tbl.append(tb);
+                            zc.append(tbl);
+                        }
+                    }
                     renderExportRow(el('zip-exports'), url, data.batch_id, el('zip-strategy')?.value || 'by_route');
+                    const zipChatHost = document.getElementById('autocvat-m31-zip-chat-host');
+                    if (zipChatHost) { zipChatHost.hidden = true; zipChatHost.replaceChildren(); }
+                    el('zip-chat').onclick = () => {
+                        if (!zipChatHost) return;
+                        const existingPanel = document.getElementById('autocvat-m31-zip-chat-panel');
+                        if (!zipChatHost.hidden && existingPanel?.dataset.batch === String(data.batch_id)) {
+                            zipChatHost.hidden = true;
+                            return;
+                        }
+                        mountNativeCohereChat(zipChatHost, {
+                            panelId: 'autocvat-m31-zip-chat-panel',
+                            apiBase: url,
+                            batchId: data.batch_id,
+                            qaQueue: data.qa_queue || [],
+                            title: `Cohere AI · ${state.zipFile?.name || 'Dataset'}`,
+                            initialSummary: null
+                        });
+                    };
                     status('Phân tích ZIP hoàn tất. Có thể tải ngay gói XML tách Job hoặc mở /hub đẩy sang CVAT.', 'ok');
                 } catch (err) {
                     showError('Không phân tích được file ZIP.', String(err.message || err));
@@ -11034,6 +13434,9 @@ quality_gate_policy:
 
         const drawCriticOverlay = report => {
             removeOverlay();
+            overlayMode = 'critic';
+            activeOverlayFrame = getCurrentFrameNumber();
+            userHidOverlayFrame = null;
             const canvas = document.getElementById('cvat_canvas_background') || document.querySelector('.cvat-canvas-container canvas');
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             svg.id = 'autocvat-m31-overlay';
@@ -11042,7 +13445,7 @@ quality_gate_policy:
                 if (!target) return;
                 const rect = target.getBoundingClientRect();
                 svg.setAttribute('viewBox', '0 0 ' + (target.width || rect.width) + ' ' + (target.height || rect.height));
-                svg.style.cssText = 'position:fixed;left:' + rect.left + 'px;top:' + rect.top + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px;pointer-events:none;z-index:2147483640;';
+                svg.style.cssText = 'position:fixed;left:0px;top:0px;transform:translate3d(' + rect.left + 'px,' + rect.top + 'px,0);width:' + rect.width + 'px;height:' + rect.height + 'px;pointer-events:none;z-index:2147483640;will-change:transform;';
             };
             svg.setAttribute('preserveAspectRatio', 'none');
             const addBox = (xyxy, color, title, dashed = true) => {
@@ -11070,8 +13473,7 @@ quality_gate_policy:
                 if (lm.suggested_xyxy) addBox(lm.suggested_xyxy, '#16a34a', `Gợi ý biên`, false);
             }
             document.body.append(svg);
-            place();
-            overlayTimer = setInterval(place, 300);
+            _startOverlayTracking(svg, place);
             return !!canvas;
         };
 
@@ -11160,18 +13562,22 @@ quality_gate_policy:
                 clearError();
                 const job = getJobIdFromUrl(), frame = getCurrentFrameNumber(), url = apiUrl();
                 if (!job) { showError('Chưa mở Job CVAT.', 'Mở một job (/tasks/X/jobs/Y) để kiểm định.'); return; }
+                pushCotLive(`Đang đọc nhãn CVAT hiện có tại Frame ${frame}…`);
                 status('Đang chạy Hội đồng Critic kiểm định 4 lỗi TIDE cho frame ' + frame + '…', 'info');
                 let existingBoxes = [];
                 try {
                     existingBoxes = await readFrameCvatBoxes(job, frame);
                     const pill = el('cvat-count');
                     if (pill) { pill.textContent = 'CVAT: ' + existingBoxes.length + ' box'; pill.dataset.cvatEmpty = existingBoxes.length === 0 ? 'true' : 'false'; }
+                    pushCotLive(`Đã đọc ${existingBoxes.length} box CVAT Frame ${frame} · đang trích xuất ảnh…`);
                 } catch (err) { showError('Không đọc được nhãn CVAT.', String(err?.message || err)); return; }
                 const imageName = await cvatFileName(frame);
                 const imageId = (imageName || 'frame_' + frame).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
                 const image = await getFrameBlob(job, frame, 'api', false).catch(() => null);
                 if (!image) { showError('Không tải được ảnh frame ' + frame + ' từ CVAT.', 'Kiểm tra kết nối CVAT.'); return; }
                 const critics = (el('critic-select')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+                const sam3Mode = el('sam3-mode')?.value || 'off';
+                pushCotLive(`Đang chạy Hội đồng Critic (${critics.length || 2} model${sam3Mode !== 'off' ? ' + SAM 3 FP16' : ''}) · WBF & ObjectLab 4-TIDE…`);
                 const form = new FormData();
                 form.append('file', image, 'frame_' + frame + '.jpg');
                 form.append('image_id', imageId);
@@ -11179,10 +13585,11 @@ quality_gate_policy:
                 form.append('critic_models_json', JSON.stringify(critics));
                 form.append('source_model_name', state.model || '');
                 form.append('use_mobilesam', el('use-sam')?.checked ? 'true' : 'false');
-                const sam3Mode = el('sam3-mode')?.value || 'off';
                 form.append('sam3_mode', sam3Mode);
-                if (sam3Mode === 'remote' && el('sam3-url')?.value.trim()) {
-                    form.append('sam3_remote_url', el('sam3-url').value.trim());
+                const enteredSam3Url = el('sam3-url')?.value.trim().replace(/\/+$/, '') || '';
+                const managedSam3Url = String(lastSam3Status?.remote_url || '').trim().replace(/\/+$/, '');
+                if (sam3Mode === 'remote' && enteredSam3Url && enteredSam3Url !== managedSam3Url) {
+                    form.append('sam3_remote_url', enteredSam3Url);
                 }
                 if (sam3Mode !== 'off') {
                     let prompts = (CONFIG.cvatLabels || []).map(l => l.name).filter(Boolean);
@@ -11209,7 +13616,7 @@ quality_gate_policy:
                     showError('Không chạy được Hội đồng Critic.', String(err?.message || err));
                     status('Lỗi kiểm định Critic.', 'error');
                 }
-            }, { btn: el('critic-run'), label: 'Đang tìm lỗi…', barText: 'Hội đồng Critic đang kiểm tra chéo nhãn CVAT…' });
+            }, { btn: el('critic-run'), scan: true, label: 'Đang tìm lỗi…', barText: 'Hội đồng Critic đang kiểm tra chéo nhãn CVAT…' });
         }
         if (el('critic-preview')) {
             el('critic-preview').onclick = () => { if (state.criticReport) drawCriticOverlay(state.criticReport); };
@@ -11316,7 +13723,13 @@ quality_gate_policy:
             if (state.stopped) return;
             const frame = getCurrentFrameNumber(), job = getJobIdFromUrl();
             if (frame !== lastFrame || job !== lastJob) {
+                if (job !== lastJob) {
+                    jobReview = null;
+                    popupRequest++;
+                    el('job-results').hidden = true;
+                }
                 lastFrame = frame; lastJob = job;
+                userHidOverlayFrame = null;
                 clearError(); status('', 'info');
                 removeOverlay(); state.previewKey = null; el('preview-note').textContent = '';
                 state.estimate = state.estimates.get(frame) || null;
@@ -11326,9 +13739,16 @@ quality_gate_policy:
                 renderFrames(); renderEstimate();
                 refreshCvatFrameCount(job, frame);
             }
+            if (frameBeacon || frameScan || jobReview) renderAuditBeacon();
         }, 1000);
 
-        window.__autocvatM31Cleanup = () => { state.stopped = true; clearInterval(timer); removeOverlay(); };
+        window.__autocvatM31Cleanup = () => {
+            state.stopped = true;
+            clearInterval(timer);
+            removeOverlay();
+            closeFramePopup();
+            frameBeacon?.remove();
+        };
         window.__autocvatM31 = { state, switchSubTab, refreshCvatFrameCount };
         switchSubTab('frame');
         renderFrames();

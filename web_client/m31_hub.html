@@ -4,8 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>M31 Control Hub · Dataset Pre-label Audit & Smart CVAT Orchestrator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Handjet:wght@500;700;800&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    if (location.pathname.endsWith('/cohere-embed')) {
+      document.documentElement.dataset.cohereEmbed = new URLSearchParams(location.search).get('view') === 'frame' ? 'frame' : 'settings';
+    }
+  </script>
   <style>
     :root {
+      --autocvat-font-body: 'AutoCVAT Manrope', 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --autocvat-font-pixel: 'AutoCVAT Handjet', 'Handjet', Consolas, monospace;
       --bg: #fafaf9;
       --card: #ffffff;
       --accent: #fbbf24;
@@ -19,7 +29,8 @@
       --err-bg: #fef2f2;
       --err-fg: #991b1b;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: var(--autocvat-font-body); }
+    .kpi strong { font-family: var(--autocvat-font-pixel); letter-spacing: 0.03em; }
     body {
       margin: 0;
       padding: 20px;
@@ -111,6 +122,35 @@
       opacity: 0.92;
       cursor: wait;
     }
+    .cohere-controls { max-width: 68ch; }
+    .cohere-help { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 6px 0 12px; overflow-wrap: anywhere; }
+    .cohere-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+    .cohere-heading h2 { margin:0; }
+    .cohere-heading .pill[data-configured="true"] { background:var(--ok-bg); color:var(--ok-fg); }
+    .audit-chat-log { list-style:none; padding:0; margin:10px 0; display:grid; gap:8px; max-height:360px; overflow-y:auto; }
+    .audit-chat-log:empty { display:none; }
+    .audit-chat-log li { border:1px solid var(--border); border-radius:5px; padding:8px 10px; background:var(--card); }
+    .audit-chat-log li p { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; }
+    .audit-chat-log li[data-role="user"] { background:var(--warn-bg); }
+    .audit-chat textarea { width:100%; min-height:72px; padding:8px 10px; border:2px solid var(--border); border-radius:5px; font:inherit; font-size:13px; resize:vertical; background:var(--card); }
+    #panel-settings :focus-visible, #panel-cohere :focus-visible, #panel-cohere-frame :focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+    [data-cohere-embed] body { padding:0; background:var(--card); }
+    [data-cohere-embed] .container > :not(#panel-settings):not(#panel-cohere-frame) { display:none; }
+    [data-cohere-embed] .card { margin:0; border:0; box-shadow:none; padding:12px; }
+    .cohere-frame-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; margin:12px 0; }
+    .cohere-frame-metrics dt { color:var(--muted); font-size:11px; font-weight:700; }
+    .cohere-frame-metrics dd { margin:2px 0 0; font-size:13px; font-weight:800; }
+    #cohere-frame-findings { padding-left:18px; font-size:13px; line-height:1.5; }
+    #cohere-frame-answer { font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+  .m31-hub-md h4 { margin:8px 0 4px; font-size:13.5px; font-weight:900; color:var(--ink); }
+  .m31-hub-md p { margin:4px 0; }
+  .m31-hub-md ul, .m31-hub-md ol { margin:4px 0 6px 18px; padding:0; }
+  .m31-hub-md code { background:#f1f5f9; border:1px solid #cbd5e1; border-radius:3px; padding:0 4px; font-family:Consolas,monospace; font-size:12px; }
+  .m31-hub-md .m31-md-table-wrap { width:100%; overflow-x:auto; margin:8px 0; border:1.5px solid #000; border-radius:4px; background:#fff; }
+  .m31-hub-md table.m31-md-table { width:100%; border-collapse:collapse; font-size:12px; margin:0; }
+  .m31-hub-md table.m31-md-table th, .m31-hub-md table.m31-md-table td { border:1px solid #cbd5e1; padding:5px 8px; text-align:left; vertical-align:top; }
+  .m31-hub-md table.m31-md-table thead th { background:#fef3c7; color:#000; font-weight:800; border-bottom:1.5px solid #000; }
+  .m31-hub-md table.m31-md-table tbody tr:nth-child(even) { background:#f8fafc; }
   </style>
 </head>
 <body>
@@ -134,9 +174,9 @@
         <span id="sam3-hw-badge" class="gate REVIEW_WARNING">Đang kiểm tra phần cứng…</span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <button id="btn-hub-sam3-sync" class="btn" title="Đồng bộ lại GPU Team từ Shared Registry">
+        <button id="btn-hub-sam3-sync" class="btn" title="Chuyển sang worker của GPU nhóm">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-          <span>Đồng bộ GPU Team</span>
+          <span>Dùng GPU nhóm</span>
         </button>
         <button id="btn-hub-colab-launch" class="btn primary" style="background:#22c55e;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
@@ -159,7 +199,7 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
           <input type="text" id="hub-colab-direct-url" placeholder="https://colab.research.google.com/drive/..." style="flex:1; min-width:220px;" />
           <button id="btn-hub-colab-save" class="btn primary" style="white-space:nowrap;">Lưu link Colab</button>
-          <button id="btn-hub-colab-use-gh" class="btn" style="white-space:nowrap;">Dùng link GitHub repo</button>
+          <button id="btn-hub-colab-use-gh" class="btn" style="white-space:nowrap;">Theo bản cập nhật GitHub</button>
         </div>
         <label for="hub-colab-registry-url">Shared Team Registry URL (Drive <code>live_worker.json</code> / GitHub Gist · tự nhận GPU chung từ Host)</label>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -190,6 +230,8 @@
   <nav class="tabs">
     <button class="tab-btn active" data-tab="zip">1. Upload ZIP &amp; Phân tích Pre-label</button>
     <button class="tab-btn" data-tab="cvat">2. Đánh giá toàn Task / Job CVAT hiện có</button>
+    <button class="tab-btn" data-tab="cohere">Hỏi Cohere</button>
+    <button class="tab-btn" data-tab="settings">Cài đặt</button>
   </nav>
 
   <!-- TAB 1: UPLOAD ZIP & SMART SPLIT -->
@@ -288,6 +330,26 @@
         <div id="zip-kpis" class="grid-4"></div>
         <ul id="zip-warnings" class="warn-list"></ul>
         <div class="row-actions" id="zip-exports"></div>
+        <div class="row-actions"><button type="button" class="btn" id="zip-cohere">Hỏi Cohere về audit ZIP</button></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2 style="margin:0;">Đánh giá Chi tiết theo từng Category Nhãn</h2>
+          <span id="zip-cat-summary-badge" class="tag"></span>
+        </div>
+        <div style="overflow-x:auto; margin-top:8px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th><th>Boxes (%)</th><th>Ảnh có nhãn</th>
+                <th>Keep / Review / Drop</th><th>Quality Score</th><th>Mean Conf</th>
+                <th>Small / Low-Conf</th><th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="zip-cat-body"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="card">
@@ -447,6 +509,25 @@
           <span id="cvat-audit-exports"></span>
         </div>
         <div id="cvat-tag-status" class="status-box"></div>
+        <div class="row-actions"><button type="button" class="btn" id="cvat-cohere">Hỏi Cohere về audit CVAT</button></div>
+      </div>
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2 style="margin:0;">Đánh giá Chi tiết theo từng Category Nhãn</h2>
+          <span id="cvat-cat-summary-badge" class="tag"></span>
+        </div>
+        <div style="overflow-x:auto; margin-top:8px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th><th>Boxes (%)</th><th>Ảnh có nhãn</th>
+                <th>Keep / Review / Drop</th><th>Quality Score</th><th>Mean Conf</th>
+                <th>Small / Low-Conf</th><th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="cvat-cat-body"></tbody>
+          </table>
+        </div>
       </div>
       <div class="card">
         <h2>Hàng đợi QA ưu tiên trên CVAT Task/Job</h2>
@@ -457,11 +538,88 @@
       </div>
     </div>
   </section>
+  <section id="panel-cohere" class="hidden">
+    <div class="card">
+      <div class="cohere-heading">
+        <h2>Hỏi Cohere về kết quả audit</h2>
+        <button class="btn" type="button" data-open-panel="settings">Cài đặt khóa API</button>
+      </div>
+      <p id="cohere-batch-title" class="cohere-help hidden"></p>
+      <div id="cohere-empty">
+        <p class="cohere-help">Chạy audit để hỏi về các lỗi và cách cải thiện dataset.</p>
+        <div class="row-actions">
+          <button class="btn" type="button" data-open-panel="zip">Audit dataset ZIP</button>
+          <button class="btn" type="button" data-open-panel="cvat">Audit Task / Job CVAT</button>
+        </div>
+      </div>
+      <div id="cohere-context-status" class="status-box" role="status"></div>
+      <div id="cohere-chat"></div>
+    </div>
+  </section>
+
+  <section id="panel-settings" class="hidden">
+    <div class="card">
+      <div class="cohere-heading">
+        <h2>Cohere</h2>
+        <span class="pill" id="cohere-key-state">Đang kiểm tra…</span>
+      </div>
+      <form class="cohere-controls" id="cohere-key-form" autocomplete="off">
+        <label for="cohere-api-key">Khóa API Cohere</label>
+        <input type="password" id="cohere-api-key" name="api_key" maxlength="512" required disabled
+          autocomplete="off" spellcheck="false" aria-describedby="cohere-key-help" placeholder="Dán khóa API">
+        <p class="cohere-help" id="cohere-key-help">Khóa được lưu trên AutoCVAT Server của máy này.</p>
+        <div class="row-actions">
+          <button type="submit" class="btn primary" id="cohere-save-key" disabled>Lưu khóa</button>
+          <button type="button" class="btn hidden" id="cohere-delete-key">Gỡ khóa đã lưu</button>
+          <a class="btn" href="https://dashboard.cohere.com/api-keys" target="_blank" rel="noopener noreferrer">Lấy khóa Cohere</a>
+        </div>
+        <div id="cohere-key-status" class="status-box" role="status"></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="panel-cohere-frame" class="hidden">
+    <div class="card">
+      <h2 id="cohere-frame-title">Chi tiết frame</h2>
+      <p id="cohere-frame-file" class="cohere-help"></p>
+      <dl id="cohere-frame-metrics" class="cohere-frame-metrics"></dl>
+      <ul id="cohere-frame-findings" aria-label="Dấu hiệu cần kiểm tra"></ul>
+      <div id="cohere-frame-response" class="hidden">
+        <h3>Cohere giải thích</h3>
+        <p id="cohere-frame-status" class="status-box" role="status"></p>
+        <div id="cohere-frame-answer" class="m31-hub-md"></div>
+        <div class="row-actions">
+          <button type="button" class="btn hidden" id="cohere-frame-retry">Giải thích bằng Cohere</button>
+          <a href="/hub#settings" rel="noopener noreferrer" target="_blank" class="btn">Cài đặt khóa</a>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
+
+<template id="audit-chat-template">
+  <div class="audit-chat cohere-controls">
+    <form>
+      <p class="cohere-help">Cohere nhận chỉ số audit, câu hỏi và các lượt hỏi gần đây. Ảnh, tên tệp và token CVAT ở lại máy.</p>
+      <label>Phạm vi
+        <select name="qa_rank"><option value="">Toàn bộ kết quả audit</option></select>
+      </label>
+      <ol class="audit-chat-log" aria-label="Lịch sử hỏi đáp" role="log" aria-live="polite"></ol>
+      <label>Câu hỏi
+        <textarea name="question" required maxlength="1200" placeholder="Vì sao có nhiều ảnh cần làm thủ công? Tôi nên kiểm tra gì trước?"></textarea>
+      </label>
+      <div class="row-actions">
+        <button type="submit" class="btn primary">Gửi câu hỏi</button>
+      </div>
+      <div class="status-box" role="status"></div>
+    </form>
+  </div>
+</template>
 
 <script>
 (() => {
   const qs = (s) => document.querySelector(s);
+  const cohereEmbed = document.documentElement.dataset.cohereEmbed;
   let activeBatchId = null;
   let activeCvatBatchId = null;
   let activeCvatTaskId = null;
@@ -486,18 +644,23 @@
   };
 
   // Tabs
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const t = btn.dataset.tab;
-      qs('#panel-zip').classList.toggle('hidden', t !== 'zip');
-      qs('#panel-cvat').classList.toggle('hidden', t !== 'cvat');
+  const hubTabs = [...document.querySelectorAll('.tab-btn[data-tab]')];
+  function openHubPanel(name) {
+    hubTabs.forEach(btn => {
+      const active = btn.dataset.tab === name;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      qs('#panel-' + btn.dataset.tab).classList.toggle('hidden', !active);
     });
+    if (name === 'settings') refreshCohereSettings();
+  }
+  hubTabs.forEach(btn => btn.addEventListener('click', () => openHubPanel(btn.dataset.tab)));
+  document.querySelectorAll('[data-open-panel]').forEach(btn => {
+    btn.addEventListener('click', () => openHubPanel(btn.dataset.openPanel));
   });
 
   // Server health check + SAM 3 FP16 hardware status
-  fetch('/health').then(r => r.json()).then(d => {
+  if (!cohereEmbed) fetch('/health').then(r => r.json()).then(d => {
     qs('#srv-dot').classList.add('ok');
     qs('#srv-text').textContent = `Online · v${d.version} (${d.device_name})`;
   }).catch(() => {
@@ -522,10 +685,22 @@
   }
 
   let hubColabPoll = null;
-  let hubColabInfo = null;
+  let hubPreviousRemoteUrl = '';
+
+  function hubSavedColabLink(value) {
+    try {
+      const url = new URL(value);
+      if (url.origin === 'https://colab.research.google.com' && /^\/(drive|github|gist)\/.+/.test(url.pathname)) {
+        return url.href;
+      }
+    } catch {}
+    return '';
+  }
 
   function applyHubColabInfoUi(info) {
-    hubColabInfo = info || null;
+    if (typeof info?.direct_colab_url === 'string') {
+      try { localStorage.setItem('autocvat_sam3_saved_colab_link', hubSavedColabLink(info.direct_colab_url)); } catch {}
+    }
     const directInput = qs('#hub-colab-direct-url');
     if (directInput && document.activeElement !== directInput) {
       directInput.value = (info && (info.direct_colab_url || (info.prefer_github_direct ? info.github_colab_url : ''))) || '';
@@ -540,16 +715,19 @@
       if (span) {
         span.textContent = (info && info.has_direct_colab_url)
           ? 'Mở thẳng Notebook trên Google Colab'
-          : 'Mở Google Colab & Tải Notebook (lần đầu)';
+          : 'Mở Google Colab & Tải Notebook';
       }
     }
   }
 
   function refreshHubColabInfo() {
-    fetch('/m31/sam3/colab_info')
-      .then(r => r.json())
-      .then(info => applyHubColabInfoUi(info))
-      .catch(() => {});
+    return fetch('/m31/sam3/colab_info', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(info => {
+        if (info) applyHubColabInfoUi(info);
+        return info;
+      })
+      .catch(() => null);
   }
 
   function refreshSam3Status() {
@@ -563,8 +741,10 @@
         if (isOn) {
           badge.className = 'gate PASS_TO_CVAT';
           const gpuTxt = s3.remote_gpu_name || 'Colab GPU FP16';
+          const source = s3.connection_source === 'shared_registry' ? 'GPU nhóm'
+            : (s3.connection_source === 'personal_colab' ? 'Colab cá nhân' : 'Colab');
           badge.textContent = s3.active_mode === 'remote'
-            ? (s3.connection_source === 'shared_registry' ? `ĐANG BẬT · Shared Team GPU (${gpuTxt})` : `ĐANG BẬT · ${gpuTxt}`)
+            ? `ĐANG BẬT · ${source} (${gpuTxt})`
             : (s3.active_mode === 'offline_cache' ? `ĐANG BẬT · Cache (${s3.offline_cache_count || 0} ảnh)` : `ĐANG BẬT · Local GPU FP16`);
         } else {
           badge.className = 'gate ' + (s3.can_run_local_fp16 ? 'PASS_TO_CVAT' : 'REVIEW_WARNING');
@@ -577,7 +757,7 @@
       }
       if (qs('#sam3-hw-msg')) qs('#sam3-hw-msg').textContent = s3.message || '';
       if (qs('#sam3-remote-url') && s3.remote_url) qs('#sam3-remote-url').value = s3.remote_url;
-      if (isOn && s3.remote_url && hubColabPoll) {
+      if (isOn && s3.active_mode === 'remote' && s3.remote_url && s3.remote_url !== hubPreviousRemoteUrl && hubColabPoll) {
         clearInterval(hubColabPoll);
         hubColabPoll = null;
         setStatus(qs('#sam3-config-status'), `Đã ghép đôi tự động với Google Colab (${s3.remote_gpu_name || 'GPU FP16'})!`, 'ok');
@@ -585,8 +765,10 @@
     }).catch(() => {});
     refreshHubColabInfo();
   }
-  refreshSam3Status();
-  window.addEventListener('focus', refreshSam3Status);
+  if (!cohereEmbed) {
+    refreshSam3Status();
+    window.addEventListener('focus', refreshSam3Status);
+  }
 
   async function triggerHubNotebookBlobDownload(url) {
     try {
@@ -612,35 +794,48 @@
   }
 
   async function launchHubColabFlow() {
-    const info = hubColabInfo || {};
-    const hasDirect = Boolean(info.has_direct_colab_url && info.effective_colab_url);
-    const targetUrl = hasDirect
-      ? info.effective_colab_url
-      : (info.colab_upload_url || 'https://colab.research.google.com/');
-    // Mở tab đồng bộ ngay trong user gesture để Chrome không chặn popup
-    const openedWin = window.open(targetUrl, '_blank', 'noopener');
+    const openedWin = window.open('about:blank', '_blank');
+    if (openedWin) openedWin.opener = null;
 
     const btn = qs('#btn-hub-colab-launch');
     const st = qs('#sam3-config-status');
     await withHubLoading(btn, 'Đang mở Google Colab…', async () => {
       try {
-        if (hasDirect) {
+        const freshInfo = await refreshHubColabInfo();
+        const info = freshInfo || {};
+        let cachedUrl = '';
+        try { cachedUrl = hubSavedColabLink(localStorage.getItem('autocvat_sam3_saved_colab_link')); } catch {}
+        const directUrl = freshInfo ? (info.has_direct_colab_url ? info.effective_colab_url : '') : cachedUrl;
+        const targetUrl = directUrl || (freshInfo ? (info.colab_upload_url || 'https://colab.research.google.com/') : '');
+        if (!targetUrl) {
+          if (openedWin && !openedWin.closed) openedWin.close();
+          setStatus(st, 'AutoCVAT Server chưa phản hồi và máy này chưa lưu link notebook. Hãy bật Server rồi thử lại.', 'err');
+          return;
+        }
+        if (openedWin && !openedWin.closed) openedWin.location.replace(targetUrl);
+        if (directUrl && !freshInfo) {
+          setStatus(st, 'Đang dùng link notebook đã lưu. Bật AutoCVAT Server để ghép đôi với worker.', 'info');
+        } else if (directUrl) {
           setStatus(
             st,
             (openedWin ? 'Đã mở thẳng Notebook trên Google Colab! ' : 'Hãy bấm cho phép popup hoặc mở ' + targetUrl + ' · ') +
-              'Chọn Runtime → T4 GPU (nếu chưa chọn), rồi bấm 1 nút Play duy nhất để tự kết nối.',
+              'Trong notebook, chọn WORKER_MODE=personal cho Colab cá nhân hoặc shared để chạy GPU nhóm, rồi bấm Play.',
             'ok'
           );
         } else {
           await triggerHubNotebookBlobDownload(info.download_url || '/m31/sam3/colab_notebook');
           setStatus(
             st,
-            'Đã tải AutoCVAT_SAM3_Colab.ipynb (lần đầu) và mở Google Colab! Tải file lên Colab → File → Save a copy in Drive → dán link Drive vào phần Cấu hình nâng cao để lần sau mở thẳng 1-Click.',
+            info.prefer_github_direct
+              ? 'GitHub chưa có notebook khớp với bản đang chạy. Đã tải file đúng phiên bản. Trong Colab, chọn File → Upload notebook.'
+              : 'Đã tải AutoCVAT_SAM3_Colab.ipynb. Trong Colab, chọn File → Upload notebook.',
             'info'
           );
           refreshHubColabInfo();
         }
         if (hubColabPoll) clearInterval(hubColabPoll);
+        const previous = info.sam3_status;
+        hubPreviousRemoteUrl = previous?.enabled && previous.active_mode === 'remote' ? previous.remote_url : '';
         hubColabPoll = setInterval(refreshSam3Status, 2500);
       } catch (e) {
         setStatus(st, 'Lỗi mở Google Colab: ' + e.message, 'err');
@@ -661,9 +856,9 @@
         applyHubColabInfoUi(data);
         setStatus(
           st,
-          data.has_direct_colab_url
-            ? `Đã lưu link mở thẳng Colab (${data.direct_source}): từ giờ bấm 1 nút là vào thẳng Notebook!`
-            : 'Đã xóa link Colab cố định.',
+          data.prefer_github_direct
+            ? 'Đã chọn mở notebook theo bản cập nhật GitHub.'
+            : (data.has_direct_colab_url ? 'Đã lưu link Colab cố định.' : 'Đã xóa link Colab cố định.'),
           'ok'
         );
       } catch (e) {
@@ -682,7 +877,7 @@
   if (qs('#btn-hub-colab-use-gh')) {
     qs('#btn-hub-colab-use-gh').addEventListener('click', () => {
       saveHubDirectColabSetting(
-        { direct_colab_url: '', prefer_github_direct: true },
+        { prefer_github_direct: true },
         qs('#btn-hub-colab-use-gh')
       );
     });
@@ -704,8 +899,12 @@
           const resp = await fetch('/m31/sam3/sync_shared', { method: 'POST' });
           const d = await resp.json();
           if (!resp.ok) throw new Error(d.detail || ('HTTP ' + resp.status));
-          refreshSam3Status();
           const disc = d.discovery || {};
+          if (disc.online && hubColabPoll) {
+            clearInterval(hubColabPoll);
+            hubColabPoll = null;
+          }
+          refreshSam3Status();
           setStatus(
             st,
             disc.online
@@ -812,6 +1011,357 @@
     el.textContent = msg;
   }
 
+  let activeChatBatch = null;
+  let savingCohereKey = false;
+
+  async function cohereJson(url, options) {
+    const response = await fetch(url, {cache: 'no-store', ...options});
+    const data = await response.json();
+    if (!response.ok) {
+      const detail = response.status === 404 && data.detail === 'Not Found'
+        ? 'Bản AutoCVAT đang chạy cần được khởi động lại để nạp Cohere.'
+        : (typeof data.detail === 'string' ? data.detail : 'Không kết nối được Cohere.');
+      throw new Error(detail);
+    }
+    return data;
+  }
+
+  function renderCohereSettings(settings) {
+    const state = qs('#cohere-key-state');
+    const key = qs('#cohere-api-key');
+    const managed = settings?.source === 'environment';
+    state.dataset.configured = String(!!settings?.configured);
+    state.textContent = managed ? 'Dùng khóa từ môi trường'
+      : settings?.configured ? 'Đã lưu khóa' : settings ? 'Chưa có khóa' : 'Chưa đọc được cấu hình';
+    key.disabled = managed || !settings;
+    key.placeholder = settings?.source === 'local' ? 'Dán khóa mới để thay thế' : 'Dán khóa API';
+    qs('#cohere-save-key').disabled = key.disabled;
+    qs('#cohere-delete-key').classList.toggle('hidden', settings?.source !== 'local');
+  }
+
+  async function refreshCohereSettings() {
+    if (savingCohereKey) return;
+    try {
+      const settings = await cohereJson('/m31/cohere/settings');
+      if (!savingCohereKey) renderCohereSettings(settings);
+    } catch (error) {
+      if (!savingCohereKey) {
+        renderCohereSettings(null);
+        setStatus(qs('#cohere-key-status'), error.message, 'err');
+      }
+    }
+  }
+
+  async function changeCohereKey(method) {
+    if (savingCohereKey) return;
+    const key = qs('#cohere-api-key');
+    const status = qs('#cohere-key-status');
+    const save = qs('#cohere-save-key');
+    const remove = qs('#cohere-delete-key');
+    const removing = method === 'DELETE';
+    savingCohereKey = true;
+    await withHubLoading(removing ? remove : save, removing ? 'Đang gỡ khóa…' : 'Đang lưu khóa…', async () => {
+      key.readOnly = true;
+      try {
+        const settings = await cohereJson('/m31/cohere/settings', removing ? {method} : {
+          method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({api_key: key.value}),
+        });
+        key.value = '';
+        renderCohereSettings(settings);
+        setStatus(status, removing ? 'Đã gỡ khóa trên máy.' : 'Đã lưu khóa. Bạn có thể hỏi Cohere.', 'ok');
+      } catch (error) {
+        setStatus(status, error.message, 'err');
+      } finally {
+        key.readOnly = false;
+      }
+    });
+    savingCohereKey = false;
+  }
+
+  qs('#cohere-key-form').addEventListener('submit', event => {
+    event.preventDefault();
+    changeCohereKey('PUT');
+  });
+  qs('#cohere-delete-key').addEventListener('click', () => changeCohereKey('DELETE'));
+
+  function openAuditChat(data) {
+    if (activeChatBatch !== data.batch_id) {
+      activeChatBatch = data.batch_id;
+      qs('#cohere-empty').classList.add('hidden');
+      const title = qs('#cohere-batch-title');
+      title.textContent = data.dataset_name || data.task_name || 'Kết quả audit đang chọn';
+      title.classList.remove('hidden');
+      setStatus(qs('#cohere-context-status'), '', '');
+      mountAuditChat(qs('#cohere-chat'), data);
+    }
+    openHubPanel('cohere');
+  }
+
+  async function openLinkedAudit(batchId) {
+    openHubPanel('cohere');
+    if (!batchId) return;
+    const status = qs('#cohere-context-status');
+    setStatus(status, 'Đang nạp kết quả audit…', 'info');
+    try {
+      openAuditChat(await cohereJson(`/m31/dataset/${encodeURIComponent(batchId)}/explain/context`));
+    } catch (error) {
+      setStatus(status, error.message, 'err');
+    }
+  }
+
+  function showCohereFrame(report) {
+    qs('#cohere-frame-title').textContent = 'Frame ' + report.frame;
+    qs('#cohere-frame-file').textContent = report.file_name;
+    const counts = report.box_decisions || {};
+    const n = value => Number.isFinite(value) ? Number(value.toFixed(2)) : '—';
+    const interval = Array.isArray(report.interval) ? ' [' + report.interval.map(n).join('–') + ']' : '';
+    const values = {
+      'Định tuyến': report.route || '—',
+      'Số box': report.n_boxes,
+      'Điểm rủi ro QA': n(report.risk_score),
+      'Điểm chất lượng M31': n(report.quality_score),
+      'Giữ / Rà / Đề xuất bỏ': [counts.keep || 0, counts.review || 0, counts.drop_candidate || 0].join(' / '),
+      'Công sửa ước tính': n(report.expected_edit_burden) + interval,
+    };
+    const metrics = qs('#cohere-frame-metrics');
+    for (const [label, value] of Object.entries(values)) {
+      const group = document.createElement('div');
+      const name = document.createElement('dt');
+      const metric = document.createElement('dd');
+      name.textContent = label;
+      metric.textContent = value;
+      group.append(name, metric);
+      metrics.append(group);
+    }
+
+    const metadata = {weather:'thời tiết', scene:'bối cảnh', timeofday:'thời điểm'};
+    const reasons = {
+      zero_box: () => 'Chưa có box, cần rà toàn ảnh.',
+      manual_route: () => 'Policy yêu cầu rà thủ công.',
+      missing_metadata: () => 'Thiếu metadata thời tiết, bối cảnh và thời điểm.',
+      invalid_metadata: value => 'Thiếu hoặc sai metadata ' + (metadata[value] || 'ảnh') + '.',
+      missing_confidence: () => 'Thiếu confidence gốc trên nhãn.',
+      unsupported_scope: value => value + ' box thuộc lớp ngoài phạm vi model.',
+      uncertain_boxes: value => value + ' box được chuyển sang rà.',
+      safety_low_conf: value => value + ' box lớp quan trọng có điểm thấp.',
+      adverse_env: () => 'Metadata cho thấy thời tiết hoặc ánh sáng khó.',
+    };
+    const geometry = {
+      small_box:'box nhỏ', degenerate_shape:'box quá hẹp hoặc quá nhỏ', touches_image_edge:'box chạm mép',
+      overlap:'box có chồng lấn', duplicate_shape:'box chồng lấn gần trùng',
+    };
+    const findings = [];
+    for (const reason of report.risk_reasons || []) {
+      const [code, value] = reason.split('=', 2);
+      if (Object.hasOwn(reasons, code)) findings.push(reasons[code](value));
+    }
+    for (const [code, count] of Object.entries(report.geometry_flags || {})) {
+      if (Object.hasOwn(geometry, code)) findings.push(count + ' ' + geometry[code] + '.');
+    }
+    if (!findings.length) findings.push('Audit chưa ghi nhận dấu hiệu cụ thể để rà thêm.');
+    for (const finding of findings) {
+      const li = document.createElement('li');
+      li.textContent = finding;
+      qs('#cohere-frame-findings').append(li);
+    }
+  }
+
+  function renderSafeMarkdownHub(container, rawText) {
+    if (!container) return;
+    container.replaceChildren();
+    container.classList.add('m31-hub-md');
+    const appendInline = (parent, text) => {
+      const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+      let last = 0, m;
+      while ((m = re.exec(text)) !== null) {
+        if (m.index > last) parent.append(document.createTextNode(text.slice(last, m.index)));
+        const tok = m[0];
+        if (tok.startsWith('**')) { const el = document.createElement('strong'); el.textContent = tok.slice(2, -2); parent.append(el); }
+        else if (tok.startsWith('`')) { const el = document.createElement('code'); el.textContent = tok.slice(1, -1); parent.append(el); }
+        else { const el = document.createElement('em'); el.textContent = tok.slice(1, -1); parent.append(el); }
+        last = m.index + tok.length;
+      }
+      if (last < text.length) parent.append(document.createTextNode(text.slice(last)));
+    };
+    const isSep = s => /^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(s.trim());
+    const splitRow = s => {
+      let t = s.trim();
+      if (t.startsWith('|')) t = t.slice(1);
+      if (t.endsWith('|')) t = t.slice(0, -1);
+      return t.split('|').map(c => c.trim());
+    };
+    const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    let listEl = null, listTag = null;
+    const flush = () => { if (listEl) { container.append(listEl); listEl = null; listTag = null; } };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) { flush(); continue; }
+      if (line.includes('|') && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush();
+        const headers = splitRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length) {
+          const rl = lines[i].trim();
+          if (!rl || !rl.includes('|')) { i--; break; }
+          if (isSep(rl)) { i++; continue; }
+          rows.push(splitRow(rl));
+          i++;
+        }
+        const wrap = document.createElement('div');
+        wrap.className = 'm31-md-table-wrap';
+        const tbl = document.createElement('table');
+        tbl.className = 'm31-md-table';
+        const thead = document.createElement('thead');
+        const trH = document.createElement('tr');
+        headers.forEach(c => { const th = document.createElement('th'); appendInline(th, c); trH.append(th); });
+        thead.append(trH); tbl.append(thead);
+        if (rows.length) {
+          const tbody = document.createElement('tbody');
+          rows.forEach(rc => {
+            const tr = document.createElement('tr');
+            for (let k = 0; k < Math.max(headers.length, rc.length); k++) {
+              const td = document.createElement('td'); appendInline(td, rc[k] || ''); tr.append(td);
+            }
+            tbody.append(tr);
+          });
+          tbl.append(tbody);
+        }
+        wrap.append(tbl); container.append(wrap); continue;
+      }
+      const hm = line.match(/^#{1,4}\s+(.+)$/);
+      if (hm) { flush(); const h = document.createElement('h4'); appendInline(h, hm[1]); container.append(h); continue; }
+      const um = line.match(/^[-*]\s+(.+)$/);
+      if (um) { if (listTag !== 'ul') { flush(); listTag = 'ul'; listEl = document.createElement('ul'); } const li = document.createElement('li'); appendInline(li, um[1]); listEl.append(li); continue; }
+      const om = line.match(/^\d+[.)]\s+(.+)$/);
+      if (om) { if (listTag !== 'ol') { flush(); listTag = 'ol'; listEl = document.createElement('ol'); } const li = document.createElement('li'); appendInline(li, om[1]); listEl.append(li); continue; }
+      flush();
+      const p = document.createElement('p'); appendInline(p, line); container.append(p);
+    }
+    flush();
+  }
+
+  async function openEmbeddedFrame() {
+    const panel = qs('#panel-cohere-frame');
+    const status = qs('#cohere-frame-status');
+    const response = qs('#cohere-frame-response');
+    const action = qs('#cohere-frame-retry');
+    panel.classList.remove('hidden');
+    const params = new URLSearchParams(location.search);
+    const batch = params.get('batch'), frame = params.get('frame');
+    if (!batch || frame === null || !/^\d+$/.test(frame)) {
+      setStatus(response.querySelector('[role="status"]'), 'Thiếu thông tin frame cần mở.', 'err');
+      response.classList.remove('hidden');
+      return;
+    }
+
+    const route = `/m31/dataset/${encodeURIComponent(batch)}/frames/${encodeURIComponent(frame)}`;
+    response.classList.remove('hidden');
+    setStatus(status, 'Đang nạp chỉ số frame…', 'info');
+    try {
+      showCohereFrame(await cohereJson(route));
+    } catch (error) {
+      setStatus(status, error.message, 'err');
+      return;
+    }
+    setStatus(status, '', '');
+    const explain = async () => {
+      action.disabled = true;
+      action.classList.add('hidden');
+      setStatus(status, 'Cohere đang viết giải thích…', 'info');
+      try {
+        const result = await cohereJson(route + '/explain', {method: 'POST'});
+        renderSafeMarkdownHub(qs('#cohere-frame-answer'), result.answer);
+        setStatus(status, '', '');
+      } catch (error) {
+        setStatus(status, error.message, 'err');
+        action.classList.remove('hidden');
+      } finally {
+        action.disabled = false;
+      }
+    };
+    action.addEventListener('click', explain);
+    if (window.parent !== window) explain();
+    else action.classList.remove('hidden');
+  }
+
+  const initialPanel = location.hash.slice(1);
+  if (cohereEmbed === 'frame') openEmbeddedFrame();
+  else if (cohereEmbed === 'settings') openHubPanel('settings');
+  else if (initialPanel === 'cohere') openLinkedAudit(new URLSearchParams(location.search).get('batch'));
+  else openHubPanel(initialPanel === 'settings' ? 'settings' : 'zip');
+
+  function mountAuditChat(container, data) {
+    const chat = qs('#audit-chat-template').content.cloneNode(true);
+    const form = chat.querySelector('form');
+    const rank = form.elements.qa_rank;
+    const question = form.elements.question;
+    const log = form.querySelector('[role="log"]');
+    const status = form.querySelector('[role="status"]');
+    const submit = form.querySelector('button');
+    const history = [];
+
+    for (const row of data.qa_queue || []) {
+      rank.add(new Option(`QA #${row.rank} · ${row.file_name}`, String(row.rank)));
+    }
+    rank.addEventListener('change', () => {
+      history.length = 0;
+      log.replaceChildren();
+      setStatus(status, 'Đã đổi phạm vi. Bạn có thể đặt câu hỏi mới.', 'info');
+    });
+
+    function addTurn(role, content) {
+      const item = document.createElement('li');
+      item.dataset.role = role;
+      const author = document.createElement('strong');
+      author.textContent = role === 'user' ? 'Bạn' : 'Cohere';
+      const text = document.createElement('p');
+      text.textContent = content;
+      item.append(author, text);
+      log.append(item);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const value = question.value.trim();
+      if (!value) return;
+      withHubLoading(submit, 'Đang hỏi Cohere…', async () => {
+        rank.disabled = true;
+        question.readOnly = true;
+        setStatus(status, 'Đang chờ câu trả lời…', 'info');
+        try {
+          const resp = await fetch(`/m31/dataset/${encodeURIComponent(data.batch_id)}/explain`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              question: value,
+              qa_rank: rank.value ? Number(rank.value) : null,
+              history: history.slice(-6),
+            }),
+          });
+          const result = await resp.json();
+          if (resp.status === 404 && result.detail === 'Not Found') {
+            throw new Error('Khởi động lại AutoCVAT Server để nạp tính năng Cohere.');
+          }
+          if (!resp.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Không gửi được câu hỏi.');
+          addTurn('user', value);
+          addTurn('assistant', result.answer);
+          history.push({role: 'user', content: value}, {role: 'assistant', content: result.answer.slice(0, 3600)});
+          question.value = '';
+          setStatus(status, '', '');
+          question.focus();
+        } catch (error) {
+          setStatus(status, error.message, 'err');
+        } finally {
+          rank.disabled = false;
+          question.readOnly = false;
+        }
+      });
+    });
+    container.replaceChildren(chat);
+  }
+
   function renderKpis(container, summary) {
     const rc = summary.route_counts || {};
     const roi = summary.roi_estimate_illustrative || {};
@@ -822,6 +1372,43 @@
       <div class="kpi"><small>Tổng Edit-Units B_hat [C90]</small><strong>${summary.total_expected_edit_burden} [${bnd[0]}..${bnd[1]}]</strong></div>
       <div class="kpi"><small>Tiết kiệm ước tính (ROI minh họa)</small><strong>${roi.estimated_saved_pct}% (${roi.estimated_manual_hours}h → ${roi.estimated_assisted_hours}h)</strong></div>
     `;
+  }
+
+  function renderPerCategoryTable(tbodyEl, badgeEl, summary) {
+    if (!tbodyEl) return;
+    const rows = summary.per_category_metrics || [];
+    const cs = summary.per_category_summary || {};
+    if (badgeEl) {
+      const hi = (cs.high_risk_categories || []).length;
+      const wa = (cs.warning_categories || []).length;
+      badgeEl.textContent = `${rows.length} categories · ${hi} High-Risk · ${wa} Warning`;
+    }
+    if (!rows.length) {
+      tbodyEl.innerHTML = `<tr><td colspan="8" style="color:#64748b;">Chưa có nhãn/box nào trong bộ dataset này.</td></tr>`;
+      return;
+    }
+    const badgeCss = {
+      HIGH_RISK: 'background:#fee2e2;color:#991b1b;border:1px solid #ef4444;',
+      WARNING: 'background:#fef3c7;color:#92400e;border:1px solid #f59e0b;',
+      OK: 'background:#dcfce7;color:#166534;border:1px solid #22c55e;',
+    };
+    tbodyEl.innerHTML = rows.map(c => {
+      const safetyTag = c.is_safety_critical ? ` <span class="tag" style="background:#e0e7ff;color:#3730a3;">SAFETY</span>` : '';
+      const oosTag = c.in_supported_scope === false ? ` <span class="tag" style="background:#fee2e2;color:#991b1b;">OOS</span>` : '';
+      const ptpText = c.mean_p_tp != null ? ` <small style="color:#475569;">(p_tp=${Number(c.mean_p_tp).toFixed(2)})</small>` : '';
+      const confText = c.mean_confidence != null ? Number(c.mean_confidence).toFixed(2) : 'N/A';
+      const notes = (c.risk_notes || []).length ? `<div style="font-size:10px;color:#64748b;">${esc(c.risk_notes.join(', '))}</div>` : '';
+      return `<tr>
+        <td><strong>${esc(c.category)}</strong>${safetyTag}${oosTag}${notes}</td>
+        <td>${c.n_boxes} <small style="color:#475569;">(${c.box_share_pct}%)</small></td>
+        <td>${c.n_images_present} <small style="color:#475569;">(${c.image_presence_pct}%)</small></td>
+        <td><span style="color:#15803d;font-weight:700;">${c.keep}</span> / <span style="color:#b45309;font-weight:700;">${c.review}</span> / <span style="color:#b91c1c;font-weight:700;">${c.drop_candidate}</span></td>
+        <td><strong>${c.category_quality_score}</strong>${ptpText}</td>
+        <td>${confText}</td>
+        <td>${c.small_box_count} / ${c.low_conf_count}</td>
+        <td><span style="padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:800;${badgeCss[c.risk_level] || ''}">${esc(c.risk_level)}</span></td>
+      </tr>`;
+    }).join('');
   }
 
   function defaultMetaObj() {
@@ -857,12 +1444,14 @@
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
       activeBatchId = data.batch_id;
+      qs('#zip-cohere').onclick = () => openAuditChat(data);
       setStatus(st, `Hoàn tất phân tích (${data.detected_format}). Batch ID: ${data.batch_id}`, 'ok');
       qs('#zip-results').classList.remove('hidden');
 
       const g = data.summary.quality_gate;
       qs('#zip-gate-badge').innerHTML = `<span class="gate ${esc(g)}">Gate: ${esc(g)}</span>`;
       renderKpis(qs('#zip-kpis'), data.summary);
+      renderPerCategoryTable(qs('#zip-cat-body'), qs('#zip-cat-summary-badge'), data.summary);
       qs('#zip-warnings').innerHTML = (data.summary.warnings || []).map(w => `<li>${esc(w)}</li>`).join('');
       qs('#zip-exports').innerHTML = `
         <a class="btn" href="/m31/dataset/${encodeURIComponent(activeBatchId)}/export?format=html" target="_blank">Báo cáo Điều hành (.html)</a>
@@ -985,12 +1574,14 @@
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || JSON.stringify(data));
       activeCvatBatchId = data.batch_id;
+      qs('#cvat-cohere').onclick = () => openAuditChat(data);
       activeCvatTaskId = data.task_id;
       setStatus(st, `Đã audit Task #${data.task_id} (${data.jobs_audited.length} Job, ${data.summary.n_images} ảnh).`, 'ok');
       qs('#cvat-audit-results').classList.remove('hidden');
       qs('#cvat-audit-title').textContent = `Task #${data.task_id}: ${data.task_name || ''}`;
       qs('#cvat-audit-gate').innerHTML = `<span class="gate ${esc(data.summary.quality_gate)}">Gate: ${esc(data.summary.quality_gate)}</span>`;
       renderKpis(qs('#cvat-audit-kpis'), data.summary);
+      renderPerCategoryTable(qs('#cvat-cat-body'), qs('#cvat-cat-summary-badge'), data.summary);
       qs('#cvat-audit-warnings').innerHTML = (data.summary.warnings || []).map(w => `<li>${esc(w)}</li>`).join('');
       qs('#cvat-audit-exports').innerHTML = `
         <a class="btn" href="/m31/dataset/${encodeURIComponent(activeCvatBatchId)}/export?format=html" target="_blank">Báo cáo (.html)</a>

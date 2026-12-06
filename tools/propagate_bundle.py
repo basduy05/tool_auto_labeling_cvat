@@ -18,6 +18,7 @@ Chạy:  python tools/propagate_bundle.py          (đồng bộ + xác minh)
 """
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -67,6 +68,7 @@ def write_zip_member(body):
             member = zip_member(old)
             prefix = member.rsplit('bundle.js', 1)[0]
             popup_sync = {
+                prefix + 'manifest.json': (ROOT / 'AutoCVAT_Extension' / 'manifest.json').read_bytes(),
                 prefix + 'popup.html': (ROOT / 'AutoCVAT_Extension' / 'popup.html').read_bytes(),
                 prefix + 'popup.js': (ROOT / 'AutoCVAT_Extension' / 'popup.js').read_bytes(),
             }
@@ -91,9 +93,28 @@ def collect(source):
     return found
 
 
+def check_version_consistency(source_bytes):
+    """Cảnh báo nếu VERSION lệch APP_VERSION trong snippet hoặc manifest extension."""
+    ver_file = ROOT / 'VERSION'
+    if not ver_file.exists():
+        return
+    expected_ver = ver_file.read_text(encoding='utf-8').strip()
+    source_text = source_bytes.decode('utf-8', errors='replace')
+    m = re.search(r"APP_VERSION\s*=\s*['\"]([^'\"]+)['\"]", source_text)
+    if m and m.group(1) != expected_ver:
+        print(f"CẢNH BÁO: VERSION ({expected_ver}) != devtools_snippet.js APP_VERSION ({m.group(1)})")
+    for mf_rel in ('extension/manifest.json', 'AutoCVAT_Extension/manifest.json'):
+        mf_path = ROOT / mf_rel
+        if mf_path.exists():
+            mf_ver = json.loads(mf_path.read_text(encoding='utf-8')).get('version')
+            if mf_ver != expected_ver:
+                print(f"CẢNH BÁO: VERSION ({expected_ver}) != {mf_rel} version ({mf_ver})")
+
+
 def main():
     check_only = '--check' in sys.argv
     source = SOURCE.read_bytes()
+    check_version_consistency(source)
     if not check_only:
         for path in COPIES:
             path.write_bytes(source)

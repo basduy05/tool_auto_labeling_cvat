@@ -47,6 +47,12 @@ ONTOLOGY_ALIASES: Dict[str, str] = {
     "motorbike": "motorcycle",
     "motor": "motorcycle",
     "scooter": "motorcycle",
+    "moped": "motorcycle",
+    "xe may": "motorcycle",
+    "three wheeler": "motorcycle",
+    "3 wheeler": "motorcycle",
+    "rickshaw": "motorcycle",
+    "tuk tuk": "motorcycle",
     "bicycle": "bicycle",
     "bike": "bicycle",
     "traffic light": "traffic light",
@@ -322,6 +328,18 @@ def check_critic_independence(
     }
 
 
+def _family_weight(family: str) -> float:
+    """Architecture-diversity prior weight for WBF (Solovyev et al., 2021)."""
+    fam = str(family or "").lower()
+    if "sam3" in fam:
+        return 1.35
+    if "yoloe" in fam or "detr" in fam:
+        return 1.15
+    if "seg" in fam:
+        return 1.05
+    return 1.0
+
+
 def _weighted_average_xyxy(boxes: Sequence[Tuple[Sequence[float], float]]) -> List[float]:
     total_w = sum(max(1e-4, float(w)) for _, w in boxes)
     coords = [0.0, 0.0, 0.0, 0.0]
@@ -337,27 +355,32 @@ def fuse_critic_committee(
     *,
     cluster_iou: float = 0.50,
 ) -> Tuple[List[Dict[str, Any]], float]:
-    """Cluster predictions from heterogeneous critics into consensus candidates and compute disagreement U(x)."""
+    """Cluster predictions from heterogeneous critics using Weighted Boxes Fusion (Solovyev et al., 2021)."""
     n_critics = len(critic_runs)
     if n_critics == 0:
         return [], 0.0
 
-    # Flatten detections tagged with critic index
+    # Flatten detections tagged with critic index and architecture family weight
     flat: List[Dict[str, Any]] = []
     for c_idx, run in enumerate(critic_runs):
         cname = str(run.get("model_resolved") or run.get("model_name") or f"critic_{c_idx}")
+        cfamily = str(run.get("family") or infer_model_family(cname))
+        fweight = _family_weight(cfamily)
         for b_idx, box in enumerate(run.get("boxes") or []):
             xyxy = box.get("xyxy") or box.get("bbox")
             if not isinstance(xyxy, (list, tuple)) or len(xyxy) != 4:
                 continue
-            conf = float(box.get("confidence", 0.5))
+            conf = max(0.0, min(1.0, float(box.get("confidence", 0.5))))
             flat.append(
                 {
                     "critic_idx": c_idx,
                     "critic_name": cname,
+                    "family": cfamily,
+                    "family_weight": fweight,
+                    "weighted_conf": conf * fweight,
                     "box_id": str(box.get("box_id") or f"c{c_idx}_b{b_idx}"),
                     "xyxy": [float(v) for v in xyxy],
-                    "confidence": max(0.0, min(1.0, conf)),
+                    "confidence": conf,
                     "label": normalize_ontology_label(box.get("class_canonical") or box.get("label")),
                     "raw_label": str(box.get("class_original") or box.get("label") or box.get("class_canonical") or "unknown"),
                 }
@@ -387,7 +410,9 @@ def fuse_critic_committee(
         else:
             best_cluster["members"].append(det)
             best_cluster["critic_indices"].add(det["critic_idx"])
-            best_cluster["xyxy"] = _weighted_average_xyxy([(m["xyxy"], m["confidence"]) for m in best_cluster["members"]])
+            best_cluster["xyxy"] = _weighted_average_xyxy(
+                [(m["xyxy"], m["weighted_conf"]) for m in best_cluster["members"]]
+            )
 
     consensus: List[Dict[str, Any]] = []
     disagreement_terms: List[float] = []
@@ -395,7 +420,7 @@ def fuse_critic_committee(
         members = cl["members"]
         label_weights: Dict[str, float] = {}
         for m in members:
-            label_weights[m["label"]] = label_weights.get(m["label"], 0.0) + m["confidence"]
+            label_weights[m["label"]] = label_weights.get(m["label"], 0.0) + m["weighted_conf"]
         top_label = max(label_weights.items(), key=lambda kv: kv[1])[0]
         total_weight = sum(label_weights.values()) or 1.0
         label_purity = label_weights[top_label] / total_weight
@@ -404,6 +429,7 @@ def fuse_critic_committee(
         support_ratio = support_count / float(n_critics)
         mean_conf = float(np.mean([m["confidence"] for m in members]))
         max_conf = float(max(m["confidence"] for m in members))
+        wbf_conf = round(mean_conf * support_ratio, 4)
 
         # Box-level committee disagreement: spatial/presence disagreement + class conflict + conf entropy
         if n_critics > 1:
@@ -425,6 +451,7 @@ def fuse_critic_committee(
                 "support_ratio": round(support_ratio, 4),
                 "mean_confidence": round(mean_conf, 4),
                 "max_confidence": round(max_conf, 4),
+                "wbf_confidence": wbf_conf,
                 "label_purity": round(label_purity, 4),
                 "disagreement": round(box_disagreement, 4),
                 "supporting_critics": [m["critic_name"] for m in members],
@@ -506,6 +533,7 @@ def audit_cvat_labels_with_committee(
     loc_low_iou: float = 0.15,
     loc_high_iou: float = 0.55,
     sam_iou_thresh: float = 0.55,
+    exclude_source_detector: bool = True,
 ) -> Dict[str, Any]:
     """Audit existing CVAT annotations using heterogeneous critics -> 4 TIDE candidate error groups.
 
@@ -522,12 +550,43 @@ def audit_cvat_labels_with_committee(
         for r in critic_runs
     ]
     independence = check_critic_independence(critic_identities, source_identity)
-    consensus, committee_u = fuse_critic_committee(critic_runs, cluster_iou=0.50)
+
+    excluded_names: List[str] = []
+    effective_runs: List[Dict[str, Any]] = list(critic_runs)
+    if exclude_source_detector and source_identity:
+        source_sha = str(source_identity.get("weights_sha256") or "").lower()
+        source_raw = str(source_identity.get("model_resolved") or source_identity.get("model_name") or "")
+        source_base = Path(source_raw).name.lower() if source_raw else ""
+        has_valid_sha = bool(source_sha and len(source_sha) >= 16 and source_sha != "0" * len(source_sha))
+        independent_runs: List[Dict[str, Any]] = []
+        for r in critic_runs:
+            r_sha = str(r.get("weights_sha256") or "").lower()
+            r_raw = str(r.get("model_resolved") or r.get("model_name") or "")
+            r_base = Path(r_raw).name.lower() if r_raw else ""
+            matches_sha = bool(has_valid_sha and r_sha and r_sha == source_sha)
+            matches_name = bool(source_base and r_base and r_base == source_base)
+            if matches_sha or matches_name:
+                excluded_names.append(Path(r_raw).name if r_raw else "source_detector")
+            else:
+                independent_runs.append(r)
+        if independent_runs:
+            effective_runs = independent_runs
+            if excluded_names:
+                independence["self_referential_warning"] = False
+                independence["independent"] = True
+                independence["warnings"].append(
+                    f"Auto-excluded source_detector ({', '.join(excluded_names)}) khỏi hội đồng Critic để chặn Confirmation Bias."
+                )
+
+    independence["excluded_source_critics"] = excluded_names
+    independence["effective_committee_size"] = len(effective_runs)
+
+    consensus, committee_u = fuse_critic_committee(effective_runs, cluster_iou=0.50)
 
     # Determine which canonical classes are covered by at least one critic in the committee
     critic_supported_union: Optional[Set[str]] = set()
     has_open_or_general_critic = False
-    for r in critic_runs:
+    for r in effective_runs:
         supp = r.get("supported_classes")
         if supp is None:
             has_open_or_general_critic = True
@@ -613,6 +672,9 @@ def audit_cvat_labels_with_committee(
 
         # 1) Suspected Spurious (Background FP / Hard Negative candidate)
         if best_cl is None or best_iou < loc_low_iou:
+            cvat_conf = float(cb["confidence"]) if cb.get("confidence") is not None else 0.5
+            obj_score = round(0.65 * (1.0 - best_iou) + 0.35 * (1.0 - max(0.0, min(1.0, cvat_conf))), 4)
+            sev = max(round(0.75 + 0.25 * (1.0 - best_iou), 3), round(obj_score, 3))
             suspected_spurious.append(
                 {
                     "error_type": "suspected_spurious",
@@ -621,14 +683,21 @@ def audit_cvat_labels_with_committee(
                     "cvat_label": cb["raw_label"],
                     "xyxy": cb["xyxy"],
                     "best_critic_iou": round(best_iou, 3),
-                    "severity": round(0.75 + 0.25 * (1.0 - best_iou), 3),
-                    "reason": f"Không có Critic nào trong hội đồng ({len(critic_runs)} model) xác nhận box này (max IoU={best_iou:.2f}).",
+                    "objectlab_score": obj_score,
+                    "severity": sev,
+                    "reason": f"Không có Critic nào trong hội đồng ({len(effective_runs)} model) xác nhận box này (max IoU={best_iou:.2f}).",
                 }
             )
             continue
 
-        # 2) Class Conflict (spatial match >= 0.50, label disagrees)
-        if best_iou >= 0.50 and best_cl["consensus_label"] != cb["label"]:
+        # 2) Class Conflict (spatial match >= 0.50, label disagrees, suppress weak 1-of-N hallucinated conflicts)
+        wbf_conf = float(best_cl.get("wbf_confidence", best_cl["mean_confidence"]))
+        if (
+            best_iou >= 0.50
+            and best_cl["consensus_label"] != cb["label"]
+            and (wbf_conf >= 0.25 or best_cl["mean_confidence"] >= 0.45)
+        ):
+            obj_score = round(0.50 * wbf_conf + 0.30 * float(best_cl["label_purity"]) + 0.20 * float(best_iou), 4)
             class_conflicts.append(
                 {
                     "error_type": "class_conflict",
@@ -640,7 +709,9 @@ def audit_cvat_labels_with_committee(
                     "critic_xyxy": best_cl["xyxy"],
                     "iou": round(best_iou, 3),
                     "critic_confidence": best_cl["mean_confidence"],
+                    "wbf_confidence": wbf_conf,
                     "support_ratio": best_cl["support_ratio"],
+                    "objectlab_score": obj_score,
                     "severity": round(0.5 * best_cl["mean_confidence"] + 0.5 * best_cl["support_ratio"], 3),
                     "reason": f"Bất đồng nhãn: CVAT='{cb['raw_label']}' vs Critic='{best_cl['consensus_label']}' (conf {best_cl['mean_confidence']:.2f}, {best_cl['support_count']}/{best_cl['committee_size']} model).",
                 }
@@ -660,6 +731,8 @@ def audit_cvat_labels_with_committee(
                 eff_iou = best_iou
                 msg = f"Box CVAT lệch biên so với Critic (IoU={best_iou:.2f}, đồng thuận {best_cl['support_count']}/{best_cl['committee_size']})."
             if best_iou < spurious_iou_thresh and best_cl["consensus_label"] != cb["label"]:
+                cvat_conf = float(cb["confidence"]) if cb.get("confidence") is not None else 0.5
+                obj_score = round(0.65 * (1.0 - best_iou) + 0.35 * (1.0 - max(0.0, min(1.0, cvat_conf))), 4)
                 suspected_spurious.append(
                     {
                         "error_type": "suspected_spurious",
@@ -668,7 +741,8 @@ def audit_cvat_labels_with_committee(
                         "cvat_label": cb["raw_label"],
                         "xyxy": cb["xyxy"],
                         "best_critic_iou": round(best_iou, 3),
-                        "severity": 0.72,
+                        "objectlab_score": obj_score,
+                        "severity": max(0.72, round(obj_score, 3)),
                         "reason": f"Chồng lấn rất thấp với Critic khác lớp (IoU={best_iou:.2f}) — nghi FP nền.",
                     }
                 )
@@ -683,6 +757,7 @@ def audit_cvat_labels_with_committee(
                         "suggested_xyxy": sug_xy,
                         "iou": round(eff_iou, 3),
                         "source": src,
+                        "objectlab_score": round(max(0.0, 1.0 - eff_iou), 4),
                         "severity": round(1.0 - eff_iou, 3),
                         "reason": msg,
                     }
@@ -718,6 +793,8 @@ def audit_cvat_labels_with_committee(
         )
         if not passes:
             continue
+        wbf_c = float(cl.get("wbf_confidence", cl["mean_confidence"]))
+        obj_missed = round(0.60 * wbf_c + 0.40 * float(cl["max_confidence"]), 4)
         suspected_missed.append(
             {
                 "error_type": "suspected_missed",
@@ -726,10 +803,12 @@ def audit_cvat_labels_with_committee(
                 "xyxy": cl["xyxy"],
                 "confidence": cl["mean_confidence"],
                 "max_confidence": cl["max_confidence"],
+                "wbf_confidence": wbf_c,
                 "support_count": cl["support_count"],
                 "committee_size": cl["committee_size"],
                 "support_ratio": cl["support_ratio"],
                 "supporting_critics": cl["supporting_critics"],
+                "objectlab_score": obj_missed,
                 "severity": round(0.55 * cl["max_confidence"] + 0.45 * cl["support_ratio"], 3),
                 "reason": f"Nghi sót nhãn '{cl['consensus_label']}' (conf {cl['mean_confidence']:.2f}, {cl['support_count']}/{cl['committee_size']} Critic phát hiện).",
             }
@@ -746,12 +825,15 @@ def audit_cvat_labels_with_committee(
 
     # Combined Uncertainty U(x) for Active Mining Queue (Slide 13)
     uncertainty_u = round(min(1.0, 0.55 * issue_rate + 0.45 * committee_u), 4)
-    # Interpretable Label Quality Score [0..100] (None when both CVAT & Critics see 0 objects)
+    # Interpretable Label Quality Score [0..100] and continuous ObjectLab image quality [0..100]
     if len(norm_cvat) == 0 and len(suspected_missed) == 0:
         label_quality_score = None
+        objectlab_image_quality = None
         qa_verdict = "EMPTY_CLEAN_OR_MANUAL"
     elif len(norm_cvat) == 0 and len(suspected_missed) > 0:
         label_quality_score = 0.0
+        soft_sum = sum(float(x.get("objectlab_score", 0.5)) for x in suspected_missed)
+        objectlab_image_quality = round(max(0.0, 100.0 * (1.0 - min(1.0, soft_sum / float(denom)))), 1)
         qa_verdict = "UNLABELED_MISSING_OBJECTS"
     else:
         penalty = (
@@ -760,7 +842,14 @@ def audit_cvat_labels_with_committee(
             + 0.85 * len(class_conflicts)
             + 0.50 * len(localization_mismatches)
         )
+        soft_penalty = (
+            1.00 * sum(float(x.get("objectlab_score", 0.5)) for x in suspected_missed)
+            + 0.90 * sum(float(x.get("objectlab_score", 0.5)) for x in suspected_spurious)
+            + 0.85 * sum(float(x.get("objectlab_score", 0.5)) for x in class_conflicts)
+            + 0.50 * sum(float(x.get("objectlab_score", 0.5)) for x in localization_mismatches)
+        )
         label_quality_score = round(max(0.0, 100.0 * (1.0 - penalty / float(denom))), 1)
+        objectlab_image_quality = round(max(0.0, 100.0 * (1.0 - soft_penalty / float(denom))), 1)
         if n_total_issues == 0:
             qa_verdict = "PASS_CONSISTENT"
         elif label_quality_score >= 75.0:
@@ -777,6 +866,7 @@ def audit_cvat_labels_with_committee(
         "n_critic_consensus": len(consensus),
         "qa_verdict": qa_verdict,
         "label_quality_score": label_quality_score,
+        "objectlab_image_quality": objectlab_image_quality,
         "uncertainty_u": uncertainty_u,
         "committee_disagreement": committee_u,
         "independence": independence,
@@ -799,3 +889,86 @@ def audit_cvat_labels_with_committee(
         "unsupported_boxes": unsupported_boxes,
         "note": "Slide 14 QA Principle: All flagged items are review candidates only; human annotator/QA decides final ground truth on CVAT.",
     }
+
+
+def flip_boxes_horizontal(boxes: Sequence[Dict[str, Any]], img_width: int) -> List[Dict[str, Any]]:
+    """Mirror bounding boxes horizontally back into original image coordinates (W - x2, y1, W - x1, y2)."""
+    w = float(max(1, int(img_width)))
+    out: List[Dict[str, Any]] = []
+    for b in boxes or []:
+        xyxy = b.get("xyxy") or [0.0, 0.0, 0.0, 0.0]
+        x1, y1, x2, y2 = float(xyxy[0]), float(xyxy[1]), float(xyxy[2]), float(xyxy[3])
+        nx1 = round(max(0.0, min(w, w - x2)), 2)
+        nx2 = round(max(0.0, min(w, w - x1)), 2)
+        if nx2 <= nx1 or y2 <= y1:
+            continue
+        out.append({**b, "xyxy": [nx1, round(y1, 2), nx2, round(y2, 2)]})
+    return out
+
+
+def merge_flip_tta_detections(
+    orig_boxes: Sequence[Dict[str, Any]],
+    flipped_back_boxes: Sequence[Dict[str, Any]],
+    *,
+    iou_thr: float = 0.55,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Merge original & Horizontal-Flip TTA detections (CSD NeurIPS 2019 / Soft Teacher ICCV 2021 consistency).
+
+    Boxes agreed across both orientations receive a stability boost and weighted geometry average;
+    weak single-view detections are attenuated to suppress critic false positives.
+    """
+    orig = list(orig_boxes or [])
+    flipped = list(flipped_back_boxes or [])
+    used_flip: Set[int] = set()
+    merged: List[Dict[str, Any]] = []
+    consistent_count = 0
+
+    for ob in orig:
+        best_j = -1
+        best_iou = 0.0
+        for j, fb in enumerate(flipped):
+            if j in used_flip:
+                continue
+            if ob.get("class_canonical") != fb.get("class_canonical"):
+                continue
+            ov = box_iou(ob["xyxy"], fb["xyxy"])
+            if ov >= iou_thr and ov > best_iou:
+                best_iou = ov
+                best_j = j
+        c1 = float(ob.get("confidence", 0.5))
+        if best_j >= 0:
+            used_flip.add(best_j)
+            fb = flipped[best_j]
+            c2 = float(fb.get("confidence", 0.5))
+            w1 = max(1e-4, c1)
+            w2 = max(1e-4, c2)
+            ax = [
+                round((ob["xyxy"][k] * w1 + fb["xyxy"][k] * w2) / (w1 + w2), 2)
+                for k in range(4)
+            ]
+            consistent_count += 1
+            merged.append({
+                **ob,
+                "xyxy": ax,
+                "confidence": round(min(1.0, 0.5 * (c1 + c2) + 0.04 * best_iou), 4),
+                "flip_consistent": True,
+                "tta_iou": round(best_iou, 3),
+            })
+        else:
+            # Single-view detection: dampen low confidence so noise does not become a spurious critic complaint
+            adj_c = c1 * (0.65 if c1 < 0.50 else 0.85)
+            merged.append({
+                **ob,
+                "confidence": round(adj_c, 4),
+                "flip_consistent": False,
+                "tta_iou": 0.0,
+            })
+
+    stats = {
+        "orig_count": len(orig),
+        "flipped_count": len(flipped),
+        "flip_consistent_count": consistent_count,
+        "merged_count": len(merged),
+        "tta_consistency_rate": round(consistent_count / max(1, len(orig)), 3),
+    }
+    return merged, stats

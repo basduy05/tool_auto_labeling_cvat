@@ -44,6 +44,9 @@ def main() -> int:
         return 1
 
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    local_cfg_path = cfg_path.with_suffix(".local.json")
+    if local_cfg_path.is_file():
+        cfg.update(json.loads(local_cfg_path.read_text(encoding="utf-8")))
     file_id = _extract_drive_file_id(cfg.get("direct_colab_url", ""))
     if not file_id:
         print("ERROR: m31/sam3_colab_config.json does not contain a Google Drive Colab file ID.", file=sys.stderr)

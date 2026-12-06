@@ -43,6 +43,15 @@ Các lệnh sau tồn tại thực tế trong `VINAI/autotools/AutoCVAT` và đ�
 
 ---
 
+### Hỏi Cohere về kết quả audit
+
+1. Tạo khóa trong [Cohere Dashboard](https://dashboard.cohere.com/api-keys). Trong widget, mở **Cấu hình → Cài đặt khóa Cohere**, hoặc mở tab **Cài đặt** của M31 Hub cục bộ. Dán khóa rồi bấm **Lưu khóa**. Để đổi khóa, nhập khóa mới ngay trong **Cấu hình** rồi lưu lại.
+2. Audit dataset ZIP hoặc Task/Job CVAT, rồi bấm **Hỏi Cohere** trong kết quả. Chọn toàn bộ kết quả hoặc một mục trong hàng đợi QA.
+3. Trong **Toàn Job**, chọn **Xem Frame** ở danh sách frame cần kiểm tra. AutoCVAT nhảy đến đúng frame, đánh dấu khung ảnh và mở popup có chỉ số, dấu hiệu cần rà và giải thích của Cohere nếu đã cấu hình khóa.
+4. Trong tab **Hỏi Cohere** ở Hub, hỏi vì sao mục được ưu tiên, nên kiểm tra lỗi nào trước hoặc cần bổ sung dữ liệu gì. Các câu hỏi tiếp theo dùng lại tối đa ba lượt hỏi đáp gần nhất cùng phạm vi.
+
+Server lưu khóa trong tệp cục bộ `m31/cohere_api_key.local` đã được Git bỏ qua. Biến môi trường `COHERE_API_KEY` được ưu tiên khi đã cấu hình. AutoCVAT dùng Cohere Chat V2 với Command A. Nội dung gửi đi gồm chỉ số audit, mục QA đã chọn, câu hỏi và lịch sử gần đây. Ảnh, box, đường dẫn, tên tệp và token CVAT ở máy. Độ chính xác, số lỗi bỏ sót thực và nguyên nhân gốc cần được kiểm chứng bằng rà soát riêng. Cohere không thay đổi annotation hoặc Quality Gate.
+
 ## 2. Thành phần M31 đã dựng ở `T-05` và `T-09`
 
 Đã có và đã kiểm chứng ở nhánh `feat/m31-t05`:

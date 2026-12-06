@@ -1,4 +1,4 @@
-"""Integration tests for M31 Control Hub API, telemetry conversion, and CVAT REST bridge."""
+﻿"""Integration tests for M31 Control Hub API, telemetry conversion, and CVAT REST bridge."""
 
 from __future__ import annotations
 
@@ -88,6 +88,215 @@ def test_dataset_zip_upload_audit_split_and_exports():
         er = client.get(f"/m31/dataset/{batch_id}/export", params={"format": fmt})
         assert er.status_code == 200
         assert ctype in er.headers.get("content-type", "")
+
+
+def test_cohere_explains_an_audit_with_followups_and_no_dataset_files(monkeypatch, tmp_path):
+    from m31_core import cohere_explain
+
+    monkeypatch.setattr(server, "_M31_HUB_BATCHES", {})
+    monkeypatch.delenv("COHERE_API_KEY", raising=False)
+    key_file = tmp_path / "cohere_api_key.local"
+    monkeypatch.setattr(cohere_explain, "KEY_FILE", key_file)
+    client = TestClient(server.app, base_url="http://localhost:5000", client=("127.0.0.1", 50000))
+    batch = client.post("/m31/job/audit_batch", json={
+        "job_id": 68,
+        "scope_id": "bdd10",
+        "qa_budget_pct": 100,
+        "frames": [
+            {"frame": 0, "file_name": "private-data-name.jpg", "image_width": 640, "image_height": 480, "boxes": []},
+            {"frame": 1, "file_name": "private-frame-2.jpg", "image_width": 640, "image_height": 480,
+             "boxes": [{"label": "car", "xyxy": [15, 80, 110, 170]}]},
+        ],
+    })
+    assert batch.status_code == 200, batch.text
+    route = f"/m31/dataset/{batch.json()['batch_id']}/explain"
+    context = client.get(route + "/context")
+    assert context.status_code == 200
+    assert context.json()["dataset_name"] == "CVAT_Job_68"
+    assert set(context.json()["qa_queue"][0]) == {"rank", "file_name"}
+    frame_route = route.removesuffix("/explain") + "/frames/1"
+    frame_report = client.get(frame_route).json()
+    assert frame_report["frame"] == 1
+    assert frame_report["job_id"] == "68"
+    assert frame_report["file_name"] == "private-frame-2.jpg"
+    assert frame_report["n_boxes"] == 1
+    assert frame_report["box_decisions"] == {"review": 1}
+    assert len(frame_report["box_details"]) == 1
+    assert frame_report["box_details"][0]["label"] == "car"
+    assert frame_report["box_details"][0]["width_px"] == 95.0
+    assert frame_report["box_details"][0]["height_px"] == 90.0
+    assert frame_report["box_details"][0]["action"] == "review"
+    assert "missing_confidence" in frame_report["risk_reasons"]
+    assert client.get(frame_route.removesuffix("/1") + "/50").status_code == 404
+    assert "http://localhost:*" in client.get("/hub/cohere-embed").headers["content-security-policy"]
+    assert client.get("/hub").headers["content-security-policy"] == "frame-ancestors 'self'"
+    zero_box_rank = next(row["rank"] for row in batch.json()["qa_queue"] if row["n_boxes"] == 0)
+    question = {"question": "Vì sao ảnh này cần xem lại?", "qa_rank": zero_box_rank}
+    outgoing = []
+
+    def fake_post(url, *, json, headers, timeout, allow_redirects):
+        assert url == "https://api.cohere.com/v2/chat"
+        assert headers["Authorization"] == "Bearer fixture-only-key"
+        assert allow_redirects is False
+        outgoing.append(json)
+        user_msg = json["messages"][-1]["content"]
+        if "=== FRAME" in user_msg:
+            return type("CohereResponse", (), {"status_code": 200, "json": lambda self: {
+                "message": {"content": [{"type": "text", "text": "=== FRAME 0 ===\nZero-box frame 0.\n=== FRAME 1 ===\nCheck Object box_0 car."}]},
+            }})()
+        return type("CohereResponse", (), {"status_code": 200, "json": lambda self: {
+            "message": {"content": [{"type": "text", "text": "Rà xem có đối tượng bị bỏ sót."}]},
+        }})()
+
+    monkeypatch.setattr(cohere_explain.requests, "post", fake_post)
+    settings = "/m31/cohere/settings"
+    assert client.get(settings).json() == {"configured": False, "source": "none"}
+    assert client.post(route, json=question).status_code == 503
+
+    key = "fixture-only-key"
+    external = {"Origin": "https://outside.invalid"}
+    assert client.put(settings, json={"api_key": key}, headers=external).status_code == 403
+    assert client.get(settings, headers={"Origin": "chrome-extension://autocvat-local-test"}).status_code == 200
+    assert client.get(settings, headers={"Origin": "http://localhost:8080"}).status_code == 200
+    assert not key_file.exists()
+    assert client.put(settings, json={"api_key": "invalid key"}).status_code == 422
+    saved = client.put(settings, json={"api_key": key})
+    assert saved.status_code == 200
+    assert saved.json() == {"configured": True, "source": "local"}
+    assert saved.headers["cache-control"] == "no-store"
+    assert key not in saved.text
+    assert key_file.read_text(encoding="utf-8").strip() == key
+    assert client.post(route, json=question, headers=external).status_code == 403
+    assert client.post(route, json={**question, "qa_rank": 50}).status_code == 404
+    assert client.post(route, json={**question, "history": [{"role": "system", "content": "x"}]}).status_code == 422
+    assert outgoing == []
+
+    initial = client.post(route, json=question)
+    assert initial.status_code == 200, initial.text
+    answer = initial.json()["answer"]
+    assert answer == "Rà xem có đối tượng bị bỏ sót."
+    system = outgoing[0]["messages"][0]["content"]
+    context = json.loads(system.split("Dữ liệu audit: ", 1)[1])
+    assert context["zero_box_images"] == 1
+    assert context["qa_reason_counts"]["zero_box"] == 1
+    assert context["qa_reason_counts"]["missing_metadata"] == 1
+    assert context["qa_reason_counts"]["missing_confidence"] == 1
+    assert context["focused_qa_item"]["n_boxes"] == 0
+    assert "private-data-name" not in system
+
+    followup = client.post(route, json={
+        **question,
+        "question": "Tôi nên kiểm tra gì trước?",
+        "history": [
+            {"role": "user", "content": question["question"]},
+            {"role": "assistant", "content": answer},
+        ],
+    })
+    assert followup.status_code == 200
+    turns = outgoing[1]["messages"]
+    assert [turn["role"] for turn in turns] == ["system", "user", "assistant", "user"]
+    assert turns[2]["content"] == answer
+
+    assert client.post(frame_route + "/explain", headers=external).status_code == 403
+    assert client.post(frame_route + "/explain").json()["answer"] == answer
+    focused = json.loads(outgoing[-1]["messages"][0]["content"].split("Dữ liệu audit: ", 1)[1])["focused_frame"]
+    assert focused["frame"] == 1 and focused["n_boxes"] == 1
+    assert focused["box_decisions"] == {"review": 1}
+    assert "box_details" in focused and len(focused["box_details"]) == 1
+    assert "file_name" not in focused
+    calls = len(outgoing)
+    assert client.post(frame_route + "/explain").json()["answer"] == answer
+    assert len(outgoing) == calls
+
+    # Test /explain with frame parameter attaches focused_frame + box_details
+    frame_chat = client.post(route, json={"question": "Check frame 1 object?", "frame": 1})
+    assert frame_chat.status_code == 200
+    fc_sys = json.loads(outgoing[-1]["messages"][0]["content"].split("Dữ liệu audit: ", 1)[1])
+    assert fc_sys["job_id"] == "68"
+    assert fc_sys["focused_frame"]["frame"] == 1
+    assert "file_name" not in fc_sys["focused_frame"]
+
+    # Test multi-pass /explain_full and incremental /explain_pass endpoints without file_name leakage
+    full_resp = client.post(route.removesuffix("/explain") + "/explain_full")
+    assert full_resp.status_code == 200, full_resp.text
+    full_json = full_resp.json()
+    assert full_json["passes"] == 2
+    assert "0" in full_json["frame_explanations"] and "1" in full_json["frame_explanations"]
+    assert "private-data-name" not in outgoing[-1]["messages"][0]["content"]
+
+    pass_ov = client.post(route.removesuffix("/explain") + "/explain_pass", json={"pass_type": "overview", "detail_mode": "concise"})
+    assert pass_ov.status_code == 200, pass_ov.text
+    assert pass_ov.json()["detail_mode"] == "concise" and pass_ov.json()["overview"]
+
+    pass_fr = client.post(route.removesuffix("/explain") + "/explain_pass", json={"pass_type": "frames", "frames": [1], "detail_mode": "detailed"})
+    assert pass_fr.status_code == 200, pass_fr.text
+    assert "1" in pass_fr.json()["frame_explanations"]
+    assert "private-frame-2.jpg" not in outgoing[-1]["messages"][0]["content"]
+
+    monkeypatch.setenv("COHERE_API_KEY", "environment-fixture")
+    assert client.get(settings).json() == {"configured": True, "source": "environment"}
+    assert client.delete(settings).status_code == 409
+    monkeypatch.delenv("COHERE_API_KEY")
+    assert client.delete(settings).json() == {"configured": False, "source": "none"}
+    assert not key_file.exists()
+    assert client.post(route, json=question).status_code == 503
+
+
+def test_false_positive_suppression_ontology_and_flip_tta():
+    from m31_core.label_critic import flip_boxes_horizontal, merge_flip_tta_detections
+
+    client = TestClient(server.app)
+    crowd_valid = [
+        {"box_id": "m1", "label": "motorbike", "xyxy": [100, 300, 180, 420]},
+        {"box_id": "p1", "label": "pedestrian", "xyxy": [110, 290, 165, 410]},
+        {"box_id": "edge_p", "label": "pedestrian", "xyxy": [1220, 360, 1280, 470]},
+        {"box_id": "tw1", "label": "three wheeler", "xyxy": [700, 240, 810, 330]},
+        {"box_id": "distant_m", "label": "motorbike", "xyxy": [440, 200, 462, 226]},
+    ]
+    errors = [
+        {"box_id": "m_dup", "label": "motorbike", "xyxy": [102, 302, 178, 418]},
+        {"box_id": "sliver", "label": "car", "xyxy": [500, 200, 506, 235]},
+        {"box_id": "aspect", "label": "pedestrian", "xyxy": [900, 450, 1080, 465]},
+    ]
+    resp = client.post("/m31/job/audit_batch", json={
+        "job_id": 77,
+        "scope_id": "bdd10",
+        "frames": [{"frame": 0, "image_width": 1280, "image_height": 720, "boxes": crowd_valid + errors}],
+    })
+    assert resp.status_code == 200, resp.text
+    payload = resp.json()
+    details = payload["items"][0]["box_details"]
+    assert all(d["in_supported_scope"] for d in details[:5])
+    assert all(not d["has_actual_error"] and d["box_status"] == "unverified" for d in details[:5])
+    assert all(d["has_actual_error"] and d["box_status"] == "problem" for d in details[5:])
+    assert all(d["p_tp"] is not None for d in details), "box_details must resolve p_tp_or_score"
+
+    # Per-category scores must NOT all collapse to 50.0
+    cat_map = {c["category"]: c for c in payload["summary"]["per_category_metrics"]}
+    assert cat_map["motorcycle"]["category_quality_score"] != 50.0
+    assert cat_map["car"]["category_quality_score"] < cat_map["motorcycle"]["category_quality_score"]
+
+    # Bundled mascot endpoints list animated GIFs first, serve GIF only, and reject invalid/traversal names
+    ml = client.get("/m31/assets/mascots")
+    assert ml.status_code == 200
+    mascots_list = ml.json()["mascots"]
+    assert {"pikachu.gif", "snorlax.gif", "kirby.gif", "nyan.gif"}.issubset(set(mascots_list))
+    for gname in ("pikachu.gif", "snorlax.gif", "kirby.gif", "nyan.gif"):
+        gr = client.get(f"/m31/assets/mascot/{gname}")
+        assert gr.status_code == 200 and gr.headers["content-type"] == "image/gif" and gr.content.startswith(b"GIF8")
+    assert client.get("/m31/assets/mascot/unknown.png").status_code == 404
+    assert client.get("/m31/assets/mascot/..%2Fserver.py").status_code == 404
+
+    # Flip-TTA boosts consistent boxes and attenuates single-view weak predictions
+    orig = [
+        {"box_id": "ok1", "class_canonical": "motorcycle", "xyxy": [100, 200, 180, 310], "confidence": 0.8},
+        {"box_id": "noise1", "class_canonical": "car", "xyxy": [400, 80, 450, 120], "confidence": 0.4},
+    ]
+    back = flip_boxes_horizontal(flip_boxes_horizontal(orig[:1], 1280), 1280)
+    merged, stats = merge_flip_tta_detections(orig, back, iou_thr=0.55)
+    assert stats["flip_consistent_count"] == 1
+    assert merged[0]["flip_consistent"] is True and merged[0]["confidence"] > 0.8
+    assert merged[1]["flip_consistent"] is False and merged[1]["confidence"] < 0.30
 
 
 def test_widget_job_audit_batch_and_gt_guard():
@@ -317,15 +526,124 @@ def test_m31_audit_cvat_existing_empty_and_crosscheck(monkeypatch):
             "baseline": "r2",
             "audit_mode": "cvat_existing",
             "compare_detector": True,
-            "existing_boxes": [{"box_id": "cvat_1", "label": "car", "xyxy": [102, 122, 258, 278]}],
+            "existing_boxes": [
+                {"box_id": "cvat_1", "label": "car", "xyxy": [102, 122, 258, 278]},
+                {"box_id": "cvat_2", "label": "van", "xyxy": [30, 30, 45, 45]},
+                {"box_id": "cvat_3", "label": "bus", "xyxy": [600, 20, 620, 42], "confidence": 0.7},
+            ],
         },
     )
     assert r_proxy.status_code == 200, r_proxy.text
     dp = r_proxy.json()
     assert dp["audit_mode"] == "cvat_existing"
-    assert len(dp["prediction"]["boxes"]) == 1
+    assert len(dp["prediction"]["boxes"]) == 3
     assert dp["prediction"]["boxes"][0]["confidence"] == pytest.approx(0.91, rel=1e-3)
+    assert dp["prediction"]["boxes"][1]["confidence"] == 0.25
+    assert dp["prediction"]["boxes"][2]["confidence"] == 0.7
+    assert dp["confidence_sources"] == {"cvat_1": "detector_overlap", "cvat_2": "fallback", "cvat_3": "cvat"}
+    assert dp["detector_overlap_labels"] == {"cvat_1": "car"}
     assert dp["detector_comparison"]["matched_count"] == 1
     assert len(dp["detector_comparison"]["missing_candidates"]) == 1
     assert dp["detector_comparison"]["missing_candidates"][0]["class_canonical"] == "truck"
     assert dp["m31_audit"]["quality_score"] is not None
+
+
+def test_per_category_dataset_evaluation_and_html_report():
+    from m31_core.batch_audit import render_executive_html_report, run_batch_m31_audit
+
+    items = [
+        {
+            "file_name": "img_01.jpg",
+            "rel_path": "img_01.jpg",
+            "metadata": {"weather": "clear", "scene": "city street", "timeofday": "daytime"},
+            "prediction": {
+                "schema_version": "m31.prediction.v1",
+                "image_id": "img_01",
+                "image_width": 1280,
+                "image_height": 720,
+                "detector_id": "bdd10_best.pt",
+                "scope_id": "bdd10",
+                "boxes": [
+                    {
+                        "box_id": "b1",
+                        "xyxy": [100, 100, 320, 260],
+                        "confidence": 0.92,
+                        "class_canonical": "car",
+                        "class_original": "car",
+                        "in_supported_scope": True,
+                        "raw_immutable": True,
+                    },
+                    {
+                        "box_id": "b2",
+                        "xyxy": [400, 200, 420, 230],
+                        "confidence": 0.22,
+                        "class_canonical": "pedestrian",
+                        "class_original": "pedestrian",
+                        "in_supported_scope": True,
+                        "raw_immutable": True,
+                    },
+                    {
+                        "box_id": "b3",
+                        "xyxy": [500, 150, 620, 260],
+                        "confidence": 0.80,
+                        "class_canonical": "ambulance",
+                        "class_original": "ambulance",
+                        "in_supported_scope": False,
+                        "raw_immutable": True,
+                    },
+                ],
+            },
+        },
+        {
+            "file_name": "img_02.jpg",
+            "rel_path": "img_02.jpg",
+            "metadata": {"weather": "clear", "scene": "city street", "timeofday": "daytime"},
+            "prediction": {
+                "schema_version": "m31.prediction.v1",
+                "image_id": "img_02",
+                "image_width": 1280,
+                "image_height": 720,
+                "detector_id": "bdd10_best.pt",
+                "scope_id": "bdd10",
+                "boxes": [
+                    {
+                        "box_id": "b4",
+                        "xyxy": [200, 150, 450, 350],
+                        "confidence": 0.89,
+                        "class_canonical": "car",
+                        "class_original": "car",
+                        "in_supported_scope": True,
+                        "raw_immutable": True,
+                    },
+                ],
+            },
+        },
+    ]
+
+    bundle = run_batch_m31_audit(items, baseline="r2", qa_budget_pct=50.0)
+    summary = bundle["summary"]
+    per_cat = summary["per_category_metrics"]
+    by_cat = {row["category"]: row for row in per_cat}
+
+    assert set(by_cat.keys()) == {"car", "pedestrian", "ambulance"}
+    assert by_cat["car"]["n_boxes"] == 2
+    assert by_cat["car"]["n_images_present"] == 2
+    assert by_cat["car"]["image_presence_pct"] == 100.0
+    assert by_cat["car"]["box_share_pct"] == 50.0
+    assert by_cat["car"]["is_safety_critical"] is False
+
+    assert by_cat["pedestrian"]["is_safety_critical"] is True
+    assert by_cat["pedestrian"]["low_conf_count"] == 1
+    assert by_cat["pedestrian"]["small_box_count"] == 1
+    assert by_cat["pedestrian"]["risk_level"] == "HIGH_RISK"
+
+    assert by_cat["ambulance"]["in_supported_scope"] is False
+    assert by_cat["ambulance"]["risk_level"] == "HIGH_RISK"
+    assert "out_of_scope" in by_cat["ambulance"]["risk_notes"]
+    assert "ambulance" in summary["per_category_summary"]["high_risk_categories"]
+
+    html_doc = render_executive_html_report("Per-Category Unit Test", bundle)
+    assert "Per-Category Quality Audit" in html_doc
+    assert "Keep / Review / Drop" in html_doc
+    assert "pedestrian" in html_doc
+    assert "ambulance" in html_doc
