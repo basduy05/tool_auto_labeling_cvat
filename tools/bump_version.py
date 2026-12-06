@@ -206,7 +206,7 @@ def main():
 
     # 9. Đồng bộ bundle và đóng gói lại tệp ZIP cố định lẫn gói theo phiên bản.
     write_extension_zip(Path('AutoCVAT_Extension'), Path('AutoCVAT_Extension.zip'))
-    subprocess.run([sys.executable, str(Path(__file__).with_name('propagate_bundle.py'))], check=True)
+    subprocess.run([sys.executable, '-X', 'utf8', str(Path(__file__).with_name('propagate_bundle.py'))], check=True)
     rebuild_extension_zip(new_ver, new_short)
     if updated_readme != readme:
         README.write_bytes(updated_readme.encode("utf-8"))

@@ -2,16 +2,19 @@ import os
 import sys
 import glob
 import logging
+import subprocess
 import time
 import json
 import base64
 import argparse
+from collections import Counter
 import hashlib
 import re
 import unicodedata
 import uuid
 from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
+from threading import Lock
 
 import cv2
 import numpy as np
@@ -43,6 +46,7 @@ from m31_core import (
     evaluate_detections,
     validate_inference_request,
 )
+from m31_core.cohere_explain import AuditQuestion, ExplainPassRequest, cohere_key_status, explain_audit, explain_audit_multipass, explain_audit_pass, update_cohere_key
 from m31_core.guards import reject_ground_truth
 
 logger = logging.getLogger(__name__)
@@ -792,10 +796,25 @@ class FaceLandmarkDetector:
         except Exception as e:
             print(f"[AutoCVAT AI Server] FaceLandmark extract error: {e}")
             return []
+
+
+def get_current_version() -> str:
+    """Đọc động phiên bản từ file VERSION."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    ver_path = os.path.join(base_dir, "VERSION")
+    if os.path.exists(ver_path):
+        try:
+            with open(ver_path, "r", encoding="utf-8") as f:
+                return f.read().strip()
+        except Exception:
+            pass
+    return "0.0.0"
+
+
 app = FastAPI(
     title="AutoCVAT Assistant API Server",
     description="Real-time in-browser auto-annotation engine with smart model evaluation, A/B testing & skeleton/mask/face support",
-    version="2.17.0"
+    version=get_current_version(),
 )
 
 app.add_middleware(
@@ -1269,19 +1288,6 @@ def calculate_attributes(
 
 
 @app.get("/")
-def get_current_version() -> str:
-    """Đọc động phiên bản từ file VERSION."""
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    ver_path = os.path.join(base_dir, "VERSION")
-    if os.path.exists(ver_path):
-        try:
-            with open(ver_path, "r", encoding="utf-8") as f:
-                return f.read().strip()
-        except Exception:
-            pass
-    return "2.8.15"
-
-
 @app.get("/health")
 @app.get("/status")
 def health_check():
@@ -1293,8 +1299,8 @@ def health_check():
     available = get_available_models()
     return {
         "status": "online",
-        "service": "AutoCVAT Assistant API Server v2.17",
-        "version": get_current_version(),
+        "service": f"{app.title} v{app.version}",
+        "version": app.version,
         "device": device,
         "device_name": device_name,
         "installed_models": installed,
@@ -1328,10 +1334,19 @@ def is_remote_newer(rem: str, cur: str) -> bool:
         return False
 
 
+_NO_CONSOLE_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_BACKGROUND_SERVER_FLAGS = _NO_CONSOLE_WINDOW | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+
+def _run_git(*args: str, **kwargs) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", *args], stdin=subprocess.DEVNULL, creationflags=_NO_CONSOLE_WINDOW, **kwargs,
+    )
+
+
 @app.get("/api/update/check")
 def check_for_updates():
     """Kiểm tra xem có commit hoặc code mới trên GitHub Remote không (kết hợp cả raw VERSION, git fetch và commit SHA)."""
-    import subprocess
     import urllib.request
     base_dir = os.path.dirname(os.path.abspath(__file__))
     current_ver = "2.8.12"
@@ -1356,7 +1371,7 @@ def check_for_updates():
     git_dir = os.path.join(base_dir, ".git")
     if os.path.exists(git_dir):
         try:
-            head_res = subprocess.run(["git", "rev-parse", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=4)
+            head_res = _run_git("rev-parse", "HEAD", cwd=base_dir, capture_output=True, text=True, timeout=4)
             if head_res.returncode == 0:
                 local_commit = head_res.stdout.strip()
         except Exception:
@@ -1390,13 +1405,13 @@ def check_for_updates():
     # 3. Kiểm tra qua git fetch cục bộ để so sánh chính xác Commit SHA (phát hiện cả bản vá nhỏ không đổi version)
     if os.path.exists(git_dir):
         try:
-            subprocess.run(["git", "fetch", "origin", "main"], cwd=base_dir, capture_output=True, timeout=12)
-            remote_res = subprocess.run(["git", "rev-parse", "origin/main"], cwd=base_dir, capture_output=True, text=True, timeout=4)
+            _run_git("fetch", "origin", "main", cwd=base_dir, capture_output=True, timeout=12)
+            remote_res = _run_git("rev-parse", "origin/main", cwd=base_dir, capture_output=True, text=True, timeout=4)
             if remote_res.returncode == 0:
                 remote_sha = remote_res.stdout.strip()
                 latest_commit = remote_sha[:7]
                 if local_commit and remote_sha and local_commit != remote_sha:
-                    log_res = subprocess.run(["git", "log", "HEAD..origin/main", "--oneline"], cwd=base_dir, capture_output=True, text=True, timeout=4)
+                    log_res = _run_git("log", "HEAD..origin/main", "--oneline", cwd=base_dir, capture_output=True, text=True, timeout=4)
                     if log_res.returncode == 0:
                         lines = [line.strip() for line in log_res.stdout.strip().split("\n") if line.strip()]
                         if lines:
@@ -1432,14 +1447,14 @@ def check_for_updates():
     can_git_ff = False
     if os.path.exists(git_dir):
         try:
-            st_res = subprocess.run(
-                ["git", "status", "--porcelain", "--untracked-files=normal"],
+            st_res = _run_git(
+                "status", "--porcelain", "--untracked-files=normal",
                 cwd=base_dir, capture_output=True, text=True, timeout=4,
             )
             local_dirty = bool(st_res.returncode == 0 and st_res.stdout.strip())
             if commits_behind > 0:
-                anc_head_in_origin = subprocess.run(
-                    ["git", "merge-base", "--is-ancestor", "HEAD", "origin/main"],
+                anc_head_in_origin = _run_git(
+                    "merge-base", "--is-ancestor", "HEAD", "origin/main",
                     cwd=base_dir, capture_output=True, timeout=4,
                 ).returncode
                 diverged = anc_head_in_origin != 0
@@ -1545,12 +1560,8 @@ def configure_system_autostart(enable: bool = True):
 
 def apply_git_update(base_dir):
     """Update a clean checkout without replacing local edits or commits."""
-    import subprocess
-
     def git(*args, timeout=5):
-        return subprocess.run(
-            ["git", *args], cwd=base_dir, capture_output=True, text=True, timeout=timeout,
-        )
+        return _run_git(*args, cwd=base_dir, capture_output=True, text=True, timeout=timeout)
 
     try:
         status = git("status", "--porcelain", "--untracked-files=normal")
@@ -1587,12 +1598,7 @@ def apply_git_update(base_dir):
 
 def _spawn_restarted_server(base_dir: str) -> None:
     """Spawn a fully detached background server instance after delaying for port release."""
-    import subprocess
-    flags = (
-        getattr(subprocess, "DETACHED_PROCESS", 0)
-        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    )
+    flags = _BACKGROUND_SERVER_FLAGS
     log_path = str((Path(base_dir) / "scratch" / "autocvat_server.log").resolve())
     Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     cmd = [
@@ -1602,7 +1608,7 @@ def _spawn_restarted_server(base_dir: str) -> None:
             "import subprocess, sys, time; "
             "time.sleep(1.5); "
             f"f = open({log_path!r}, 'ab'); "
-            f"subprocess.Popen([sys.executable, 'server.py', '--restart'], cwd={base_dir!r}, "
+            f"subprocess.Popen([sys.executable, '-u', 'server.py'], cwd={base_dir!r}, "
             f"stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, close_fds=True, creationflags={flags!r})"
         ),
     ]
@@ -1620,7 +1626,6 @@ def _spawn_restarted_server(base_dir: str) -> None:
 @app.post("/api/update/apply")
 def apply_update(restart: bool = False, restart_on_local: bool = False):
     """Tự động kéo code mới nhất từ GitHub, cập nhật hệ thống và tự động xóa bỏ toàn bộ thư mục tạm."""
-    import subprocess
     import shutil
     base_dir = os.path.dirname(os.path.abspath(__file__))
     temp_dir = os.path.join(base_dir, "_autocvat_update_tmp")
@@ -1777,7 +1782,7 @@ def apply_update(restart: bool = False, restart_on_local: bool = False):
 
         new_commit = ""
         try:
-            head_res = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=base_dir, capture_output=True, text=True, timeout=3)
+            head_res = _run_git("rev-parse", "--short", "HEAD", cwd=base_dir, capture_output=True, text=True, timeout=3)
             if head_res.returncode == 0:
                 new_commit = head_res.stdout.strip()
         except Exception:
@@ -4178,6 +4183,7 @@ def _run_m31_cvat_existing_audit(
         "weights_sha256": "0" * 64,
     }
     detector_comparison: Optional[Dict[str, Any]] = None
+    detector_scored_classes: Dict[str, str] = {}
     if compare_detector:
         _, det_pred, det_identity = _infer_normalized_from_image_bytes(
             file_bytes,
@@ -4191,7 +4197,7 @@ def _run_m31_cvat_existing_audit(
         )
         identity = det_identity
         if had_missing_conf and norm_pred["boxes"]:
-            _attach_detector_crosscheck_conf(norm_pred, det_pred)
+            detector_scored_classes = _attach_detector_crosscheck_conf(norm_pred, det_pred)
             for box in norm_pred["boxes"]:
                 if box["box_id"] in explicit_confs:
                     box["confidence"] = round(explicit_confs[box["box_id"]], 6)
@@ -4243,6 +4249,17 @@ def _run_m31_cvat_existing_audit(
     resp: Dict[str, Any] = {
         "status": "success",
         "audit_mode": "cvat_existing",
+        "confidence_sources": {
+            box["box_id"]: (
+                "cvat" if box["box_id"] in explicit_confs
+                else "detector_overlap" if box["box_id"] in detector_scored_classes
+                else "fallback"
+            )
+            for box in norm_pred["boxes"]
+        },
+        "detector_overlap_labels": {
+            box_id: label for box_id, label in detector_scored_classes.items() if box_id not in explicit_confs
+        },
         "model_identity": identity,
         "prediction": norm_pred,
         "m31_audit": audit,
@@ -4488,13 +4505,478 @@ def _get_hub_batch_or_404(batch_id: str) -> Dict[str, Any]:
     return entry
 
 
+def _require_local_cohere(request: Request) -> None:
+    from urllib.parse import urlparse
+
+    origin = request.headers.get("origin")
+    local_hosts = {"localhost", "127.0.0.1", "::1", "[::1]"}
+    if (
+        request.client is None
+        or request.client.host not in local_hosts
+        or request.url.hostname not in local_hosts
+    ):
+        raise HTTPException(403, detail="Chỉ có thể dùng Cohere từ M31 Hub chạy trên máy này.")
+    trusted_origin = True
+    is_trusted_local_or_ext = False
+    if origin:
+        if origin == str(request.base_url).rstrip("/") or origin.startswith("chrome-extension://"):
+            is_trusted_local_or_ext = True
+        else:
+            parsed = urlparse(origin)
+            is_trusted_local_or_ext = (
+                parsed.scheme in ("http", "https")
+                and (parsed.hostname or "").lower() in local_hosts
+            )
+        trusted_origin = is_trusted_local_or_ext
+    if (not trusted_origin) or (request.headers.get("sec-fetch-site") == "cross-site" and not is_trusted_local_or_ext):
+        raise HTTPException(403, detail="Chỉ có thể dùng Cohere từ M31 Hub hoặc Extension AutoCVAT trên máy này.")
+
+
+@app.get("/m31/cohere/settings")
+def m31_cohere_settings(request: Request):
+    _require_local_cohere(request)
+    return JSONResponse(cohere_key_status(), headers={"Cache-Control": "no-store"})
+
+
+@app.put("/m31/cohere/settings")
+async def m31_save_cohere_settings(request: Request):
+    _require_local_cohere(request)
+    if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
+        raise HTTPException(415, detail="Yêu cầu cấu hình phải dùng định dạng JSON.")
+    try:
+        data = await request.json()
+    except ValueError:
+        raise HTTPException(400, detail="Không đọc được yêu cầu cấu hình Cohere.") from None
+    if not isinstance(data, dict) or not isinstance(data.get("api_key"), str):
+        raise HTTPException(422, detail="Hãy nhập khóa Cohere.")
+    return JSONResponse(
+        await run_in_threadpool(update_cohere_key, data["api_key"]),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.delete("/m31/cohere/settings")
+def m31_remove_cohere_settings(request: Request):
+    _require_local_cohere(request)
+    return JSONResponse(update_cohere_key(None), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/m31/dataset/{batch_id}/explain/context")
+def m31_dataset_explain_context(batch_id: str, request: Request):
+    """Open the same audit in the Hub when coming from the CVAT widget."""
+    _require_local_cohere(request)
+    try:
+        batch = _get_hub_batch_or_404(batch_id)
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+        raise HTTPException(404, "Kết quả đã hết phiên. Hãy audit lại rồi mở Hỏi Cohere từ kết quả mới.") from None
+    return {
+        "batch_id": batch_id,
+        "dataset_name": batch["dataset_name"],
+        "qa_queue": [
+            {"rank": row["rank"], "file_name": row["file_name"]}
+            for row in batch["audit_bundle"]["qa_queue"]
+        ],
+    }
+
+
+@app.post("/m31/dataset/{batch_id}/explain")
+def m31_dataset_explain(batch_id: str, question: AuditQuestion, request: Request):
+    _require_local_cohere(request)
+    batch = _get_hub_batch_or_404(batch_id)
+    frame_rep = _job_frame_report(batch, question.frame) if question.frame is not None else None
+    return {"answer": explain_audit(batch["audit_bundle"], question, frame_report=frame_rep, job_id=batch.get("job_id"))}
+
+
+@app.post("/m31/dataset/{batch_id}/explain_full")
+async def m31_dataset_explain_full(batch_id: str, request: Request):
+    _require_local_cohere(request)
+    batch = _get_hub_batch_or_404(batch_id)
+    if not cohere_key_status()["configured"]:
+        raise HTTPException(503, "Hãy lưu khóa Cohere trong Cấu hình của AutoCVAT.")
+    frame_items = batch.get("frame_items", {})
+    flagged_reports = []
+    for fnum, item in frame_items.items():
+        route = str(item.audit.get("route") or "")
+        decs = _frame_box_decisions(item)
+        gflags = _frame_geometry_flags(item)
+        has_flag = (
+            route.lower() == "manual"
+            or any(not str(r).startswith("b_upper=") for r in (item.risk_reasons or []))
+            or bool(gflags)
+            or decs.get("review", 0) > 0
+            or decs.get("drop_candidate", 0) > 0
+        )
+        if has_flag:
+            flagged_reports.append(_job_frame_report(batch, fnum))
+    flagged_reports.sort(key=lambda r: (-float(r.get("risk_score") or 0.0), int(r.get("frame") or 0)))
+
+    result = await run_in_threadpool(
+        explain_audit_multipass,
+        batch["audit_bundle"],
+        job_id=batch.get("job_id"),
+        frame_reports=flagged_reports,
+    )
+    with _COHERE_FRAME_LOCK:
+        answers = batch.setdefault("frame_explanations", {})
+        for fnum, txt in result.get("frame_explanations", {}).items():
+            answers[int(fnum)] = txt
+    return {
+        "overview": result.get("overview", ""),
+        "frame_explanations": {str(k): v for k, v in result.get("frame_explanations", {}).items()},
+        "passes": int(result.get("passes", 1)),
+        "total_flagged": int(result.get("total_flagged", len(flagged_reports))),
+        "model_used": result.get("model_used", ""),
+    }
+
+
+@app.post("/m31/dataset/{batch_id}/explain_pass")
+async def m31_dataset_explain_pass(batch_id: str, body: ExplainPassRequest, request: Request):
+    _require_local_cohere(request)
+    batch = _get_hub_batch_or_404(batch_id)
+    if not cohere_key_status()["configured"]:
+        raise HTTPException(503, "Hãy lưu khóa Cohere trong Cấu hình của AutoCVAT.")
+    frame_reports = []
+    if body.pass_type == "frames":
+        for fnum in body.frames:
+            if fnum in batch.get("frame_items", {}):
+                frame_reports.append(_job_frame_report(batch, int(fnum)))
+    res = await run_in_threadpool(
+        explain_audit_pass,
+        batch["audit_bundle"],
+        job_id=batch.get("job_id"),
+        frame_reports=frame_reports,
+        pass_type=body.pass_type,
+        detail_mode=body.detail_mode,
+    )
+    if res.get("frame_explanations"):
+        with _COHERE_FRAME_LOCK:
+            answers = batch.setdefault("frame_explanations", {})
+            for fnum, txt in res["frame_explanations"].items():
+                answers[int(fnum)] = txt
+    return {
+        "overview": res.get("overview"),
+        "frame_explanations": {str(k): v for k, v in (res.get("frame_explanations") or {}).items()},
+        "model_used": res.get("model_used", ""),
+        "detail_mode": res.get("detail_mode", body.detail_mode),
+    }
+
+
+def _frame_geometry_flags(item) -> Dict[str, int]:
+    return dict(Counter(
+        reason.rsplit(":", 1)[-1] for reason in item.audit.get("reasons", [])
+        if reason.startswith("autoqc:")
+    ))
+
+
+def _frame_box_decisions(item) -> Dict[str, int]:
+    return dict(Counter(row["action"] for row in item.audit.get("box_decisions", [])))
+
+
+_SAFETY_CRITICAL_LABELS = {
+    "pedestrian", "rider", "person", "bicycle", "motorcycle", "traffic light", "traffic sign",
+}
+
+
+def _box_iou_xyxy(a: Sequence[float], b: Sequence[float]) -> float:
+    x1 = max(float(a[0]), float(b[0]))
+    y1 = max(float(a[1]), float(b[1]))
+    x2 = min(float(a[2]), float(b[2]))
+    y2 = min(float(a[3]), float(b[3]))
+    iw = max(0.0, x2 - x1)
+    ih = max(0.0, y2 - y1)
+    inter = iw * ih
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(1e-6, (float(a[2]) - float(a[0])) * (float(a[3]) - float(a[1])))
+    area_b = max(1e-6, (float(b[2]) - float(b[0])) * (float(b[3]) - float(b[1])))
+    return inter / max(1e-6, area_a + area_b - inter)
+
+
+def _frame_box_details(
+    item,
+    *,
+    visual_verdicts: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Build precision per-box inspection details separating frame warnings from actual box errors (CRC/ObjectLab)."""
+    boxes = item.prediction.get("boxes", []) or []
+    decs = item.audit.get("box_decisions", []) or []
+    dec_by_id = {str(d.get("box_id")): d for d in decs if d.get("box_id") is not None}
+    risk_reasons = item.risk_reasons or []
+    conf_missing = any("missing_confidence" in str(r) for r in risk_reasons)
+    img_w = max(1.0, float(getattr(item, "width", 1280) or 1280))
+    img_h = max(1.0, float(getattr(item, "height", 720) or 720))
+    img_area = max(1.0, img_w * img_h)
+
+    # Parse AutoQC flags recorded on item.audit["reasons"] ("autoqc:<box_id>:<flag>")
+    autoqc_by_id: Dict[str, List[str]] = {}
+    for reason in item.audit.get("reasons", []) or []:
+        rstr = str(reason)
+        if rstr.startswith("autoqc:"):
+            parts = rstr.split(":", 2)
+            if len(parts) == 3:
+                autoqc_by_id.setdefault(parts[1], []).append(parts[2])
+
+    # Pairwise same-class duplicate detection (IoU >= 0.85)
+    norm_xyxy: List[List[float]] = []
+    norm_labels: List[str] = []
+    for b in boxes:
+        xy = [float(v) for v in (b.get("xyxy") or [0.0, 0.0, 0.0, 0.0])[:4]]
+        while len(xy) < 4:
+            xy.append(0.0)
+        norm_xyxy.append(xy)
+        norm_labels.append(str(b.get("class_canonical") or b.get("class_original") or b.get("label") or "unknown").lower())
+
+    dup_peers: Dict[int, int] = {}
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            if norm_labels[i] == norm_labels[j] and _box_iou_xyxy(norm_xyxy[i], norm_xyxy[j]) >= 0.85:
+                area_i = max(0.0, norm_xyxy[i][2] - norm_xyxy[i][0]) * max(0.0, norm_xyxy[i][3] - norm_xyxy[i][1])
+                area_j = max(0.0, norm_xyxy[j][2] - norm_xyxy[j][0]) * max(0.0, norm_xyxy[j][3] - norm_xyxy[j][1])
+                if area_j <= area_i:
+                    dup_peers.setdefault(j, i)
+                else:
+                    dup_peers.setdefault(i, j)
+
+    vmap = visual_verdicts or {}
+    details: List[Dict[str, Any]] = []
+    for idx, b in enumerate(boxes):
+        bid = str(b.get("box_id") or f"box_{idx}")
+        obj_id = bid[5:] if bid.startswith("cvat_") else bid
+        dec = dec_by_id.get(bid)
+        if dec is None and idx < len(decs):
+            dec = decs[idx]
+        dec = dec or {}
+        label = str(b.get("class_canonical") or b.get("class_original") or b.get("canonical_label") or b.get("label") or "unknown")
+        orig_label = str(b.get("class_original") or label)
+        conf = round(float(b.get("confidence", 0.0)), 3)
+        p_tp_raw = dec.get("p_tp") if dec.get("p_tp") is not None else dec.get("p_tp_or_score")
+        p_tp = round(float(p_tp_raw), 3) if p_tp_raw is not None else None
+        action = str(dec.get("action") or "review")
+        in_scope = bool(b.get("in_supported_scope", True))
+        is_safety = label.lower() in _SAFETY_CRITICAL_LABELS
+        xyxy = [round(v, 1) for v in norm_xyxy[idx]]
+        w_px = round(max(0.0, xyxy[2] - xyxy[0]), 1)
+        h_px = round(max(0.0, xyxy[3] - xyxy[1]), 1)
+        area_pct = round((w_px * h_px) / img_area * 100.0, 2)
+        aspect = w_px / max(1e-6, h_px)
+        is_small = bool(w_px < 12.0 or h_px < 12.0 or area_pct < 0.02)
+        is_extreme_aspect = bool((w_px > 0 and h_px > 0) and (aspect > 8.0 or aspect < 0.125))
+        is_dup = idx in dup_peers
+        qc_flags = list(autoqc_by_id.get(bid, []))
+
+        vis = vmap.get(bid) or {}
+        vis_type = vis.get("error_type")  # None | 'verified_ok' | 'suspected_spurious' | 'class_conflict' | 'localization_mismatch'
+
+        # Separate real box errors (CRC / AutoQC / Visual Critic) from job-level missing confidence
+        real_errors: List[str] = []
+        notes: List[str] = []
+        if vis_type == "suspected_spurious":
+            real_errors.append(str(vis.get("reason") or "Visual Critic + Flip-TTA nghi ngờ box dư / nhiễu nền."))
+        elif vis_type == "class_conflict":
+            real_errors.append(str(vis.get("reason") or f"Visual Critic nghi sai lớp -> '{vis.get('critic_label')}'."))
+        elif vis_type == "localization_mismatch":
+            real_errors.append(str(vis.get("reason") or f"Biên box lệch so với ảnh thật (IoU={vis.get('iou')})."))
+        if is_dup:
+            peer_id = str(boxes[dup_peers[idx]].get("box_id") or dup_peers[idx])
+            real_errors.append(f"Box trùng lặp cùng nhãn (IoU >= 0.85 với {peer_id}): cần xóa 1 box thừa.")
+        if is_extreme_aspect:
+            real_errors.append(f"Tỷ lệ khung hình méo bất thường ({w_px:.0f}x{h_px:.0f}px): kiểm tra lại biên object.")
+        if is_small:
+            real_errors.append(f"Kích thước quá nhỏ ({w_px:.0f}x{h_px:.0f}px, {area_pct:.2f}% ảnh): dễ là box nhấp nhầm hoặc quá mờ.")
+        severe_qc = [f for f in qc_flags if f == "degenerate_shape"]
+        info_qc = [f for f in qc_flags if f != "degenerate_shape"]
+        if severe_qc:
+            real_errors.append("Hình dạng box suy biến (AutoQC degenerate_shape): kích thước không hợp lệ.")
+        if info_qc:
+            notes.append("Thông tin hình học phụ: " + ", ".join(info_qc) + ".")
+        if action == "drop_candidate":
+            real_errors.append(f"Xác suất đúng thấp (p_tp={p_tp if p_tp is not None else 'N/A'}): đề xuất kiểm tra kỹ hoặc xóa.")
+        if (not conf_missing) and ((conf < 0.40) or (is_safety and conf < 0.55)):
+            real_errors.append(f"Độ tin cậy detector thấp (conf={conf:.2f}).")
+
+        if conf_missing:
+            notes.append("Nhãn CVAT do người gán (chưa có confidence gốc).")
+        if not in_scope:
+            notes.append(f"Nhãn '{orig_label}' nằm ngoài BDD10 chuẩn — cần người gán nhãn xác nhận.")
+        if is_safety and real_errors:
+            notes.append("Thuộc nhóm nhãn an toàn (safety-critical): ưu tiên xử lý sớm.")
+
+        has_actual_error = len(real_errors) > 0
+        if has_actual_error:
+            box_status = "problem"
+            rec = "ĐỀ XUẤT SỬA HOẶC XÓA" if (vis_type == "suspected_spurious" or is_dup or action == "drop_candidate") else "CẦN KIỂM TRA / CHỈNH BIÊN"
+        elif vis_type == "verified_ok" or action == "keep":
+            box_status = "ok"
+            rec = "ĐÃ XÁC MINH · GIỮ NGUYÊN"
+            if not notes:
+                notes.append("Box hợp lệ hình học" + (" và đã khớp Critic Flip-TTA." if vis_type == "verified_ok" else "."))
+        else:
+            box_status = "unverified"
+            rec = "HỢP LỆ HÌNH HỌC"
+            notes.append("Không có lỗi hình học/trùng lặp; chưa đối chiếu detector ảnh thật.")
+
+        details.append({
+            "box_id": bid,
+            "object_id": obj_id,
+            "label": orig_label if orig_label != label else label,
+            "canonical_label": label,
+            "confidence": conf,
+            "confidence_missing": conf_missing,
+            "p_tp": p_tp,
+            "action": action,
+            "box_status": box_status,
+            "has_actual_error": has_actual_error,
+            "visual_verdict": vis_type,
+            "flip_tta_consistent": vis.get("flip_consistent"),
+            "suggested_xyxy": vis.get("suggested_xyxy"),
+            "recommendation": rec,
+            "in_supported_scope": in_scope,
+            "is_safety_critical": is_safety,
+            "xyxy": xyxy,
+            "width_px": w_px,
+            "height_px": h_px,
+            "area_pct": area_pct,
+            "is_small": is_small,
+            "issue_reasons": real_errors if real_errors else notes,
+        })
+    return details
+
+
+def _frame_triage_priority(item, box_details: List[Dict[str, Any]]) -> Tuple[str, int]:
+    n_err = sum(1 for d in box_details if d.get("has_actual_error"))
+    n_boxes = len(box_details)
+    if n_err > 0 or n_boxes == 0:
+        return "HIGH", n_err
+    if any(not d.get("in_supported_scope", True) for d in box_details) or n_boxes >= 12:
+        return "MEDIUM", 0
+    return "LOW", 0
+
+
+def _job_frame_report(batch: Dict[str, Any], frame: int) -> Dict[str, Any]:
+    item = batch.get("frame_items", {}).get(frame)
+    if item is None:
+        raise HTTPException(404, "Frame này chưa có trong kết quả audit. Hãy quét lại Job.")
+    vmap = batch.get("visual_verdicts", {}).get(frame)
+    missed = batch.get("visual_missed", {}).get(frame, [])
+    details = _frame_box_details(item, visual_verdicts=vmap)
+    triage_pri, actual_err_count = _frame_triage_priority(item, details)
+    return {
+        "job_id": batch.get("job_id"),
+        "frame": frame,
+        "file_name": item.file_name,
+        "route": item.audit.get("route"),
+        "quality_score": item.audit.get("quality_score"),
+        "expected_edit_burden": item.audit.get("expected_edit_burden"),
+        "interval": item.audit.get("interval"),
+        "n_boxes": len(item.prediction.get("boxes", [])),
+        "actual_problem_boxes": actual_err_count,
+        "triage_priority": triage_pri,
+        "image_size": [item.width, item.height],
+        "risk_score": item.risk_score,
+        "risk_reasons": item.risk_reasons,
+        "geometry_flags": _frame_geometry_flags(item),
+        "box_decisions": _frame_box_decisions(item),
+        "box_details": details,
+        "suspected_missed": missed,
+        "visual_verified": bool(vmap is not None),
+    }
+
+
+@app.get("/m31/dataset/{batch_id}/frames/{frame}")
+def m31_dataset_frame_report(batch_id: str, frame: int, request: Request):
+    _require_local_cohere(request)
+    return _job_frame_report(_get_hub_batch_or_404(batch_id), frame)
+
+
+_COHERE_FRAME_LOCK = Lock()
+
+
+@app.post("/m31/dataset/{batch_id}/frames/{frame}/explain")
+def m31_dataset_explain_frame(batch_id: str, frame: int, request: Request):
+    _require_local_cohere(request)
+    batch = _get_hub_batch_or_404(batch_id)
+    report = _job_frame_report(batch, frame)
+    if not cohere_key_status()["configured"]:
+        raise HTTPException(503, "Hãy lưu khóa Cohere trong Cấu hình của AutoCVAT.")
+    with _COHERE_FRAME_LOCK:
+        answers = batch.setdefault("frame_explanations", {})
+        if frame in answers:
+            return {"answer": answers[frame]}
+        pending = batch.setdefault("pending_frame_explanations", set())
+        if frame in pending:
+            raise HTTPException(409, "Cohere đang tạo giải thích cho frame này. Hãy thử lại sau.")
+        pending.add(frame)
+
+    try:
+        prompt = AuditQuestion(
+            question=(
+                f"Giải thích chi tiết các dấu hiệu ở Job #{batch.get('job_id') or 'active'}, Frame {frame}, "
+                "nêu rõ từng Object ID có vấn đề, giải thích vị trí trong 3 luồng (Full-assisted, Hybrid-assisted, Manual) và thứ tự sửa cụ thể trên CVAT."
+            )
+        )
+        answer = explain_audit(batch["audit_bundle"], prompt, frame_report=report, job_id=batch.get("job_id"))
+        with _COHERE_FRAME_LOCK:
+            answers[frame] = answer
+        return {"answer": answer}
+    finally:
+        with _COHERE_FRAME_LOCK:
+            pending.discard(frame)
+
+
+_M31_MASCOT_DIR = Path(__file__).resolve().parent / "web_client" / "assets" / "mascots"
+
+
+def _list_m31_mascots() -> list[str]:
+    """List mascot GIF filenames in the mascots folder."""
+    if not _M31_MASCOT_DIR.is_dir():
+        return []
+    return sorted(e.name for e in _M31_MASCOT_DIR.iterdir() if e.is_file() and e.suffix.lower() == ".gif")
+
+
+@app.get("/m31/assets/mascots")
+def m31_list_mascots():
+    """Return available mascot GIF filenames."""
+    return {"mascots": _list_m31_mascots()}
+
+
+@app.get("/m31/assets/mascot/{name}")
+def m31_report_mascot(name: str):
+    """Serve mascot GIFs safely with strict filename sanitization."""
+    import re as _re
+
+    if not _re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name) or ".." in name:
+        raise HTTPException(status_code=404, detail="Mascot not found.")
+    if Path(name).suffix.lower() != ".gif":
+        raise HTTPException(status_code=404, detail="Mascot format not supported.")
+    base_resolved = _M31_MASCOT_DIR.resolve()
+    path = (_M31_MASCOT_DIR / name).resolve()
+    if path.parent != base_resolved or not path.is_file():
+        raise HTTPException(status_code=404, detail="Mascot file missing on server.")
+    return FileResponse(
+        str(path),
+        media_type="image/gif",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/hub")
-def m31_control_hub():
-    """Serve the M31 Dataset Audit & Smart CVAT Orchestrator Control Hub."""
+@app.get("/hub/cohere-embed")
+def m31_control_hub(request: Request):
+    """Serve the full Hub or a compact view for trusted CVAT pages."""
     hub_path = Path(__file__).resolve().parent / "web_client" / "m31_hub.html"
     if not hub_path.is_file():
         raise HTTPException(status_code=404, detail="web_client/m31_hub.html not found.")
-    return FileResponse(str(hub_path), media_type="text/html; charset=utf-8")
+    embedded = request.url.path.endswith("/cohere-embed")
+    ancestors = (
+        "'self' http://localhost:* http://127.0.0.1:* https://app.cvat.ai https://cvat.edufun.ai"
+        if embedded else "'self'"
+    )
+    return FileResponse(
+        str(hub_path), media_type="text/html; charset=utf-8",
+        headers={"Content-Security-Policy": f"frame-ancestors {ancestors}", "Referrer-Policy": "no-referrer"},
+    )
 
 
 @app.post("/m31/telemetry/convert")
@@ -4932,13 +5414,21 @@ async def m31_job_audit_batch(request: Request):
     default_meta = body.get("default_metadata")
 
     items_input = []
+    seen_frames = set()
+    seen_ids = set()
     missing_conf_count = 0
     for f in frames:
         if not isinstance(f, dict):
             continue
         frame_num = int(f.get("frame", 0))
         fname = str(f.get("file_name") or f"frame_{frame_num}.jpg")
+        if frame_num < 0 or frame_num in seen_frames:
+            raise HTTPException(422, "Số frame phải hợp lệ và duy nhất trong Job.")
+        seen_frames.add(frame_num)
         img_id = str(f.get("image_id") or Path(fname).stem or f"frame_{frame_num}")
+        while img_id in seen_ids:
+            img_id += f"_{frame_num}"
+        seen_ids.add(img_id)
         w = int(f.get("image_width") or 1280)
         h = int(f.get("image_height") or 720)
         pred, had_missing, _ = build_prediction_record(
@@ -4986,23 +5476,152 @@ async def m31_job_audit_batch(request: Request):
     job_label = str(body.get("job_id") or "active")
     batch_id = f"wjob_{re.sub(r'[^A-Za-z0-9_-]', '', job_label)}_{uuid.uuid4().hex[:6]}"
     title = f"CVAT_Job_{job_label}"
+    frame_map = {item["image_id"]: item["frame"] for item in items_input}
+    frame_items = {frame_map[item.image_id]: item for item in bundle["items"]}
     _M31_HUB_BATCHES[batch_id] = {
         "batch_id": batch_id,
+        "job_id": job_label,
         "dataset_name": title,
         "scope_id": scope_id,
         "batch_dir": None,
         "audit_bundle": bundle,
         "image_bytes_by_id": {},
         "html_report": render_executive_html_report(title, bundle),
+        "frame_items": frame_items,
     }
 
-    frame_map = {str(x["image_id"]): int(x["frame"]) for x in items_input}
     res = _serialize_batch_preview(batch_id, bundle)
     for row in res["items"]:
-        row["frame"] = frame_map.get(row["image_id"], 0)
+        row["job_id"] = job_label
+        row["frame"] = frame_map[row["image_id"]]
+        item = frame_items[row["frame"]]
+        row["geometry_flags"] = _frame_geometry_flags(item)
+        row["box_decisions"] = _frame_box_decisions(item)
+        details = _frame_box_details(item)
+        triage_pri, actual_err_cnt = _frame_triage_priority(item, details)
+        row["box_details"] = details
+        row["actual_problem_boxes"] = actual_err_cnt
+        row["triage_priority"] = triage_pri
     for qrow in res["qa_queue"]:
         qrow["frame"] = frame_map.get(qrow["image_id"], 0)
     return res
+
+
+@app.post("/m31/job/verify_frame_visual")
+async def m31_job_verify_frame_visual(request: Request):
+    """Run ObjectLab Visual Critic + Horizontal-Flip TTA on a batch frame and cache per-box verdicts."""
+    from m31_core.label_critic import (
+        audit_cvat_frame_with_critic,
+        discover_available_critics,
+        flip_boxes_horizontal,
+        merge_flip_tta_detections,
+    )
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    batch_id = str(body.get("batch_id") or "")
+    batch = _get_hub_batch_or_404(batch_id)
+    try:
+        frame = int(body.get("frame"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Invalid frame number.")
+    item = batch.get("frame_items", {}).get(frame)
+    if item is None:
+        raise HTTPException(status_code=404, detail=f"Frame {frame} not found in batch.")
+
+    raw_b64 = str(body.get("image_base64") or "")
+    if "," in raw_b64 and raw_b64.strip().lower().startswith("data:"):
+        raw_b64 = raw_b64.split(",", 1)[1]
+    if not raw_b64:
+        raise HTTPException(status_code=400, detail="image_base64 is required for visual Flip-TTA verification.")
+    try:
+        img_bytes = base64.b64decode(raw_b64, validate=True)
+        arr = np.frombuffer(img_bytes, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            raise ValueError("Could not decode image")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid image_base64: {exc}")
+
+    use_flip_tta = bool(body.get("use_flip_tta", True))
+    root_dir = Path(__file__).resolve().parent
+    requested_models = body.get("critic_models")
+    if not requested_models:
+        catalog = discover_available_critics(root_dir)
+        requested_models = catalog.get("recommended_committee") or ["yolo11m.pt"]
+    if isinstance(requested_models, str):
+        requested_models = [m.strip() for m in requested_models.split(",") if m.strip()]
+
+    def _run_visual():
+        h_img, w_img = img.shape[:2]
+        flipped_img = cv2.flip(img, 1) if use_flip_tta else None
+        critic_outputs = []
+        tta_reports = []
+        for mname in requested_models[:2]:
+            orig_out = _run_single_critic_on_image(img, mname, conf=0.25, iou=0.60, imgsz=640)
+            if flipped_img is not None:
+                flip_out = _run_single_critic_on_image(flipped_img, mname, conf=0.25, iou=0.60, imgsz=640)
+                back_boxes = flip_boxes_horizontal(flip_out["boxes"], w_img)
+                merged_boxes, tta_stat = merge_flip_tta_detections(orig_out["boxes"], back_boxes, iou_thr=0.55)
+                orig_out["boxes"] = merged_boxes
+                tta_reports.append({"model": mname, **tta_stat})
+            critic_outputs.append(orig_out)
+
+        cvat_in = [
+            {
+                "box_id": str(b.get("box_id") or f"box_{i}"),
+                "label": str(b.get("class_original") or b.get("class_canonical") or "unknown"),
+                "xyxy": b["xyxy"],
+                "confidence": None,
+            }
+            for i, b in enumerate(item.prediction.get("boxes", []) or [])
+        ]
+        audit_res = audit_cvat_frame_with_critic(
+            image_id=item.image_id,
+            image_width=int(w_img),
+            image_height=int(h_img),
+            cvat_boxes=cvat_in,
+            critic_outputs=critic_outputs,
+            source_model_name=str(item.prediction.get("model_requested") or "cvat_existing"),
+        )
+        return audit_res, tta_reports
+
+    audit_res, tta_reports = await run_in_threadpool(_run_visual)
+
+    vmap: Dict[str, Dict[str, Any]] = {}
+    for ok_row in audit_res.get("verified_ok", []):
+        vmap[str(ok_row["box_id"])] = {"error_type": "verified_ok", "iou": ok_row.get("iou"), "flip_consistent": True}
+    for sp in audit_res.get("candidates", {}).get("suspected_spurious", []):
+        vmap[str(sp["box_id"])] = {"error_type": "suspected_spurious", "reason": sp.get("reason")}
+    for cc in audit_res.get("candidates", {}).get("class_conflict", []):
+        vmap[str(cc["box_id"])] = {"error_type": "class_conflict", "critic_label": cc.get("critic_label"), "reason": cc.get("reason")}
+    for lm in audit_res.get("candidates", {}).get("localization_mismatch", []):
+        vmap[str(lm["box_id"])] = {"error_type": "localization_mismatch", "iou": lm.get("iou"), "suggested_xyxy": lm.get("suggested_xyxy"), "reason": lm.get("reason")}
+
+    missed = audit_res.get("candidates", {}).get("suspected_missed", [])
+    with _COHERE_FRAME_LOCK:
+        batch.setdefault("visual_verdicts", {})[frame] = vmap
+        batch.setdefault("visual_missed", {})[frame] = missed
+        # Invalidate cached explanation if visual verification updated verdicts
+        batch.get("frame_explanations", {}).pop(frame, None)
+
+    details = _frame_box_details(item, visual_verdicts=vmap)
+    triage_pri, actual_err_cnt = _frame_triage_priority(item, details)
+    return {
+        "status": "success",
+        "batch_id": batch_id,
+        "frame": frame,
+        "qa_verdict": audit_res.get("qa_verdict"),
+        "label_quality_score": audit_res.get("label_quality_score"),
+        "actual_problem_boxes": actual_err_cnt,
+        "triage_priority": triage_pri,
+        "tide_counts": audit_res.get("tide_counts"),
+        "box_details": details,
+        "suspected_missed": missed,
+        "flip_tta_stats": tta_reports,
+    }
 
 
 # ==============================================================================
@@ -5060,12 +5679,13 @@ def _run_single_critic_on_image(
     }
 
 
+_M31_SAM3_ROUTE_LOCK = Lock()
 _M31_SAM3_STATE: Dict[str, Any] = {
     "enabled": False,
     "active_mode": "off",  # off | remote | offline_cache | local
     "remote_url": "",
     "remote_gpu_name": "",
-    "connection_source": "none",  # none | local_pair | manual | shared_registry
+    "connection_source": "none",  # none | local_pair | personal_colab | manual | shared_registry
     "user_opted_out": False,
     "shared_worker_version": "",
     "shared_host_label": "",
@@ -5106,6 +5726,10 @@ def _probe_local_sam3_worker(host: str = "127.0.0.1", port: int = 8001, timeout:
 _SAM3_COLAB_CONFIG_PATH = Path(__file__).resolve().parent / "m31" / "sam3_colab_config.json"
 
 
+def _sam3_local_colab_config_path() -> Path:
+    return _SAM3_COLAB_CONFIG_PATH.with_suffix(".local.json")
+
+
 def _load_sam3_colab_config() -> Dict[str, Any]:
     """Load persisted Google Colab direct URL, shared registry & team auth settings."""
     default_cfg: Dict[str, Any] = {
@@ -5116,14 +5740,15 @@ def _load_sam3_colab_config() -> Dict[str, Any]:
         "prefer_github_direct": False,
         "updated_at": "",
     }
-    try:
-        if _SAM3_COLAB_CONFIG_PATH.is_file():
-            raw = json.loads(_SAM3_COLAB_CONFIG_PATH.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                raw.pop("team_api_key", None)  # secret is never read from the committed JSON
-                default_cfg.update(raw)
-    except Exception:
-        pass
+    for path in (_SAM3_COLAB_CONFIG_PATH, _sam3_local_colab_config_path()):
+        try:
+            if path.is_file():
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    raw.pop("team_api_key", None)  # Never load a team key from configuration JSON.
+                    default_cfg.update(raw)
+        except (OSError, ValueError):
+            continue
     default_cfg["team_api_key"] = _load_sam3_team_key()
     return default_cfg
 
@@ -5157,8 +5782,9 @@ def _save_sam3_colab_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
         "prefer_github_direct": bool(cfg.get("prefer_github_direct", False)),
         "updated_at": str(cfg.get("updated_at") or datetime.now(timezone.utc).isoformat()),
     }
-    _SAM3_COLAB_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    _SAM3_COLAB_CONFIG_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path = _sam3_local_colab_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return out
 
 
@@ -5186,7 +5812,7 @@ def _fetch_shared_registry_record(registry_url: str, timeout: float = 4.0) -> Di
         registry_url,
         timeout=timeout,
         allow_redirects=True,
-        headers={"User-Agent": "AutoCVAT/2.17", "Cache-Control": "no-cache"},
+        headers={"User-Agent": f"AutoCVAT/{app.version}", "Cache-Control": "no-cache"},
     )
     resp.raise_for_status()
     data = resp.json()
@@ -5206,7 +5832,7 @@ def _fetch_shared_registry_record(registry_url: str, timeout: float = 4.0) -> Di
     }
 
 
-def _discover_shared_sam3_worker(force: bool = False) -> Dict[str, Any]:
+def _discover_shared_sam3_worker(force: bool = False, *, switch_to_shared: bool = False) -> Dict[str, Any]:
     """Discover shared team Colab GPU worker from Drive/Gist registry and auto-enable when live."""
     from m31_core.sam3_critic import check_sam3_remote_health
 
@@ -5221,7 +5847,7 @@ def _discover_shared_sam3_worker(force: bool = False) -> Dict[str, Any]:
 
     now = time.time()
     last_ts = float(_M31_SAM3_STATE.get("_shared_checked_at") or 0.0)
-    if not force and (now - last_ts) < 30.0:
+    if not (force or switch_to_shared) and (now - last_ts) < 30.0:
         cur_src = str(_M31_SAM3_STATE.get("connection_source") or "")
         return {
             "configured": True,
@@ -5246,24 +5872,22 @@ def _discover_shared_sam3_worker(force: bool = False) -> Dict[str, Any]:
 
     cand_url = rec.get("remote_url") or ""
     if not cand_url:
-        if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
-            _M31_SAM3_STATE["enabled"] = False
-            _M31_SAM3_STATE["active_mode"] = "off"
-            _M31_SAM3_STATE["remote_url"] = ""
-            _M31_SAM3_STATE["remote_gpu_name"] = ""
-            _M31_SAM3_STATE["connection_source"] = "none"
+        with _M31_SAM3_ROUTE_LOCK:
+            if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
+                _M31_SAM3_STATE.update(
+                    enabled=False, active_mode="off", remote_url="", remote_gpu_name="", connection_source="none",
+                )
         _M31_SAM3_STATE["_shared_last_status"] = "host_offline"
         return {"configured": True, "online": False, "detail": "Host Colab hiện đang tắt hoặc ngủ."}
 
     try:
         r_health = check_sam3_remote_health(cand_url, timeout=3.5, api_key=team_key or None)
     except Exception as e:
-        if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
-            _M31_SAM3_STATE["enabled"] = False
-            _M31_SAM3_STATE["active_mode"] = "off"
-            _M31_SAM3_STATE["remote_url"] = ""
-            _M31_SAM3_STATE["remote_gpu_name"] = ""
-            _M31_SAM3_STATE["connection_source"] = "none"
+        with _M31_SAM3_ROUTE_LOCK:
+            if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
+                _M31_SAM3_STATE.update(
+                    enabled=False, active_mode="off", remote_url="", remote_gpu_name="", connection_source="none",
+                )
         _M31_SAM3_STATE["_shared_last_status"] = "unreachable"
         return {
             "configured": True,
@@ -5271,6 +5895,10 @@ def _discover_shared_sam3_worker(force: bool = False) -> Dict[str, Any]:
             "remote_url": cand_url,
             "detail": f"Host Colab không phản hồi ({e}).",
         }
+
+    if (r_health or {}).get("worker_mode") == "personal":
+        _M31_SAM3_STATE["_shared_last_status"] = "personal_worker"
+        return {"configured": True, "online": False, "detail": "Shared Registry đang trỏ tới một Colab cá nhân."}
 
     gpu_name = str(((r_health or {}).get("hardware") or {}).get("gpu_name") or rec.get("gpu_name") or "Shared Colab GPU FP16")
     worker_ver = str((r_health or {}).get("worker_version") or rec.get("worker_version") or "")
@@ -5281,16 +5909,17 @@ def _discover_shared_sam3_worker(force: bool = False) -> Dict[str, Any]:
         _M31_SAM3_STATE["shared_host_label"] = host_lbl
     _M31_SAM3_STATE["_shared_last_status"] = "online"
 
-    cur_src = str(_M31_SAM3_STATE.get("connection_source") or "none")
-    can_apply = force or (auto_on and not _M31_SAM3_STATE.get("user_opted_out"))
-    if can_apply and (force or not _M31_SAM3_STATE.get("remote_url") or cur_src in ("none", "shared_registry")):
-        _M31_SAM3_STATE["remote_url"] = cand_url
-        _M31_SAM3_STATE["remote_gpu_name"] = gpu_name
-        _M31_SAM3_STATE["enabled"] = True
-        _M31_SAM3_STATE["active_mode"] = "remote"
-        _M31_SAM3_STATE["connection_source"] = "shared_registry"
-        if force:
-            _M31_SAM3_STATE["user_opted_out"] = False
+    with _M31_SAM3_ROUTE_LOCK:
+        cur_src = str(_M31_SAM3_STATE.get("connection_source") or "none")
+        can_apply = switch_to_shared or ((force or auto_on) and not _M31_SAM3_STATE.get("user_opted_out"))
+        can_replace = switch_to_shared or not _M31_SAM3_STATE.get("remote_url") or cur_src in ("none", "shared_registry")
+        if can_apply and can_replace:
+            _M31_SAM3_STATE.update(
+                remote_url=cand_url, remote_gpu_name=gpu_name,
+                enabled=True, active_mode="remote", connection_source="shared_registry",
+            )
+            if switch_to_shared:
+                _M31_SAM3_STATE["user_opted_out"] = False
 
     return {
         "configured": True,
@@ -5325,26 +5954,25 @@ def _normalize_direct_colab_url(raw_url: str) -> str:
 
 def _resolve_colab_notebook_info(force_check: bool = False) -> Dict[str, Any]:
     """Resolve local, saved Google Drive/Gist/GitHub direct Colab links for notebooks/AutoCVAT_SAM3_Colab.ipynb."""
-    import subprocess
     import urllib.request
 
     root = Path(__file__).resolve().parent
     rel_path = "notebooks/AutoCVAT_SAM3_Colab.ipynb"
     nb_path = root / rel_path
+    nb_exists = nb_path.is_file()
     repo_slug = "basduy05/tool_auto_labeling_cvat"
 
-    branch = "main"
-    try:
-        out = subprocess.check_output(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-            cwd=str(root),
-            stderr=subprocess.DEVNULL,
-            timeout=1.5,
-        ).decode("utf-8").strip()
-        if out and out != "HEAD":
-            branch = out
-    except Exception:
-        pass
+    def read_git(*args: str) -> str:
+        try:
+            result = _run_git(
+                *args, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                check=True, timeout=1.5,
+            )
+            return result.stdout.decode("utf-8").strip()
+        except (OSError, subprocess.SubprocessError, UnicodeError):
+            return ""
+
+    branch = read_git("symbolic-ref", "--quiet", "--short", "HEAD") or "main"
 
     cfg = _load_sam3_colab_config()
     try:
@@ -5362,7 +5990,7 @@ def _resolve_colab_notebook_info(force_check: bool = False) -> Dict[str, Any]:
         for cand_branch in dict.fromkeys([branch, "main"]):
             raw_url = f"https://raw.githubusercontent.com/{repo_slug}/{cand_branch}/{rel_path}"
             try:
-                req = urllib.request.Request(raw_url, method="HEAD", headers={"User-Agent": "AutoCVAT/2.17"})
+                req = urllib.request.Request(raw_url, method="HEAD", headers={"User-Agent": f"AutoCVAT/{app.version}"})
                 with urllib.request.urlopen(req, timeout=0.8) as resp:
                     if resp.status == 200:
                         published = True
@@ -5376,13 +6004,29 @@ def _resolve_colab_notebook_info(force_check: bool = False) -> Dict[str, Any]:
 
     pub_branch = str(_M31_SAM3_STATE.get("_github_nb_branch") or branch)
     published = bool(_M31_SAM3_STATE.get("_github_nb_published"))
-    github_colab_url = f"https://colab.research.google.com/github/{repo_slug}/blob/{pub_branch}/{rel_path}"
+    github_revision = ""
+    github_ref = pub_branch
+    if prefer_gh:
+        # Raw GitHub URLs return 404 for a private repo. Match the local notebook
+        # to a commit fetched from origin, then let Colab authenticate the user.
+        local_blob = read_git("hash-object", f"--path={rel_path}", "--", rel_path) if nb_exists else ""
+        pub_branch, published, github_ref = branch, False, ""
+        if local_blob:
+            for candidate in dict.fromkeys([branch, "main"]):
+                revision = read_git("rev-parse", "--verify", f"refs/remotes/origin/{candidate}^{{commit}}")
+                if revision and read_git("rev-parse", "--verify", f"{revision}:{rel_path}") == local_blob:
+                    pub_branch, published = candidate, True
+                    github_revision = github_ref = revision
+                    break
 
-    if direct_url:
+    github_colab_url = (
+        f"https://colab.research.google.com/github/{repo_slug}/blob/{github_ref}/{rel_path}" if github_ref else ""
+    )
+    if direct_url and (not prefer_gh or not published):
         has_direct_colab_url = True
         effective_colab_url = direct_url
         direct_source = "custom"
-    elif prefer_gh or published:
+    elif published:
         has_direct_colab_url = True
         effective_colab_url = github_colab_url
         direct_source = "github"
@@ -5392,12 +6036,13 @@ def _resolve_colab_notebook_info(force_check: bool = False) -> Dict[str, Any]:
         direct_source = "upload"
 
     return {
-        "notebook_exists": nb_path.is_file(),
+        "notebook_exists": nb_exists,
         "notebook_rel_path": rel_path,
         "notebook_abs_path": str(nb_path),
         "download_url": "/m31/sam3/colab_notebook",
         "github_repo": repo_slug,
         "github_branch": pub_branch,
+        "github_revision": github_revision,
         "github_colab_url": github_colab_url,
         "github_notebook_published": published,
         "colab_upload_url": "https://colab.research.google.com/",
@@ -5546,7 +6191,11 @@ def _execute_critic_frame_audit(
                 "traffic sign",
             ]
         if sam3_mode_norm == "remote":
-            eff_url = str(sam3_remote_url or _M31_SAM3_STATE.get("remote_url") or "").strip()
+            with _M31_SAM3_ROUTE_LOCK:
+                configured_url = str(_M31_SAM3_STATE.get("remote_url") or "").strip().rstrip("/")
+                route_source = _M31_SAM3_STATE.get("connection_source")
+            eff_url = str(sam3_remote_url or configured_url).strip().rstrip("/")
+            from_shared = route_source == "shared_registry" and eff_url == configured_url
             if not eff_url:
                 raise HTTPException(status_code=400, detail="Chưa cấu hình Remote SAM 3 Worker URL (điền URL hoặc cấu hình trong /hub).")
             team_key = str(_load_sam3_colab_config().get("team_api_key") or "").strip() or None
@@ -5563,10 +6212,18 @@ def _execute_critic_frame_audit(
                 )
             except Exception as e:
                 retried = False
-                if _M31_SAM3_STATE.get("connection_source") == "shared_registry":
+                if (
+                    from_shared
+                    and _M31_SAM3_STATE.get("connection_source") == "shared_registry"
+                    and _M31_SAM3_STATE.get("remote_url") == configured_url
+                ):
                     disc = _discover_shared_sam3_worker(force=True)
                     new_url = str(disc.get("remote_url") or "").strip()
-                    if disc.get("online") and new_url and new_url != eff_url:
+                    if (
+                        disc.get("online") and new_url and new_url != eff_url
+                        and _M31_SAM3_STATE.get("connection_source") == "shared_registry"
+                        and _M31_SAM3_STATE.get("remote_url") == new_url
+                    ):
                         s3_run, s3_bounds, sam3_meta = run_sam3_remote_critic(
                             new_url,
                             file_bytes,
@@ -5713,8 +6370,7 @@ async def m31_sam3_set_colab_url(request: Request):
 async def m31_sam3_sync_shared():
     """Force re-discovery & auto-connect to Shared Team SAM 3 GPU Worker from Drive/Gist registry."""
     root = Path(__file__).resolve().parent
-    _M31_SAM3_STATE["user_opted_out"] = False
-    disc = await run_in_threadpool(_discover_shared_sam3_worker, True)
+    disc = await run_in_threadpool(_discover_shared_sam3_worker, switch_to_shared=True)
     sam3_status = await run_in_threadpool(_build_sam3_status_payload, root, check_local_8001=True)
     return {
         "status": "success",
@@ -5801,12 +6457,12 @@ async def m31_sam3_pair(url: str = "", format: str = "html"):
         )
 
     gpu_name = str(((remote_health or {}).get("hardware") or {}).get("gpu_name") or "Colab GPU FP16")
-    _M31_SAM3_STATE["remote_url"] = clean_url
-    _M31_SAM3_STATE["remote_gpu_name"] = gpu_name
-    _M31_SAM3_STATE["enabled"] = True
-    _M31_SAM3_STATE["active_mode"] = "remote"
-    _M31_SAM3_STATE["connection_source"] = "local_pair"
-    _M31_SAM3_STATE["user_opted_out"] = False
+    source = "personal_colab" if (remote_health or {}).get("worker_mode") == "personal" else "local_pair"
+    with _M31_SAM3_ROUTE_LOCK:
+        _M31_SAM3_STATE.update(
+            remote_url=clean_url, remote_gpu_name=gpu_name, enabled=True,
+            active_mode="remote", connection_source=source, user_opted_out=False,
+        )
 
     if want_json:
         return JSONResponse(
@@ -5817,6 +6473,7 @@ async def m31_sam3_pair(url: str = "", format: str = "html"):
                 "remote_url": clean_url,
                 "enabled": True,
                 "active_mode": "remote",
+                "connection_source": source,
             },
         )
 
@@ -5858,9 +6515,8 @@ async def m31_sam3_toggle(request: Request):
     req_mode = str(body.get("active_mode") or "").strip().lower()
 
     if not target_enabled:
-        _M31_SAM3_STATE["enabled"] = False
-        _M31_SAM3_STATE["active_mode"] = "off"
-        _M31_SAM3_STATE["user_opted_out"] = True
+        with _M31_SAM3_ROUTE_LOCK:
+            _M31_SAM3_STATE.update(enabled=False, active_mode="off", user_opted_out=True)
         return {
             "status": "success",
             "needs_setup": False,
@@ -5949,18 +6605,20 @@ async def m31_sam3_config(
                 remote_health = await run_in_threadpool(check_sam3_remote_health, url_val, api_key=team_key)
             except Exception as e:
                 raise HTTPException(status_code=502, detail=f"Không kết nối được Remote SAM 3 Worker tại '{url_val}': {e}")
-        _M31_SAM3_STATE["remote_url"] = url_val
-        if url_val:
-            _M31_SAM3_STATE["remote_gpu_name"] = str(((remote_health or {}).get("hardware") or {}).get("gpu_name") or "Remote GPU")
-            _M31_SAM3_STATE["enabled"] = True
-            _M31_SAM3_STATE["active_mode"] = "remote"
-            _M31_SAM3_STATE["connection_source"] = "manual"
-            _M31_SAM3_STATE["user_opted_out"] = False
-        elif _M31_SAM3_STATE.get("active_mode") == "remote":
-            _M31_SAM3_STATE["remote_gpu_name"] = ""
-            _M31_SAM3_STATE["enabled"] = False
-            _M31_SAM3_STATE["active_mode"] = "off"
-            _M31_SAM3_STATE["connection_source"] = "none"
+        with _M31_SAM3_ROUTE_LOCK:
+            _M31_SAM3_STATE["remote_url"] = url_val
+            if url_val:
+                worker = remote_health or {}
+                gpu_name = str((worker.get("hardware") or {}).get("gpu_name") or "Remote GPU")
+                source = "personal_colab" if worker.get("worker_mode") == "personal" else "manual"
+                _M31_SAM3_STATE.update(
+                    remote_gpu_name=gpu_name, enabled=True, active_mode="remote",
+                    connection_source=source, user_opted_out=False,
+                )
+            elif _M31_SAM3_STATE.get("active_mode") == "remote":
+                _M31_SAM3_STATE.update(
+                    remote_gpu_name="", enabled=False, active_mode="off", connection_source="none",
+                )
     if body.get("offline_jsonl_path"):
         p = Path(str(body["offline_jsonl_path"]))
         if not p.is_absolute():
@@ -6363,8 +7021,7 @@ async def m31_mining_check_split_leakage(request: Request):
 
 def check_or_free_port(host: str, port: int, force_restart: bool = False) -> bool:
     """Kiểm tra xem cổng đã có tiến trình nào chiếm dụng chưa.
-    Nếu là AutoCVAT đang chạy tốt, thông báo rõ ràng cho người dùng.
-    Nếu bị chiếm bởi tiến trình treo hoặc người dùng yêu cầu restart, tự động giải phóng cổng.
+    Báo khi AutoCVAT đã chạy. Chỉ giải phóng cổng khi có yêu cầu --restart.
     """
     import socket
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -6375,8 +7032,8 @@ def check_or_free_port(host: str, port: int, force_restart: bool = False) -> boo
                     import urllib.request, json
                     req = urllib.request.Request(f"http://{host}:{port}/health")
                     with urllib.request.urlopen(req, timeout=1.0) as resp:
-                        if resp.status == 200:
-                            data = json.loads(resp.read().decode())
+                        data = json.loads(resp.read().decode())
+                        if resp.status == 200 and str(data.get("service", "")).startswith("AutoCVAT Assistant API Server"):
                             print("\n" + "=" * 68)
                             print(f"[INFO] AutoCVAT Server HIEN DANG CHAY va san sang tai http://{host}:{port}!")
                             print(f"   Dich vu   : {data.get('service')} (v{data.get('version')})")
@@ -6387,17 +7044,23 @@ def check_or_free_port(host: str, port: int, force_restart: bool = False) -> boo
                             return False
                 except Exception:
                     pass
+                raise SystemExit(f"[AutoCVAT Server] Cong {port} dang duoc su dung: {host}:{port}.")
 
             print(f"[AutoCVAT Server] Cong {port} dang bi chiem boi tien trinh cu. Dang tu dong giai phong...")
             try:
-                import subprocess
-                out = subprocess.check_output(f"netstat -ano | findstr :{port} | findstr LISTENING", shell=True).decode()
+                out = subprocess.check_output(
+                    f"netstat -ano | findstr :{port} | findstr LISTENING", shell=True,
+                    creationflags=_NO_CONSOLE_WINDOW,
+                ).decode()
                 for line in out.strip().splitlines():
                     parts = line.strip().split()
                     if len(parts) >= 5:
                         old_pid = int(parts[-1])
                         if old_pid != os.getpid():
-                            subprocess.run(f"taskkill /F /PID {old_pid}", shell=True, capture_output=True)
+                            subprocess.run(
+                                ["taskkill", "/F", "/PID", str(old_pid)], capture_output=True,
+                                creationflags=_NO_CONSOLE_WINDOW,
+                            )
                 time.sleep(1)
             except Exception as e:
                 print(f"[AutoCVAT Server] Canh bao giai phong cong: {e}")
@@ -6453,17 +7116,48 @@ def _ensure_local_sam3_worker_running(host: str = "127.0.0.1", port: int = 8001)
         return None
 
 
+def _start_background_server(args: argparse.Namespace) -> None:
+    script = Path(__file__).resolve()
+    log_path = script.parent / "scratch" / "autocvat_server.log"
+    command = [
+        sys.executable, "-u", str(script),
+        "--host", args.host, "--port", str(args.port), "--sam3-port", str(args.sam3_port),
+    ]
+    if args.no_sam3_worker:
+        command.append("--no-sam3-worker")
+    if args.reload:
+        command.append("--reload")
+
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("ab") as log:
+        process = subprocess.Popen(
+            command, cwd=str(script.parent), stdin=subprocess.DEVNULL,
+            stdout=log, stderr=subprocess.STDOUT,
+            creationflags=_BACKGROUND_SERVER_FLAGS, start_new_session=os.name != "nt",
+        )
+    print(f"[AutoCVAT Server] Dang khoi dong nen (PID {process.pid}) tai http://{args.host}:{args.port}")
+    print(f"[AutoCVAT Server] Log: {log_path}")
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="AutoCVAT Assistant Backend Server v2.8.1")
+    parser = argparse.ArgumentParser(description=f"{app.title} v{app.version}")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Host address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=5000, help="Port (default: 5000)")
     parser.add_argument("--sam3-port", type=int, default=8001, help="Local SAM 3 worker port (default: 8001)")
     parser.add_argument("--no-sam3-worker", action="store_true", help="Disable auto-starting local SAM 3 worker on port 8001")
+    parser.add_argument("-d", "--daemon", action="store_true", help="Start in the background and write logs to scratch/autocvat_server.log")
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload on code change")
     parser.add_argument("--restart", action="store_true", help="Force restart if port is already in use")
     args = parser.parse_args()
 
     if not check_or_free_port(args.host, args.port, force_restart=args.restart):
+        sys.exit(0)
+
+    if args.daemon:
+        try:
+            _start_background_server(args)
+        except OSError as exc:
+            raise SystemExit(f"[AutoCVAT Server] Khong the khoi chay nen: {exc}") from exc
         sys.exit(0)
 
     if not args.no_sam3_worker:
@@ -6478,7 +7172,7 @@ if __name__ == "__main__":
         print(f"[AutoCVAT Server] Notice: Could not pre-cache {DEFAULT_MODEL_NAME}: {e}")
 
     print("\n" + "=" * 68)
-    print(f"🚀 AutoCVAT Local API Server v2.0 starting on http://{args.host}:{args.port}")
+    print(f"🚀 AutoCVAT Local API Server v{app.version} starting on http://{args.host}:{args.port}")
     print(f"   API Docs & Health   : http://{args.host}:{args.port}/health")
     print(f"   SAM 3 Local Worker  : http://{args.host}:{args.sam3_port}/health")
     print(f"   Model Evaluation    : http://{args.host}:{args.port}/models/evaluate")

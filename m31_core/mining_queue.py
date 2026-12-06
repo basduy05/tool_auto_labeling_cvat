@@ -12,8 +12,22 @@ with mandatory production guardrails from the Data Mining deck:
 
 from __future__ import annotations
 
+import math
 import random
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+# PPAL (Yang et al., CVPR 2023) category-wise difficulty priors calibrated from T-13 class Brier/rarity
+PPAL_DEFAULT_CATEGORY_DIFFICULTY: Dict[str, float] = {
+    "rider": 1.40,
+    "truck": 1.35,
+    "motorcycle": 1.35,
+    "bicycle": 1.25,
+    "pedestrian": 1.25,
+    "bus": 1.20,
+    "traffic light": 1.15,
+    "traffic sign": 1.05,
+    "car": 0.90,
+}
 
 
 def estimate_annotation_cost_units(
@@ -23,15 +37,15 @@ def estimate_annotation_cost_units(
     is_crowded: bool = False,
     is_night_or_blur: bool = False,
 ) -> float:
-    """Estimate relative annotation cost C(x) (in effort-minutes proxy, >= 0.25).
+    """Estimate relative annotation inspection cost C(x) (in effort-minutes proxy, >= 0.25).
 
-    Reuses M31 R2 expected_edit_burden when available; falls back cleanly to a domain-agnostic
-    box-density & visual-difficulty cost proxy so non-BDD10 datasets work seamlessly.
+    Uses sublinear sqrt scaling on expected_edit_burden so high-error images are not unfairly
+    penalized in P(x) = Value(x) / C(x) while still pricing dense/noisy scenes higher.
     """
     if expected_edit_burden is not None and float(expected_edit_burden) >= 0.0:
-        base = 0.5 + 0.18 * float(expected_edit_burden)
+        base = 0.6 + 0.08 * max(0, int(n_boxes)) + 0.04 * math.sqrt(max(0.0, float(expected_edit_burden)))
     else:
-        base = 0.5 + 0.14 * max(0, int(n_boxes))
+        base = 0.6 + 0.08 * max(0, int(n_boxes))
         if n_boxes == 0:
             base = 0.9  # Inspecting empty frame still costs human verification time
     mult = 1.0 + (0.20 if is_crowded else 0.0) + (0.15 if is_night_or_blur else 0.0)
@@ -87,13 +101,38 @@ def build_mining_queue(
         nv = max(0.0, min(1.0, float(cand.get("novelty_n", 0.5))))
         rl = max(0.0, min(1.0, float(cand.get("relevance_r", 0.2))))
         cost = max(0.25, float(cand.get("cost_c", 1.0)))
-        value = a * u + b * nv + c * rl
+
+        # PPAL category difficulty max-pooling (prevents abundant 'car' from diluting rare classes)
+        raw_diff = cand.get("category_difficulty")
+        if raw_diff is not None and isinstance(raw_diff, (int, float)) and not isinstance(raw_diff, bool):
+            diff_mult = max(0.5, min(2.0, float(raw_diff)))
+        else:
+            cats = cand.get("categories")
+            if isinstance(cats, (list, tuple, set)) and cats:
+                diff_mult = max(
+                    PPAL_DEFAULT_CATEGORY_DIFFICULTY.get(str(cat).strip().lower(), 1.0)
+                    for cat in cats
+                )
+            else:
+                diff_mult = 1.0
+        u_cal = min(1.0, u * diff_mult)
+
+        err_proxy = cand.get("expected_errors_proxy")
+        if err_proxy is None:
+            err_proxy = cand.get("expected_edit_burden")
+        if err_proxy is not None and isinstance(err_proxy, (int, float)) and not isinstance(err_proxy, bool) and float(err_proxy) >= 0.0:
+            gain_mult = 1.0 + 0.25 * math.log1p(float(err_proxy))
+        else:
+            gain_mult = 1.0
+
+        value = (a * u_cal + b * nv + c * rl) * gain_mult
         p_score = value / cost
         scored.append(
             {
                 **cand,
                 "image_id": iid,
                 "uncertainty_u": round(u, 4),
+                "ppal_diff_mult": round(diff_mult, 3),
                 "novelty_n": round(nv, 4),
                 "relevance_r": round(rl, 4),
                 "cost_c": round(cost, 3),
@@ -162,6 +201,7 @@ def build_mining_queue(
             "R": item["relevance_r"],
             "C": item["cost_c"],
             "P": item["priority_p"],
+            "ppal_diff_mult": item.get("ppal_diff_mult", 1.0),
             "primary_slice": ps,
         }
         selected.append(row)

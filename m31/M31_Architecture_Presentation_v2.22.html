@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoCVAT + M31 (v2.22.0) — Kiến Trúc Hệ Thống & Liêm Chính Khoa Học</title>
+<style>
+  :root {
+    --yellow: #fbbf24;
+    --yellow-soft: #fef3c7;
+    --ink: #0f172a;
+    --muted: #475569;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --green: #16a34a;
+    --green-bg: #dcfce7;
+    --amber: #d97706;
+    --amber-bg: #fef3c7;
+    --red: #dc2626;
+    --red-bg: #fee2e2;
+    --blue: #0284c7;
+    --blue-bg: #e0f2fe;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #1e293b; color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; overflow: hidden; }
+  .topbar {
+    height: 48px; background: var(--ink); color: #fff; border-bottom: 3px solid var(--yellow);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 18px; gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 13px; letter-spacing: 0.4px; }
+  .pill-ver { background: var(--yellow); color: #000; padding: 2px 8px; border-radius: 4px; font-weight: 900; font-size: 11px; }
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    background: #fff; color: #000; border: 2px solid #000; border-radius: 5px; padding: 5px 11px;
+    font-size: 11.5px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 var(--yellow);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { background: var(--yellow); }
+  .btn-dark { background: #334155; color: #fff; border-color: #64748b; box-shadow: none; }
+  .btn-dark:hover { background: var(--yellow); color: #000; border-color: #000; }
+  .counter { font-size: 12px; font-weight: 800; color: var(--yellow); min-width: 66px; text-align: center; }
+
+  .stage-wrap {
+    height: calc(100vh - 48px); display: flex; align-items: center; justify-content: center;
+    padding: 16px; position: relative;
+  }
+  .stage {
+    width: min(1240px, calc((100vh - 80px) * 16 / 9));
+    aspect-ratio: 16 / 9;
+    background: var(--bg); border: 3px solid #000; border-radius: 10px;
+    box-shadow: 10px 10px 0 #000; position: relative; overflow: hidden;
+  }
+  .slide {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    padding: 24px 30px 18px; background: var(--bg);
+  }
+  .slide.active { display: flex; }
+  .slide-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    border-bottom: 2.5px solid #000; padding-bottom: 10px; margin-bottom: 14px;
+  }
+  .kicker {
+    display: inline-block; background: var(--ink); color: var(--yellow);
+    font-size: 10.5px; font-weight: 900; padding: 2px 8px; border-radius: 4px;
+    letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 5px;
+  }
+  .title { font-size: 23px; font-weight: 900; line-height: 1.18; color: #000; }
+  .title .hl { background: var(--yellow); padding: 0 6px; border-radius: 4px; }
+  .tag-right {
+    background: var(--yellow-soft); border: 2px solid #000; border-radius: 6px;
+    padding: 4px 10px; font-size: 11px; font-weight: 900; white-space: nowrap;
+    box-shadow: 2px 2px 0 #000;
+  }
+  .body { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; min-height: 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; min-height: 0; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .card {
+    background: var(--card); border: 2px solid #000; border-radius: 8px;
+    box-shadow: 4px 4px 0 #000; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .card-yellow { background: var(--yellow-soft); }
+  .card-red { background: var(--red-bg); }
+  .card-green { background: var(--green-bg); }
+  .card-blue { background: var(--blue-bg); }
+  .card h3 { font-size: 13.5px; font-weight: 900; color: #000; border-bottom: 1.5px dashed #94a3b8; padding-bottom: 5px; }
+  .card p, .card li { font-size: 12px; line-height: 1.45; color: var(--ink); font-weight: 600; }
+  .card ul, .card ol { padding-left: 17px; display: grid; gap: 5px; }
+  .kpi {
+    background: #fff; border: 2px solid #000; border-radius: 8px; box-shadow: 3px 3px 0 #000;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .kpi .lbl { font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+  .kpi .val { font-size: 21px; font-weight: 900; color: #000; }
+  .kpi .sub { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.3px; background: #fff; border: 2px solid #000; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+  thead th { background: var(--yellow); color: #000; font-weight: 900; border-bottom: 2px solid #000; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  code { background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 3px; padding: 0 4px; font-family: Consolas, monospace; font-size: 10.8px; font-weight: 700; }
+  .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 900; border: 1.5px solid #000; }
+  .b-ok { background: var(--green-bg); color: #14532d; }
+  .b-warn { background: var(--amber-bg); color: #78350f; }
+  .b-err { background: var(--red-bg); color: #7f1d1d; }
+  .b-info { background: var(--blue-bg); color: #0c4a6e; }
+  .layer-stack { display: grid; gap: 7px; }
+  .layer-row {
+    display: grid; grid-template-columns: 155px 1fr 220px; gap: 10px; align-items: center;
+    background: #fff; border: 2px solid #000; border-radius: 7px; padding: 8px 12px; box-shadow: 3px 3px 0 #000;
+  }
+  .layer-num { font-size: 12px; font-weight: 900; background: var(--ink); color: var(--yellow); padding: 4px 8px; border-radius: 5px; text-align: center; }
+  .layer-desc { font-size: 11.5px; font-weight: 700; line-height: 1.38; }
+  .layer-files { font-size: 10.5px; color: var(--muted); font-family: Consolas, monospace; font-weight: 700; text-align: right; }
+  .flow-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-items: stretch; }
+  .flow-box {
+    background: #fff; border: 2px solid #000; border-radius: 7px; padding: 10px;
+    box-shadow: 3px 3px 0 #000; display: flex; flex-direction: column; gap: 5px;
+  }
+  .flow-step { font-size: 10px; font-weight: 900; background: var(--yellow); border: 1.5px solid #000; border-radius: 4px; padding: 2px 6px; width: fit-content; }
+  .foot {
+    margin-top: auto; padding-top: 8px; border-top: 1.5px solid #cbd5e1;
+    display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 700; color: var(--muted);
+  }
+  .notes-drawer {
+    position: fixed; right: 16px; bottom: 16px; width: min(520px, calc(100vw - 32px)); max-height: 44vh;
+    background: #0f172a; color: #f8fafc; border: 2.5px solid var(--yellow); border-radius: 8px;
+    box-shadow: 6px 6px 0 #000; padding: 12px 14px; overflow-y: auto; display: none; z-index: 50;
+  }
+  .notes-drawer.open { display: block; }
+  .notes-drawer h4 { color: var(--yellow); font-size: 12px; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .notes-drawer p { font-size: 12.5px; line-height: 1.55; color: #e2e8f0; }
+  .cover-center { flex: 1; display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: center; }
+  .cover-title { font-size: 32px; font-weight: 900; line-height: 1.15; color: #000; margin: 10px 0 12px; }
+  .cover-sub { font-size: 14px; line-height: 1.55; color: #334155; font-weight: 600; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">
+    <span>TEAM A-005 · CRACK THE EGG</span>
+    <span class="pill-ver">AutoCVAT + M31 · v2.22.0</span>
+  </div>
+  <div class="controls">
+    <button class="btn" id="btn-prev" title="Slide trước (Mũi tên trái)">Trước</button>
+    <span class="counter" id="slide-counter">01 / 14</span>
+    <button class="btn" id="btn-next" title="Slide sau (Mũi tên phải / Space)">Sau</button>
+    <button class="btn btn-dark" id="btn-notes" title="Bật/tắt lời thoại (S)">Lời thoại (S)</button>
+    <button class="btn btn-dark" id="btn-fs" title="Toàn màn hình (F)">Toàn màn hình (F)</button>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <div class="stage" id="stage">
+
+    <!-- SLIDE 01 -->
+    <section class="slide active" data-note="Chào Mentor và các bạn. Hôm nay nhóm A-005 trình bày kiến trúc đầy đủ và hiện trạng kiểm chứng thực tế của hệ thống AutoCVAT + M31 bản v2.22.0. Để ai chưa từng làm Computer Vision cũng hiểu ngay: M31 giống như bác sĩ phân loại cấp cứu đứng trước bàn gán nhãn CVAT — không cần đáp án chuẩn, nó ước lượng trước xem bức ảnh AI vẽ sẵn cần sửa ít hay nhiều, từ đó quyết định giữ tự động, lọc bớt rác hay chuyển sang vẽ tay, đồng thời kiểm định chéo bằng Critic và giải thích rõ bằng AI.">
+      <div class="cover-center">
+        <div>
+          <span class="kicker">Đề tài M31 · Auto-Label Correction Estimator</span>
+          <h1 class="cover-title">Kiến Trúc Hệ Thống <span class="hl">AutoCVAT + M31</span> Từ Gốc Đến Thực Thi</h1>
+          <p class="cover-sub">
+            Ước lượng công sửa pre-label không cần Ground Truth, định tuyến 3 lối (Full / Hybrid / Manual), kiểm định chéo 4 lỗi TIDE bằng Hội đồng Critic + SAM 3 FP16 và giải nghĩa trực quan ngay trong trình duyệt CVAT.
+          </p>
+          <div class="grid-2" style="flex:0;">
+            <div class="kpi"><span class="lbl">Phiên bản kiểm toán</span><span class="val">v2.22.0</span><span class="sub">150+ pytest PASS · RC 15/15</span></div>
+            <div class="kpi"><span class="lbl">Tiến độ so với đề tài</span><span class="val">~76% tổng</span><span class="sub">Kỹ thuật ~88% · Thực nghiệm ~52%</span></div>
+          </div>
+        </div>
+        <div class="card card-yellow">
+          <h3>Mục tiêu buổi trình bày này</h3>
+          <ul>
+            <li><strong>Người chưa biết đề tài cũng hiểu:</strong> Bắt đầu từ nỗi đau thực tế tại bàn gán nhãn CVAT.</li>
+            <li><strong>Đào sâu trọn vẹn 5 tầng kiến trúc thật:</strong> Mọi khối đều gắn với tệp nguồn và API đang chạy.</li>
+            <li><strong>Liêm chính khoa học tuyệt đối:</strong> Tách bạch rạch ròi giữa số liệu đã đo thật với các phần chưa chạy (Test 300 ảnh, Pilot 90 phiên, lỗi Committee Self-Exclusion).</li>
+          </ul>
+        </div>
+      </div>
+      <div class="foot"><span>Team A-005 (Crack The Egg) · 2026-12-06</span><span>Nhấn phím S để bật lời thoại · F toàn màn hình</span></div>
+    </section>
+
+    <!-- SLIDE 02 -->
+    <section class="slide" data-note="Vì sao cần M31? Trong dự án xe tự hành, gán nhãn khung vật thể chiếm 50 đến 80% ngân sách. Nhiều người nghĩ cứ cho AI vẽ sẵn rồi người sửa là sẽ nhanh hơn. Thực tế không phải lúc nào cũng vậy: trên ảnh ban ngày thoáng đãng AI giúp cực nhanh, nhưng trên ảnh đêm mưa chói đèn hay giao lộ Việt Nam dày đặc xe máy, AI sinh ra hàng loạt box rác và bỏ sót xe trong góc tối. Người gán phải bấm xóa từng box rác rồi vẽ lại từ đầu — tốn công hơn cả vẽ mới trên ảnh trắng, gọi là Negative Gain, và dễ tin nhầm khung sai của AI, gọi là Anchoring Bias.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 02 · Bài toán cho người mới</span><h2 class="title">Vì sao AI vẽ sẵn (<span class="hl">Pre-label</span>) đôi khi làm chậm người gán nhãn?</h2></div>
+        <span class="tag-right">50–80% ngân sách CV</span>
+      </div>
+      <div class="body">
+        <div class="grid-3">
+          <div class="card card-green">
+            <h3>Ca 1: Ảnh ban ngày rõ ràng</h3>
+            <p>AI vẽ đúng 12/14 xe; chỉ cần chỉnh nhẹ 2 khung.</p>
+            <ul>
+              <li><strong>Thao tác sửa pre-label:</strong> ~2 thao tác</li>
+              <li><strong>Tự vẽ từ đầu:</strong> ~14 thao tác</li>
+              <li><span class="badge b-ok">NÊN DÙNG: Full-assisted</span></li>
+            </ul>
+          </div>
+          <div class="card card-yellow">
+            <h3>Ca 2: Giao lộ chiều tối</h3>
+            <p>AI nhận đúng xe lớn nhưng vẽ thừa vài box rác và sót xe máy góc tối.</p>
+            <ul>
+              <li><strong>Giữ box tin cậy + bỏ rác:</strong> ~6 thao tác</li>
+              <li><strong>Tự vẽ từ đầu:</strong> ~14 thao tác</li>
+              <li><span class="badge b-warn">NÊN DÙNG: Hybrid-assisted</span></li>
+            </ul>
+          </div>
+          <div class="card card-red">
+            <h3>Ca 3: Đêm mưa / Chói đèn</h3>
+            <p>AI tạo 14 box rác/lệch viền và bỏ sót 12 xe nhỏ (Silent FN).</p>
+            <ul>
+              <li><strong>Xóa rác + vẽ bù:</strong> ~26 thao tác</li>
+              <li><strong>Tự vẽ ảnh trắng:</strong> ~12 thao tác</li>
+              <li><span class="badge b-err">NEGATIVE GAIN → Manual</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Bài toán cốt lõi của M31 (Phân loại cấp cứu trước khi người gán đụng tay)</h3>
+          <p><strong>Đầu vào:</strong> Ảnh + nhãn AI vẽ sẵn (hoặc nhãn CVAT cần kiểm định), <strong>KHÔNG có đáp án chuẩn (Zero Ground Truth)</strong>. <strong>Đầu ra:</strong> Ước lượng công sửa <code>B_hat</code> kèm khoảng tin cậy 90% <code>[B_lo, B_hi]</code>, phân tuyến 3 lối, chỉ ra từng box lỗi và giải thích rõ hành động cho người gán.</p>
+        </div>
+      </div>
+      <div class="foot"><span>Hiểu bài toán trước khi xem kiến trúc</span><span>02 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 03 -->
+    <section class="slide" data-note="Đây là bức tranh toàn cảnh 5 tầng kiến trúc thực tế của AutoCVAT + M31 bản v2.22.0. Điểm thiết kế quan trọng nhất là tách hoàn toàn lõi thuật toán m31_core ra khỏi giao diện CVAT và server.py. Nhờ vậy AutoCVAT chỉ làm cầu nối trình duyệt, còn 15+ module khoa học trong m31_core chạy độc lập, kiểm thử được bằng 150+ unit test mà không cần mở CVAT.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 03 · Bức tranh tổng thể</span><h2 class="title">Kiến Trúc <span class="hl">5 Tầng Thực Tế</span> của AutoCVAT + M31 (`v2.22.0`)</h2></div>
+        <span class="tag-right">Tách lõi m31_core</span>
+      </div>
+      <div class="body">
+        <div class="layer-stack">
+          <div class="layer-row">
+            <div class="layer-num">TẦNG 0 · UI / CVAT</div>
+            <div class="layer-desc"><strong>Extension Background Proxy + Widget CVAT + M31 Control Hub (/hub):</strong> Preview Toggle 3 nút, Box Inspector hover, bảng Markdown AI, Apply/Undo không phá hủy.</div>
+            <div class="layer-files">devtools_snippet.js<br>m31_hub.html · extension/*</div>
+          </div>
+          <div class="layer-row">
+            <div class="layer-num">TẦNG 1 · GATEWAY</div>
+            <div class="layer-desc"><strong>FastAPI Gateway + 4 Hàng rào Bảo vệ + Chuẩn hóa:</strong> Zero-GT Guard, Fail-Closed Weights, Detector Adapter, VN Ontology Aliases, Data Mining (Dedup/Slice).</div>
+            <div class="layer-files">server.py · guards.py<br>detector_adapter.py · zip_ingest.py</div>
+          </div>
+          <div class="layer-row">
+            <div class="layer-num">TẦNG 2 · CORE NO-GT</div>
+            <div class="layer-desc"><strong>Ước lượng Công sửa &amp; Conformal:</strong> Đặc trưng AutoQC + <code>track_a_light_linear</code> (2.615ms CPU) + Split Conformal C90 + CRC tách <code>box_status</code> + L2D 3 lối.</div>
+            <div class="layer-files">features.py · estimator.py<br>conformal.py · router_rules.py</div>
+          </div>
+          <div class="layer-row">
+            <div class="layer-num">TẦNG 3 · CRITIC &amp; SAM3</div>
+            <div class="layer-desc"><strong>Kiểm định Chéo Độc lập:</strong> Hội đồng Critic 4 lỗi TIDE, Horizontal-Flip TTA, Temporal Video Mining <code>[t-2..t+2]</code>, SAM 3 FP16 Shared Colab Host (<code>v1.3.0</code>).</div>
+            <div class="layer-files">label_critic.py · temporal_mining.py<br>sam3_critic.py · Colab.ipynb</div>
+          </div>
+          <div class="layer-row">
+            <div class="layer-num">TẦNG 4 · BATCH &amp; AI</div>
+            <div class="layer-desc"><strong>Audit Toàn Job / .ZIP &amp; Giải nghĩa AI:</strong> Đánh giá theo từng Category nhãn, Smart Split XML/CSV/HTML, Cohere Multi-Pass Reasoning (Privacy Guard), 5-Stage Telemetry.</div>
+            <div class="layer-files">batch_audit.py · cohere_explain.py<br>telemetry.py · evaluator.py</div>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Mọi khối trong sơ đồ đều tương ứng 1-1 với tệp mã nguồn đang chạy</span><span>03 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 04 -->
+    <section class="slide" data-note="Đi sâu vào Tầng 0 và Tầng 1 — nơi tiếp xúc trực tiếp với người gán và dữ liệu. Vì CVAT chạy HTTPS còn server AI chạy localhost HTTP, Extension dùng Background Service Worker làm proxy vượt lỗi Mixed Content. Quan trọng hơn cả là 4 hàng rào an toàn đã khóa cứng bằng test: không bao giờ tự xóa nhãn cũ trên CVAT, chặn tuyệt đối trường ground_truth trên API online, cấm fallback model ngầm khi thiếu weights, và tuyệt đối không gửi file_name lên Cohere.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 04 · Tầng 0 &amp; Tầng 1</span><h2 class="title">Cầu Nối CVAT An Toàn &amp; <span class="hl">4 Hàng Rào Bảo Vệ</span></h2></div>
+        <span class="tag-right">Non-Destructive · Fail-Closed</span>
+      </div>
+      <div class="body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Tầng 0: Tích hợp Trực tiếp vào Bàn làm việc CVAT</h3>
+            <ul>
+              <li><strong>Không bắt người gán đổi app:</strong> Nhúng Widget trực tiếp vào <code>cvat.ai / cvat.edufun.ai / local</code> qua Extension Proxy chống Mixed Content.</li>
+              <li><strong>Quy tắc Apply không phá hủy:</strong> Bắt buộc <em>Xem trước Overlay</em> trước khi mở khóa <em>Áp dụng</em>; chỉ gọi <code>action=create</code>, không bao giờ xóa/sửa box cũ.</li>
+              <li><strong>Hoàn tác thông minh (Undo M31):</strong> Chỉ xóa các box do M31 tạo còn nguyên tọa độ gốc; box nào người gán đã chỉnh tay được giữ nguyên.</li>
+              <li><strong>Đóng gói 1 nguồn — 4 đích:</strong> <code>propagate_bundle.py</code> đồng bộ <code>devtools_snippet.js</code> + <code>manifest.json</code> ra Extension, Userscript và file <code>.zip</code>, xác minh SHA-256.</li>
+            </ul>
+          </div>
+          <div class="card card-yellow">
+            <h3>Tầng 1: 4 Hàng Rào Liêm Chính &amp; Bảo Mật</h3>
+            <ul>
+              <li><strong>1. Zero-GT Guard (<code>guards.py</code>):</strong> Đệ quy chặn mọi trường <code>ground_truth / gt / targets</code> trên API online (trả <code>HTTP 400</code>).</li>
+              <li><strong>2. Fail-Closed Model Identity:</strong> Cấm fallback ngầm về model khác khi thiếu weights (đã vá lỗi cũ ở <code>server.py:830</code>); bắt buộc log <code>requested / resolved / weights_sha256</code>.</li>
+              <li><strong>3. Vá Evaluator cũ (<code>server.py:3845</code>):</strong> Sửa lỗi khớp IoU bỏ quên cùng lớp (trước đây đoán nhầm <code>pedestrian → car</code> vẫn chấm F1 100%) và thay bằng <code>COCOeval</code> chuẩn.</li>
+              <li><strong>4. Cohere Privacy Guard:</strong> Chặn tuyệt đối <code>file_name</code> và ảnh thô rời khỏi máy; chỉ gửi thống kê ẩn danh.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Tầng nền tảng đảm bảo an toàn dữ liệu và độ tin cậy của mọi phép đo phía sau</span><span>04 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 05 -->
+    <section class="slide" data-note="Ở đầu vào Tầng 1 còn có Detector Adapter và nhánh Data Mining. Các model khác nhau trả định dạng khác nhau, ví dụ COCO gọi là person còn BDD10 phân biệt pedestrian và rider, hay dữ liệu Việt Nam có motorbike, three wheeler, xe may. Adapter chuẩn hóa toàn bộ tọa độ pixel xyxy, confidence [0,1] và ánh xạ đồng nghĩa ontology Việt Nam để tránh báo oan Out-of-Scope. Song song, nhánh Data Mining giúp lọc ảnh trùng lặp bằng pHash/embedding và phát hiện lát cắt cảnh yếu trước khi đổ công gán.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 05 · Tầng 1 (Tiếp)</span><h2 class="title">Detector Adapter, <span class="hl">Ontology Việt Nam</span> &amp; Data Mining</h2></div>
+        <span class="tag-right">Chuẩn hóa trước khi chấm</span>
+      </div>
+      <div class="body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Detector Adapter &amp; Chuẩn hóa Ontology</h3>
+            <ul>
+              <li><strong>Chuẩn hóa Schema thống nhất:</strong> Chuyển đầu ra từ <code>YOLO11 / YOLO26 / YOLOE / BDD10</code> về cùng cấu trúc <code>xyxy</code> theo pixel ảnh gốc và <code>confidence ∈ [0, 1]</code>.</li>
+              <li><strong>Ánh xạ giao thông Việt Nam (<code>zip_ingest.py</code>):</strong>
+                <ul>
+                  <li><code>motorbike / three wheeler / scooter / xe may → motorcycle</code></li>
+                  <li><code>person → pedestrian</code> · hỗ trợ đối chiếu <code>ignore region</code></li>
+                </ul>
+              </li>
+              <li><strong>Khóa phạm vi (<code>scope_policy.json</code>):</strong> Lớp nằm ngoài phạm vi huấn luyện của detector được gắn nhãn rõ <code>OOS</code> thay vì im lặng đánh tráo nhãn.</li>
+            </ul>
+          </div>
+          <div class="card card-blue">
+            <h3>Data Mining &amp; Phát hiện Lát Cắt Yếu (Slice Discovery)</h3>
+            <ul>
+              <li><strong>Embedding &amp; pHash Dedup (<code>embedding_dedup.py</code>):</strong> Loại bỏ các frame trùng lặp liên tiếp từ camera hành trình để không lãng phí công gán.</li>
+              <li><strong>Slice Evaluation (<code>slice_eval.py</code>):</strong> Khoanh vùng nhóm ảnh suy giảm chất lượng (đêm, mưa, mật độ box nhỏ cao) thay vì trộn chung điểm trung bình toàn tập.</li>
+              <li><strong>Active Mining (<code>active_mining.py</code>):</strong> Ưu tiên chọn khung giàu thông tin (<code>Combined P(x)</code>); đo sơ bộ trên <code>N=24</code> ảnh cho thấy Weak Slice capture đạt <strong>34.78% vs 24.35%</strong> ngẫu nhiên ở ngân sách 25%.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Chuẩn hóa sạch ở Tầng 1 giúp Tầng 2 không bị nhiễu bởi lệch tên lớp hay ảnh trùng</span><span>05 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 06 -->
+    <section class="slide" data-note="Chuyển sang Tầng 2 — trái tim toán học của M31. Câu hỏi lớn nhất là: không có đáp án chuẩn thì làm sao ước lượng được bức ảnh cần sửa bao nhiêu thao tác? Chúng tôi định nghĩa biến mục tiêu khách quan Edit Burden B_full bằng số thao tác hình học bất biến từ Hungarian Matching, tránh nhiễu do người gán nhanh hay chậm. Khi thử nghiệm đối chứng trên CPU giữa Track A nhẹ và Track B chạy Flip-TTA, Track A chỉ mất 2.615 mili-giây mỗi ảnh — nhanh hơn 152 lần — mà sai số MAE gần như tương đương, nên được chọn làm bộ ước lượng nền chạy trên 100% ảnh.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 06 · Tầng 2 — Lõi Ước lượng No-GT</span><h2 class="title">Mô Hình <span class="hl">track_a_light_linear</span> &amp; Công Thức Edit Burden</h2></div>
+        <span class="tag-right">CPU 2.615 ms / ảnh</span>
+      </div>
+      <div class="body">
+        <div class="grid-4">
+          <div class="kpi"><span class="lbl">Box AUROC (Tune)</span><span class="val" style="color:var(--blue);">0.8316</span><span class="sub">Phân biệt TP vs FP</span></div>
+          <div class="kpi"><span class="lbl">Calibration ECE</span><span class="val" style="color:var(--green);">0.0088</span><span class="sub">Hiệu chuẩn xác suất cực tốt</span></div>
+          <div class="kpi"><span class="lbl">MAE B_full</span><span class="val" style="color:var(--amber);">3.555</span><span class="sub">Vượt xa B1 rule (6.931)</span></div>
+          <div class="kpi"><span class="lbl">Độ trễ CPU</span><span class="val">2.615 ms</span><span class="sub">Nhanh hơn 152x Track B</span></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Tại sao chọn Edit Burden (<code>B_full</code>) thay vì bấm giờ?</h3>
+            <p>Thời gian bấm chuột phụ thuộc vào thói quen từng người. M31 dùng mục tiêu hình học bất biến từ <strong>Hungarian Matching</strong> trên tập huấn luyện offline:</p>
+            <p style="background:#fef3c7;border:1.5px solid #000;border-radius:5px;padding:7px 9px;font-family:Consolas,monospace;font-size:11.5px;">B_full = 1·(#FP xóa) + 1·(#FN vẽ thêm) + 1·(#Loc chỉnh viền) + 1·(#Cls đổi nhãn)</p>
+            <p>Khi chạy online (Zero-GT), <code>features.py</code> trích phân vị confidence (<code>p10, min, mean</code>), cờ hình học <code>AutoQC</code>, mật độ box và ngữ cảnh để ước lượng <code>p_tp</code> từng box và <code>B_hat</code> toàn ảnh.</p>
+          </div>
+          <div class="card">
+            <h3>Đối chứng Thực nghiệm Track A vs Track B (<code>Tune=400</code>)</h3>
+            <table>
+              <thead><tr><th>Mô hình</th><th>Box AUROC</th><th>MAE B_full</th><th>Độ trễ CPU</th></tr></thead>
+              <tbody>
+                <tr><td><code>B1 Baseline (Rule)</code></td><td>—</td><td>6.931</td><td>0.038 ms</td></tr>
+                <tr><td><strong><code>track_a_light_linear</code></strong></td><td><strong>0.8316</strong></td><td><strong>3.555</strong></td><td><strong>2.615 ms</strong></td></tr>
+                <tr><td><code>track_b_flip_tta_linear</code></td><td>0.8338</td><td>3.490</td><td>398.65 ms (152x)</td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:11px;color:var(--muted);">Kết luận: Track A chạy trên 100% ảnh để đạt realtime CPU; Flip-TTA / Critic chỉ kích hoạt chọn lọc trên các ca biên.</p>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Nguồn số liệu thật: reports/m31_t13/selection.json &amp; tune_comparison.csv</span><span>06 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 07 -->
+    <section class="slide" data-note="Ước lượng một con số đơn lẻ B_hat chưa đủ an toàn, vì mô hình vẫn có thể đoán sai trên ảnh lạ. Vì vậy Tầng 2 bọc thêm lớp bảo chứng thống kê Split Conformal C90 hiệu chuẩn trên tập độc lập 300 ảnh Calib: ta nhận được khoảng tin cậy 90% [B_lo, B_hi] và dùng cận trên B_upper để quyết định 3 tuyến Full, Hybrid hay Manual. Nếu cận trên vượt ngưỡng an toàn hoặc thiếu metadata, hệ thống luôn chọn phương án an toàn hơn để tránh Negative Gain.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 07 · Tầng 2 (Tiếp)</span><h2 class="title"><span class="hl">Split Conformal C90</span> &amp; Định Tuyến 3 Lối Learning-to-Defer</h2></div>
+        <span class="tag-right">Calib độc lập = 300 ảnh</span>
+      </div>
+      <div class="body">
+        <div class="grid-2">
+          <div class="card card-yellow">
+            <h3>Split Conformal C90 (Bảo chứng bất định không cần giả thiết phân phối)</h3>
+            <ul>
+              <li>Dùng tập hiệu chuẩn tách biệt hoàn toàn (<code>Calib = 300</code> ảnh, <code>rank = 271</code>) để tính bán kính sai số <code>q</code> mức tin cậy 90%.</li>
+              <li>Với mọi ảnh mới, hệ thống trả khoảng công sửa: <code>[max(0, B_hat - q), B_hat + q]</code>.</li>
+              <li><strong>Ưu điểm thực tế:</strong> Khi ảnh phức tạp hoặc mô hình kém chắc chắn, cận trên <code>B_upper</code> tự động cảnh báo thay vì đánh liều cho qua.</li>
+              <li><strong>Đánh đổi trung thực:</strong> Hiện <code>q = 7.81–8.32</code> còn khá rộng nên đẩy <strong>85.0% ảnh Tune</strong> sang <code>Manual</code> (0 negative gain nhưng tỷ lệ tự động hóa thấp — sẽ nêu rõ ở Slide 13).</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>3 Tuyến Xử Lý Trên Giao Diện CVAT</h3>
+            <table>
+              <thead><tr><th>Tuyến (Route)</th><th>Điều kiện kích hoạt</th><th>Hành động cho người gán</th></tr></thead>
+              <tbody>
+                <tr><td><span class="badge b-ok">Full-assisted</span></td><td><code>B_upper</code> thấp, không cảnh báo an toàn, đủ metadata</td><td>Giữ tự động toàn bộ box tin cậy cao, duyệt nhanh</td></tr>
+                <tr><td><span class="badge b-warn">Hybrid-assisted</span></td><td>Có xen lẫn box tốt (<code>p_tp ≥ 0.8</code>) và box biên/rác</td><td>Tự giữ box xanh, đánh dấu cam để rà nhanh, lọc box đỏ</td></tr>
+                <tr><td><span class="badge b-err">Manual</span></td><td><code>B_upper</code> vượt ngưỡng, 0 box, hoặc thiếu metadata</td><td>Không ép dùng pre-label; chuyển vẽ thủ công chống Negative Gain</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Hợp đồng dữ liệu: MetaTrain(996) / Tune(400) / Calib(300) / Test(300 locked) / Pilot(30 locked)</span><span>07 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 08 -->
+    <section class="slide" data-note="Slide 08 là một phát hiện thực chiến rất đắt giá khi nhóm chạy thử lên ảnh giao thông đông đúc tại Việt Nam trên CVAT. Nhãn người vẽ tay trên CVAT không có điểm confidence, nên phiên bản cũ gán giá trị trung tính 0.55 và gắn cờ Problem lên 100% các box đúng! Nhóm đã nghiên cứu 4 công trình khoa học — ObjectLab ICML 2023, Conformal Risk Control ICLR 2024, Horizontal Flip-TTA và Confident Learning — để tách bạch 3 trạng thái box: ok, unverified và problem. Kết quả đo thực nghiệm giảm tỷ lệ báo giả FPR từ 100% xuống 0% mà vẫn bắt trọn 100% box lỗi tiêm thật.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 08 · Cải tiến cốt lõi v2.19</span><h2 class="title">Xử Lý Gốc Lỗi <span class="hl">False Positive</span> ("Box Đúng Vẫn Báo Problem")</h2></div>
+        <span class="tag-right">FPR 100% → 0.0%</span>
+      </div>
+      <div class="body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>4 Cơ Sở Khoa Học Đã Ứng Dụng Vào Mã Nguồn</h3>
+            <ul>
+              <li><strong>Conformal Risk Control (ICLR 2024):</strong> Không biến bất định toàn cục (thiếu confidence) thành khẳng định lỗi cho từng box → tách <code>box_status</code> thành <code>ok</code>, <code>unverified</code> (hợp lệ hình học), và <code>problem</code> (lỗi thực sự).</li>
+              <li><strong>ObjectLab (ICML DMLR 2023):</strong> Tách 2 tầng: Tầng 1 lọc hình học/triage, Tầng 2 (<code>/m31/job/verify_frame_visual</code>) đối chiếu ảnh thật bằng Critic độc lập.</li>
+              <li><strong>Flip-Consistency TTA (CSD NeurIPS'19 / Soft Teacher ICCV'21):</strong> Lật ngang ảnh đối chiếu <code>IoU ≥ 0.55</code>; nhiễu đơn chiều bị suy giảm <code>×0.65</code>.</li>
+              <li><strong>Confident Learning (JAIR 2021):</strong> Chỉ phạt <code>duplicate_box</code> khi <strong>cùng lớp</strong> (<code>IoU ≥ 0.85</code>), không phạt chồng lấn tự nhiên khác lớp (<code>pedestrian</code> ngồi trên <code>motorbike</code>).</li>
+            </ul>
+          </div>
+          <div class="card card-green">
+            <h3>Kết Quả Đo Thực Nghiệm (Kịch Bản Giao Thông VN 1280×720)</h3>
+            <p style="font-size:11px;">10 box đúng (chồng lấn người/xe máy, chạm mép, xe xa 22×26px, <strong>không confidence</strong>) + 3 lỗi tiêm thật (trùng lặp IoU 0.95, box mảnh 7×40, box méo 180×15):</p>
+            <table>
+              <thead><tr><th>Chỉ số</th><th>Trước (Legacy)</th><th>Sau (v2.19+)</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Báo giả trên box đúng (FPR)</strong></td><td>10/10 (<strong>100.0%</strong>)</td><td><strong>0/10 (0.0%)</strong></td></tr>
+                <tr><td><strong>Bắt đúng box lỗi thật (Recall)</strong></td><td>3/3 (lẫn báo giả)</td><td><strong>3/3 (100.0%)</strong></td></tr>
+                <tr><td><strong>Box VN báo nhầm OOS</strong></td><td>Đếm nhầm motorbike</td><td><strong>0</strong></td></tr>
+                <tr><td><strong>Flip-TTA lọc nhiễu đơn chiều</strong></td><td>Không có</td><td><strong>6/6 (100%) &lt; 0.30</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Báo cáo chi tiết: reports/M31_FalsePositive_Fix_and_TTA_Scientific_Report_v2.19.md</span><span>08 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 09 -->
+    <section class="slide" data-note="Tầng 3 giải quyết điểm mù lớn nhất của mọi detector tự chấm mình: một model không thể tự thấy vật thể mà nó đã bỏ sót. Vì vậy M31 dùng Hội đồng Critic khác họ kiến trúc kết hợp với SAM 3 FP16 chạy trên GPU Colab dùng chung của cả nhóm. Trên video, Temporal Mining quét cửa sổ 5 frame liên tiếp [t-2..t+2] để bắt box nhấp nháy hay mất đột ngột giữa chừng — lỗi mà nhìn từng ảnh lẻ không thể thấy.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 09 · Tầng 3 — Critic, Video &amp; SAM 3</span><h2 class="title">Hội Đồng <span class="hl">Heterogeneous Critic</span>, Temporal Mining &amp; SAM 3 FP16</h2></div>
+        <span class="tag-right">4 Lỗi TIDE · Shared Colab</span>
+      </div>
+      <div class="body">
+        <div class="grid-3">
+          <div class="card">
+            <h3>1. Critic 4 Lỗi Chuẩn TIDE</h3>
+            <p>Endpoint <code>POST /m31/critic/audit_frame</code> đối chiếu nhãn với hội đồng model khác họ (<code>yolo11m</code>, <code>yolov8m-seg</code>, <code>yoloe-26s</code>) + MobileSAM:</p>
+            <ul>
+              <li><strong>Missed (Silent FN):</strong> Bỏ sót vật thể</li>
+              <li><strong>Spurious (FP):</strong> Khung rác thừa</li>
+              <li><strong>Class Conflict:</strong> Gán nhầm lớp</li>
+              <li><strong>Localization:</strong> Lệch khung viền</li>
+            </ul>
+          </div>
+          <div class="card card-blue">
+            <h3>2. Temporal Video Mining</h3>
+            <p>Endpoint <code>POST /m31/critic/audit_job</code> quét chuỗi frame liên tiếp trong cửa sổ <code>[t-2 .. t+2]</code>:</p>
+            <ul>
+              <li><strong>Gap:</strong> Vật thể biến mất đột ngột 1–2 frame rồi xuất hiện lại.</li>
+              <li><strong>Flicker:</strong> Nhãn nhảy qua lại giữa các lớp trên cùng track.</li>
+              <li><strong>Jitter:</strong> Khung rung mạnh bất thường theo thời gian.</li>
+            </ul>
+          </div>
+          <div class="card card-yellow">
+            <h3>3. SAM 3 FP16 Shared Colab Host</h3>
+            <p>Kiến trúc dùng chung 1 GPU Colab T4/L4 cho cả nhóm (<code>v1.3.0</code>):</p>
+            <ul>
+              <li>Tự phát hiện tunnel qua Google Drive <code>live_worker.json</code>.</li>
+              <li>Bảo vệ bằng <code>AUTOCVAT_TEAM_KEY</code> tách khỏi git.</li>
+              <li>Chống OOM bằng <code>_INFER_LOCK</code>.</li>
+              <li>Hỗ trợ <strong>Visual Exemplar</strong> (dùng box CVAT làm mẫu tìm vật thể hiếm bị sót).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Kịch bản GT tiêm lỗi (Scenario 1B): Class Conflict F1 78.0% · Localization F1 65.5%</span><span>09 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 10 -->
+    <section class="slide" data-note="Tầng 4 biến toàn bộ số liệu kỹ thuật khô khan thành quyết định dễ hiểu cho QA Leader và Annotator. Khi kiểm định toàn Job CVAT hoặc file dataset .ZIP, hệ thống chấm điểm chi tiết theo từng Category nhãn — đã sửa lỗi kẹt điểm 50.0 trước đây — tự tách gói XML theo mức độ khó, rồi dùng Cohere Multi-Pass Reasoning với model command-a-reasoning-08-2025 giải nghĩa rõ từng frame, từng object và hướng xử lý ngay trong Widget CVAT.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 10 · Tầng 4 — Batch, Category &amp; AI</span><h2 class="title">Đánh Giá Theo <span class="hl">Từng Category</span> &amp; Cohere Multi-Pass Reasoning</h2></div>
+        <span class="tag-right">Per-Category · Multi-Pass CoT</span>
+      </div>
+      <div class="body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Per-Category Quality Audit &amp; Smart Split</h3>
+            <ul>
+              <li><strong>Đánh giá chi tiết từng lớp nhãn (<code>batch_audit.py</code>):</strong> Số box, % ảnh, <code>Keep/Review/Drop</code>, <code>mean_p_tp</code>, <code>category_quality_score</code>, cờ <code>SAFETY / OOS</code> và <code>risk_level</code>.</li>
+              <li><strong>Đã vá lỗi kẹt điểm <code>50.0</code> (<code>v2.20</code>):</strong> Sửa lỗi đọc sai khóa <code>p_tp</code> thay vì <code>p_tp_or_score</code> → phân tách thực tế (VD: <code>motorcycle 95.9 OK</code>, <code>pedestrian 93.3 OK</code>, <code>ignore region 56.4 HIGH_RISK</code>).</li>
+              <li><strong>Smart Split Export:</strong> Tự xuất gói XML tách Job theo <code>by_route</code>, <code>load_balanced_effort</code> hoặc <code>fixed_size</code>, kèm <code>QA Queue (.csv)</code> và <code>Executive Report (.html)</code>.</li>
+            </ul>
+          </div>
+          <div class="card card-yellow">
+            <h3>Cohere Multi-Pass Reasoning Trực Tiếp Trên Widget</h3>
+            <ul>
+              <li><strong>Mô hình kép:</strong> <code>command-a-reasoning-08-2025</code> (chế độ <em>Chi tiết</em> đa lượt) và <code>command-a-03-2025</code> (chế độ <em>Ngắn gọn</em> / fallback).</li>
+              <li><strong>Tiến trình CoT thời gian thực:</strong> Gọi <code>POST /m31/dataset/{id}/explain_pass</code> theo từng lô frame, cập nhật thanh tiến trình ngay trên ảnh và tự nhảy theo frame đang xử lý.</li>
+              <li><strong>Hiển thị bảng Markdown chuẩn (<code>v2.22</code>):</strong> Chat đa lượt ngay trong Widget CVAT &amp; Hub với bộ render bảng GFM an toàn, gửi đầy đủ <code>job_id, object_id, size, p_tp</code> mà không lộ <code>file_name</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Báo cáo tổng hợp có thể mở lại mọi lúc từ Banner cố định hoặc Mascot góc dưới trái</span><span>10 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 11 -->
+    <section class="slide" data-note="Để người nghe dễ hình dung trải nghiệm thật khi ngồi trước màn hình CVAT, đây là 5 bước khép kín trên AutoCVAT Widget v2.22.0: từ lúc bấm quét với hiệu ứng viền Apple Intelligence và Chain-of-Thought thời gian thực, đến lúc rê chuột vào từng box để đọc Box Inspector, bấm Xem trước/Ẩn overlay bằng 1 nút gộp gọn, Áp dụng không phá hủy hoặc Hoàn tác chỉ 1 cú nhấp, và mở Báo cáo tổng hợp từ Mascot GIF góc dưới trái.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 11 · Trải nghiệm thực tế (UX Flow)</span><h2 class="title">Luồng Vận Hành <span class="hl">5 Bước Khép Kín</span> Ngay Trên CVAT</h2></div>
+        <span class="tag-right">Widget v2.22.0</span>
+      </div>
+      <div class="body">
+        <div class="flow-row">
+          <div class="flow-box">
+            <span class="flow-step">Bước 1 · Quét</span>
+            <p style="font-size:11.5px;font-weight:800;">Chạy Frame / Toàn Job / .ZIP</p>
+            <p style="font-size:11px;color:var(--muted);">Viền Apple Intelligence + lưới sóng ô vuông 3D + thanh tiến trình CoT thời gian thực.</p>
+          </div>
+          <div class="flow-box">
+            <span class="flow-step">Bước 2 · Soi lỗi</span>
+            <p style="font-size:11.5px;font-weight:800;">Hover Box Inspector</p>
+            <p style="font-size:11px;color:var(--muted);">Rê chuột lên bất kỳ bbox nào (capture-phase + DOM hit-test) để xem ID, kích thước, p_tp, hướng xử lý.</p>
+          </div>
+          <div class="flow-box">
+            <span class="flow-step">Bước 3 · Xem trước</span>
+            <p style="font-size:11.5px;font-weight:800;">1 Nút Toggle Ẩn/Hiện</p>
+            <p style="font-size:11px;color:var(--muted);">Bật/tắt Overlay Xanh–Cam–Đỏ ổn định (đã khóa chống ghi đè), thanh 3 nút gọn với đủ SVG icon.</p>
+          </div>
+          <div class="flow-box">
+            <span class="flow-step">Bước 4 · Áp dụng</span>
+            <p style="font-size:11.5px;font-weight:800;">Apply / Undo An toàn</p>
+            <p style="font-size:11px;color:var(--muted);">Chỉ tạo box mới, không sửa nhãn cũ; Undo giữ nguyên mọi box người gán đã chỉnh tay.</p>
+          </div>
+          <div class="flow-box">
+            <span class="flow-step">Bước 5 · Báo cáo</span>
+            <p style="font-size:11.5px;font-weight:800;">Cohere Chat &amp; Export</p>
+            <p style="font-size:11px;color:var(--muted);">Mở báo cáo tổng hợp (có bảng Markdown chuẩn) từ Banner hoặc Mascot GIF, tải XML/CSV/HTML.</p>
+          </div>
+        </div>
+        <div class="card card-yellow" style="flex:0;">
+          <p><strong>Tương tác không cản trở ảnh:</strong> Nút <code>Problem</code> gọn góc trên trái, hộp thoại chi tiết kéo thả tự do, Mascot GIF thuần không viền cố định góc dưới trái (chỉ tắt khi bấm <code>x</code>), giữ nguyên toàn bộ vùng vẽ CVAT thoáng sạch.</p>
+        </div>
+      </div>
+      <div class="foot"><span>Thiết kế đồng bộ 100% Neo-Brutalist Vàng–Đen–Trắng · Zero Emoji · 100% SVG Icons</span><span>11 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 12 -->
+    <section class="slide" data-note="Tóm tắt các bằng chứng định lượng đã đo thật và kiểm thử tự động trong mã nguồn tính đến v2.22.0. Toàn bộ 150+ unit tests pytest, kiểm thử trình duyệt không đầu check_m31_panel.py, kiểm tra đồng bộ 4 bundle SHA-256 và khóa RC 15/15 đều đạt 100%.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 12 · Bằng chứng kiểm định</span><h2 class="title">Kết Quả <span class="hl">Đã Đo Thật</span> &amp; Kiểm Thử Tự Động Trong Repo</h2></div>
+        <span class="tag-right">150+ Pytest · RC 15/15</span>
+      </div>
+      <div class="body">
+        <table>
+          <thead><tr><th>Hạng mục kiểm định</th><th>Phương pháp / Tập dữ liệu</th><th>Kết quả đo thực tế</th><th>Trạng thái</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Chống rò rỉ dữ liệu (`T01–T04`)</strong></td><td>2.000 ảnh BDD100K tách 5 split</td><td><code>scene_overlap=0</code>, <code>sha256_overlap=0</code>; khóa <code>Test=300</code>, <code>Pilot=30</code></td><td><span class="badge b-ok">100% PASS</span></td></tr>
+            <tr><td><strong>Ước lượng No-GT (`T13`)</strong></td><td><code>MetaTrain=996</code> → <code>Tune=400</code> (CPU)</td><td><code>AUROC=0.8316</code>, <code>ECE=0.0088</code>, <code>MAE=3.555</code> (vs B1 <code>6.931</code>), <code>2.615 ms</code></td><td><span class="badge b-ok">ĐÃ ĐO THẬT</span></td></tr>
+            <tr><td><strong>Chống báo giả FP (`v2.19`)</strong></td><td>Kịch bản giao thông VN không confidence</td><td><code>FPR: 100.0% → 0.0%</code>, <code>Recall: 100%</code>, Flip-TTA lọc <code>6/6</code> nhiễu</td><td><span class="badge b-ok">ĐÃ KIỂM CHỨNG</span></td></tr>
+            <tr><td><strong>Critic 4 lỗi TIDE (`Scenario 1B`)</strong></td><td>100 lỗi tiêm nhân tạo (25 mỗi loại)</td><td>Class Conflict F1 <strong>78.0%</strong> · Localization F1 <strong>65.5%</strong></td><td><span class="badge b-ok">ĐÃ ĐO THẬT</span></td></tr>
+            <tr><td><strong>Data Mining Weak Slice</strong></td><td><code>Combined P(x)</code> vs Random (<code>N=24</code>)</td><td>Weak Slice capture <strong>34.78% vs 24.35%</strong> @25%; <strong>52.17% vs 35.65%</strong> @40%</td><td><span class="badge b-warn">CẦN MỞ LÊN 400</span></td></tr>
+            <tr><td><strong>Kiểm thử phần mềm &amp; UI</strong></td><td><code>pytest</code> + Playwright + RC Lock</td><td><strong>150+ tests PASS</strong> · <code>check_m31_panel.py</code> PASS · RC <code>15/15</code> · Bundle <code>4/4</code></td><td><span class="badge b-ok">100% PASS</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="foot"><span>Tuyệt đối chỉ báo cáo số liệu tái lập được từ artifact và lệnh kiểm thử trong repo</span><span>12 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 13 -->
+    <section class="slide" data-note="Slide 13 là slide quan trọng nhất về mặt liêm chính khoa học. Nhóm thẳng thắn chỉ ra 4 hạn chế và khoảng trống hiện tại thay vì tô hồng: Thứ nhất, ở Scenario 1A, hội đồng committee_sam vẫn chứa bdd10_best.pt nên tự phủ quyết lỗi của chính mình — đây là lỗi Confirmation Bias cần vá ngay ở P0. Thứ hai, khoảng Conformal q = 7.81 đến 8.32 còn rộng nên đẩy 85% ảnh Tune sang Manual. Thứ ba, một số lớp hiếm trong Tune có cỡ mẫu rất nhỏ. Và thứ tư, Locked Test 300 ảnh cùng Human Pilot 90 phiên chưa chạy nên chúng tôi tuyệt đối không bịa con số TimeSaved.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 13 · Liêm chính khoa học</span><h2 class="title"><span class="hl">4 Hạn Chế &amp; Khoảng Trống</span> Còn Tồn Tại (Báo Cáo Trung Thực)</h2></div>
+        <span class="tag-right">Không ngụy tạo số liệu</span>
+      </div>
+      <div class="body">
+        <div class="grid-2">
+          <div class="card card-red">
+            <h3>1. Lỗi Confirmation Bias ở Committee (P0)</h3>
+            <p>Khi kiểm định pre-label từ <code>bdd10_best.pt</code> (Scenario 1A), hội đồng <code>committee_sam</code> vẫn chứa chính <code>bdd10_best.pt</code> nên tự phủ quyết lỗi của mình (<code>0%</code> Missed/Spurious/Loc).</p>
+            <p><strong>Hướng xử lý:</strong> Thêm <em>Committee Self-Exclusion</em> trong <code>label_critic.py</code> tự động loại <code>source_detector</code> khỏi hội đồng.</p>
+          </div>
+          <div class="card card-yellow">
+            <h3>2. Độ rộng Conformal <code>q = 7.81–8.32</code> còn lớn</h3>
+            <p>Khiến policy T14 đẩy <strong>85.0% ảnh Tune (340/400)</strong> sang <code>Manual</code> (chỉ 14.75% Hybrid, 0.25% Full). Đảm bảo 0 Negative Gain nhưng giảm độ tự động hóa.</p>
+            <p><strong>Hướng xử lý:</strong> Thử <em>Mondrian Conformal</em> theo mật độ box hoặc <em>Conformal Risk Control (CRC)</em>.</p>
+          </div>
+          <div class="card card-yellow">
+            <h3>3. Lệch Domain &amp; Cỡ Mẫu Lớp Hiếm</h3>
+            <p>Bộ hiệu chuẩn khóa trên BDD100K có lớp rất hiếm trong Tune (<code>motorcycle=9</code>, <code>rider=14</code>, <code>train=0</code>); Data Mining benchmark mới có <code>N=24</code> ảnh và chưa có dòng benchmark định lượng <strong>SAM 3 FP16</strong> trên toàn bộ Tune.</p>
+          </div>
+          <div class="card card-red">
+            <h3>4. Chưa Chạy Locked Test &amp; Human Pilot</h3>
+            <p><code>Test = 300 ảnh</code> vẫn đang khóa (<code>holdout_evaluation_performed: false</code>) và <code>Human Pilot</code> (30 ảnh × 3 người = 90 phiên) chưa chạy (<code>actual_time_saved: null</code>). <strong>Tuyệt đối không điền trước số liệu TimeSaved.</strong></p>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Đánh giá tổng thể trung thực: ~76% đề tài (Kỹ thuật/Sản phẩm ~88% · Thực nghiệm chốt ~52%)</span><span>13 / 14</span></div>
+    </section>
+
+    <!-- SLIDE 14 -->
+    <section class="slide" data-note="Khép lại phần trình bày là lộ trình 4 bước ưu tiên để đưa đề tài từ 76% lên 100% hoàn chỉnh và danh mục các công trình khoa học gốc làm nền tảng cho kiến trúc M31. Xin cảm ơn Mentor và các bạn đã lắng nghe — nhóm sẵn sàng nhận câu hỏi phản biện.">
+      <div class="slide-head">
+        <div><span class="kicker">Slide 14 · Lộ trình &amp; Tham khảo</span><h2 class="title">Lộ Trình Chốt <span class="hl">100% Đề Tài</span> &amp; Cơ Sở Khoa Học</h2></div>
+        <span class="tag-right">P0 → P1 → Bảo vệ</span>
+      </div>
+      <div class="body">
+        <div class="grid-2">
+          <div class="card card-green">
+            <h3>Lộ Trình 4 Bước Ưu Tiên Tiếp Theo</h3>
+            <ol>
+              <li><strong>P0 — Vá Committee Self-Exclusion:</strong> Loại <code>source_detector</code> khỏi hội đồng trong <code>label_critic.py</code>, chạy lại Scenario 1A chứng minh phá vỡ Confirmation Bias.</li>
+              <li><strong>P0 — Benchmark SAM 3 FP16 &amp; Mining Tune=400:</strong> Bổ sung số liệu định lượng SAM 3 và mở rộng Data Mining từ <code>N=24 → 400</code> ảnh.</li>
+              <li><strong>P1 — Nối Selective Critic vào Batch Audit:</strong> Chạy Critic/SAM 3 trên Top 10–20% QA Queue và cộng dồn 4 lỗi TIDE theo Category.</li>
+              <li><strong>P1 — Mở khóa Test (300) &amp; Chạy Pilot (90 phiên):</strong> Chạy <code>T-16</code> đúng 1 lần duy nhất và thực thi Pilot cross-over đo <code>TimeSaved</code> thực tế bằng Telemetry 5-stage.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>Tài Liệu Khoa Học Nền Tảng</h3>
+            <ul>
+              <li><strong>ObjectLab</strong> (Tkachenko et al., ICML DMLR 2023) — Kiểm định nhãn Object Detection độc lập.</li>
+              <li><strong>Conformal Risk Control</strong> (Angelopoulos et al., ICLR 2024 Spotlight) — Kiểm soát rủi ro FDR.</li>
+              <li><strong>TIDE</strong> (Bolya et al., ECCV 2020) — Phân rã 4 nhóm lỗi Object Detection.</li>
+              <li><strong>CSD</strong> (NeurIPS 2019) &amp; <strong>Soft Teacher</strong> (ICCV 2021) — Horizontal-Flip Consistency TTA.</li>
+              <li><strong>Confident Learning</strong> (Northcutt et al., JAIR 2021) — Ước lượng bất định nhãn.</li>
+              <li><strong>Domino &amp; ATC</strong> (ICLR 2022) — Slice Discovery &amp; Unlabeled OOD.</li>
+              <li><strong>Learning to Defer</strong> (Mozannar &amp; Sontag, ICML 2020) — Định tuyến sang chuyên gia.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>Team A-005 (Crack The Egg) · github.com/basduy05/tool_auto_labeling_cvat</span><span>14 / 14</span></div>
+    </section>
+
+  </div>
+</div>
+
+<div class="notes-drawer" id="notes-drawer">
+  <h4>Lời thoại thuyết trình (Slide <span id="notes-num">01</span>)</h4>
+  <p id="notes-text"></p>
+</div>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('slide-counter');
+  const notesDrawer = document.getElementById('notes-drawer');
+  const notesNum = document.getElementById('notes-num');
+  const notesText = document.getElementById('notes-text');
+  let idx = 0;
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    const num = String(idx + 1).padStart(2, '0');
+    counter.textContent = num + ' / ' + String(slides.length).padStart(2, '0');
+    notesNum.textContent = num;
+    notesText.textContent = slides[idx].dataset.note || '';
+  }
+  function go(delta) {
+    idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+    render();
+  }
+  document.getElementById('btn-prev').onclick = () => go(-1);
+  document.getElementById('btn-next').onclick = () => go(1);
+  document.getElementById('btn-notes').onclick = () => notesDrawer.classList.toggle('open');
+  document.getElementById('btn-fs').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+    else if (e.key.toLowerCase() === 's') { notesDrawer.classList.toggle('open'); }
+    else if (e.key.toLowerCase() === 'f') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

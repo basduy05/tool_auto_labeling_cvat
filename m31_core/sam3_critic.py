@@ -334,7 +334,10 @@ def check_sam3_remote_health(
     headers = {"X-AutoCVAT-Team-Key": str(api_key).strip()} if api_key else {}
     resp = requests.get(f"{base}/health", headers=headers, timeout=timeout)
     resp.raise_for_status()
-    return resp.json()
+    info = resp.json()
+    if info.get("worker_mode") == "personal" and (not api_key or info.get("auth_verified") is not True):
+        raise PermissionError("Colab cá nhân cần AUTOCVAT_TEAM_KEY khớp với khóa trên AutoCVAT.")
+    return info
 
 
 def run_sam3_remote_critic(

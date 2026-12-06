@@ -100,6 +100,13 @@ def _compute_qa_risk(pred: Dict[str, Any], audit: Dict[str, Any]) -> tuple[float
         reasons.append(f"unsupported_scope={unsupported}")
 
     audit_reasons = audit.get("reasons", [])
+    if "missing_metadata" in audit_reasons:
+        reasons.append("missing_metadata")
+    for reason in audit_reasons:
+        if reason.startswith("missing_or_unknown_metadata:"):
+            reasons.append("invalid_metadata=" + reason.split(":", 1)[1])
+    if any(reason.startswith("prelabel_confidence_missing") for reason in audit_reasons):
+        reasons.append("missing_confidence")
     if any(str(r).startswith("metadata_timeofday:night") or str(r).startswith("metadata_weather:") for r in audit_reasons):
         score += 4.0
         reasons.append("adverse_env")
@@ -123,6 +130,7 @@ def run_batch_m31_audit(
     route_counts = {"Full-assisted": 0, "Hybrid-assisted": 0, "Manual": 0}
     class_counts: Dict[str, int] = {}
     decision_counts = {"keep": 0, "review": 0, "drop_candidate": 0}
+    cat_acc: Dict[str, Dict[str, Any]] = {}
 
     total_boxes = 0
     zero_box_images = 0
@@ -154,16 +162,105 @@ def run_batch_m31_audit(
         route_counts[route] = route_counts.get(route, 0) + 1
 
         boxes = pred.get("boxes", [])
+        box_decisions = audit.get("box_decisions", []) or []
+        dec_by_id = {
+            str(d.get("box_id")): d
+            for d in box_decisions
+            if d.get("box_id") is not None
+        }
+        img_w = max(1.0, float(pred.get("image_width") or 1.0))
+        img_h = max(1.0, float(pred.get("image_height") or 1.0))
+        img_area = img_w * img_h
+        seen_cats_in_img: set = set()
+
         total_boxes += len(boxes)
         if not boxes:
             zero_box_images += 1
-        for b in boxes:
-            cls_name = str(b.get("class_canonical", "unknown"))
+        for idx_b, b in enumerate(boxes):
+            cls_name = str(b.get("class_canonical") or b.get("class_original") or "unknown")
             class_counts[cls_name] = class_counts.get(cls_name, 0) + 1
-            if not b.get("in_supported_scope", True):
+            in_scope = bool(b.get("in_supported_scope", True))
+            if not in_scope:
                 unsupported_boxes += 1
 
-        for d in audit.get("box_decisions", []):
+            st = cat_acc.get(cls_name)
+            if st is None:
+                st = {
+                    "category": cls_name,
+                    "in_supported_scope": in_scope,
+                    "is_safety_critical": cls_name.lower() in SAFETY_CRITICAL_CLASSES,
+                    "n_boxes": 0,
+                    "n_images_present": 0,
+                    "keep": 0,
+                    "review": 0,
+                    "drop_candidate": 0,
+                    "p_tp_sum": 0.0,
+                    "p_tp_count": 0,
+                    "conf_sum": 0.0,
+                    "conf_count": 0,
+                    "small_box_count": 0,
+                    "low_conf_count": 0,
+                    "route_manual_boxes": 0,
+                    "severe_geom_count": 0,
+                    "drop_action_count": 0,
+                }
+                cat_acc[cls_name] = st
+            elif not in_scope:
+                st["in_supported_scope"] = False
+
+            st["n_boxes"] += 1
+            if cls_name not in seen_cats_in_img:
+                seen_cats_in_img.add(cls_name)
+                st["n_images_present"] += 1
+            if route == "Manual":
+                st["route_manual_boxes"] += 1
+
+            dec = dec_by_id.get(str(b.get("box_id"))) if b.get("box_id") is not None else None
+            if dec is None and idx_b < len(box_decisions):
+                dec = box_decisions[idx_b]
+            act = str((dec or {}).get("action", "review"))
+            if act in ("keep", "review", "drop_candidate"):
+                st[act] += 1
+            else:
+                st["review"] += 1
+
+            p_tp = (dec or {}).get("p_tp")
+            if p_tp is None:
+                p_tp = (dec or {}).get("p_tp_or_score")
+            if p_tp is not None:
+                try:
+                    st["p_tp_sum"] += float(p_tp)
+                    st["p_tp_count"] += 1
+                except (TypeError, ValueError):
+                    pass
+            if act == "drop_candidate":
+                st["drop_action_count"] += 1
+
+            conf = b.get("confidence")
+            if conf is not None:
+                try:
+                    c_val = float(conf)
+                    st["conf_sum"] += c_val
+                    st["conf_count"] += 1
+                    if c_val < 0.35:
+                        st["low_conf_count"] += 1
+                except (TypeError, ValueError):
+                    pass
+
+            xyxy = b.get("xyxy") or b.get("bbox")
+            if isinstance(xyxy, (list, tuple)) and len(xyxy) == 4:
+                try:
+                    bw = max(0.0, float(xyxy[2]) - float(xyxy[0]))
+                    bh = max(0.0, float(xyxy[3]) - float(xyxy[1]))
+                    if (bw * bh) / img_area < 0.002:
+                        st["small_box_count"] += 1
+                    aspect = bw / max(1e-6, bh)
+                    if bw < 12.0 or bh < 12.0 or (bw * bh) / img_area < 0.0002 or aspect > 8.0 or aspect < 0.125:
+                        st["severe_geom_count"] += 1
+                except (TypeError, ValueError):
+                    pass
+
+        for d in box_decisions:
             act = str(d.get("action", "review"))
             decision_counts[act] = decision_counts.get(act, 0) + 1
 
@@ -241,6 +338,96 @@ def run_batch_m31_audit(
         max(-100.0, min(95.0, ((est_manual_hours - est_assisted_hours) / est_manual_hours) * 100.0)), 1
     ) if est_manual_hours > 0 else 0.0
 
+    per_category_metrics: List[Dict[str, Any]] = []
+    for cls_name, st in cat_acc.items():
+        n_b = st["n_boxes"]
+        keep_pct = round(100.0 * st["keep"] / n_b, 1) if n_b else 0.0
+        rev_pct = round(100.0 * st["review"] / n_b, 1) if n_b else 0.0
+        drop_pct = round(100.0 * st["drop_candidate"] / n_b, 1) if n_b else 0.0
+        mean_p_tp = round(st["p_tp_sum"] / st["p_tp_count"], 4) if st["p_tp_count"] else None
+        mean_conf = round(st["conf_sum"] / st["conf_count"], 3) if st["conf_count"] else None
+        small_ratio = (st["small_box_count"] / n_b) if n_b else 0.0
+        actual_err_ratio = (min(n_b, st["severe_geom_count"] + st["drop_action_count"]) / n_b) if n_b else 0.0
+        base_quality = (
+            100.0 * mean_p_tp
+            if mean_p_tp is not None
+            else (100.0 * mean_conf if mean_conf is not None else (keep_pct + 0.72 * rev_pct))
+        )
+        deduction = (
+            (28.0 if not st["in_supported_scope"] else 0.0)
+            + 45.0 * actual_err_ratio
+            + 12.0 * small_ratio
+        )
+        cat_quality = round(max(5.0, min(99.5, base_quality - deduction)), 1)
+        risk_notes: List[str] = []
+        if not st["in_supported_scope"]:
+            risk_notes.append("out_of_scope")
+        if drop_pct >= 25.0:
+            risk_notes.append("high_drop_rate")
+        elif drop_pct >= 10.0:
+            risk_notes.append("elevated_drop_rate")
+        if st["severe_geom_count"] > 0:
+            risk_notes.append("geometry_defects")
+        if st["is_safety_critical"] and (st["low_conf_count"] > 0 or drop_pct >= 10.0):
+            risk_notes.append("safety_critical_risk")
+        if n_b >= 3 and small_ratio >= 0.40:
+            risk_notes.append("high_small_box_ratio")
+
+        if (
+            (not st["in_supported_scope"])
+            or drop_pct >= 25.0
+            or cat_quality < 55.0
+            or (
+                st["is_safety_critical"]
+                and (drop_pct >= 10.0 or st["low_conf_count"] > 0)
+            )
+        ):
+            risk_level = "HIGH_RISK"
+        elif (
+            cat_quality < 78.0
+            or drop_pct >= 10.0
+            or st["severe_geom_count"] > 0
+            or (n_b >= 3 and small_ratio >= 0.40)
+        ):
+            risk_level = "WARNING"
+        else:
+            risk_level = "OK"
+
+        per_category_metrics.append(
+            {
+                "category": cls_name,
+                "in_supported_scope": st["in_supported_scope"],
+                "is_safety_critical": st["is_safety_critical"],
+                "n_boxes": n_b,
+                "box_share_pct": round(100.0 * n_b / total_boxes, 1) if total_boxes else 0.0,
+                "n_images_present": st["n_images_present"],
+                "image_presence_pct": round(100.0 * st["n_images_present"] / n_images, 1) if n_images else 0.0,
+                "keep": st["keep"],
+                "review": st["review"],
+                "drop_candidate": st["drop_candidate"],
+                "keep_rate_pct": keep_pct,
+                "review_rate_pct": rev_pct,
+                "drop_rate_pct": drop_pct,
+                "mean_p_tp": mean_p_tp,
+                "category_quality_score": cat_quality,
+                "mean_confidence": mean_conf,
+                "small_box_count": st["small_box_count"],
+                "low_conf_count": st["low_conf_count"],
+                "route_manual_boxes": st["route_manual_boxes"],
+                "risk_level": risk_level,
+                "risk_notes": risk_notes,
+            }
+        )
+
+    risk_order = {"HIGH_RISK": 0, "WARNING": 1, "OK": 2}
+    per_category_metrics.sort(key=lambda r: (risk_order.get(r["risk_level"], 3), -r["n_boxes"], r["category"]))
+    high_risk_cats = [r["category"] for r in per_category_metrics if r["risk_level"] == "HIGH_RISK"]
+    warning_cats = [r["category"] for r in per_category_metrics if r["risk_level"] == "WARNING"]
+    if high_risk_cats:
+        warnings.append(
+            f"Per-category HIGH_RISK detected ({len(high_risk_cats)}): {', '.join(high_risk_cats[:5])}. Prioritize QA on these classes."
+        )
+
     summary = {
         "n_images": n_images,
         "total_boxes": total_boxes,
@@ -249,6 +436,13 @@ def run_batch_m31_audit(
         "route_counts": route_counts,
         "decision_counts": decision_counts,
         "class_counts": dict(sorted(class_counts.items(), key=lambda kv: -kv[1])),
+        "per_category_metrics": per_category_metrics,
+        "per_category_summary": {
+            "n_categories": len(per_category_metrics),
+            "high_risk_categories": high_risk_cats,
+            "warning_categories": warning_cats,
+            "ok_categories": [r["category"] for r in per_category_metrics if r["risk_level"] == "OK"],
+        },
         "total_expected_edit_burden": round(total_b_hat, 2),
         "aggregate_conformal_sum_bounds": [round(total_b_low, 2), round(total_b_high, 2)],
         "aggregate_bounds_note": "Sum of per-image marginal C90 bounds for capacity planning; not a joint batch coverage guarantee.",
@@ -310,9 +504,63 @@ def render_executive_html_report(title: str, audit_bundle: Dict[str, Any]) -> st
         for r in audit_bundle["qa_queue"]
     )
     warn_html = "".join(f"<li>{html.escape(w)}</li>" for w in summary.get("warnings", []))
-    cls_rows = "".join(
-        f"<tr><td>{html.escape(k)}</td><td>{v}</td></tr>" for k, v in summary.get("class_counts", {}).items()
-    )
+    per_cat = summary.get("per_category_metrics") or []
+    risk_badge_style = {
+        "HIGH_RISK": "background:#fee2e2;color:#991b1b;border:1px solid #ef4444;",
+        "WARNING": "background:#fef3c7;color:#92400e;border:1px solid #f59e0b;",
+        "OK": "background:#dcfce7;color:#166534;border:1px solid #22c55e;",
+    }
+    if per_cat:
+        cls_row_parts: List[str] = []
+        for c in per_cat:
+            safety_badge = (
+                ' <span style="font-size:10px;padding:1px 4px;border-radius:3px;background:#e0e7ff;color:#3730a3;">SAFETY</span>'
+                if c.get("is_safety_critical")
+                else ""
+            )
+            oos_badge = (
+                ' <span style="font-size:10px;padding:1px 4px;border-radius:3px;background:#fee2e2;color:#991b1b;">OOS</span>'
+                if not c.get("in_supported_scope", True)
+                else ""
+            )
+            ptp_html = (
+                f' <small>(p_tp={c["mean_p_tp"]:.2f})</small>'
+                if c.get("mean_p_tp") is not None
+                else ""
+            )
+            conf_html = (
+                f'{c["mean_confidence"]:.2f}'
+                if c.get("mean_confidence") is not None
+                else "N/A"
+            )
+            r_style = risk_badge_style.get(c["risk_level"], "")
+            cls_row_parts.append(
+                f"<tr>"
+                f"<td><b>{html.escape(str(c['category']))}</b>{safety_badge}{oos_badge}</td>"
+                f"<td>{c['n_boxes']} <small>({c['box_share_pct']}%)</small></td>"
+                f"<td>{c['n_images_present']} <small>({c['image_presence_pct']}%)</small></td>"
+                f"<td><span style=\"color:#15803d;font-weight:700\">{c['keep']}</span> / "
+                f"<span style=\"color:#b45309;font-weight:700\">{c['review']}</span> / "
+                f"<span style=\"color:#b91c1c;font-weight:700\">{c['drop_candidate']}</span></td>"
+                f"<td><b>{c['category_quality_score']}</b>{ptp_html}</td>"
+                f"<td>{conf_html}</td>"
+                f"<td>{c['small_box_count']} / {c['low_conf_count']}</td>"
+                f"<td><span style=\"padding:2px 6px;border-radius:4px;font-size:11px;font-weight:800;{r_style}\">{html.escape(str(c['risk_level']))}</span></td>"
+                f"</tr>"
+            )
+        cls_rows = "".join(cls_row_parts)
+        cls_table_html = (
+            "<table><thead><tr>"
+            "<th>Category</th><th>Boxes (%)</th><th>Ảnh có nhãn</th>"
+            "<th>Keep / Review / Drop</th><th>Quality Score</th><th>Mean Conf</th>"
+            "<th>Small / Low-Conf</th><th>Risk</th>"
+            f"</tr></thead><tbody>{cls_rows}</tbody></table>"
+        )
+    else:
+        cls_rows = "".join(
+            f"<tr><td>{html.escape(k)}</td><td>{v}</td></tr>" for k, v in summary.get("class_counts", {}).items()
+        )
+        cls_table_html = f"<table><thead><tr><th>Class</th><th>Boxes</th></tr></thead><tbody>{cls_rows}</tbody></table>"
     return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -349,7 +597,7 @@ th{{background:#f1f5f9}}
   <tbody>{qa_rows_html}</tbody></table>
 </div>
 <div class="card">
-  <h2>Phân bố Class</h2>
-  <table><thead><tr><th>Class</th><th>Boxes</th></tr></thead><tbody>{cls_rows}</tbody></table>
+  <h2>Đánh giá Chi tiết theo từng Category Nhãn (Per-Category Quality Audit)</h2>
+  {cls_table_html}
 </div>
 </body></html>"""

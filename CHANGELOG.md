@@ -13,6 +13,66 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 ### Sửa lỗi
 - `tools/propagate_bundle.py` bỏ sót `AutoCVAT_Extension/bundle.js` và `AutoCVAT_Extension.zip`. Nay cập nhật cả 4 bundle và so SHA-256 sau khi chép.
 
+## [2.22.0] - 2026-12-06
+
+### Thêm mới
+- Gộp nút **Xem trước Overlay** và **Ẩn overlay** thành 1 nút toggle gọn trong thanh 3 nút (`Xem trước / Ẩn overlay`, `Áp dụng vào CVAT`, `Hoàn tác M31`) và bổ sung đầy đủ biểu tượng SVG cho toàn bộ các nút bấm trong tab M31.
+- Hỗ trợ hiển thị chuẩn **Bảng Markdown GFM** (`<table>`, căn lề, kẻ ngang, khối code) trong phần giải thích & chat Cohere AI trên cả CVAT Widget và M31 Control Hub (`/hub`).
+- Bổ sung bộ tài liệu kiến trúc chuẩn `v2.22.0`: Báo cáo kiến trúc chuyên sâu (`reports/M31_Architecture_Deep_Dive_Report_v2.22.md`), Slide HTML tương tác 14 trang (`m31/M31_Architecture_Presentation_v2.22.html`) và Kịch bản thuyết trình chi tiết (`m31/M31_Architecture_Presentation_Script_v2.22.md`).
+
+### Sửa lỗi
+- Sửa triệt để lỗi Preview Overlay lúc ẩn lúc hiện do `renderAuditBeacon()` tự ghi đè overlay sau mỗi chu kỳ 1 giây (bổ sung quản lý trạng thái `overlayMode` và `userHidOverlayFrame`).
+
+## [2.21.2] - 2026-12-05
+
+### Cải tiến
+- Thay mascot bằng GIF động gốc do người dùng cung cấp (Pikachu, Snorlax, Kirby, Nyan Cat).
+
+## [2.21.1] - 2026-12-05
+
+### Cải tiến / Sửa lỗi
+- Mascot thông báo báo cáo hiển thị thuần ảnh GIF động nền trong suốt ở góc dưới trái, bỏ toàn bộ viền, nền trắng, bóng đổ, khung chữ và animation giả; tự động phát `.gif` thật (`GET /m31/assets/mascots` và `GET /m31/assets/mascot/{name}`).
+
+## [2.21.0] - 2026-12-05
+
+### Thêm mới
+- Tích hợp 5 pixel mascot (`nyan_rainbow.png`, `pikachu.png`, `snorlax.png`, `kirby.png`, `nyan.png`) cố định góc dưới trái, xoay ngẫu nhiên sau mỗi lượt truy vấn và chỉ tắt khi bấm nút `x`.
+- `tools/propagate_bundle.py` đồng bộ thêm `manifest.json` vào `AutoCVAT_Extension.zip` và cảnh báo nếu `VERSION` lệch `APP_VERSION` / `manifest.json`.
+
+### Cải tiến / Sửa lỗi
+- Sửa cơ chế rê chuột xem thông tin lỗi bbox trên canvas CVAT bằng capture-phase `document` `pointermove`/`mousemove` + DOM hit-test `cvat_canvas_shape_<id>`, đồng bộ tự động khi chuyển frame và debounce ẩn 90ms.
+- Tinh chỉnh sóng loading 3D trong frame thành lưới ô vuông đồng kích thước dịu mắt.
+
+## [2.20.0] - 2026-12-05
+
+### Thêm mới
+- Viền loading ngoài frame mô phỏng hiệu ứng phát sáng bo tròn kiểu Apple Intelligence.
+- Banner **Báo cáo Tổng hợp M31** hiển thị xuyên suốt 3 subtab M31.
+
+### Sửa lỗi
+- Sửa lỗi đọc sai khóa `p_tp` thay vì `p_tp_or_score` trong `m31_core/batch_audit.py` và `server.py`, giúp **Category Score** tính điểm thực tế theo từng lớp nhãn thay vì kẹt ở `50.0 · WARNING`.
+
+## [2.19.0] - 2026-12-05
+
+### Thêm mới
+- Tích hợp Cohere multi-pass reasoning (`command-a-reasoning-08-2025`, fallback `command-a-03-2025`) qua `/m31/dataset/{batch_id}/explain_full` và `/m31/dataset/{batch_id}/explain_pass`, hỗ trợ 2 chế độ Chi tiết / Ngắn gọn và hiển thị tiến trình Chain-of-Thought theo thời gian thực.
+- Hỗ trợ Horizontal-Flip TTA (`flip_boxes_horizontal`, `merge_flip_tta_detections`) và endpoint kiểm định trực quan `/m31/job/verify_frame_visual`.
+
+### Sửa lỗi
+- Chuẩn hóa ontology giao thông Việt Nam (`VIETNAM_CVAT_ONTOLOGY_ALIASES`) và tách cảnh báo thiếu `confidence` ở mức frame khỏi lỗi box thực sự trong `_frame_box_details`, loại bỏ tình trạng gắn nhầm `Problem` lên các box đúng.
+
+## [2.18.0] - 2026-12-05
+
+### Thêm mới
+- M31 hỗ trợ dùng GPU Colab chung của nhóm hoặc kết nối GPU Colab cá nhân.
+- Notebook kiểm tra phiên bản Worker trước khi chạy và có thể tải bản đã phát hành từ GitHub.
+- AutoCVAT Server hỗ trợ chế độ chạy nền `-d` trên Windows và ghi nhật ký vào `scratch/autocvat_server.log`.
+
+### Sửa lỗi
+- Worker dùng cổng khả dụng khi chạy lại và kiểm tra trạng thái FastAPI trước khi mở tunnel.
+- Hub ưu tiên liên kết notebook đã lưu hoặc bản notebook GitHub đã xác minh.
+- Các lệnh Git do server gọi chạy ẩn để tránh làm nháy cửa sổ trên Windows.
+
 ## [2.16.0] - 2026-11-26
 
 ### Cải Tiến / Sửa Lỗi
