@@ -11,6 +11,17 @@ Tool tập trung vào **pre-label BBox → preview → xác nhận ghi CVAT**, k
 - [Bản đồ code](docs/architecture/Code_Map.md) · [Hướng dẫn chạy/build/test](docs/runbooks/Develop_and_Verify.md)
 - [Những gì đã sắp xếp, gỡ và kiểm tra](reports/refactor/IMPLEMENTATION.md)
 
+## Vị trí file sau khi gom thư mục
+
+- `autocvat/`: backend; `web_client/` và `extension/`: nguồn giao diện.
+- `tools/windows/`: cài đặt, kiểm tra môi trường và launcher ẩn; file mở server vẫn ở gốc.
+- `tools/cli/auto_cvat.py`: CLI xuất annotation cũ; cấu hình ở `configs/auto_cvat.yaml`.
+- `requirements/`: runtime, PAL và dependency nghiên cứu; `pip install -r requirements.txt` vẫn dùng được.
+- `tests/`: toàn bộ test; `releases/AutoCVAT_Extension.zip`: ZIP hiện tại.
+- `reports/plans/Ke_Hoach_Cai_Thien_v2.23_PAL_Chot_Phan_Cong.md`: kế hoạch đang áp dụng.
+
+Quy ước version ở [docs/runbooks/Versioning.md](docs/runbooks/Versioning.md). Hướng dẫn đổi lệnh cũ nằm trong [runbook](docs/runbooks/Develop_and_Verify.md#đường-dẫn-sau-khi-gom-file-gốc).
+
 ## Chạy tool
 
 Trong environment Python của dự án:

@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from m31_core.guards import GroundTruthForbiddenError
-from profile_cpu import _load_target_image_items
+from tools.m31_t07.profile_cpu import _load_target_image_items
 from tools.m31_t03.detector_runner import DetectorSpec, compute_sha256
 from tools.m31_t07 import profiler
 from tools.m31_t07.profiler import (

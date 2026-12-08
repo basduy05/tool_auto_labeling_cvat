@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0..\.."
 chcp 65001 >nul
 title AutoCVAT - Tự động sửa lỗi & Thiết lập Môi trường
 echo =====================================================================

@@ -4,7 +4,7 @@ import winreg
 
 def register():
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    vbs_path = os.path.join(base_dir, 'Start_AutoCVAT_Silent.vbs')
+    vbs_path = os.path.join(base_dir, 'tools', 'windows', 'Start_AutoCVAT_Silent.vbs')
     bat_path = os.path.join(base_dir, 'Start_AutoCVAT_Server.bat')
     
     # Ưu tiên khởi chạy ngầm không cửa sổ đen qua VBScript nếu có

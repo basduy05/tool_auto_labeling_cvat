@@ -60,3 +60,79 @@ Kiểm tra/sửa nền tảng tiếp theo để triển khai bản kế hoạch 
 Đã xóa 6 file: hai công cụ kiểm camera/manual-review của widget cũ, script đồng bộ Colab, script thử face mesh và hai bản `content_loader.js` không còn được manifest sử dụng. Đã bỏ 3 thư mục widget rỗng và 13 thư mục cache Python (79 file bytecode). `web_client/README_BROWSER.md` được thay nội dung cũ bằng liên kết đến runbook hiện tại.
 
 Đã build lại extension/ZIP, xác minh loader cũ không còn trong gói, chạy lại 2 test build và mô phỏng widget BBox đều đạt. Đối chiếu 101 hash bảo vệ vẫn không đổi. Chi tiết ở [nhật ký dọn phần còn lại](remaining_cleanup_20261208.json). Cache có thể tự sinh lại khi chạy Python.
+
+## Gom file gốc và dọn phạm vi kế hoạch — 08/12/2026
+
+Theo yêu cầu bổ sung của người dùng: gom file lẻ, bỏ kế hoạch/code cũ không phù hợp bản PAL đã chốt, giữ nguyên giao diện. Số file ở gốc giảm từ **31 xuống 11**; di chuyển 20 file và cập nhật import, đường dẫn BAT/VBS/protocol, CI, builder và tài liệu hiện hành. Đợt gom file không đổi version ứng dụng.
+
+### File đã chuyển
+
+| Trước | Sau |
+| --- | --- |
+| `AutoCvat.py` | `tools/cli/auto_cvat.py` |
+| `profile_cpu.py` | `tools/m31_t07/profile_cpu.py` |
+| `config.yaml` | `configs/auto_cvat.yaml` |
+| `VERSIONING_RULES.md` | `docs/runbooks/Versioning.md` |
+| `Install_AutoCVAT.bat` | `tools/windows/Install_AutoCVAT.bat` |
+| `Check_And_Repair_AutoCVAT.bat` | `tools/windows/Check_And_Repair_AutoCVAT.bat` |
+| `Start_AutoCVAT_Silent.vbs` | `tools/windows/Start_AutoCVAT_Silent.vbs` |
+| `AutoCVAT_Extension.zip` | `releases/AutoCVAT_Extension.zip` |
+| `perf_cpu.csv` | `reports/m31_t07/root_snapshot/perf_cpu.csv` |
+| `smoke_log.txt` | `reports/m31_t07/root_snapshot/smoke_log.txt` |
+| `test_data_contract.py` | `tests/test_data_contract.py` |
+| `test_golden_dataset.py` | `tests/test_golden_dataset.py` |
+| `test_qa_audit.py` | `tests/test_qa_audit.py` |
+| `test_universal_autoqc.py` | `tests/test_universal_autoqc.py` |
+| `test_v2_features.py` | `tests/test_v2_features.py` |
+| `requirements-runtime.txt` | `requirements/runtime.txt` |
+| `requirements-pal-contract.txt` | `requirements/pal-contract.txt` |
+| `requirements-pal.txt` | `requirements/pal.txt` |
+| `requirements-t09.txt` | `requirements/t09.txt` |
+| `requirements-t13.txt` | `requirements/t13.txt` |
+
+Profiler không còn tự sao chép CSV/log ra gốc. ZIP phiên bản mới do bump_version tạo nằm trong releases/; ZIP lịch sử đã có được giữ nguyên. Đường cài extension AutoCVAT_Extension/ không đổi. Protocol autocvat:// đang trỏ vào chính checkout này đã được đổi sang VBS mới; không sửa đăng ký của checkout khác.
+
+### File đã xóa
+
+| File | Lý do |
+| --- | --- |
+| `reports/plans/M31_Ke_Hoach_Moi_v2.24_Draft.md` | Bản nháp cũ, thay bằng kế hoạch PAL đã chốt. |
+| `reports/plans/M31_Ke_Hoach_Moi_v2.25_Draft.md` | Bản nháp cũ, thay bằng kế hoạch PAL đã chốt. |
+| `odcspandera(docs)/plan_job33_realistic_evaluation_and_visual_charts.md` | Kế hoạch Job 33 cũ, không phải thí nghiệm PAL hiện tại. |
+| `odcspandera(docs)/plan_modern_tooling_integration_and_evaluation.md` | Kế hoạch governance/tooling mở rộng ngoài phạm vi PAL hiện tại. |
+| `tools/enable_autostart.bat` | Tính năng autostart đã gỡ khỏi phạm vi ứng dụng. |
+| `tools/disable_autostart.bat` | Script autostart cũ, không còn caller trong tool. |
+| `tools/upload_day09_to_cvat.py` | Upload lab Day 09, độc lập kế hoạch PAL và không có caller. |
+| `scratch/benchmark_live_experiment.py` | Benchmark DMS v2.12, dùng face weights và công sửa thủ công cũ. |
+| `scratch/plot_academic_figures.py` | Vẽ kết quả benchmark DMS cũ vào đường dẫn máy cá nhân. |
+| `scratch/inspect_shapes.py` | Debug ảnh đường dẫn cá nhân đã hết vai trò. |
+| `scratch/inspect_van_overlap.py` | Debug mapping/overlap ảnh cá nhân cũ. |
+| `scratch/test_hybrid_debug.py` | Debug hybrid API/ảnh cá nhân cũ. |
+| `scratch/test_labels_parse.py` | Debug dựa trên checkout cá nhân cũ, đã có contract test thay thế. |
+
+Hai draft v2.24/v2.25 trước đó chỉ có ở máy, chưa commit. Không xóa bản kế hoạch PAL đã chốt, fixture S1–S4 hay chứng cứ/baseline nghiên cứu. Giữ tools/run_mining_retrain_benchmark.py và notebook SAM3 vì mục 3.2 của kế hoạch còn chỉ định tái sử dụng; giữ matcher, estimator và các source bị pin. Việc giữ khung cũ không chứng minh nó đã đáp ứng vòng AL Random/Entropy/PAL mới.
+
+### Kiểm chứng
+
+- Bộ offline hiện hành: **119 passed, 31 subtests passed**.
+- Nhóm profiler T-07 sau đổi đường dẫn: **6 passed**. Lần chạy sandbox đầu bị quyền thư mục tạm Windows; chạy lại riêng với quyền cần thiết và thư mục tạm riêng đã đạt. Không đổi test để né lỗi.
+- Ruff E9/F63/F7/F82 cho các Python đổi/chuyển: đạt.
+- Builder --check, release docs --check, Node BBox/CVAT contracts và CLI --help: đạt.
+- 41 file nguồn/phân phối giao diện không có thay đổi Git; canonical widget hash giữ nguyên 6555df0505279b78024b3e7c885c17464f87785aa3a3d280797b6dd14f94ad37. Không chỉnh widget, popup, HTML/CSS hay luồng CVAT.
+- 134 file baseline/data/fixture được đối chiếu SHA-256 trước/sau, không thay đổi; ZIP chuyển vị trí giữ nguyên byte.
+- 6 file requirements và toàn bộ include -r trỏ tới file tồn tại; không thực hiện cài lại environment.
+- Không chạy installer, không thay dữ liệu/GT/weights và không chạy lại AL/inference/live CVAT trong đợt gom file.
+
+## Dọn weights face/DMS không còn dùng — 08/12/2026
+
+Theo yêu cầu xóa phần dữ liệu/tài nguyên cũ không cần thiết, đã kiểm tra tham chiếu trong source/config/script/test và xóa đúng 3 tài nguyên face không còn caller thực thi. Tham chiếu còn lại chỉ nằm trong tài liệu và inventory lịch sử; giữ các chứng cứ đó nguyên trạng.
+
+| File đã xóa | Byte | SHA-256 trước khi xóa |
+| --- | --- | --- |
+| `weights/face_landmark_calibration.json` | 1452 | `d2e12fff3fef087de1bc2969249c9635654b3852f592ed4cd380ca356bc94d59` |
+| `weights/face_landmarker.task` | 3758596 | `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff` |
+| `weights/haarcascade_frontalface_default.xml` | 930127 | `0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0` |
+
+Tổng dung lượng giải phóng: 4,690,175 byte. Giữ thư mục weights/ để đặt detector PAL sau này; không xóa manifest/split registry, dữ liệu/GT, artifact T-13/T-14, bản kế hoạch PAL hay file giao diện.
+
+Kiểm chứng sau khi xóa: 19 test API/phạm vi BBox đạt; 131 file baseline/data/fixture còn lại giữ nguyên SHA-256; giao diện không có thay đổi Git; git diff --check đạt.

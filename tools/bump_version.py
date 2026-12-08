@@ -45,7 +45,7 @@ def get_short_version(full_ver):
 
 
 def rebuild_extension_zip(new_ver, new_ver_short=None):
-    target = ROOT / archive_name(new_ver)
+    target = ROOT / "releases" / archive_name(new_ver)
     write_extension_zip(ROOT / "extension", target, portable=True)
     return target
 

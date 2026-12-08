@@ -11,9 +11,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.m31_t03.detector_runner import DetectorSpec, ensure_ultralytics_config_dir
 
@@ -98,17 +101,6 @@ def _load_target_image_items(
     return filtered
 
 
-def _mirror_deliverables_to_root(output_dir: Path, root_dir: Path, names: Sequence[str]) -> List[str]:
-    mirrored: List[str] = []
-    for fname in names:
-        src = output_dir / fname
-        dst = root_dir / fname
-        if src.is_file() and src.resolve() != dst.resolve():
-            shutil.copy2(src, dst)
-            mirrored.append(str(dst))
-    return mirrored
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="M31 T-07 CPU/GPU Phase Profiler & Adapter Smoke CLI")
     parser.add_argument("--selection", type=Path, default=Path("reports/m31_t03/selection.json"), help="Locked T-03 selection.json")
@@ -149,7 +141,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-fastapi-client", action="store_true", help="Also run TestClient HTTP checks in smoke suite")
 
     parser.add_argument("--output-dir", type=Path, default=Path("reports/m31_t07"), help="Artifacts directory")
-    parser.add_argument("--no-mirror-root", action="store_true", help="Do not mirror perf_cpu.csv & smoke_log.txt to repo root")
+    parser.add_argument("--no-mirror-root", action="store_true",
+                        help="Legacy no-op; outputs now stay in --output-dir")
     return parser
 
 
@@ -182,10 +175,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             raise RuntimeError(f"T-07 smoke suite failed: {smoke_res}")
 
     if args.smoke_only:
-        if not args.no_mirror_root:
-            summary["mirrored_root_files"] = _mirror_deliverables_to_root(
-                args.output_dir, Path.cwd(), ["smoke_log.txt"]
-            )
         print(json.dumps(summary, indent=2, ensure_ascii=False))
         return 0
 
@@ -230,11 +219,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     summary["profile"] = prof_res
-    if not args.no_mirror_root:
-        to_mirror = ["perf_cpu.csv"]
-        if not args.skip_smoke:
-            to_mirror.append("smoke_log.txt")
-        summary["mirrored_root_files"] = _mirror_deliverables_to_root(args.output_dir, Path.cwd(), to_mirror)
 
     (args.output_dir / "t07_summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"

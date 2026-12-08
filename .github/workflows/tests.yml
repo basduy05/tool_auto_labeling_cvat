@@ -69,15 +69,15 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
-            requirements-runtime.txt
-            requirements-pal.txt
-            requirements-t09.txt
-            requirements-t13.txt
+            requirements/runtime.txt
+            requirements/pal.txt
+            requirements/t09.txt
+            requirements/t13.txt
 
       - name: Install test dependencies
         run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
-          python -m pip install -r requirements-pal.txt -r requirements-t13.txt 'ultralytics==8.4.215' pytest httpx pycocotools scipy 'pandera[pandas]'
+          python -m pip install -r requirements/pal.txt -r requirements/t13.txt 'ultralytics==8.4.215' pytest httpx pycocotools scipy 'pandera[pandas]'
 
       - name: Run tests
         # Offline checks for the supported PAL/BBox scope. Research/model jobs
@@ -86,7 +86,7 @@ jobs:
           python -m pytest -q tests/contract tests/test_pal_data_contract.py
           tests/test_t09_api.py tests/test_t09_rules.py tests/test_targets.py
           tests/test_label_critic_and_temporal.py tests/test_embedding_slice_and_mining.py
-          test_data_contract.py test_qa_audit.py test_universal_autoqc.py test_golden_dataset.py
+          tests/test_data_contract.py tests/test_qa_audit.py tests/test_universal_autoqc.py tests/test_golden_dataset.py
           --junitxml=pytest-results.xml
 
       - name: Summarize test feedback

@@ -38,6 +38,6 @@ Frontend dùng 7 mảnh `.js.part` trong cùng IIFE, chưa phải ES modules đ�
 
 Face/pose/segmentation, SAM3/critic API, Cohere, Hub/mascot, Road, camera/LiDAR, update/autostart và mining policy legacy đã được gỡ khỏi runtime/UI. `compat` chỉ giữ spelling CLI, không khôi phục chức năng. API thuộc phạm vi gỡ trả 410; các API BBox, QA, dataset, export, telemetry và chống leakage cần cho đề tài vẫn được giữ.
 
-Giữ adapter, No-GT guards, matcher T-04, baseline T-13/T-14, exporter, các source đóng băng và lệnh nghiên cứu đang bị pin. `m31_core/sam3_critic.py` và notebook SAM3 còn ở hồ sơ nghiên cứu vì benchmark cũ vẫn tham chiếu; ứng dụng không import chúng. Không xóa `AutoCvat.py`, `nodes/Inference.py`, `nodes/AnnotMaker.py`, `elements/Element.py` vì đường BBox/export vẫn còn caller.
+Giữ adapter, No-GT guards, matcher T-04, baseline T-13/T-14, exporter, các source đóng băng và lệnh nghiên cứu đang bị pin. `m31_core/sam3_critic.py` và notebook SAM3 còn ở hồ sơ nghiên cứu vì benchmark cũ vẫn tham chiếu; ứng dụng không import chúng. CLI cũ chuyển từ `AutoCvat.py` sang `tools/cli/auto_cvat.py`; tiếp tục giữ `nodes/Inference.py`, `nodes/AnnotMaker.py`, `elements/Element.py` vì đường BBox/export vẫn còn caller.
 
 Thuật toán PAL mới theo phân công P1–P5 chưa được thêm trong refactor. Xem [runbook](../runbooks/Develop_and_Verify.md) và [báo cáo kiểm tra](../../reports/refactor/IMPLEMENTATION.md).

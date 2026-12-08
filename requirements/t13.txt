@@ -1,4 +1,4 @@
--r requirements-t09.txt
+-r t09.txt
 # Versions actually available for the T-13 CPU experiment; do not infer clean-install validation.
 scikit-learn==1.5.2
 joblib==1.4.2

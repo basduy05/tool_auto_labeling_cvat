@@ -30,6 +30,7 @@ def render_readme(version, original):
 
 
 def write_extension_zip(extension, archive, *, portable=False):
+    archive.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
         for path in sorted(extension.rglob("*")):
             if path.is_file():

@@ -4,7 +4,7 @@
 ' =========================================================================
 Set WshShell = CreateObject("WScript.Shell")
 Set Fso = CreateObject("Scripting.FileSystemObject")
-strPath = Fso.GetParentFolderName(WScript.ScriptFullName)
+strPath = Fso.GetParentFolderName(Fso.GetParentFolderName(Fso.GetParentFolderName(WScript.ScriptFullName)))
 WshShell.CurrentDirectory = strPath
 batFile = Chr(34) & strPath & "\Start_AutoCVAT_Server.bat" & Chr(34)
 WshShell.Run batFile, 0, False

@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 
 title AutoCVAT AI - Trinh Cai Dat 1-Click Toan Dien (Team A-005 Crack The Egg)
 color 0E
@@ -115,9 +115,6 @@ if exist "requirements.txt" (
     venv\Scripts\pip.exe install fastapi uvicorn ultralytics opencv-python-headless python-multipart pyyaml tqdm --default-timeout=120 --quiet
 )
 
-:: 3.3 Thu cai dat mo rong MediaPipe (bo qua neu Python 3.13 chua co ban dung)
-venv\Scripts\pip.exe install mediapipe --quiet >nul 2>&1
-
 echo [OK] Da cai dat xong toan bo thu vien AI can thiet!
 
 :: ---------------------------------------------------------------------
@@ -176,8 +173,8 @@ if %errorlevel% neq 0 (
 )
 
 :: Khoi dong server ngay
-if exist "Start_AutoCVAT_Silent.vbs" (
-    start "" wscript.exe "%CD%\Start_AutoCVAT_Silent.vbs"
+if exist "tools\windows\Start_AutoCVAT_Silent.vbs" (
+    start "" wscript.exe "%CD%\tools\windows\Start_AutoCVAT_Silent.vbs"
 ) else (
     start "" "%CD%\Start_AutoCVAT_Server.bat"
 )

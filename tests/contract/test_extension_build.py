@@ -35,7 +35,7 @@ def checkout(monkeypatch):
         for name, value in {"ROOT": folder, "SOURCE": folder / "web_client/devtools_snippet.js",
             "SOURCE_MANIFEST": folder / "web_client/sources.json",
             "COPIES": [folder / "extension/bundle.js", folder / "AutoCVAT_Extension/bundle.js"],
-            "USERSCRIPT": folder / "web_client/autocvat_widget.user.js", "ZIP": folder / "AutoCVAT_Extension.zip",
+            "USERSCRIPT": folder / "web_client/autocvat_widget.user.js", "ZIP": folder / "releases/AutoCVAT_Extension.zip",
             "MANIFEST": folder / "web_client/bundle_manifest.json"}.items():
             monkeypatch.setattr(builder, name, value)
         monkeypatch.setattr(bump_version, "ROOT", folder)
@@ -74,6 +74,6 @@ def test_version_bump_uses_sources_and_retains_old_archives(checkout):
         builder.main(["--check"])
     assert (checkout / "VERSION").read_text().strip() == "2.99.1"
     assert archive.read_bytes() == b"retained-history"
-    assert (checkout / "AutoCVAT_Extension_v2.99.1.zip").is_file()
+    assert (checkout / "releases/AutoCVAT_Extension_v2.99.1.zip").is_file()
     assert "2.99.1" in builder.source_parts()[0].read_text(encoding="utf-8-sig")
     assert "v2.99.1" in (checkout / "README.md").read_text(encoding="utf-8")

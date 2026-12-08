@@ -16,7 +16,7 @@ def test_health():
     with urllib.request.urlopen(url) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         print("[TEST 1: Health] Status:", data.get("status"), "Version:", data.get("version"))
-        assert data.get("version") == (Path(__file__).resolve().parent / "VERSION").read_text().strip()
+        assert data.get("version") == (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip()
 
 def test_inference_and_attributes():
     # Create a synthetic test image with a mock truck and car

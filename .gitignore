@@ -20,7 +20,6 @@ AutoCVAT_Extension_v*/
 # Allow extension assets and packaged zip
 !extension/**
 !AutoCVAT_Extension/**
-!AutoCVAT_Extension.zip
 !configs/**
 !odcspandera(docs)/**
 # Allow M31 T-01/T-02 manifests, schemas, and validation reports (keep raw images/GT ignored)
@@ -39,8 +38,6 @@ reports/m31_t07/_warmup_*.jsonl
 reports/m31_t07/audit_*.jsonl
 reports/m31_t07/predictions_live_*.jsonl
 reports/m31_t07/*.xml
-!perf_cpu.csv
-!smoke_log.txt
 !data/
 !data/manifest.jsonl
 !data/split_registry.json
@@ -63,8 +60,6 @@ scratch/yolo_cfg/
 !reports/m31_t09/*.json
 !reports/m31_t09/test_log.txt
 scratch/t09_fixture_*/
-!requirements-t09.txt
-!requirements-t13.txt
 !configs/t13_v1.json
 !reports/m31_t13/
 !reports/m31_t13/*.json
@@ -107,9 +102,6 @@ m31/sam3_colab_config.local.json
 
 # Small synthetic PAL contract fixtures only; keep real BDD images and weights ignored.
 !tests/fixtures/pal_v223/**
-!requirements-pal-contract.txt
-!requirements-runtime.txt
-!requirements-pal.txt
 !reports/refactor/*.json
 !web_client/sources.json
 !tools/build/
@@ -124,3 +116,9 @@ m31/sam3_colab_config.local.json
 # Local server process logs.
 /scratch/autocvat_server.log
 /reports/refactor/server_smoke.log
+
+# Grouped dependency files and portable release; real datasets stay ignored.
+!requirements/*.txt
+!releases/AutoCVAT_Extension.zip
+!reports/m31_t07/root_snapshot/smoke_log.txt
+.ruff_cache/

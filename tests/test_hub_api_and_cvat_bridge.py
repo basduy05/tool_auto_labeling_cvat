@@ -251,7 +251,7 @@ def test_job_export_and_zip_popup_parity():
     assert r_zip.status_code == 200
     assert "application/zip" in r_zip.headers.get("content-type", "")
 
-    with zipfile.ZipFile(ROOT / "AutoCVAT_Extension.zip", "r") as ext_zip:
+    with zipfile.ZipFile(ROOT / "releases/AutoCVAT_Extension.zip", "r") as ext_zip:
         popup_members = [n for n in ext_zip.namelist() if n.endswith("popup.html")]
         assert popup_members
         assert "btn-open-hub" not in ext_zip.read(popup_members[0]).decode("utf-8")

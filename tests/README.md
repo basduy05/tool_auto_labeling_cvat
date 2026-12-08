@@ -7,6 +7,6 @@ python -m pytest tests/contract tests/test_pal_data_contract.py -q -p no:cachepr
 node tests/contract/bbox_widget.cjs
 ```
 
-Các test BBox/QA/core ở root và `tests/` giữ đường dẫn cũ. Test chỉ phục vụ face/pose/segmentation, SAM3/Cohere/Hub được gỡ cùng chức năng; phần kiểm dataset/export, No-GT, matcher và leakage vẫn giữ. Không tự bỏ qua lỗi bằng marker. `test_v2_features.py` cần server thật (`integration`, `model`). Các test R2/benchmark cần BDD, weights hoặc release manifest tương ứng; đọc phần đầu từng test trước khi chạy. Các test mock không chứng minh độ chính xác model hoặc bảo toàn trên live CVAT.
+Các test BBox/QA/core đã được gom vào `tests/`; CI dùng đường dẫn mới. Test chỉ phục vụ face/pose/segmentation, SAM3/Cohere/Hub được gỡ cùng chức năng; phần kiểm dataset/export, No-GT, matcher và leakage vẫn giữ. Không tự bỏ qua lỗi bằng marker. `test_v2_features.py` cần server thật (`integration`, `model`). Các test R2/benchmark cần BDD, weights hoặc release manifest tương ứng; đọc phần đầu từng test trước khi chạy. Các test mock không chứng minh độ chính xác model hoặc bảo toàn trên live CVAT.
 
 Chi tiết môi trường, build và nghiệm thu ở [runbook](../docs/runbooks/Develop_and_Verify.md).

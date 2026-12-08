@@ -40,7 +40,7 @@ if "%PYTHON_CMD%"=="" (
     echo [LOI] KHONG TIM THAY PYTHON TREN MAY CUA BAN!
     echo =====================================================================
     echo May ban chua cai Python hoac chua tich chon Add python.exe to PATH.
-    echo Vui long chay file Install_AutoCVAT.bat de duoc huong dan cai dat!
+    echo Vui long chay file tools\windows\Install_AutoCVAT.bat de duoc huong dan cai dat!
     echo =====================================================================
     echo.
     pause
@@ -54,10 +54,10 @@ if %errorlevel% neq 0 (
     echo.
     echo =====================================================================
     echo [THONG BAO] Phat hien chua cai dat cac thu vien AI nhu fastapi, ultralytics...
-    echo He thong se tu dong khoi chay trinh cai dat Install_AutoCVAT.bat ngay!
+    echo He thong se tu dong khoi chay trinh cai dat tools\windows\Install_AutoCVAT.bat ngay!
     echo =====================================================================
     echo.
-    call Install_AutoCVAT.bat
+    call "tools\windows\Install_AutoCVAT.bat"
     if exist "venv\Scripts\python.exe" (
         set PYTHON_CMD="venv\Scripts\python.exe"
     )
@@ -82,7 +82,7 @@ if %errorlevel% neq 0 (
     echo.
     echo =====================================================================
     echo [ERROR] Server da thoat voi ma loi: %errorlevel%
-    echo Neu can tro giup, hay nhap dup chay lai file Install_AutoCVAT.bat.
+    echo Neu can tro giup, hay nhap dup chay lai file tools\windows\Install_AutoCVAT.bat.
     echo =====================================================================
     echo.
     pause

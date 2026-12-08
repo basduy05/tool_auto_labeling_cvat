@@ -3,6 +3,12 @@ import os
 import shutil
 import yaml
 import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
 
 # Library for creating CLI (Command Line Interface) interfaces
 import click
@@ -57,7 +63,7 @@ def generate_and_save_as_json_cvat_labels(original_classes, file_name="new_class
 )
 @click.option(
     "--yaml_pth",
-    default="config.yaml",
+    default=str(ROOT / "configs/auto_cvat.yaml"),
     help="The path to configuration yaml file",
     type=str,
 )

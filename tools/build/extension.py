@@ -13,7 +13,7 @@ SOURCE = ROOT / "web_client/devtools_snippet.js"
 SOURCE_MANIFEST = ROOT / "web_client/sources.json"
 COPIES = [ROOT / "extension/bundle.js", ROOT / "AutoCVAT_Extension/bundle.js"]
 USERSCRIPT = ROOT / "web_client/autocvat_widget.user.js"
-ZIP = ROOT / "AutoCVAT_Extension.zip"
+ZIP = ROOT / "releases/AutoCVAT_Extension.zip"
 MANIFEST = ROOT / "web_client/bundle_manifest.json"
 HEADER_END = b"// ==/UserScript=="
 ZIP_MEMBERS = ("bundle.js", "AutoCVAT_Extension/bundle.js")
