@@ -11,6 +11,7 @@ import shutil
 import sys
 import unittest
 import uuid
+import zipfile
 
 import numpy as np
 
@@ -655,6 +656,181 @@ class EvalV223Tests(unittest.TestCase):
         ])
         hd_manifest = plot_v223.generate_plots(fig3_data_path=fig3_hd, out_dir=out_dir / "plots_hd")
         self.assertIn("fig3_lius_feature_space", hd_manifest["generated"])
+
+    def test_al_metrics_new_p2_columns_and_calib_safety(self):
+        csv_calib_only = self.scratch / "al_calib_only.csv"
+        with csv_calib_only.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=[
+                    "method", "seed", "round_id", "n_labeled", "map50_all", "ap50_scope",
+                    "rare_class_selected_pct", "selection_time_sec", "train_time_min", "calib_map50",
+                ],
+            )
+            writer.writeheader()
+            writer.writerow({
+                "method": "initial_shared", "seed": 31, "round_id": 1, "n_labeled": 250,
+                "map50_all": "", "ap50_scope": "", "rare_class_selected_pct": "",
+                "selection_time_sec": "", "train_time_min": 5.44, "calib_map50": 0.31691,
+            })
+            writer.writerow({
+                "method": "random", "seed": 31, "round_id": 2, "n_labeled": 500,
+                "map50_all": "", "ap50_scope": "", "rare_class_selected_pct": "",
+                "selection_time_sec": "", "train_time_min": 9.75, "calib_map50": 0.34324,
+            })
+
+        parsed = eval_v223.load_al_metrics(csv_calib_only)
+        self.assertEqual(len(parsed["aggregated"]), 2)
+        self.assertIsNone(parsed["aggregated"][0]["map50_mean"])
+        self.assertAlmostEqual(parsed["aggregated"][1]["calib_map50_mean"], 0.3432, places=4)
+        self.assertAlmostEqual(parsed["aggregated"][1]["train_time_min_mean"], 9.75, places=2)
+        # Plot must skip AL curve instead of plotting Calib mAP50 as Test
+        self.assertFalse(
+            plot_v223.plot_al_map_curve(parsed, "pedestrian × night", self.scratch / "should_not_exist.png")
+        )
+
+        # With real Test map50_all + ap50_scope + initial_shared r1 -> curve renders cleanly
+        csv_test = self.scratch / "al_with_test.csv"
+        with csv_test.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=[
+                    "method", "seed", "round_id", "n_labeled", "map50_all", "ap50_scope",
+                    "rare_class_selected_pct", "selection_time_sec", "train_time_min",
+                ],
+            )
+            writer.writeheader()
+            writer.writerow({
+                "method": "initial_shared", "seed": 31, "round_id": 1, "n_labeled": 250,
+                "map50_all": 28.5, "ap50_scope": 21.0, "rare_class_selected_pct": 12.0,
+                "selection_time_sec": 0.1, "train_time_min": 5.4,
+            })
+            writer.writerow({
+                "method": "random", "seed": 31, "round_id": 2, "n_labeled": 500,
+                "map50_all": 32.1, "ap50_scope": 24.4, "rare_class_selected_pct": 11.5,
+                "selection_time_sec": 0.1, "train_time_min": 9.8,
+            })
+        parsed_test = eval_v223.load_al_metrics(csv_test)
+        out_png = self.scratch / "al_curve_new_cols.png"
+        self.assertTrue(plot_v223.plot_al_map_curve(parsed_test, "pedestrian × night", out_png))
+        self.assertTrue(out_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_p2_handoff_zip_verification_and_leakage_refusal(self):
+        pkg = self.scratch / "p2_pkg_src"
+        pkg.mkdir(parents=True, exist_ok=True)
+        pool_gt_dir = self.scratch / "p2_pool_gt"
+        pool_gt_dir.mkdir(parents=True, exist_ok=True)
+
+        s3_rows = []
+        for i in range(6):
+            split = "pool" if i < 4 else ("calib" if i == 4 else "test")
+            iid = f"img_{i:03d}"
+            s3_rows.append({
+                "schema_version": "m31.pal.split.v1", "image_id": iid, "is_fixture": False,
+                "group_id": f"g_{i}", "split": split, "image_path": f"images/{iid}.jpg",
+                "gt_path": f"gt/{iid}.json", "sha256": "a" * 64, "gt_sha256": "b" * 64,
+                "image_width": 640, "image_height": 360, "labeled_round": 1 if i < 2 else None,
+                "extensions": {},
+            })
+            if split == "pool":
+                _write_json(pool_gt_dir / f"{iid}.json", {
+                    "schema_version": "m31.pal.ground_truth.v1",
+                    "image_id": iid,
+                    "is_fixture": False,
+                    "image_width": 640,
+                    "image_height": 360,
+                    "boxes": [{"gt_id": "g0", "xyxy": [10, 10, 50, 50], "class_name": "train" if i % 2 == 0 else "car"}],
+                })
+
+        _write_jsonl(pkg / "p4/split_manifest.jsonl", s3_rows)
+        s3_sha = hashlib.sha256((pkg / "p4/split_manifest.jsonl").read_bytes()).hexdigest()
+        _write_json(pkg / "p4/leakage.json", {"passed": True})
+        _write_json(pkg / "p4/test.lock.json", {"entries": [{"image_id": "img_005"}]})
+
+        files_meta = {}
+        rounds_meta = []
+        for rid, method, sel_ids, lab_ids in (
+            (1, "initial_shared", ["img_000", "img_001"], ["img_000", "img_001"]),
+            (2, "random", ["img_002", "img_003"], ["img_000", "img_001", "img_002", "img_003"]),
+        ):
+            ckpt_rel = f"r{rid}/last.pt"
+            run_rel = f"r{rid}/run.json"
+            sel_rel = f"r{rid}/selection.json"
+            (pkg / ckpt_rel).parent.mkdir(parents=True, exist_ok=True)
+            (pkg / ckpt_rel).write_bytes(f"FAKE_CKPT_{rid}".encode("utf-8"))
+            _write_json(pkg / run_rel, {"round_id": rid, "method": method})
+            _write_json(pkg / sel_rel, {
+                "round_id": rid, "method": method, "seed": 31,
+                "selected_ids": sel_ids, "labeled_ids": lab_ids,
+            })
+            files_meta[ckpt_rel] = hashlib.sha256((pkg / ckpt_rel).read_bytes()).hexdigest()
+            files_meta[run_rel] = hashlib.sha256((pkg / run_rel).read_bytes()).hexdigest()
+            files_meta[sel_rel] = hashlib.sha256((pkg / sel_rel).read_bytes()).hexdigest()
+            rounds_meta.append({
+                "round_id": rid, "method": method, "train_images": len(lab_ids), "seed": 31,
+                "seconds": 300.0 * rid,
+                "checkpoint_sha256": files_meta[ckpt_rel],
+                "run_sha256": files_meta[run_rel],
+                "selection_sha256": files_meta[sel_rel],
+                "checkpoint_path": ckpt_rel, "run_path": run_rel, "selection_path": sel_rel,
+                "calib_csv_epoch20": {"metrics/mAP50(B)": 0.30 + 0.03 * rid},
+            })
+
+        _write_json(pkg / "random_handoff_manifest.json", {
+            "experiment": "Synth Random", "training_status": "done",
+            "test_evaluation_status": "pending_P5", "Test_evaluated": False,
+            "source_split_manifest_sha256": s3_sha, "rounds": rounds_meta,
+        })
+        for rel in ("p4/split_manifest.jsonl", "p4/leakage.json", "p4/test.lock.json", "random_handoff_manifest.json"):
+            files_meta[rel] = hashlib.sha256((pkg / rel).read_bytes()).hexdigest()
+        _write_json(pkg / "file_hashes.json", files_meta)
+
+        zip_ok = self.scratch / "p2_synth.zip"
+        with zipfile.ZipFile(zip_ok, "w") as zf:
+            for p in sorted(pkg.rglob("*")):
+                if p.is_file():
+                    zf.write(p, p.relative_to(pkg).as_posix())
+
+        out_dir = self.scratch / "p2_out"
+        audit = eval_v223.verify_and_ingest_p2_handoff([zip_ok], pool_gt_dir=pool_gt_dir, out_dir=out_dir)
+        self.assertEqual(len(audit["al_round_metrics_rows"]), 2)
+        self.assertEqual(audit["al_round_metrics_rows"][0]["rare_class_selected_pct"], 50.0)
+        self.assertIsNone(audit["al_round_metrics_rows"][0]["map50_all"])
+        self.assertAlmostEqual(audit["al_round_metrics_rows"][1]["train_time_min"], 10.0, places=2)
+        self.assertTrue((out_dir / "al_round_metrics.csv").is_file())
+        self.assertTrue((out_dir / "al_selected_ids_by_round.json").is_file())
+        self.assertTrue((out_dir / "p2_handoff_audit.md").is_file())
+
+        # Corrupting selection to include a Test image ID must fail closed
+        sel2_bad = pkg / "r2/selection.json"
+        _write_json(sel2_bad, {
+            "round_id": 2, "method": "random", "seed": 31,
+            "selected_ids": ["img_002", "img_005"],
+            "labeled_ids": ["img_000", "img_001", "img_002", "img_005"],
+        })
+        files_meta["r2/selection.json"] = hashlib.sha256(sel2_bad.read_bytes()).hexdigest()
+        rounds_meta[1]["selection_sha256"] = files_meta["r2/selection.json"]
+        _write_json(pkg / "random_handoff_manifest.json", {
+            "experiment": "Synth Random", "training_status": "done",
+            "test_evaluation_status": "pending_P5", "Test_evaluated": False,
+            "source_split_manifest_sha256": s3_sha, "rounds": rounds_meta,
+        })
+        files_meta["random_handoff_manifest.json"] = hashlib.sha256((pkg / "random_handoff_manifest.json").read_bytes()).hexdigest()
+        _write_json(pkg / "file_hashes.json", files_meta)
+        with self.assertRaisesRegex(ContractError, "leaked outside pool"):
+            eval_v223.verify_and_ingest_p2_handoff([pkg])
+
+    def test_real_p2_random_handoff_if_present(self):
+        real_zip = REPO.parent / "P2_Random_All_Rounds_Handoff.zip"
+        if not real_zip.is_file():
+            self.skipTest("P2_Random_All_Rounds_Handoff.zip not present in parent workspace")
+        audit = eval_v223.verify_and_ingest_p2_handoff([real_zip])
+        pkg = audit["packages"][0]
+        self.assertEqual(pkg["file_hashes_verified"], 35)
+        self.assertEqual(pkg["n_rounds"], 5)
+        self.assertFalse(pkg["test_evaluated"])
+        self.assertEqual([r["n_labeled"] for r in pkg["rounds"]], [250, 500, 750, 1000, 1250])
+        self.assertTrue(all(r["map50_all"] is None for r in pkg["rounds"]))
 
 
 if __name__ == "__main__":

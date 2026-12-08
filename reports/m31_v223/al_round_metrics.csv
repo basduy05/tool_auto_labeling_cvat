@@ -1,0 +1,6 @@
+method,seed,round_id,n_labeled,map50_all,ap50_scope,rare_class_selected_pct,selection_time_sec,train_time_min,calib_map50,test_evaluated,checkpoint_sha256
+initial_shared,31,1,250,,,,,5.44,0.31691,False,348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783
+random,31,2,500,,,,,9.751,0.34324,False,25e51344b443137825527ad74451657070fec2914b8c99b55dbbac2d0404baef
+random,31,3,750,,,,,14.451,0.36173,False,ebea40a08ff77eea9b69488d20644f0749e1ab6ac488a0916bbf41e5893ec2f2
+random,31,4,1000,,,,,19.1,0.3842,False,91b21ae2bd3f57ca5ada274d3686eebee8483c7ad505327d2dc9648ea7108d6a
+random,31,5,1250,,,,,23.546,0.37732,False,538d09d8c875a8059eced5b18d000bb54cfd1696f29f597d263a97460cc608f7

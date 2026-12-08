@@ -124,7 +124,7 @@ def plot_calibration_curve(eval_summary: Dict[str, Any], out_path: Path) -> bool
 def plot_al_map_curve(al_summary: Dict[str, Any], scope_label: str, out_path: Path) -> bool:
     """Render Active Learning mAP@0.5 curve across rounds (Random vs Entropy vs PAL)."""
     rows = al_summary.get("aggregated") or []
-    if not rows:
+    if not rows or not any(r.get("map50_mean") is not None for r in rows):
         return False
 
     has_slice = any(r.get("slice_ap50_mean") is not None for r in rows)
@@ -134,25 +134,40 @@ def plot_al_map_curve(al_summary: Dict[str, Any], scope_label: str, out_path: Pa
         axes = [axes]
 
     palette = {
-        "Random": ("#7f7f7f", "o", "--"),
-        "Entropy": ("#d95f02", "s", "-."),
-        "PAL": ("#1b9e77", "^", "-"),
-        "LIUS_only": ("#7570b3", "d", ":"),
-        "PPAL": ("#e7298a", "v", "-."),
+        "random": ("#7f7f7f", "o", "--", "Random"),
+        "entropy": ("#d95f02", "s", "-.", "Entropy"),
+        "pal": ("#1b9e77", "^", "-", "PAL"),
+        "lius_only": ("#7570b3", "d", ":", "LIUS_only"),
+        "ppal": ("#e7298a", "v", "-.", "PPAL"),
+        "initial_shared": ("#1f77b4", "*", "-", "Initial (r1)"),
     }
 
-    methods = sorted({r["method"] for r in rows}, key=lambda m: ({"Random": 0, "Entropy": 1, "LIUS_only": 2, "PPAL": 3, "PAL": 4}.get(m, 99), m))
+    methods = sorted(
+        {r["method"] for r in rows},
+        key=lambda m: (
+            {"initial_shared": 0, "random": 1, "entropy": 2, "lius_only": 3, "ppal": 4, "pal": 5}.get(
+                m.lower(), 99
+            ),
+            m,
+        ),
+    )
+
+    shared_r1 = [r for r in rows if r["method"].lower() == "initial_shared" and r["round_id"] == 1]
+    branch_methods = [m for m in methods if m.lower() != "initial_shared"] or methods
 
     def _draw_panel(ax: Any, mean_key: str, std_key: str, ylabel: str, title: str) -> None:
-        for method in methods:
+        for method in branch_methods:
             mrows = sorted([r for r in rows if r["method"] == method and r.get(mean_key) is not None], key=lambda x: x["round_id"])
+            if shared_r1 and not any(r["round_id"] == 1 for r in mrows):
+                r1_valid = [r for r in shared_r1 if r.get(mean_key) is not None]
+                mrows = sorted(r1_valid + mrows, key=lambda x: x["round_id"])
             if not mrows:
                 continue
             xs = [r["n_labeled"] if r.get("n_labeled") is not None else r["round_id"] for r in mrows]
             ys = np.array([float(r[mean_key]) for r in mrows], dtype=np.float64)
             stds = np.array([float(r.get(std_key) or 0.0) for r in mrows], dtype=np.float64)
-            color, marker, ls = palette.get(method, ("#333333", "o", "-"))
-            ax.plot(xs, ys, label=method, color=color, marker=marker, linestyle=ls, linewidth=2.2, markersize=6.5)
+            color, marker, ls, display_lbl = palette.get(method.lower(), ("#333333", "o", "-", method))
+            ax.plot(xs, ys, label=display_lbl, color=color, marker=marker, linestyle=ls, linewidth=2.2, markersize=6.5)
             if np.any(stds > 0):
                 ax.fill_between(xs, ys - stds, ys + stds, color=color, alpha=0.16)
         xlabel = "Labeled Images" if any(r.get("n_labeled") is not None for r in rows) else "AL Round"

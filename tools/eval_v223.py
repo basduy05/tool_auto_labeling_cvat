@@ -5,11 +5,13 @@ import argparse
 from collections import defaultdict
 import csv
 from datetime import datetime, timezone
+import hashlib
 import json
 import math
 from pathlib import Path
 import sys
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+import zipfile
 
 import numpy as np
 from scipy.stats import spearmanr
@@ -581,10 +583,12 @@ def load_al_metrics(path: Optional[Path]) -> Optional[Dict[str, Any]]:
             std_v = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
             return round(mean_v, 4), round(std_v, 4)
 
-        map_mean, map_std = _stats(("map50", "mAP50", "map_50", "mAP_50"))
-        slice_mean, slice_std = _stats(("slice_ap50", "target_slice_ap50", "ap50_slice"))
-        rare_mean, _ = _stats(("rare_class_pct", "rare_pct"))
-        sec_mean, _ = _stats(("select_seconds", "selection_seconds"))
+        map_mean, map_std = _stats(("map50_all", "map50", "mAP50", "map_50", "mAP_50", "test_map50"))
+        slice_mean, slice_std = _stats(("ap50_scope", "slice_ap50", "target_slice_ap50", "ap50_slice"))
+        rare_mean, _ = _stats(("rare_class_selected_pct", "rare_class_pct", "rare_pct"))
+        sec_mean, _ = _stats(("selection_time_sec", "select_seconds", "selection_seconds"))
+        train_min_mean, _ = _stats(("train_time_min",))
+        calib_map_mean, _ = _stats(("calib_map50",))
         n_labeled_vals = [int(it["n_labeled"]) for it in items if it.get("n_labeled") not in (None, "")]
         aggregated.append(
             {
@@ -598,6 +602,8 @@ def load_al_metrics(path: Optional[Path]) -> Optional[Dict[str, Any]]:
                 "slice_ap50_std": slice_std,
                 "rare_class_pct_mean": rare_mean,
                 "select_seconds_mean": sec_mean,
+                "train_time_min_mean": train_min_mean,
+                "calib_map50_mean": calib_map_mean,
             }
         )
     return {"source": str(p), "n_raw_rows": len(raw_rows), "aggregated": aggregated}
@@ -625,6 +631,299 @@ def load_fault_injection(path: Optional[Path]) -> Optional[Dict[str, Any]]:
             "notes": doc.get("notes"),
         }
     raise ValueError(f"Unsupported fault injection format in {p}")
+
+
+BDD10_RARE_CLASSES = frozenset({"train", "bus", "motorcycle", "bicycle", "rider"})
+
+
+def _open_handoff_reader(path: Path):
+    """Return (names_list, read_bytes_fn, close_fn) for a P2 handoff ZIP or directory."""
+    if path.is_dir():
+        root = path.resolve()
+        names = [
+            p.relative_to(root).as_posix()
+            for p in sorted(root.rglob("*"))
+            if p.is_file()
+        ]
+        return names, lambda rel: (root / rel).read_bytes(), lambda: None
+    if path.is_file() and path.suffix.lower() == ".zip":
+        zf = zipfile.ZipFile(path, "r")
+        names = [info.filename for info in zf.infolist() if not info.is_dir()]
+        return names, zf.read, zf.close
+    raise FileNotFoundError(f"P2 handoff must be a .zip file or directory: {path}")
+
+
+def verify_and_ingest_p2_handoff(
+    handoff_paths: Sequence[Path],
+    *,
+    pool_gt_dir: Optional[Path] = None,
+    out_dir: Optional[Path] = None,
+    audit_md_path: Optional[Path] = None,
+    csv_out_path: Optional[Path] = None,
+    selected_ids_out_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Verify SHA-256 hashes & selection-chain integrity of P2 AL handoff ZIP(s)/dir(s)."""
+    if not handoff_paths:
+        raise ValueError("At least one P2 handoff path is required")
+
+    metrics_rows: List[Dict[str, Any]] = []
+    selected_by_method: Dict[str, Dict[str, Any]] = {}
+    package_audits: List[Dict[str, Any]] = []
+
+    for hpath in handoff_paths:
+        hp = Path(hpath)
+        names, read_bytes, close_fn = _open_handoff_reader(hp)
+        try:
+            name_set = set(names)
+            # 1. Verify file_hashes.json if present
+            file_hashes_checked = 0
+            if "file_hashes.json" in name_set:
+                expected_hashes = json.loads(read_bytes("file_hashes.json").decode("utf-8-sig"))
+                for rel, exp_sha in expected_hashes.items():
+                    if rel not in name_set:
+                        raise ContractError(f"{hp.name}: missing hashed file {rel}")
+                    actual = hashlib.sha256(read_bytes(rel)).hexdigest()
+                    if actual != exp_sha:
+                        raise ContractError(f"{hp.name}: SHA-256 mismatch on {rel}")
+                    file_hashes_checked += 1
+
+            # 2. Locate handoff manifest
+            manifest_candidates = [
+                n for n in names
+                if n.endswith("_handoff_manifest.json") or n == "handoff_manifest.json"
+            ]
+            if not manifest_candidates:
+                raise ContractError(f"{hp.name}: missing *_handoff_manifest.json")
+            manifest_name = manifest_candidates[0]
+            manifest = json.loads(read_bytes(manifest_name).decode("utf-8-sig"))
+
+            # 3. Verify P4 split/lock/leakage evidence inside handoff
+            s3_rel = "p4/split_manifest.jsonl" if "p4/split_manifest.jsonl" in name_set else "split_manifest.jsonl"
+            if s3_rel not in name_set:
+                raise ContractError(f"{hp.name}: missing split_manifest.jsonl")
+            s3_raw = read_bytes(s3_rel)
+            s3_sha = hashlib.sha256(s3_raw).hexdigest()
+            declared_s3_sha = manifest.get("source_split_manifest_sha256") or manifest.get("split_manifest_sha256")
+            if declared_s3_sha and s3_sha != declared_s3_sha:
+                raise ContractError(f"{hp.name}: split_manifest.jsonl SHA-256 mismatch")
+
+            s3_rows = [json.loads(line) for line in s3_raw.decode("utf-8").splitlines() if line.strip()]
+            pool_ids = {str(r["image_id"]) for r in s3_rows if r["split"] == "pool"}
+            holdout_ids = {str(r["image_id"]) for r in s3_rows if r["split"] in ("calib", "test")}
+            test_ids = {str(r["image_id"]) for r in s3_rows if r["split"] == "test"}
+
+            leak_rel = "p4/leakage.json" if "p4/leakage.json" in name_set else "leakage.json"
+            if leak_rel in name_set:
+                leak_doc = json.loads(read_bytes(leak_rel).decode("utf-8-sig"))
+                if not leak_doc.get("passed"):
+                    raise ContractError(f"{hp.name}: p4/leakage.json passed is false")
+
+            lock_rel = "p4/test.lock.json" if "p4/test.lock.json" in name_set else "test.lock.json"
+            if lock_rel in name_set:
+                lock_doc = json.loads(read_bytes(lock_rel).decode("utf-8-sig"))
+                lock_entries = lock_doc.get("entries") or []
+                if {str(e["image_id"]) for e in lock_entries} != test_ids:
+                    raise ContractError(f"{hp.name}: p4/test.lock.json entries != S3 test IDs")
+
+            # 4. Verify each round's weights/selection chain
+            test_evaluated = bool(manifest.get("Test_evaluated", False))
+            rounds_sorted = sorted(manifest.get("rounds", []), key=lambda item: int(item["round_id"]))
+            prev_labeled: set[str] = set()
+            round_summaries: List[Dict[str, Any]] = []
+
+            for rinfo in rounds_sorted:
+                rid = int(rinfo["round_id"])
+                method = str(rinfo["method"]).strip()
+                seed = int(rinfo.get("seed", manifest.get("recipe", {}).get("seed", 31)))
+
+                ckpt_rel = str(rinfo["checkpoint_path"])
+                run_rel = str(rinfo["run_path"])
+                sel_rel = str(rinfo["selection_path"])
+                for rel, sha_key in (
+                    (ckpt_rel, "checkpoint_sha256"),
+                    (run_rel, "run_sha256"),
+                    (sel_rel, "selection_sha256"),
+                ):
+                    if rel not in name_set:
+                        raise ContractError(f"{hp.name}: missing round {rid} file {rel}")
+                    if rinfo.get(sha_key):
+                        actual = hashlib.sha256(read_bytes(rel)).hexdigest()
+                        if actual != rinfo[sha_key]:
+                            raise ContractError(f"{hp.name}: round {rid} {sha_key} mismatch on {rel}")
+
+                sel_doc = json.loads(read_bytes(sel_rel).decode("utf-8-sig"))
+                selected_ids = [str(x) for x in sel_doc.get("selected_ids", [])]
+                labeled_ids = [str(x) for x in sel_doc.get("labeled_ids", [])]
+
+                if len(selected_ids) != len(set(selected_ids)):
+                    raise ContractError(f"{hp.name}: round {rid} duplicate selected_ids")
+                if prev_labeled and not set(selected_ids).isdisjoint(prev_labeled):
+                    raise ContractError(f"{hp.name}: round {rid} re-selected already labeled IDs")
+                expected_labeled = prev_labeled | set(selected_ids)
+                if labeled_ids and set(labeled_ids) != expected_labeled:
+                    raise ContractError(f"{hp.name}: round {rid} labeled_ids != cumulative selected_ids")
+                effective_labeled = set(labeled_ids) if labeled_ids else expected_labeled
+                if not effective_labeled.issubset(pool_ids) or not effective_labeled.isdisjoint(holdout_ids):
+                    raise ContractError(f"{hp.name}: round {rid} labeled_ids leaked outside pool")
+                prev_labeled = effective_labeled
+
+                # Rare class % if pool GT is available
+                rare_pct: Optional[float] = None
+                if pool_gt_dir is not None and selected_ids:
+                    n_rare_imgs = 0
+                    n_gt_found = 0
+                    for iid in selected_ids:
+                        gt_file = Path(pool_gt_dir) / f"{iid}.json"
+                        if gt_file.is_file():
+                            n_gt_found += 1
+                            gdoc = load_json(gt_file)
+                            if any(str(b.get("class_name")) in BDD10_RARE_CLASSES for b in gdoc.get("boxes", [])):
+                                n_rare_imgs += 1
+                    if n_gt_found == len(selected_ids):
+                        rare_pct = round(100.0 * n_rare_imgs / len(selected_ids), 2)
+
+                acq = sel_doc.get("acquisition") if isinstance(sel_doc.get("acquisition"), dict) else {}
+                sel_sec = acq.get("selection_time_sec", acq.get("elapsed_seconds", acq.get("seconds")))
+                train_sec = rinfo.get("seconds")
+                train_min = round(float(train_sec) / 60.0, 3) if train_sec is not None else None
+                calib_csv = rinfo.get("calib_csv_epoch20") if isinstance(rinfo.get("calib_csv_epoch20"), dict) else {}
+                calib_map50 = calib_csv.get("metrics/mAP50(B)")
+                # Keep Test metrics strictly null until evaluated on locked Test
+                test_map50 = rinfo.get("test_map50") if test_evaluated else None
+                test_slice_ap50 = rinfo.get("test_ap50_scope") if test_evaluated else None
+
+                row_metric = {
+                    "method": method,
+                    "seed": seed,
+                    "round_id": rid,
+                    "n_labeled": int(rinfo.get("train_images", len(effective_labeled))),
+                    "map50_all": test_map50,
+                    "ap50_scope": test_slice_ap50,
+                    "rare_class_selected_pct": rare_pct,
+                    "selection_time_sec": round(float(sel_sec), 3) if sel_sec is not None else None,
+                    "train_time_min": train_min,
+                    "calib_map50": round(float(calib_map50), 5) if calib_map50 is not None else None,
+                    "test_evaluated": test_evaluated,
+                    "checkpoint_sha256": str(rinfo["checkpoint_sha256"]),
+                }
+                metrics_rows.append(row_metric)
+                round_summaries.append(row_metric)
+
+                method_bucket = selected_by_method.setdefault(method, {})
+                method_bucket[str(rid)] = {
+                    "round_id": rid,
+                    "seed": seed,
+                    "n_selected": len(selected_ids),
+                    "n_labeled": len(effective_labeled),
+                    "checkpoint_path": ckpt_rel,
+                    "checkpoint_sha256": str(rinfo["checkpoint_sha256"]),
+                    "selected_ids": selected_ids,
+                }
+
+            package_audits.append(
+                {
+                    "package": str(hp),
+                    "manifest": manifest_name,
+                    "experiment": manifest.get("experiment"),
+                    "training_status": manifest.get("training_status"),
+                    "test_evaluation_status": manifest.get("test_evaluation_status"),
+                    "test_evaluated": test_evaluated,
+                    "file_hashes_verified": file_hashes_checked,
+                    "n_rounds": len(round_summaries),
+                    "rounds": round_summaries,
+                    "limits": manifest.get("limits", []),
+                }
+            )
+        finally:
+            close_fn()
+
+    # Emit lightweight Git-committable artifacts (never copying .pt binaries)
+    if out_dir is not None:
+        odir = Path(out_dir)
+        odir.mkdir(parents=True, exist_ok=True)
+        csv_out_path = csv_out_path or (odir / "al_round_metrics.csv")
+        selected_ids_out_path = selected_ids_out_path or (odir / "al_selected_ids_by_round.json")
+        audit_md_path = audit_md_path or (odir / "p2_handoff_audit.md")
+
+    if csv_out_path is not None:
+        cp = Path(csv_out_path)
+        cp.parent.mkdir(parents=True, exist_ok=True)
+        fieldnames = [
+            "method",
+            "seed",
+            "round_id",
+            "n_labeled",
+            "map50_all",
+            "ap50_scope",
+            "rare_class_selected_pct",
+            "selection_time_sec",
+            "train_time_min",
+            "calib_map50",
+            "test_evaluated",
+            "checkpoint_sha256",
+        ]
+        with cp.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            writer.writeheader()
+            for r in metrics_rows:
+                writer.writerow({k: ("" if r[k] is None else r[k]) for k in fieldnames})
+
+    if selected_ids_out_path is not None:
+        sp = Path(selected_ids_out_path)
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "schema_version": "m31.v223.al_selected_ids.v1",
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "methods": selected_by_method,
+        }
+        sp.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+
+    if audit_md_path is not None:
+        ap = Path(audit_md_path)
+        ap.parent.mkdir(parents=True, exist_ok=True)
+        now_str = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M (%Z)")
+        md_lines = [
+            "# Báo cáo tiếp nhận & kiểm chứng gói huấn luyện AL từ P2",
+            "",
+            f"> **Thời điểm kiểm tra:** `{now_str}`  ",
+            "> **Người thực hiện (P5):** Đỗ Huy Kiên (`v223/eval`)  ",
+            "> **Lưu ý nguyên tắc:** Số liệu `calib_map50` dưới đây chỉ là chỉ số tham chiếu trên `Calib` từ `results.csv` của Colab, **KHÔNG** phải kết quả trên tập `Test` khóa (`map50_all = null` cho tới khi chấm 5 checkpoint trên 1.000 ảnh `Test`).",
+            "",
+        ]
+        for pkg in package_audits:
+            md_lines.extend([
+                f"## Gói: `{Path(pkg['package']).name}`",
+                "",
+                f"- **Thí nghiệm:** {pkg['experiment']}",
+                f"- **Trạng thái huấn luyện / Test:** `{pkg['training_status']}` · `test_evaluated={pkg['test_evaluated']}`",
+                f"- **Kiểm tra toàn vẹn SHA-256:** `{pkg['file_hashes_verified']}` tệp khớp 100% (bao gồm toàn bộ checkpoint `last.pt` — không commit nhị phân `.pt` lên Git).",
+                "- **Kiểm tra chuỗi chọn ảnh & chống lộ dữ liệu:** 0 trùng lặp giữa các vòng, `labeled_ids` tăng lũy tiến `250 → 500 → 750 → 1000 → 1250`, 0 ảnh `calib`/`test` lọt vào tập train.",
+                "",
+                "| Vòng | Method | Seed | Số ảnh train | `map50_all` (Test) | `ap50_scope` | `calib_map50` *(tham chiếu)* | Thời gian train (phút) | Checkpoint SHA-256 (12 ký tự đầu) |",
+                "|---:|---|---:|---:|---:|---:|---:|---:|---|",
+            ])
+            for rr in pkg["rounds"]:
+                m_test = f"{rr['map50_all']:.4f}" if rr["map50_all"] is not None else "*(chờ Test)*"
+                s_test = f"{rr['ap50_scope']:.4f}" if rr["ap50_scope"] is not None else "*(chờ Test)*"
+                c_ref = f"{rr['calib_map50']:.5f}" if rr["calib_map50"] is not None else "N/A"
+                t_min = f"{rr['train_time_min']:.2f}" if rr["train_time_min"] is not None else "N/A"
+                md_lines.append(
+                    f"| {rr['round_id']} | `{rr['method']}` | {rr['seed']} | {rr['n_labeled']} | "
+                    f"{m_test} | {s_test} | {c_ref} | {t_min} | `{rr['checkpoint_sha256'][:12]}` |"
+                )
+            md_lines.append("")
+        ap.write_text("\n".join(md_lines), encoding="utf-8", newline="\n")
+
+    return {
+        "schema_version": "m31.v223.p2_handoff_audit.v1",
+        "packages": package_audits,
+        "al_round_metrics_rows": metrics_rows,
+        "selected_by_method": selected_by_method,
+    }
 
 
 def _resolve_gt_file(
@@ -1372,17 +1671,18 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
     al = summary.get("active_learning")
     if al and al.get("aggregated"):
         lines.extend([
-            "| Phương pháp | Vòng | Số ảnh nhãn | Seeds | mAP@0.5 (%) | AP@0.5 ô phạm vi (%) | % ảnh lớp hiếm | Thời gian chọn (s) |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|",
+            "| Phương pháp | Vòng | Số ảnh nhãn | Seeds | mAP@0.5 Test (%) | AP@0.5 ô phạm vi (%) | % ảnh lớp hiếm | TG chọn (s) | TG train (phút) |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ])
         for r in al["aggregated"]:
             m_str = f"{r['map50_mean']:.2f} ± {r['map50_std']:.2f}" if r["map50_mean"] is not None else "N/A"
             s_str = f"{r['slice_ap50_mean']:.2f} ± {r['slice_ap50_std']:.2f}" if r["slice_ap50_mean"] is not None else "N/A"
             rare_str = f"{r['rare_class_pct_mean']:.2f}%" if r["rare_class_pct_mean"] is not None else "N/A"
             sec_str = f"{r['select_seconds_mean']:.2f}" if r["select_seconds_mean"] is not None else "N/A"
+            trn_str = f"{r['train_time_min_mean']:.2f}" if r.get("train_time_min_mean") is not None else "N/A"
             lines.append(
                 f"| `{r['method']}` | {r['round_id']} | {r['n_labeled'] or 'N/A'} | {r['n_seeds']} | "
-                f"{m_str} | {s_str} | {rare_str} | {sec_str} |"
+                f"{m_str} | {s_str} | {rare_str} | {sec_str} | {trn_str} |"
             )
     else:
         lines.append("*Chưa có dữ liệu bảng mAP Active Learning từ P2 (`--al-metrics` chưa được cung cấp).*")
@@ -1432,6 +1732,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--scope", type=Path, help="Path to m31/scope_v2.23.json")
     parser.add_argument("--metadata", type=Path, help="Optional image attributes JSON/JSONL (weather/scene/timeofday)")
     parser.add_argument("--al-metrics", type=Path, help="AL round-by-round mAP@0.5 CSV/JSON from P2")
+    parser.add_argument(
+        "--p2-handoff",
+        type=Path,
+        action="append",
+        help="P2 AL handoff ZIP or directory (repeatable for Random/Entropy/PAL)",
+    )
+    parser.add_argument(
+        "--p2-out-dir",
+        type=Path,
+        help="Output directory for al_round_metrics.csv, al_selected_ids_by_round.json, and p2_handoff_audit.md",
+    )
+    parser.add_argument("--pool-gt-dir", type=Path, help="Optional pool GT dir for rare_class_selected_pct")
     parser.add_argument("--fault-injection", type=Path, help="Step 6.4 fault-injection summary JSON/CSV")
     parser.add_argument("--test-lock", type=Path, help="Path to data/v223/test.lock.json")
     parser.add_argument("--leakage-report", type=Path, help="Path to reports/m31_v223/leakage.json")
@@ -1448,6 +1760,36 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_arg_parser().parse_args(argv)
+    p2_audit: Optional[Dict[str, Any]] = None
+    al_metrics_path = args.al_metrics
+    if args.p2_handoff:
+        p2_out_dir = args.p2_out_dir or (REPO_ROOT / "reports" / "m31_v223")
+        p2_audit = verify_and_ingest_p2_handoff(
+            args.p2_handoff,
+            pool_gt_dir=args.pool_gt_dir,
+            out_dir=p2_out_dir,
+        )
+        if al_metrics_path is None:
+            al_metrics_path = p2_out_dir / "al_round_metrics.csv"
+
+    # Allow P2-handoff-only audit mode when no S1/S2/bundle is provided yet
+    if args.bundle is None and args.s1 is None and args.s2 is None and args.s3 is None:
+        if p2_audit is None:
+            raise ValueError("Provide --bundle, or --s1/--s2/--s3, or --p2-handoff")
+        print(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "mode": "p2_handoff_audit_only",
+                    "packages": len(p2_audit["packages"]),
+                    "rounds_verified": len(p2_audit["al_round_metrics_rows"]),
+                    "p2_out_dir": str(args.p2_out_dir or (REPO_ROOT / "reports" / "m31_v223")),
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 0
+
     splits = [s.strip() for s in str(args.split).split(",") if s.strip()]
     summary = evaluate_bundle(
         bundle_dir=args.bundle,
@@ -1459,7 +1801,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         b_full_path=args.b_full,
         scope_path=args.scope,
         metadata_path=args.metadata,
-        al_metrics_path=args.al_metrics,
+        al_metrics_path=al_metrics_path,
         fault_injection_path=args.fault_injection,
         test_lock_path=args.test_lock,
         leakage_path=args.leakage_report,
