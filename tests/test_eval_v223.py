@@ -42,6 +42,142 @@ def _write_jsonl(path: Path, rows: list[dict]) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
+def _jsonl_bytes(rows: list[dict]) -> bytes:
+    return "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode("utf-8")
+
+
+def _json_bytes(payload: object) -> bytes:
+    return (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def _zip_members(members: dict, zip_path: Path) -> Path:
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, raw in members.items():
+            zf.writestr(name, raw)
+    return zip_path
+
+
+def _read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def _read_jsonl_bytes(raw: bytes) -> list[dict]:
+    return [json.loads(ln) for ln in raw.decode("utf-8").splitlines() if ln.strip()]
+
+
+def _build_p1_package(bundle_dir: Path, *, n_rounds: int = 2) -> dict:
+    """Create the members of a P1-like Test inference package from the synthetic bundle.
+
+    Returns the zip members (name -> bytes) plus the bookkeeping needed to build the matching
+    al_round_metrics.csv, so tests can mutate single members and re-zip.
+    """
+    from detector_adapter import BDD10_CLASSES
+
+    test_rows = _read_jsonl(bundle_dir / "test_s1.jsonl")
+    s3_raw = (bundle_dir / "split_manifest.jsonl").read_bytes()
+    s3_test = [r for r in _read_jsonl(bundle_dir / "split_manifest.jsonl") if r["split"] == "test"]
+    lock = {
+        "schema_version": "m31.v223.test_lock.v1",
+        "split_manifest_sha256": hashlib.sha256(s3_raw).hexdigest(),
+        "entries": [
+            {"image_id": r["image_id"], "group_id": r["group_id"], "sha256": r["sha256"], "gt_sha256": r["gt_sha256"]}
+            for r in s3_test
+        ],
+    }
+    config = {
+        "schema_version": "m31.v223.test_inference_config.v1",
+        "split": "test",
+        "n_test_images": len(s3_test),
+        "test_lock_file": "test.lock.json",
+        "class_names_order": list(BDD10_CLASSES),
+        "s1_pal_eval": {**eval_v223.EXPECTED_TEST_INFERENCE_CONFIG["s1_pal_eval"], "method": "model.predict"},
+        "ap_test_eval": {**eval_v223.EXPECTED_TEST_INFERENCE_CONFIG["ap_test_eval"], "method": "model.val"},
+    }
+    lock_raw, config_raw = _json_bytes(lock), _json_bytes(config)
+
+    members = {"test.lock.json": lock_raw, "test_inference_config.json": config_raw}
+    rounds_by_profile = {"s1_pal_eval": [], "ap_test_eval": []}
+    validation = {"status": "passed", "profiles": {"s1_pal_eval": [], "ap_test_eval": []}}
+    weights_by_round = {}
+    for rid in range(1, n_rounds + 1):
+        weights = hashlib.sha256(f"synth-ckpt-{rid}".encode()).hexdigest()
+        weights_by_round[rid] = weights
+        identity = {"round_id": rid, "detector_id": "yolo11s_synth", "weights_sha256": weights}
+        base_rows = [{**row, **identity} for row in test_rows]
+        ap_rows = []
+        for row in base_rows:
+            boxes = [
+                {"xyxy": box["xyxy"], "class_id": BDD10_CLASSES.index(box["class_name"]),
+                 "class_name": box["class_name"], "conf": box["conf"]}
+                for box in row["boxes"]
+            ]
+            if rid >= 2 and boxes:
+                # One extra confident false positive per image: precision drops, so AP cannot improve.
+                boxes.append({"xyxy": [600.0, 300.0, 630.0, 350.0], "class_id": 2, "class_name": "car", "conf": 0.95})
+            ap_rows.append({
+                "image_id": row["image_id"], "image_sha256": row["image_sha256"],
+                "image_width": row["image_width"], "image_height": row["image_height"], "boxes": boxes,
+            })
+        for profile, plain_rows in (("s1_pal_eval", base_rows), ("ap_test_eval", ap_rows)):
+            profile_identity = {**identity, "run_id": f"synth_{profile}_round{rid}"}
+            rows = [{**row, **profile_identity} for row in plain_rows]
+            fname = f"random_round{rid}_predictions.jsonl"
+            raw = _jsonl_bytes(rows)
+            members[f"{profile}/{fname}"] = raw
+            meta_row = {
+                **profile_identity,
+                "images": len(rows),
+                "boxes": sum(len(r["boxes"]) for r in rows),
+                "empty_images": sum(1 for r in rows if not r["boxes"]),
+                "predictions_sha256": hashlib.sha256(raw).hexdigest(),
+                "file": fname,
+                "training_images": 250 * rid,
+            }
+            rounds_by_profile[profile].append(meta_row)
+            validation["profiles"][profile].append(
+                {k: meta_row[k] for k in ("round_id", "images", "boxes", "empty_images", "weights_sha256")}
+            )
+    members["validation.json"] = _json_bytes(validation)
+    for profile in ("s1_pal_eval", "ap_test_eval"):
+        meta = {
+            "purpose": profile,
+            "seed": 31,
+            "split": "test",
+            "split_manifest_sha256": lock["split_manifest_sha256"],
+            "test_lock_sha256": hashlib.sha256(lock_raw).hexdigest(),
+            "inference_config": dict(config[profile]),
+            "locked_config_sha256": hashlib.sha256(config_raw).hexdigest(),
+            "rounds": rounds_by_profile[profile],
+        }
+        if profile == "s1_pal_eval":
+            meta["pre_nms_method"] = "exact_iou_assigned"
+        members[f"{profile}/test_inference.json"] = _json_bytes(meta)
+
+    csv_rows = []
+    for rid, weights in weights_by_round.items():
+        csv_rows.append({
+            "method": "initial_shared" if rid == 1 else "random", "seed": 31, "round_id": rid,
+            "n_labeled": 250 * rid, "checkpoint_sha256": weights,
+        })
+    return {"members": members, "weights_by_round": weights_by_round, "csv_rows": csv_rows}
+
+
+def _write_al_metrics_csv(path: Path, rows: list[dict]) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=eval_v223.AL_METRICS_FIELDNAMES)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: ("" if row.get(k) is None else row.get(k)) for k in eval_v223.AL_METRICS_FIELDNAMES})
+    return path
+
+
+def _read_csv_rows(path: Path) -> list[dict]:
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
 def _build_synthetic_bundle(root: Path, *, strong_correlation: bool = True) -> dict:
     """Create a schema-valid 60-image bundle (30 calib + 30 test) with non-null PAL scores."""
     rng = random.Random(31)
@@ -1078,6 +1214,434 @@ class EvalV223Tests(unittest.TestCase):
         self.assertEqual(audit["split_counts"], {"calib": 500, "pool": 10000, "test": 1000})
         self.assertEqual(audit["n_selected"], 250)
         self.assertEqual(audit["calib_effort_policy"]["n_calib_images"], 500)
+
+    def test_map50_replica_matches_ultralytics_and_hand_case(self):
+        # Hand case, one class: confidence order .9 TP, .8 TP, .6 FP, .4 TP over 3 GT.
+        # The envelope is 1.0 up to recall 2/3 and 0.75 after it; np.interp returns the trailing
+        # sentinel (0.0) at recall 1.0, so the 101-point trapezoid gives 0.9125.
+        pred = {
+            "img_a": (np.array([[0, 0, 10, 10]], dtype=np.float64), np.array([2]), np.array([0.9])),
+            "img_b": (
+                np.array([[0, 0, 10, 10], [100, 100, 110, 110], [20, 20, 30, 30]], dtype=np.float64),
+                np.array([2, 2, 2]),
+                np.array([0.8, 0.6, 0.4]),
+            ),
+        }
+        gt = {
+            "img_a": {"boxes": [{"gt_id": "a0", "xyxy": [0, 0, 10, 10], "class_name": "car"}]},
+            "img_b": {
+                "boxes": [
+                    {"gt_id": "b0", "xyxy": [0, 0, 10, 10], "class_name": "car"},
+                    {"gt_id": "b1", "xyxy": [20, 20, 30, 30], "class_name": "car"},
+                    {"gt_id": "b2", "xyxy": [50, 50, 60, 60], "class_name": "train", "ignore": True},
+                    {"gt_id": "b3", "xyxy": [70, 70, 80, 80], "class_name": "trailer"},
+                ]
+            },
+        }
+        result = eval_v223.compute_map50(["img_a", "img_b"], pred.get, gt)
+        self.assertEqual((result["n_gt_boxes"], result["n_pred_boxes"], result["n_classes_with_gt"]), (3, 4, 1))
+        self.assertEqual(result["n_ignored_gt_boxes"], 2)  # ignore flag + class outside BDD10
+        self.assertAlmostEqual(result["map50"], 0.9125, places=9)
+        self.assertAlmostEqual(result["ap50"]["car"], 0.9125, places=9)
+
+        # A class with ground truth but no prediction scores 0 and still enters the mean.
+        gt["img_a"]["boxes"].append({"gt_id": "a9", "xyxy": [40, 40, 60, 60], "class_name": "rider"})
+        result_two = eval_v223.compute_map50(["img_a", "img_b"], pred.get, gt)
+        self.assertEqual(result_two["n_classes_with_gt"], 2)
+        self.assertEqual(result_two["ap50"]["rider"], 0.0)
+        self.assertAlmostEqual(result_two["map50"], 0.9125 / 2, places=6)
+
+        # Same numbers as Ultralytics' own match_predictions + ap_per_class/compute_ap on randomised data.
+        try:
+            import torch
+            from ultralytics.models.yolo.detect.val import DetectionValidator
+            from ultralytics.utils.metrics import ap_per_class, box_iou, compute_ap as lib_compute_ap
+        except Exception as exc:  # pragma: no cover - depends on the optional heavy dependency
+            self.skipTest(f"ultralytics not importable: {exc}")
+        self.assertAlmostEqual(
+            lib_compute_ap([1 / 3, 2 / 3, 2 / 3, 1.0], [1.0, 1.0, 2 / 3, 0.75])[0], 0.9125, places=12
+        )
+        rng = np.random.default_rng(31)
+        names = list(eval_v223.BDD10_CLASSES[:4])
+        gt_docs, preds, ids = {}, {}, []
+        tp_rows, conf_rows, pred_cls_rows, target_cls_rows = [], [], [], []
+        validator = DetectionValidator.__new__(DetectionValidator)
+        validator.iouv = torch.linspace(0.5, 0.95, 10)
+        for i in range(60):
+            iid = f"lib_{i:03d}"
+            ids.append(iid)
+            n_gt = int(rng.integers(0, 6))
+            gt_xyxy = np.column_stack(
+                [rng.uniform(0, 300, n_gt), rng.uniform(0, 300, n_gt), rng.uniform(30, 110, n_gt), rng.uniform(30, 110, n_gt)]
+            )
+            gt_xyxy[:, 2:] += gt_xyxy[:, :2]
+            gt_cls = rng.integers(0, len(names), n_gt)
+            gt_docs[iid] = {
+                "boxes": [
+                    {"gt_id": f"{iid}_g{j}", "xyxy": [float(v) for v in gt_xyxy[j]], "class_name": names[int(gt_cls[j])]}
+                    for j in range(n_gt)
+                ]
+            }
+            keep = rng.random(n_gt) < 0.7
+            jitter = rng.uniform(-14, 14, (int(keep.sum()), 4))
+            noise = np.column_stack([
+                rng.uniform(0, 300, 3), rng.uniform(0, 300, 3), rng.uniform(40, 120, 3), rng.uniform(40, 120, 3)
+            ])
+            det_xyxy = np.vstack([gt_xyxy[keep] + jitter, noise])
+            det_cls = np.concatenate([gt_cls[keep], rng.integers(0, len(names), 3)]).astype(np.int64)
+            conf = rng.uniform(0.05, 0.99, len(det_cls))
+            preds[iid] = (det_xyxy.astype(np.float64), det_cls, conf)
+            target_cls_rows.append(gt_cls.astype(np.int64))
+            conf_rows.append(conf)
+            pred_cls_rows.append(det_cls)
+            if n_gt and len(det_cls):
+                iou = box_iou(torch.tensor(gt_xyxy, dtype=torch.float32), torch.tensor(det_xyxy, dtype=torch.float32))
+                tp_rows.append(validator.match_predictions(torch.tensor(det_cls), torch.tensor(gt_cls.astype(np.int64)), iou).numpy())
+            else:
+                tp_rows.append(np.zeros((len(det_cls), 10), dtype=bool))
+        lib = ap_per_class(np.concatenate(tp_rows), np.concatenate(conf_rows), np.concatenate(pred_cls_rows), np.concatenate(target_cls_rows))
+        ap_lib, unique = lib[5][:, 0], lib[6]
+        mine = eval_v223.compute_map50(ids, preds.get, gt_docs, names)
+        for idx, c in enumerate(unique):
+            self.assertAlmostEqual(mine["ap50"][names[int(c)]], float(ap_lib[idx]), places=6, msg=names[int(c)])
+        self.assertAlmostEqual(mine["map50"], float(ap_lib.mean()), places=6)
+
+    def test_p1_handoff_package_verification_map_and_refusals(self):
+        bdir = self.scratch / "p1_pkg_bundle"
+        _build_synthetic_bundle(bdir)
+        pkg = _build_p1_package(bdir, n_rounds=2)
+        zip_ok = _zip_members(pkg["members"], self.scratch / "p1_pkg_ok.zip")
+        s3_path = bdir / "split_manifest.jsonl"
+        csv_path = _write_al_metrics_csv(self.scratch / "p1_metrics.csv", pkg["csv_rows"])
+        s2_test_rows = [r for r in _read_jsonl(bdir / "assessments.jsonl") if r["image_id"].startswith("synth_test_")]
+
+        store = eval_v223.GtStore(bdir / "gt")
+        try:
+            audit = eval_v223.verify_and_ingest_p1_handoff(
+                zip_ok, method="random", s3_path=s3_path, s2_rows=s2_test_rows, s2_round_id=1,
+                al_metrics_path=csv_path, gt_store=store, out_dir=self.scratch / "p1_pkg_out",
+            )
+        finally:
+            store.close()
+        self.assertEqual([r["round_id"] for r in audit["rounds"]], [1, 2])
+        self.assertEqual(audit["map_status"], "COMPUTED")
+        self.assertEqual(audit["s2_join"]["images_matched"], 30)
+        self.assertTrue(all(r["checkpoint_matches_p2"] for r in audit["rounds"]))
+        map_r1, map_r2 = (r["map50"]["all"]["map50"] for r in audit["rounds"])
+        self.assertTrue(0.0 < map_r1 <= 1.0)
+        self.assertLess(map_r2, map_r1)  # the confident false positives of round 2 lower precision
+        self.assertIsNone(audit["rounds"][0]["map50"]["scope"])  # no image metadata -> no scope cell
+        rows = _read_csv_rows(csv_path)
+        self.assertEqual([r["method"] for r in rows], ["initial_shared", "random"])
+        self.assertTrue(all(r["test_predictions_verified"] == "True" and r["test_evaluated"] == "True" and r["map50_all"] for r in rows))
+        self.assertEqual([r["ap50_scope"] for r in rows], ["", ""])
+        md_text = (self.scratch / "p1_pkg_out" / "p1_handoff_audit.md").read_text(encoding="utf-8")
+        self.assertIn("Đã tính trên `Test`", md_text)
+        self.assertIn("30 / 30", md_text)
+
+        # With per-image timeofday the scope cell (pedestrian x night) is filled in.
+        attrs = {r["image_id"]: r["extensions"]["attributes"] for r in _read_jsonl(bdir / "test_s1.jsonl")}
+        meta_path = self.scratch / "p1_metadata.jsonl"
+        _write_jsonl(meta_path, [{"image_id": iid, **a} for iid, a in attrs.items()])
+        store = eval_v223.GtStore(bdir / "gt")
+        try:
+            audit_meta = eval_v223.verify_and_ingest_p1_handoff(
+                zip_ok, s3_path=s3_path, gt_store=store, metadata_map=eval_v223.load_metadata_map(meta_path),
+                scope_cfg=eval_v223.load_scope_config(None),
+            )
+        finally:
+            store.close()
+        self.assertEqual(audit_meta["scope_metadata_images"], 15)
+        scope_cell = audit_meta["rounds"][0]["map50"]["scope"]
+        self.assertEqual(scope_cell["focus_class"], "pedestrian")
+        self.assertGreater(scope_cell["n_gt_focus_class"], 0)
+        self.assertIsNotNone(scope_cell["ap50_focus_class"])
+
+        counter = iter(range(1000))
+
+        def _rezip(**changes):
+            return _zip_members({**pkg["members"], **changes}, self.scratch / f"p1_pkg_bad_{next(counter)}.zip")
+
+        base = dict(method="random", s3_path=s3_path)
+        # (a) a prediction file hash that does not match its declaration
+        s1_meta = json.loads(pkg["members"]["s1_pal_eval/test_inference.json"])
+        s1_meta["rounds"][0]["predictions_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ContractError, "predictions_sha256 mismatch"):
+            eval_v223.verify_and_ingest_p1_handoff(_rezip(**{"s1_pal_eval/test_inference.json": _json_bytes(s1_meta)}), **base)
+        # (b) inference config drift from the spec locked by P2 + P5
+        cfg = json.loads(pkg["members"]["test_inference_config.json"])
+        cfg["ap_test_eval"]["nms_iou"] = 0.6
+        with self.assertRaisesRegex(ContractError, "drifted from the locked spec"):
+            eval_v223.verify_and_ingest_p1_handoff(_rezip(**{"test_inference_config.json": _json_bytes(cfg)}), **base)
+        # (c) a lock file that no longer matches the S3 image hashes
+        lock = json.loads(pkg["members"]["test.lock.json"])
+        lock["entries"][0]["sha256"] = "f" * 64
+        with self.assertRaisesRegex(ContractError, "image sha256 mismatch"):
+            eval_v223.verify_and_ingest_p1_handoff(_rezip(**{"test.lock.json": _json_bytes(lock)}), **base)
+        # (d) a declared hash that is fine but S1 content violating the cache floor
+        member = "s1_pal_eval/random_round1_predictions.jsonl"
+        s1_rows = _read_jsonl_bytes(pkg["members"][member])
+        target = next(r for r in s1_rows if r["boxes"])
+        target["boxes"][0]["conf"] = 0.2
+        bad_raw = _jsonl_bytes(s1_rows)
+        s1_meta = json.loads(pkg["members"]["s1_pal_eval/test_inference.json"])
+        s1_meta["rounds"][0]["predictions_sha256"] = hashlib.sha256(bad_raw).hexdigest()
+        with self.assertRaisesRegex(ContractError, "conf below the declared cache floor"):
+            eval_v223.verify_and_ingest_p1_handoff(
+                _rezip(**{member: bad_raw, "s1_pal_eval/test_inference.json": _json_bytes(s1_meta)}), **base
+            )
+        # (e) S1/P1 boxes that cannot be joined with S2/P3 of the same round
+        ghost = {**s2_test_rows[2], "boxes": s2_test_rows[2]["boxes"] + [{"box_id": "ghost", "p_tp": 0.5, "lius": 0.7}]}
+        with self.assertRaisesRegex(ContractError, "box_id sets differ"):
+            eval_v223.verify_and_ingest_p1_handoff(zip_ok, s2_rows=s2_test_rows[:2] + [ghost] + s2_test_rows[3:], s2_round_id=1, **base)
+        # (f) a checkpoint that is not the one P2 handed off for this round
+        wrong = [dict(r, checkpoint_sha256="b" * 64) if r["round_id"] == 2 else r for r in pkg["csv_rows"]]
+        wrong_csv = _write_al_metrics_csv(self.scratch / "p1_metrics_wrong.csv", wrong)
+        with self.assertRaisesRegex(ContractError, "is not the checkpoint P2 handed off"):
+            eval_v223.verify_and_ingest_p1_handoff(zip_ok, al_metrics_path=wrong_csv, **base)
+        # (g) GT for a subset of Test only: mAP stays pending instead of being computed on a subset
+        partial_gt = self.scratch / "p1_partial_gt"
+        shutil.copytree(bdir / "gt", partial_gt)
+        (partial_gt / "synth_test_002.json").unlink()
+        store = eval_v223.GtStore(partial_gt)
+        try:
+            audit_partial = eval_v223.verify_and_ingest_p1_handoff(zip_ok, gt_store=store, **base)
+        finally:
+            store.close()
+        self.assertEqual(audit_partial["map_status"], "PENDING_GT_TEST")
+        self.assertEqual(audit_partial["gt_missing"], 1)
+        self.assertTrue(all(r["map50"] is None for r in audit_partial["rounds"]))
+
+    def test_p4_inputs_scope_fault_schemas_and_one_command_round_evaluation(self):
+        bdir = self.scratch / "p4_e2e_bundle"
+        _build_synthetic_bundle(bdir)
+        out_dir = self.scratch / "p4_e2e_out"
+        pkg = _build_p1_package(bdir, n_rounds=1)
+        zip_ok = _zip_members(pkg["members"], self.scratch / "p4_e2e_p1.zip")
+        s3_path = bdir / "split_manifest.jsonl"
+        csv_path = _write_al_metrics_csv(self.scratch / "p4_e2e_metrics.csv", pkg["csv_rows"])
+        # Like the real P3 package: effort_proxy is null, so the frozen Calib policy has to assign it.
+        s2_test_rows = [
+            {**r, "effort_proxy": None, "effort_policy_id": None}
+            for r in _read_jsonl(bdir / "assessments.jsonl") if r["image_id"].startswith("synth_test_")
+        ]
+        weights = pkg["weights_by_round"][1]
+
+        store = eval_v223.GtStore(bdir / "gt")
+        try:
+            p1_audit = eval_v223.verify_and_ingest_p1_handoff(
+                zip_ok, method="random", s3_path=s3_path, s2_rows=s2_test_rows, s2_round_id=1,
+                al_metrics_path=csv_path, gt_store=store, out_dir=out_dir,
+            )
+        finally:
+            store.close()
+        fake_p3 = {
+            "package": "synth_p3.zip",
+            "source_round_id": 1,
+            "s2_rows_by_split": {"test": s2_test_rows},
+            "member_sha256": {"assessments.jsonl": "d" * 64},
+            "calibration_holdout": {
+                "n_images": 30, "n_boxes": 100, "brier": 0.2, "tp_rate": 0.7,
+                "per_class": {"pedestrian": {"n": 10, "brier": 0.21, "tp_rate": 0.6}},
+            },
+            "clc_bundle": {
+                "round_id": 1,
+                "decision_boundaries_fig2": [{
+                    "round_id": 1, "class_name": "pedestrian", "source": "class", "beta0": 2.23, "beta1": 0.65,
+                    "beta2": 1.36, "scaler_mean": [1.75, 0.58], "scaler_scale": [0.6, 0.18], "use_log1p": True,
+                }],
+            },
+        }
+
+        # P4's published inputs, laid out like the repo, built from a GT-based run of the same S1.
+        base = eval_v223.evaluate_bundle(bundle_dir=bdir, splits=("test",), out_md=None)
+        ec_rows = [
+            {
+                "schema_version": "m31.v223.edit_cost.v1", "image_id": r["image_id"], "split": "test",
+                "run_id": "synth-pal-eval-v1", "round_id": 1, "detector_id": "yolo11s_synth",
+                "weights_sha256": weights, "matching_policy": dict(eval_v223.P4_T04_POLICY),
+                "n_pred": r["n_boxes"], "is_zero_detection": r["n_boxes"] == 0,
+                "B_full": r["B_full"], "B_visible": r["B_existing"], "B_add": r["B_missed"],
+                "counts": {"TP": 0, "delete": r["B_existing"], "add": r["B_missed"], "relabel": 0, "resize": 0,
+                           "both": 0, "ignore": 0, "invalid_geometry": 0, "unsupported": 0},
+            }
+            for r in base["per_image"]
+        ]
+        ec_raw = _jsonl_bytes(ec_rows)
+        totals: dict = {}
+        for row in ec_rows:
+            for key, value in row["counts"].items():
+                totals[key] = totals.get(key, 0) + value
+        s3_sha = hashlib.sha256(s3_path.read_bytes()).hexdigest()
+        matrix_raw = _json_bytes({"schema_version": "m31.v223.calib_slice_matrix.v1", "pedestrian_night_cell": {"n_gt_objects": 59}})
+        p4_root = self.scratch / "p4_root"
+        for rel, raw in {
+            "m31/scope_v2.23.json": _json_bytes({
+                "schema_version": "m31.v223.scope.v1", "kept_q13_default": True,
+                "focus_class": "pedestrian", "focus_condition": {"axis": "timeofday", "value": "night"},
+                "evidence": {
+                    "split_manifest_sha256": s3_sha,
+                    "calib_slice_matrix_sha256": hashlib.sha256(matrix_raw).hexdigest(),
+                    "detector_run": {"weights_sha256": weights},
+                },
+            }),
+            "reports/m31_v223/edit_cost_test_round1.jsonl": ec_raw,
+            "reports/m31_v223/edit_cost_test_round1_summary.json": _json_bytes({
+                "schema_version": "m31.v223.edit_cost_summary.v1", "split": "test", "n_images": len(ec_rows),
+                "matching_policy": dict(eval_v223.P4_T04_POLICY),
+                "detector_run": {"weights_sha256": weights},
+                "disposition_totals": totals,
+                "hashes": {"edit_cost_jsonl_sha256": hashlib.sha256(ec_raw).hexdigest()},
+            }),
+            "reports/m31_v223/fault_injection_round1.json": _json_bytes({
+                "schema_version": "m31.v223.fault_injection_report.v1", "seed": 31, "split": "test", "n_test_images": 30,
+                "estimator": {"estimator_id": "lius_clc_v1:test"},
+                "calib_thresholds": {"quality_score_p15": 74.89, "expected_fp_p85": 3.2597},
+                "scenarios": [
+                    {"scenario": "shift", "n_injected_boxes": 10, "n_injected_images": 6,
+                     "image_level": {"autoqc_delta_recall": 0.0, "pal_calib_thr_recall": 0.3,
+                                     "combined_calib_thr_recall": 0.35, "clean_false_alarm_combined": 0.3},
+                     "box_level": {"combined_calib_thr_recall": 0.1}},
+                    {"scenario": "class_swap", "n_injected_boxes": 8, "n_injected_images": 5,
+                     "image_level": {"autoqc_delta_recall": 0.0, "pal_calib_thr_recall": 0.6,
+                                     "combined_calib_thr_recall": 0.7, "clean_false_alarm_combined": 0.31},
+                     "box_level": {"combined_calib_thr_recall": 0.5}},
+                ],
+            }),
+            "reports/m31_v223/leakage.json": _json_bytes({"passed": True, "group_leakage_count": 0}),
+            "reports/m31_v223/calib_slice_matrix_round1.json": matrix_raw,
+        }.items():
+            path = p4_root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(raw)
+
+        p4 = eval_v223.load_p4_published_inputs(round_id=1, local_dir=p4_root, s3_sha=s3_sha)
+        self.assertEqual(p4["b_full_summary"]["n_images"], 30)
+        self.assertEqual(p4["source"]["kind"], "directory")
+        self.assertEqual(p4["fault_injection"]["by_fault"][0]["recall"], 0.35)
+        self.assertEqual(p4["fault_injection"]["false_alarm_clean_range"], [0.3, 0.31])
+        scope = eval_v223.load_scope_config(p4["scope"])
+        self.assertEqual((scope["class_name"], scope["condition_key"], scope["condition_value"]), ("pedestrian", "timeofday", "night"))
+        self.assertTrue(scope["kept_q13_default"])
+        self.assertEqual(eval_v223.load_scope_config({**p4["scope"], "focus_class": "rider", "focus_condition": {"axis": "weather", "value": "rainy"}})["label"], "rider × rainy")
+
+        # P4 inputs are refused when they are internally inconsistent.
+        summary_path = p4_root / "reports/m31_v223/edit_cost_test_round1_summary.json"
+        summary_doc = json.loads(summary_path.read_text(encoding="utf-8"))
+        summary_doc["hashes"]["edit_cost_jsonl_sha256"] = "0" * 64
+        summary_path.write_bytes(_json_bytes(summary_doc))
+        with self.assertRaisesRegex(ContractError, "differs from its own summary"):
+            eval_v223.load_p4_published_inputs(round_id=1, local_dir=p4_root)
+        summary_doc["hashes"]["edit_cost_jsonl_sha256"] = hashlib.sha256(ec_raw).hexdigest()
+        summary_doc["matching_policy"]["keep_iou"] = 0.5
+        summary_path.write_bytes(_json_bytes(summary_doc))
+        with self.assertRaisesRegex(ContractError, "not the T-04 primary matcher"):
+            eval_v223.load_p4_published_inputs(round_id=1, local_dir=p4_root)
+
+        # An external B_full table must describe the very S1 under evaluation (bundle S1 uses weights "a"*64).
+        table = [{"image_id": r["image_id"], "B_full": r["B_full"], "n_pred": r["n_boxes"], "weights_sha256": "a" * 64,
+                  "counts": {"delete": r["B_existing"], "add": r["B_missed"]}} for r in base["per_image"]]
+        same = eval_v223.evaluate_bundle(bundle_dir=bdir, splits=("test",), b_full_path=table, out_md=None)
+        self.assertEqual(same["b_full_totals"]["total_b_full"], base["b_full_totals"]["total_b_full"])
+        self.assertTrue(same["b_full_source"]["external_table"])
+        with self.assertRaisesRegex(ContractError, "was computed on"):
+            eval_v223.evaluate_bundle(bundle_dir=bdir, splits=("test",), b_full_path=[dict(table[0], n_pred=table[0]["n_pred"] + 1)] + table[1:], out_md=None)
+        with self.assertRaisesRegex(ContractError, "partial table"):
+            eval_v223.evaluate_bundle(bundle_dir=bdir, splits=("test",), b_full_path=table[:-1], out_md=None)
+        with self.assertRaisesRegex(ContractError, "comes from checkpoint"):
+            eval_v223.evaluate_bundle(bundle_dir=bdir, splits=("test",), b_full_path=[dict(r, weights_sha256="e" * 64) for r in table], out_md=None)
+
+        policy_path = self.scratch / "p4_e2e_policy.json"
+        _write_json(policy_path, {
+            "effort_policy_id": "calib_efp_q50_q85_r1:test", "schema_version": "m31.v223.calib_effort_policy.v1",
+            "frozen_on_split": "calib", "source_round_id": 1, "quantiles": {"low_lt_p50": 0.9, "high_ge_p85": 2.0},
+        })
+        attrs = {r["image_id"]: r["extensions"]["attributes"] for r in _read_jsonl(bdir / "test_s1.jsonl")}
+        meta_path = self.scratch / "p4_e2e_metadata.jsonl"
+        _write_jsonl(meta_path, [{"image_id": iid, **a} for iid, a in attrs.items()])
+
+        # One command, everything available: GT Test as a ZIP archive.
+        gt_zip = self.scratch / "p4_e2e_gt.zip"
+        with zipfile.ZipFile(gt_zip, "w") as zf:
+            for gt_file in sorted((bdir / "gt").glob("*.json")):
+                zf.write(gt_file, f"gt_test/{gt_file.name}")
+        common = dict(p1_audit=p1_audit, round_id=1, p3_audit=fake_p3, p4_inputs=p4, metadata_path=meta_path,
+                      al_metrics_path=csv_path, effort_policy_path=policy_path, prereg_path=None)
+        summary = eval_v223.evaluate_round_from_handoffs(
+            **common, gt_dir=gt_zip, out_md=out_dir / "results.md", json_out=out_dir / "eval_summary.json",
+            fig_data_out_dir=out_dir,
+        )
+        meta = summary["run_metadata"]
+        self.assertEqual((meta["round_id"], meta["n_images_evaluated"], meta["n_images_with_gt"]), (1, 30, 30))
+        self.assertEqual(summary["calibration"]["all"]["status"], "ok")
+        self.assertEqual(summary["b_full_totals"]["total_b_full"], base["b_full_totals"]["total_b_full"])
+        self.assertEqual(summary["gates"]["test_lock"]["passed"], True)
+        self.assertGreater(meta["n_effort_proxy_assigned_by_frozen_policy"], 0)
+        self.assertEqual(summary["inputs"]["gt_test"]["status"], "available")
+        self.assertEqual(summary["inputs"]["b_full"]["status"], "verified")
+        self.assertEqual(summary["inputs"]["scope"]["status"], "kept_q13_default")
+        md_text = (out_dir / "results.md").read_text(encoding="utf-8")
+        for expected in (
+            "## 0. Nguồn dữ liệu", "ĐÃ KIỂM CHỨNG", "Recall ảnh — AutoQC (Δ)", "lius_clc_v1:test",
+            "Tham chiếu chẩn đoán trên `Calib` holdout", "bảng T-04 primary ngoài",
+        ):
+            self.assertIn(expected, md_text)
+        self.assertNotIn("Đang chặn các phép đo sau", md_text)
+        self.assertTrue(all(v["n_records"] > 0 for v in summary["figure_data"].values()))
+        json.loads((out_dir / "eval_summary.json").read_text(encoding="utf-8"))  # strictly serialisable
+
+        manifest = plot_v223.generate_plots(
+            eval_summary=summary, al_metrics_path=csv_path,
+            fig2_data_path=Path(summary["figure_data"]["fig2"]["path"]),
+            fig3_data_path=Path(summary["figure_data"]["fig3"]["path"]),
+            clc_params=fake_p3["clc_bundle"], out_dir=out_dir / "plots",
+        )
+        self.assertEqual(
+            set(manifest["generated"]),
+            {"calibration_curve", "effort_vs_bfull", "al_map_curve", "fig2_clc_boundary", "fig3_lius_feature_space"},
+        )
+
+        # Without GT Test the same command still runs and states exactly what stays blocked.
+        summary_nogt = eval_v223.evaluate_round_from_handoffs(
+            **common, gt_dir=None, out_md=out_dir / "results_nogt.md", json_out=out_dir / "eval_summary_nogt.json",
+            fig_data_out_dir=self.scratch / "p4_e2e_fig_nogt",
+        )
+        self.assertEqual(summary_nogt["calibration"]["all"]["status"], "unavailable")
+        self.assertEqual(summary_nogt["inputs"]["gt_test"]["status"], "MISSING")
+        self.assertEqual(summary_nogt["figure_data"]["fig2"]["n_records"], 0)
+        md_nogt = (out_dir / "results_nogt.md").read_text(encoding="utf-8")
+        self.assertIn("Đang chặn các phép đo sau", md_nogt)
+        self.assertIn("Brier/ECE trên `Test`, mAP@0.5 trên `Test` và Fig. 2", md_nogt)
+        manifest_nogt = plot_v223.generate_plots(
+            eval_summary=summary_nogt, al_metrics_path=csv_path,
+            fig2_data_path=Path(summary_nogt["figure_data"]["fig2"]["path"]),
+            fig3_data_path=Path(summary_nogt["figure_data"]["fig3"]["path"]), out_dir=out_dir / "plots_nogt",
+        )
+        self.assertEqual(set(manifest_nogt["generated"]), {"effort_vs_bfull", "al_map_curve", "fig3_lius_feature_space"})
+        self.assertIn("requires GT", manifest_nogt["skipped"].get("fig2_clc_boundary", ""))
+
+        # GT for only part of the evaluated images is refused rather than scored on a subset.
+        partial_gt = self.scratch / "p4_e2e_partial_gt"
+        shutil.copytree(bdir / "gt", partial_gt)
+        (partial_gt / "synth_test_003.json").unlink()
+        s1_rows = {str(r["image_id"]): r for r in p1_audit["rounds"][0]["s1"]["rows"]}
+        with self.assertRaisesRegex(ContractError, "partial GT set"):
+            eval_v223.evaluate_bundle(
+                s1_rows=s1_rows, s2_rows={str(r["image_id"]): r for r in s2_test_rows},
+                s3_rows=p1_audit["s3_all"], gt_dir=partial_gt, splits=("test",), out_md=None,
+            )
+
+    def test_real_p1_handoff_if_present(self):
+        real_zip = REPO.parent / "P1_to_P5_Random_Test.zip"
+        if not real_zip.is_file():
+            self.skipTest("P1_to_P5_Random_Test.zip not present in parent workspace")
+        audit = eval_v223.verify_and_ingest_p1_handoff(real_zip)
+        self.assertEqual([r["round_id"] for r in audit["rounds"]], [1, 2, 3, 4, 5])
+        self.assertEqual(audit["n_test_images"], 1000)
+        self.assertEqual(audit["map_status"], "PENDING_GT_TEST")
+        self.assertEqual([r["s1"]["boxes"] for r in audit["rounds"]], [10233, 11350, 11814, 11975, 12874])
+        self.assertTrue(all(r["s1"]["images"] == 1000 for r in audit["rounds"]))
+        self.assertTrue(audit["chain"]["lock_matches_p4_branch"])
 
 
 if __name__ == "__main__":

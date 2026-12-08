@@ -1,6 +1,6 @@
 # Báo cáo tiếp nhận & kiểm chứng gói huấn luyện AL từ P2
 
-> **Thời điểm kiểm tra:** `2026-12-08 23:45 (SE Asia Standard Time)`  
+> **Thời điểm kiểm tra:** `2026-12-09 00:24 (SE Asia Standard Time)`  
 > **Người thực hiện (P5):** Đỗ Huy Kiên (`v223/eval`)  
 > **Lưu ý nguyên tắc:** Số liệu `calib_map50` dưới đây chỉ là chỉ số tham chiếu trên `Calib` từ `results.csv` của Colab, **KHÔNG** phải kết quả trên tập `Test` khóa (`map50_all = null` cho tới khi chấm 5 checkpoint trên 1.000 ảnh `Test`).
 

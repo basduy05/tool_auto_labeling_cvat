@@ -117,6 +117,8 @@ m31/sam3_colab_config.local.json
 # Real images, weights, embeddings and GT documents stay ignored.
 !reports/m31_v223/*.json
 !reports/m31_v223/plots/*.png
+# Per-box Fig.2/Fig.3 records are regenerable with one eval command (~3 MB); keep them local.
+reports/m31_v223/*.jsonl
 
 # Local server process logs.
 /scratch/autocvat_server.log

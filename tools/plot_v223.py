@@ -22,6 +22,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.eval_v223 import (  # noqa: E402
+    fraction_to_percent,
     load_al_metrics,
     match_clc_tp_fp,
     safe_spearman,
@@ -164,8 +165,9 @@ def plot_al_map_curve(al_summary: Dict[str, Any], scope_label: str, out_path: Pa
             if not mrows:
                 continue
             xs = [r["n_labeled"] if r.get("n_labeled") is not None else r["round_id"] for r in mrows]
-            ys = np.array([float(r[mean_key]) for r in mrows], dtype=np.float64)
-            stds = np.array([float(r.get(std_key) or 0.0) for r in mrows], dtype=np.float64)
+            # mAP/AP are stored as fractions (<= 1) in al_round_metrics.csv and drawn in percent.
+            ys = np.array([float(fraction_to_percent(r[mean_key])) for r in mrows], dtype=np.float64)
+            stds = np.array([float(fraction_to_percent(r.get(std_key)) or 0.0) for r in mrows], dtype=np.float64)
             color, marker, ls, display_lbl = palette.get(method.lower(), ("#333333", "o", "-", method))
             ax.plot(xs, ys, label=display_lbl, color=color, marker=marker, linestyle=ls, linewidth=2.2, markersize=6.5)
             if np.any(stds > 0):
@@ -471,7 +473,11 @@ def build_fig3_from_s1_s2(s1_path: Path, s2_path: Path, top_k: int = 100) -> Dic
     return _normalize_fig3_payload(records, top_k=top_k)
 
 
-def plot_fig3_lius_feature_space(by_round: Dict[int, List[Dict[str, Any]]], out_path: Path) -> bool:
+def plot_fig3_lius_feature_space(
+    by_round: Dict[int, List[Dict[str, Any]]],
+    out_path: Path,
+    selection_label: str = "Selected top-k",
+) -> bool:
     """Render PAL Fig. 3: Feature space colored by LIUS + white borders on top-k selected boxes."""
     rounds = sorted(by_round.keys())
     if not rounds:
@@ -506,7 +512,7 @@ def plot_fig3_lius_feature_space(by_round: Dict[int, List[Dict[str, Any]]], out_
                 edgecolors="white",
                 linewidths=1.3,
                 alpha=0.98,
-                label=f"Selected top-k (n={int(np.sum(sel))})",
+                label=f"{selection_label} (n={int(np.sum(sel))})",
             )
         ax.set_xlabel(items[0]["x_label"])
         ax.set_ylabel(items[0]["y_label"])
@@ -519,7 +525,9 @@ def plot_fig3_lius_feature_space(by_round: Dict[int, List[Dict[str, Any]]], out_
         cbar = fig.colorbar(last_sc, ax=list(axes_flat), fraction=0.025, pad=0.03)
         cbar.set_label("LIUS (Binary Entropy of p_tp)")
 
-    fig.suptitle("PAL Fig. 3: Feature Space Colored by LIUS (White Border = Top Selected Boxes)", fontsize=11.5)
+    fig.suptitle(
+        f"PAL Fig. 3: Feature Space Colored by LIUS (White Border = {selection_label})", fontsize=11.5
+    )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
@@ -620,13 +628,19 @@ def generate_plots(
     s2_path: Optional[Path] = None,
     target_class: Optional[str] = None,
     out_dir: Path = DEFAULT_OUT_DIR,
+    eval_summary: Optional[Dict[str, Any]] = None,
+    clc_params: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Generate all available PAL v2.23 diagnostic and paper plots into out_dir."""
+    """Generate all available PAL v2.23 diagnostic and paper plots into out_dir.
+
+    ``eval_summary`` (already loaded) and ``clc_params`` (P3's CLC bundle, source of the Fig. 2
+    decision boundary) let tools/eval_v223.py render every figure in the same one-command run.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest: Dict[str, Any] = {"out_dir": str(out_dir), "generated": {}, "skipped": {}}
 
-    eval_summary: Optional[Dict[str, Any]] = load_json(eval_json_path) if eval_json_path else None
+    eval_summary = eval_summary or (load_json(eval_json_path) if eval_json_path else None)
     resolved_class = target_class or (
         eval_summary.get("scope", {}).get("class_name") if eval_summary else "pedestrian"
     )
@@ -663,26 +677,42 @@ def generate_plots(
         manifest["skipped"]["al_map_curve"] = "no AL metrics provided"
 
     if fig2_data_path is not None:
-        raw_fig2 = _load_structured_records(Path(fig2_data_path))
-        by_round, boundaries = _normalize_fig2_payload(raw_fig2, resolved_class)
-        fig2_path = out_dir / "fig2_clc_boundary.png"
-        if plot_fig2_clc_boundary(by_round, boundaries, resolved_class, fig2_path):
-            manifest["generated"]["fig2_clc_boundary"] = str(fig2_path)
+        if fig2_data_path.stat().st_size == 0:
+            # Written by eval_v223.py as an empty file when no GT was available to label boxes TP/FP.
+            manifest["skipped"]["fig2_clc_boundary"] = "no labelled TP/FP records yet (requires GT)"
         else:
-            manifest["skipped"]["fig2_clc_boundary"] = "no valid TP/FP records with pre_nms_count"
+            raw_fig2 = _load_structured_records(Path(fig2_data_path))
+            by_round, boundaries = _normalize_fig2_payload(raw_fig2, resolved_class)
+            if clc_params:
+                # P3's CLC bundle carries the locked decision boundary of the target class per round.
+                _, clc_boundaries = _normalize_fig2_payload(clc_params, resolved_class)
+                boundaries = {**clc_boundaries, **boundaries}
+            fig2_path = out_dir / "fig2_clc_boundary.png"
+            if plot_fig2_clc_boundary(by_round, boundaries, resolved_class, fig2_path):
+                manifest["generated"]["fig2_clc_boundary"] = str(fig2_path)
+            else:
+                manifest["skipped"]["fig2_clc_boundary"] = "no valid TP/FP records with pre_nms_count"
     else:
         manifest["skipped"]["fig2_clc_boundary"] = "fig2_data not provided"
 
     fig3_by_round: Optional[Dict[int, List[Dict[str, Any]]]] = None
     if fig3_data_path is not None:
-        raw_fig3 = _load_structured_records(Path(fig3_data_path))
-        fig3_by_round = _normalize_fig3_payload(raw_fig3)
+        if fig3_data_path.stat().st_size == 0:
+            manifest["skipped"]["fig3_lius_feature_space"] = "no scored boxes with LIUS (empty file)"
+        else:
+            raw_fig3 = _load_structured_records(Path(fig3_data_path))
+            fig3_by_round = _normalize_fig3_payload(raw_fig3)
     elif s1_path is not None and s2_path is not None:
         fig3_by_round = build_fig3_from_s1_s2(Path(s1_path), Path(s2_path))
 
     if fig3_by_round:
         fig3_path = out_dir / "fig3_lius_feature_space.png"
-        if plot_fig3_lius_feature_space(fig3_by_round, fig3_path):
+        evaluated_splits = set(((eval_summary or {}).get("run_metadata") or {}).get("splits_evaluated") or [])
+        selection_label = "Selected top-k"
+        if evaluated_splits and "pool" not in evaluated_splits:
+            # Calib/Test images are never selected for labelling: the highlight only illustrates the LIUS ranking.
+            selection_label = "Top-k LIUS (illustrative)"
+        if plot_fig3_lius_feature_space(fig3_by_round, fig3_path, selection_label):
             manifest["generated"]["fig3_lius_feature_space"] = str(fig3_path)
         else:
             manifest["skipped"]["fig3_lius_feature_space"] = "no scored boxes with LIUS available"

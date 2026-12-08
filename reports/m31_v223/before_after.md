@@ -1,8 +1,8 @@
 # Báo cáo đối chiếu Trước / Sau khắc phục Leakage (Bước 0.7 — v2.23)
 
-> **Thời điểm cập nhật:** `2026-12-08 21:15 (UTC+07:00)`  
+> **Thời điểm cập nhật:** `2026-12-09 00:30 (UTC+07:00)`  
 > **Người phụ trách (P5):** Đỗ Huy Kiên (`v223/eval`)  
-> **Trạng thái hiện tại:** Đã chốt phần **Trước (Pre-v2.23)** và phần **Thiết kế Split mới (P4 `origin/v223/data`)** cùng kiểm tra môi trường cục bộ; cột số liệu **Sau (New Split v2.23)** đang chờ dữ liệu `S1` + `GT` trên `Calib`/`Test` từ P1/P4 để chạy tự động qua `tools/eval_v223.py`.
+> **Trạng thái hiện tại:** Cột **Trước (Pre-v2.23)** đã đóng băng và được P4 gán trạng thái chính thức tại [`result_status.md`](result_status.md) (`origin/v223/data` @ `4fe6a8d`, Bước 0.6): T-13 v3 / T-14 = **Đã xác nhận leakage** (134 tiền tố phiên BDD cắt ngang các tập), T-03/T-07 = **Chưa xác minh provenance / đã kiểm tra trong phạm vi xác định**. Cột **Sau (New Split v2.23)** đã có sẵn đường pipeline một lệnh trong `tools/eval_v223.py` (`--calib-s1` + `--calib-gt-dir`) — phần chấm trên `Test` mới (1.000 ảnh, `GT Test` đã xác thực 1000/1000 hash khớp lock) chỉ còn chờ **`S1` trên `Calib`** từ P1 để fit lại `linear_cpu`/`B0`/`B1`; lưu ý các kết quả v2.23 đã có (Brier `p_tp` = 0.1609 trên Test, vòng 1) nằm trong [`results.md`](results.md) nhưng **không** điền vào bảng dưới đây vì Step 0.7 yêu cầu fit trên `Calib` mới trước.
 
 ---
 

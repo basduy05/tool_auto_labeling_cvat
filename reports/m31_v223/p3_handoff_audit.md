@@ -1,6 +1,6 @@
 # Báo cáo tiếp nhận & kiểm chứng gói PAL từ P3 (`P3_to_P2_round1_v2.zip`)
 
-> **Thời điểm kiểm tra:** `2026-12-08 23:45 (SE Asia Standard Time)`  
+> **Thời điểm kiểm tra:** `2026-12-09 00:24 (SE Asia Standard Time)`  
 > **Người thực hiện (P5):** Đỗ Huy Kiên (`v223/eval`)  
 > **Run / Source Round:** `shared_round1_seed31_p1` (vòng `1` → chọn vòng `2`) · Checkpoint SHA-256: `348644f1d17d`
 
@@ -27,6 +27,6 @@
 
 | Đầu vào cần ghép | Dùng để | Trạng thái |
 |---|---|---|
-| `S1` trên `Test` cùng vòng — P1 (Duy) | lấy `xyxy`, `conf`, `class_name`, `pre_nms_count` qua `box_id` | *(chưa nhận — xem `p1_handoff_audit.md` / `p4_inputs_audit.md`)* |
-| `B_full` / `GT` tập `Test` — P4 (Hùng) | cổng Q11 (`effort_proxy` vs `B_full`), `Precision@k`, Brier trên `Test` | *(chưa nhận — xem `p1_handoff_audit.md` / `p4_inputs_audit.md`)* |
+| `S1` trên `Test` cùng vòng — P1 (Duy) | lấy `xyxy`, `conf`, `class_name`, `pre_nms_count` qua `box_id` | ĐÃ NHẬN (`P1_to_P5_Random_Test.zip`) — khớp `box_id` **1000/1000** ảnh `Test` của vòng 1; chi tiết `p1_handoff_audit.md` |
+| `B_full` / `GT` tập `Test` — P4 (Hùng) | cổng Q11 (`effort_proxy` vs `B_full`), `Precision@k`, Brier trên `Test` | `B_full` Test vòng 1 ĐÃ NHẬN từ `origin/v223/data@4fe6a8d` (1000 ảnh, bảng T-04 primary của P4); `GT Test`: CÓ |
 

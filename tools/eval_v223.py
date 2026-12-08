@@ -10,7 +10,7 @@ import json
 import math
 from pathlib import Path
 import sys
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 import zipfile
 
 import numpy as np
@@ -28,6 +28,7 @@ from m31_core.router_rules import load_rules  # noqa: E402
 from tools.m31_t04_compare.primary_snapshot import Box, edit_targets, inside_ignore_region  # noqa: E402
 from tools.validate_pal_contract import (  # noqa: E402
     ContractError,
+    check_boxes,
     check_schema,
     child_path,
     digest as sha256_file,
@@ -59,20 +60,31 @@ def _index_by_image_id(rows: Sequence[Dict[str, Any]], schema_name: str) -> Dict
     return indexed
 
 
-def load_scope_config(path: Optional[Path]) -> Dict[str, Any]:
-    """Load target focus slice (Q13) from scope_v2.23.json or fall back to pedestrian x night."""
-    if path is None or not Path(path).is_file():
-        return dict(DEFAULT_SCOPE)
-    doc = load_json(path)
+def load_scope_config(scope: Optional[Union[Path, Dict[str, Any]]]) -> Dict[str, Any]:
+    """Load target focus slice (Q13) from scope_v2.23.json (path or pre-loaded dict) or fall back to pedestrian x night.
+
+    Accepts P4's m31.v223.scope.v1 layout (focus_class + focus_condition{axis, value}) and the flat
+    class_name/condition_key/condition_value layout used by the synthetic tests.
+    """
+    doc: Dict[str, Any] = {}
+    if isinstance(scope, dict):
+        doc = scope
+    elif scope is not None and Path(scope).is_file():
+        doc = load_json(Path(scope))
+    focus = doc.get("focus_condition") if isinstance(doc.get("focus_condition"), dict) else {}
     cls_name = str(
-        doc.get("class_name")
+        doc.get("focus_class")
+        or doc.get("class_name")
         or doc.get("target_class")
         or doc.get("primary_class")
         or DEFAULT_SCOPE["class_name"]
     ).strip()
-    cond_key = str(doc.get("condition_key") or doc.get("attribute") or DEFAULT_SCOPE["condition_key"]).strip()
+    cond_key = str(
+        focus.get("axis") or doc.get("condition_key") or doc.get("attribute") or DEFAULT_SCOPE["condition_key"]
+    ).strip()
     cond_val = str(
-        doc.get("condition_value")
+        focus.get("value")
+        or doc.get("condition_value")
         or doc.get("condition")
         or doc.get(cond_key)
         or DEFAULT_SCOPE["condition_value"]
@@ -83,6 +95,9 @@ def load_scope_config(path: Optional[Path]) -> Dict[str, Any]:
         "condition_key": cond_key,
         "condition_value": cond_val,
         "label": label,
+        "source_schema": doc.get("schema_version"),
+        "kept_q13_default": doc.get("kept_q13_default"),
+        "rationale": doc.get("rationale"),
     }
 
 
@@ -288,33 +303,38 @@ def _normalize_b_full_row(raw: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
         "resize": resize_n,
         "both": both_n,
         "source": "external_b_full_table",
+        # Provenance fields of a P4 edit_cost row, used to prove the table describes the evaluated S1
+        **({"n_pred": int(raw["n_pred"])} if raw.get("n_pred") is not None else {}),
+        **({"weights_sha256": str(raw["weights_sha256"])} if raw.get("weights_sha256") else {}),
     }
 
 
-def load_b_full_table(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
-    """Load precomputed B_full table from CSV, JSON, or JSONL."""
-    if path is None:
+def load_b_full_table(source: Optional[Union[Path, Sequence[Dict[str, Any]]]]) -> Dict[str, Dict[str, Any]]:
+    """Load precomputed B_full table from CSV, JSON, JSONL, or already-loaded rows."""
+    if source is None:
         return {}
-    p = Path(path)
-    if not p.is_file():
-        raise FileNotFoundError(f"B_full table not found: {p}")
-    rows: List[Dict[str, Any]] = []
-    suffix = p.suffix.lower()
-    if suffix == ".csv":
-        with p.open("r", encoding="utf-8-sig", newline="") as handle:
-            rows = list(csv.DictReader(handle))
-    elif suffix == ".jsonl":
-        rows = load_rows(p)
+    if isinstance(source, (list, tuple)):
+        rows: List[Dict[str, Any]] = [dict(r) for r in source]
     else:
-        doc = load_json(p)
-        if isinstance(doc, list):
-            rows = doc
-        elif isinstance(doc, dict) and isinstance(doc.get("rows"), list):
-            rows = doc["rows"]
-        elif isinstance(doc, dict):
-            rows = [{"image_id": k, **v} for k, v in doc.items() if isinstance(v, dict)]
+        p = Path(source)
+        if not p.is_file():
+            raise FileNotFoundError(f"B_full table not found: {p}")
+        suffix = p.suffix.lower()
+        if suffix == ".csv":
+            with p.open("r", encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+        elif suffix == ".jsonl":
+            rows = load_rows(p)
         else:
-            raise ValueError(f"Unsupported B_full JSON structure: {p}")
+            doc = load_json(p)
+            if isinstance(doc, list):
+                rows = doc
+            elif isinstance(doc, dict) and isinstance(doc.get("rows"), list):
+                rows = doc["rows"]
+            elif isinstance(doc, dict):
+                rows = [{"image_id": k, **v} for k, v in doc.items() if isinstance(v, dict)]
+            else:
+                raise ValueError(f"Unsupported B_full JSON structure: {p}")
 
     table: Dict[str, Dict[str, Any]] = {}
     for row in rows:
@@ -609,28 +629,215 @@ def load_al_metrics(path: Optional[Path]) -> Optional[Dict[str, Any]]:
     return {"source": str(p), "n_raw_rows": len(raw_rows), "aggregated": aggregated}
 
 
-def load_fault_injection(path: Optional[Path]) -> Optional[Dict[str, Any]]:
-    """Load Step 6.4 fault-injection evaluation results from CSV or JSON."""
-    if path is None:
+FAULT_INJECTION_SCHEMA_P4 = "m31.v223.fault_injection_report.v1"
+
+
+def _normalize_p4_fault_scenarios(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Flatten P4's fault_injection_round*.json scenarios into the row shape used by results.md."""
+    rows: List[Dict[str, Any]] = []
+    for scenario in doc.get("scenarios") or []:
+        if not isinstance(scenario, dict):
+            continue
+        image_level = scenario.get("image_level") or {}
+        box_level = scenario.get("box_level") or {}
+        rows.append(
+            {
+                "fault_type": scenario.get("scenario"),
+                "count": scenario.get("n_injected_boxes"),
+                "n_injected_images": scenario.get("n_injected_images"),
+                "recall": image_level.get("combined_calib_thr_recall"),
+                "recall_kind": "image_level_combined_calib_threshold",
+                "recall_autoqc": image_level.get("autoqc_delta_recall"),
+                "recall_pal": image_level.get("pal_calib_thr_recall"),
+                "box_recall_combined": box_level.get("combined_calib_thr_recall"),
+                "false_alarm_clean": image_level.get("clean_false_alarm_combined"),
+                "false_alarm_clean_autoqc": image_level.get("clean_false_alarm_autoqc"),
+                "false_alarm_clean_pal": image_level.get("clean_false_alarm_pal"),
+                "note": scenario.get("note"),
+            }
+        )
+    return rows
+
+
+def load_fault_injection(source: Optional[Union[Path, Dict[str, Any]]]) -> Optional[Dict[str, Any]]:
+    """Load Step 6.4 fault-injection results from P4's report (path or dict), a CSV, or a legacy {by_fault} dict."""
+    if source is None:
         return None
-    p = Path(path)
-    if not p.is_file():
-        raise FileNotFoundError(f"Fault injection file not found: {p}")
-    if p.suffix.lower() == ".csv":
-        with p.open("r", encoding="utf-8-sig", newline="") as handle:
-            rows = list(csv.DictReader(handle))
-        return {"source": str(p), "by_fault": rows, "false_alarm_clean": None}
-    doc = load_json(p)
+    if isinstance(source, dict):
+        doc: Any = source
+        src = str(doc.get("schema_version") or "preloaded_dict")
+    else:
+        p = Path(source)
+        if not p.is_file():
+            raise FileNotFoundError(f"Fault injection file not found: {p}")
+        src = str(p)
+        if p.suffix.lower() == ".csv":
+            with p.open("r", encoding="utf-8-sig", newline="") as handle:
+                return {"source": src, "by_fault": list(csv.DictReader(handle)), "false_alarm_clean": None}
+        doc = load_json(p)
+
     if isinstance(doc, list):
-        return {"source": str(p), "by_fault": doc, "false_alarm_clean": None}
+        return {"source": src, "by_fault": doc, "false_alarm_clean": None}
     if isinstance(doc, dict):
+        rows = doc.get("by_fault") or doc.get("rows") or []
+        if not rows and isinstance(doc.get("scenarios"), list):
+            rows = _normalize_p4_fault_scenarios(doc)
+        alarms = [float(r["false_alarm_clean"]) for r in rows if isinstance(r, dict) and r.get("false_alarm_clean") is not None]
         return {
-            "source": str(p),
-            "by_fault": doc.get("by_fault") or doc.get("rows") or [],
+            "source": src,
+            "schema_version": doc.get("schema_version"),
+            "by_fault": rows,
             "false_alarm_clean": doc.get("false_alarm_clean"),
+            "false_alarm_clean_range": [min(alarms), max(alarms)] if alarms else None,
+            "split": doc.get("split"),
+            "n_test_images": doc.get("n_test_images"),
+            "estimator": doc.get("estimator"),
+            "calib_thresholds": doc.get("calib_thresholds"),
             "notes": doc.get("notes"),
         }
-    raise ValueError(f"Unsupported fault injection format in {p}")
+    raise ValueError(f"Unsupported fault injection format in {src}")
+
+
+# ---------------------------------------------------------------- Test mAP@0.5 (P1 ap_test_eval cache + GT Test)
+# Convention locked in reports/m31_v223/ap_test_prereg_addendum.md before any GT Test was available:
+# it replicates Ultralytics 8.4.x DetectionValidator.match_predictions + ap_per_class/compute_ap at IoU 0.50.
+AP_IOU_EVAL = 0.5
+AP_RECALL_POINTS = np.linspace(0.0, 1.0, 101)
+AP_CONVENTION_ID = "ultralytics_8.4_ap_per_class_replica_iou50"
+
+
+def pairwise_iou(first: np.ndarray, second: np.ndarray) -> np.ndarray:
+    """Pairwise IoU of two (N, 4)/(M, 4) xyxy arrays with the eps used by Ultralytics box_iou."""
+    if len(first) == 0 or len(second) == 0:
+        return np.zeros((len(first), len(second)), dtype=np.float64)
+    tl = np.maximum(first[:, None, :2], second[None, :, :2])
+    br = np.minimum(first[:, None, 2:], second[None, :, 2:])
+    wh = np.clip(br - tl, 0.0, None)
+    inter = wh[..., 0] * wh[..., 1]
+    area_first = (first[:, 2] - first[:, 0]) * (first[:, 3] - first[:, 1])
+    area_second = (second[:, 2] - second[:, 0]) * (second[:, 3] - second[:, 1])
+    return inter / (area_first[:, None] + area_second[None, :] - inter + 1e-7)
+
+
+def match_tp_greedy_conf_desc(
+    gt_xyxy: np.ndarray,
+    gt_cls: np.ndarray,
+    pred_xyxy: np.ndarray,
+    pred_cls: np.ndarray,
+    pred_conf: np.ndarray,
+    *,
+    iou_thr: float = AP_IOU_EVAL,
+) -> np.ndarray:
+    """Per-image TP flags replicating Ultralytics match_predictions at one IoU threshold.
+
+    Detections are visited in descending confidence; each one claims the best still-unclaimed
+    same-class ground-truth box with IoU >= iou_thr (1 GT is claimed at most once).
+    """
+    tp = np.zeros(len(pred_conf), dtype=bool)
+    if len(pred_conf) == 0 or len(gt_cls) == 0:
+        return tp
+    iou = pairwise_iou(gt_xyxy, pred_xyxy) * (gt_cls[:, None] == pred_cls[None, :])
+    claimed = np.zeros(len(gt_cls), dtype=bool)
+    for j in np.argsort(-pred_conf, kind="stable"):
+        available = np.where(claimed, 0.0, iou[:, j])
+        k = int(available.argmax())
+        if available[k] >= iou_thr:
+            tp[j] = True
+            claimed[k] = True
+    return tp
+
+
+def ap_101_points(recall: np.ndarray, precision: np.ndarray) -> float:
+    """AP from a PR curve exactly as Ultralytics 8.4.x compute_ap: precision envelope, 101-point
+    trapezoid, and zero precision beyond the last attained recall."""
+    mrec = np.concatenate(([0.0], recall, [recall[-1] if len(recall) else 1.0], [1.0]))
+    mpre = np.concatenate(([1.0], precision, [0.0], [0.0]))
+    mpre = np.flip(np.maximum.accumulate(np.flip(mpre)))
+    trapz = getattr(np, "trapezoid", None) or np.trapz
+    return float(trapz(np.interp(AP_RECALL_POINTS, mrec, mpre), AP_RECALL_POINTS))
+
+
+def compute_ap50_per_class(
+    tp: np.ndarray,
+    conf: np.ndarray,
+    pred_cls: np.ndarray,
+    target_cls: np.ndarray,
+    *,
+    eps: float = 1e-16,
+) -> Dict[int, Dict[str, Any]]:
+    """Per-class AP@0.50 with the Ultralytics 8.4.x ap_per_class convention.
+
+    Classes without any ground truth are absent from the result and therefore do not enter the mean;
+    a class with ground truth but no predictions scores 0.
+    """
+    order = np.argsort(-conf)
+    tp, conf, pred_cls = tp[order], conf[order], pred_cls[order]
+    out: Dict[int, Dict[str, Any]] = {}
+    for c in np.unique(target_cls):
+        mask = pred_cls == c
+        n_gt = int(np.sum(target_cls == c))
+        ap_value = 0.0
+        if np.any(mask):
+            tpc = np.cumsum(tp[mask].astype(np.float64))
+            fpc = np.cumsum(~tp[mask])
+            ap_value = ap_101_points(tpc / (n_gt + eps), tpc / (tpc + fpc))
+        out[int(c)] = {"ap50": ap_value, "n_gt": n_gt, "n_pred": int(np.sum(mask))}
+    return out
+
+
+def compute_map50(
+    image_ids: Sequence[str],
+    get_predictions: Callable[[str], Tuple[np.ndarray, np.ndarray, np.ndarray]],
+    gt_docs: Mapping[str, Dict[str, Any]],
+    class_names: Sequence[str] = BDD10_CLASSES,
+) -> Dict[str, Any]:
+    """mAP@0.5 over ``image_ids`` from cached predictions and GT documents.
+
+    ``get_predictions(image_id)`` returns (xyxy, class_index, conf) arrays in original-image pixels.
+    GT boxes flagged ``ignore`` or outside ``class_names`` are excluded, as in the Ultralytics dataset.
+    """
+    name_to_idx = {name: idx for idx, name in enumerate(class_names)}
+    tp_all, conf_all, pred_cls_all, target_cls_all = [], [], [], []
+    n_ignored_gt = 0
+    for iid in image_ids:
+        gt_doc = gt_docs.get(iid)
+        if gt_doc is None:
+            raise ContractError(f"compute_map50: missing GT document for image_id={iid}")
+        gt_xyxy, gt_cls = [], []
+        for g in gt_doc.get("boxes", []):
+            cls_idx = name_to_idx.get(str(g.get("class_name")))
+            if cls_idx is None or bool(g.get("ignore", False)):
+                n_ignored_gt += 1
+                continue
+            gt_xyxy.append([float(v) for v in g["xyxy"]])
+            gt_cls.append(cls_idx)
+        gt_cls_arr = np.asarray(gt_cls, dtype=np.int64)
+        target_cls_all.append(gt_cls_arr)
+        xyxy, cls_idx, conf = get_predictions(iid)
+        if len(conf) == 0:
+            continue
+        tp_all.append(match_tp_greedy_conf_desc(np.asarray(gt_xyxy, dtype=np.float64).reshape(-1, 4), gt_cls_arr, xyxy, cls_idx, conf))
+        conf_all.append(np.asarray(conf, dtype=np.float64))
+        pred_cls_all.append(np.asarray(cls_idx, dtype=np.int64))
+
+    target_cls = np.concatenate(target_cls_all) if target_cls_all else np.zeros(0, dtype=np.int64)
+    if tp_all:
+        per_class = compute_ap50_per_class(np.concatenate(tp_all), np.concatenate(conf_all), np.concatenate(pred_cls_all), target_cls)
+    else:
+        per_class = {int(c): {"ap50": 0.0, "n_gt": int(np.sum(target_cls == c)), "n_pred": 0} for c in np.unique(target_cls)}
+    ap_values = [v["ap50"] for v in per_class.values()]
+    return {
+        "convention": AP_CONVENTION_ID,
+        "iou": AP_IOU_EVAL,
+        "n_images": len(image_ids),
+        "n_gt_boxes": int(len(target_cls)),
+        "n_pred_boxes": int(sum(len(c) for c in conf_all)),
+        "n_ignored_gt_boxes": n_ignored_gt,
+        "map50": round(float(np.mean(ap_values)), 6) if ap_values else None,
+        "n_classes_with_gt": len(ap_values),
+        "ap50": {class_names[c]: round(v["ap50"], 6) for c, v in sorted(per_class.items())},
+        "n_gt": {class_names[c]: v["n_gt"] for c, v in sorted(per_class.items())},
+    }
 
 
 BDD10_RARE_CLASSES = frozenset({"train", "bus", "motorcycle", "bicycle", "rider"})
@@ -650,7 +857,24 @@ def _open_handoff_reader(path: Path):
         zf = zipfile.ZipFile(path, "r")
         names = [info.filename for info in zf.infolist() if not info.is_dir()]
         return names, zf.read, zf.close
-    raise FileNotFoundError(f"P2 handoff must be a .zip file or directory: {path}")
+    raise FileNotFoundError(f"Handoff must be a .zip file or a directory: {path}")
+
+
+AL_METRICS_FIELDNAMES = [
+    "method",
+    "seed",
+    "round_id",
+    "n_labeled",
+    "map50_all",
+    "ap50_scope",
+    "rare_class_selected_pct",
+    "selection_time_sec",
+    "train_time_min",
+    "calib_map50",
+    "test_evaluated",
+    "checkpoint_sha256",
+    "test_predictions_verified",
+]
 
 
 def verify_and_ingest_p2_handoff(
@@ -805,6 +1029,8 @@ def verify_and_ingest_p2_handoff(
                     "calib_map50": round(float(calib_map50), 5) if calib_map50 is not None else None,
                     "test_evaluated": test_evaluated,
                     "checkpoint_sha256": str(rinfo["checkpoint_sha256"]),
+                    # Turned on by verify_and_ingest_p1_handoff once P1's Test predictions for this checkpoint pass verification
+                    "test_predictions_verified": False,
                 }
                 metrics_rows.append(row_metric)
                 round_summaries.append(row_metric)
@@ -848,20 +1074,7 @@ def verify_and_ingest_p2_handoff(
     if csv_out_path is not None:
         cp = Path(csv_out_path)
         cp.parent.mkdir(parents=True, exist_ok=True)
-        fieldnames = [
-            "method",
-            "seed",
-            "round_id",
-            "n_labeled",
-            "map50_all",
-            "ap50_scope",
-            "rare_class_selected_pct",
-            "selection_time_sec",
-            "train_time_min",
-            "calib_map50",
-            "test_evaluated",
-            "checkpoint_sha256",
-        ]
+        fieldnames = list(AL_METRICS_FIELDNAMES)
         with cp.open("w", encoding="utf-8", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=fieldnames)
             writer.writeheader()
@@ -953,7 +1166,12 @@ def _git_show(ref: str, rel_path: str) -> bytes:
 def _git_rev_parse(ref: str) -> str:
     import subprocess
 
-    return subprocess.check_output(["git", "-C", str(REPO_ROOT), "rev-parse", ref]).decode().strip()
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", ref], stderr=subprocess.DEVNULL
+        ).decode().strip()
+    except subprocess.CalledProcessError as exc:
+        raise ContractError(f"Unknown git ref '{ref}' in {REPO_ROOT}") from exc
 
 
 def _load_s3_rows_with_fallback(s3_path: Optional[Path]) -> Tuple[Dict[str, Dict[str, Any]], str]:
@@ -984,7 +1202,7 @@ P3_DOWNSTREAM_INPUTS: Tuple[Tuple[str, str], ...] = (
     ("`S1` trên `Test` cùng vòng — P1 (Duy)", "lấy `xyxy`, `conf`, `class_name`, `pre_nms_count` qua `box_id`"),
     ("`B_full` / `GT` tập `Test` — P4 (Hùng)", "cổng Q11 (`effort_proxy` vs `B_full`), `Precision@k`, Brier trên `Test`"),
 )
-P3_INPUT_PENDING = "*(chưa nhận — xem `p1_handoff_audit.md` / `p4_inputs_audit.md`)*"
+P3_INPUT_PENDING = "*(chưa nhận — chưa có trên gói P4 hay nhánh dữ liệu P4)*"
 
 
 def _describe_clc_per_class(
@@ -1096,10 +1314,16 @@ def verify_and_ingest_p3_handoff(
         clc_name = _find_zip_or_dir_member(names, "clc_params.json", hp.name)
         s2_name = _find_zip_or_dir_member(names, "assessments.jsonl", hp.name)
 
-        selection = json.loads(read_bytes(sel_name).decode("utf-8-sig"))
-        pal_report = json.loads(read_bytes(rep_name).decode("utf-8-sig"))
-        clc_params = json.loads(read_bytes(clc_name).decode("utf-8-sig"))
-        s2_lines = [line for line in read_bytes(s2_name).decode("utf-8").splitlines() if line.strip()]
+        raw_sel, raw_rep, raw_clc, raw_s2 = (read_bytes(n) for n in (sel_name, rep_name, clc_name, s2_name))
+
+        selection = json.loads(raw_sel.decode("utf-8-sig"))
+        pal_report = json.loads(raw_rep.decode("utf-8-sig"))
+        clc_params = json.loads(raw_clc.decode("utf-8-sig"))
+        s2_lines = [line for line in raw_s2.decode("utf-8").splitlines() if line.strip()]
+        member_sha256 = {
+            n.rsplit("/", 1)[-1]: hashlib.sha256(raw).hexdigest()
+            for n, raw in ((s2_name, raw_s2), (sel_name, raw_sel), (rep_name, raw_rep), (clc_name, raw_clc))
+        }
     finally:
         close_fn()
 
@@ -1314,10 +1538,13 @@ def verify_and_ingest_p3_handoff(
             newline="\n",
         )
 
-    audit["s2_box_ids_by_split"] = {
-        sp: {iid: [str(b["box_id"]) for b in row["boxes"]] for iid, row in s2_by_id.items() if s3_all[iid]["split"] == sp}
-        for sp in sorted({r["split"] for r in s3_all.values()})
+    audit["member_sha256"] = member_sha256
+    # Test/Calib rows are kept for the one-command round evaluation; the 10k pool rows are not retained.
+    audit["s2_rows_by_split"] = {
+        sp: [s2_by_id[iid] for iid in sorted(s3_all) if s3_all[iid]["split"] == sp]
+        for sp in ("test", "calib")
     }
+    audit["calibration_holdout"] = cal_hold
     return audit
 
 
@@ -1334,6 +1561,708 @@ def _load_frozen_effort_policy(path: Path) -> Optional[Dict[str, Any]]:
         return None
     doc["source_round_id"] = round_id
     return doc
+
+
+def _update_al_metrics_csv(path: Path, updates: Mapping[Tuple[str, int], Dict[str, Any]]) -> None:
+    """Merge verified Test results into al_round_metrics.csv, keeping row order and adding columns as needed."""
+    path = Path(path)
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = list(reader.fieldnames or [])
+        rows = list(reader)
+    if not fieldnames:
+        fieldnames = list(AL_METRICS_FIELDNAMES)
+    for values in updates.values():
+        for key in values:
+            if key not in fieldnames:
+                fieldnames.append(key)
+    for (method, round_id), values in updates.items():
+        hits = [r for r in rows if r.get("method") == method and str(r.get("round_id")) == str(round_id)]
+        if not hits:
+            raise ContractError(f"{path.name}: no row for method={method} round_id={round_id}")
+        for row in hits:
+            row.update({k: ("" if v is None else v) for k, v in values.items()})
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+class GtStore:
+    """Read-only lookup of GT documents (<image_id>.json) inside a directory or a ZIP archive.
+
+    Behaves like a mapping keyed by image_id so it can be passed wherever GT documents are expected.
+    """
+
+    def __init__(self, path: Union[Path, str]) -> None:
+        self.path = Path(path)
+        self._names, self._read, self._close = _open_handoff_reader(self.path)
+        self._members: Dict[str, str] = {}
+        for name in self._names:
+            if name.lower().endswith(".json"):
+                stem = name.replace("\\", "/").rsplit("/", 1)[-1][:-5]
+                if stem in self._members:
+                    self.close()
+                    raise ContractError(f"{self.path.name}: duplicate GT document for image_id {stem}")
+                self._members[stem] = name
+
+    def __contains__(self, image_id: str) -> bool:
+        return image_id in self._members
+
+    def missing(self, image_ids: Iterable[str]) -> List[str]:
+        return [str(iid) for iid in image_ids if str(iid) not in self._members]
+
+    def get_bytes(self, image_id: str) -> Optional[bytes]:
+        member = self._members.get(str(image_id))
+        return self._read(member) if member is not None else None
+
+    def get(self, image_id: str, default: Any = None) -> Any:
+        raw = self.get_bytes(image_id)
+        if raw is None:
+            return default
+        return json.loads(raw.decode("utf-8-sig"))
+
+    def close(self) -> None:
+        self._close()
+
+
+P1_PROFILES = ("s1_pal_eval", "ap_test_eval")
+# Frozen by P2 + P5 in test_inference_config.json; any drift voids comparability across checkpoints and AL branches.
+EXPECTED_TEST_INFERENCE_CONFIG: Dict[str, Dict[str, Any]] = {
+    "s1_pal_eval": {
+        "imgsz": 640,
+        "conf_threshold": 0.3,
+        "nms_iou": 0.5,
+        "max_det": 300,
+        "agnostic_nms": False,
+        "pre_nms_topk": 1000,
+        "pre_nms_assign_iou": 0.5,
+        "pre_nms_same_class": True,
+    },
+    "ap_test_eval": {
+        "imgsz": 640,
+        "conf_threshold": 0.001,
+        "nms_iou": 0.7,
+        "max_det": 300,
+        "agnostic_nms": False,
+        "rect": True,
+        "augment": False,
+    },
+}
+MAP_STATUS_TEXT = {
+    "COMPUTED": "Đã tính trên `Test`",
+    "PENDING_GT_TEST": "**CHƯA tính — chờ `GT Test` từ P4**",
+}
+_EMPTY_PRED = (np.zeros((0, 4), dtype=np.float64), np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.float64))
+
+
+def _vn(number: Any) -> str:
+    """Format an integer with Vietnamese thousands separators (1.000)."""
+    return f"{int(number):,}".replace(",", ".")
+
+
+def _al_metrics_checkpoint_index(path: Optional[Path]) -> Dict[Tuple[str, int], str]:
+    """Index al_round_metrics.csv rows as (method, round_id) -> checkpoint_sha256."""
+    if path is None or not Path(path).is_file():
+        return {}
+    with Path(path).open("r", encoding="utf-8-sig", newline="") as handle:
+        return {
+            (str(r["method"]), int(r["round_id"])): str(r["checkpoint_sha256"])
+            for r in csv.DictReader(handle)
+            if r.get("checkpoint_sha256")
+        }
+
+
+def render_p1_handoff_audit_md(audit: Dict[str, Any]) -> str:
+    """Render p1_handoff_audit.md from the verification result."""
+    chain = audit["chain"]
+    join = audit["s2_join"]
+    lines = [
+        f"# Báo cáo tiếp nhận & kiểm chứng gói inference `Test` từ P1 (`{audit['package']}`)",
+        "",
+        f"> **Thời điểm kiểm tra:** `{audit['generated_at']}`  ",
+        "> **Người thực hiện (P5):** Đỗ Huy Kiên (`v223/eval`)  ",
+        f"> **Nhánh AL:** `{audit['method']}` · seed `{audit['seed']}` · **{len(audit['rounds'])}** checkpoint trên **{_vn(audit['n_test_images'])}** ảnh `Test` đã khóa",
+        "",
+        "## 1. Chuỗi khóa & toàn vẹn (khớp 100%)",
+        "",
+        "| Thành phần | SHA-256 (16 ký tự đầu) | Khớp với |",
+        "|---|---|---|",
+        f"| `test.lock.json` | `{chain['test_lock_sha256'][:16]}` | "
+        + (
+            f"`{P4_DATA_REF}:data/v223/test.lock.json` (P4) và S3"
+            if chain.get("lock_matches_p4_branch")
+            else "S3 của P4 (tập `test` + `image_sha256` / `gt_sha256`)"
+        )
+        + " |",
+        f"| `split_manifest.jsonl` | `{chain['split_manifest_sha256'][:16]}` | S3 của P4 |",
+        f"| `test_inference_config.json` (khóa bởi P2 + P5) | `{chain['locked_config_sha256'][:16]}` | `locked_config_sha256` trong cả 2 profile |",
+        "",
+        "- **Cấu hình inference:** không lệch khỏi đặc tả đã khóa (S1: `conf=0.30`, NMS `0.50`, `max_det=300`; AP: `conf=0.001`, NMS `0.70`, `max_det=300`, `rect`) — so sánh cả trong `test_inference.json` của từng profile.",
+        f"- **Tập ảnh:** đúng {_vn(audit['n_test_images'])} `image_id` của split `test`; `image_sha256` và kích thước từng ảnh khớp S3 và `test.lock.json` ở cả 2 profile, mọi vòng.",
+        "",
+        "## 2. S1 (`s1_pal_eval`) theo từng vòng",
+        "",
+        "| Vòng | `run_id` | Checkpoint SHA-256 (12) | Ảnh | Box | Ảnh 0-box | `pre_nms_method` | SHA-256 tệp prediction (12) | Khớp checkpoint P2 |",
+        "|---:|---|---|---:|---:|---:|---|---|---|",
+    ]
+    for r in audit["rounds"]:
+        s1 = r["s1"]
+        lines.append(
+            f"| {r['round_id']} | `{s1['run_id']}` | `{r['weights_sha256'][:12]}` | {_vn(s1['images'])} | {_vn(s1['boxes'])} | {_vn(s1['empty_images'])} | "
+            f"`{s1['pre_nms_method']}` | `{s1['sha256'][:12]}` | {'✅' if r['checkpoint_matches_p2'] else '❌'} |"
+        )
+    lines += [
+        "",
+        "- Mỗi dòng S1 qua `s1_prediction.schema.json` + `no_ground_truth`, hình học box hợp lệ, `conf >= 0.30`; `run_id`/`round_id`/`detector_id`/`weights_sha256` của dòng trùng với khai báo của vòng.",
+        "",
+        "## 3. Cache `ap_test_eval` (dùng cho mAP@0.5)",
+        "",
+        "| Vòng | Ảnh | Box | Box ngoài biên ảnh (chưa clip) | SHA-256 tệp (12) |",
+        "|---:|---:|---:|---:|---|",
+    ]
+    for r in audit["rounds"]:
+        ap = r["ap"]
+        lines.append(
+            f"| {r['round_id']} | {_vn(ap['images'])} | {_vn(ap['boxes'])} | {_vn(ap['n_boxes_outside_image'])} | `{ap['sha256'][:12]}` |"
+        )
+    lines += [
+        "",
+        f"- Thống kê từng tệp (ảnh / box / 0-box / checkpoint) khớp `validation.json` do P1 khai báo: **{audit['validation_crosschecked']}**.",
+        "",
+        "## 4. Ghép `box_id` với `S2` của P3",
+        "",
+    ]
+    if join["checked"]:
+        lines += [
+            f"- Vòng {join['round_id']}: **{_vn(join['images_matched'])} / {_vn(join['images_compared'])}** ảnh `Test` có tập `box_id` S1(P1) trùng khớp S2(P3)"
+            + (f" (trùng cả thứ tự ở {_vn(join['images_identical_order'])} ảnh)" if join["images_identical_order"] is not None else "")
+            + " → có thể ghép `p_tp`/`lius` với `xyxy`/`conf` để chấm Brier, LIUS và Fig. 2/3."
+        ]
+    else:
+        lines.append("- *(chưa kiểm tra — cần `S2` của cùng vòng từ P3)*")
+    lines += [
+        "",
+        "## 5. mAP@0.5 trên `Test` & quy ước đã khóa trước",
+        "",
+        f"- **Trạng thái:** {MAP_STATUS_TEXT[audit['map_status']]}"
+        + (f" (`{_vn(audit['gt_missing'])} / {_vn(audit['n_test_images'])}` ảnh chưa có GT)" if audit["map_status"] != "COMPUTED" else "")
+        + ".",
+        f"- **Quy ước** (khóa tại `reports/m31_v223/ap_test_prereg_addendum.md` *trước khi* có GT Test): quy ước `ap_per_class` của Ultralytics 8.4 — ghép tham lam theo `conf` giảm dần, cùng lớp, IoU ≥ 0.50; bao lồi precision; trapz 101 điểm; precision = 0 sau recall đạt được cuối; lớp không có GT không vào trung bình (`{AP_CONVENTION_ID}`).",
+        "- `map50_all` = trung bình AP@0.5 trên 10 lớp BDD10, toàn bộ 1.000 ảnh `Test` (từ cache `conf=0.001`). **Tuyệt đối không** dùng S1 `conf=0.30` để tính mAP.",
+        "- `ap50_scope` = AP@0.5 của lớp trọng tâm trên các ảnh thuộc điều kiện trọng tâm (mặc định `pedestrian × night`) — cần `timeofday` của từng ảnh `Test` từ P4.",
+    ]
+    if audit.get("scope_metadata_images") is not None:
+        lines.append(f"- Số ảnh `Test` thuộc điều kiện trọng tâm: `{_vn(audit['scope_metadata_images'])}`.")
+    for r in audit["rounds"]:
+        if r.get("map50"):
+            m = r["map50"]
+            scope_txt = (
+                f"`ap50_scope={m['scope']['ap50_focus_class']}`"
+                if m["scope"] and m["scope"]["ap50_focus_class"] is not None
+                else "`ap50_scope`=*(chưa có GT của lớp trọng tâm trong ô hoặc chưa có metadata điều kiện)*"
+            )
+            lines.append(
+                f"- Vòng {r['round_id']}: `map50_all={m['all']['map50']}` ({_vn(m['all']['n_gt_boxes'])} GT, {_vn(m['all']['n_pred_boxes'])} prediction), {scope_txt}."
+            )
+    lines += [
+        "",
+        "## 6. Cập nhật `al_round_metrics.csv`",
+        "",
+        f"- Cột `test_predictions_verified=True` cho {len(audit['rounds'])} vòng (prediction trên `Test` của đúng checkpoint P2 bàn giao đã qua kiểm chứng); "
+        + ("`map50_all` / `ap50_scope` đã điền và `test_evaluated=True`." if audit["map_status"] == "COMPUTED" else "`map50_all` / `ap50_scope` vẫn để trống và `test_evaluated=False` cho tới khi có GT Test."),
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def verify_and_ingest_p1_handoff(
+    handoff_path: Path,
+    *,
+    method: str = "random",
+    s3_path: Optional[Path] = None,
+    s2_rows: Optional[Sequence[Dict[str, Any]]] = None,
+    s2_round_id: Optional[int] = None,
+    al_metrics_path: Optional[Path] = None,
+    gt_store: Optional[GtStore] = None,
+    metadata_map: Optional[Mapping[str, Dict[str, Any]]] = None,
+    scope_cfg: Optional[Dict[str, Any]] = None,
+    out_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Verify P1's Test inference package (S1 + ap_test_eval cache for every checkpoint of one AL branch).
+
+    Checks the locked chain (config -> test.lock.json -> split_manifest -> image hashes), the hash of
+    every prediction file, schema/identity of each row, the S1<->S2 box_id join, and the checkpoint
+    chain against the P2 handoff. mAP@0.5 is computed only when GT Test is supplied; the scope cell
+    additionally needs per-image condition metadata.
+    """
+    hp = Path(handoff_path)
+    names, read_bytes, close_fn = _open_handoff_reader(hp)
+    try:
+        name_set = set(names)
+        required = ["test_inference_config.json", "test.lock.json"] + [f"{p}/test_inference.json" for p in P1_PROFILES]
+        absent = [n for n in required if n not in name_set]
+        if absent:
+            raise ContractError(f"{hp.name}: missing required member(s): {absent}")
+
+        config_raw, lock_raw = read_bytes("test_inference_config.json"), read_bytes("test.lock.json")
+        config = json.loads(config_raw.decode("utf-8-sig"))
+        lock_doc = json.loads(lock_raw.decode("utf-8-sig"))
+        validation = json.loads(read_bytes("validation.json").decode("utf-8-sig")) if "validation.json" in name_set else {}
+        metas = {p: json.loads(read_bytes(f"{p}/test_inference.json").decode("utf-8-sig")) for p in P1_PROFILES}
+
+        s3_all, s3_sha = _load_s3_rows_with_fallback(s3_path)
+        s3_test = {iid: r for iid, r in s3_all.items() if r["split"] == "test"}
+        test_ids = sorted(s3_test)
+
+        # 1. Locked chain: config <-> both profiles, lock <-> S3 Test ids/hashes <-> P4's published lock.
+        config_sha = hashlib.sha256(config_raw).hexdigest()
+        lock_sha = hashlib.sha256(lock_raw).hexdigest()
+        lock_matches_p4_branch: Optional[bool] = None
+        if s3_path is None:
+            try:
+                lock_matches_p4_branch = (
+                    hashlib.sha256(_git_show(P4_DATA_REF, "data/v223/test.lock.json")).hexdigest() == lock_sha
+                )
+            except ContractError:
+                lock_matches_p4_branch = None
+            if lock_matches_p4_branch is False:
+                raise ContractError(f"{hp.name}: test.lock.json differs from the one published by P4 on {P4_DATA_REF}")
+        lock_rows = {str(e["image_id"]): e for e in lock_doc.get("entries") or []}
+        if set(lock_rows) != set(test_ids):
+            raise ContractError(f"{hp.name}: test.lock.json covers {len(lock_rows)} images, S3 has {len(test_ids)} Test images")
+        if lock_doc.get("split_manifest_sha256") and lock_doc["split_manifest_sha256"] != s3_sha:
+            raise ContractError(f"{hp.name}: test.lock.json split_manifest_sha256 mismatch")
+        if int(config.get("n_test_images", len(test_ids))) != len(test_ids):
+            raise ContractError(f"{hp.name}: test_inference_config.json n_test_images != {len(test_ids)}")
+        class_names = [str(c) for c in config.get("class_names_order") or []]
+        if class_names != list(BDD10_CLASSES):
+            raise ContractError(f"{hp.name}: class_names_order differs from the BDD10 contract order")
+        for iid, entry in lock_rows.items():
+            if entry.get("sha256") and entry["sha256"] != s3_test[iid]["sha256"]:
+                raise ContractError(f"{hp.name}: test.lock.json image sha256 mismatch for {iid}")
+            if entry.get("gt_sha256") and entry["gt_sha256"] != s3_test[iid].get("gt_sha256"):
+                raise ContractError(f"{hp.name}: test.lock.json gt_sha256 mismatch for {iid}")
+        for profile, expected in EXPECTED_TEST_INFERENCE_CONFIG.items():
+            block = config.get(profile) or {}
+            for key, value in expected.items():
+                if key not in block:
+                    raise ContractError(f"{hp.name}: test_inference_config.json lacks {profile}.{key}")
+                if block[key] != value:
+                    raise ContractError(
+                        f"{hp.name}: {profile}.{key}={block[key]!r} drifted from the locked spec ({value!r})"
+                    )
+        for profile, meta in metas.items():
+            if meta.get("locked_config_sha256") != config_sha:
+                raise ContractError(f"{hp.name}: {profile}/test_inference.json locked_config_sha256 mismatch")
+            if meta.get("test_lock_sha256") != lock_sha:
+                raise ContractError(f"{hp.name}: {profile}/test_inference.json test_lock_sha256 mismatch")
+            if meta.get("split_manifest_sha256") != s3_sha:
+                raise ContractError(f"{hp.name}: {profile}/test_inference.json split_manifest_sha256 mismatch")
+            if str(meta.get("split")) != "test":
+                raise ContractError(f"{hp.name}: {profile} profile is not the test split")
+            for key, value in EXPECTED_TEST_INFERENCE_CONFIG[profile].items():
+                if (meta.get("inference_config") or {}).get(key) != value:
+                    raise ContractError(f"{hp.name}: {profile}/test_inference.json inference_config.{key} drifted from the locked spec")
+
+        # 2. Every prediction file: hash, coverage, identity, schema.
+        def _verify_file(profile: str, rmeta: Dict[str, Any]) -> Dict[str, Any]:
+            member = f"{profile}/{rmeta.get('file')}"
+            if member not in name_set:
+                raise ContractError(f"{hp.name}: missing {member}")
+            raw = read_bytes(member)
+            actual_sha = hashlib.sha256(raw).hexdigest()
+            if not rmeta.get("predictions_sha256") or rmeta["predictions_sha256"] != actual_sha:
+                raise ContractError(f"{hp.name}: {member} predictions_sha256 mismatch")
+            expected_cfg = EXPECTED_TEST_INFERENCE_CONFIG[profile]
+            conf_floor = float(expected_cfg["conf_threshold"])
+            seen: set = set()
+            rows_out: List[Dict[str, Any]] = []
+            arrays: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+            n_boxes = n_empty = n_outside = 0
+            for number, line in enumerate(raw.decode("utf-8").splitlines(), 1):
+                if not line.strip():
+                    raise ContractError(f"{hp.name}:{member}:{number}: blank JSONL line")
+                row = json.loads(line)
+                iid = str(row["image_id"])
+                label = f"{member}:{number}"
+                if iid in seen:
+                    raise ContractError(f"{label}: duplicate image_id {iid}")
+                if iid not in s3_test:
+                    raise ContractError(f"{label}: image_id {iid} is not a locked Test image")
+                seen.add(iid)
+                for key in ("run_id", "round_id", "detector_id", "weights_sha256"):
+                    if row.get(key) != rmeta.get(key):
+                        raise ContractError(f"{label}: {key} differs from {profile}/test_inference.json")
+                s3_row = s3_test[iid]
+                if row.get("image_sha256") != s3_row["sha256"]:
+                    raise ContractError(f"{label}: image_sha256 differs from S3/test.lock.json")
+                if (row["image_width"], row["image_height"]) != (s3_row["image_width"], s3_row["image_height"]):
+                    raise ContractError(f"{label}: image size differs from S3")
+                boxes = row["boxes"]
+                n_boxes += len(boxes)
+                n_empty += int(len(boxes) == 0)
+                if profile == "s1_pal_eval":
+                    check_schema(row, "s1_prediction", label)
+                    no_ground_truth(row, label)
+                    check_boxes(boxes, row["image_width"], row["image_height"], "box_id", label)
+                    if any(float(b["conf"]) < conf_floor for b in boxes):
+                        raise ContractError(f"{label}: a box has conf below the declared cache floor {conf_floor}")
+                    rows_out.append(row)
+                    continue
+                if len(boxes) > int(expected_cfg["max_det"]):
+                    raise ContractError(f"{label}: {len(boxes)} boxes exceed max_det")
+                xyxy, cls_idx, conf = [], [], []
+                for b in boxes:
+                    cid = int(b["class_id"])
+                    if not 0 <= cid < len(class_names) or b.get("class_name") != class_names[cid]:
+                        raise ContractError(f"{label}: class_id/class_name pair is not the locked BDD10 order")
+                    x1, y1, x2, y2 = (float(v) for v in b["xyxy"])
+                    c = float(b["conf"])
+                    if not all(math.isfinite(v) for v in (x1, y1, x2, y2, c)):
+                        raise ContractError(f"{label}: non-finite box")
+                    if c < conf_floor:
+                        raise ContractError(f"{label}: conf below the declared cache floor {conf_floor}")
+                    if x1 < 0 or y1 < 0 or x2 > row["image_width"] or y2 > row["image_height"]:
+                        n_outside += 1
+                    xyxy.append([x1, y1, x2, y2])
+                    cls_idx.append(cid)
+                    conf.append(c)
+                if boxes:
+                    arrays[iid] = (
+                        np.asarray(xyxy, dtype=np.float64).reshape(-1, 4),
+                        np.asarray(cls_idx, dtype=np.int64),
+                        np.asarray(conf, dtype=np.float64),
+                    )
+            if seen != set(test_ids):
+                raise ContractError(f"{hp.name}:{member}: covers {len(seen)}/{len(test_ids)} locked Test images")
+            for key, actual in (("images", len(seen)), ("boxes", n_boxes), ("empty_images", n_empty)):
+                if rmeta.get(key) is not None and int(rmeta[key]) != actual:
+                    raise ContractError(f"{hp.name}:{member}: {key} declared {rmeta[key]}, found {actual}")
+            return {
+                "member": member,
+                "sha256": actual_sha,
+                "round_id": int(rmeta["round_id"]),
+                "run_id": rmeta.get("run_id"),
+                "detector_id": rmeta.get("detector_id"),
+                "weights_sha256": str(rmeta.get("weights_sha256")),
+                "training_images": rmeta.get("training_images"),
+                "images": len(seen),
+                "boxes": n_boxes,
+                "empty_images": n_empty,
+                "n_boxes_outside_image": n_outside,
+                "rows": rows_out,
+                "arrays": arrays,
+            }
+
+        verified = {
+            p: [
+                _verify_file(p, rmeta)
+                for rmeta in sorted(metas[p].get("rounds") or [], key=lambda r: int(r["round_id"]))
+            ]
+            for p in P1_PROFILES
+        }
+    finally:
+        close_fn()
+
+    if not verified["s1_pal_eval"]:
+        raise ContractError(f"{hp.name}: s1_pal_eval/test_inference.json lists no rounds")
+    s1_rounds, ap_rounds = verified["s1_pal_eval"], verified["ap_test_eval"]
+    ap_by_round = {v["round_id"]: v for v in ap_rounds}
+    if [v["round_id"] for v in s1_rounds] != [v["round_id"] for v in ap_rounds]:
+        raise ContractError(f"{hp.name}: s1_pal_eval and ap_test_eval cover different rounds")
+    rounds = []
+    for s1v in s1_rounds:
+        apv = ap_by_round[s1v["round_id"]]
+        if s1v["weights_sha256"] != apv["weights_sha256"]:
+            raise ContractError(f"{hp.name}: round {s1v['round_id']} weights differ between s1_pal_eval and ap_test_eval")
+        s1v["pre_nms_method"] = metas["s1_pal_eval"].get("pre_nms_method")
+        rounds.append({"round_id": s1v["round_id"], "weights_sha256": s1v["weights_sha256"], "s1": s1v, "ap": apv, "map50": None})
+
+    # 3. Cross-check against P1's own validation.json and against the P2 handoff checkpoints.
+    declared = {p: {int(v["round_id"]): v for v in (validation.get("profiles") or {}).get(p, []) if isinstance(v, dict)} for p in P1_PROFILES}
+    for p in P1_PROFILES:
+        if not declared[p]:
+            continue
+        for v in verified[p]:
+            d = declared[p].get(v["round_id"])
+            if d is None:
+                raise ContractError(f"{hp.name}: validation.json lacks {p} round {v['round_id']}")
+            for key in ("images", "boxes", "empty_images"):
+                if d.get(key) is not None and int(d[key]) != v[key]:
+                    raise ContractError(f"{hp.name}: validation.json {p} round {v['round_id']} {key} mismatch")
+            if d.get("weights_sha256") and d["weights_sha256"] != v["weights_sha256"]:
+                raise ContractError(f"{hp.name}: validation.json {p} round {v['round_id']} weights_sha256 mismatch")
+
+    ckpt_index = _al_metrics_checkpoint_index(al_metrics_path)
+    for r in rounds:
+        row_method = method if r["round_id"] > 1 else "initial_shared"
+        r["al_metrics_method"] = row_method
+        expected_sha = ckpt_index.get((row_method, r["round_id"]))
+        if ckpt_index:
+            if expected_sha is None:
+                raise ContractError(f"{hp.name}: al_round_metrics.csv has no row for {row_method} round {r['round_id']}")
+            if expected_sha != r["weights_sha256"]:
+                raise ContractError(
+                    f"{hp.name}: round {r['round_id']} weights {r['weights_sha256'][:12]} is not the checkpoint P2 handed off for {row_method} ({expected_sha[:12]})"
+                )
+        r["checkpoint_matches_p2"] = bool(expected_sha == r["weights_sha256"]) if ckpt_index else None
+
+    # 4. S1 <-> S2 box_id join (same round only): a mismatch means p_tp cannot be attached to S1 boxes.
+    s2_join: Dict[str, Any] = {"checked": False}
+    if s2_rows is not None and s2_round_id is not None:
+        target = next((r for r in rounds if r["round_id"] == s2_round_id), None)
+        if target is None:
+            raise ContractError(f"{hp.name}: package has no S1 round {s2_round_id} to join with S2")
+        expected_ids = {str(row["image_id"]): [str(b["box_id"]) for b in row["boxes"]] for row in s2_rows}
+        if set(expected_ids) != {str(row["image_id"]) for row in target["s1"]["rows"]}:
+            raise ContractError(f"{hp.name}: S2 round {s2_round_id} and S1 cover different Test images")
+        mismatched, same_order = [], 0
+        for row in target["s1"]["rows"]:
+            ids = [str(b["box_id"]) for b in row["boxes"]]
+            if set(ids) != set(expected_ids[str(row["image_id"])]):
+                mismatched.append(str(row["image_id"]))
+            elif ids == expected_ids[str(row["image_id"])]:
+                same_order += 1
+        if mismatched:
+            raise ContractError(
+                f"{hp.name}: S1/P1 round {s2_round_id} box_id sets differ from S2/P3 on {len(mismatched)} Test images (e.g. {mismatched[:3]})"
+            )
+        s2_join = {
+            "checked": True,
+            "round_id": s2_round_id,
+            "images_compared": len(target["s1"]["rows"]),
+            "images_matched": len(target["s1"]["rows"]),
+            "images_identical_order": same_order,
+        }
+
+    # 5. mAP@0.5 only with GT Test (and image metadata for the scope cell).
+    gt_missing = gt_store.missing(test_ids) if gt_store is not None else list(test_ids)
+    map_status = "COMPUTED" if (gt_store is not None and not gt_missing) else "PENDING_GT_TEST"
+    metadata = metadata_map or {}
+    scope_ids: List[str] = []
+    if scope_cfg is not None and metadata:
+        cond_key, cond_val = str(scope_cfg["condition_key"]), str(scope_cfg["condition_value"])
+        scope_ids = [
+            iid for iid in test_ids
+            if str((metadata.get(iid) or {}).get(cond_key, "")).strip().lower() == cond_val.lower()
+        ]
+    if map_status == "COMPUTED":
+        for r in rounds:
+            arrays = r["ap"]["arrays"]
+            overall = compute_map50(test_ids, lambda iid, _a=arrays: _a.get(iid, _EMPTY_PRED), gt_store)
+            scope_cell = None
+            if scope_ids:
+                cell = compute_map50(scope_ids, lambda iid, _a=arrays: _a.get(iid, _EMPTY_PRED), gt_store)
+                focus = scope_cfg["class_name"] if scope_cfg else DEFAULT_SCOPE["class_name"]
+                scope_cell = {
+                    "n_images": len(scope_ids),
+                    "focus_class": focus,
+                    "ap50_focus_class": (cell["ap50"].get(focus) if focus in cell["n_gt"] else None),
+                    "map50_all_classes": cell["map50"],
+                    "n_gt_focus_class": cell["n_gt"].get(focus, 0),
+                }
+            r["map50"] = {"all": overall, "scope": scope_cell}
+    for r in rounds:
+        # The compact prediction arrays are only needed for mAP; drop them so the audit stays JSON-serializable.
+        r["ap"].pop("arrays", None)
+
+    audit: Dict[str, Any] = {
+        "schema_version": "m31.v223.p1_handoff_audit.v1",
+        "package": hp.name,
+        "generated_at": datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M (%Z)"),
+        "method": method,
+        "seed": metas["s1_pal_eval"].get("seed"),
+        "n_test_images": len(test_ids),
+        "chain": {
+            "test_lock_sha256": lock_sha,
+            "split_manifest_sha256": s3_sha,
+            "locked_config_sha256": config_sha,
+            "lock_matches_p4_branch": lock_matches_p4_branch,
+        },
+        "config": config,
+        "lock_doc": lock_doc,
+        "s3_all": s3_all,
+        "runtime": {p: metas[p].get("runtime") for p in P1_PROFILES},
+        "rounds": rounds,
+        "validation_crosschecked": "có" if any(declared[p] for p in P1_PROFILES) else "không có `validation.json`",
+        "s2_join": s2_join,
+        "map_status": map_status,
+        "gt_missing": len(gt_missing),
+        "scope_metadata_images": len(scope_ids) if (scope_cfg is not None and metadata) else None,
+    }
+
+    # The metrics table is only rewritten when outputs were requested (audit-only calls stay side-effect free).
+    if al_metrics_path is not None and out_dir is not None:
+        updates: Dict[Tuple[str, int], Dict[str, Any]] = {}
+        for r in rounds:
+            values: Dict[str, Any] = {"test_predictions_verified": True}
+            if r["map50"]:
+                values.update(
+                    {
+                        "map50_all": r["map50"]["all"]["map50"],
+                        "ap50_scope": r["map50"]["scope"]["ap50_focus_class"] if r["map50"]["scope"] else None,
+                        "test_evaluated": True,
+                    }
+                )
+            updates[(r["al_metrics_method"], r["round_id"])] = values
+        _update_al_metrics_csv(Path(al_metrics_path), updates)
+        audit["al_metrics_path"] = str(al_metrics_path)
+
+    if out_dir is not None:
+        odir = Path(out_dir)
+        odir.mkdir(parents=True, exist_ok=True)
+        (odir / "p1_handoff_audit.md").write_text(
+            render_p1_handoff_audit_md(audit) + "\n", encoding="utf-8", newline="\n"
+        )
+    return audit
+
+
+P4_T04_POLICY = {
+    "method": "t04_hungarian_primary",
+    "pair_iou": 0.5,
+    "keep_iou": 0.75,
+    "formula": "delete + add + relabel + resize + 2 * both",
+}
+# P4 publishes evaluation inputs on its data branch with the repo layout below (round-specific ones use {round_id}).
+P4_ARTIFACT_PATHS = {
+    "scope": "m31/scope_v2.23.json",
+    "edit_cost": "reports/m31_v223/edit_cost_test_round{round_id}.jsonl",
+    "edit_cost_summary": "reports/m31_v223/edit_cost_test_round{round_id}_summary.json",
+    "fault_injection": "reports/m31_v223/fault_injection_round{round_id}.json",
+    "leakage": "reports/m31_v223/leakage.json",
+    "calib_slice_matrix": "reports/m31_v223/calib_slice_matrix_round{round_id}.json",
+    "result_status": "reports/m31_v223/result_status.md",
+}
+
+
+def load_p4_published_inputs(
+    *,
+    round_id: int,
+    ref: str = P4_DATA_REF,
+    local_dir: Optional[Path] = None,
+    s3_sha: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Load P4's published v2.23 evaluation inputs for one round and check they describe the same run.
+
+    ``local_dir`` (an unpacked P4 handoff that keeps the repo layout) wins over reading the git data
+    branch. Only integrity and mutual consistency are checked here; GT itself never passes through.
+    """
+    if local_dir is not None:
+        root = Path(local_dir).resolve()
+
+        def _read(rel: str) -> bytes:
+            path = (root / rel).resolve()
+            if not path.is_relative_to(root):
+                raise ContractError(f"P4 input escapes {root}: {rel}")
+            if not path.is_file():
+                raise FileNotFoundError(rel)
+            return path.read_bytes()
+
+        source = {"kind": "directory", "ref": str(root), "commit": None}
+    else:
+        commit = _git_rev_parse(ref)
+        source = {"kind": "git", "ref": ref, "commit": commit}
+
+        def _read(rel: str) -> bytes:
+            return _git_show(commit, rel)
+
+    blobs: Dict[str, Dict[str, Any]] = {}
+
+    def _load(key: str, required: bool = True) -> Optional[bytes]:
+        rel = P4_ARTIFACT_PATHS[key].format(round_id=round_id)
+        try:
+            raw = _read(rel)
+        except (ContractError, FileNotFoundError) as exc:
+            if required:
+                raise ContractError(f"P4 input '{rel}' for round {round_id} is not published at {source['ref']}") from exc
+            return None
+        blobs[key] = {"rel_path": rel, "sha256": hashlib.sha256(raw).hexdigest(), "n_bytes": len(raw)}
+        return raw
+
+    scope = json.loads(_load("scope").decode("utf-8-sig"))
+    edit_cost_raw = _load("edit_cost")
+    summary = json.loads(_load("edit_cost_summary").decode("utf-8-sig"))
+
+    # Integrity and mutual consistency of the external B_full table.
+    declared_sha = (summary.get("hashes") or {}).get("edit_cost_jsonl_sha256")
+    if declared_sha and declared_sha != blobs["edit_cost"]["sha256"]:
+        raise ContractError("P4 edit_cost jsonl SHA-256 differs from its own summary")
+    if summary.get("matching_policy") != P4_T04_POLICY:
+        raise ContractError(f"P4 edit_cost matching_policy is not the T-04 primary matcher: {summary.get('matching_policy')}")
+    if summary.get("split") != "test":
+        raise ContractError(f"P4 edit_cost summary split is '{summary.get('split')}', expected 'test'")
+    rows = [json.loads(line) for line in edit_cost_raw.decode("utf-8").splitlines() if line.strip()]
+    if len(rows) != int(summary.get("n_images", len(rows))):
+        raise ContractError(f"P4 edit_cost has {len(rows)} rows, summary declares {summary.get('n_images')}")
+    totals: Dict[str, int] = defaultdict(int)
+    for row in rows:
+        counts = row.get("counts") or {}
+        for key in ("TP", "delete", "add", "relabel", "resize", "both", "ignore", "invalid_geometry", "unsupported"):
+            totals[key] += int(counts.get(key, 0))
+        if row.get("matching_policy") != P4_T04_POLICY:
+            raise ContractError(f"P4 edit_cost row {row.get('image_id')} uses a different matcher policy")
+        if row.get("B_full") != row["B_visible"] + row["B_add"]:
+            raise ContractError(f"P4 edit_cost row {row.get('image_id')}: B_full != B_visible + B_add")
+    if summary.get("disposition_totals") and dict(totals) != summary["disposition_totals"]:
+        raise ContractError("P4 edit_cost disposition totals differ from the summary")
+    detector_run = summary.get("detector_run") or {}
+    if detector_run.get("weights_sha256") and any(r.get("weights_sha256") != detector_run["weights_sha256"] for r in rows):
+        raise ContractError("P4 edit_cost mixes rows from different checkpoints")
+
+    if scope.get("schema_version") != "m31.v223.scope.v1":
+        raise ContractError(f"Unexpected scope schema: {scope.get('schema_version')}")
+    evidence = scope.get("evidence") or {}
+    if s3_sha and evidence.get("split_manifest_sha256") and evidence["split_manifest_sha256"] != s3_sha:
+        raise ContractError("P4 scope_v2.23.json was built on a different split_manifest")
+    scope_weights = (evidence.get("detector_run") or {}).get("weights_sha256")
+    if scope_weights and detector_run.get("weights_sha256") and scope_weights != detector_run["weights_sha256"]:
+        raise ContractError("P4 scope_v2.23.json and edit_cost describe different checkpoints")
+
+    fault_raw = _load("fault_injection", required=False)
+    fault_injection = load_fault_injection(json.loads(fault_raw.decode("utf-8-sig"))) if fault_raw is not None else None
+    leak_raw = _load("leakage", required=False)
+    leakage = json.loads(leak_raw.decode("utf-8-sig")) if leak_raw is not None else None
+    matrix_raw = _load("calib_slice_matrix", required=False)
+    status_raw = _load("result_status", required=False)
+    matrix_sha = (evidence.get("calib_slice_matrix_sha256") or scope.get("evidence", {}).get("calib_slice_matrix_sha256"))
+    if matrix_raw is not None and matrix_sha and matrix_sha != blobs["calib_slice_matrix"]["sha256"]:
+        raise ContractError("P4 scope_v2.23.json references a different calib_slice_matrix file")
+
+    return {
+        "schema_version": "m31.v223.p4_inputs.v1",
+        "round_id": round_id,
+        "source": source,
+        "blobs": blobs,
+        "scope": scope,
+        "b_full_rows": rows,
+        "b_full_summary": summary,
+        "fault_injection": fault_injection,
+        "leakage": leakage,
+        "calib_slice_matrix": json.loads(matrix_raw.decode("utf-8-sig")) if matrix_raw is not None else None,
+        "result_status_md": status_raw.decode("utf-8-sig") if status_raw is not None else None,
+    }
+
+
+def _load_gt_doc(
+    image_id: str,
+    s3_row: Dict[str, Any],
+    data_root: Path,
+    gt_store: Optional[GtStore],
+) -> Optional[Dict[str, Any]]:
+    """Load one GT document from the GT store (dir/ZIP) or S3's gt_path, verifying its SHA-256."""
+    raw = gt_store.get_bytes(image_id) if gt_store is not None else None
+    gt_file: Optional[Path] = None
+    if raw is None:
+        gt_file = _resolve_gt_file(image_id, s3_row, data_root, None)
+        if gt_file is None:
+            return None
+        raw = gt_file.read_bytes()
+    if s3_row.get("gt_sha256") and hashlib.sha256(raw).hexdigest() != s3_row["gt_sha256"]:
+        raise ContractError(f"GT SHA-256 mismatch for image_id={image_id}: {gt_file or gt_store.path}")
+    gt_doc = json.loads(raw.decode("utf-8-sig"))
+    check_schema(gt_doc, "ground_truth", f"GT/{image_id}")
+    return gt_doc
 
 
 def _resolve_gt_file(
@@ -1510,6 +2439,30 @@ def run_step07_before_after(
     return metrics
 
 
+def _write_figure_data(out_dir: Path, round_id: int, box_records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Emit per-box Fig. 2 (CLC TP/FP) and Fig. 3 (LIUS feature-space) records as compact JSONL for plot_v223.py."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fig2_path = out_dir / f"fig2_clc_tp_fp_round{round_id}.jsonl"
+    fig3_path = out_dir / f"fig3_lius_feature_space_round{round_id}.jsonl"
+    n_fig2 = n_fig3 = 0
+    with fig2_path.open("w", encoding="utf-8", newline="\n") as f2, fig3_path.open("w", encoding="utf-8", newline="\n") as f3:
+        for r in box_records:
+            if r.get("pre_nms_count") is None:
+                continue
+            base = {"round_id": round_id, "class_name": r["class_name"], "conf": r["conf"],
+                    "pre_nms_count": r["pre_nms_count"], "in_target_slice": r["in_target_slice"]}
+            if r["y_tp"] in (0, 1):
+                f2.write(json.dumps({**base, "is_tp": int(r["y_tp"])}, ensure_ascii=False) + "\n")
+                n_fig2 += 1
+            if r["lius"] is not None:
+                f3.write(json.dumps({**base, "box_id": r["box_id"], "lius": r["lius"]}, ensure_ascii=False) + "\n")
+                n_fig3 += 1
+    return {
+        "fig2": {"path": str(fig2_path), "n_records": n_fig2},
+        "fig3": {"path": str(fig3_path), "n_records": n_fig3},
+    }
+
+
 def evaluate_bundle(
     *,
     bundle_dir: Optional[Path] = None,
@@ -1518,11 +2471,11 @@ def evaluate_bundle(
     s3_path: Optional[Path] = None,
     data_root: Optional[Path] = None,
     gt_dir: Optional[Path] = None,
-    b_full_path: Optional[Path] = None,
-    scope_path: Optional[Path] = None,
+    b_full_path: Optional[Union[Path, Sequence[Dict[str, Any]]]] = None,
+    scope_path: Optional[Union[Path, Dict[str, Any]]] = None,
     metadata_path: Optional[Path] = None,
     al_metrics_path: Optional[Path] = None,
-    fault_injection_path: Optional[Path] = None,
+    fault_injection_path: Optional[Union[Path, Dict[str, Any]]] = None,
     test_lock_path: Optional[Path] = None,
     leakage_path: Optional[Path] = None,
     prereg_path: Optional[Path] = DEFAULT_PREREG,
@@ -1534,8 +2487,21 @@ def evaluate_bundle(
     before_after_out: Optional[Path] = None,
     out_md: Optional[Path] = DEFAULT_OUT_MD,
     json_out: Optional[Path] = None,
+    s1_rows: Optional[Mapping[str, Dict[str, Any]]] = None,
+    s2_rows: Optional[Mapping[str, Dict[str, Any]]] = None,
+    s3_rows: Optional[Mapping[str, Dict[str, Any]]] = None,
+    test_lock_doc: Optional[Dict[str, Any]] = None,
+    leakage_doc: Optional[Dict[str, Any]] = None,
+    s3_sha256: Optional[str] = None,
+    inference_config: Optional[Dict[str, Any]] = None,
+    inputs_provenance: Optional[Dict[str, Any]] = None,
+    fig_data_out_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Run full PAL v2.23 offline evaluation and generate results.md + structured JSON."""
+    """Run full PAL v2.23 offline evaluation and generate results.md + structured JSON.
+
+    S1/S2/S3, the Test lock, the leakage report and the scope can also be passed pre-loaded
+    (``*_rows`` / ``*_doc``) by the handoff ingest functions, in which case no file is read.
+    """
     manifest: Optional[Dict[str, Any]] = None
     if bundle_dir is not None:
         bdir = Path(bundle_dir).resolve()
@@ -1547,14 +2513,20 @@ def evaluate_bundle(
         s2_file = s2_path or child_path(bdir, files["s2"])
         s3_file = s3_path or child_path(bdir, files["s3"])
     else:
-        if s1_path is None or s2_path is None or s3_path is None:
+        supplied = (s1_rows is not None or s1_path is not None) and (s2_rows is not None or s2_path is not None) \
+            and (s3_rows is not None or s3_path is not None)
+        if not supplied:
             raise ValueError("Provide either --bundle or all of --s1, --s2, and --s3")
-        s1_file, s2_file, s3_file = Path(s1_path), Path(s2_path), Path(s3_path)
-        resolved_root = Path(data_root).resolve() if data_root else s3_file.resolve().parent
+        s1_file = Path(s1_path) if s1_path is not None else None
+        s2_file = Path(s2_path) if s2_path is not None else None
+        s3_file = Path(s3_path) if s3_path is not None else None
+        resolved_root = Path(data_root).resolve() if data_root else (s3_file.resolve().parent if s3_file else REPO_ROOT)
 
-    s1_all = _index_by_image_id(load_rows(s1_file), "s1_prediction")
-    s2_all = _index_by_image_id(load_rows(s2_file), "s2_assessment")
-    s3_all = _index_by_image_id(load_rows(s3_file), "s3_split")
+    s1_all = s1_rows if s1_rows is not None else _index_by_image_id(load_rows(s1_file), "s1_prediction")
+    s2_all = s2_rows if s2_rows is not None else _index_by_image_id(load_rows(s2_file), "s2_assessment")
+    s3_all = s3_rows if s3_rows is not None else _index_by_image_id(load_rows(s3_file), "s3_split")
+    if s3_sha256 is None and s3_file is not None:
+        s3_sha256 = sha256_file(s3_file)
 
     for iid, row in s1_all.items():
         no_ground_truth(row, f"S1/{iid}")
@@ -1584,8 +2556,8 @@ def evaluate_bundle(
 
     # Verify Test lock if provided
     test_lock_status: Dict[str, Any] = {"checked": False, "passed": None, "detail": "not_provided"}
-    if test_lock_path is not None:
-        lock_doc = load_json(test_lock_path)
+    if test_lock_path is not None or test_lock_doc is not None:
+        lock_doc = test_lock_doc if test_lock_doc is not None else load_json(test_lock_path)
         raw_entries = lock_doc.get("entries")
         if raw_entries is None:
             raw_entries = lock_doc.get("images")
@@ -1596,7 +2568,7 @@ def evaluate_bundle(
         locked_rows = {str(r["image_id"]): r for r in raw_entries}
         s3_test_ids = {iid for iid, r in s3_all.items() if r["split"] == "test"}
         mismatches: List[str] = []
-        if lock_doc.get("split_manifest_sha256") and sha256_file(s3_file) != lock_doc["split_manifest_sha256"]:
+        if lock_doc.get("split_manifest_sha256") and s3_sha256 and s3_sha256 != lock_doc["split_manifest_sha256"]:
             mismatches.append("split_manifest_sha256")
         if s3_test_ids != set(locked_rows):
             mismatches.append(f"test_id_count_mismatch(s3={len(s3_test_ids)}, lock={len(locked_rows)})")
@@ -1617,8 +2589,8 @@ def evaluate_bundle(
             raise ContractError(f"test.lock.json verification failed: {mismatches[:5]}")
 
     leakage_status: Dict[str, Any] = {"checked": False, "passed": None, "detail": "not_provided"}
-    if leakage_path is not None:
-        ldoc = load_json(leakage_path)
+    if leakage_path is not None or leakage_doc is not None:
+        ldoc = leakage_doc if leakage_doc is not None else load_json(leakage_path)
         leakage_status = {
             "checked": True,
             "passed": bool(ldoc.get("passed")),
@@ -1632,16 +2604,19 @@ def evaluate_bundle(
     external_meta = load_metadata_map(metadata_path)
     external_b_full = load_b_full_table(b_full_path)
     rules = load_rules()
-    inf_cfg = manifest.get("inference_config", {}) if manifest else {}
+    inf_cfg = manifest.get("inference_config", {}) if manifest else (inference_config or {})
     effort_policy_cfg: Optional[Dict[str, Any]] = None
     if effort_policy_path is not None:
         ep_raw = json.loads(Path(effort_policy_path).read_text(encoding="utf-8"))
         q_block = ep_raw.get("quantiles", ep_raw)
         effort_policy_cfg = {
             "effort_policy_id": ep_raw.get("effort_policy_id"),
+            "frozen_on_split": ep_raw.get("frozen_on_split"),
+            "source_round_id": ep_raw.get("source_round_id"),
             "low_lt_p50": float(q_block["low_lt_p50"]),
             "high_ge_p85": float(q_block["high_ge_p85"]),
         }
+    gt_store = GtStore(gt_dir) if gt_dir is not None else None
 
     gt_map: Dict[str, Dict[str, Any]] = {}
     b_full_map: Dict[str, Dict[str, Any]] = {}
@@ -1654,6 +2629,30 @@ def evaluate_bundle(
     detector_id = manifest["detector_id"] if manifest else sample_s1["detector_id"]
     weights_sha = manifest["weights_sha256"] if manifest else sample_s1["weights_sha256"]
     is_fixture = bool(manifest["is_fixture"] if manifest else sample_s1["is_fixture"])
+
+    # An external B_full table must describe the very predictions being evaluated; a P4-style table
+    # (rows carry n_pred) additionally has to cover every evaluated image instead of a silent subset.
+    if external_b_full:
+        for iid in target_ids:
+            info = external_b_full.get(iid)
+            if info is None:
+                continue
+            if info.get("weights_sha256") and info["weights_sha256"] != weights_sha:
+                raise ContractError(
+                    f"External B_full for image_id={iid} comes from checkpoint {info['weights_sha256'][:12]}, "
+                    f"S1 from {str(weights_sha)[:12]}"
+                )
+            if info.get("n_pred") is not None and info["n_pred"] != len(s1_all[iid]["boxes"]):
+                raise ContractError(
+                    f"External B_full for image_id={iid} was computed on {info['n_pred']} predictions, "
+                    f"S1 has {len(s1_all[iid]['boxes'])} boxes"
+                )
+        declares_n_pred = any(external_b_full[i].get("n_pred") is not None for i in target_ids if i in external_b_full)
+        if declares_n_pred and not set(target_ids).issubset(external_b_full):
+            covered = sum(1 for i in target_ids if i in external_b_full)
+            raise ContractError(
+                f"External B_full covers {covered}/{len(target_ids)} evaluated images; refusing a partial table"
+            )
 
     n_with_metadata = 0
     n_target_slice_images = 0
@@ -1678,13 +2677,8 @@ def evaluate_bundle(
         if in_target_condition:
             n_target_slice_images += 1
 
-        gt_file = _resolve_gt_file(iid, s3_row, resolved_root, gt_dir)
-        gt_doc: Optional[Dict[str, Any]] = None
-        if gt_file is not None:
-            if s3_row.get("gt_sha256") and sha256_file(gt_file) != s3_row["gt_sha256"]:
-                raise ContractError(f"GT SHA-256 mismatch for image_id={iid}: {gt_file}")
-            gt_doc = load_json(gt_file)
-            check_schema(gt_doc, "ground_truth", f"GT/{iid}")
+        gt_doc = _load_gt_doc(iid, s3_row, resolved_root, gt_store)
+        if gt_doc is not None:
             gt_map[iid] = gt_doc
 
         b_full_info = external_b_full.get(iid)
@@ -1706,6 +2700,7 @@ def evaluate_bundle(
                     "box_id": bid,
                     "class_name": str(b["class_name"]),
                     "conf": float(b["conf"]),
+                    "pre_nms_count": b.get("pre_nms_count"),
                     "p_tp": float(s2_b["p_tp"]) if s2_b["p_tp"] is not None else None,
                     "lius": float(s2_b["lius"]) if s2_b["lius"] is not None else None,
                     "y_tp": tp_map.get(bid) if gt_doc is not None else None,
@@ -1722,6 +2717,7 @@ def evaluate_bundle(
         quality_val = float(s2_row["quality_score"]) if s2_row["quality_score"] is not None else None
         expected_fp_val = float(s2_row["expected_fp"]) if s2_row["expected_fp"] is not None else None
         effort_proxy_val = s2_row["effort_proxy"]
+        effort_proxy_assigned = False
         if (
             effort_proxy_val is None
             and effort_policy_cfg is not None
@@ -1733,6 +2729,7 @@ def evaluate_bundle(
                 effort_policy_cfg["low_lt_p50"],
                 effort_policy_cfg["high_ge_p85"],
             )
+            effort_proxy_assigned = True
         b0_val = b0_sig["quality_score"]
         b1_val = b1_sig["quality_score"]
 
@@ -1747,6 +2744,7 @@ def evaluate_bundle(
                 "neg_quality_score": (100.0 - quality_val) if quality_val is not None else None,
                 "expected_fp": expected_fp_val,
                 "effort_proxy": effort_proxy_val,
+                "effort_proxy_assigned": effort_proxy_assigned,
                 "effort_proxy_ord": EFFORT_ORDINAL.get(str(effort_proxy_val)) if effort_proxy_val is not None else None,
                 "effort_level": s2_row["effort_level"],
                 "pal_score": float(s2_row["pal_score"]) if s2_row["pal_score"] is not None else None,
@@ -1882,6 +2880,27 @@ def evaluate_bundle(
         "total_b_missed": int(sum(r["B_missed"] for r in with_b_full if r["B_missed"] is not None)),
     }
 
+    # With GT Test available, P4's external B_full table is cross-checked against an independent
+    # recomputation through the same T-04 primary matcher (the table itself stays the source).
+    b_full_recheck: Dict[str, Any] = {"performed": False}
+    if external_b_full and gt_map:
+        recheck_ids = [iid for iid in target_ids if iid in external_b_full and iid in gt_map]
+        mismatches: List[Tuple[str, int, int]] = []
+        for iid in recheck_ids:
+            mine = compute_b_full_t04(s1_all[iid]["boxes"], gt_map[iid]["boxes"])
+            if mine["B_full"] != external_b_full[iid]["B_full"]:
+                mismatches.append((iid, int(external_b_full[iid]["B_full"]), mine["B_full"]))
+        b_full_recheck = {
+            "performed": True,
+            "n_images": len(recheck_ids),
+            "n_mismatch": len(mismatches),
+            "match_pct": round(100.0 * (len(recheck_ids) - len(mismatches)) / len(recheck_ids), 2) if recheck_ids else None,
+            "mismatch_examples": [
+                {"image_id": iid, "p4_b_full": p4_val, "recomputed_b_full": my_val}
+                for iid, p4_val, my_val in mismatches[:10]
+            ],
+        }
+
     al_summary = load_al_metrics(al_metrics_path)
     fault_summary = load_fault_injection(fault_injection_path)
 
@@ -1905,6 +2924,37 @@ def evaluate_bundle(
 
     prereg_sha = sha256_file(prereg_path) if (prereg_path and Path(prereg_path).is_file()) else None
 
+    inputs = dict(inputs_provenance or {})
+    inputs["gt_test"] = {
+        **(inputs.get("gt_test") or {}),
+        "status": "available" if gt_map else "MISSING",
+        "source": (inputs.get("gt_test") or {}).get("source") or (str(gt_dir) if gt_dir is not None else None),
+        "n_images": len(gt_map),
+        "n_images_evaluated": len(image_records),
+    }
+    if gt_map and len(gt_map) != len(image_records):
+        raise ContractError(
+            f"GT available for {len(gt_map)}/{len(image_records)} evaluated images; refusing a partial GT set"
+        )
+    if external_b_full:
+        declared = next(iter(external_b_full.values()))
+        inputs["b_full"] = {
+            **(inputs.get("b_full") or {}),
+            "source": (inputs.get("b_full") or {}).get("source")
+            or ("preloaded_rows" if isinstance(b_full_path, (list, tuple)) else str(b_full_path)),
+            "n_images": sum(1 for iid in target_ids if iid in external_b_full),
+            "computed_by": "P4 (external T-04 primary table)" if declared.get("n_pred") is not None else "external table",
+        }
+    inputs.setdefault("effort_policy", effort_policy_cfg or {"status": "MISSING"})
+    n_assigned = sum(1 for r in image_records if r["effort_proxy_assigned"])
+
+    figure_data: Dict[str, Any] = {}
+    if fig_data_out_dir is not None:
+        figure_data = _write_figure_data(Path(fig_data_out_dir), round_id, box_records)
+
+    if gt_store is not None:
+        gt_store.close()
+
     summary: Dict[str, Any] = {
         "schema_version": "m31.v223.eval_summary.v1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -1922,7 +2972,11 @@ def evaluate_bundle(
             "prereg_path": str(prereg_path) if prereg_path else None,
             "prereg_sha256": prereg_sha,
             "effort_policy_id": effort_policy_cfg["effort_policy_id"] if effort_policy_cfg else None,
+            "n_effort_proxy_assigned_by_frozen_policy": n_assigned,
+            "n_effort_proxy_from_s2": len(image_records) - n_assigned,
         },
+        "inputs": inputs,
+        "figure_data": figure_data,
         "scope": scope_cfg,
         "gates": {
             "test_lock": test_lock_status,
@@ -1937,6 +2991,11 @@ def evaluate_bundle(
             "zero_detection": zero_det_summary,
         },
         "b_full_totals": b_full_totals,
+        "b_full_source": {
+            "external_table": bool(external_b_full),
+            "computed_from_gt": int(sum(1 for iid in target_ids if iid in b_full_map and iid not in external_b_full)),
+            "recheck_against_gt": b_full_recheck,
+        },
         "correlations": correlations,
         "precision_at_k": precision_at_k,
         "calibration": {
@@ -1978,6 +3037,63 @@ def _fmt_stat(stat: Dict[str, Any]) -> str:
     return f"`{stat['rho']:.4f}` (p={stat['p_value']:.2e}, n={stat['n']})"
 
 
+def fraction_to_percent(value: Optional[float]) -> Optional[float]:
+    """Fractions (<= 1, the Ultralytics/P2 convention) become percent; values already in percent pass through."""
+    return None if value is None else (value * 100.0 if value <= 1.0 else value)
+
+
+INPUT_ROWS: Tuple[Tuple[str, str, str], ...] = (
+    ("s1", "S1 — prediction trên `Test` (P1)", "P1"),
+    ("s2", "S2 — `p_tp` / `lius` theo `box_id` (P3)", "P3"),
+    ("b_full", "`B_full` T-04 primary (`0.50/0.75`) từng ảnh (P4)", "P4"),
+    ("gt_test", "`GT Test` — cần cho Brier/ECE, mAP@0.5, Fig. 2 (P4)", "P4"),
+    ("metadata", "Thuộc tính ảnh `timeofday`/`weather`/`scene` — cần cho ô phạm vi (P4)", "P4"),
+    ("effort_policy", "Chính sách `effort_proxy` (khóa trên `Calib`)", "P5"),
+    ("scope", "Phạm vi trọng tâm Q13 (`scope_v2.23.json`)", "P4"),
+    ("fault_injection", "Tiêm lỗi bản nhỏ — Bước 6.4", "P4"),
+)
+_INPUT_STATUS_TEXT = {
+    "available": "CÓ",
+    "verified": "ĐÃ KIỂM CHỨNG",
+    "frozen_on_calib": "ĐÃ KHÓA TRÊN `CALIB`",
+    "kept_q13_default": "GIỮ MẶC ĐỊNH Q13",
+    "changed": "ĐÃ THAY ĐỔI Q13",
+    "MISSING": "**CHƯA CÓ**",
+}
+
+
+def _render_inputs_table(inputs: Dict[str, Any]) -> List[str]:
+    """Render the provenance table of every input that produced this report (or marks it as missing)."""
+    lines = ["| Đầu vào | Từ | Nguồn / dấu vết (SHA-256, commit) | Trạng thái |", "|---|---|---|---|"]
+    for key, label, owner in INPUT_ROWS:
+        entry = inputs.get(key)
+        if not entry:
+            lines.append(f"| {label} | {owner} | — | *({key} chưa cung cấp)* |")
+            continue
+        trace: List[str] = []
+        if entry.get("member"):
+            trace.append(f"`{entry['member']}`")
+        if entry.get("sha256"):
+            trace.append(f"SHA-256 `{str(entry['sha256'])[:12]}`")
+        if entry.get("n_images") is not None:
+            trace.append(f"{entry['n_images']} ảnh")
+        source = str(entry.get("source") or "—")
+        status_raw = str(entry.get("status") or "—")
+        status = _INPUT_STATUS_TEXT.get(status_raw, status_raw)
+        if key == "effort_policy" and entry.get("effort_policy_id"):
+            trace = [f"`{entry['effort_policy_id']}`", f"khóa trên `{entry.get('frozen_on_split')}`"]
+        lines.append(f"| {label} | {owner} | {source}{' · ' if trace else ''}{' · '.join(trace) or '—'} | {status} |")
+    return lines
+
+
+def _fmt_pct_pair(mean: Optional[float], std: Optional[float]) -> str:
+    mean_pct = fraction_to_percent(mean)
+    if mean_pct is None:
+        return "N/A"
+    std_pct = fraction_to_percent(std) if std else 0.0
+    return f"{mean_pct:.2f} ± {std_pct:.2f}" if std_pct else f"{mean_pct:.2f}"
+
+
 def render_results_markdown(summary: Dict[str, Any]) -> str:
     """Render auto-generated reports/m31_v223/results.md from evaluation summary."""
     meta = summary["run_metadata"]
@@ -1992,15 +3108,45 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
     cal_cls = summary["calibration"]["target_class_all"]
     cal_slc = summary["calibration"]["target_slice"]
     bf = summary["b_full_totals"]
+    inputs = summary.get("inputs") or {}
+    data_kind = (
+        "SYNTHETIC FIXTURE (chỉ dùng kiểm thử hợp đồng, KHÔNG phải số liệu nghiên cứu)"
+        if meta["is_fixture"]
+        else "DỮ LIỆU THẬT — ghép từ các gói bàn giao P1 · P3 · P4 (bảng Mục 0)"
+    )
 
     lines: List[str] = [
         "# Báo cáo đánh giá tự sinh M31 × PAL (v2.23)",
         "",
         f"> **Tạo tự động lúc:** `{summary['generated_at_utc']}`  ",
         f"> **Run / Round:** `{meta['run_id']}` (round `{meta['round_id']}`) · **Detector:** `{meta['detector_id']}` (`weights_sha256={meta['weights_sha256']}`)  ",
-        f"> **Loại dữ liệu:** `{'SYNTHETIC FIXTURE (chỉ dùng kiểm thử hợp đồng, KHÔNG phải số liệu nghiên cứu)' if meta['is_fixture'] else 'REAL BUNDLE'}`  ",
+        f"> **Loại dữ liệu:** `{data_kind}`  ",
         f"> **Phạm vi trọng tâm (Q13):** `{scope['label']}` · **Split đánh giá:** `{','.join(meta['splits_evaluated'])}` (`N={meta['n_images_evaluated']}` ảnh)  ",
         f"> **Pre-registration:** `{meta['prereg_path']}` (SHA-256: `{meta['prereg_sha256'] or 'missing'}`)",
+        "",
+        "---",
+        "",
+        "## 0. Nguồn dữ liệu & tính toàn vẹn",
+        "",
+    ]
+    if inputs:
+        lines.extend(_render_inputs_table(inputs))
+        blocked: List[str] = []
+        if meta["n_images_with_gt"] == 0:
+            blocked.append("Brier/ECE trên `Test`, mAP@0.5 trên `Test` và Fig. 2 (cần `GT Test`)")
+        if meta["n_images_with_metadata"] == 0:
+            blocked.append(f"ô phạm vi `{scope['label']}` và `ap50_scope` (cần thuộc tính ảnh của `Test`)")
+        if blocked:
+            lines.extend(
+                [
+                    "",
+                    "**Đang chặn các phép đo sau** (không suy diễn, không thay thế bằng số giả): "
+                    + "; ".join(blocked) + ".",
+                ]
+            )
+    else:
+        lines.append("*(Chạy trực tiếp từ bundle — không qua hàm ingest gói bàn giao.)*")
+    lines.extend([
         "",
         "---",
         "",
@@ -2010,12 +3156,18 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
         f"- **`leakage.json`:** `checked={gates['leakage_report']['checked']}`, `passed={gates['leakage_report']['passed']}`",
         f"- **Nhóm ảnh đánh giá:** Tổng `{groups['n_total']}` ảnh — có box đã chấm: `{groups['n_scored_with_boxes']}`, có box chưa chấm (`not_run`/`unavailable`/`null`): `{groups['n_unscored_with_boxes']}`, không có detection (`quality_score=null`): `{zero['n_images']}` ({zero['pct_of_eval']}%).",
         f"- **Tổng công sửa T-04 (`B_full`):** `{bf['total_b_full']}` thao tác trên `{bf['n_images_with_b_full']}` ảnh (TB `{_fmt_num(bf['mean_b_full'], 2)}`/ảnh) = lỗi trên box đang có `B_existing={bf['total_b_existing']}` + vật bỏ sót FN `B_missed (add)={bf['total_b_missed']}`.",
+        f"- **`B_full` được tính bởi:** " + (
+            "`P4` — bảng T-04 primary ngoài, đã đối chiếu `n_pred` từng ảnh với S1 đang đánh giá"
+            if summary.get("b_full_source", {}).get("external_table")
+            else "`P5` — tính trực tiếp từ `GT` qua `tools/m31_t04_compare/primary_snapshot.py`"
+        ) + ".",
         "",
         "---",
         "",
         "## 2. Kiểm chứng `quality_score` / `effort_proxy` vs `B_full` & Cổng Q11 (Bước 6.3)",
         "",
         f"- **Kết luận cổng Q11 (`Spearman ρ >= 0.50` & `p < 0.01` giữa `effort_proxy` và `B_full`):** **{q11['gate_status']}** (`ρ={_fmt_num(q11.get('rho'))}`, `p={q11.get('p_value')}` → trường hiển thị được phép: **`{q11['display_field']}`**, `effort_level_enabled={q11['effort_level_enabled']}`).",
+        f"- **Nguồn `effort_proxy`:** `{meta['n_effort_proxy_assigned_by_frozen_policy']}` ảnh được P5 gán theo chính sách Calib đã khóa (`{meta['effort_policy_id']}`), `{meta['n_effort_proxy_from_s2']}` ảnh lấy trực tiếp từ S2 của P3.",
         "",
         "### 2.1 Tương quan thứ hạng Spearman (tách riêng lỗi box đang có vs FN `add`)",
         "",
@@ -2034,7 +3186,7 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
         "",
         "| Phương pháp xếp hạng | $k$ (thực tế) | $B_{\\text{full}} \\ge P_{85}$ | $B_{\\text{full}} > 0$ | TB $B_{\\text{full}}$ trong top-k |",
         "|---|---:|---:|---:|---:|",
-    ]
+    ])
 
     for rank_label, key in (
         ("PAL (`effort_proxy` + `expected_fp`)", "pal_effort_proxy_and_expected_fp"),
@@ -2100,6 +3252,32 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
                 f"| `{b['bin_label']}` | {b['count_p_tp']} | {_fmt_num(b['mean_p_tp'])} | "
                 f"{_fmt_num(b['empirical_tp_rate'])} | {_fmt_num(b['abs_gap_p_tp'])} |"
             )
+    else:
+        lines.extend(
+            [
+                "",
+                "**Chưa tính được trên `Test`:** Brier/ECE cần nhãn TP/FP thật của từng box (ghép `xyxy` với `GT Test` cùng lớp, IoU ≥ 0.50). "
+                "Khi có `GT Test`, bảng trên được điền tự động; không dùng số của `Calib` thay cho `Test`.",
+            ]
+        )
+    holdout = (inputs.get("calib_holdout") or {}) if inputs else {}
+    if holdout.get("brier") is not None:
+        lines.extend(
+            [
+                "",
+                f"### 3.2 Tham chiếu chẩn đoán trên `Calib` holdout (P3, **không phải `Test`**)",
+                "",
+                f"`{holdout.get('n_images')}` ảnh, `{holdout.get('n_boxes')}` box — Brier `p_tp` = `{holdout['brier']:.4f}`, tỷ lệ TP = `{float(holdout.get('tp_rate') or 0):.4f}`; "
+                f"`calibration_status = uncalibrated` (xác suất CLC thô, chưa hiệu chỉnh).",
+                "",
+                "| Lớp | Số box | Brier `p_tp` (Calib) | Tỷ lệ TP (Calib) |",
+                "|---|---:|---:|---:|",
+            ]
+        )
+        for cls_name, st in sorted((holdout.get("per_class") or {}).items()):
+            lines.append(
+                f"| `{cls_name}` | {st.get('n')} | `{float(st.get('brier') or 0):.4f}` | `{float(st.get('tp_rate') or 0):.4f}` |"
+            )
 
     lines.extend(["", "---", "", "## 4. Kết quả Active Learning theo vòng (Bước 5 — kiểu Table 1)", ""])
     al = summary.get("active_learning")
@@ -2109,8 +3287,8 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ])
         for r in al["aggregated"]:
-            m_str = f"{r['map50_mean']:.2f} ± {r['map50_std']:.2f}" if r["map50_mean"] is not None else "N/A"
-            s_str = f"{r['slice_ap50_mean']:.2f} ± {r['slice_ap50_std']:.2f}" if r["slice_ap50_mean"] is not None else "N/A"
+            m_str = _fmt_pct_pair(r["map50_mean"], r["map50_std"])
+            s_str = _fmt_pct_pair(r["slice_ap50_mean"], r["slice_ap50_std"])
             rare_str = f"{r['rare_class_pct_mean']:.2f}%" if r["rare_class_pct_mean"] is not None else "N/A"
             sec_str = f"{r['select_seconds_mean']:.2f}" if r["select_seconds_mean"] is not None else "N/A"
             trn_str = f"{r['train_time_min_mean']:.2f}" if r.get("train_time_min_mean") is not None else "N/A"
@@ -2118,25 +3296,53 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
                 f"| `{r['method']}` | {r['round_id']} | {r['n_labeled'] or 'N/A'} | {r['n_seeds']} | "
                 f"{m_str} | {s_str} | {rare_str} | {sec_str} | {trn_str} |"
             )
+        if all(r["map50_mean"] is None for r in al["aggregated"]):
+            lines.extend(
+                [
+                    "",
+                    "*`mAP@0.5 Test` còn để trống: prediction trên `Test` của 5 checkpoint `Random` đã được P5 kiểm chứng "
+                    "(xem `p1_handoff_audit.md`), nhưng mAP chỉ tính được khi có `GT Test`.*",
+                ]
+            )
     else:
         lines.append("*Chưa có dữ liệu bảng mAP Active Learning từ P2 (`--al-metrics` chưa được cung cấp).*")
 
     lines.extend(["", "---", "", "## 5. Kiểm tra bổ sung: Tiêm lỗi bản nhỏ (Bước 6.4)", ""])
     fi = summary.get("fault_injection")
     if fi and fi.get("by_fault"):
-        lines.extend([
-            "| Loại lỗi tiêm | Số mẫu | Recall bắt lỗi (M31) | Ghi chú |",
-            "|---|---:|---:|---|",
-        ])
-        for row in fi["by_fault"]:
-            lines.append(
-                f"| `{row.get('fault_type', row.get('type', 'unknown'))}` | "
-                f"{row.get('count', row.get('n', 'N/A'))} | "
-                f"{row.get('recall', row.get('m31_recall', 'N/A'))} | "
-                f"{row.get('note', '')} |"
-            )
-        if fi.get("false_alarm_clean") is not None:
-            lines.append(f"\n- **Tỷ lệ báo nhầm trên bản sạch (false alarm):** `{fi['false_alarm_clean']}`")
+        rich = any("recall_autoqc" in row for row in fi["by_fault"])
+
+        def _pct(value: Any) -> str:
+            return "N/A" if value is None else f"{100.0 * float(value):.1f}%"
+
+        if rich:
+            lines.extend([
+                "| Loại lỗi tiêm | Box tiêm | Ảnh bị tiêm | Recall ảnh — M31 gộp (ngưỡng Calib) | Recall ảnh — AutoQC (Δ) | Recall ảnh — PAL (ngưỡng Calib) | Recall box — M31 gộp | Báo nhầm ảnh sạch (M31 gộp) |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
+            ])
+            for row in fi["by_fault"]:
+                lines.append(
+                    f"| `{row.get('fault_type', row.get('type', 'unknown'))}` | {row.get('count', 'N/A')} | "
+                    f"{row.get('n_injected_images', 'N/A')} | {_pct(row.get('recall'))} | {_pct(row.get('recall_autoqc'))} | "
+                    f"{_pct(row.get('recall_pal'))} | {_pct(row.get('box_recall_combined'))} | {_pct(row.get('false_alarm_clean'))} |"
+                )
+            est = (fi.get("estimator") or {}).get("estimator_id")
+            if est:
+                lines.append(f"\n- **Model chấm điểm:** `{est}` · **Tập:** `{fi.get('split')}` (`{fi.get('n_test_images')}` ảnh) · ngưỡng bắt lỗi khóa trên `Calib`, không tinh chỉnh trên `Test`.")
+        else:
+            lines.extend([
+                "| Loại lỗi tiêm | Số mẫu | Recall bắt lỗi (M31) | Ghi chú |",
+                "|---|---:|---:|---|",
+            ])
+            for row in fi["by_fault"]:
+                lines.append(
+                    f"| `{row.get('fault_type', row.get('type', 'unknown'))}` | "
+                    f"{row.get('count', row.get('n', 'N/A'))} | "
+                    f"{row.get('recall', row.get('m31_recall', 'N/A'))} | "
+                    f"{row.get('note', '')} |"
+                )
+            if fi.get("false_alarm_clean") is not None:
+                lines.append(f"\n- **Tỷ lệ báo nhầm trên bản sạch (false alarm):** `{fi['false_alarm_clean']}`")
     else:
         lines.append("*Chưa có kết quả chạy tiêm lỗi từ P4 (`--fault-injection` chưa được cung cấp).*")
 
@@ -2149,9 +3355,165 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
         "1. **`quality_score` và `expected_fp` chỉ quan sát các box model đã dự đoán:** Mọi vật thể bị bỏ sót hoàn toàn (FN / `add`) không làm giảm `quality_score` trực tiếp và nằm ngoài phạm vi kiểm tra của điểm box hiện có.",
         "2. **Tách bạch PAL gốc vs biến thể CVAT (Mục 2.9):** Kết quả thí nghiệm Active Learning dùng PAL gốc (`RCSP` trong batch ứng viên `2×b_c`); điểm `novelty` trong CVAT là `1 - max cos` so với toàn bộ ảnh đã gán nhãn.",
         "3. **Ngưỡng khóa trước:** Mọi tham số phân tầng chỉ fit trên `Calib`; báo cáo này không chỉnh sửa bất kỳ ngưỡng nào sau khi quan sát `Test`.",
-        "",
     ])
+    extra_items: List[str] = []
+    if inputs and summary.get("b_full_source", {}).get("external_table"):
+        recheck = summary.get("b_full_source", {}).get("recheck_against_gt") or {}
+        if recheck.get("performed"):
+            extra_items.append(
+                f"4. **`B_full` do P4 tính (bảng ngoài) và đã được P5 đối chiếu độc lập:** P5 tính lại `B_full` từ `GT Test` bằng cùng matcher T-04 primary "
+                f"(`0.50/0.75`) cho `{recheck['n_images']}` ảnh — **khớp `{recheck['match_pct']}%`** (`{recheck['n_images'] - recheck['n_mismatch']}/{recheck['n_images']}`)."
+                if recheck.get("n_mismatch") == 0
+                else f"4. **`B_full` do P4 tính (bảng ngoài); P5 đối chiếu lại từ `GT Test` phát hiện `{recheck['n_mismatch']}/{recheck['n_images']}` ảnh lệch** "
+                f"(ví dụ: `{recheck['mismatch_examples'][:3]}`) — cần P4 xác nhận trước khi dùng bảng này."
+            )
+        else:
+            extra_items.append(
+                "4. **`B_full` trong báo cáo này do P4 tính (bảng ngoài), P5 không tái lập từ `GT Test`:** "
+                "P5 đã kiểm tra toàn vẹn SHA-256 của bảng, chính sách matcher T-04 primary (`0.50/0.75`), cùng checkpoint với S1 "
+                "và khớp `n_pred` từng ảnh; việc đối chiếu `B_full` tính lại từ `GT` sẽ được thêm khi P5 nhận `GT Test`."
+            )
+    if inputs and meta["n_images_with_gt"] == 0:
+        extra_items.append(
+            "5. **Phép đo cần `GT Test` chưa có trong báo cáo này** (Brier/ECE, mAP@0.5, Fig. 2): "
+            "chúng không được thay bằng số của `Calib`; Mục 3.2 chỉ là tham chiếu chẩn đoán."
+        )
+    if inputs and cal_all["status"] == "ok":
+        extra_items.append(
+            f"{3 + len(extra_items) + 1}. **`p_tp` đang ở trạng thái `uncalibrated`:** Brier/ECE đo trên xác suất CLC thô (không qua hiệu chỉnh); "
+            "chưa có `calibration_id` nào được khóa."
+        )
+    lines.extend(extra_items)
+    lines.append("")
     return "\n".join(lines)
+
+
+def _figure_data_path(figure_data: Mapping[str, Any], key: str) -> Optional[Path]:
+    """Path of a written figure-data file, or None when it has no records (e.g. Fig. 2 without GT)."""
+    entry = figure_data.get(key) or {}
+    return Path(entry["path"]) if entry.get("n_records") else None
+
+
+def _p4_source_label(p4_inputs: Dict[str, Any]) -> str:
+    ref = str(p4_inputs["source"]["ref"])
+    commit = p4_inputs["source"].get("commit")
+    return f"`{ref}@{commit[:7]}`" if commit else f"`{ref}`"
+
+
+def evaluate_round_from_handoffs(
+    *,
+    p1_audit: Dict[str, Any],
+    round_id: int,
+    p3_audit: Optional[Dict[str, Any]] = None,
+    p4_inputs: Optional[Dict[str, Any]] = None,
+    gt_dir: Optional[Path] = None,
+    metadata_path: Optional[Path] = None,
+    al_metrics_path: Optional[Path] = None,
+    effort_policy_path: Optional[Path] = None,
+    prereg_path: Optional[Path] = DEFAULT_PREREG,
+    out_md: Optional[Path] = DEFAULT_OUT_MD,
+    json_out: Optional[Path] = None,
+    fig_data_out_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """One-command Test evaluation of a single round from the already verified P1/P3/P4 handoffs.
+
+    S1 comes from P1's package, S2 from P3's package (only when P3 scored the same checkpoint),
+    the external T-04 B_full table / scope / fault injection / leakage report from P4, and GT
+    Test plus image attributes only when the user supplies them.
+    """
+    p1_round = next((r for r in p1_audit["rounds"] if r["round_id"] == round_id), None)
+    if p1_round is None:
+        raise ValueError(f"P1 package {p1_audit['package']} has no round {round_id}")
+    s2_test_rows = None
+    if p3_audit is not None and p3_audit["source_round_id"] == round_id:
+        s2_test_rows = p3_audit["s2_rows_by_split"]["test"]
+    if s2_test_rows is None:
+        published = p3_audit["source_round_id"] if p3_audit is not None else None
+        raise ValueError(
+            f"Round {round_id}: P3 published S2 for round {published} only, so p_tp cannot be attached to this S1 "
+            "(only the P1 audit / mAP path is available for this round)"
+        )
+
+    inputs: Dict[str, Any] = {
+        "s1": {
+            "source": f"`{p1_audit['package']}`",
+            "member": p1_round["s1"]["member"],
+            "sha256": p1_round["s1"]["sha256"],
+            "status": "verified",
+            "n_images": p1_round["s1"]["images"],
+        },
+        "s2": {
+            "source": f"`{p3_audit['package']}`",
+            "member": "…/assessments.jsonl",
+            "sha256": p3_audit["member_sha256"].get("assessments.jsonl"),
+            "status": "verified",
+            "n_images": len(s2_test_rows),
+        },
+        "b_full": {"status": "MISSING", "source": "—"},
+        "scope": {"status": "MISSING", "source": "—"},
+        "fault_injection": {"status": "MISSING", "source": "—"},
+        "gt_test": {"status": "available" if gt_dir is not None else "MISSING", "source": str(gt_dir) if gt_dir else "—"},
+        "metadata": {"status": "available" if metadata_path is not None else "MISSING", "source": str(metadata_path) if metadata_path else "—"},
+        "effort_policy": {"status": "MISSING", "source": "—"},
+        "calib_holdout": (p3_audit or {}).get("calibration_holdout") or {},
+    }
+    if p4_inputs is not None:
+        blobs = p4_inputs["blobs"]
+        source = _p4_source_label(p4_inputs)
+        scope_doc = p4_inputs["scope"]
+        inputs["b_full"] = {
+            "source": source,
+            "member": blobs["edit_cost"]["rel_path"],
+            "sha256": blobs["edit_cost"]["sha256"],
+            "status": "verified",
+            "n_images": len(p4_inputs["b_full_rows"]),
+        }
+        inputs["scope"] = {
+            "source": source,
+            "member": blobs["scope"]["rel_path"],
+            "sha256": blobs["scope"]["sha256"],
+            "status": "kept_q13_default" if scope_doc.get("kept_q13_default", True) else "changed",
+        }
+        if p4_inputs.get("fault_injection") is not None:
+            inputs["fault_injection"] = {
+                "source": source,
+                "member": blobs["fault_injection"]["rel_path"],
+                "sha256": blobs["fault_injection"]["sha256"],
+                "status": "verified",
+            }
+    if effort_policy_path is not None:
+        inputs["effort_policy"] = {
+            **json.loads(Path(effort_policy_path).read_text(encoding="utf-8")),
+            "source": f"`{Path(effort_policy_path).name}`",
+            "status": "frozen_on_calib",
+        }
+    external_meta = load_metadata_map(metadata_path)
+    inputs["metadata"]["n_images"] = sum(1 for row in p1_round["s1"]["rows"] if external_meta.get(str(row["image_id"])))
+    if inputs["metadata"]["n_images"] == 0:
+        inputs["metadata"]["status"] = "MISSING"
+
+    return evaluate_bundle(
+        s1_rows={str(r["image_id"]): r for r in p1_round["s1"]["rows"]},
+        s2_rows={str(r["image_id"]): r for r in s2_test_rows},
+        s3_rows=p1_audit["s3_all"],
+        s3_sha256=p1_audit["chain"]["split_manifest_sha256"],
+        gt_dir=gt_dir,
+        metadata_path=metadata_path,
+        b_full_path=p4_inputs["b_full_rows"] if p4_inputs is not None else None,
+        scope_path=p4_inputs["scope"] if p4_inputs is not None else None,
+        al_metrics_path=al_metrics_path,
+        fault_injection_path=p4_inputs["fault_injection"] if p4_inputs is not None else None,
+        test_lock_doc=p1_audit["lock_doc"],
+        leakage_doc=p4_inputs["leakage"] if p4_inputs is not None else None,
+        prereg_path=prereg_path,
+        splits=("test",),
+        effort_policy_path=effort_policy_path,
+        inference_config=p1_audit["config"].get("s1_pal_eval") or {},
+        inputs_provenance=inputs,
+        fig_data_out_dir=fig_data_out_dir,
+        out_md=out_md,
+        json_out=json_out,
+    )
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -2193,6 +3555,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Frozen Calib effort_policy JSON (calib_effort_policy_v1.json) to assign effort_proxy when S2 has null",
     )
+    parser.add_argument(
+        "--p1-handoff",
+        type=Path,
+        help="P1 Test inference package (ZIP or directory) with test_inference_config.json, test.lock.json, s1_pal_eval/, ap_test_eval/",
+    )
+    parser.add_argument("--p1-method", default="random", help="AL branch of the P1 package used for the checkpoint chain (default: random)")
+    parser.add_argument("--p1-out-dir", type=Path, help="Output directory for p1_handoff_audit.md and the updated al_round_metrics.csv")
+    parser.add_argument("--p4-ref", help="Git ref publishing P4 inputs (scope, edit_cost_test, fault injection, leakage); default origin/v223/data")
+    parser.add_argument("--p4-dir", type=Path, help="Local P4 handoff directory with the repo layout, instead of --p4-ref")
+    parser.add_argument(
+        "--eval-round",
+        type=int,
+        help="Evaluate this round on Test in one command from --p1-handoff (+ --p3-handoff of the same round, + P4 inputs)",
+    )
+    parser.add_argument("--plots-dir", type=Path, help="With --eval-round: also render every available PNG into this directory")
     parser.add_argument("--fault-injection", type=Path, help="Step 6.4 fault-injection summary JSON/CSV")
     parser.add_argument("--test-lock", type=Path, help="Path to data/v223/test.lock.json")
     parser.add_argument("--leakage-report", type=Path, help="Path to reports/m31_v223/leakage.json")
@@ -2211,10 +3588,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_arg_parser().parse_args(argv)
     p2_audit: Optional[Dict[str, Any]] = None
     p3_audit: Optional[Dict[str, Any]] = None
+    p1_audit: Optional[Dict[str, Any]] = None
+    reports_dir = REPO_ROOT / "reports" / "m31_v223"
+    p2_out_dir = args.p2_out_dir or reports_dir
+    p3_out_dir = args.p3_out_dir or reports_dir
+    p1_out_dir = args.p1_out_dir or reports_dir
     al_metrics_path = args.al_metrics
     effort_policy_path = args.effort_policy
     if args.p2_handoff:
-        p2_out_dir = args.p2_out_dir or (REPO_ROOT / "reports" / "m31_v223")
         p2_audit = verify_and_ingest_p2_handoff(
             args.p2_handoff,
             pool_gt_dir=args.pool_gt_dir,
@@ -2224,7 +3605,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             al_metrics_path = p2_out_dir / "al_round_metrics.csv"
 
     if args.p3_handoff is not None:
-        p3_out_dir = args.p3_out_dir or (REPO_ROOT / "reports" / "m31_v223")
         p3_audit = verify_and_ingest_p3_handoff(
             args.p3_handoff,
             s3_path=args.s3,
@@ -2233,22 +3613,130 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if effort_policy_path is None:
             effort_policy_path = p3_out_dir / "calib_effort_policy_v1.json"
 
-    # Allow P2/P3-handoff-only audit mode when no S1/S2/bundle is provided yet
-    if args.bundle is None and args.s1 is None and args.s2 is None and args.s3 is None:
-        if p2_audit is None and p3_audit is None:
-            raise ValueError("Provide --bundle, or --s1/--s2/--s3, or --p2-handoff, or --p3-handoff")
-        mode = (
-            "p2_p3_handoff_audit_only"
-            if (p2_audit is not None and p3_audit is not None)
-            else ("p3_handoff_audit_only" if p3_audit is not None else "p2_handoff_audit_only")
+    # P4's published inputs feed the one-command round evaluation, the scope cell of mAP and the P3 audit status.
+    p4_inputs: Optional[Dict[str, Any]] = None
+    explicit_p4 = bool(args.p4_ref or args.p4_dir)
+    if explicit_p4 or args.eval_round is not None or p3_audit is not None:
+        try:
+            p4_inputs = load_p4_published_inputs(
+                round_id=(
+                    args.eval_round
+                    if args.eval_round is not None
+                    else (p3_audit["source_round_id"] if p3_audit is not None else 1)
+                ),
+                ref=args.p4_ref or P4_DATA_REF,
+                local_dir=args.p4_dir,
+                s3_sha=p3_audit["split_manifest_sha256"] if p3_audit is not None else None,
+            )
+        except ContractError as exc:
+            if explicit_p4:
+                raise
+            if args.eval_round is not None:
+                print(f"WARNING: P4 inputs unavailable ({exc}); evaluating without external B_full / scope / fault injection.")
+
+    if args.p1_handoff is not None:
+        if al_metrics_path is None and (p1_out_dir / "al_round_metrics.csv").is_file():
+            al_metrics_path = p1_out_dir / "al_round_metrics.csv"
+        scope_doc = p4_inputs["scope"] if p4_inputs is not None else args.scope
+        metadata_map = load_metadata_map(args.metadata)
+        gt_store = GtStore(args.gt_dir) if args.gt_dir is not None else None
+        try:
+            p1_audit = verify_and_ingest_p1_handoff(
+                args.p1_handoff,
+                method=args.p1_method,
+                s3_path=args.s3,
+                s2_rows=p3_audit["s2_rows_by_split"]["test"] if p3_audit is not None else None,
+                s2_round_id=p3_audit["source_round_id"] if p3_audit is not None else None,
+                al_metrics_path=al_metrics_path,
+                gt_store=gt_store,
+                metadata_map=metadata_map,
+                scope_cfg=load_scope_config(scope_doc) if metadata_map else None,
+                out_dir=p1_out_dir,
+            )
+        finally:
+            if gt_store is not None:
+                gt_store.close()
+
+        # Refresh the P3 audit with what has actually arrived from P1/P4 for the Test evaluation.
+        if p3_audit is not None:
+            s1_label, b_full_label = P3_DOWNSTREAM_INPUTS[0][0], P3_DOWNSTREAM_INPUTS[1][0]
+            join = p1_audit["s2_join"]
+            status: Dict[str, str] = {}
+            if join["checked"]:
+                status[s1_label] = (
+                    f"ĐÃ NHẬN (`{p1_audit['package']}`) — khớp `box_id` **{join['images_matched']}/{join['images_compared']}** ảnh `Test` "
+                    f"của vòng {join['round_id']}; chi tiết `p1_handoff_audit.md`"
+                )
+            if p4_inputs is not None:
+                status[b_full_label] = (
+                    f"`B_full` Test vòng {p4_inputs['round_id']} ĐÃ NHẬN từ {_p4_source_label(p4_inputs)} "
+                    f"({len(p4_inputs['b_full_rows'])} ảnh, bảng T-04 primary của P4); `GT Test`: "
+                    + ("CÓ" if args.gt_dir is not None else "**chưa có** → Brier/mAP trên `Test` chưa tính")
+                )
+            (p3_out_dir / "p3_handoff_audit.md").write_text(
+                render_p3_handoff_audit_md(p3_audit, status) + "\n", encoding="utf-8", newline="\n"
+            )
+
+    if args.eval_round is not None:
+        if p1_audit is None:
+            raise ValueError("--eval-round requires --p1-handoff")
+        summary = evaluate_round_from_handoffs(
+            p1_audit=p1_audit,
+            round_id=args.eval_round,
+            p3_audit=p3_audit,
+            p4_inputs=p4_inputs,
+            gt_dir=args.gt_dir,
+            metadata_path=args.metadata,
+            al_metrics_path=al_metrics_path,
+            effort_policy_path=effort_policy_path,
+            prereg_path=args.prereg,
+            out_md=args.out,
+            json_out=args.json_out,
+            fig_data_out_dir=(args.json_out or args.out).parent,
         )
-        payload: Dict[str, Any] = {"status": "ok", "mode": mode}
+        if args.plots_dir is not None:
+            from tools import plot_v223
+
+            figure_data = summary.get("figure_data") or {}
+            plot_manifest = plot_v223.generate_plots(
+                eval_summary=summary,
+                al_metrics_path=al_metrics_path,
+                fig2_data_path=_figure_data_path(figure_data, "fig2"),
+                fig3_data_path=_figure_data_path(figure_data, "fig3"),
+                clc_params=p3_audit["clc_bundle"] if p3_audit is not None else None,
+                out_dir=args.plots_dir,
+            )
+            print(json.dumps({"plots": plot_manifest}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "mode": "round_evaluation",
+                    "round_id": args.eval_round,
+                    "n_images": summary["run_metadata"]["n_images_evaluated"],
+                    "q11_gate": summary["gates"]["q11_all_assessed"]["gate_status"],
+                    "q11_rho": summary["gates"]["q11_all_assessed"].get("rho"),
+                    "brier_p_tp": summary["calibration"]["all"]["brier_p_tp"],
+                    "total_b_full": summary["b_full_totals"]["total_b_full"],
+                    "out_md": str(args.out),
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 0
+
+    # Allow handoff-only audit mode when no S1/S2/bundle is provided yet
+    if args.bundle is None and args.s1 is None and args.s2 is None and args.s3 is None:
+        if p2_audit is None and p3_audit is None and p1_audit is None:
+            raise ValueError("Provide --bundle, or --s1/--s2/--s3, or --p1-handoff, or --p2-handoff, or --p3-handoff")
+        modes = [m for m, a in (("p2", p2_audit), ("p3", p3_audit), ("p1", p1_audit)) if a is not None]
+        payload: Dict[str, Any] = {"status": "ok", "mode": "_".join(modes) + "_handoff_audit_only"}
         if p2_audit is not None:
             payload.update(
                 {
                     "packages": len(p2_audit["packages"]),
                     "rounds_verified": len(p2_audit["al_round_metrics_rows"]),
-                    "p2_out_dir": str(args.p2_out_dir or (REPO_ROOT / "reports" / "m31_v223")),
+                    "p2_out_dir": str(p2_out_dir),
                 }
             )
         if p3_audit is not None:
@@ -2258,7 +3746,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     "p3_effort_policy_id": p3_audit["calib_effort_policy"]["effort_policy_id"],
                     "p3_source_round_id": p3_audit["calib_effort_policy"]["source_round_id"],
                     "p3_n_selected": p3_audit["n_selected"],
-                    "p3_out_dir": str(args.p3_out_dir or (REPO_ROOT / "reports" / "m31_v223")),
+                    "p3_out_dir": str(p3_out_dir),
+                }
+            )
+        if p1_audit is not None:
+            payload.update(
+                {
+                    "p1_rounds_verified": len(p1_audit["rounds"]),
+                    "p1_test_images": p1_audit["n_test_images"],
+                    "p1_s2_box_id_join": (
+                        f"{p1_audit['s2_join']['images_matched']}/{p1_audit['s2_join']['images_compared']}"
+                        if p1_audit["s2_join"]["checked"]
+                        else "not_checked"
+                    ),
+                    "p1_map_status": p1_audit["map_status"],
+                    "p1_out_dir": str(p1_out_dir),
                 }
             )
         print(json.dumps(payload, ensure_ascii=False))

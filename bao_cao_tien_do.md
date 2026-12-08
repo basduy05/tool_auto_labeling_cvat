@@ -1,13 +1,73 @@
 # Báo cáo tiến độ triển khai P5 — Nhánh `v223/eval` (Cập nhật Lượt 3)
 
 - **Người thực hiện:** Đỗ Huy Kiên (P5 — Đánh giá offline, thống kê, trực quan hóa & tự sinh báo cáo)
-- **Nhánh Git:** `v223/eval` (lượt 1: `72c9983`, tách từ `main` @ `413512c`)
-- **Thời gian hoàn thành lượt 3:** `2026-12-08` *(xem nhật ký ở cuối từng phần)*
+- **Nhánh Git:** `v223/eval` (lượt 1: `72c9983`, tách từ `main` @ `413512c`; lượt 2: `e109aba`; lượt 3: `f348e9a` + commit hiện tại)
+- **Thời gian hoàn thành lượt 3:** `2026-12-09` *(xem mốc thời gian ở từng phần)*
 - **Review chéo dự kiến:** P4 — Phạm Mạnh Hùng (`origin/v223/data` @ `4fe6a8d`)
 
 ---
 
-## Lượt 3 — Tiếp nhận gói P3 vòng 1, gói P1 Random Test và artifact P4 đã publish
+## Lượt 3b — Đánh giá thật trên 1.000 ảnh `Test`: gói P1 (Duy) + `GT Test` (Hùng) + artifact P4 trên nhánh dữ liệu
+
+**Lệnh tái lập một phát** (`tools/eval_v223.py`, ~45 giây):
+
+```powershell
+python -X utf8 tools/eval_v223.py `
+  --p2-handoff ../P2_Random_All_Rounds_Handoff.zip `
+  --p3-handoff ../P3_to_P2_round1_v2.zip `
+  --p1-handoff ../P1_to_P5_Random_Test.zip `
+  --eval-round 1 --gt-dir data/v223/pal_v223_gt `
+  --json-out reports/m31_v223/eval_summary.json `
+  --out reports/m31_v223/results.md --plots-dir reports/m31_v223/plots
+```
+
+### 1. Tiếp nhận gói `P1_to_P5_Random_Test.zip` — [`reports/m31_v223/p1_handoff_audit.md`](reports/m31_v223/p1_handoff_audit.md)
+
+Hàm mới `verify_and_ingest_p1_handoff` kiểm chứng, **tất cả PASS**:
+
+- **Chuỗi khóa:** `test_inference_config.json` (SHA-256 `8b0cf1cb…` do P2 + P5 chốt) ↔ `locked_config_sha256` ở cả 2 profile; `test.lock.json` (SHA-256 `dfdec5e1…`) **trùng khớp blob `data/v223/test.lock.json` của P4 trên `origin/v223/data`**; đúng 1.000 `image_id` `test`, `image_sha256` từng ảnh khớp S3.
+- **Cấu hình không drift:** S1 `conf=0.30`/NMS `0.50`/`max_det=300`, AP `conf=0.001`/NMS `0.70`/`rect` — so khớp cả trong `test_inference.json` từng profile với đặc tả khóa trong `test_inference_config.json`.
+- **10 tệp prediction (5 vòng × 2 profile):** khớp SHA-256 tự khai báo, đủ 1.000 ảnh/vòng, mỗi dòng qua `s1_prediction.schema.json` + `no_ground_truth`, thống kê (ảnh/box/0-box/checkpoint) khớp `validation.json` của P1.
+- **Chuỗi checkpoint:** `weights_sha256` của cả 2 profile từng vòng khớp nhau và khớp 5 `checkpoint_sha256` P2 bàn giao (`al_round_metrics.csv`).
+- **Cache `ap_test_eval`:** ~1,33 triệu box, đúng thứ tự 10 lớp BDD10 (`class_id` ↔ `class_name`), tọa độ pixel gốc.
+- **Ghép `box_id` S1(P1) ↔ S2(P3) vòng 1: 1000/1000 ảnh khớp** (trùng cả thứ tự).
+
+### 2. `GT Test` — 1.000 file (`pal_v223_gt.zip`, giải nén tại `data/v223/pal_v223_gt/`, nằm ngoài Git)
+
+- **1000/1000 file, SHA-256 khớp 100% `gt_sha256` trong `test.lock.json`**; schema/id/kích thước đúng toàn bộ; tổng **18.490 box GT** trên Test.
+
+### 3. Artifact P4 lấy từ nhánh `v223/data` (`4fe6a8d`, không cần gói riêng) — `load_p4_published_inputs`
+
+- `m31/scope_v2.23.json` (Q13 giữ mặc định `pedestrian × night`), `reports/m31_v223/edit_cost_test_round1.jsonl` (bảng `B_full` T-04 primary 1.000 ảnh + summary), `fault_injection_round1.json` (Bước 6.4), `leakage.json`, `result_status.md`.
+- Kiểm chứng tự động: matcher policy `0.50/0.75`, tổng disposition khớp summary, `weights_sha256` khớp checkpoint vòng 1 của P2, `split_manifest_sha256` khớp S3.
+- **Đối chiếu độc lập `B_full`:** P5 tính lại từ `GT Test` bằng matcher T-04 cho cả 1.000 ảnh — **khớp 100% (1000/1000)** với bảng của P4.
+
+### 4. Quy ước mAP khóa trước khi có GT — [`reports/m31_v223/ap_test_prereg_addendum.md`](reports/m31_v223/ap_test_prereg_addendum.md)
+
+P1 gửi cache `conf=0.001` thay vì chạy `model.val()`, nên P5 khóa trước (00:00 ngày 09/12, trước khi có GT) quy ước tái lập `ap_per_class` Ultralytics 8.4: ghép tham lam `conf` giảm dần cùng lớp IoU ≥ 0.50, bao lồi precision, trapz 101 điểm, chỉ lớp có GT vào trung bình. Test so khớp trực tiếp với hàm `match_predictions` + `ap_per_class` của thư viện trên dữ liệu ngẫu nhiên → **sai số 0 ở 6 chữ số thập phân**.
+
+### 5. Kết quả thật trên `Test` — [`reports/m31_v223/results.md`](reports/m31_v223/results.md) + [`eval_summary.json`](reports/m31_v223/eval_summary.json) + 5 PNG tại [`plots/`](reports/m31_v223/plots/)
+
+| Kết quả | Giá trị | Ghi chú |
+|---|---|---|
+| **Cổng Q11 (Bước 6.3)** | **PASSED** — ρ = **0.6492**, p = 9.6e-121 (n = 1000) | `effort_proxy` (gán theo chính sách Calib đã khóa) vs `B_full` T-04 → **được phép bật `effort_level`** |
+| Tín hiệu mạnh nhất | `expected_fp` ρ = 0.7180 (ảnh có box); đối chứng baseline `B0 sum(1-conf)` ρ = 0.7397 | ghi nhận trung bình: baseline đơn giản này cũng mạnh, cần trình bày trong demo |
+| **Brier (Bước 6.2)** | `p_tp` = **0.1609** vs `conf` thô = 0.1769 (**cải thiện 0.0160**); ECE 0.0815 vs 0.1390 | 10.233/10.233 box; riêng lớp `pedestrian` (537 box): 0.1695 vs 0.1900 |
+| Precision@k (`effort_proxy`+`expected_fp`) | k=25: **0.84** (công sửa cao ≥ P85), k=50: 0.76, k=100: 0.67; `B_full>0`: 1.00 | baseline `100 - quality_score` chỉ 0.04–0.18 |
+| Nhóm 0-box | 11 ảnh (1.1%), TB `B_full` = 7.36 (toàn bộ là FN `add`) | đúng quy tắc: không suy diễn `expected_fp=0` là không cần sửa |
+| **mAP@0.5 Test (`map50_all`)** | **25.85 → 29.70 → 32.25 → 33.30 → 34.26%** (vòng 1→5, Random seed 31) | điền đầy đủ `al_round_metrics.csv`, `test_evaluated=True` |
+| `ap50_scope` | *(trống)* | **thiếu** `test_slice_metadata.jsonl` (`timeofday`) — P4 chưa publish; ô `pedestrian × night` trong results.md để trống, không thay bằng số giả |
+| Tiêm lỗi Bước 6.4 | Đã ghép bảng P4 vào results.md (Mục 5) | `duplicate` recall 92.3%; `shift/scale/drop` < 33% — giới hạn đúng như phân tích P4 |
+
+### 6. Đang thiếu (ghi nhận, không suy diễn)
+
+1. **`test_slice_metadata.jsonl`** (`timeofday/weather/scene` cho Test + Calib) — P4 chưa có trên nhánh `v223/data` → chặn `ap50_scope` và ô hiệu chuẩn `pedestrian × night`.
+2. **`S1` trên `Calib`** (P1 chỉ gửi Test) + **GT Calib** → Bước 0.7 (`before_after.md`) cột "Sau" chưa chạy lại được.
+3. Nhánh **`Entropy`** và **`PAL`** các vòng 2–5 từ P2/P3 (đúng phạm vi bàn giao hiện tại của P2/P1/P3 — không xử lý).
+
+---
+
+## Lượt 3a — Tiếp nhận gói `P3_to_P2_round1_v2.zip` (Vòng 1 `shared_round1_seed31_p1`) — commit `f348e9a`
 
 ### Phần A — Gói `P3_to_P2_round1_v2.zip` (Vòng 1 `shared_round1_seed31_p1`)
 
@@ -69,10 +129,10 @@
 
 ---
 
-## Hạng mục còn chờ từ các thành viên khác (tính tới 22:50 ngày 08/12)
+## Hạng mục còn chờ từ các thành viên khác (cập nhật sau Lượt 3b)
 
-1. **Từ P4 (Hùng):** `GT` tập `Test` + bảng `B_full` (`edit_cost_v223.py`) + `m31/scope_v2.23.json` + `test_slice_metadata.jsonl` (`timeofday` cho `pedestrian × night`) + kết quả tiêm lỗi bản nhỏ (`fault_inject.py`).
-2. **Từ P1 (Duy):** `S1` (`predictions.jsonl`) trên `Calib` & `Test` (cùng 5 vòng Random theo gói `P5_to_P1_Test_Spec.zip` và các vòng PAL) + dữ liệu Fig. 2/Fig. 3.
-3. **Từ P3 (Cường):** `S2` (`assessments.jsonl`) trên `Calib` & `Test` đạt chuẩn `validate_pal_contract.py`.
-4. **Từ P2 (Nhật Anh):** Các gói bàn giao còn lại cho **`Entropy`** và **`PAL`** (và/hoặc `map50_all`, `ap50_scope` trên `Test` khi có GT `Test`), cộng thêm `rare_class_selected_pct` (có thể tự tính bằng `--pool-gt-dir` nếu có GT pool).
+1. **Từ P4 (Hùng):** `test_slice_metadata.jsonl` (`timeofday/weather/scene` cho 1.000 Test + 500 Calib) — *còn lại đã nhận đủ*: `GT Test` (1.000 file, hash khớp lock), bảng `B_full` T-04 (đối chiếu lại từ GT khớp 100%), `scope_v2.23.json`, `result_status.md`, tiêm lỗi Bước 6.4 (đều trên `origin/v223/data` @ `4fe6a8d`).
+2. **Từ P1 (Duy):** `S1` trên `Calib` (500 ảnh, để chạy lại Bước 0.7) và các vòng PAL; đã nhận đủ `S1` Test 5 vòng Random (`P1_to_P5_Random_Test.zip`) + cache AP.
+3. **Từ P3 (Cường):** `S2` + `clc_params` cho các vòng PAL 2→3/5 khi P2/P1 chạy xong; đã nhận đủ Vòng 1.
+4. **Từ P2 (Nhật Anh):** nhánh **`Entropy`** và **`PAL`** (hiện chỉ có `Random` 5 vòng — đã chấm đủ mAP Test).
 5. **Hoãn theo kế hoạch (Q16/Q17):** `m31_core/third_party/oc_cost.py` tạm hoãn theo Q16; `m31_core/adapters/cleanlab_adapter.py` (ObjectLab) triển khai ngày 10/12 theo Q17.
