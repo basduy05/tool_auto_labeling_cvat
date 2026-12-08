@@ -832,6 +832,253 @@ class EvalV223Tests(unittest.TestCase):
         self.assertEqual([r["n_labeled"] for r in pkg["rounds"]], [250, 500, 750, 1000, 1250])
         self.assertTrue(all(r["map50_all"] is None for r in pkg["rounds"]))
 
+    def test_p3_handoff_zip_calib_policy_clc_plot_and_leakage_refusal(self):
+        bdir = self.scratch / "p3_synth_bundle"
+        _build_synthetic_bundle(bdir)
+
+        s3_rows = [json.loads(ln) for ln in (bdir / "split_manifest.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
+        s2_rows = [json.loads(ln) for ln in (bdir / "assessments.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
+        calib_ids = [r["image_id"] for r in s3_rows if r["split"] == "calib"]
+
+        # Simulate P3 round 1 output where effort_policy was not yet locked (effort_proxy=None)
+        uncalibrated_s2 = []
+        for r in s2_rows:
+            row = dict(r)
+            row["calibration_status"] = "uncalibrated"
+            row["effort_proxy"] = None
+            row["effort_policy_id"] = None
+            uncalibrated_s2.append(row)
+
+        # Include 4 pool rows for P3 handoff selection tests alongside calib+test
+        s3_p3_rows = list(s3_rows)
+        p3_s2_rows = list(uncalibrated_s2)
+        pool_ids = []
+        for k in range(4):
+            pid = f"synth_pool_{k:03d}"
+            pool_ids.append(pid)
+            tmpl_s3 = dict(s3_rows[0])
+            tmpl_s3["image_id"] = pid
+            tmpl_s3["group_id"] = f"grp_pool_{k:03d}"
+            tmpl_s3["split"] = "pool"
+            s3_p3_rows.append(tmpl_s3)
+            tmpl_s2 = dict(uncalibrated_s2[0])
+            tmpl_s2["image_id"] = pid
+            tmpl_s2["boxes"] = [
+                {**bx, "box_id": f"{pid}_b{bi}"}
+                for bi, bx in enumerate(tmpl_s2["boxes"])
+            ]
+            p3_s2_rows.append(tmpl_s2)
+
+        s3_p3_path = self.scratch / "p3_split_manifest.jsonl"
+        with s3_p3_path.open("w", encoding="utf-8", newline="\n") as fh:
+            for row in s3_p3_rows:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+        pkg_src = self.scratch / "p3_pkg_src"
+        pkg_src.mkdir(parents=True, exist_ok=True)
+        with (pkg_src / "assessments.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+            for row in p3_s2_rows:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+        clc_params = {
+            "estimator_id": "lius_clc_v1:test12345678",
+            "estimator_family": "lius_clc_v1",
+            "score_definition_id": "tp_iou50_same_class_v1",
+            "feature_mode": "count_conf",
+            "features": ["log1p_pre_nms_count", "conf"],
+            "round_id": 1,
+            "pooled": {
+                "kind": "logistic",
+                "source": "pooled",
+                "coef": [0.35, 1.50],
+                "intercept": 2.50,
+                "mean": [1.60, 0.62],
+                "scale": [0.60, 0.20],
+                "n_tp": 260,
+                "n_fp": 52,
+            },
+            "per_class": {
+                "pedestrian": {
+                    "kind": "logistic",
+                    "source": "class",
+                    "coef": [0.65, 1.36],
+                    "intercept": 2.23,
+                    "mean": [1.75, 0.58],
+                    "scale": [0.60, 0.18],
+                    "n_tp": 18,
+                    "n_fp": 5,
+                }
+            },
+        }
+        _write_json(pkg_src / "clc_params.json", clc_params)
+        _write_json(pkg_src / "pal_report.json", {
+            "schema_version": "m31.pal.report.v1",
+            "run_id": uncalibrated_s2[0]["run_id"],
+            "source_round_id": 1,
+            "next_labeled_round": 2,
+            "checkpoint_sha256": "c" * 64,
+            "selection_context_id": "pal_ctx_test",
+            "calibration_holdout": {"brier": 0.145, "tp_rate": 0.76, "n_boxes": 50, "per_class": {"pedestrian": {"n": 10, "brier": 0.16}}},
+            "per_class": {"pedestrian": pool_ids[:2], "car": pool_ids[2:4]},
+        })
+        _write_json(pkg_src / "selection.json", {
+            "method": "pal",
+            "round_id": 2,
+            "seed": 31,
+            "budget": 4,
+            "selected_ids": pool_ids[:4],
+            "labeled_ids": pool_ids[:6],
+        })
+
+        p3_zip = self.scratch / "p3_handoff.zip"
+        with zipfile.ZipFile(p3_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fname in ["assessments.jsonl", "clc_params.json", "pal_report.json", "selection.json"]:
+                zf.write(pkg_src / fname, fname)
+
+        p3_out = self.scratch / "p3_out"
+        audit = eval_v223.verify_and_ingest_p3_handoff(
+            p3_zip,
+            s3_path=s3_p3_path,
+            out_dir=p3_out,
+        )
+        self.assertEqual(audit["n_s2_rows"], len(p3_s2_rows))
+        self.assertEqual(audit["calib_effort_policy"]["frozen_on_split"], "calib")
+        self.assertEqual(audit["calib_effort_policy"]["n_calib_images"], len(calib_ids))
+        self.assertTrue((p3_out / "calib_effort_policy_v1.json").is_file())
+        self.assertTrue((p3_out / "clc_params_r1.json").is_file())
+        self.assertTrue((p3_out / "p3_handoff_audit.md").is_file())
+
+        # Verify CLC Fig. 2 plotter accepts P3 clc_params.json schema directly
+        clc_png = self.scratch / "fig2_p3_clc.png"
+        sample_points = [
+            {"round_id": 1, "class_name": "pedestrian", "conf": 0.85, "pre_nms_count": 4.0, "is_tp": 1},
+            {"round_id": 1, "class_name": "pedestrian", "conf": 0.80, "pre_nms_count": 3.0, "is_tp": 1},
+            {"round_id": 1, "class_name": "pedestrian", "conf": 0.42, "pre_nms_count": 1.0, "is_tp": 0},
+            {"round_id": 1, "class_name": "pedestrian", "conf": 0.35, "pre_nms_count": 2.0, "is_tp": 0},
+            {"round_id": 1, "class_name": "pedestrian", "conf": 0.65, "pre_nms_count": 2.0, "is_tp": 1},
+        ]
+        by_round, norm_bounds = plot_v223._normalize_fig2_payload(
+            {**clc_params, "records": sample_points},
+            "pedestrian",
+        )
+        self.assertIn(1, norm_bounds)
+        self.assertTrue(plot_v223.plot_fig2_clc_boundary(by_round, norm_bounds, "pedestrian", clc_png))
+        self.assertTrue(clc_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+        # Verify evaluate_bundle applies frozen Calib effort_policy when S2 has effort_proxy=None
+        with (bdir / "assessments.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+            for row in uncalibrated_s2:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        summary = eval_v223.evaluate_bundle(
+            bundle_dir=bdir,
+            prereg_path=None,
+            out_md=None,
+            splits=("test",),
+            effort_policy_path=p3_out / "calib_effort_policy_v1.json",
+        )
+        self.assertEqual(
+            summary["run_metadata"]["effort_policy_id"],
+            audit["calib_effort_policy"]["effort_policy_id"],
+        )
+        test_rows = [r for r in summary["per_image"] if r["split"] == "test" and r["n_boxes"] > 0]
+        self.assertTrue(all(r["effort_proxy"] in ("low", "medium", "high") for r in test_rows))
+        self.assertTrue(all(r["effort_proxy_ord"] in (0, 1, 2) for r in test_rows))
+
+        # Verify refusal if selection.json leaks a calib/test image ID
+        bad_zip = self.scratch / "p3_bad_leak.zip"
+        _write_json(pkg_src / "selection.json", {
+            "method": "pal",
+            "round_id": 2,
+            "seed": 31,
+            "budget": 2,
+            "selected_ids": [pool_ids[0], calib_ids[0]],
+            "labeled_ids": [pool_ids[0], calib_ids[0]],
+        })
+        with zipfile.ZipFile(bad_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fname in ["assessments.jsonl", "clc_params.json", "pal_report.json", "selection.json"]:
+                zf.write(pkg_src / fname, fname)
+        with self.assertRaises(ContractError):
+            eval_v223.verify_and_ingest_p3_handoff(
+                bad_zip,
+                s3_path=s3_p3_path,
+            )
+
+    def test_p3_effort_policy_freeze_is_never_refit_on_later_round(self):
+        bdir = self.scratch / "p3_freeze"
+        _build_synthetic_bundle(bdir)
+        s3_path = bdir / "split_manifest.jsonl"
+        s2_rows = [json.loads(ln) for ln in (bdir / "assessments.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
+        pkg_src = self.scratch / "p3_freeze_src"
+        pkg_src.mkdir(parents=True, exist_ok=True)
+
+        def _build_round_package(round_id: int, efp_scale: float, zip_name: str) -> Path:
+            rows = []
+            for r in s2_rows:
+                row = dict(r)
+                row["round_id"] = round_id
+                row["effort_proxy"] = None
+                row["effort_policy_id"] = None
+                if row["expected_fp"] is not None:
+                    row["expected_fp"] = round(row["expected_fp"] * efp_scale, 6)
+                rows.append(row)
+            _write_jsonl(pkg_src / "assessments.jsonl", rows)
+            _write_json(pkg_src / "clc_params.json", {
+                "estimator_id": "lius_clc_v1:test", "round_id": round_id,
+                "pooled": {"source": "pooled", "coef": [0.3, 1.5], "intercept": 2.5,
+                           "mean": [1.6, 0.6], "scale": [0.6, 0.2], "n_tp": 20, "n_fp": 2},
+                "per_class": {},
+            })
+            _write_json(pkg_src / "pal_report.json", {
+                "run_id": f"round{round_id}", "source_round_id": round_id,
+                "next_labeled_round": round_id + 1, "checkpoint_sha256": "c" * 64,
+                "calibration_holdout": {"brier": 0.14, "tp_rate": 0.76, "n_boxes": 50, "per_class": {}},
+                "per_class": {},
+            })
+            _write_json(pkg_src / "selection.json", {
+                "method": "pal", "round_id": round_id + 1, "seed": 31,
+                "budget": 0, "selected_ids": [], "labeled_ids": [],
+            })
+            zp = self.scratch / zip_name
+            with zipfile.ZipFile(zp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fname in ["assessments.jsonl", "clc_params.json", "pal_report.json", "selection.json"]:
+                    zf.write(pkg_src / fname, fname)
+            return zp
+
+        out_dir = self.scratch / "p3_freeze_out"
+        r1 = eval_v223.verify_and_ingest_p3_handoff(_build_round_package(1, 1.0, "p3_r1.zip"), s3_path=s3_path, out_dir=out_dir)
+        frozen_bytes = (out_dir / "calib_effort_policy_v1.json").read_bytes()
+        self.assertIn("_r1:", r1["calib_effort_policy"]["effort_policy_id"])
+        self.assertIsNone(r1["frozen_policy_reused_from_round"])
+
+        # Re-running the same round may refresh the frozen file, never a later one.
+        eval_v223.verify_and_ingest_p3_handoff(_build_round_package(1, 1.0, "p3_r1_again.zip"), s3_path=s3_path, out_dir=out_dir)
+        self.assertEqual((out_dir / "calib_effort_policy_v1.json").read_bytes(), frozen_bytes)
+
+        r2 = eval_v223.verify_and_ingest_p3_handoff(_build_round_package(2, 3.0, "p3_r2.zip"), s3_path=s3_path, out_dir=out_dir)
+        self.assertEqual((out_dir / "calib_effort_policy_v1.json").read_bytes(), frozen_bytes)
+        self.assertEqual(r2["frozen_policy_reused_from_round"], 1)
+        self.assertEqual(r2["calib_effort_policy"]["effort_policy_id"], r1["calib_effort_policy"]["effort_policy_id"])
+        later = r2["calib_effort_policy"]["later_round_diagnostics"]
+        self.assertEqual(later["source_round_id"], 2)
+        self.assertGreater(
+            later["quantiles_not_applied"]["high_ge_p85"],
+            r1["calib_effort_policy"]["quantiles"]["high_ge_p85"],
+        )
+        self.assertTrue((out_dir / "clc_params_r2.json").is_file())
+        md_text = (out_dir / "p3_handoff_audit.md").read_text(encoding="utf-8")
+        self.assertIn("GIỮ NGUYÊN chính sách khóa từ vòng `1`", md_text)
+        self.assertIn("PAL từ P3 (`p3_r2.zip`)", md_text)
+
+    def test_real_p3_handoff_if_present(self):
+        real_zip = REPO.parent / "P3_to_P2_round1_v2.zip"
+        if not real_zip.is_file():
+            self.skipTest("P3_to_P2_round1_v2.zip not present in parent workspace")
+        audit = eval_v223.verify_and_ingest_p3_handoff(real_zip)
+        self.assertEqual(audit["n_s2_rows"], 11500)
+        self.assertEqual(audit["split_counts"], {"calib": 500, "pool": 10000, "test": 1000})
+        self.assertEqual(audit["n_selected"], 250)
+        self.assertEqual(audit["calib_effort_policy"]["n_calib_images"], 500)
+
 
 if __name__ == "__main__":
     unittest.main()

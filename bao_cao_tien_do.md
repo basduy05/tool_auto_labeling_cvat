@@ -1,9 +1,29 @@
-# Báo cáo tiến độ triển khai P5 — Nhánh `v223/eval` (Cập nhật Lượt 2)
+# Báo cáo tiến độ triển khai P5 — Nhánh `v223/eval` (Cập nhật Lượt 3)
 
 - **Người thực hiện:** Đỗ Huy Kiên (P5 — Đánh giá offline, thống kê, trực quan hóa & tự sinh báo cáo)
 - **Nhánh Git:** `v223/eval` (lượt 1: `72c9983`, tách từ `main` @ `413512c`)
-- **Thời gian hoàn thành lượt 2:** `2026-12-08 22:50 (UTC+07:00)`
-- **Review chéo dự kiến:** P4 — Phạm Mạnh Hùng (`origin/v223/data` @ `4af1fc3`)
+- **Thời gian hoàn thành lượt 3:** `2026-12-08` *(xem nhật ký ở cuối từng phần)*
+- **Review chéo dự kiến:** P4 — Phạm Mạnh Hùng (`origin/v223/data` @ `4fe6a8d`)
+
+---
+
+## Lượt 3 — Tiếp nhận gói P3 vòng 1, gói P1 Random Test và artifact P4 đã publish
+
+### Phần A — Gói `P3_to_P2_round1_v2.zip` (Vòng 1 `shared_round1_seed31_p1`)
+
+1. **Kiểm chứng hợp đồng S2 & chống lộ dữ liệu** ([`tools/eval_v223.py`](tools/eval_v223.py), hàm `verify_and_ingest_p3_handoff`):
+   - `11.500 / 11.500` dòng `assessments.jsonl` hợp lệ `s2_assessment.schema.json` + `no_ground_truth` (`pool=10.000`, `calib=500`, `test=1.000`), khớp `split_manifest_sha256 = 090643b3b9f3…`.
+   - Tập chọn vòng 2: `250` ảnh mới, **0** ảnh `calib`/`test` lọt vào tập chọn; tỷ lệ chọn lớp hiếm `49.6%` (`124/250`).
+2. **Khóa ngưỡng `effort_policy_id` trên `Calib` (không chạm `Test`)** — [`reports/m31_v223/calib_effort_policy_v1.json`](reports/m31_v223/calib_effort_policy_v1.json):
+   - `calib_efp_q50_q85_r1:8d142ac66964` — `low: expected_fp < 1.685983`, `medium: [1.685983, 3.259670)`, `high: >= 3.259670`.
+   - Tệp này từ Lượt 3 được **đưa vào Git** (trước đó bị `*.json` bỏ qua) để việc khóa ngưỡng có dấu vết thời gian *trước khi* đọc bất kỳ kết quả nào trên `Test`.
+3. **Khóa các hệ số CLC vòng 1 cho Fig. 2** — [`reports/m31_v223/clc_params_r1.json`](reports/m31_v223/clc_params_r1.json) (`lius_clc_v1:ee2f7b2c9ab6`: 6 lớp có CLC riêng, 4 lớp `bus/motorcycle/rider/train` fallback `pooled`).
+4. **Hai sửa đổi về tính đúng đắn & nguyên tắc đăng ký trước (Lượt 3):**
+   - **Không tái fit ngưỡng đã khóa:** khi nhận `S2` của các vòng PAL sau (2 → 3/5), hàm ingest **giữ nguyên** `calib_effort_policy_v1.json` của vòng đầu tiên được khóa; phân vị Calib của vòng sau chỉ ghi nhận chẩn đoán (`later_round_diagnostics`). Trước đó hàm sẽ ghi đè ngưỡng bằng phân vị của vòng mới — vi phạm nguyên tắc "không chỉnh ngưỡng sau khi đã có kết quả `Test`".
+   - **Báo cáo P3 không còn hard-code số liệu vòng 1:** tên gói, số `TP/FP` từng lớp CLC và danh sách lớp fallback được tính từ `clc_params.json` của chính gói (bản cũ in cố định `189 TP / 51 FP` cho mọi vòng).
+5. **Nối `box_id` vòng 2 PAL vào bảng chọn ảnh:** [`reports/m31_v223/al_selected_ids_by_round.json`](reports/m31_v223/al_selected_ids_by_round.json) (nhánh `pal`, vòng 2, `250` ảnh).
+6. **Kiểm chứng:** `python -X utf8 -m unittest discover -s tests -p "test_eval_v223.py" -v` → **PASSED (12/12 OK)**; chạy thật `--p2-handoff ../P2_Random_All_Rounds_Handoff.zip --p3-handoff ../P3_to_P2_round1_v2.zip` → `5/5` vòng P2 + `11.500` dòng P3, `effort_policy_id = calib_efp_q50_q85_r1:8d142ac66964`.
+7. **Ghi nhận:** [`reports/m31_v223/p3_handoff_audit.md`](reports/m31_v223/p3_handoff_audit.md).
 
 ---
 

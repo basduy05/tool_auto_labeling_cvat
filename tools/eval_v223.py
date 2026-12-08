@@ -926,6 +926,416 @@ def verify_and_ingest_p2_handoff(
     }
 
 
+def _find_zip_or_dir_member(names: Sequence[str], filename: str, label: str = "P3 handoff") -> str:
+    """Locate a member either at archive root or inside a single top-level directory."""
+    matches = [n for n in names if n == filename or n.endswith("/" + filename)]
+    if len(matches) != 1:
+        raise ContractError(f"Expected exactly 1 '{filename}' in {label}, found {len(matches)}: {matches}")
+    return matches[0]
+
+
+P4_DATA_REF = "origin/v223/data"
+
+
+def _git_show(ref: str, rel_path: str) -> bytes:
+    """Read one blob straight out of a git ref without touching the working tree."""
+    import subprocess
+
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(REPO_ROOT), "show", f"{ref}:{rel_path}"],
+            stderr=subprocess.DEVNULL,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise ContractError(f"Cannot read '{rel_path}' from git ref '{ref}' in {REPO_ROOT}") from exc
+
+
+def _git_rev_parse(ref: str) -> str:
+    import subprocess
+
+    return subprocess.check_output(["git", "-C", str(REPO_ROOT), "rev-parse", ref]).decode().strip()
+
+
+def _load_s3_rows_with_fallback(s3_path: Optional[Path]) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    """Load S3 split_manifest.jsonl from explicit path, local data/v223, or the P4 data branch."""
+    if s3_path is not None:
+        raw = Path(s3_path).read_bytes()
+    else:
+        local_s3 = REPO_ROOT / "data" / "v223" / "split_manifest.jsonl"
+        raw = (
+            local_s3.read_bytes()
+            if local_s3.is_file()
+            else _git_show(P4_DATA_REF, "data/v223/split_manifest.jsonl")
+        )
+    s3_sha = hashlib.sha256(raw).hexdigest()
+    rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    return _index_by_image_id(rows, "s3_split"), s3_sha
+
+
+def _classify_effort_proxy(expected_fp: float, p50: float, p85: float) -> str:
+    if expected_fp < p50:
+        return "low"
+    if expected_fp < p85:
+        return "medium"
+    return "high"
+
+
+P3_DOWNSTREAM_INPUTS: Tuple[Tuple[str, str], ...] = (
+    ("`S1` trên `Test` cùng vòng — P1 (Duy)", "lấy `xyxy`, `conf`, `class_name`, `pre_nms_count` qua `box_id`"),
+    ("`B_full` / `GT` tập `Test` — P4 (Hùng)", "cổng Q11 (`effort_proxy` vs `B_full`), `Precision@k`, Brier trên `Test`"),
+)
+P3_INPUT_PENDING = "*(chưa nhận — xem `p1_handoff_audit.md` / `p4_inputs_audit.md`)*"
+
+
+def _describe_clc_per_class(
+    clc_params: Dict[str, Any], target_class: str
+) -> Dict[str, Any]:
+    """Summarize which classes received a class-specific CLC versus the pooled fallback."""
+    per_class = clc_params.get("per_class") if isinstance(clc_params.get("per_class"), dict) else {}
+    pooled = clc_params.get("pooled") if isinstance(clc_params.get("pooled"), dict) else {}
+    params = {c: p for c, p in per_class.items() if isinstance(p, dict)}
+    own = sorted(c for c, p in params.items() if p.get("source") == "class")
+    fallback = sorted(c for c, p in params.items() if p.get("source") != "class")
+    target = params.get(target_class, {})
+    if target.get("source") == "class":
+        target_txt = f"`{target_class}` dùng CLC riêng: `{target.get('n_tp')} TP / {target.get('n_fp')} FP`"
+    elif target:
+        target_txt = f"`{target_class}` fallback sang `pooled` (thiếu mẫu)"
+    else:
+        target_txt = f"`{target_class}` không có trong `per_class`"
+    pooled_txt = (
+        f"`pooled`: `{pooled.get('n_tp')} TP / {pooled.get('n_fp')} FP`" if pooled else "`pooled`: N/A"
+    )
+    return {"own": own, "fallback": fallback, "target_txt": target_txt, "pooled_txt": pooled_txt}
+
+
+def render_p3_handoff_audit_md(audit: Dict[str, Any], handoff_status: Optional[Dict[str, str]] = None) -> str:
+    """Render p3_handoff_audit.md; handoff_status overrides the default 'pending' notes per downstream input."""
+    status = handoff_status or {}
+    pol = audit["calib_effort_policy"]
+    q = pol["quantiles"]
+    p50_efp, p85_efp = float(q["low_lt_p50"]), float(q["high_ge_p85"])
+    split_counts, zero = audit["split_counts"], audit["zero_box_by_split"]
+
+    def _count(bucket: Dict[str, int], split: str) -> int:
+        return int(bucket.get(split, 0))
+
+    clc, rare = audit["clc"], audit["rare"]
+    frozen_from = audit.get("frozen_policy_reused_from_round")
+    rare_line = (
+        f"- **Tỷ lệ chọn lớp hiếm (`train/bus/motorcycle/bicycle/rider`):** `{rare['pct']}%` (`{rare['n_rare']}/{audit['n_selected']}` ảnh — "
+        + ", ".join(f"{c}={rare['per_class'].get(c, 0)}" for c in ("motorcycle", "rider", "bicycle", "bus", "truck"))
+        + ")."
+        if rare["pct"] is not None
+        else "- **Tỷ lệ chọn lớp hiếm (`train/bus/motorcycle/bicycle/rider`):** N/A (gói không kèm `per_class` trong `pal_report.json`)."
+    )
+
+    md_lines = [
+        f"# Báo cáo tiếp nhận & kiểm chứng gói PAL từ P3 (`{audit['package']}`)",
+        "",
+        f"> **Thời điểm kiểm tra:** `{audit['generated_at']}`  ",
+        "> **Người thực hiện (P5):** Đỗ Huy Kiên (`v223/eval`)  ",
+        f"> **Run / Source Round:** `{audit['run_id']}` (vòng `{audit['source_round_id']}` → chọn vòng `{audit['next_labeled_round']}`) · Checkpoint SHA-256: `{str(audit['checkpoint_sha256'])[:12]}`",
+        "",
+        "## 1. Kiểm chứng hợp đồng S2 & chống lộ dữ liệu",
+        "",
+        f"- **Kiểm tra schema `s2_assessment.schema.json` + `no_ground_truth`:** **{audit['n_s2_rows']} / {audit['n_s3_rows']}** dòng hợp lệ 100% (`pool={_count(split_counts, 'pool')}`, `calib={_count(split_counts, 'calib')}`, `test={_count(split_counts, 'test')}`).",
+        f"- **Khớp `split_manifest_sha256`:** `True` (`{audit['split_manifest_sha256'][:12]}...`).",
+        f"- **Kiểm tra tập chọn vòng {audit['next_labeled_round']}:** `{audit['n_selected']}` ảnh mới (`labeled_ids={audit['n_labeled']}`), **0 ảnh `calib`/`test` lọt vào tập chọn**.",
+        rare_line,
+        f"- **Ảnh 0-box (`quality_score=null`):** `test={_count(zero, 'test')}`, `pool={_count(zero, 'pool')}`, `calib={_count(zero, 'calib')}`.",
+        "",
+        f"## 2. Khóa ngưỡng `Calib` (`effort_policy_id`) & CLC vòng {audit['source_round_id']}",
+        "",
+        "- **Trạng thái trong `assessments.jsonl` gốc:** `calibration_status='uncalibrated'`, `effort_proxy=null` (`EFFORT_POLICY_NOT_LOCKED`).",
+        f"- **Ngưỡng `effort_policy_id` đang khóa (không chạm `Test`):** `{pol['effort_policy_id']}`",
+    ]
+    if frozen_from is not None:
+        later = pol.get("later_round_diagnostics", {})
+        lq = later.get("quantiles_not_applied", {})
+        md_lines.append(
+            f"  - **GIỮ NGUYÊN chính sách khóa từ vòng `{frozen_from}`** (nguyên tắc đăng ký trước: ngưỡng không tái fit sau khi đã có kết quả `Test`). "
+            f"Phân vị Calib của vòng `{audit['source_round_id']}` (`p50={lq.get('low_lt_p50')}`, `p85={lq.get('high_ge_p85')}`) "
+            f"trên `{later.get('n_calib_images')}` ảnh chỉ ghi nhận chẩn đoán, **không** dùng."
+        )
+    md_lines.extend(
+        [
+            f"  - `low`: `expected_fp < {p50_efp:.6f}` (`p50 Calib`)",
+            f"  - `medium`: `{p50_efp:.6f} <= expected_fp < {p85_efp:.6f}`",
+            f"  - `high`: `expected_fp >= {p85_efp:.6f}` (`p85 Calib`)",
+            f"- **Diagnostic `Calib` holdout từ P3 (`{audit['n_calib_images']}` ảnh, `{clc['holdout_n_boxes']}` box):** Brier tổng = `{clc['holdout_brier']:.4f}` (TP rate `{clc['holdout_tp_rate']:.4f}`); riêng lớp `{DEFAULT_SCOPE['class_name']}` (`n={clc['target_holdout_n']}` box) Brier = `{clc['target_holdout_brier']:.4f}`.",
+            f"- **Hệ số CLC (`{clc['estimator_id']}`):** Đã trích xuất và chuẩn hóa cho Fig. 2 tại `clc_params_r{audit['source_round_id']}.json` ({clc['per_class']['target_txt']}; fallback {clc['per_class']['pooled_txt']}).",
+            f"- **Lớp dùng CLC riêng:** {', '.join(clc['per_class']['own']) or 'không có'} · **Lớp fallback `pooled`:** {', '.join(clc['per_class']['fallback']) or 'không có'}.",
+            "",
+            "## 3. Ghép nối để chạy `eval_v223.py` trên 1.000 ảnh `Test`",
+            "",
+            "| Đầu vào cần ghép | Dùng để | Trạng thái |",
+            "|---|---|---|",
+        ]
+    )
+    for label, purpose in P3_DOWNSTREAM_INPUTS:
+        md_lines.append(f"| {label} | {purpose} | {status.get(label, P3_INPUT_PENDING)} |")
+    md_lines.append("")
+    return "\n".join(md_lines)
+
+
+def verify_and_ingest_p3_handoff(
+    handoff_path: Path,
+    *,
+    s3_path: Optional[Path] = None,
+    out_dir: Optional[Path] = None,
+    merge_selected_ids_path: Optional[Path] = None,
+    handoff_status: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Validate P3 PAL handoff ZIP/dir, freeze Calib effort_policy_id, and emit Fig.2 CLC config."""
+    hp = Path(handoff_path)
+    names, read_bytes, close_fn = _open_handoff_reader(hp)
+    try:
+        sel_name = _find_zip_or_dir_member(names, "selection.json", hp.name)
+        rep_name = _find_zip_or_dir_member(names, "pal_report.json", hp.name)
+        clc_name = _find_zip_or_dir_member(names, "clc_params.json", hp.name)
+        s2_name = _find_zip_or_dir_member(names, "assessments.jsonl", hp.name)
+
+        selection = json.loads(read_bytes(sel_name).decode("utf-8-sig"))
+        pal_report = json.loads(read_bytes(rep_name).decode("utf-8-sig"))
+        clc_params = json.loads(read_bytes(clc_name).decode("utf-8-sig"))
+        s2_lines = [line for line in read_bytes(s2_name).decode("utf-8").splitlines() if line.strip()]
+    finally:
+        close_fn()
+
+    s3_all, s3_sha = _load_s3_rows_with_fallback(s3_path)
+    for label, obj in (("pal_report", pal_report), ("selection", selection)):
+        decl_sha = obj.get("split_manifest_sha256")
+        if decl_sha and decl_sha != s3_sha:
+            raise ContractError(f"{hp.name}: {label} split_manifest_sha256 mismatch")
+
+    pool_ids = {iid for iid, r in s3_all.items() if r["split"] == "pool"}
+    calib_ids = {iid for iid, r in s3_all.items() if r["split"] == "calib"}
+    test_ids = {iid for iid, r in s3_all.items() if r["split"] == "test"}
+
+    selected_ids = [str(x) for x in selection.get("selected_ids", [])]
+    labeled_ids = [str(x) for x in selection.get("labeled_ids", [])]
+    if len(selected_ids) != len(set(selected_ids)):
+        raise ContractError(f"{hp.name}: duplicate selected_ids in selection.json")
+    if not set(selected_ids).issubset(pool_ids) or not set(labeled_ids).issubset(pool_ids):
+        raise ContractError(f"{hp.name}: PAL selection leaked outside pool into calib/test")
+
+    # Validate all S2 rows strictly against s2_assessment.schema.json and no_ground_truth
+    s2_by_id: Dict[str, Dict[str, Any]] = {}
+    split_counts: Dict[str, int] = defaultdict(int)
+    zero_box_by_split: Dict[str, int] = defaultdict(int)
+    calib_efps: List[float] = []
+    calib_qscores: List[float] = []
+    priority_policies: set[str] = set()
+
+    for line in s2_lines:
+        row = json.loads(line)
+        check_schema(row, "s2_assessment", "S2/" + str(row.get("image_id")))
+        no_ground_truth(row, "S2/" + str(row.get("image_id")))
+        iid = str(row["image_id"])
+        if iid in s2_by_id:
+            raise ContractError(f"{hp.name}: duplicate image_id in S2: {iid}")
+        if iid not in s3_all:
+            raise ContractError(f"{hp.name}: S2 image_id not in S3: {iid}")
+        s2_by_id[iid] = row
+
+        sp = s3_all[iid]["split"]
+        split_counts[sp] += 1
+        if len(row["boxes"]) == 0:
+            zero_box_by_split[sp] += 1
+        if row.get("priority_policy_id"):
+            priority_policies.add(str(row["priority_policy_id"]))
+        if sp == "calib" and row["assessment_status"] in ("ok", "partial"):
+            if row["expected_fp"] is not None:
+                calib_efps.append(float(row["expected_fp"]))
+            if row["quality_score"] is not None:
+                calib_qscores.append(float(row["quality_score"]))
+
+    if set(s2_by_id) != set(s3_all):
+        raise ContractError(
+            f"{hp.name}: S2 coverage ({len(s2_by_id)}) does not match S3 ({len(s3_all)})"
+        )
+    if len(calib_efps) < 10:
+        raise ContractError(f"{hp.name}: insufficient Calib expected_fp samples ({len(calib_efps)})")
+
+    p50_efp = float(np.percentile(calib_efps, 50))
+    p85_efp = float(np.percentile(calib_efps, 85))
+    p15_qs = float(np.percentile(calib_qscores, 15)) if calib_qscores else None
+    p50_qs = float(np.percentile(calib_qscores, 50)) if calib_qscores else None
+
+    policy_core = {
+        "schema_version": "m31.v223.calib_effort_policy.v1",
+        "frozen_on_split": "calib",
+        "n_calib_images": len(calib_efps),
+        "n_calib_with_quality_score": len(calib_qscores),
+        "source_run_id": pal_report.get("run_id"),
+        "source_round_id": int(pal_report.get("source_round_id", 1)),
+        "checkpoint_sha256": pal_report.get("checkpoint_sha256"),
+        "estimator_id": clc_params.get("estimator_id"),
+        "priority_policy_id": sorted(priority_policies)[0] if priority_policies else None,
+        "priority_policy_note": "Batch AL selection uses pal_rank_v1; Calib pal_score is null without candidate context.",
+        "effort_metric": "expected_fp",
+        "quantiles": {"low_lt_p50": round(p50_efp, 6), "high_ge_p85": round(p85_efp, 6)},
+        "quality_score_calib_quantiles": {
+            "p15": round(p15_qs, 6) if p15_qs is not None else None,
+            "p50": round(p50_qs, 6) if p50_qs is not None else None,
+        },
+        "zero_detection_rule": "Images with 0 predicted boxes keep quality_score=null and decision=['review'] regardless of expected_fp=0.",
+    }
+    policy_digest = hashlib.sha256(
+        json.dumps(policy_core, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()[:12]
+    calib_policy = {
+        "effort_policy_id": f"calib_efp_q50_q85_r{policy_core['source_round_id']}:{policy_digest}",
+        **policy_core,
+    }
+
+    # Build Fig.2-compatible decision boundaries alongside original clc_params
+    src_round = int(clc_params.get("round_id", pal_report.get("source_round_id", 1)))
+    fig2_boundaries = []
+    for cls_name, params in clc_params.get("per_class", {}).items():
+        fig2_boundaries.append(
+            {
+                "round_id": src_round,
+                "class_name": cls_name,
+                "source": params.get("source"),
+                "beta0": params["intercept"],
+                "beta1": params["coef"][0],
+                "beta2": params["coef"][1],
+                "scaler_mean": params["mean"],
+                "scaler_scale": params["scale"],
+                "use_log1p": True,
+                "n_tp": params.get("n_tp"),
+                "n_fp": params.get("n_fp"),
+            }
+        )
+    clc_bundle = {
+        **clc_params,
+        "source_run_id": pal_report.get("run_id"),
+        "checkpoint_sha256": pal_report.get("checkpoint_sha256"),
+        "decision_boundaries_fig2": fig2_boundaries,
+    }
+
+    per_class_sel = {k: len(v) for k, v in pal_report.get("per_class", {}).items()}
+    n_rare_sel = sum(cnt for cls_n, cnt in per_class_sel.items() if cls_n in BDD10_RARE_CLASSES)
+    rare_sel_pct = round(100.0 * n_rare_sel / len(selected_ids), 2) if (per_class_sel and selected_ids) else None
+
+    cal_hold = pal_report.get("calibration_holdout") or {}
+    ped_cal = (cal_hold.get("per_class") or {}).get(DEFAULT_SCOPE["class_name"]) or {}
+    audit: Dict[str, Any] = {
+        "schema_version": "m31.v223.p3_handoff_audit.v1",
+        "package": hp.name,
+        "generated_at": datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M (%Z)"),
+        "run_id": pal_report.get("run_id"),
+        "source_round_id": src_round,
+        "next_labeled_round": int(selection["round_id"]),
+        "checkpoint_sha256": pal_report.get("checkpoint_sha256"),
+        "split_manifest_sha256": s3_sha,
+        "n_s2_rows": len(s2_by_id),
+        "n_s3_rows": len(s3_all),
+        "split_counts": dict(split_counts),
+        "zero_box_by_split": dict(zero_box_by_split),
+        "n_labeled": len(labeled_ids),
+        "n_selected": len(selected_ids),
+        "n_calib_images": len(calib_efps),
+        "rare_class_selected_pct": rare_sel_pct,
+        "rare": {"pct": rare_sel_pct, "n_rare": n_rare_sel, "per_class": per_class_sel},
+        "calib_effort_policy": calib_policy,
+        "frozen_policy_reused_from_round": None,
+        "clc": {
+            "estimator_id": clc_params.get("estimator_id"),
+            "per_class": _describe_clc_per_class(clc_params, DEFAULT_SCOPE["class_name"]),
+            "holdout_n_boxes": cal_hold.get("n_boxes"),
+            "holdout_brier": float(cal_hold.get("brier") or 0.0),
+            "holdout_tp_rate": float(cal_hold.get("tp_rate") or 0.0),
+            "target_holdout_n": ped_cal.get("n"),
+            "target_holdout_brier": float(ped_cal.get("brier") or 0.0),
+        },
+        "clc_bundle": clc_bundle,
+    }
+    if out_dir is not None:
+        odir = Path(out_dir)
+        odir.mkdir(parents=True, exist_ok=True)
+
+        # Pre-registration guard: a policy frozen on an earlier round is never re-fit on a later one.
+        policy_path = odir / "calib_effort_policy_v1.json"
+        frozen = _load_frozen_effort_policy(policy_path)
+        if frozen is not None and int(frozen.get("source_round_id") or 0) < policy_core["source_round_id"]:
+            calib_policy = dict(frozen)
+            calib_policy["later_round_diagnostics"] = {
+                "source_round_id": policy_core["source_round_id"],
+                "n_calib_images": policy_core["n_calib_images"],
+                "quantiles_not_applied": policy_core["quantiles"],
+                "note": "Thresholds stay frozen at the first locked round; later Calib quantiles are diagnostics only.",
+            }
+            audit["frozen_policy_reused_from_round"] = int(frozen["source_round_id"])
+        else:
+            policy_path.write_text(
+                json.dumps(calib_policy, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+        audit["calib_effort_policy"] = calib_policy
+        (odir / f"clc_params_r{src_round}.json").write_text(
+            json.dumps(clc_bundle, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+
+        # Optionally merge PAL Round 2 selected IDs into al_selected_ids_by_round.json
+        sel_target = merge_selected_ids_path or (odir / "al_selected_ids_by_round.json")
+        if sel_target.is_file():
+            existing_sel = json.loads(sel_target.read_text(encoding="utf-8"))
+        else:
+            existing_sel = {"schema_version": "m31.v223.al_selected_ids.v1", "methods": {}}
+        existing_sel["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
+        pal_bucket = existing_sel.setdefault("methods", {}).setdefault("pal", {})
+        pal_bucket[str(selection["round_id"])] = {
+            "round_id": int(selection["round_id"]),
+            "seed": int(selection.get("seed", 31)),
+            "n_selected": len(selected_ids),
+            "n_labeled": len(labeled_ids),
+            "source_round_id": src_round,
+            "checkpoint_sha256": pal_report.get("checkpoint_sha256"),
+            "selection_context_id": pal_report.get("selection_context_id"),
+            "per_class_selected_counts": per_class_sel,
+            "rare_class_selected_pct": rare_sel_pct,
+            "selected_ids": selected_ids,
+        }
+        sel_target.write_text(
+            json.dumps(existing_sel, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+
+        (odir / "p3_handoff_audit.md").write_text(
+            render_p3_handoff_audit_md(audit, handoff_status) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+
+    audit["s2_box_ids_by_split"] = {
+        sp: {iid: [str(b["box_id"]) for b in row["boxes"]] for iid, row in s2_by_id.items() if s3_all[iid]["split"] == sp}
+        for sp in sorted({r["split"] for r in s3_all.values()})
+    }
+    return audit
+
+
+def _load_frozen_effort_policy(path: Path) -> Optional[Dict[str, Any]]:
+    """Return an existing frozen policy document, or None when absent or unreadable."""
+    if not path.is_file():
+        return None
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        round_id = int(doc.get("source_round_id") or 0)
+        float(doc["quantiles"]["low_lt_p50"])
+        float(doc["quantiles"]["high_ge_p85"])
+    except (ValueError, KeyError, TypeError, AttributeError, OSError):
+        return None
+    doc["source_round_id"] = round_id
+    return doc
+
+
 def _resolve_gt_file(
     image_id: str,
     s3_row: Dict[str, Any],
@@ -1120,6 +1530,7 @@ def evaluate_bundle(
     allow_partial_split: bool = False,
     calib_s1_path: Optional[Path] = None,
     calib_gt_dir: Optional[Path] = None,
+    effort_policy_path: Optional[Path] = None,
     before_after_out: Optional[Path] = None,
     out_md: Optional[Path] = DEFAULT_OUT_MD,
     json_out: Optional[Path] = None,
@@ -1222,6 +1633,15 @@ def evaluate_bundle(
     external_b_full = load_b_full_table(b_full_path)
     rules = load_rules()
     inf_cfg = manifest.get("inference_config", {}) if manifest else {}
+    effort_policy_cfg: Optional[Dict[str, Any]] = None
+    if effort_policy_path is not None:
+        ep_raw = json.loads(Path(effort_policy_path).read_text(encoding="utf-8"))
+        q_block = ep_raw.get("quantiles", ep_raw)
+        effort_policy_cfg = {
+            "effort_policy_id": ep_raw.get("effort_policy_id"),
+            "low_lt_p50": float(q_block["low_lt_p50"]),
+            "high_ge_p85": float(q_block["high_ge_p85"]),
+        }
 
     gt_map: Dict[str, Dict[str, Any]] = {}
     b_full_map: Dict[str, Dict[str, Any]] = {}
@@ -1300,6 +1720,19 @@ def evaluate_bundle(
         b1_sig = baseline_signals(pred_v1, meta, rules, "B1")
 
         quality_val = float(s2_row["quality_score"]) if s2_row["quality_score"] is not None else None
+        expected_fp_val = float(s2_row["expected_fp"]) if s2_row["expected_fp"] is not None else None
+        effort_proxy_val = s2_row["effort_proxy"]
+        if (
+            effort_proxy_val is None
+            and effort_policy_cfg is not None
+            and expected_fp_val is not None
+            and s2_row["assessment_status"] in ("ok", "partial")
+        ):
+            effort_proxy_val = _classify_effort_proxy(
+                expected_fp_val,
+                effort_policy_cfg["low_lt_p50"],
+                effort_policy_cfg["high_ge_p85"],
+            )
         b0_val = b0_sig["quality_score"]
         b1_val = b1_sig["quality_score"]
 
@@ -1312,9 +1745,9 @@ def evaluate_bundle(
                 "calibration_status": s2_row["calibration_status"],
                 "quality_score": quality_val,
                 "neg_quality_score": (100.0 - quality_val) if quality_val is not None else None,
-                "expected_fp": float(s2_row["expected_fp"]) if s2_row["expected_fp"] is not None else None,
-                "effort_proxy": s2_row["effort_proxy"],
-                "effort_proxy_ord": EFFORT_ORDINAL.get(str(s2_row["effort_proxy"])) if s2_row["effort_proxy"] is not None else None,
+                "expected_fp": expected_fp_val,
+                "effort_proxy": effort_proxy_val,
+                "effort_proxy_ord": EFFORT_ORDINAL.get(str(effort_proxy_val)) if effort_proxy_val is not None else None,
                 "effort_level": s2_row["effort_level"],
                 "pal_score": float(s2_row["pal_score"]) if s2_row["pal_score"] is not None else None,
                 "priority_level": s2_row["priority_level"],
@@ -1488,6 +1921,7 @@ def evaluate_bundle(
             "n_target_slice_images": n_target_slice_images,
             "prereg_path": str(prereg_path) if prereg_path else None,
             "prereg_sha256": prereg_sha,
+            "effort_policy_id": effort_policy_cfg["effort_policy_id"] if effort_policy_cfg else None,
         },
         "scope": scope_cfg,
         "gates": {
@@ -1744,6 +2178,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Output directory for al_round_metrics.csv, al_selected_ids_by_round.json, and p2_handoff_audit.md",
     )
     parser.add_argument("--pool-gt-dir", type=Path, help="Optional pool GT dir for rare_class_selected_pct")
+    parser.add_argument(
+        "--p3-handoff",
+        type=Path,
+        help="P3 PAL handoff ZIP or directory (assessments.jsonl, clc_params.json, pal_report.json, selection.json)",
+    )
+    parser.add_argument(
+        "--p3-out-dir",
+        type=Path,
+        help="Output directory for calib_effort_policy_v1.json, clc_params_r*.json, and p3_handoff_audit.md",
+    )
+    parser.add_argument(
+        "--effort-policy",
+        type=Path,
+        help="Frozen Calib effort_policy JSON (calib_effort_policy_v1.json) to assign effort_proxy when S2 has null",
+    )
     parser.add_argument("--fault-injection", type=Path, help="Step 6.4 fault-injection summary JSON/CSV")
     parser.add_argument("--test-lock", type=Path, help="Path to data/v223/test.lock.json")
     parser.add_argument("--leakage-report", type=Path, help="Path to reports/m31_v223/leakage.json")
@@ -1761,7 +2210,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_arg_parser().parse_args(argv)
     p2_audit: Optional[Dict[str, Any]] = None
+    p3_audit: Optional[Dict[str, Any]] = None
     al_metrics_path = args.al_metrics
+    effort_policy_path = args.effort_policy
     if args.p2_handoff:
         p2_out_dir = args.p2_out_dir or (REPO_ROOT / "reports" / "m31_v223")
         p2_audit = verify_and_ingest_p2_handoff(
@@ -1772,22 +2223,45 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if al_metrics_path is None:
             al_metrics_path = p2_out_dir / "al_round_metrics.csv"
 
-    # Allow P2-handoff-only audit mode when no S1/S2/bundle is provided yet
+    if args.p3_handoff is not None:
+        p3_out_dir = args.p3_out_dir or (REPO_ROOT / "reports" / "m31_v223")
+        p3_audit = verify_and_ingest_p3_handoff(
+            args.p3_handoff,
+            s3_path=args.s3,
+            out_dir=p3_out_dir,
+        )
+        if effort_policy_path is None:
+            effort_policy_path = p3_out_dir / "calib_effort_policy_v1.json"
+
+    # Allow P2/P3-handoff-only audit mode when no S1/S2/bundle is provided yet
     if args.bundle is None and args.s1 is None and args.s2 is None and args.s3 is None:
-        if p2_audit is None:
-            raise ValueError("Provide --bundle, or --s1/--s2/--s3, or --p2-handoff")
-        print(
-            json.dumps(
+        if p2_audit is None and p3_audit is None:
+            raise ValueError("Provide --bundle, or --s1/--s2/--s3, or --p2-handoff, or --p3-handoff")
+        mode = (
+            "p2_p3_handoff_audit_only"
+            if (p2_audit is not None and p3_audit is not None)
+            else ("p3_handoff_audit_only" if p3_audit is not None else "p2_handoff_audit_only")
+        )
+        payload: Dict[str, Any] = {"status": "ok", "mode": mode}
+        if p2_audit is not None:
+            payload.update(
                 {
-                    "status": "ok",
-                    "mode": "p2_handoff_audit_only",
                     "packages": len(p2_audit["packages"]),
                     "rounds_verified": len(p2_audit["al_round_metrics_rows"]),
                     "p2_out_dir": str(args.p2_out_dir or (REPO_ROOT / "reports" / "m31_v223")),
-                },
-                ensure_ascii=False,
+                }
             )
-        )
+        if p3_audit is not None:
+            payload.update(
+                {
+                    "p3_rows_verified": p3_audit["n_s2_rows"],
+                    "p3_effort_policy_id": p3_audit["calib_effort_policy"]["effort_policy_id"],
+                    "p3_source_round_id": p3_audit["calib_effort_policy"]["source_round_id"],
+                    "p3_n_selected": p3_audit["n_selected"],
+                    "p3_out_dir": str(args.p3_out_dir or (REPO_ROOT / "reports" / "m31_v223")),
+                }
+            )
+        print(json.dumps(payload, ensure_ascii=False))
         return 0
 
     splits = [s.strip() for s in str(args.split).split(",") if s.strip()]
@@ -1810,6 +2284,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         allow_partial_split=args.allow_partial_split,
         calib_s1_path=args.calib_s1,
         calib_gt_dir=args.calib_gt_dir,
+        effort_policy_path=effort_policy_path,
         before_after_out=args.before_after_out,
         out_md=args.out,
         json_out=args.json_out,

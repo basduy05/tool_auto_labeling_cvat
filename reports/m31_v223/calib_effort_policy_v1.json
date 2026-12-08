@@ -1,0 +1,23 @@
+{
+  "effort_policy_id": "calib_efp_q50_q85_r1:8d142ac66964",
+  "schema_version": "m31.v223.calib_effort_policy.v1",
+  "frozen_on_split": "calib",
+  "n_calib_images": 500,
+  "n_calib_with_quality_score": 500,
+  "source_run_id": "shared_round1_seed31_p1",
+  "source_round_id": 1,
+  "checkpoint_sha256": "348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783",
+  "estimator_id": "lius_clc_v1:ee2f7b2c9ab6",
+  "priority_policy_id": "pal_rank_v1:high=selected,medium=candidate",
+  "priority_policy_note": "Batch AL selection uses pal_rank_v1; Calib pal_score is null without candidate context.",
+  "effort_metric": "expected_fp",
+  "quantiles": {
+    "low_lt_p50": 1.685983,
+    "high_ge_p85": 3.25967
+  },
+  "quality_score_calib_quantiles": {
+    "p15": 74.890298,
+    "p50": 83.451231
+  },
+  "zero_detection_rule": "Images with 0 predicted boxes keep quality_score=null and decision=['review'] regardless of expected_fp=0."
+}

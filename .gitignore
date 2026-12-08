@@ -113,6 +113,11 @@ m31/sam3_colab_config.local.json
 !reports/plans/pal_contract_validation.json
 !reports/plans/pal_fixture_contact_sheet.png
 
+# v2.23 PAL evaluation evidence (P5): small derived reports, metrics and figures only.
+# Real images, weights, embeddings and GT documents stay ignored.
+!reports/m31_v223/*.json
+!reports/m31_v223/plots/*.png
+
 # Local server process logs.
 /scratch/autocvat_server.log
 /reports/refactor/server_smoke.log

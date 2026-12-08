@@ -206,6 +206,16 @@ def _normalize_fig2_payload(
     if isinstance(raw, dict):
         for b in raw.get("decision_boundaries", []) or []:
             boundaries[int(b["round_id"])] = b
+        for b in raw.get("decision_boundaries_fig2", []) or []:
+            rid_b = int(b.get("round_id", raw.get("round_id", 1)))
+            if b.get("class_name") == target_class or rid_b not in boundaries:
+                boundaries[rid_b] = b
+        if isinstance(raw.get("per_class"), dict) and "round_id" in raw:
+            rid_raw = int(raw["round_id"])
+            if rid_raw not in boundaries:
+                chosen = raw["per_class"].get(target_class) or raw.get("pooled")
+                if isinstance(chosen, dict):
+                    boundaries[rid_raw] = chosen
         records = raw.get("boxes") or raw.get("records") or raw.get("points") or []
     elif isinstance(raw, list):
         records = raw
@@ -280,13 +290,19 @@ def _predict_boundary_grid(
     x1_grid = np.log1p(np.maximum(0.0, yy)) if use_log1p else yy
     x2_grid = xx
 
-    if boundary_cfg and all(k in boundary_cfg for k in ("beta0", "beta1", "beta2")):
-        # StandardScaler parameters optional
-        mean = boundary_cfg.get("scaler_mean", [0.0, 0.0])
-        scale = boundary_cfg.get("scaler_scale", [1.0, 1.0])
+    if boundary_cfg and (
+        all(k in boundary_cfg for k in ("beta0", "beta1", "beta2"))
+        or ("intercept" in boundary_cfg and isinstance(boundary_cfg.get("coef"), list) and len(boundary_cfg["coef"]) >= 2)
+    ):
+        mean = boundary_cfg.get("scaler_mean", boundary_cfg.get("mean", [0.0, 0.0]))
+        scale = boundary_cfg.get("scaler_scale", boundary_cfg.get("scale", [1.0, 1.0]))
+        beta0 = float(boundary_cfg.get("beta0", boundary_cfg.get("intercept")))
+        coef = boundary_cfg.get("coef")
+        beta1 = float(boundary_cfg["beta1"]) if "beta1" in boundary_cfg else float(coef[0])
+        beta2 = float(boundary_cfg["beta2"]) if "beta2" in boundary_cfg else float(coef[1])
         z1 = (x1_grid - float(mean[0])) / max(1e-8, float(scale[0]))
         z2 = (x2_grid - float(mean[1])) / max(1e-8, float(scale[1]))
-        logits = float(boundary_cfg["beta0"]) + float(boundary_cfg["beta1"]) * z1 + float(boundary_cfg["beta2"]) * z2
+        logits = beta0 + beta1 * z1 + beta2 * z2
         return 1.0 / (1.0 + np.exp(-np.clip(logits, -30.0, 30.0)))
 
     if len(np.unique(is_tp)) < 2 or len(is_tp) < 4:

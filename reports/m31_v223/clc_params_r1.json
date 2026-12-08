@@ -1,0 +1,433 @@
+{
+  "estimator_id": "lius_clc_v1:ee2f7b2c9ab6",
+  "estimator_family": "lius_clc_v1",
+  "score_definition_id": "tp_iou50_same_class_v1",
+  "feature_mode": "count_conf",
+  "features": [
+    "log1p_pre_nms_count",
+    "conf"
+  ],
+  "round_id": 1,
+  "C": 1.0,
+  "min_samples_per_class": 20,
+  "min_per_label": 5,
+  "reasons": [
+    "LIUS_POOLED_FALLBACK"
+  ],
+  "pooled": {
+    "kind": "logistic",
+    "source": "pooled",
+    "coef": [
+      0.3467327155,
+      1.4993201329
+    ],
+    "intercept": 2.5314130699,
+    "mean": [
+      1.6438907239,
+      0.6248951607
+    ],
+    "scale": [
+      0.6084257385,
+      0.2004608676
+    ],
+    "prior": 0.5,
+    "n_tp": 2600,
+    "n_fp": 519
+  },
+  "per_class": {
+    "pedestrian": {
+      "kind": "logistic",
+      "source": "class",
+      "coef": [
+        0.6508011881,
+        1.3650836445
+      ],
+      "intercept": 2.2359062995,
+      "mean": [
+        1.7593104288,
+        0.5877942224
+      ],
+      "scale": [
+        0.6026500936,
+        0.1844209505
+      ],
+      "prior": 0.5,
+      "n_tp": 189,
+      "n_fp": 51
+    },
+    "rider": {
+      "kind": "logistic",
+      "source": "pooled",
+      "coef": [
+        0.3467327155,
+        1.4993201329
+      ],
+      "intercept": 2.5314130699,
+      "mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "prior": 0.5,
+      "n_tp": 10,
+      "n_fp": 3
+    },
+    "car": {
+      "kind": "logistic",
+      "source": "class",
+      "coef": [
+        0.2596890201,
+        1.7383694081
+      ],
+      "intercept": 3.3827662167,
+      "mean": [
+        1.7625453365,
+        0.6630875042
+      ],
+      "scale": [
+        0.5828956129,
+        0.2043667676
+      ],
+      "prior": 0.5,
+      "n_tp": 1626,
+      "n_fp": 205
+    },
+    "truck": {
+      "kind": "logistic",
+      "source": "class",
+      "coef": [
+        0.6684278078,
+        1.0577145062
+      ],
+      "intercept": 2.7893297274,
+      "mean": [
+        1.836045119,
+        0.7076244874
+      ],
+      "scale": [
+        0.526022337,
+        0.2165735158
+      ],
+      "prior": 0.5,
+      "n_tp": 78,
+      "n_fp": 12
+    },
+    "bus": {
+      "kind": "logistic",
+      "source": "pooled",
+      "coef": [
+        0.3467327155,
+        1.4993201329
+      ],
+      "intercept": 2.5314130699,
+      "mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "prior": 0.5,
+      "n_tp": 28,
+      "n_fp": 3
+    },
+    "train": {
+      "kind": "logistic",
+      "source": "pooled",
+      "coef": [
+        0.3467327155,
+        1.4993201329
+      ],
+      "intercept": 2.5314130699,
+      "mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "prior": 0.5,
+      "n_tp": 0,
+      "n_fp": 0
+    },
+    "motorcycle": {
+      "kind": "logistic",
+      "source": "pooled",
+      "coef": [
+        0.3467327155,
+        1.4993201329
+      ],
+      "intercept": 2.5314130699,
+      "mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "prior": 0.5,
+      "n_tp": 10,
+      "n_fp": 0
+    },
+    "bicycle": {
+      "kind": "logistic",
+      "source": "class",
+      "coef": [
+        0.1352995241,
+        1.1096517168
+      ],
+      "intercept": 1.3230054554,
+      "mean": [
+        1.7930901186,
+        0.5796064509
+      ],
+      "scale": [
+        0.5643721169,
+        0.1700302316
+      ],
+      "prior": 0.5,
+      "n_tp": 30,
+      "n_fp": 11
+    },
+    "traffic light": {
+      "kind": "logistic",
+      "source": "class",
+      "coef": [
+        0.4855059172,
+        0.6829973644
+      ],
+      "intercept": 1.2825265739,
+      "mean": [
+        1.218691146,
+        0.5092315851
+      ],
+      "scale": [
+        0.5307107235,
+        0.1396013874
+      ],
+      "prior": 0.5,
+      "n_tp": 261,
+      "n_fp": 94
+    },
+    "traffic sign": {
+      "kind": "logistic",
+      "source": "class",
+      "coef": [
+        0.0944189197,
+        1.2571980536
+      ],
+      "intercept": 1.3349046636,
+      "mean": [
+        1.413597991,
+        0.5670459922
+      ],
+      "scale": [
+        0.5703360348,
+        0.172785927
+      ],
+      "prior": 0.5,
+      "n_tp": 368,
+      "n_fp": 140
+    }
+  },
+  "source_run_id": "shared_round1_seed31_p1",
+  "checkpoint_sha256": "348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783",
+  "decision_boundaries_fig2": [
+    {
+      "round_id": 1,
+      "class_name": "pedestrian",
+      "source": "class",
+      "beta0": 2.2359062995,
+      "beta1": 0.6508011881,
+      "beta2": 1.3650836445,
+      "scaler_mean": [
+        1.7593104288,
+        0.5877942224
+      ],
+      "scaler_scale": [
+        0.6026500936,
+        0.1844209505
+      ],
+      "use_log1p": true,
+      "n_tp": 189,
+      "n_fp": 51
+    },
+    {
+      "round_id": 1,
+      "class_name": "rider",
+      "source": "pooled",
+      "beta0": 2.5314130699,
+      "beta1": 0.3467327155,
+      "beta2": 1.4993201329,
+      "scaler_mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scaler_scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "use_log1p": true,
+      "n_tp": 10,
+      "n_fp": 3
+    },
+    {
+      "round_id": 1,
+      "class_name": "car",
+      "source": "class",
+      "beta0": 3.3827662167,
+      "beta1": 0.2596890201,
+      "beta2": 1.7383694081,
+      "scaler_mean": [
+        1.7625453365,
+        0.6630875042
+      ],
+      "scaler_scale": [
+        0.5828956129,
+        0.2043667676
+      ],
+      "use_log1p": true,
+      "n_tp": 1626,
+      "n_fp": 205
+    },
+    {
+      "round_id": 1,
+      "class_name": "truck",
+      "source": "class",
+      "beta0": 2.7893297274,
+      "beta1": 0.6684278078,
+      "beta2": 1.0577145062,
+      "scaler_mean": [
+        1.836045119,
+        0.7076244874
+      ],
+      "scaler_scale": [
+        0.526022337,
+        0.2165735158
+      ],
+      "use_log1p": true,
+      "n_tp": 78,
+      "n_fp": 12
+    },
+    {
+      "round_id": 1,
+      "class_name": "bus",
+      "source": "pooled",
+      "beta0": 2.5314130699,
+      "beta1": 0.3467327155,
+      "beta2": 1.4993201329,
+      "scaler_mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scaler_scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "use_log1p": true,
+      "n_tp": 28,
+      "n_fp": 3
+    },
+    {
+      "round_id": 1,
+      "class_name": "train",
+      "source": "pooled",
+      "beta0": 2.5314130699,
+      "beta1": 0.3467327155,
+      "beta2": 1.4993201329,
+      "scaler_mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scaler_scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "use_log1p": true,
+      "n_tp": 0,
+      "n_fp": 0
+    },
+    {
+      "round_id": 1,
+      "class_name": "motorcycle",
+      "source": "pooled",
+      "beta0": 2.5314130699,
+      "beta1": 0.3467327155,
+      "beta2": 1.4993201329,
+      "scaler_mean": [
+        1.6438907239,
+        0.6248951607
+      ],
+      "scaler_scale": [
+        0.6084257385,
+        0.2004608676
+      ],
+      "use_log1p": true,
+      "n_tp": 10,
+      "n_fp": 0
+    },
+    {
+      "round_id": 1,
+      "class_name": "bicycle",
+      "source": "class",
+      "beta0": 1.3230054554,
+      "beta1": 0.1352995241,
+      "beta2": 1.1096517168,
+      "scaler_mean": [
+        1.7930901186,
+        0.5796064509
+      ],
+      "scaler_scale": [
+        0.5643721169,
+        0.1700302316
+      ],
+      "use_log1p": true,
+      "n_tp": 30,
+      "n_fp": 11
+    },
+    {
+      "round_id": 1,
+      "class_name": "traffic light",
+      "source": "class",
+      "beta0": 1.2825265739,
+      "beta1": 0.4855059172,
+      "beta2": 0.6829973644,
+      "scaler_mean": [
+        1.218691146,
+        0.5092315851
+      ],
+      "scaler_scale": [
+        0.5307107235,
+        0.1396013874
+      ],
+      "use_log1p": true,
+      "n_tp": 261,
+      "n_fp": 94
+    },
+    {
+      "round_id": 1,
+      "class_name": "traffic sign",
+      "source": "class",
+      "beta0": 1.3349046636,
+      "beta1": 0.0944189197,
+      "beta2": 1.2571980536,
+      "scaler_mean": [
+        1.413597991,
+        0.5670459922
+      ],
+      "scaler_scale": [
+        0.5703360348,
+        0.172785927
+      ],
+      "use_log1p": true,
+      "n_tp": 368,
+      "n_fp": 140
+    }
+  ]
+}
