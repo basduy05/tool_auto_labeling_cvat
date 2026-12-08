@@ -63,3 +63,23 @@ Các tệp đã đối chiếu trong kho mã nguồn:
 2. **Detector thay thế đã chốt (Q5):** Sử dụng **YOLO11s pretrained COCO** (chưa từng học dữ liệu BDD100K), fine-tune sạch từ đầu trên tập khởi tạo và từng vòng `Pool` lấy từ **BDD100K `train`**.
 3. **Tập đánh giá cuối (`Test`):** Lấy 1.000 ảnh từ **BDD100K `val`**, chia theo nhóm video thật + lọc near-duplicate (`dHash` Hamming ≤ 6), khóa bằng SHA-256 (`data/v223/test.lock.json`) và chỉ đọc ở bước báo cáo cuối.
 4. Các số liệu cũ chạy bằng `bdd10_best.pt` sẽ được liệt kê và gán trạng thái chi tiết ở Bước 0.6 (`reports/m31_v223/result_status.md`).
+
+---
+
+## 5. Nguồn dữ liệu và cách chia (S3 v2.23)
+
+- **Ảnh nguồn:** `bdd100k_images_100k.zip` (SHA-256 file ZIP: `afd149eadb49657ef5ad7bb6e9d77cc8b7927a576ee2b475b720028274e02784`), sử dụng thư mục `100k/train` (cho `pool`) và `100k/val` (cho `calib` và `test`).
+- **Nhãn nguồn:** BDD100K 2018 per-image JSON trong `bdd100k_labels.zip` (SHA-256 file ZIP: `7f1f9043c70a6ff0788a323cfb914aeced109a37b7150740d670a347c881394a`), đọc từ `frames[0].objects[].box2d` (không phải bản Detection 2020).
+- **GT chuẩn hóa:** Schema `m31.pal.ground_truth.v1`, chỉ giữ 10 lớp BDD10 theo `configs/m31/scope_bdd10.json`. Các box có tọa độ không hợp lệ bị loại khi chuẩn hóa (`dropped_invalid_gt_boxes = 65`); file JSON BDD gốc không bị chỉnh sửa.
+- **Cách gom nhóm:** Ưu tiên tiền tố phiên BDD (8 ký tự hex đầu của `image_id`, `base_group_source = bdd_session_prefix`), hợp nhất thêm với trùng mã băm `SHA-256` và ảnh gần trùng `dHash Hamming <= 6`. Nhóm có ảnh nằm cả ở `train` lẫn `val` bị loại hoàn toàn (`excluded_cross_source_groups = 10`).
+- **Lấy mẫu:** `seed = 31`, `--max-scan-train 20000`, `--max-scan-val 2500` (đã quét thực tế `22.502` ảnh: `20.001` train + `2.501` val, gom thành `12.680` nhóm; chọn chính xác `10.000 pool` [250 ảnh `labeled_round = 1`] + `500 calib` + `1.000 test` thuộc `7.820` nhóm phiên độc lập).
+- **Kiểm tra gần trùng giữa các tập:** `dHash Hamming <= 6` và `cosine >= 0.93` của `fast_descriptor` (đặc trưng màu/gradient thủ công bằng OpenCV, **không phải** embedding của model học sâu), so toàn bộ cặp giữa các tập (`11.500/11.500` ảnh được kiểm tra; loại trước `202` nhóm `calib` và `3.525` nhóm `pool` vượt ngưỡng cosine với tập đã khóa).
+- **Mã băm định danh gói S3 & khóa Test:**
+  - `split_manifest_sha256`: `090643b3b9f373af40ca0870e1f6895baa7c34c555b6fb13d49e4c7fa85f0676`
+  - `test_count`: `1000`
+  - `test_ids_sha256`: `51fc6d108f30ed616a3ac58a1b1204ff4986043b5f8ff3bfeccc5012e1c0d5d3`
+- **Lệnh tái tạo:**
+  ```powershell
+  python -X utf8 tools/build_split_v223.py --data-root "F:\Projects\M31-Correction-Estimator\data\raw\bdd100k" --images-zip "F:\Projects\M31-Correction-Estimator\data\downloads\bdd100k_images_100k.zip" --labels-zip "F:\Projects\M31-Correction-Estimator\data\downloads\bdd100k_labels.zip" --pool-size 10000 --init-labeled 250 --calib-size 500 --test-size 1000 --max-scan-train 20000 --max-scan-val 2500 --seed 31 --workers 8
+  ```
+- **Commit nền:** `413512c` (nhánh làm việc `v223/data`).

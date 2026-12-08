@@ -2,12 +2,25 @@
   "schema_version": "m31.v2.split_leakage_check.v1",
   "passed": true,
   "n_records_checked": 11500,
-  "n_sessions": 11481,
+  "n_sessions": 7820,
   "group_leakage_count": 0,
+  "base_group_leakage_count": 0,
+  "sha256_leakage_count": 0,
   "cross_split_duplicate_count": 0,
+  "embedding_backend": "fast_descriptor",
+  "near_duplicate_check": {
+    "passed": true,
+    "dhash_images_checked": 11500,
+    "embedding_images_checked": 11500,
+    "dhash_hamming_threshold": 6,
+    "cosine_threshold": 0.93,
+    "embedding_backend": "fast_descriptor"
+  },
   "group_leaks": [],
+  "base_group_leaks": [],
   "cross_split_duplicates": [],
   "seed": 31,
   "dhash_hamming_thresh": 6,
-  "cosine_thresh": 0.93
+  "cosine_thresh": 0.93,
+  "split_manifest_sha256": "090643b3b9f373af40ca0870e1f6895baa7c34c555b6fb13d49e4c7fa85f0676"
 }
