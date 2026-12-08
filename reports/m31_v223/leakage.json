@@ -1,0 +1,13 @@
+{
+  "schema_version": "m31.v2.split_leakage_check.v1",
+  "passed": true,
+  "n_records_checked": 11500,
+  "n_sessions": 11481,
+  "group_leakage_count": 0,
+  "cross_split_duplicate_count": 0,
+  "group_leaks": [],
+  "cross_split_duplicates": [],
+  "seed": 31,
+  "dhash_hamming_thresh": 6,
+  "cosine_thresh": 0.93
+}
