@@ -1,0 +1,83 @@
+    // =========================================================================
+    // SMART FETCH PROXY (CHỐNG LỖI MIXED CONTENT TRÊN CVAT ONLINE HTTPS)
+    // =========================================================================
+    async function smartFetch(url, options = {}) {
+        const isHttpsPage = window.location.protocol === 'https:';
+        const isHttpTarget = url.startsWith('http://');
+
+        // Nếu trang là HTTPS và gọi tới AI server HTTP -> Dùng extension proxy bridge
+        if (isHttpsPage && isHttpTarget) {
+            return new Promise(async (resolve, reject) => {
+                const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 8);
+                const timeoutId = setTimeout(() => {
+                    window.removeEventListener('message', handler);
+                    fetch(url, options).then(resolve).catch(reject);
+                }, 35000);
+
+                function handler(e) {
+                    if (e.data && e.data.type === 'AUTOCVAT_PROXY_RESPONSE' && e.data.reqId === reqId) {
+                        clearTimeout(timeoutId);
+                        window.removeEventListener('message', handler);
+                        const r = e.data.response;
+                        if (!r) {
+                            reject(new Error('Extension proxy không phản hồi.'));
+                            return;
+                        }
+                        if (r.error === 'EXTENSION_CONTEXT_INVALIDATED') {
+                            console.warn('[AutoCVAT] Cầu nối Extension vừa được nạp lại/reload. Đang chuyển sang fetch trực tiếp...');
+                            fetch(url, options).then(resolve).catch(reject);
+                            return;
+                        }
+                        const mockResp = {
+                            ok: r.ok,
+                            status: r.status,
+                            statusText: r.statusText,
+                            json: async () => typeof r.data === 'object' ? r.data : JSON.parse(r.data),
+                            text: async () => typeof r.data === 'string' ? r.data : JSON.stringify(r.data)
+                        };
+                        resolve(mockResp);
+                    }
+                }
+
+                window.addEventListener('message', handler);
+
+                let bodyPayload = options.body;
+                let bodyHeaders = { ...(options.headers || {}) };
+
+                if (options.body instanceof FormData) {
+                    const jsonBody = {};
+                    for (const [key, val] of options.body.entries()) {
+                        if (val instanceof Blob) {
+                            const b64 = await new Promise((res) => {
+                                const rd = new FileReader();
+                                rd.onloadend = () => res(rd.result);
+                                rd.readAsDataURL(val);
+                            });
+                            jsonBody['image_base64'] = b64;
+                        } else {
+                            try {
+                                jsonBody[key] = JSON.parse(val);
+                            } catch (e) {
+                                jsonBody[key] = val;
+                            }
+                        }
+                    }
+                    bodyPayload = JSON.stringify(jsonBody);
+                    bodyHeaders['Content-Type'] = 'application/json';
+                }
+
+                window.postMessage({
+                    type: 'AUTOCVAT_PROXY_REQUEST',
+                    reqId: reqId,
+                    url: url,
+                    options: {
+                        method: options.method || 'GET',
+                        headers: bodyHeaders,
+                        body: bodyPayload
+                    }
+                }, '*');
+            });
+        }
+
+        return fetch(url, options);
+    }

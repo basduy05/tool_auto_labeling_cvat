@@ -1,0 +1,57 @@
+    const root = document.createElement('section');
+    root.id = 'autocvat-widget-root';
+    root.innerHTML = `
+        <header id="autocvat-drag-handle"><strong>AutoCVAT · PAL / BBox</strong>
+            <span id="autocvat-header-version">v${APP_VERSION}</span><button id="autocvat-collapse" title="Thu gọn / mở">−</button></header>
+        <div id="autocvat-body">
+            <p id="autocvat-status" role="status">Đang kết nối…</p>
+            <label>AI Server <input id="autocvat-server" type="url" aria-label="AI Server"></label>
+            <button id="autocvat-connect">Kết nối lại</button>
+            <hr><h3>1. Pre-label BBox</h3>
+            <p id="autocvat-job-info">Mở một Job CVAT, sau đó bấm Nạp Job.</p>
+            <button id="autocvat-load-job">Nạp Job / nhãn</button>
+            <label>Model đã cài <select id="autocvat-model"><option value="">Chờ kết nối server</option></select></label>
+            <div class="autocvat-row"><label>Frame <input id="autocvat-frame" type="number" min="0" step="1"></label>
+                <button id="autocvat-current-frame">Lấy frame hiện tại</button></div>
+            <div class="autocvat-row"><label>Confidence <input id="autocvat-conf" type="number" value="0.20" min="0.01" max="1" step="0.01"></label>
+                <label>IoU NMS <input id="autocvat-iou" type="number" value="0.65" min="0.01" max="1" step="0.01"></label></div>
+            <button id="autocvat-predict" class="primary">Chạy detector → xem preview</button>
+            <p class="note">Confidence không phải độ chính xác. Chỉ chạy model được chọn; thiếu weights sẽ báo lỗi.</p>
+            <div id="autocvat-preview" hidden>
+                <div id="autocvat-preview-image"></div><p id="autocvat-preview-info"></p>
+                <button id="autocvat-apply" class="primary">Xác nhận thêm BBox vào CVAT</button>
+                <button id="autocvat-download">Tải prediction JSON</button>
+            </div>
+            <button id="autocvat-undo">Hoàn tác lần thêm BBox gần nhất</button>
+            <p class="note">Chỉ thêm shape mới; giữ annotation, tracks, tags hiện có. CVAT sẽ tải lại sau khi ghi. Không ghi khi chưa xác minh trạng thái lưu.</p>
+            <hr><h3>2. Xem kết quả PAL (S2)</h3>
+            <p class="note">Nạp assessments.jsonl do pipeline PAL xuất. Bảng đọc nguyên kết quả; không tự tính score hoặc gán score của file này cho prediction vừa chạy.</p>
+            <input id="autocvat-s2-file" type="file" accept=".jsonl,.json">
+            <p id="autocvat-s2-summary">Chưa nạp S2. Thuật toán PAL mới chưa tích hợp vào backend.</p>
+            <div id="autocvat-s2-table" class="autocvat-scroll"></div>
+            <p class="note">Quality score chỉ xét các box đang có. pal_score dùng chọn ảnh; effort_proxy chưa phải công sửa thực tế. “—” là thiếu kết quả, không phải 0.</p>
+        </div>`;
+    const styles = document.createElement('style');
+    styles.id = 'autocvat-styles';
+    styles.textContent = `
+        #autocvat-widget-root{position:fixed;right:16px;top:60px;width:380px;max-width:calc(100vw - 24px);z-index:2147483000;background:#fff;color:#172033;border:1px solid #bdc7d8;border-radius:10px;box-shadow:0 10px 40px #15263a33;font:13px/1.45 system-ui,sans-serif;text-align:left}
+        #autocvat-widget-root *{box-sizing:border-box}#autocvat-widget-root [hidden]{display:none!important}
+        #autocvat-drag-handle{display:flex;align-items:center;gap:8px;padding:12px;background:#15263a;color:#fff;border-radius:9px 9px 0 0;cursor:move;touch-action:none}
+        #autocvat-header-version{margin-left:auto;font-size:11px}#autocvat-body{padding:12px;max-height:calc(100vh - 150px);overflow:auto}
+        #autocvat-widget-root h3{font-size:14px;margin:12px 0 8px}#autocvat-widget-root p{margin:8px 0}
+        #autocvat-widget-root label{display:block;margin:8px 0}#autocvat-widget-root input,#autocvat-widget-root select{display:block;width:100%;padding:6px;margin-top:3px;border:1px solid #b8c2d4;border-radius:4px;background:#fff;color:#172033;font:inherit}
+        #autocvat-widget-root button{font:inherit;border:1px solid #a8b5c9;border-radius:5px;background:#f3f6fb;color:#172033;padding:6px 9px;margin:3px 3px 3px 0;cursor:pointer}
+        #autocvat-widget-root button.primary{background:#165cbd;color:#fff;border-color:#165cbd}#autocvat-widget-root button:disabled{opacity:.5;cursor:wait}
+        #autocvat-widget-root .note{color:#59677c;font-size:11px}#autocvat-widget-root .autocvat-row{display:flex;align-items:end;gap:8px}#autocvat-widget-root .autocvat-row>*{flex:1;min-width:0}
+        #autocvat-widget-root hr{border:0;border-top:1px solid #dce2eb;margin:14px 0}#autocvat-status[data-error=true]{color:#b42318}
+        #autocvat-preview-image{position:relative}#autocvat-preview-image img{width:100%;display:block}#autocvat-preview-image svg{position:absolute;inset:0;width:100%;height:100%}
+        #autocvat-widget-root .autocvat-scroll{overflow:auto;max-height:260px}#autocvat-widget-root table{font:10px/1.4 monospace;border-collapse:collapse}#autocvat-widget-root td,#autocvat-widget-root th{border:1px solid #dce2eb;padding:5px;white-space:nowrap}`;
+    document.head.appendChild(styles);
+    document.body.appendChild(root);
+    const element = id => root.querySelector('#autocvat-' + id);
+    const statusMsg = element('status');
+    function status(message, error = false) {
+        statusMsg.textContent = message;
+        statusMsg.dataset.error = String(error);
+    }
+    element('server').value = CONFIG.serverUrl;

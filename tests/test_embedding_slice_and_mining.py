@@ -102,48 +102,14 @@ def test_auto_slice_matrix_and_mining_queue_guardrails():
     assert all(sel_frames[k + 1] - sel_frames[k] >= 2 for k in range(len(sel_frames) - 1))
 
 
-def test_mining_endpoints_and_hub_ui():
+def test_split_leakage_endpoint_remains_available():
     client = TestClient(server.app)
-    r_hub = client.get("/hub")
-    assert r_hub.status_code == 200
-    assert "btn-run-mining" in r_hub.text
-
-    # Create a widget job batch and run /m31/mining/analyze_batch on it
-    r_job = client.post(
-        "/m31/job/audit_batch",
-        json={
-            "job_id": 108,
-            "scope_id": "bdd10",
-            "baseline": "r2",
-            "frames": [
-                {"frame": i, "file_name": f"clipA_frame_{i:04d}.jpg", "image_width": 640, "image_height": 480,
-                 "boxes": [{"label": "car", "xyxy": [20 + i * 5, 20, 120 + i * 5, 110], "confidence": 0.8}]}
-                for i in range(6)
-            ],
-        },
-    )
-    assert r_job.status_code == 200
-    bid = r_job.json()["batch_id"]
-
-    r_mine = client.post("/m31/mining/analyze_batch", json={"batch_id": bid, "budget_pct": 50, "exploration_pct": 20})
-    assert r_mine.status_code == 200, r_mine.text
-    md = r_mine.json()
-    assert md["deduplication"]["n_total"] == 6
-    assert "rows" in md["slice_matrix"]
-    assert len(md["mining_queue"]["selected_batch"]) >= 1
-
-    r_leak = client.post(
-        "/m31/mining/check_split_leakage",
-        json={
-            "records": [
-                {"image_id": "x1", "file_name": "sessA_0001.jpg", "split": "train"},
-                {"image_id": "x2", "file_name": "sessA_0002.jpg", "split": "test"},
-            ]
-        },
-    )
-    assert r_leak.status_code == 200
-    assert r_leak.json()["passed"] is False
-    assert r_leak.json()["group_leakage_count"] == 1
+    response = client.post("/m31/mining/check_split_leakage", json={"records": [
+        {"image_id": "a", "file_name": "sessA_0001.jpg", "split": "train"},
+        {"image_id": "b", "file_name": "sessA_0002.jpg", "split": "test"}]})
+    assert response.status_code == 200
+    assert response.json()["passed"] is False
+    assert response.json()["group_leakage_count"] == 1
 
 
 def test_mining_queue_no_cost_paradox_and_ppal_rare_class_boost():
@@ -207,4 +173,3 @@ def test_mining_queue_no_cost_paradox_and_ppal_rare_class_boost():
     by_id_2 = {row["sample"]: row for row in q2["selected_batch"]}
     assert by_id_2["with_rider"]["ppal_diff_mult"] > by_id_2["car_only"]["ppal_diff_mult"]
     assert by_id_2["with_rider"]["P"] > by_id_2["car_only"]["P"]
-

@@ -1,0 +1,183 @@
+    async function backendJson(path, options = {}) {
+        const response = await smartFetch(CONFIG.serverUrl + path, options);
+        const text = await response.text();
+        let data;
+        try { data = JSON.parse(text); } catch { data = {detail: text}; }
+        if (!response.ok) throw new Error(`AI Server HTTP ${response.status}: ${typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data)}`);
+        return data;
+    }
+
+    async function connect() {
+        const url = new URL(element('server').value.trim());
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+            throw new Error('Địa chỉ AI Server phải là HTTP/HTTPS, không chứa thông tin đăng nhập.');
+        }
+        CONFIG.serverUrl = url.href.replace(/\/$/, '');
+        localStorage.setItem('autocvat_server_url', CONFIG.serverUrl);
+        const health = await backendJson('/health');
+        const models = health.installed_models || [];
+        const select = element('model');
+        const current = select.value;
+        select.replaceChildren();
+        for (const name of models) {
+            const option = document.createElement('option'); option.value = name; option.textContent = name;
+            select.appendChild(option);
+        }
+        if (models.includes(current)) select.value = current;
+        else if (models.includes('bdd10_best.pt')) select.value = 'bdd10_best.pt';
+        if (!models.length) {
+            const option = document.createElement('option'); option.value = ''; option.textContent = 'Chưa cài model BBox';
+            select.appendChild(option);
+        }
+        status(`Đã kết nối · ${health.device_name || health.device || 'CPU'} · ${models.length} model BBox đã cài.`);
+    }
+
+    async function loadJob() {
+        const job = await loadJobContext();
+        element('job-info').textContent = `Job ${job.id} · ${state.labels.length} nhãn BBox · frame ${job.start_frame}–${job.stop_frame}`;
+        const current = getCurrentFrameNumber();
+        element('frame').value = current ?? job.start_frame;
+        element('frame').min = job.start_frame;
+        element('frame').max = job.stop_frame;
+        state.preview = null;
+        element('preview').hidden = true;
+    }
+
+    function renderPreview(preview, blob) {
+        if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+        state.imageUrl = URL.createObjectURL(blob);
+        const host = element('preview-image'); host.replaceChildren();
+        const image = document.createElement('img'); image.src = state.imageUrl; image.alt = `Frame ${preview.frame}`;
+        host.appendChild(image);
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', `0 0 ${preview.width} ${preview.height}`);
+        for (const shape of preview.shapes) {
+            const [x1, y1, x2, y2] = shape.points;
+            const rect = document.createElementNS(ns, 'rect');
+            for (const [key, value] of Object.entries({x: x1, y: y1, width: x2-x1, height: y2-y1,
+                fill: 'none', stroke: '#ffcf33', 'stroke-width': Math.max(2, preview.width/500)})) rect.setAttribute(key, value);
+            const title = document.createElementNS(ns, 'title');
+            title.textContent = `${shape.label_name || shape.label_id} · confidence ${shape.confidence ?? '—'}`;
+            rect.appendChild(title); svg.appendChild(rect);
+        }
+        host.appendChild(svg);
+        element('preview').hidden = false;
+        element('preview-info').textContent = `Frame ${preview.frame} · ${preview.shapes.length} BBox · ${preview.model}. Chỉ ghi sau khi xác nhận.`;
+        element('apply').disabled = preview.shapes.length === 0;
+    }
+
+    async function predict() {
+        if (!state.job || String(state.job.id) !== String(getJobIdFromUrl())) await loadJob();
+        const frame = Number(element('frame').value);
+        const conf = Number(element('conf').value), iou = Number(element('iou').value);
+        const model = element('model').value;
+        if (!model) throw new Error('Cài weights và chọn model BBox trước.');
+        if (!Number.isInteger(frame) || frame < state.job.start_frame || frame > state.job.stop_frame) throw new Error('Frame ngoài phạm vi Job.');
+        if (!(conf > 0 && conf <= 1 && iou > 0 && iou <= 1)) throw new Error('Confidence/IoU phải trong (0, 1].');
+        state.preview = null;
+        element('preview').hidden = true;
+        const jobId = state.job.id;
+        const snapshot = await cvatJson(`/api/jobs/${jobId}/annotations/`);
+        const blob = await frameBlob(jobId, frame);
+        const form = new FormData(); form.append('file', blob, `frame_${frame}.jpg`);
+        form.append('task', 'detect'); form.append('model_name', model);
+        form.append('conf', String(conf)); form.append('iou', String(iou));
+        form.append('frame_number', String(frame));
+        form.append('label_mapping', JSON.stringify(state.labels.map(label => ({cvat_id: label.id, name: label.name}))));
+        const result = await backendJson('/predict', {method: 'POST', body: form});
+        if (String(getJobIdFromUrl()) !== String(jobId)) throw new Error('Job đã thay đổi trong lúc chạy; bỏ kết quả.');
+        if (!Number.isFinite(result.image_width) || !Number.isFinite(result.image_height) ||
+            !Array.isArray(result.shapes) || result.shapes.some(s => s.type !== 'rectangle')) throw new Error('Backend không trả kết quả BBox hợp lệ.');
+        const preview = {jobId, frame, snapshot, model: result.model_used || model,
+            width: result.image_width, height: result.image_height, shapes: result.shapes, result};
+        bboxCreatePayload(preview.shapes, state.labels, frame, snapshot.version);
+        state.preview = preview;
+        renderPreview(preview, blob);
+        status(`Đã chạy detector: ${preview.shapes.length} BBox. Kiểm tra preview trước khi thêm vào CVAT.`);
+    }
+
+    function action(id, handler) {
+        element(id).addEventListener('click', async () => {
+            if (state.busy) return;
+            state.busy = true;
+            const buttons = [...root.querySelectorAll('button')];
+            const previous = buttons.map(button => button.disabled);
+            buttons.forEach(button => { button.disabled = true; });
+            try { await handler(); } catch (error) { status(error.message || String(error), true); }
+            finally {
+                state.busy = false;
+                buttons.forEach((button, index) => { button.disabled = previous[index]; });
+                element('apply').disabled = !state.preview?.shapes.length;
+            }
+        });
+    }
+    action('connect', connect);
+    action('load-job', loadJob);
+    action('current-frame', () => {
+        const frame = getCurrentFrameNumber();
+        if (frame === null) throw new Error('Không đọc được frame đang mở; nhập số frame cần xử lý.');
+        element('frame').value = frame;
+    });
+    action('predict', predict);
+    action('apply', async () => {
+        const preview = state.preview;
+        if (!preview) throw new Error('Chạy detector để tạo preview trước.');
+        if (!confirm(`Thêm ${preview.shapes.length} BBox vào Job ${preview.jobId}, frame ${preview.frame}?\nCác annotation hiện có được giữ. Trang sẽ tải lại sau khi lưu.`)) return;
+        const count = await applyBBoxPreview(preview);
+        state.preview = null;
+        status(`Đã thêm ${count} BBox; đang tải lại CVAT. Có thể hoàn tác trong widget sau khi tải lại.`);
+        window.location.reload();
+    });
+    action('undo', async () => {
+        if (!confirm('Hoàn tác lần thêm BBox gần nhất? Chỉ xóa các shape do lần thêm đó tạo ra. Trang sẽ tải lại.')) return;
+        await undoLastBBoxApply();
+        window.location.reload();
+    });
+    action('download', () => {
+        if (!state.preview) throw new Error('Chưa có prediction.');
+        const blob = new Blob([JSON.stringify(state.preview.result, null, 2)], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a'); anchor.href = url; anchor.download = `prediction_frame_${state.preview.frame}.json`;
+        anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    element('s2-file').addEventListener('change', async event => {
+        const file = event.target.files[0]; if (!file) return;
+        try {
+            const rows = parsePalAssessments(await file.text());
+            renderPalAssessments(rows, element('s2-table'));
+            const fixtures = rows.filter(row => row.is_fixture).length;
+            element('s2-summary').textContent = `${file.name} · ${rows.length} ảnh · ${fixtures} fixture giả lập. Chỉ kiểm cấu trúc cơ bản trong trình duyệt; dùng validator để nghiệm thu S1–S4.`;
+        } catch (error) { element('s2-table').replaceChildren(); element('s2-summary').textContent = error.message; }
+    });
+    element('collapse').addEventListener('click', () => { element('body').hidden = !element('body').hidden; });
+    const popupMessage = event => {
+        if (event.source === window && event.data?.type === 'AUTOCVAT_SHOW_OR_TOGGLE') {
+            root.style.display = '';
+            element('body').hidden = !element('body').hidden;
+        }
+    };
+    window.addEventListener('message', popupMessage);
+    disposers.push(() => window.removeEventListener('message', popupMessage));
+
+    const dragHandle = element('drag-handle');
+    const move = event => {
+        if (!dragHandle.hasPointerCapture(event.pointerId)) return;
+        root.style.left = Math.max(0, Math.min(window.innerWidth - root.offsetWidth, event.clientX - state.dragX)) + 'px';
+        root.style.top = Math.max(0, Math.min(window.innerHeight - 40, event.clientY - state.dragY)) + 'px';
+        root.style.right = 'auto';
+    };
+    dragHandle.addEventListener('pointerdown', event => {
+        if (event.target.closest('button')) return;
+        const bounds = root.getBoundingClientRect(); state.dragX = event.clientX - bounds.left; state.dragY = event.clientY - bounds.top;
+        dragHandle.setPointerCapture(event.pointerId);
+    });
+    dragHandle.addEventListener('pointermove', move);
+    window.__AUTOCVAT_CLEANUP__ = () => {
+        disposers.forEach(dispose => dispose());
+        if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
+        root.remove(); styles.remove();
+    };
+    connect().catch(error => status(error.message + ' · Chạy python server.py trên máy cục bộ.', true));
+    if (getJobIdFromUrl()) loadJob().catch(error => status(error.message, true));
+})();

@@ -1,0 +1,1384 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AutoCVAT Assistant API Server",
+    "description": "BBox pre-labeling, quality/effort audit, PAL data contracts and dataset evaluation",
+    "version": "2.22.0"
+  },
+  "paths": {
+    "/status": {
+      "get": {
+        "summary": "Health Check",
+        "description": "Health check endpoint with hardware details and installed vs catalog models.",
+        "operationId": "health_check_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "description": "Health check endpoint with hardware details and installed vs catalog models.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Health Check",
+        "description": "Health check endpoint with hardware details and installed vs catalog models.",
+        "operationId": "health_check__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shutdown": {
+      "post": {
+        "summary": "Shutdown Server",
+        "description": "Gracefully shutdown the server process.",
+        "operationId": "shutdown_server_shutdown_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models/evaluate": {
+      "get": {
+        "summary": "Evaluate Models",
+        "description": "Installed BBox model metadata; does not measure model accuracy.",
+        "operationId": "evaluate_models_models_evaluate_get",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "detect",
+              "title": "Task"
+            }
+          },
+          {
+            "name": "labels",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Labels"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/load_model": {
+      "post": {
+        "summary": "Preload Model",
+        "operationId": "preload_model_load_model_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preload_model_load_model_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/predict": {
+      "post": {
+        "summary": "Predict Frame",
+        "description": "Single-model BBox inference; invalid inputs fail before model execution.",
+        "operationId": "predict_frame_predict_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_predict_frame_predict_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/predict_ab": {
+      "post": {
+        "summary": "Predict Ab Models",
+        "description": "Compare two detectors; fusion only suppresses boxes of the same class.",
+        "operationId": "predict_ab_models_predict_ab_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_predict_ab_models_predict_ab_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/coco_classes": {
+      "get": {
+        "summary": "Get Coco Classes",
+        "operationId": "get_coco_classes_coco_classes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widget.js": {
+      "get": {
+        "summary": "Get Widget Script",
+        "operationId": "get_widget_script_widget_js_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "Get Widget Script",
+        "operationId": "get_widget_script_widget_js_head",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/widget.user.js": {
+      "get": {
+        "summary": "Get Userscript",
+        "operationId": "get_userscript_widget_user_js_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/autocvat.user.js": {
+      "get": {
+        "summary": "Get Userscript",
+        "operationId": "get_userscript_autocvat_user_js_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/contract/presets": {
+      "get": {
+        "summary": "Api Get Contract Presets",
+        "description": "Lấy danh sách các preset hợp đồng dữ liệu chuẩn ODCS v3.2.",
+        "operationId": "api_get_contract_presets_qa_contract_presets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/contract/download/{preset_id}": {
+      "get": {
+        "summary": "Api Download Contract Preset",
+        "description": "Tải tệp hợp đồng dữ liệu chuẩn ODCS v3.2 dạng .yaml về máy.",
+        "operationId": "api_download_contract_preset_qa_contract_download__preset_id__get",
+        "parameters": [
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/contract/validate": {
+      "post": {
+        "summary": "Api Validate Contract",
+        "description": "Thẩm định tính hợp lệ của tệp YAML hợp đồng ODCS v3.2 tải lên.",
+        "operationId": "api_validate_contract_qa_contract_validate_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/job/audit": {
+      "post": {
+        "summary": "Api Qa Job Audit",
+        "description": "API Kiểm thử Toàn diện Toàn Job (Universal AutoQC Live Job):\nChạy 3 Tier (Cú pháp, Phân phối Entropy, Đánh giá rủi ro) kết hợp\nODCS v3.2 Data Contract & Pandera Schema Engine để trả về Cửa chặn Gate (Release / Hold / Rework).",
+        "operationId": "api_qa_job_audit_qa_job_audit_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/job/self_heal": {
+      "post": {
+        "summary": "Api Qa Job Self Heal",
+        "description": "API Tự chữa lành an toàn (Self-Healing) toàn Job:\nÁp dụng nắn tọa độ, cắt tràn viền, triệt tiêu trùng lặp và xuất Audit Trail bất biến.",
+        "operationId": "api_qa_job_self_heal_qa_job_self_heal_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/audit": {
+      "post": {
+        "summary": "Api Qa Audit",
+        "description": "API Kiểm thử chất lượng dữ liệu nhãn (Data QA Audit):\nQuét và phát hiện các lỗi sai hình học, trùng lặp, tràn biên và trả về phiên bản fixed.",
+        "operationId": "api_qa_audit_qa_audit_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/benchmark": {
+      "post": {
+        "summary": "Api Qa Benchmark",
+        "description": "API Chạy kiểm thử đo benchmark năng lực mô hình trên frame dữ liệu:\nĐo tốc độ phản hồi (Latency ms, FPS), đếm số đối tượng, và so sánh với Ground Truth.",
+        "operationId": "api_qa_benchmark_qa_benchmark_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_qa_benchmark_qa_benchmark_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/golden_dataset/evaluate": {
+      "post": {
+        "summary": "Api Evaluate Golden Dataset",
+        "description": "API Kiểm thử mô hình toàn diện dựa trên Golden Dataset (Dataset chuẩn đã gán nhãn, nén tệp zip):\nGiải nén, tự động nhận diện định dạng (CVAT XML, YOLO, COCO), chạy mô hình và tính toán\nAP@50 (COCOeval hoặc N/A), Precision, Recall, F1, Mean IoU và bảng per-class metrics.",
+        "operationId": "api_evaluate_golden_dataset_qa_golden_dataset_evaluate_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_api_evaluate_golden_dataset_qa_golden_dataset_evaluate_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/audit": {
+      "post": {
+        "summary": "M31 Audit Endpoint",
+        "description": "M31 pre-label audit endpoint.\n\nAccepts:\n  1) JSON matching m31.inference_request.v1 (strictly rejects GT fields with HTTP 400)\n  2) JSON with image_base64 (from HTTPS Extension Proxy smartFetch) -> detector or cvat_existing audit\n  3) Multipart image upload -> detector or cvat_existing audit -> m31_core audit",
+        "operationId": "m31_audit_endpoint_m31_audit_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_m31_audit_endpoint_m31_audit_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/dataset/{batch_id}/frames/{frame}": {
+      "get": {
+        "summary": "M31 Dataset Frame Report",
+        "operationId": "m31_dataset_frame_report_m31_dataset__batch_id__frames__frame__get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "frame",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Frame"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/telemetry/convert": {
+      "post": {
+        "summary": "M31 Telemetry Convert",
+        "description": "Aggregate raw autocvat.m31.telemetry.v1 events into 5-stage m31.pilot_telemetry.v1.",
+        "operationId": "m31_telemetry_convert_m31_telemetry_convert_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/dataset/upload_audit": {
+      "post": {
+        "summary": "M31 Dataset Upload Audit",
+        "description": "Upload a dataset .zip (images ± CVAT XML/YOLO/COCO prelabels), run M31 audit & cache session.",
+        "operationId": "m31_dataset_upload_audit_m31_dataset_upload_audit_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_m31_dataset_upload_audit_m31_dataset_upload_audit_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/dataset/split_plan": {
+      "post": {
+        "summary": "M31 Dataset Split Plan",
+        "description": "Preview how an audited batch will be partitioned into CVAT Tasks/Jobs.",
+        "operationId": "m31_dataset_split_plan_m31_dataset_split_plan_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/dataset/split_push_cvat": {
+      "post": {
+        "summary": "M31 Dataset Split Push Cvat",
+        "description": "Split audited dataset by M31 strategy and push directly into CVAT via REST API.",
+        "operationId": "m31_dataset_split_push_cvat_m31_dataset_split_push_cvat_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/dataset/{batch_id}/export": {
+      "get": {
+        "summary": "M31 Dataset Export",
+        "description": "Download Executive HTML Report, QA Queue CSV, Summary JSON, or Split CVAT XML ZIP.",
+        "operationId": "m31_dataset_export_m31_dataset__batch_id__export_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "html",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "strategy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "by_route",
+              "title": "Strategy"
+            }
+          },
+          {
+            "name": "segment_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Segment Size"
+            }
+          },
+          {
+            "name": "num_jobs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 3,
+              "title": "Num Jobs"
+            }
+          },
+          {
+            "name": "hybrid_filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Hybrid Filter"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/cvat/audit_task": {
+      "post": {
+        "summary": "M31 Cvat Audit Task",
+        "description": "Fetch an entire existing CVAT Task or Job via REST API and audit its pre-labels.",
+        "operationId": "m31_cvat_audit_task_m31_cvat_audit_task_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/cvat/apply_tags": {
+      "post": {
+        "summary": "M31 Cvat Apply Tags",
+        "description": "Apply M31 frame tags (m31:full/hybrid/manual/qc-required/zero-box) onto CVAT frames without altering boxes.",
+        "operationId": "m31_cvat_apply_tags_m31_cvat_apply_tags_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/job/audit_batch": {
+      "post": {
+        "summary": "M31 Job Audit Batch",
+        "description": "Audit existing annotations of the active CVAT Job submitted directly by the browser widget.",
+        "operationId": "m31_job_audit_batch_m31_job_audit_batch_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/m31/mining/check_split_leakage": {
+      "post": {
+        "summary": "M31 Mining Check Split Leakage",
+        "description": "Verify Slide 17 Grouped Split & Cross-Split Near-Duplicate Anti-Leakage Gate.",
+        "operationId": "m31_mining_check_split_leakage_m31_mining_check_split_leakage_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_api_evaluate_golden_dataset_qa_golden_dataset_evaluate_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "bdd10_best.pt"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task",
+            "default": "detect"
+          },
+          "conf": {
+            "type": "number",
+            "title": "Conf",
+            "default": 0.25
+          },
+          "iou_thresh": {
+            "type": "number",
+            "title": "Iou Thresh",
+            "default": 0.5
+          },
+          "max_images": {
+            "type": "integer",
+            "title": "Max Images",
+            "default": 100
+          },
+          "contract_preset": {
+            "type": "string",
+            "title": "Contract Preset",
+            "default": "day10_standard"
+          },
+          "contract_yaml": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Yaml"
+          },
+          "strict": {
+            "type": "boolean",
+            "title": "Strict",
+            "default": true
+          },
+          "expected_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_api_evaluate_golden_dataset_qa_golden_dataset_evaluate_post"
+      },
+      "Body_api_qa_benchmark_qa_benchmark_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "auto"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task",
+            "default": "detect"
+          },
+          "conf": {
+            "type": "number",
+            "title": "Conf",
+            "default": 0.2
+          },
+          "iou": {
+            "type": "number",
+            "title": "Iou",
+            "default": 0.65
+          },
+          "imgsz": {
+            "type": "integer",
+            "title": "Imgsz",
+            "default": 1280
+          },
+          "frame_number": {
+            "type": "integer",
+            "title": "Frame Number",
+            "default": 0
+          },
+          "ground_truth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground Truth"
+          }
+        },
+        "type": "object",
+        "title": "Body_api_qa_benchmark_qa_benchmark_post"
+      },
+      "Body_m31_audit_endpoint_m31_audit_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "yolo11n.pt"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "conf": {
+            "type": "number",
+            "title": "Conf",
+            "default": 0.25
+          },
+          "iou": {
+            "type": "number",
+            "title": "Iou",
+            "default": 0.65
+          },
+          "imgsz": {
+            "type": "integer",
+            "title": "Imgsz",
+            "default": 640
+          },
+          "scope_id": {
+            "type": "string",
+            "title": "Scope Id",
+            "default": "coco7_bdd10_fallback"
+          },
+          "export_xml": {
+            "type": "boolean",
+            "title": "Export Xml",
+            "default": false
+          },
+          "baseline": {
+            "type": "string",
+            "title": "Baseline",
+            "default": "B1"
+          },
+          "image_metadata": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Metadata"
+          },
+          "audit_mode": {
+            "type": "string",
+            "title": "Audit Mode",
+            "default": "detector"
+          },
+          "existing_boxes_json": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Boxes Json"
+          },
+          "compare_detector": {
+            "type": "boolean",
+            "title": "Compare Detector",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Body_m31_audit_endpoint_m31_audit_post"
+      },
+      "Body_m31_dataset_upload_audit_m31_dataset_upload_audit_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "weights/bdd10_best.pt"
+          },
+          "scope_id": {
+            "type": "string",
+            "title": "Scope Id",
+            "default": "bdd10"
+          },
+          "baseline": {
+            "type": "string",
+            "title": "Baseline",
+            "default": "r2"
+          },
+          "prelabel_mode": {
+            "type": "string",
+            "title": "Prelabel Mode",
+            "default": "auto"
+          },
+          "cross_check": {
+            "type": "boolean",
+            "title": "Cross Check",
+            "default": false
+          },
+          "qa_budget_pct": {
+            "type": "number",
+            "title": "Qa Budget Pct",
+            "default": 20.0
+          },
+          "conf": {
+            "type": "number",
+            "title": "Conf",
+            "default": 0.25
+          },
+          "iou": {
+            "type": "number",
+            "title": "Iou",
+            "default": 0.65
+          },
+          "imgsz": {
+            "type": "integer",
+            "title": "Imgsz",
+            "default": 640
+          },
+          "default_metadata": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Metadata"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_m31_dataset_upload_audit_m31_dataset_upload_audit_post"
+      },
+      "Body_predict_ab_models_predict_ab_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "model_a": {
+            "type": "string",
+            "title": "Model A",
+            "default": "yolo11m.pt"
+          },
+          "model_b": {
+            "type": "string",
+            "title": "Model B",
+            "default": "vinai_vehicle_best.pt"
+          },
+          "task_a": {
+            "type": "string",
+            "title": "Task A",
+            "default": "detect"
+          },
+          "task_b": {
+            "type": "string",
+            "title": "Task B",
+            "default": "detect"
+          },
+          "conf": {
+            "type": "number",
+            "title": "Conf",
+            "default": 0.2
+          },
+          "iou": {
+            "type": "number",
+            "title": "Iou",
+            "default": 0.65
+          },
+          "imgsz": {
+            "type": "integer",
+            "title": "Imgsz",
+            "default": 1280
+          },
+          "frame_number": {
+            "type": "integer",
+            "title": "Frame Number",
+            "default": 0
+          },
+          "label_mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Mapping"
+          },
+          "guideline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guideline"
+          }
+        },
+        "type": "object",
+        "title": "Body_predict_ab_models_predict_ab_post"
+      },
+      "Body_predict_frame_predict_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "auto"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task",
+            "default": "detect"
+          },
+          "conf": {
+            "type": "number",
+            "title": "Conf",
+            "default": 0.2
+          },
+          "iou": {
+            "type": "number",
+            "title": "Iou",
+            "default": 0.65
+          },
+          "imgsz": {
+            "type": "integer",
+            "title": "Imgsz",
+            "default": 1280
+          },
+          "minimize_points": {
+            "type": "boolean",
+            "title": "Minimize Points",
+            "default": true
+          },
+          "frame_number": {
+            "type": "integer",
+            "title": "Frame Number",
+            "default": 0
+          },
+          "default_label_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Label Id"
+          },
+          "label_mapping": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Mapping"
+          },
+          "guideline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guideline"
+          },
+          "parallel_pass": {
+            "type": "boolean",
+            "title": "Parallel Pass",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Body_predict_frame_predict_post"
+      },
+      "Body_preload_model_load_model_post": {
+        "properties": {
+          "model_name": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "bdd10_best.pt"
+          },
+          "strict": {
+            "type": "boolean",
+            "title": "Strict",
+            "default": false
+          },
+          "expected_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Sha256"
+          }
+        },
+        "type": "object",
+        "title": "Body_preload_model_load_model_post"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

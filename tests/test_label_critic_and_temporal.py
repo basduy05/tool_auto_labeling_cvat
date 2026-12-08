@@ -137,59 +137,6 @@ def test_temporal_mining_all_4_video_anomalies():
     assert res["clip_review_queue"][0]["clip_window"] == [0, 2]
 
 
-def test_critic_api_endpoints_catalog_frame_and_job(monkeypatch):
-    client = TestClient(server.app)
-
-    r_cat = client.get("/m31/critic/catalog")
-    assert r_cat.status_code == 200
-    assert "critics" in r_cat.json()
-
-    def fake_critic(img, model_name, **kwargs):
-        return {
-            "model_name": model_name,
-            "model_resolved": model_name.split("/")[-1],
-            "weights_sha256": "f" * 64 if "yolo11" in model_name else "a" * 64,
-            "family": "yolo11_coco" if "yolo11" in model_name else "yolo26s_bdd10",
-            "supported_classes": ["car", "truck", "pedestrian"],
-            "boxes": [{"box_id": "d0", "xyxy": [50.0, 50.0, 180.0, 160.0], "confidence": 0.91, "class_canonical": "car"}],
-        }
-
-    monkeypatch.setattr(server, "_run_single_critic_on_image", fake_critic)
-
-    img = np.zeros((320, 480, 3), dtype=np.uint8)
-    ok, enc = cv2.imencode(".jpg", img)
-    assert ok
-    b64 = base64.b64encode(enc.tobytes()).decode("ascii")
-
-    r_fr = client.post(
-        "/m31/critic/audit_frame",
-        json={
-            "image_base64": b64,
-            "image_id": "api_f0",
-            "existing_boxes": [],
-            "critic_models": ["weights/bdd10_best.pt", "yolo11m.pt"],
-            "source_model_name": "weights/bdd10_best.pt",
-            "use_mobilesam": False,
-        },
-    )
-    assert r_fr.status_code == 200, r_fr.text
-    ca = r_fr.json()["critic_audit"]
-    assert ca["tide_counts"]["suspected_missed"] == 1
-    assert ca["independence"]["self_referential_warning"] is False
-
-    r_job = client.post(
-        "/m31/critic/audit_job",
-        json={
-            "job_id": 55,
-            "frames": [
-                {"frame": 0, "file_name": "f0.jpg", "boxes": [{"label": "car", "xyxy": [10, 10, 80, 80]}]},
-                {"frame": 1, "file_name": "f1.jpg", "boxes": []},
-                {"frame": 2, "file_name": "f2.jpg", "boxes": [{"label": "car", "xyxy": [12, 10, 82, 80]}]},
-            ],
-        },
-    )
-    assert r_job.status_code == 200, r_job.text
-    assert r_job.json()["temporal_mining"]["summary"]["temporal_gap"] == 1
 
 
 def test_strict_source_detector_exclusion_and_wbf_objectlab():
@@ -241,4 +188,3 @@ def test_strict_source_detector_exclusion_and_wbf_objectlab():
     assert report["tide_counts"]["suspected_missed"] == 1
     assert "objectlab_score" in report["candidates"]["suspected_missed"][0]
     assert isinstance(report["objectlab_image_quality"], float)
-

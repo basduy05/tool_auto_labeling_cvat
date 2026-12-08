@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "profile": "pal",
+  "version": "2.22.0",
+  "http_status": 200,
+  "startup_seconds": 8.63,
+  "model_cache_empty": true
+}

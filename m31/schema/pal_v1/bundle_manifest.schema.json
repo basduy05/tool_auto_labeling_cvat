@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/pal_v1/bundle_manifest.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_version",
+    "is_fixture",
+    "run_id",
+    "round_id",
+    "detector_id",
+    "weights_sha256",
+    "class_mapping_id",
+    "class_names",
+    "inference_config",
+    "files",
+    "extensions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m31.pal.bundle.v1"
+    },
+    "contract_version": {
+      "const": "1.0"
+    },
+    "is_fixture": {
+      "type": "boolean"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "round_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "detector_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "weights_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "class_mapping_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "class_names": {
+      "const": [
+        "pedestrian",
+        "rider",
+        "car",
+        "truck",
+        "bus",
+        "train",
+        "motorcycle",
+        "bicycle",
+        "traffic light",
+        "traffic sign"
+      ]
+    },
+    "inference_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "imgsz",
+        "conf_threshold",
+        "nms_iou",
+        "pre_nms_topk",
+        "pre_nms_assign_iou",
+        "pre_nms_same_class"
+      ],
+      "properties": {
+        "imgsz": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "conf_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "nms_iou": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pre_nms_topk": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pre_nms_assign_iou": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pre_nms_same_class": {
+          "const": true
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "s1",
+        "s2",
+        "s3",
+        "embeddings",
+        "embedding_ids"
+      ],
+      "properties": {
+        "s1": {
+          "type": "string",
+          "minLength": 1
+        },
+        "s2": {
+          "type": "string",
+          "minLength": 1
+        },
+        "s3": {
+          "type": "string",
+          "minLength": 1
+        },
+        "embeddings": {
+          "type": "string",
+          "minLength": 1
+        },
+        "embedding_ids": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "extensions": {
+      "type": "object"
+    }
+  }
+}

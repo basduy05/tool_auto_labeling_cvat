@@ -1,0 +1,239 @@
+{
+  "exit_code": 1,
+  "records": [
+    {
+      "nodeid": "tests/test_t09_api.py::TestT09API::test_api_missing_metadata_manual_and_gt_rejected",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_t09_api.py::TestT09API::test_api_rejects_mismatched_envelope_and_unknown_baseline",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_t09_api.py::TestT09API::test_api_uses_same_core_and_forwards_metadata",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_t09_api.py::TestT09API::test_geometry_health_matches_existing_autocvat_rectangle_audit",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_label_critic_and_temporal.py::test_anti_circularity_self_referential_guard",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_label_critic_and_temporal.py::test_label_critic_4_tide_errors_sam_and_custom_ontology",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_label_critic_and_temporal.py::test_temporal_mining_all_4_video_anomalies",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_label_critic_and_temporal.py::test_critic_api_endpoints_catalog_frame_and_job",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_label_critic_and_temporal.py::test_strict_source_detector_exclusion_and_wbf_objectlab",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_hub_ui_and_telemetry_convert_endpoint",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_dataset_zip_upload_audit_split_and_exports",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "     +  where 422 = <Response [422 Unprocessable Entity]>.status_code"
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_cohere_explains_an_audit_with_followups_and_no_dataset_files",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json"
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_false_positive_suppression_ontology_and_flip_tta",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json"
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_widget_job_audit_batch_and_gt_guard",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json"
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_cvat_bridge_audit_task_and_apply_tags_mocked",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "     +  where 502 = <Response [502 Bad Gateway]>.status_code"
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_dev_local_update_check_job_export_and_zip_popup_parity",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json"
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_m31_audit_cvat_existing_empty_and_crosscheck",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json"
+    },
+    {
+      "nodeid": "tests/test_hub_api_and_cvat_bridge.py::test_per_category_dataset_evaluation_and_html_report",
+      "phase": "call",
+      "outcome": "failed",
+      "reason": "E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json"
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_sam3_hardware_preflight_guard_p1000_vs_rtx4080_vs_cpu",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_sam3_offline_jsonl_roundtrip_and_audit_frame_endpoint",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_sam3_gpu_worker_app_health_and_predict",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_quick_tunnel_log_uses_only_the_assigned_worker_url[ERR Post \"https://api.trycloudflare.com/tunnel\": EOF\\n-None]",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_quick_tunnel_log_uses_only_the_assigned_worker_url[INF | https://api.trycloudflare.com |\\n-None]",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_quick_tunnel_log_uses_only_the_assigned_worker_url[log2-https://team-worker.trycloudflare.com]",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_quick_tunnel_429_keeps_the_same_origin_and_backs_off[2-True]",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_quick_tunnel_429_keeps_the_same_origin_and_backs_off[4-False]",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_named_tunnel_uses_fixed_hostname_and_passes_secret_only_in_environment",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_waits_for_its_own_worker_before_publishing_a_named_tunnel",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_worker_retries_oom_with_smaller_prompt_batches_and_no_partial_results",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_sam3_colab_notebook_pair_toggle_and_ui_deduplication",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_github_mode_opens_the_published_commit_matching_the_local_notebook",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_direct_colab_url_persistence_and_one_cell_notebook_and_json_pair",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_shared_team_gpu_registry_auto_connect_opt_out_and_team_key_security",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_hybrid_colab_keeps_personal_worker_until_explicit_team_switch",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_personal_failure_does_not_resend_frame_to_team",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_shared_colab_retry_accepts_new_team_url_after_restart",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_notebook_personal_is_authenticated_and_does_not_publish_registry",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_colab_update_only_runs_a_newer_verified_worker_and_keeps_form_values",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    },
+    {
+      "nodeid": "tests/test_sam3_critic.py::test_team_key_never_persisted_in_committed_config",
+      "phase": "call",
+      "outcome": "passed",
+      "reason": null
+    }
+  ]
+}

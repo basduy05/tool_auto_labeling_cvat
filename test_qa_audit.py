@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from server import audit_annotations, box_iou, is_remote_newer, parse_and_evaluate_golden_dataset
+from server import audit_annotations, box_iou, parse_and_evaluate_golden_dataset
 
 
 class DataQAAuditTests(unittest.TestCase):
@@ -67,17 +67,6 @@ class DataQAAuditTests(unittest.TestCase):
         self.assertGreater(res["error_count"], 0)
         # Hộp dị tật bị loại bỏ khỏi fixed_shapes
         self.assertEqual(len(res["fixed_shapes"]), 0)
-
-    def test_version_newer_logic_prevents_false_update_banner(self):
-        # Local v2.10.0 vs Remote v2.9.8: KHÔNG được báo update
-        self.assertFalse(is_remote_newer("2.9.8", "2.10.0"))
-        self.assertFalse(is_remote_newer("v2.9.8", "v2.10.0"))
-        # Local v2.10.0 vs Remote v2.10.0: Bằng nhau không báo update
-        self.assertFalse(is_remote_newer("2.10.0", "2.10.0"))
-        # Local v2.10.0 vs Remote v2.10.1: Phải báo update
-        self.assertTrue(is_remote_newer("2.10.1", "2.10.0"))
-        self.assertTrue(is_remote_newer("v2.11.0", "v2.10.0"))
-        self.assertTrue(is_remote_newer("v3.0.0", "v2.10.0"))
 
     def test_golden_dataset_parser_and_evaluation(self):
         # Tạo ảnh giả lập hợp lệ bằng PIL

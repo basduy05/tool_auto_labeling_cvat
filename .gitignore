@@ -104,3 +104,23 @@ m31/sam3_team_key.local
 m31/cohere_api_key.local
 m31/cohere-key-*.local
 m31/sam3_colab_config.local.json
+
+# Small synthetic PAL contract fixtures only; keep real BDD images and weights ignored.
+!tests/fixtures/pal_v223/**
+!requirements-pal-contract.txt
+!requirements-runtime.txt
+!requirements-pal.txt
+!reports/refactor/*.json
+!web_client/sources.json
+!tools/build/
+!tools/build/*.py
+
+# Referenced planning/fixture evidence, without admitting real datasets.
+!reports/plans/autocvat_structure_inventory.json
+!reports/plans/autocvat_refactor_baseline_checks.json
+!reports/plans/pal_contract_validation.json
+!reports/plans/pal_fixture_contact_sheet.png
+
+# Local server process logs.
+/scratch/autocvat_server.log
+/reports/refactor/server_smoke.log

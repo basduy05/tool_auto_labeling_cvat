@@ -1,6 +1,8 @@
 # Quy Tắc Cập Nhật & Quản Lý Phiên Bản (Versioning Rules)
 ## Dự Án: AutoCVAT Assistant (Team A-005)
 
+> Cập nhật sau refactor PAL/BBox (08/12/2026): nguồn widget là `web_client/src/`; builder chung ở `tools/build/extension.py`. `bump_version.py` sửa source rồi build, không sửa `server.py` và không xóa ZIP lịch sử. Luồng hiện tại được mô tả ở [runbook](docs/runbooks/Develop_and_Verify.md); các mô tả thao tác nội bộ theo bản v2 cũ bên dưới chỉ còn là tham khảo lịch sử.
+
 Tài liệu này quy định chuẩn mực quản lý phiên bản, quy trình nâng cấp và cơ chế đồng bộ tự động cho toàn bộ hệ thống **AutoCVAT Assistant** (gồm Backend API Server, Browser Extension, Tampermonkey Userscript và DevTools Snippet).
 
 ---

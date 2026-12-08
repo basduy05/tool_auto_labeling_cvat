@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>AutoCVAT PAL/BBox — UI preview</title>
+<style>body{margin:40px;background:#edf2f8;color:#172033;font:16px/1.6 system-ui,sans-serif}main{max-width:600px}code{background:white;padding:3px 6px}</style>
+<main><h1>AutoCVAT PAL/BBox</h1><p>Bản xem trước giao diện sau thu gọn.</p>
+<p>Trang này dùng health giả lập, không kết nối CVAT, không chạy detector và không ghi annotation.</p>
+<p>Phần bên phải là widget được build từ <code>web_client/src/</code>. Mở Job CVAT thật để nạp nhãn và ảnh frame.</p></main>
+<script>
+window.fetch = async url => new Response(JSON.stringify(String(url).endsWith('/health') ?
+    {device_name:'CPU · MOCK PREVIEW',installed_models:[],profile:'pal'} : {detail:'UI preview only'}),
+    {status:String(url).endsWith('/health')?200:404,headers:{'Content-Type':'application/json'}});
+</script><script src="../../web_client/devtools_snippet.js"></script></html>

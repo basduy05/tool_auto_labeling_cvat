@@ -1,0 +1,22 @@
+[
+  {
+    "path": "autocvat/api/routes/mining.py",
+    "symbol": "m31_mining_analyze_batch"
+  },
+  {
+    "path": "autocvat/services/labels.py",
+    "symbol": "resolve_face_labels"
+  },
+  {
+    "path": "autocvat/services/image_processing.py",
+    "symbol": "simplify_mask_to_polygon"
+  },
+  {
+    "path": "autocvat/services/image_processing.py",
+    "symbol": "mask_to_cvat_rle"
+  },
+  {
+    "path": "autocvat/services/lifecycle.py",
+    "symbol": "_ensure_local_sam3_worker_running"
+  }
+]

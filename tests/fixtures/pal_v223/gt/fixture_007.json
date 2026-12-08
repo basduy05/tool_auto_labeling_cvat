@@ -1,0 +1,19 @@
+{
+  "schema_version": "m31.pal.ground_truth.v1",
+  "image_id": "fixture_007",
+  "is_fixture": true,
+  "image_width": 320,
+  "image_height": 180,
+  "boxes": [
+    {
+      "gt_id": "g000",
+      "xyxy": [
+        0,
+        0,
+        320,
+        180
+      ],
+      "class_name": "motorcycle"
+    }
+  ]
+}

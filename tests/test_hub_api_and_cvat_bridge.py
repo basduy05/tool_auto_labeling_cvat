@@ -1,4 +1,4 @@
-﻿"""Integration tests for M31 Control Hub API, telemetry conversion, and CVAT REST bridge."""
+"""Integration tests for M31 Control Hub API, telemetry conversion, and CVAT REST bridge."""
 
 from __future__ import annotations
 
@@ -18,11 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLE_IMAGES = sorted((ROOT / "data" / "raw" / "bdd100k" / "images" / "100k" / "val").glob("*.jpg"))[:2]
 
 
-def test_hub_ui_and_telemetry_convert_endpoint():
+def test_telemetry_convert_endpoint():
     client = TestClient(server.app)
-    r_hub = client.get("/hub")
-    assert r_hub.status_code == 200
-    assert "M31 Control Hub" in r_hub.text
 
     payload = {
         "events": [
@@ -90,156 +87,6 @@ def test_dataset_zip_upload_audit_split_and_exports():
         assert ctype in er.headers.get("content-type", "")
 
 
-def test_cohere_explains_an_audit_with_followups_and_no_dataset_files(monkeypatch, tmp_path):
-    from m31_core import cohere_explain
-
-    monkeypatch.setattr(server, "_M31_HUB_BATCHES", {})
-    monkeypatch.delenv("COHERE_API_KEY", raising=False)
-    key_file = tmp_path / "cohere_api_key.local"
-    monkeypatch.setattr(cohere_explain, "KEY_FILE", key_file)
-    client = TestClient(server.app, base_url="http://localhost:5000", client=("127.0.0.1", 50000))
-    batch = client.post("/m31/job/audit_batch", json={
-        "job_id": 68,
-        "scope_id": "bdd10",
-        "qa_budget_pct": 100,
-        "frames": [
-            {"frame": 0, "file_name": "private-data-name.jpg", "image_width": 640, "image_height": 480, "boxes": []},
-            {"frame": 1, "file_name": "private-frame-2.jpg", "image_width": 640, "image_height": 480,
-             "boxes": [{"label": "car", "xyxy": [15, 80, 110, 170]}]},
-        ],
-    })
-    assert batch.status_code == 200, batch.text
-    route = f"/m31/dataset/{batch.json()['batch_id']}/explain"
-    context = client.get(route + "/context")
-    assert context.status_code == 200
-    assert context.json()["dataset_name"] == "CVAT_Job_68"
-    assert set(context.json()["qa_queue"][0]) == {"rank", "file_name"}
-    frame_route = route.removesuffix("/explain") + "/frames/1"
-    frame_report = client.get(frame_route).json()
-    assert frame_report["frame"] == 1
-    assert frame_report["job_id"] == "68"
-    assert frame_report["file_name"] == "private-frame-2.jpg"
-    assert frame_report["n_boxes"] == 1
-    assert frame_report["box_decisions"] == {"review": 1}
-    assert len(frame_report["box_details"]) == 1
-    assert frame_report["box_details"][0]["label"] == "car"
-    assert frame_report["box_details"][0]["width_px"] == 95.0
-    assert frame_report["box_details"][0]["height_px"] == 90.0
-    assert frame_report["box_details"][0]["action"] == "review"
-    assert "missing_confidence" in frame_report["risk_reasons"]
-    assert client.get(frame_route.removesuffix("/1") + "/50").status_code == 404
-    assert "http://localhost:*" in client.get("/hub/cohere-embed").headers["content-security-policy"]
-    assert client.get("/hub").headers["content-security-policy"] == "frame-ancestors 'self'"
-    zero_box_rank = next(row["rank"] for row in batch.json()["qa_queue"] if row["n_boxes"] == 0)
-    question = {"question": "Vì sao ảnh này cần xem lại?", "qa_rank": zero_box_rank}
-    outgoing = []
-
-    def fake_post(url, *, json, headers, timeout, allow_redirects):
-        assert url == "https://api.cohere.com/v2/chat"
-        assert headers["Authorization"] == "Bearer fixture-only-key"
-        assert allow_redirects is False
-        outgoing.append(json)
-        user_msg = json["messages"][-1]["content"]
-        if "=== FRAME" in user_msg:
-            return type("CohereResponse", (), {"status_code": 200, "json": lambda self: {
-                "message": {"content": [{"type": "text", "text": "=== FRAME 0 ===\nZero-box frame 0.\n=== FRAME 1 ===\nCheck Object box_0 car."}]},
-            }})()
-        return type("CohereResponse", (), {"status_code": 200, "json": lambda self: {
-            "message": {"content": [{"type": "text", "text": "Rà xem có đối tượng bị bỏ sót."}]},
-        }})()
-
-    monkeypatch.setattr(cohere_explain.requests, "post", fake_post)
-    settings = "/m31/cohere/settings"
-    assert client.get(settings).json() == {"configured": False, "source": "none"}
-    assert client.post(route, json=question).status_code == 503
-
-    key = "fixture-only-key"
-    external = {"Origin": "https://outside.invalid"}
-    assert client.put(settings, json={"api_key": key}, headers=external).status_code == 403
-    assert client.get(settings, headers={"Origin": "chrome-extension://autocvat-local-test"}).status_code == 200
-    assert client.get(settings, headers={"Origin": "http://localhost:8080"}).status_code == 200
-    assert not key_file.exists()
-    assert client.put(settings, json={"api_key": "invalid key"}).status_code == 422
-    saved = client.put(settings, json={"api_key": key})
-    assert saved.status_code == 200
-    assert saved.json() == {"configured": True, "source": "local"}
-    assert saved.headers["cache-control"] == "no-store"
-    assert key not in saved.text
-    assert key_file.read_text(encoding="utf-8").strip() == key
-    assert client.post(route, json=question, headers=external).status_code == 403
-    assert client.post(route, json={**question, "qa_rank": 50}).status_code == 404
-    assert client.post(route, json={**question, "history": [{"role": "system", "content": "x"}]}).status_code == 422
-    assert outgoing == []
-
-    initial = client.post(route, json=question)
-    assert initial.status_code == 200, initial.text
-    answer = initial.json()["answer"]
-    assert answer == "Rà xem có đối tượng bị bỏ sót."
-    system = outgoing[0]["messages"][0]["content"]
-    context = json.loads(system.split("Dữ liệu audit: ", 1)[1])
-    assert context["zero_box_images"] == 1
-    assert context["qa_reason_counts"]["zero_box"] == 1
-    assert context["qa_reason_counts"]["missing_metadata"] == 1
-    assert context["qa_reason_counts"]["missing_confidence"] == 1
-    assert context["focused_qa_item"]["n_boxes"] == 0
-    assert "private-data-name" not in system
-
-    followup = client.post(route, json={
-        **question,
-        "question": "Tôi nên kiểm tra gì trước?",
-        "history": [
-            {"role": "user", "content": question["question"]},
-            {"role": "assistant", "content": answer},
-        ],
-    })
-    assert followup.status_code == 200
-    turns = outgoing[1]["messages"]
-    assert [turn["role"] for turn in turns] == ["system", "user", "assistant", "user"]
-    assert turns[2]["content"] == answer
-
-    assert client.post(frame_route + "/explain", headers=external).status_code == 403
-    assert client.post(frame_route + "/explain").json()["answer"] == answer
-    focused = json.loads(outgoing[-1]["messages"][0]["content"].split("Dữ liệu audit: ", 1)[1])["focused_frame"]
-    assert focused["frame"] == 1 and focused["n_boxes"] == 1
-    assert focused["box_decisions"] == {"review": 1}
-    assert "box_details" in focused and len(focused["box_details"]) == 1
-    assert "file_name" not in focused
-    calls = len(outgoing)
-    assert client.post(frame_route + "/explain").json()["answer"] == answer
-    assert len(outgoing) == calls
-
-    # Test /explain with frame parameter attaches focused_frame + box_details
-    frame_chat = client.post(route, json={"question": "Check frame 1 object?", "frame": 1})
-    assert frame_chat.status_code == 200
-    fc_sys = json.loads(outgoing[-1]["messages"][0]["content"].split("Dữ liệu audit: ", 1)[1])
-    assert fc_sys["job_id"] == "68"
-    assert fc_sys["focused_frame"]["frame"] == 1
-    assert "file_name" not in fc_sys["focused_frame"]
-
-    # Test multi-pass /explain_full and incremental /explain_pass endpoints without file_name leakage
-    full_resp = client.post(route.removesuffix("/explain") + "/explain_full")
-    assert full_resp.status_code == 200, full_resp.text
-    full_json = full_resp.json()
-    assert full_json["passes"] == 2
-    assert "0" in full_json["frame_explanations"] and "1" in full_json["frame_explanations"]
-    assert "private-data-name" not in outgoing[-1]["messages"][0]["content"]
-
-    pass_ov = client.post(route.removesuffix("/explain") + "/explain_pass", json={"pass_type": "overview", "detail_mode": "concise"})
-    assert pass_ov.status_code == 200, pass_ov.text
-    assert pass_ov.json()["detail_mode"] == "concise" and pass_ov.json()["overview"]
-
-    pass_fr = client.post(route.removesuffix("/explain") + "/explain_pass", json={"pass_type": "frames", "frames": [1], "detail_mode": "detailed"})
-    assert pass_fr.status_code == 200, pass_fr.text
-    assert "1" in pass_fr.json()["frame_explanations"]
-    assert "private-frame-2.jpg" not in outgoing[-1]["messages"][0]["content"]
-
-    monkeypatch.setenv("COHERE_API_KEY", "environment-fixture")
-    assert client.get(settings).json() == {"configured": True, "source": "environment"}
-    assert client.delete(settings).status_code == 409
-    monkeypatch.delenv("COHERE_API_KEY")
-    assert client.delete(settings).json() == {"configured": False, "source": "none"}
-    assert not key_file.exists()
-    assert client.post(route, json=question).status_code == 503
 
 
 def test_false_positive_suppression_ontology_and_flip_tta():
@@ -376,14 +223,8 @@ def test_cvat_bridge_audit_task_and_apply_tags_mocked(monkeypatch):
     assert tag_res.json()["tags_created"] >= 2
 
 
-def test_dev_local_update_check_job_export_and_zip_popup_parity():
+def test_job_export_and_zip_popup_parity():
     client = TestClient(server.app)
-
-    r_upd = client.get("/api/update/check")
-    assert r_upd.status_code == 200
-    upd = r_upd.json()
-    assert upd["local_mode"] == "dev_local_changes"
-    assert upd["has_update"] is False
 
     # Audit a widget job and immediately export split_xml_zip from its generated batch_id
     r_job = client.post(
@@ -413,7 +254,7 @@ def test_dev_local_update_check_job_export_and_zip_popup_parity():
     with zipfile.ZipFile(ROOT / "AutoCVAT_Extension.zip", "r") as ext_zip:
         popup_members = [n for n in ext_zip.namelist() if n.endswith("popup.html")]
         assert popup_members
-        assert "btn-open-hub" in ext_zip.read(popup_members[0]).decode("utf-8")
+        assert "btn-open-hub" not in ext_zip.read(popup_members[0]).decode("utf-8")
 
 
 def test_m31_audit_cvat_existing_empty_and_crosscheck(monkeypatch):

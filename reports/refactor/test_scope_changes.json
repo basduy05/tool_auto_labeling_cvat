@@ -1,0 +1,12 @@
+[
+  {
+    "path": "tests/test_hub_api_and_cvat_bridge.py",
+    "removed_test": "test_cohere_explains_an_audit_with_followups_and_no_dataset_files",
+    "reason": "Feature explicitly removed; replacement removal checks in tests/contract"
+  },
+  {
+    "path": "tests/test_label_critic_and_temporal.py",
+    "removed_test": "test_critic_api_endpoints_catalog_frame_and_job",
+    "reason": "Feature explicitly removed; replacement removal checks in tests/contract"
+  }
+]

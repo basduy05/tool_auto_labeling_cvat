@@ -1,0 +1,40 @@
+    function parsePalAssessments(text) {
+        const trimmed = text.trim();
+        const rows = trimmed.startsWith('[') ? JSON.parse(trimmed) : trimmed.split(/\r?\n/).filter(Boolean).map(JSON.parse);
+        const ids = new Set();
+        for (const row of rows) {
+            if (row.schema_version !== 'm31.pal.assessment.v1' || typeof row.image_id !== 'string' || ids.has(row.image_id)) {
+                throw new Error('Không đúng định dạng S2 hoặc trùng image_id. Hãy chạy validator S1–S4.');
+            }
+            ids.add(row.image_id);
+            for (const key of ['difficulty', 'novelty', 'relevance', 'pal_score', 'quality_score', 'expected_fp']) {
+                if (row[key] !== null && (typeof row[key] !== 'number' || !Number.isFinite(row[key]))) {
+                    throw new Error(`S2 có ${key} không hợp lệ; không thay giá trị thiếu bằng 0.`);
+                }
+            }
+        }
+        return rows;
+    }
+
+    function renderPalAssessments(rows, host) {
+        host.replaceChildren();
+        const fields = ['image_id', 'assessment_status', 'difficulty', 'novelty', 'relevance', 'pal_score',
+            'priority_level', 'quality_score', 'expected_fp', 'effort_proxy', 'effort_level'];
+        const table = document.createElement('table');
+        const header = document.createElement('tr');
+        for (const field of fields) {
+            const cell = document.createElement('th'); cell.textContent = field; header.appendChild(cell);
+        }
+        table.appendChild(header);
+        for (const row of rows) {
+            const tr = document.createElement('tr');
+            for (const field of fields) {
+                const cell = document.createElement('td');
+                const value = row[field];
+                cell.textContent = value == null ? '—' : typeof value === 'number' ? String(Math.round(value * 1000) / 1000) : String(value);
+                tr.appendChild(cell);
+            }
+            table.appendChild(tr);
+        }
+        host.appendChild(table);
+    }

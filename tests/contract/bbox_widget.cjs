@@ -1,0 +1,137 @@
+// Browser/extension/CVAT contract simulation with synthetic annotations only.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const nodes = new Map();
+class Element {
+    constructor(tag) { this.tagName = tag; this.children = []; this.listeners = {}; this.style = {}; this.dataset = {}; this.disabled = false; this.hidden = false; this._value = ''; }
+    set innerHTML(html) {
+        for (const match of html.matchAll(/<([\w-]+)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
+            const element = new Element(match[1]); element.id = match[2];
+            const value = match[0].match(/\bvalue="([^"]*)"/); if (value) element.value = value[1];
+            element.hidden = /\bhidden\b/.test(match[0]); nodes.set(element.id, element); this.children.push(element);
+        }
+    }
+    set value(value) { this._value = String(value); }
+    get value() { return this._value || (this.tagName === 'select' ? this.children[0]?.value || '' : ''); }
+    get options() { return this.children; }
+    appendChild(child) { this.children.push(child); if (child.id) nodes.set(child.id, child); return child; }
+    replaceChildren(...children) { this.children = children; this._value = ''; }
+    querySelector(selector) { return nodes.get(selector.slice(1)) || null; }
+    querySelectorAll(selector) { return [...nodes.values()].filter(node => node.tagName === selector); }
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+    async fire(type, event = {}) { for (const fn of this.listeners[type] || []) await fn({target: this, ...event}); }
+    setAttribute(key, value) { this[key] = String(value); }
+    remove() { if (nodes.get(this.id) === this) nodes.delete(this.id); }
+    click() { return this.fire('click'); }
+}
+const document = {head: new Element('head'), body: new Element('body'), cookie: 'csrftoken=test-csrf',
+    getElementById: id => nodes.get(id), createElement: tag => new Element(tag), createElementNS: (ns, tag) => new Element(tag),
+    querySelector: selector => selector === '.cvat-player-frame-selector input' ? {value: '5'} : null};
+const storage = () => { const values = new Map(); return {getItem: key => values.get(key) || null,
+    setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key)}; };
+const clone = value => JSON.parse(JSON.stringify(value));
+const original = {version: 1, shapes: [{id: 20, type: 'rectangle', frame: 0, label_id: 3, points: [1, 1, 20, 20],
+    attributes: [{spec_id: 9, value: 'human-reviewed'}]}], tracks: [{id: 40, shapes: [{frame: 0}]}], tags: [{id: 50, label_id: 4}]};
+let annotations = clone(original);
+let confirmResult = true, reloads = 0, patchCalls = [], proxyCalls = 0;
+const windowListeners = [];
+const window = {location: {pathname: '/tasks/1/jobs/2', protocol: 'https:', href: 'https://cvat.example/tasks/1/jobs/2',
+    origin: 'https://cvat.example', reload: () => { reloads++; }},
+    cvat: {job: {id: 2, annotations: {hasUnsavedChanges: () => false}}},
+    addEventListener: (type, fn) => { if (type === 'message') windowListeners.push(fn); },
+    removeEventListener: (type, fn) => { const index = windowListeners.indexOf(fn); if (index >= 0) windowListeners.splice(index, 1); }};
+const prediction = {status: 'success', frame_number: 5, image_width: 100, image_height: 80, detected_count: 1,
+    model_used: 'fake_bbox.pt', shapes: [{type: 'rectangle', label_id: 1, frame: 5, points: [10, 10, 40, 50], confidence: 90}]};
+const health = {device: 'CPU', installed_models: ['fake_bbox.pt'], profile: 'pal'};
+const json = value => new Response(JSON.stringify(value), {status: 200, headers: {'Content-Type': 'application/json'}});
+async function fetchMock(url, options = {}) {
+    if (url === '/api/jobs/2') return json({id: 2, task_id: 1, start_frame: 0, stop_frame: 10});
+    if (url.startsWith('/api/labels?')) return json({results: [{id: 1, name: 'car', type: 'rectangle',
+        attributes: [{id: 10, name: 'review', default_value: 'pending', values: ['pending', 'done']}]}], next: null});
+    if (url.includes('/data?type=frame')) return new Response(new Blob(['synthetic-frame'], {type: 'image/png'}));
+    if (url.startsWith('/api/jobs/2/annotations/')) {
+        if (!options.method) return json(annotations);
+        assert.equal(options.method, 'PATCH', 'No PUT or full-job replacement');
+        assert.equal(options.headers['X-CSRFToken'], 'test-csrf');
+        const payload = JSON.parse(options.body); patchCalls.push({url, payload});
+        assert.equal(payload.version, annotations.version);
+        assert.ok(!('tracks' in payload) && !('tags' in payload));
+        if (url.endsWith('?action=create')) {
+            const created = payload.shapes.map((shape, index) => ({...shape, id: 100 + index}));
+            annotations.shapes.push(...created); annotations.version++;
+            return json({version: annotations.version, shapes: created});
+        }
+        if (url.endsWith('?action=delete')) {
+            assert.deepEqual(payload.shapes, [{id: 100}]);
+            annotations.shapes = annotations.shapes.filter(shape => !payload.shapes.some(item => item.id === shape.id));
+            annotations.version++; return json(annotations);
+        }
+    }
+    throw new Error('Unexpected fetch: ' + url);
+}
+window.postMessage = message => {
+    if (message.type !== 'AUTOCVAT_PROXY_REQUEST') return;
+    proxyCalls++;
+    const data = message.url.endsWith('/health') ? health : prediction;
+    if (message.url.endsWith('/predict')) {
+        const body = JSON.parse(message.options.body);
+        assert.equal(body.task, 'detect'); assert.equal(body.model_name, 'fake_bbox.pt');
+        assert.ok(body.image_base64.startsWith('data:image/png;base64,'));
+    } else assert.ok(message.url.endsWith('/health'));
+    queueMicrotask(() => windowListeners.slice().forEach(fn => fn({source: window, data: {
+        type: 'AUTOCVAT_PROXY_RESPONSE', reqId: message.reqId, response: {ok: true, status: 200, data: clone(data)}}})));
+};
+class FileReaderMock {
+    async readAsDataURL(blob) { this.result = 'data:' + blob.type + ';base64,' + Buffer.from(await blob.arrayBuffer()).toString('base64'); this.onloadend(); }
+}
+const context = {window, document, localStorage: storage(), sessionStorage: storage(), URL, Blob, FormData, Response,
+    FileReader: FileReaderMock, fetch: fetchMock, confirm: () => confirmResult, setTimeout, clearTimeout,
+    console, Event: class {}};
+vm.createContext(context);
+const code = fs.readFileSync(path.join(__dirname, '../../web_client/devtools_snippet.js'), 'utf8');
+const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
+(async () => {
+    vm.runInContext(code, context); await settle();
+    assert.ok(nodes.get('autocvat-status').textContent.includes('Đã kết nối'));
+    assert.equal(nodes.get('autocvat-model').value, 'fake_bbox.pt');
+    await nodes.get('autocvat-predict').click();
+    assert.equal(nodes.get('autocvat-preview').hidden, false);
+    assert.equal(patchCalls.length, 0, 'Preview never writes annotations');
+    confirmResult = false; await nodes.get('autocvat-apply').click();
+    assert.equal(patchCalls.length, 0, 'Cancel never writes annotations');
+    confirmResult = true;
+    window.cvat.job.annotations.hasUnsavedChanges = () => true;
+    await nodes.get('autocvat-apply').click();
+    assert.equal(patchCalls.length, 0, 'Unsaved CVAT state must prevent writes');
+    window.cvat.job.annotations.hasUnsavedChanges = () => false;
+    annotations.version++; await nodes.get('autocvat-apply').click();
+    assert.equal(patchCalls.length, 0, 'Stale preview never writes annotations');
+    assert.equal(nodes.get('autocvat-status').dataset.error, 'true');
+    annotations.version = 1;
+    await nodes.get('autocvat-apply').click();
+    assert.equal(patchCalls.length, 1);
+    assert.equal(reloads, 1);
+    assert.deepEqual(annotations.shapes[0], original.shapes[0]);
+    assert.deepEqual(annotations.tracks, original.tracks); assert.deepEqual(annotations.tags, original.tags);
+    assert.deepEqual(annotations.shapes[1].attributes, [{spec_id: 10, value: 'pending'}]);
+    // Page reload keeps undo in session storage and installs the widget again.
+    vm.runInContext(code, context); await settle();
+    annotations.version++;
+    await nodes.get('autocvat-undo').click();
+    assert.equal(patchCalls.length, 1, 'Concurrent edits must prevent undo deletion');
+    annotations.version--;
+    await nodes.get('autocvat-undo').click();
+    assert.equal(reloads, 2);
+    assert.deepEqual(annotations.shapes, original.shapes);
+    assert.deepEqual(annotations.tracks, original.tracks); assert.deepEqual(annotations.tags, original.tags);
+    assert.ok(proxyCalls >= 3, 'HTTPS pages use the extension transport');
+    const assessments = fs.readFileSync(path.join(__dirname, '../fixtures/pal_v223/assessments.jsonl'), 'utf8');
+    await nodes.get('autocvat-s2-file').fire('change', {target: {files: [{name: 'assessments.jsonl', text: async () => assessments}]}});
+    const table = nodes.get('autocvat-s2-table').children[0];
+    assert.equal(table.children.length, 21);
+    assert.equal(table.children[1].children[7].textContent, '—', 'Missing quality is not zero');
+    assert.equal(table.children[1].children[1].textContent, 'not_run');
+    console.log('PASS: widget startup, HTTPS proxy, BBox preview, cancel, race guard, confirmed PATCH, original data and persistent undo');
+})().catch(error => { console.error(error); process.exitCode = 1; });

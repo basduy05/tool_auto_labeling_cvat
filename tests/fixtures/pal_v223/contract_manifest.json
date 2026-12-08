@@ -1,0 +1,38 @@
+{
+  "schema_version": "m31.pal.bundle.v1",
+  "contract_version": "1.0",
+  "is_fixture": true,
+  "run_id": "fixture-pal-contract-v1",
+  "round_id": 1,
+  "detector_id": "synthetic-fixture-not-a-model",
+  "weights_sha256": null,
+  "class_mapping_id": "bdd10_canonical_v1",
+  "class_names": [
+    "pedestrian",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle",
+    "traffic light",
+    "traffic sign"
+  ],
+  "inference_config": {
+    "imgsz": 640,
+    "conf_threshold": 0.3,
+    "nms_iou": 0.5,
+    "pre_nms_topk": 1000,
+    "pre_nms_assign_iou": 0.5,
+    "pre_nms_same_class": true
+  },
+  "files": {
+    "s1": "predictions.jsonl",
+    "s2": "assessments.jsonl",
+    "s3": "split_manifest.jsonl",
+    "embeddings": "embeddings.npy",
+    "embedding_ids": "embedding_ids.json"
+  },
+  "extensions": {}
+}

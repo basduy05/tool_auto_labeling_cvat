@@ -1,11 +1,20 @@
 {
-  "source": "web_client/devtools_snippet.js",
-  "canonical_sha256_lf": "600a15bcdddacbfa19488a739fee8abe7dd6ffa59049c580af8e720b154aafd9",
-  "note": "canonical_sha256_lf = SHA-256 của snippet với xuống dòng LF (trùng blob git). Lệnh --check chuẩn hóa LF trước khi so sánh các bản bundle.",
+  "source": "web_client/sources.json",
+  "generated_widget": "web_client/devtools_snippet.js",
+  "canonical_sha256_lf": "6555df0505279b78024b3e7c885c17464f87785aa3a3d280797b6dd14f94ad37",
   "targets": [
     "AutoCVAT_Extension.zip:bundle.js",
     "AutoCVAT_Extension/bundle.js",
     "extension/bundle.js",
     "web_client/autocvat_widget.user.js (sau header)"
+  ],
+  "parts": [
+    "web_client/src/bootstrap.js.part",
+    "web_client/src/ui/layout.js.part",
+    "web_client/src/cvat/context.js.part",
+    "web_client/src/api/transport.js.part",
+    "web_client/src/cvat/annotations.js.part",
+    "web_client/src/api/pal-results.js.part",
+    "web_client/src/ui/controller.js.part"
   ]
 }

@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-08",
+  "deleted_files": [
+    "tools/check_camera_projection.py",
+    "tools/check_manual_review.py",
+    "tools/sync_colab_drive.py",
+    "scratch/test_face_mesh.py",
+    "extension/content_loader.js",
+    "AutoCVAT_Extension/content_loader.js"
+  ],
+  "empty_directories_removed": [
+    "web_client\\src\\optional",
+    "web_client\\src\\pal",
+    "web_client\\assets\\mascots"
+  ],
+  "cache_directories_removed": [
+    "__pycache__",
+    "autocvat\\__pycache__",
+    "autocvat\\api\\__pycache__",
+    "autocvat\\api\\routes\\__pycache__",
+    "autocvat\\services\\__pycache__",
+    "elements\\__pycache__",
+    "m31_audit\\__pycache__",
+    "m31_core\\__pycache__",
+    "nodes\\__pycache__",
+    "tests\\__pycache__",
+    "tests\\contract\\__pycache__",
+    "tools\\__pycache__",
+    "tools\\build\\__pycache__"
+  ],
+  "cache_files_removed": 79,
+  "cache_bytes_removed": 1330511,
+  "browser_guide": "updated to current PAL/BBox runbook",
+  "protected_hashes_verified": 101,
+  "packaged_loader_absent": true,
+  "extension_build_tests": "2 passed",
+  "bbox_widget_simulation": "passed"
+}

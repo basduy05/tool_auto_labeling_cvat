@@ -1,0 +1,88 @@
+    function annotationFingerprint(data) {
+        return JSON.stringify([data.version, data.shapes || [], data.tracks || [], data.tags || []]);
+    }
+
+    function bboxCreatePayload(predictions, labels, frame, version) {
+        if (!Number.isInteger(version)) throw new Error('CVAT thiếu version để kiểm tra thay đổi đồng thời.');
+        const byId = new Map(labels.map(label => [Number(label.id), label]));
+        return {version, shapes: predictions.map(shape => {
+            const label = byId.get(Number(shape.label_id));
+            if (shape.type !== 'rectangle' || !label || !Array.isArray(shape.points) ||
+                shape.points.length !== 4 || !shape.points.every(Number.isFinite) ||
+                shape.points[0] >= shape.points[2] || shape.points[1] >= shape.points[3]) {
+                throw new Error('Prediction không phải BBox hợp lệ hoặc không khớp nhãn Job.');
+            }
+            const attributes = (label.attributes || []).map(spec => {
+                let value = spec.default_value ?? spec.values?.[0] ?? '';
+                const key = spec.name.toLowerCase();
+                if (['truncated', 'occluded_level', 'can_review'].includes(key) && shape[key] !== undefined) {
+                    const proposed = String(shape[key]);
+                    if (!spec.values?.length || spec.values.includes(proposed)) value = proposed;
+                }
+                return {spec_id: Number(spec.id), value: String(value)};
+            });
+            return {type: 'rectangle', frame, label_id: Number(label.id), points: [...shape.points],
+                occluded: !!shape.occluded, outside: false, z_order: 0, rotation: 0,
+                attributes, source: 'auto', group: 0};
+        })};
+    }
+
+    function validateCreatedShapes(before, response, requested) {
+        const existing = new Set((before.shapes || []).map(shape => shape.id));
+        const created = response.shapes || [];
+        if (created.length !== requested.length || new Set(created.map(s => s.id)).size !== created.length ||
+            created.some(s => !Number.isInteger(s.id) || existing.has(s.id))) {
+            throw new Error('CVAT đã nhận request nhưng danh sách ID mới chưa xác minh được. Không gửi lại; hãy kiểm tra Job.');
+        }
+        created.forEach((shape, index) => {
+            const wanted = requested[index];
+            if (shape.type !== 'rectangle' || shape.label_id !== wanted.label_id || shape.frame !== wanted.frame ||
+                JSON.stringify(shape.points) !== JSON.stringify(wanted.points)) {
+                throw new Error('Kết quả CVAT không khớp preview. Không tự gửi lại request.');
+            }
+        });
+        return created;
+    }
+
+    async function applyBBoxPreview(preview) {
+        await assertSavedContext(preview.jobId);
+        const path = `/api/jobs/${preview.jobId}/annotations/`;
+        const current = await cvatJson(path);
+        if (annotationFingerprint(current) !== annotationFingerprint(preview.snapshot)) {
+            throw new Error('Annotation đã thay đổi kể từ preview. Chạy lại detector để đồng bộ.');
+        }
+        const payload = bboxCreatePayload(preview.shapes, state.labels, preview.frame, current.version);
+        if (!payload.shapes.length) throw new Error('Không có BBox để ghi.');
+        // Check session storage before writing so undo can survive page reload.
+        sessionStorage.setItem(UNDO_KEY + '_probe', '1');
+        sessionStorage.removeItem(UNDO_KEY + '_probe');
+        const response = await cvatJson(path + '?action=create', {method: 'PATCH', body: JSON.stringify(payload)});
+        const created = validateCreatedShapes(current, response, payload.shapes);
+        const after = await cvatJson(path);
+        if (JSON.stringify(after.tracks || []) !== JSON.stringify(current.tracks || []) ||
+            JSON.stringify(after.tags || []) !== JSON.stringify(current.tags || []) ||
+            (current.shapes || []).some(old => JSON.stringify((after.shapes || []).find(s => s.id === old.id)) !== JSON.stringify(old))) {
+            throw new Error('Đã gửi request nhưng dữ liệu đọc lại có thay đổi ngoài dự kiến. Kiểm tra Job trước khi tiếp tục.');
+        }
+        if (created.some(s => !(after.shapes || []).some(item => item.id === s.id))) {
+            throw new Error('Đã gửi request nhưng chưa đọc lại đủ shape mới. Kiểm tra Job; không tự gửi lại.');
+        }
+        sessionStorage.setItem(UNDO_KEY, JSON.stringify({jobId: preview.jobId, version: after.version,
+            created: created.map(s => ({id: s.id, shape: after.shapes.find(item => item.id === s.id)}))}));
+        return created.length;
+    }
+
+    async function undoLastBBoxApply() {
+        const undo = JSON.parse(sessionStorage.getItem(UNDO_KEY) || 'null');
+        if (!undo) throw new Error('Chưa có lần thêm BBox để hoàn tác trong phiên này.');
+        await assertSavedContext(undo.jobId);
+        const path = `/api/jobs/${undo.jobId}/annotations/`;
+        const current = await cvatJson(path);
+        if (current.version !== undo.version || undo.created.some(item =>
+            JSON.stringify((current.shapes || []).find(s => s.id === item.id)) !== JSON.stringify(item.shape))) {
+            throw new Error('Job đã thay đổi sau lần thêm BBox; không hoàn tác tự động.');
+        }
+        await cvatJson(path + '?action=delete', {method: 'PATCH', body: JSON.stringify({version: current.version,
+            shapes: undo.created.map(item => ({id: item.id}))})});
+        sessionStorage.removeItem(UNDO_KEY);
+    }

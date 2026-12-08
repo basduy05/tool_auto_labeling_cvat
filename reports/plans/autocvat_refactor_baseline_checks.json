@@ -1,0 +1,13 @@
+{
+  "scope": "read-only baseline checks for refactor planning",
+  "bundle_parity": "passed",
+  "release_docs_check": "failed_existing_readme_out_of_date",
+  "python_ast_files": 147,
+  "python_ast_errors": 0,
+  "server_route_declarations": 63,
+  "candidate_action_rows": 35,
+  "candidate_old_patch_removals": 7,
+  "production_code_changed": false,
+  "files_deleted": 0,
+  "live_backend_or_cvat_checked": false
+}

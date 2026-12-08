@@ -1,0 +1,3 @@
+# S1-S4 validation/fixture generation without importing torch, CVAT or FastAPI.
+numpy
+jsonschema

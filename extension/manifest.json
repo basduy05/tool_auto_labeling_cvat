@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AutoCVAT Assistant - Gán Nhãn Tự Động CVAT",
   "version": "2.22.0",
-  "description": "Trợ lý gán nhãn AI tự động thông minh: Hỗ trợ Skeleton Pose (VF17), Face Landmark (7 bộ phận mặt), Kết nối CVAT Online (cvat.edufun.ai / cvat.ai) chống Mixed-Content.",
+  "description": "AutoCVAT PAL/BBox: xem trước pre-label, xác nhận ghi CVAT và đọc kết quả PAL S2 qua kết nối extension proxy.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

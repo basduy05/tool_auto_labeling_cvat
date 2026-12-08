@@ -1,0 +1,1344 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="11" skipped="1" tests="209" time="48.979" timestamp="2026-12-08T10:17:08.640239+07:00" hostname="NhatAnh"><testcase classname="tests.contract.test_bbox_inference" name="test_bbox_inference_preserves_mapping_geometry_attributes_and_frame" time="0.002" /><testcase classname="tests.contract.test_bbox_inference" name="test_predict_missing_weights_is_structured_and_never_substituted" time="0.092" /><testcase classname="tests.contract.test_extension_build" name="test_all_distributions_deterministic_and_portable" time="1.296" /><testcase classname="tests.contract.test_extension_build" name="test_version_bump_uses_sources_and_retains_old_archives" time="1.869" /><testcase classname="tests.contract.test_refactor_api" name="test_server_facade_and_retained_api_contracts" time="0.031" /><testcase classname="tests.contract.test_refactor_api" name="test_health_and_cors_preflight" time="0.024" /><testcase classname="tests.contract.test_refactor_api" name="test_removed_routes_do_not_return_to_the_application[/hub-hub]" time="0.024" /><testcase classname="tests.contract.test_refactor_api" name="test_removed_routes_do_not_return_to_the_application[/m31/cohere/settings-cohere]" time="0.026" /><testcase classname="tests.contract.test_refactor_api" name="test_removed_routes_do_not_return_to_the_application[/m31/critic/catalog-sam3]" time="0.030" /><testcase classname="tests.contract.test_refactor_api" name="test_removed_routes_do_not_return_to_the_application[/api/update/check-updates]" time="0.030" /><testcase classname="tests.contract.test_refactor_api" name="test_removed_routes_do_not_return_to_the_application[/road/tags-road]" time="0.031" /><testcase classname="tests.contract.test_refactor_api" name="test_pal_inference_rejects_disabled_features_before_model_loading[segment-x.pt-segmentation]" time="0.003" /><testcase classname="tests.contract.test_refactor_api" name="test_pal_inference_rejects_disabled_features_before_model_loading[detect-mobile_sam.pt-segmentation]" time="0.002" /><testcase classname="tests.contract.test_refactor_api" name="test_pal_inference_rejects_disabled_features_before_model_loading[pose-x.pt-pose]" time="0.002" /><testcase classname="tests.contract.test_refactor_api" name="test_pal_inference_rejects_disabled_features_before_model_loading[face-mediapipe-face-face]" time="0.002" /><testcase classname="tests.contract.test_refactor_api" name="test_pal_inference_rejects_disabled_features_before_model_loading[road-road-scene-road]" time="0.002" /><testcase classname="tests.contract.test_refactor_api" name="test_existing_load_model_monkeypatch_and_missing_weights_status" time="0.013" /><testcase classname="tests.contract.test_refactor_api" name="test_pal_preload_rejects_optional_model_before_loader" time="0.014" /><testcase classname="tests.contract.test_refactor_api" name="test_removed_runtime_symbols_and_default_profile" time="0.001" /><testcase classname="tests.contract.test_refactor_api" name="test_split_leakage_gate_survives_mining_policy_removal" time="0.012" /><testcase classname="tests.contract.test_refactor_api" name="test_model_catalog_does_not_recommend_absent_or_removed_models" time="0.011" /><testcase classname="tests.test_embedding_slice_and_mining" name="test_embedding_dedup_and_anti_leakage_gate" time="0.163" /><testcase classname="tests.test_embedding_slice_and_mining" name="test_auto_slice_matrix_and_mining_queue_guardrails" time="0.056" /><testcase classname="tests.test_embedding_slice_and_mining" name="test_split_leakage_endpoint_remains_available" time="0.009" /><testcase classname="tests.test_embedding_slice_and_mining" name="test_mining_queue_no_cost_paradox_and_ppal_rare_class_boost" time="0.001" /><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_telemetry_convert_endpoint" time="0.030" /><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_dataset_zip_upload_audit_split_and_exports" time="0.019"><failure message="AssertionError: {&quot;detail&quot;:&quot;No valid images (.jpg, .jpeg, .png, .bmp, .webp) found inside ZIP.&quot;}&#10;assert 422 == 200&#10; +  where 422 = &lt;Response [422 Unprocessable Entity]&gt;.status_code">E   AssertionError: {"detail":"No valid images (.jpg, .jpeg, .png, .bmp, .webp) found inside ZIP."}
+    assert 422 == 200
+     +  where 422 = &lt;Response [422 Unprocessable Entity]&gt;.status_code</failure></testcase><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_false_positive_suppression_ontology_and_flip_tta" time="0.010"><failure message="FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json">+ Exception Group Traceback (most recent call last):
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 76, in collapse_excgroups
+  |     yield
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 177, in __call__
+  |     async with anyio.create_task_group() as task_group:
+  |                ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 772, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 108, in test_false_positive_suppression_ontology_and_flip_tta
+    |     resp = client.post("/m31/job/audit_batch", json={
+    |         "job_id": 77,
+    |         "scope_id": "bdd10",
+    |         "frames": [{"frame": 0, "image_width": 1280, "image_height": 720, "boxes": crowd_valid + errors}],
+    |     })
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    |     return super().post(
+    |            ~~~~~~~~~~~~^
+    |         url,
+    |         ^^^^
+    |     ...&lt;10 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    |     return self.request(
+    |            ~~~~~~~~~~~~^
+    |         "POST",
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    |     return super().request(
+    |            ~~~~~~~~~~~~~~~^
+    |         method,
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    |     return self.send(request, auth=auth, follow_redirects=follow_redirects)
+    |            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    |     response = self._send_handling_auth(
+    |         request,
+    |     ...&lt;2 lines&gt;...
+    |         history=[],
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    |     response = self._send_handling_redirects(
+    |         request,
+    |         follow_redirects=follow_redirects,
+    |         history=history,
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    |     response = self._send_single_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    |     response = transport.handle_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    |     portal.call(self.app, scope, receive, send)
+    |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    |     return cast(T_Retval, self.start_task_soon(func, *args).result())
+    |                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    |     return self.__get_result()
+    |            ~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    |     raise self._exception
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    |     retval = await retval_or_awaitable
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    |     await super().__call__(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    |     await self.app(scope, receive, _send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    |     with recv_stream, send_stream, collapse_excgroups():
+    |                                    ~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    |     self.gen.throw(value)
+    |     ~~~~~~~~~~~~~~^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    |     response = await self.dispatch_func(request, call_next)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    |     response = await call_next(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    |     raise app_exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    |     await self.app(scope, receive_or_disconnect, send_no_error)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    |     await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    |     await route.handle(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    |     await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    |     response = await f(request)
+    |                ^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    |     raw_response = await run_endpoint_function(
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;3 lines&gt;...
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    |     return await dependant.call(**values)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\datasets.py", line 492, in m31_job_audit_batch
+    |     bundle = await _autocvat.run_in_threadpool(
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;5 lines&gt;...
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\concurrency.py", line 37, in run_in_threadpool
+    |     return await anyio.to_thread.run_sync(func)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\to_thread.py", line 56, in run_sync
+    |     return await get_async_backend().run_sync_in_worker_thread(
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |         func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 2470, in run_sync_in_worker_thread
+    |     return await future
+    |            ^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 967, in run
+    |     result = context.run(func, *args)
+    |   File "D:\tool_auto_labeling_cvat\m31_core\batch_audit.py", line 127, in run_batch_m31_audit
+    |     bundle = load_r2_release_bundle() if str(baseline).lower() in ("r2", "ml") else None
+    |              ~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    |     raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+    | FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+    +------------------------------------
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 108, in test_false_positive_suppression_ontology_and_flip_tta
+    resp = client.post("/m31/job/audit_batch", json={
+        "job_id": 77,
+        "scope_id": "bdd10",
+        "frames": [{"frame": 0, "image_width": 1280, "image_height": 720, "boxes": crowd_valid + errors}],
+    })
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    return super().post(
+           ~~~~~~~~~~~~^
+        url,
+        ^^^^
+    ...&lt;10 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    return super().request(
+           ~~~~~~~~~~~~~~~^
+        method,
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...&lt;2 lines&gt;...
+        history=[],
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    portal.call(self.app, scope, receive, send)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    raise self._exception
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    with recv_stream, send_stream, collapse_excgroups():
+                                   ~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    raise app_exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;3 lines&gt;...
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\datasets.py", line 492, in m31_job_audit_batch
+    bundle = await _autocvat.run_in_threadpool(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;5 lines&gt;...
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\concurrency.py", line 37, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\to_thread.py", line 56, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 2470, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 967, in run
+    result = context.run(func, *args)
+  File "D:\tool_auto_labeling_cvat\m31_core\batch_audit.py", line 127, in run_batch_m31_audit
+    bundle = load_r2_release_bundle() if str(baseline).lower() in ("r2", "ml") else None
+             ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+
+During handling of the above exception, another exception occurred:
+E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json</failure></testcase><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_widget_job_audit_batch_and_gt_guard" time="0.018"><failure message="FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json">+ Exception Group Traceback (most recent call last):
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 76, in collapse_excgroups
+  |     yield
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 177, in __call__
+  |     async with anyio.create_task_group() as task_group:
+  |                ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 772, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 158, in test_widget_job_audit_batch_and_gt_guard
+    |     ok = client.post(
+    |         "/m31/job/audit_batch",
+    |     ...&lt;15 lines&gt;...
+    |         },
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    |     return super().post(
+    |            ~~~~~~~~~~~~^
+    |         url,
+    |         ^^^^
+    |     ...&lt;10 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    |     return self.request(
+    |            ~~~~~~~~~~~~^
+    |         "POST",
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    |     return super().request(
+    |            ~~~~~~~~~~~~~~~^
+    |         method,
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    |     return self.send(request, auth=auth, follow_redirects=follow_redirects)
+    |            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    |     response = self._send_handling_auth(
+    |         request,
+    |     ...&lt;2 lines&gt;...
+    |         history=[],
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    |     response = self._send_handling_redirects(
+    |         request,
+    |         follow_redirects=follow_redirects,
+    |         history=history,
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    |     response = self._send_single_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    |     response = transport.handle_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    |     portal.call(self.app, scope, receive, send)
+    |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    |     return cast(T_Retval, self.start_task_soon(func, *args).result())
+    |                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    |     return self.__get_result()
+    |            ~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    |     raise self._exception
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    |     retval = await retval_or_awaitable
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    |     await super().__call__(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    |     await self.app(scope, receive, _send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    |     with recv_stream, send_stream, collapse_excgroups():
+    |                                    ~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    |     self.gen.throw(value)
+    |     ~~~~~~~~~~~~~~^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    |     response = await self.dispatch_func(request, call_next)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    |     response = await call_next(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    |     raise app_exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    |     await self.app(scope, receive_or_disconnect, send_no_error)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    |     await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    |     await route.handle(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    |     await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    |     response = await f(request)
+    |                ^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    |     raw_response = await run_endpoint_function(
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;3 lines&gt;...
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    |     return await dependant.call(**values)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\datasets.py", line 492, in m31_job_audit_batch
+    |     bundle = await _autocvat.run_in_threadpool(
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;5 lines&gt;...
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\concurrency.py", line 37, in run_in_threadpool
+    |     return await anyio.to_thread.run_sync(func)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\to_thread.py", line 56, in run_sync
+    |     return await get_async_backend().run_sync_in_worker_thread(
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |         func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 2470, in run_sync_in_worker_thread
+    |     return await future
+    |            ^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 967, in run
+    |     result = context.run(func, *args)
+    |   File "D:\tool_auto_labeling_cvat\m31_core\batch_audit.py", line 127, in run_batch_m31_audit
+    |     bundle = load_r2_release_bundle() if str(baseline).lower() in ("r2", "ml") else None
+    |              ~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    |     raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+    | FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+    +------------------------------------
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 158, in test_widget_job_audit_batch_and_gt_guard
+    ok = client.post(
+        "/m31/job/audit_batch",
+    ...&lt;15 lines&gt;...
+        },
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    return super().post(
+           ~~~~~~~~~~~~^
+        url,
+        ^^^^
+    ...&lt;10 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    return super().request(
+           ~~~~~~~~~~~~~~~^
+        method,
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...&lt;2 lines&gt;...
+        history=[],
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    portal.call(self.app, scope, receive, send)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    raise self._exception
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    with recv_stream, send_stream, collapse_excgroups():
+                                   ~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    raise app_exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;3 lines&gt;...
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\datasets.py", line 492, in m31_job_audit_batch
+    bundle = await _autocvat.run_in_threadpool(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;5 lines&gt;...
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\concurrency.py", line 37, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\to_thread.py", line 56, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 2470, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 967, in run
+    result = context.run(func, *args)
+  File "D:\tool_auto_labeling_cvat\m31_core\batch_audit.py", line 127, in run_batch_m31_audit
+    bundle = load_r2_release_bundle() if str(baseline).lower() in ("r2", "ml") else None
+             ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+
+During handling of the above exception, another exception occurred:
+E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json</failure></testcase><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_cvat_bridge_audit_task_and_apply_tags_mocked" time="0.011"><failure message="AssertionError: {&quot;detail&quot;:&quot;CVAT task audit failed: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json&quot;}&#10;assert 502 == 200&#10; +  where 502 = &lt;Response [502 Bad Gateway]&gt;.status_code">E   AssertionError: {"detail":"CVAT task audit failed: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json"}
+    assert 502 == 200
+     +  where 502 = &lt;Response [502 Bad Gateway]&gt;.status_code</failure></testcase><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_job_export_and_zip_popup_parity" time="0.010"><failure message="FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json">+ Exception Group Traceback (most recent call last):
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 76, in collapse_excgroups
+  |     yield
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 177, in __call__
+  |     async with anyio.create_task_group() as task_group:
+  |                ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 772, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 230, in test_job_export_and_zip_popup_parity
+    |     r_job = client.post(
+    |         "/m31/job/audit_batch",
+    |     ...&lt;14 lines&gt;...
+    |         },
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    |     return super().post(
+    |            ~~~~~~~~~~~~^
+    |         url,
+    |         ^^^^
+    |     ...&lt;10 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    |     return self.request(
+    |            ~~~~~~~~~~~~^
+    |         "POST",
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    |     return super().request(
+    |            ~~~~~~~~~~~~~~~^
+    |         method,
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    |     return self.send(request, auth=auth, follow_redirects=follow_redirects)
+    |            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    |     response = self._send_handling_auth(
+    |         request,
+    |     ...&lt;2 lines&gt;...
+    |         history=[],
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    |     response = self._send_handling_redirects(
+    |         request,
+    |         follow_redirects=follow_redirects,
+    |         history=history,
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    |     response = self._send_single_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    |     response = transport.handle_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    |     portal.call(self.app, scope, receive, send)
+    |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    |     return cast(T_Retval, self.start_task_soon(func, *args).result())
+    |                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    |     return self.__get_result()
+    |            ~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    |     raise self._exception
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    |     retval = await retval_or_awaitable
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    |     await super().__call__(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    |     await self.app(scope, receive, _send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    |     with recv_stream, send_stream, collapse_excgroups():
+    |                                    ~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    |     self.gen.throw(value)
+    |     ~~~~~~~~~~~~~~^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    |     response = await self.dispatch_func(request, call_next)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    |     response = await call_next(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    |     raise app_exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    |     await self.app(scope, receive_or_disconnect, send_no_error)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    |     await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    |     await route.handle(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    |     await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    |     response = await f(request)
+    |                ^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    |     raw_response = await run_endpoint_function(
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;3 lines&gt;...
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    |     return await dependant.call(**values)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\datasets.py", line 492, in m31_job_audit_batch
+    |     bundle = await _autocvat.run_in_threadpool(
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;5 lines&gt;...
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\concurrency.py", line 37, in run_in_threadpool
+    |     return await anyio.to_thread.run_sync(func)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\to_thread.py", line 56, in run_sync
+    |     return await get_async_backend().run_sync_in_worker_thread(
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |         func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 2470, in run_sync_in_worker_thread
+    |     return await future
+    |            ^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 967, in run
+    |     result = context.run(func, *args)
+    |   File "D:\tool_auto_labeling_cvat\m31_core\batch_audit.py", line 127, in run_batch_m31_audit
+    |     bundle = load_r2_release_bundle() if str(baseline).lower() in ("r2", "ml") else None
+    |              ~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    |     raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+    | FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+    +------------------------------------
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 230, in test_job_export_and_zip_popup_parity
+    r_job = client.post(
+        "/m31/job/audit_batch",
+    ...&lt;14 lines&gt;...
+        },
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    return super().post(
+           ~~~~~~~~~~~~^
+        url,
+        ^^^^
+    ...&lt;10 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    return super().request(
+           ~~~~~~~~~~~~~~~^
+        method,
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...&lt;2 lines&gt;...
+        history=[],
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    portal.call(self.app, scope, receive, send)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    raise self._exception
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    with recv_stream, send_stream, collapse_excgroups():
+                                   ~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    raise app_exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;3 lines&gt;...
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\datasets.py", line 492, in m31_job_audit_batch
+    bundle = await _autocvat.run_in_threadpool(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;5 lines&gt;...
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\concurrency.py", line 37, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\to_thread.py", line 56, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 2470, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 967, in run
+    result = context.run(func, *args)
+  File "D:\tool_auto_labeling_cvat\m31_core\batch_audit.py", line 127, in run_batch_m31_audit
+    bundle = load_r2_release_bundle() if str(baseline).lower() in ("r2", "ml") else None
+             ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+
+During handling of the above exception, another exception occurred:
+E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json</failure></testcase><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_m31_audit_cvat_existing_empty_and_crosscheck" time="0.022"><failure message="FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json">+ Exception Group Traceback (most recent call last):
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 76, in collapse_excgroups
+  |     yield
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 177, in __call__
+  |     async with anyio.create_task_group() as task_group:
+  |                ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py", line 772, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 318, in test_m31_audit_cvat_existing_empty_and_crosscheck
+    |     r_empty = client.post(
+    |         "/m31/audit",
+    |     ...&lt;8 lines&gt;...
+    |         },
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    |     return super().post(
+    |            ~~~~~~~~~~~~^
+    |         url,
+    |         ^^^^
+    |     ...&lt;10 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    |     return self.request(
+    |            ~~~~~~~~~~~~^
+    |         "POST",
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    |     return super().request(
+    |            ~~~~~~~~~~~~~~~^
+    |         method,
+    |         ^^^^^^^
+    |     ...&lt;11 lines&gt;...
+    |         extensions=extensions,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    |     return self.send(request, auth=auth, follow_redirects=follow_redirects)
+    |            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    |     response = self._send_handling_auth(
+    |         request,
+    |     ...&lt;2 lines&gt;...
+    |         history=[],
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    |     response = self._send_handling_redirects(
+    |         request,
+    |         follow_redirects=follow_redirects,
+    |         history=history,
+    |     )
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    |     response = self._send_single_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    |     response = transport.handle_request(request)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    |     portal.call(self.app, scope, receive, send)
+    |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    |     return cast(T_Retval, self.start_task_soon(func, *args).result())
+    |                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    |     return self.__get_result()
+    |            ~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    |     raise self._exception
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    |     retval = await retval_or_awaitable
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    |     await super().__call__(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    |     await self.app(scope, receive, _send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    |     with recv_stream, send_stream, collapse_excgroups():
+    |                                    ~~~~~~~~~~~~~~~~~~^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    |     self.gen.throw(value)
+    |     ~~~~~~~~~~~~~~^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    |     response = await self.dispatch_func(request, call_next)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    |     response = await call_next(request)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    |     raise app_exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    |     await self.app(scope, receive_or_disconnect, send_no_error)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    |     await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    |     await self.middleware_stack(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    |     await route.handle(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    |     await self.app(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    |     await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    |     raise exc
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    |     await app(scope, receive, sender)
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    |     response = await f(request)
+    |                ^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    |     raw_response = await run_endpoint_function(
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;3 lines&gt;...
+    |     )
+    |     ^
+    |   File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    |     return await dependant.call(**values)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\api\routes\audit.py", line 103, in m31_audit_endpoint
+    |     return _autocvat._run_m31_image_bytes_audit(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         file_bytes=file_bytes,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;12 lines&gt;...
+    |         compare_detector=compare_detector,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\services\audit_service.py", line 251, in _run_m31_image_bytes_audit
+    |     return _autocvat._run_m31_cvat_existing_audit(
+    |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+    |         file_bytes=file_bytes,
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |     ...&lt;10 lines&gt;...
+    |         compare_detector=compare_detector,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |     )
+    |     ^
+    |   File "D:\tool_auto_labeling_cvat\autocvat\services\audit_service.py", line 198, in _run_m31_cvat_existing_audit
+    |     audit = _autocvat.estimate_and_route(
+    |         norm_pred,
+    |     ...&lt;3 lines&gt;...
+    |         image_stats=px_stats,
+    |     )
+    |   File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 334, in estimate_and_route
+    |     bundle = release_bundle if release_bundle is not None else load_r2_release_bundle()
+    |                                                                ~~~~~~~~~~~~~~~~~~~~~~^^
+    |   File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    |     raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+    | FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+    +------------------------------------
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\tool_auto_labeling_cvat\tests\test_hub_api_and_cvat_bridge.py", line 318, in test_m31_audit_cvat_existing_empty_and_crosscheck
+    r_empty = client.post(
+        "/m31/audit",
+    ...&lt;8 lines&gt;...
+        },
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 538, in post
+    return super().post(
+           ~~~~~~~~~~~~^
+        url,
+        ^^^^
+    ...&lt;10 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 437, in request
+    return super().request(
+           ~~~~~~~~~~~~~~~^
+        method,
+        ^^^^^^^
+    ...&lt;11 lines&gt;...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...&lt;2 lines&gt;...
+        history=[],
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\httpx\_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 340, in handle_request
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\testclient.py", line 337, in handle_request
+    portal.call(self.app, scope, receive, send)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 290, in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    raise self._exception
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\from_thread.py", line 221, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\applications.py", line 112, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 176, in __call__
+    with recv_stream, send_stream, collapse_excgroups():
+                                   ~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_utils.py", line 82, in collapse_excgroups
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 178, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\system.py", line 14, in add_pna_header
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 156, in call_next
+    raise app_exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\base.py", line 141, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 714, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 734, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;3 lines&gt;...
+    )
+    ^
+  File "C:\Users\Laptop\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\routing.py", line 212, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\tool_auto_labeling_cvat\autocvat\api\routes\audit.py", line 103, in m31_audit_endpoint
+    return _autocvat._run_m31_image_bytes_audit(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        file_bytes=file_bytes,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;12 lines&gt;...
+        compare_detector=compare_detector,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\tool_auto_labeling_cvat\autocvat\services\audit_service.py", line 251, in _run_m31_image_bytes_audit
+    return _autocvat._run_m31_cvat_existing_audit(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        file_bytes=file_bytes,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    ...&lt;10 lines&gt;...
+        compare_detector=compare_detector,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\tool_auto_labeling_cvat\autocvat\services\audit_service.py", line 198, in _run_m31_cvat_existing_audit
+    audit = _autocvat.estimate_and_route(
+        norm_pred,
+    ...&lt;3 lines&gt;...
+        image_stats=px_stats,
+    )
+  File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 334, in estimate_and_route
+    bundle = release_bundle if release_bundle is not None else load_r2_release_bundle()
+                                                               ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\tool_auto_labeling_cvat\m31_core\estimator.py", line 62, in load_r2_release_bundle
+    raise FileNotFoundError(f"Missing frozen artifact '{rel_file}' declared in release_manifest.json")
+FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json
+
+During handling of the above exception, another exception occurred:
+E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json</failure></testcase><testcase classname="tests.test_hub_api_and_cvat_bridge" name="test_per_category_dataset_evaluation_and_html_report" time="0.003"><failure message="FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json">E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json</failure></testcase><testcase classname="tests.test_label_critic_and_temporal" name="test_anti_circularity_self_referential_guard" time="0.001" /><testcase classname="tests.test_label_critic_and_temporal" name="test_label_critic_4_tide_errors_sam_and_custom_ontology" time="0.002" /><testcase classname="tests.test_label_critic_and_temporal" name="test_temporal_mining_all_4_video_anomalies" time="0.001" /><testcase classname="tests.test_label_critic_and_temporal" name="test_strict_source_detector_exclusion_and_wbf_objectlab" time="0.003" /><testcase classname="tests.test_m31_t05.TestM31T05EvaluatorAndIdentity" name="test_class_mismatch_regression_yields_fp1_fn1_tp0" time="0.008" /><testcase classname="tests.test_m31_t05.TestM31T05EvaluatorAndIdentity" name="test_cocoeval_confidence_ranking_and_unavailable_na" time="0.005" /><testcase classname="tests.test_m31_t05.TestM31T05EvaluatorAndIdentity" name="test_golden_endpoint_class_mismatch_regression" time="0.079" /><testcase classname="tests.test_m31_t05.TestM31T05EvaluatorAndIdentity" name="test_model_identity_fail_closed_and_health_catalog" time="0.005"><failure message="detector_adapter.ModelWeightsNotFoundError: Requested weights 'yolo11n.pt' not found on disk (fail-closed mode).">E   detector_adapter.ModelWeightsNotFoundError: Requested weights 'yolo11n.pt' not found on disk (fail-closed mode).</failure></testcase><testcase classname="tests.test_m31_t05.TestM31T05AdapterCoreCLIRoundTrip" name="test_adapter_normalization_schema_and_coco7_scope" time="0.012" /><testcase classname="tests.test_m31_t05.TestM31T05AdapterCoreCLIRoundTrip" name="test_exporter_roundtrip_and_cli_cache_and_live_m31_endpoint" time="0.756" /><testcase classname="tests.test_m31_t05.TestM31T05AdapterCoreCLIRoundTrip" name="test_zero_box_and_gt_rejection" time="0.011" /><testcase classname="tests.test_pal_data_contract.PalDataContractTests" name="test_cross_file_corruption_is_rejected" time="3.195" /><testcase classname="tests.test_pal_data_contract.PalDataContractTests" name="test_fixture_regeneration_is_deterministic" time="0.529" /><testcase classname="tests.test_pal_data_contract.PalDataContractTests" name="test_real_only_rejects_synthetic_data" time="0.004" /><testcase classname="tests.test_pal_data_contract.PalDataContractTests" name="test_scored_uncalibrated_box_contract" time="0.614" /><testcase classname="tests.test_rc_integrity" name="test_rc_manifest_checksums_and_baseline_match" time="0.018"><failure message="AssertionError: RC verification failed: ['MISSING: weights/bdd10_best.pt', 'MISMATCH: reports/m31_t13/selection.json (expected f3e5a2b17cf99a623fc4513fc05f0441773ec7ee6c646c8429125e3b38259a75, got aab8e56f5f45b9892d2ff026c3aa2f33ac1f36c2c27b02093473b615f6acd6ab)', 'MISMATCH: reports/m31_t13/feature_schema.json (expected c486ed42c083ef04348ad304e7adb40e52887677d36ab5248fe2188c3621ed89, got ab1a3049eaa1f5fc188076e81b7c1f88de6dbec14783dd0be4b3e492f354f88d)', 'MISMATCH: reports/m31_t14/calibration.j...&#10;[+1 more line; full report in element text]">E   AssertionError: RC verification failed: ['MISSING: weights/bdd10_best.pt', 'MISMATCH: reports/m31_t13/selection.json (expected f3e5a2b17cf99a623fc4513fc05f0441773ec7ee6c646c8429125e3b38259a75, got aab8e56f5f45b9892d2ff026c3aa2f33ac1f36c2c27b02093473b615f6acd6ab)', 'MISMATCH: reports/m31_t13/feature_schema.json (expected c486ed42c083ef04348ad304e7adb40e52887677d36ab5248fe2188c3621ed89, got ab1a3049eaa1f5fc188076e81b7c1f88de6dbec14783dd0be4b3e492f354f88d)', 'MISMATCH: reports/m31_t14/calibration.json (expected a0e824b5f39cd12228cfffc18de1bb61cffe897f512a276027b4d2d41f2fc54a, got 63dac4dc523a276c0e2081eea02463cea4099fd166052161f3c795e1c82d053e)', 'MISMATCH: reports/m31_t14/policy.json (expected 9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719, got 5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85)', 'MISMATCH: configs/policy_v1.json (expected 9570e2b03c5be31d63551e9b569feb7b7756bba7240731e7c205793d5326b719, got 5c9b2acea102a67e01bdd3864bc5fe3ea36d34965c57535d701dc90124408d85)', 'MISMATCH: configs/m31/scope_bdd10.json (expected af8943ac61259dd0410f68ad7a0007432d54d80c0e8ebadf10e70d065a262c73, got f7a0d298c86caacedfe58cc664887844595107a1df55886a48bd43f0606623d3)', 'MISMATCH: m31/schema/m31_core_output.schema.json (expected 9371df6be323a27b1004f1cb61871c7d40f54f8bcd6fa950a17558aeb5c410b2, got 340ce30ec07237a3266a195f312885a6fcc7162018bf29cc93c53c1d626ba928)', 'MISMATCH: m31_core/telemetry.py (expected 67234386b8f346fdc76c5087dec4da2ff91c4abdc12ca1001f9cd368cde96c2f, got 0809ca0c8aea29ca063c8638ecfa8317012acba21307cbc26beabbe43f0feaed)', 'MISMATCH: detector_adapter.py (expected f98a3f08a0674bf172e6e191112670f4e48b4283dd3dbd1a7a64081314605d1f, got 7387e851f60e6a5063996e5dde61d89f9eb4114c3384268d7abe331fbd8363aa)', 'MISMATCH: server.py (expected 0d620b2fc29f762ccd85e4a84488ddc27284547adef6cc6e33845f0d79d98568, got 7f1682f21c58824f5432410e372e80afa9f217340de1460aa77e51628bb8d331)', 'MISMATCH_BUNDLE: rc=600a15bcdddacbfa19488a739fee8abe7dd6ffa59049c580af8e720b154aafd9 vs bundle_manifest=c4433df4885f0122ea9b97a1867a2759f7da6f362a9b6b69f5d9789b55637e0b']
+    assert False is True</failure></testcase><testcase classname="tests.test_t03_benchmark" name="test_fail_closed_missing_weights_never_fallbacks" time="0.026" /><testcase classname="tests.test_t03_benchmark" name="test_fail_closed_sha256_mismatch" time="0.031" /><testcase classname="tests.test_t03_benchmark" name="test_forbidden_coco_substitution_is_blocked" time="0.035" /><testcase classname="tests.test_t03_benchmark" name="test_same_class_regression_gives_fp1_fn1_pct_units" time="0.012" /><testcase classname="tests.test_t03_benchmark" name="test_coco_ap_dual_scope_train_zero_gt_and_nonpositive_filter" time="0.034" /><testcase classname="tests.test_t03_benchmark" name="test_leakage_guard_blocks_non_tune_splits" time="0.003" /><testcase classname="tests.test_t03_benchmark" name="test_t02_manifest_m31_prediction_export_and_audit_cache_cli" time="1.837" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_all_four_passes_consume_each_input_once" time="0.007" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_class_priority_cannot_be_replaced_by_changing_two_thresholds" time="0.005" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_comparison_is_read_only_and_retains_primary" time="0.004" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_dummy_nodes_and_mask_prevent_invalid_assignments" time="0.006" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_duplicates_empty_and_ignored_regular_priority" time="0.004" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_holdout_refusal_and_ignore_threshold_validation" time="0.005" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_invalid_unsupported_and_ignore_do_not_disappear" time="0.005" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_same_class_stage_has_global_assignment_not_greedy" time="0.004" /><testcase classname="tests.test_t04_r2_comparison.TestR2Comparison" name="test_threshold_boundaries_and_semantic_categories" time="0.020" /><testcase classname="tests.test_t07_profiler" name="test_smoke_suite_real_adapter_core_and_server" time="0.264" /><testcase classname="tests.test_t07_profiler" name="test_live_profiler_100_images_resume_zero_box_and_corrupt_o08" time="3.189" /><testcase classname="tests.test_t07_profiler" name="test_resume_fails_closed_on_weights_mismatch" time="0.075" /><testcase classname="tests.test_t07_profiler" name="test_batched_inference_bs4_and_retry_timeout_accounting" time="0.351" /><testcase classname="tests.test_t07_profiler" name="test_cache_only_mode_and_psutil_missing_never_fakes_0mb" time="0.046" /><testcase classname="tests.test_t07_profiler" name="test_cli_guards_forbid_pilot_and_gt_manifest" time="0.022" /><testcase classname="tests.test_t09_api.TestT09API" name="test_api_missing_metadata_manual_and_gt_rejected" time="0.026" /><testcase classname="tests.test_t09_api.TestT09API" name="test_api_rejects_mismatched_envelope_and_unknown_baseline" time="0.027" /><testcase classname="tests.test_t09_api.TestT09API" name="test_api_uses_same_core_and_forwards_metadata" time="0.030" /><testcase classname="tests.test_t09_api.TestT09API" name="test_geometry_health_matches_existing_autocvat_rectangle_audit" time="0.004" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_all_three_routes_and_qc_flag" time="0.011" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_b0_is_exact_mean_confidence" time="0.005" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_bad_rules_or_fake_calibration_are_rejected" time="0.002" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_cli_invalid_nonobject_records_still_return_manual" time="0.766" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_cli_uses_same_core_and_excludes_holdouts" time="1.704" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_duplicate_and_overlap_flags_protect_both_boxes" time="0.008" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_gray_box_stays_in_raw_and_xml_preview" time="0.006" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_gt_is_rejected_even_nested_null_and_metadata" time="0.005" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_inference_cli_does_not_run_detector_on_holdouts" time="0.026" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_input_hash_mismatch_does_not_propose_dropping_boxes" time="0.005" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_malformed_inputs_fail_closed_without_nan_or_crash" time="0.052" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_manifest_whitelist_hash_join_and_duplicate_guard" time="0.017" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_manual_preview_is_empty_but_raw_export_can_restore_boxes" time="0.006" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_metadata_adverse_context_prevents_full_only_in_b1" time="0.007" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_missing_unknown_and_undefined_metadata_go_manual" time="0.017" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_small_and_edge_boxes_review_without_clipping" time="0.007" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_threshold_boundaries_are_versioned_and_gray_is_review" time="0.007" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_unsupported_classes_are_never_kept_or_relabelled" time="0.007" /><testcase classname="tests.test_t09_rules.TestT09Rules" name="test_zero_box_has_no_claim_of_zero_effort_or_perfect_quality" time="0.004" /><testcase classname="tests.test_t13.TestT13" name="test_artifact_roundtrip_corruption_schema_and_versions" time="0.252" /><testcase classname="tests.test_t13.TestT13" name="test_cli_opt_in_artifact_calls_same_core" time="8.403" /><testcase classname="tests.test_t13.TestT13" name="test_cli_rejects_conflicting_baseline_and_estimator" time="0.005" /><testcase classname="tests.test_t13.TestT13" name="test_feature_schema_order_missing_zero_and_unsupported" time="0.005" /><testcase classname="tests.test_t13.TestT13" name="test_features_no_gt_and_identity_not_feature" time="0.004" /><testcase classname="tests.test_t13.TestT13" name="test_loader_rejects_hash_label_order_and_scene_leakage" time="0.167" /><testcase classname="tests.test_t13.TestT13" name="test_loader_splits_exclusions_and_tune_flag" time="0.029" /><testcase classname="tests.test_t13.TestT13" name="test_metrics_one_class_and_constant_spearman_are_na" time="0.003" /><testcase classname="tests.test_t13.TestT13" name="test_rules_fallback_is_explicit_and_heuristic" time="0.004" /><testcase classname="tests.test_t13.TestT13" name="test_runtime_ml_raw_qc_and_missing_metadata" time="0.010" /><testcase classname="tests.test_t13.TestT13" name="test_runtime_model_identity_rules_and_score_guards" time="0.006" /><testcase classname="tests.test_t13.TestT13" name="test_selection_uses_all_preregistered_gates_and_fallback" time="0.002" /><testcase classname="tests.test_t13_revision.TestReviewRevision" name="test_identity_and_out_of_range_rejected" time="0.002" /><testcase classname="tests.test_t13_revision.TestReviewRevision" name="test_one_category_only_and_original_immutable" time="0.002" /><testcase classname="tests.test_t13_revision.TestReviewRevision" name="test_unsupported_amendment_rejected" time="0.002" /><testcase classname="tests.test_t13_revision.TestReviewRevision" name="test_wrong_old_label_rejected" time="0.002" /><testcase classname="tests.test_t13_t14_t15" name="test_t13_and_t14_frozen_artifacts_and_conformal_invariants" time="0.003" /><testcase classname="tests.test_t13_t14_t15" name="test_r2_bundle_hash_verification_fails_closed" time="0.004"><failure message="FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json">E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json</failure></testcase><testcase classname="tests.test_t13_t14_t15" name="test_no_gt_features_reject_gt" time="0.003" /><testcase classname="tests.test_t13_t14_t15" name="test_t15_api_r2_calibrated_end_to_end_and_edge_cases" time="0.001"><skipped type="pytest.skip" message="BDD100K detector integration requires a local JPEG in D:\tool_auto_labeling_cvat\data\raw\bdd100k\images\100k\val">D:\tool_auto_labeling_cvat\tests\test_t13_t14_t15.py:116: BDD100K detector integration requires a local JPEG in D:\tool_auto_labeling_cvat\data\raw\bdd100k\images\100k\val</skipped></testcase><testcase classname="tests.test_t13_t14_t15" name="test_pilot_telemetry_conversion_matches_schema" time="0.023" /><testcase classname="tests.test_t14.TestConformal" name="test_exact_order_statistic_not_interpolation" time="0.002" /><testcase classname="tests.test_t14.TestConformal" name="test_ineligible_artifacts_cannot_claim_ninety_percent" time="0.002" /><testcase classname="tests.test_t14.TestConformal" name="test_insufficient_nonindependent_and_rank_unavailable_fallback" time="0.002" /><testcase classname="tests.test_t14.TestConformal" name="test_invalid_values_and_lengths_are_rejected" time="0.007" /><testcase classname="tests.test_t14.TestConformal" name="test_ties_zero_and_clipping_preserve_constant_unclipped_width" time="0.003" /><testcase classname="tests.test_t14.TestT14Policy" name="test_gt_rejected_and_empty_has_no_invented_effort" time="0.009" /><testcase classname="tests.test_t14.TestT14Policy" name="test_interval_does_not_calibrate_box_probability_and_raw_is_preserved" time="0.009" /><testcase classname="tests.test_t14.TestT14Policy" name="test_mismatch_and_uncalibrated_rules_do_not_reuse_q" time="0.026" /><testcase classname="tests.test_t14.TestT14Policy" name="test_policy_tamper_and_missing_qc_rejected" time="0.016" /><testcase classname="tests.test_t14.TestT14Policy" name="test_selection_ties_prefer_manual_and_never_uses_test" time="0.003" /><testcase classname="tests.test_t14.TestT14Policy" name="test_upper_guard_boundary_and_manual_cannot_be_promoted" time="0.012" /><testcase classname="tests.test_t14.TestT14Data" name="test_loader_does_not_silently_drop_unresolved_calib" time="0.061" /><testcase classname="tests.test_t14.TestT14Data" name="test_loader_keeps_unknown_metadata_and_never_reads_test_labels" time="0.076" /><testcase classname="tests.test_t14.TestT14Data" name="test_release_reload_checksum_and_detector_config_failure" time="0.122" /><testcase classname="tests.test_t14.TestT14Data" name="test_split_overlap_duplicate_and_missing_identity" time="0.002" /><testcase classname="tests.test_targets" name="test_edit_categories[car-rect0-TP-0]" time="0.002" /><testcase classname="tests.test_targets" name="test_edit_categories[pedestrian-rect1-relabel-1]" time="0.002" /><testcase classname="tests.test_targets" name="test_edit_categories[car-rect2-resize-1]" time="0.003" /><testcase classname="tests.test_targets" name="test_edit_categories[pedestrian-rect3-both-2]" time="0.002" /><testcase classname="tests.test_targets" name="test_edit_categories[car-rect4-None-2]" time="0.003" /><testcase classname="tests.test_targets" name="test_wrong_class_same_box_counts_as_false_positive_and_false_negative" time="0.008" /><testcase classname="tests.test_targets" name="test_duplicate_and_missed" time="0.002" /><testcase classname="tests.test_targets" name="test_empty_sides[predictions0-gt0-counts0-0]" time="0.003" /><testcase classname="tests.test_targets" name="test_empty_sides[predictions1-gt1-counts1-1]" time="0.009" /><testcase classname="tests.test_targets" name="test_empty_sides[predictions2-gt2-counts2-1]" time="0.002" /><testcase classname="tests.test_targets" name="test_explicit_ignore_and_unsupported_gt_are_accounted_for" time="0.002" /><testcase classname="tests.test_targets" name="test_candidate_inside_ignore_can_still_match_a_regular_gt" time="0.002" /><testcase classname="tests.test_targets" name="test_tiny_and_invalid_are_distinguished" time="0.002" /><testcase classname="tests.test_targets" name="test_match_is_global_one_to_one" time="0.002" /><testcase classname="tests.test_targets" name="test_dual_matcher_v2_vs_r2_boundary_and_two_preds_competing_gt" time="0.004" /><testcase classname="tests.test_targets" name="test_coco_ap_uses_confidence_ranking" time="0.020" /><testcase classname="tests.test_targets" name="test_confidence_and_threshold_bounds_are_checked" time="0.002" /><testcase classname="tests.test_zip_ingest_split" name="test_extract_zip_blocks_path_traversal" time="0.007" /><testcase classname="tests.test_zip_ingest_split" name="test_ingest_cvat_xml_corrupt_and_duplicate_detection" time="1.083" /><testcase classname="tests.test_zip_ingest_split" name="test_ingest_yolo_txt_and_split_strategies" time="0.116"><failure message="FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json">E   FileNotFoundError: Missing frozen artifact 'weights/bdd10_best.pt' declared in release_manifest.json</failure></testcase><testcase classname="test_data_contract.TestDataContractEngine" name="test_audit_full_job_with_contract" time="0.129" /><testcase classname="test_data_contract.TestDataContractEngine" name="test_job33_traffic_contract_and_defects" time="0.071" /><testcase classname="test_data_contract.TestDataContractEngine" name="test_pandera_validation_compliant" time="0.019" /><testcase classname="test_data_contract.TestDataContractEngine" name="test_pandera_validation_violations" time="0.016" /><testcase classname="test_data_contract.TestDataContractEngine" name="test_preset_loading" time="0.010" /><testcase classname="test_data_contract.TestDataContractEngine" name="test_quality_gate_decision" time="0.007" /><testcase classname="test_qa_audit.DataQAAuditTests" name="test_clean_annotations_yield_perfect_health_score" time="0.002" /><testcase classname="test_qa_audit.DataQAAuditTests" name="test_coincident_points_are_detected_and_fixed" time="0.002" /><testcase classname="test_qa_audit.DataQAAuditTests" name="test_degenerate_micro_shapes_are_flagged" time="0.002" /><testcase classname="test_qa_audit.DataQAAuditTests" name="test_duplicate_shapes_are_detected_and_suppressed" time="0.002" /><testcase classname="test_qa_audit.DataQAAuditTests" name="test_golden_dataset_parser_and_evaluation" time="0.023" /><testcase classname="test_qa_audit.DataQAAuditTests" name="test_out_of_bounds_points_are_clamped" time="0.002" /><testcase classname="test_universal_autoqc.UniversalAutoQCTests" name="test_audit_full_job_annotations" time="0.020" /><testcase classname="test_universal_autoqc.UniversalAutoQCTests" name="test_class_distribution_and_normalized_entropy" time="0.002" /><testcase classname="test_universal_autoqc.UniversalAutoQCTests" name="test_execute_job_self_healing_and_audit_trail" time="0.002" /><testcase classname="test_universal_autoqc.UniversalAutoQCTests" name="test_quality_gate_hold_when_residual_warnings_exceed_threshold" time="0.002" /><testcase classname="test_universal_autoqc.UniversalAutoQCTests" name="test_quality_gate_release_when_clean_and_under_threshold" time="0.002" /><testcase classname="test_universal_autoqc.UniversalAutoQCTests" name="test_quality_gate_rework_when_errors_present" time="0.002" /><testcase classname="test_universal_autoqc.UniversalAutoQCTests" name="test_risk_scoring_prioritizes_severe_issues" time="0.002" /><testcase classname="test_golden_dataset.TestGoldenDatasetEvaluation" name="test_yolo_txt_golden_dataset_evaluation" time="0.027" /></testsuite></testsuites>

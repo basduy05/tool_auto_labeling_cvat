@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "source_type": "ordered-iife-fragments",
+  "parts": [
+    "bootstrap.js.part",
+    "ui/layout.js.part",
+    "cvat/context.js.part",
+    "api/transport.js.part",
+    "cvat/annotations.js.part",
+    "api/pal-results.js.part",
+    "ui/controller.js.part"
+  ]
+}

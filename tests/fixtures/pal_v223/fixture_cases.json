@@ -1,0 +1,85 @@
+{
+  "is_fixture": true,
+  "cases": [
+    {
+      "image_id": "fixture_001",
+      "case": "zero_prediction_with_gt"
+    },
+    {
+      "image_id": "fixture_002",
+      "case": "empty_prediction_and_gt"
+    },
+    {
+      "image_id": "fixture_003",
+      "case": "duplicate_prediction"
+    },
+    {
+      "image_id": "fixture_004",
+      "case": "wrong_class"
+    },
+    {
+      "image_id": "fixture_005",
+      "case": "shifted_geometry"
+    },
+    {
+      "image_id": "fixture_006",
+      "case": "rare_class"
+    },
+    {
+      "image_id": "fixture_007",
+      "case": "boundary_box"
+    },
+    {
+      "image_id": "fixture_008",
+      "case": "prediction_without_gt"
+    },
+    {
+      "image_id": "fixture_009",
+      "case": "confidence_floor"
+    },
+    {
+      "image_id": "fixture_010",
+      "case": "confidence_one"
+    },
+    {
+      "image_id": "fixture_011",
+      "case": "zero_support"
+    },
+    {
+      "image_id": "fixture_012",
+      "case": "wrong_class_and_geometry"
+    },
+    {
+      "image_id": "fixture_013",
+      "case": "ordinary"
+    },
+    {
+      "image_id": "fixture_014",
+      "case": "ordinary"
+    },
+    {
+      "image_id": "fixture_015",
+      "case": "ordinary"
+    },
+    {
+      "image_id": "fixture_016",
+      "case": "ordinary"
+    },
+    {
+      "image_id": "fixture_017",
+      "case": "ordinary"
+    },
+    {
+      "image_id": "fixture_018",
+      "case": "ordinary"
+    },
+    {
+      "image_id": "fixture_019",
+      "case": "prenms_unavailable"
+    },
+    {
+      "image_id": "fixture_020",
+      "case": "different_original_image_dimensions"
+    }
+  ]
+}

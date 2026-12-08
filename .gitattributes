@@ -17,3 +17,10 @@ data/pilot_manifest.jsonl -text
 # Frozen T04 primary snapshot and explicit decision evidence.
 tools/m31_t04_compare/*.py -text
 configs/t04_matching_decision_20261203.json -text
+
+# PAL fixture manifests hash exact bytes, including GT JSON line endings.
+tests/fixtures/pal_v223/** -text
+m31/schema/pal_v1/*.json text eol=lf
+autocvat/** text eol=lf
+web_client/src/** text eol=lf
+web_client/sources.json text eol=lf

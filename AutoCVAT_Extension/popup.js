@@ -201,14 +201,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const btnOpenHub = document.getElementById('btn-open-hub');
-    if (btnOpenHub) {
-        btnOpenHub.addEventListener('click', () => {
-            chrome.tabs.create({ url: 'http://127.0.0.1:5000/hub' });
-            window.close();
-        });
-    }
-
     if (btnCheckServer) {
         btnCheckServer.addEventListener('click', checkHealth);
     }

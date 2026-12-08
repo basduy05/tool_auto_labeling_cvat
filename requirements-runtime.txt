@@ -1,0 +1,11 @@
+# Common API/detection runtime. No face or SAM3 worker installation here.
+fastapi
+pydantic>=2,<3
+uvicorn
+python-multipart
+ultralytics>=8.3.0
+opencv-python-headless
+PyYAML
+pandas
+tqdm
+requests

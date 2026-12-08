@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/pal_v1/s3_split.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "image_id",
+    "is_fixture",
+    "group_id",
+    "split",
+    "image_path",
+    "gt_path",
+    "sha256",
+    "gt_sha256",
+    "image_width",
+    "image_height",
+    "labeled_round",
+    "extensions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m31.pal.split.v1"
+    },
+    "image_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "is_fixture": {
+      "type": "boolean"
+    },
+    "group_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "split": {
+      "enum": [
+        "pool",
+        "calib",
+        "test"
+      ]
+    },
+    "image_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gt_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "gt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "image_width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "labeled_round": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "split": {
+            "enum": [
+              "calib",
+              "test"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "labeled_round": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

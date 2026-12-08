@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/pal_v1/s2_assessment.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "image_id",
+    "is_fixture",
+    "run_id",
+    "round_id",
+    "detector_id",
+    "estimator_id",
+    "score_definition_id",
+    "assessment_status",
+    "calibration_status",
+    "calibration_id",
+    "selection_context_id",
+    "reference_set_id",
+    "priority_policy_id",
+    "effort_policy_id",
+    "effort_validation_id",
+    "difficulty",
+    "novelty",
+    "relevance",
+    "pal_score",
+    "priority_level",
+    "quality_score",
+    "expected_fp",
+    "effort_proxy",
+    "effort_level",
+    "decision",
+    "reasons",
+    "boxes",
+    "extensions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m31.pal.assessment.v1"
+    },
+    "image_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "is_fixture": {
+      "type": "boolean"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "round_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "detector_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "estimator_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "score_definition_id": {
+      "const": "tp_iou50_same_class_v1"
+    },
+    "assessment_status": {
+      "enum": [
+        "not_run",
+        "ok",
+        "partial",
+        "unavailable"
+      ]
+    },
+    "calibration_status": {
+      "enum": [
+        "unavailable",
+        "uncalibrated",
+        "calibrated"
+      ]
+    },
+    "calibration_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "selection_context_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "reference_set_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "priority_policy_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "effort_policy_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "effort_validation_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "difficulty": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 0.6931471905599453
+    },
+    "novelty": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 2
+    },
+    "relevance": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "pal_score": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "priority_level": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "quality_score": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "expected_fp": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "effort_proxy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "effort_level": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "decision": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "review",
+          "train"
+        ]
+      },
+      "contains": {
+        "const": "review"
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "box_id",
+          "p_tp",
+          "lius"
+        ],
+        "properties": {
+          "box_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "p_tp": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "lius": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 0.6931471905599453
+          }
+        }
+      }
+    },
+    "extensions": {
+      "type": "object"
+    }
+  }
+}

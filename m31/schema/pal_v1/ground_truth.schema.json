@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/pal_v1/ground_truth.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "image_id",
+    "is_fixture",
+    "image_width",
+    "image_height",
+    "boxes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m31.pal.ground_truth.v1"
+    },
+    "image_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "is_fixture": {
+      "type": "boolean"
+    },
+    "image_width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gt_id",
+          "xyxy",
+          "class_name"
+        ],
+        "properties": {
+          "gt_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "xyxy": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "class_name": {
+            "enum": [
+              "pedestrian",
+              "rider",
+              "car",
+              "truck",
+              "bus",
+              "train",
+              "motorcycle",
+              "bicycle",
+              "traffic light",
+              "traffic sign"
+            ]
+          },
+          "ignore": {
+            "type": "boolean"
+          },
+          "attributes": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,544 @@
+{
+  "groups": {
+    "services.labels": [
+      {
+        "name": "normalize_text_key",
+        "original_line": 77
+      },
+      {
+        "name": "resolve_face_labels",
+        "original_line": 112
+      },
+      {
+        "name": "box_iou",
+        "original_line": 123
+      },
+      {
+        "name": "overlapping_regions",
+        "original_line": 131
+      },
+      {
+        "name": "resolve_cvat_label_id",
+        "original_line": 139
+      }
+    ],
+    "features.face": [
+      {
+        "name": "reconstruct_face_from_yolo_keypoints",
+        "original_line": 351
+      },
+      {
+        "name": "FaceLandmarkDetector",
+        "original_line": 429
+      }
+    ],
+    "api.routes.system": [
+      {
+        "name": "add_pna_header",
+        "original_line": 829
+      },
+      {
+        "name": "health_check",
+        "original_line": 1292
+      },
+      {
+        "name": "shutdown_server",
+        "original_line": 1314
+      }
+    ],
+    "services.model_service": [
+      {
+        "name": "get_available_models",
+        "original_line": 845
+      },
+      {
+        "name": "get_installed_models",
+        "original_line": 850
+      },
+      {
+        "name": "get_model_catalog",
+        "original_line": 856
+      },
+      {
+        "name": "get_cached_model_identity",
+        "original_line": 862
+      },
+      {
+        "name": "load_model_with_identity",
+        "original_line": 867
+      },
+      {
+        "name": "load_model",
+        "original_line": 907
+      }
+    ],
+    "services.image_processing": [
+      {
+        "name": "decode_image_bytes",
+        "original_line": 917
+      },
+      {
+        "name": "decode_base64_image",
+        "original_line": 925
+      },
+      {
+        "name": "simplify_mask_to_polygon",
+        "original_line": 932
+      },
+      {
+        "name": "mask_to_cvat_rle",
+        "original_line": 959
+      },
+      {
+        "name": "merge_adjacent_truck_parts",
+        "original_line": 1009
+      },
+      {
+        "name": "suppress_contained_and_duplicate_vehicles",
+        "original_line": 1091
+      },
+      {
+        "name": "calculate_attributes",
+        "original_line": 1195
+      }
+    ],
+    "features.updates": [
+      {
+        "name": "is_remote_newer",
+        "original_line": 1324
+      },
+      {
+        "name": "_run_git",
+        "original_line": 1340
+      },
+      {
+        "name": "check_for_updates",
+        "original_line": 1347
+      },
+      {
+        "name": "configure_system_autostart",
+        "original_line": 1502
+      },
+      {
+        "name": "apply_git_update",
+        "original_line": 1560
+      },
+      {
+        "name": "_spawn_restarted_server",
+        "original_line": 1598
+      },
+      {
+        "name": "apply_update",
+        "original_line": 1626
+      },
+      {
+        "name": "restart_server",
+        "original_line": 1812
+      }
+    ],
+    "api.routes.inference": [
+      {
+        "name": "evaluate_models",
+        "original_line": 1827
+      },
+      {
+        "name": "preload_model",
+        "original_line": 1955
+      },
+      {
+        "name": "predict_frame",
+        "original_line": 2514
+      },
+      {
+        "name": "predict_ab_models",
+        "original_line": 2825
+      }
+    ],
+    "api.routes.assets": [
+      {
+        "name": "get_coco_classes",
+        "original_line": 1914
+      },
+      {
+        "name": "get_widget_script",
+        "original_line": 1922
+      },
+      {
+        "name": "get_userscript",
+        "original_line": 1939
+      }
+    ],
+    "services.inference_service": [
+      {
+        "name": "execute_model_inference",
+        "original_line": 1982
+      },
+      {
+        "name": "parse_label_mapping_data",
+        "original_line": 2343
+      }
+    ],
+    "features.road": [
+      {
+        "name": "predict_road_scene",
+        "original_line": 2392
+      },
+      {
+        "name": "suggest_road_tags",
+        "original_line": 2481
+      },
+      {
+        "name": "guide_road_annotation",
+        "original_line": 2491
+      }
+    ],
+    "services.quality_audit": [
+      {
+        "name": "audit_annotations",
+        "original_line": 2951
+      },
+      {
+        "name": "evaluate_quality_gate",
+        "original_line": 3164
+      },
+      {
+        "name": "calculate_class_distribution_and_entropy",
+        "original_line": 3206
+      },
+      {
+        "name": "calculate_sample_risk_score",
+        "original_line": 3271
+      },
+      {
+        "name": "audit_full_job_annotations",
+        "original_line": 3300
+      },
+      {
+        "name": "execute_job_self_healing",
+        "original_line": 3460
+      },
+      {
+        "name": "parse_and_evaluate_golden_dataset",
+        "original_line": 3745
+      }
+    ],
+    "api.routes.qa": [
+      {
+        "name": "api_get_contract_presets",
+        "original_line": 3505
+      },
+      {
+        "name": "api_download_contract_preset",
+        "original_line": 3515
+      },
+      {
+        "name": "api_validate_contract",
+        "original_line": 3530
+      },
+      {
+        "name": "api_qa_job_audit",
+        "original_line": 3552
+      },
+      {
+        "name": "api_qa_job_self_heal",
+        "original_line": 3585
+      },
+      {
+        "name": "api_qa_audit",
+        "original_line": 3609
+      },
+      {
+        "name": "api_qa_benchmark",
+        "original_line": 3626
+      },
+      {
+        "name": "api_evaluate_golden_dataset",
+        "original_line": 3999
+      }
+    ],
+    "services.audit_service": [
+      {
+        "name": "_infer_normalized_from_image_bytes",
+        "original_line": 4045
+      },
+      {
+        "name": "_run_m31_cvat_existing_audit",
+        "original_line": 4099
+      },
+      {
+        "name": "_run_m31_image_bytes_audit",
+        "original_line": 4271
+      }
+    ],
+    "api.routes.audit": [
+      {
+        "name": "m31_audit_endpoint",
+        "original_line": 4345
+      }
+    ],
+    "services.batch_service": [
+      {
+        "name": "_serialize_batch_preview",
+        "original_line": 4461
+      },
+      {
+        "name": "_get_hub_batch_or_404",
+        "original_line": 4498
+      }
+    ],
+    "features.cohere": [
+      {
+        "name": "_require_local_cohere",
+        "original_line": 4507
+      },
+      {
+        "name": "m31_cohere_settings",
+        "original_line": 4535
+      },
+      {
+        "name": "m31_save_cohere_settings",
+        "original_line": 4541
+      },
+      {
+        "name": "m31_remove_cohere_settings",
+        "original_line": 4558
+      },
+      {
+        "name": "m31_dataset_explain_context",
+        "original_line": 4564
+      },
+      {
+        "name": "m31_dataset_explain",
+        "original_line": 4584
+      },
+      {
+        "name": "m31_dataset_explain_full",
+        "original_line": 4592
+      },
+      {
+        "name": "m31_dataset_explain_pass",
+        "original_line": 4634
+      },
+      {
+        "name": "m31_dataset_explain_frame",
+        "original_line": 4896
+      }
+    ],
+    "services.frame_reports": [
+      {
+        "name": "_frame_geometry_flags",
+        "original_line": 4665
+      },
+      {
+        "name": "_frame_box_decisions",
+        "original_line": 4672
+      },
+      {
+        "name": "_box_iou_xyxy",
+        "original_line": 4681
+      },
+      {
+        "name": "_frame_box_details",
+        "original_line": 4696
+      },
+      {
+        "name": "_frame_triage_priority",
+        "original_line": 4846
+      },
+      {
+        "name": "_job_frame_report",
+        "original_line": 4856
+      }
+    ],
+    "api.routes.datasets": [
+      {
+        "name": "m31_dataset_frame_report",
+        "original_line": 4887
+      },
+      {
+        "name": "m31_telemetry_convert",
+        "original_line": 4982
+      },
+      {
+        "name": "m31_dataset_upload_audit",
+        "original_line": 5014
+      },
+      {
+        "name": "m31_dataset_split_plan",
+        "original_line": 5147
+      },
+      {
+        "name": "m31_dataset_split_push_cvat",
+        "original_line": 5171
+      },
+      {
+        "name": "m31_dataset_export",
+        "original_line": 5215
+      },
+      {
+        "name": "m31_cvat_audit_task",
+        "original_line": 5268
+      },
+      {
+        "name": "m31_cvat_apply_tags",
+        "original_line": 5357
+      },
+      {
+        "name": "m31_job_audit_batch",
+        "original_line": 5392
+      }
+    ],
+    "features.legacy_hub": [
+      {
+        "name": "_list_m31_mascots",
+        "original_line": 4930
+      },
+      {
+        "name": "m31_list_mascots",
+        "original_line": 4938
+      },
+      {
+        "name": "m31_report_mascot",
+        "original_line": 4944
+      },
+      {
+        "name": "m31_control_hub",
+        "original_line": 4965
+      }
+    ],
+    "features.critic": [
+      {
+        "name": "m31_job_verify_frame_visual",
+        "original_line": 5510
+      },
+      {
+        "name": "_run_single_critic_on_image",
+        "original_line": 5629
+      },
+      {
+        "name": "_execute_critic_frame_audit",
+        "original_line": 6091
+      },
+      {
+        "name": "m31_critic_catalog",
+        "original_line": 6304
+      },
+      {
+        "name": "m31_critic_audit_frame",
+        "original_line": 6654
+      },
+      {
+        "name": "m31_critic_audit_job",
+        "original_line": 6773
+      }
+    ],
+    "features.sam3": [
+      {
+        "name": "_probe_local_sam3_worker",
+        "original_line": 5704
+      },
+      {
+        "name": "_sam3_local_colab_config_path",
+        "original_line": 5728
+      },
+      {
+        "name": "_load_sam3_colab_config",
+        "original_line": 5732
+      },
+      {
+        "name": "_sam3_team_key_file",
+        "original_line": 5755
+      },
+      {
+        "name": "_load_sam3_team_key",
+        "original_line": 5759
+      },
+      {
+        "name": "_save_sam3_colab_config",
+        "original_line": 5773
+      },
+      {
+        "name": "_normalize_shared_registry_url",
+        "original_line": 5790
+      },
+      {
+        "name": "_fetch_shared_registry_record",
+        "original_line": 5806
+      },
+      {
+        "name": "_discover_shared_sam3_worker",
+        "original_line": 5834
+      },
+      {
+        "name": "_normalize_direct_colab_url",
+        "original_line": 5933
+      },
+      {
+        "name": "_resolve_colab_notebook_info",
+        "original_line": 5954
+      },
+      {
+        "name": "_build_sam3_status_payload",
+        "original_line": 6058
+      },
+      {
+        "name": "m31_sam3_colab_info",
+        "original_line": 6320
+      },
+      {
+        "name": "m31_sam3_set_colab_url",
+        "original_line": 6334
+      },
+      {
+        "name": "m31_sam3_sync_shared",
+        "original_line": 6369
+      },
+      {
+        "name": "m31_sam3_colab_notebook",
+        "original_line": 6382
+      },
+      {
+        "name": "m31_sam3_reveal_notebook",
+        "original_line": 6395
+      },
+      {
+        "name": "m31_sam3_pair",
+        "original_line": 6412
+      },
+      {
+        "name": "m31_sam3_toggle",
+        "original_line": 6501
+      },
+      {
+        "name": "m31_sam3_config",
+        "original_line": 6556
+      }
+    ],
+    "api.routes.mining": [
+      {
+        "name": "m31_mining_analyze_batch",
+        "original_line": 6812
+      },
+      {
+        "name": "m31_mining_check_split_leakage",
+        "original_line": 7002
+      }
+    ],
+    "services.lifecycle": [
+      {
+        "name": "check_or_free_port",
+        "original_line": 7021
+      },
+      {
+        "name": "_ensure_local_sam3_worker_running",
+        "original_line": 7069
+      },
+      {
+        "name": "_start_background_server",
+        "original_line": 7118
+      }
+    ]
+  },
+  "public_compatibility_module": "server",
+  "strategy": "source-preserving lexical extraction with explicit runtime dependency injection"
+}

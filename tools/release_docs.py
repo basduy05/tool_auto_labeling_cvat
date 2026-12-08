@@ -5,7 +5,7 @@ import json
 import re
 import shutil
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,10 +34,12 @@ def write_extension_zip(extension, archive, *, portable=False):
         for path in sorted(extension.rglob("*")):
             if path.is_file():
                 name = path.relative_to(extension).as_posix()
-                if portable and name == "project_config.json":
-                    bundle.writestr(name, "{}\n")
-                else:
-                    bundle.write(path, name)
+                info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = ZIP_DEFLATED
+                info.create_system = 3
+                info.external_attr = 0o644 << 16
+                data = b"{}\n" if portable and name == "project_config.json" else path.read_bytes()
+                bundle.writestr(info, data)
 
 
 def package_extension(version, output):

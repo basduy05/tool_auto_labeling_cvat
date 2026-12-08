@@ -1,0 +1,121 @@
+    function getJobIdFromUrl() {
+        return (window.location.pathname.match(/\/jobs\/(\d+)/) || [])[1] || null;
+    }
+
+    function getCurrentFrameNumber() {
+        const context = getCvatInternalContext();
+        const reduxFrame = context.reduxStore?.getState()?.annotation?.player?.frame?.number;
+        if (Number.isInteger(reduxFrame)) return reduxFrame;
+        const input = document.querySelector('.cvat-player-frame-selector input') ||
+            document.querySelector('input[aria-label="Frame"]');
+        const value = Number(input?.value);
+        return input && Number.isInteger(value) ? value : null;
+    }
+
+    function getCsrfToken() {
+        return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
+    }
+
+    async function cvatJson(path, options = {}) {
+        const headers = {...(options.headers || {})};
+        if (options.method && options.method !== 'GET') {
+            headers['Content-Type'] = 'application/json';
+            const token = getCsrfToken();
+            if (token) headers['X-CSRFToken'] = token;
+        }
+        const response = await fetch(path, {...options, credentials: 'include', headers});
+        if (!response.ok) throw new Error(`CVAT HTTP ${response.status}: ${(await response.text()).slice(0, 250)}`);
+        return response.json();
+    }
+
+    async function loadJobContext() {
+        const id = getJobIdFromUrl();
+        if (!id) throw new Error('Mở trang Job CVAT để lấy ảnh và nhãn.');
+        const job = await cvatJson(`/api/jobs/${id}`);
+        const taskId = job.task_id;
+        let labels = [];
+        let next = `/api/labels?task_id=${taskId}&page_size=100`;
+        while (next) {
+            const page = await cvatJson(next);
+            labels.push(...(Array.isArray(page) ? page : page.results || []));
+            next = Array.isArray(page) ? null : page.next;
+            if (next && new URL(next, window.location.href).origin !== window.location.origin) {
+                throw new Error('Trang nhãn CVAT trả URL khác máy chủ.');
+            }
+        }
+        state.job = {...job, id: Number(id)};
+        state.labels = labels.filter(label => !label.type || ['rectangle', 'any'].includes(label.type));
+        if (!state.labels.length) throw new Error('Job chưa có nhãn BBox.');
+        return state.job;
+    }
+
+    async function frameBlob(jobId, frame) {
+        for (const quality of ['original', 'compressed']) {
+            const response = await fetch(`/api/jobs/${jobId}/data?type=frame&number=${frame}&quality=${quality}`,
+                {credentials: 'include'});
+            if (response.ok) return response.blob();
+        }
+        throw new Error(`Không lấy được ảnh gốc của frame ${frame}; không dùng ảnh canvas thay thế.`);
+    }
+
+    async function assertSavedContext(jobId) {
+        if (String(getJobIdFromUrl()) !== String(jobId)) throw new Error('Bạn đã chuyển sang Job khác.');
+        const annotations = getCvatInternalContext().jobInstance?.annotations;
+        if (typeof annotations?.hasUnsavedChanges !== 'function') {
+            throw new Error('Chưa xác minh được trạng thái lưu của CVAT; chỉ cho phép preview.');
+        }
+        if (await annotations.hasUnsavedChanges()) throw new Error('Hãy lưu chỉnh sửa đang mở trong CVAT trước.');
+    }
+
+    function getCvatInternalContext() {
+        let jobInstance = null;
+        let reduxStore = null;
+        let changeFrameFn = null;
+
+        if (window.cvat && window.cvat.job) {
+            jobInstance = window.cvat.job;
+        }
+
+        const candidateElements = [
+            document.querySelector('.cvat-annotation-header'),
+            document.querySelector('.cvat-player-buttons'),
+            document.querySelector('.cvat-canvas-container'),
+            document.querySelector('.cvat-objects-sidebar'),
+            document.getElementById('cvat-app'),
+            document.querySelector('.cvat-app'),
+            document.querySelector('.cvat-player'),
+            document.getElementById('root')
+        ];
+
+        for (const el of candidateElements) {
+            if (!el) continue;
+            for (const key in el) {
+                if (key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$')) {
+                    let fiber = el[key];
+                    let depth = 0;
+                    while (fiber && depth < 100) {
+                        if (!jobInstance && fiber.memoizedProps && fiber.memoizedProps.job) {
+                            jobInstance = fiber.memoizedProps.job;
+                        }
+                        if (!reduxStore && fiber.stateNode && fiber.stateNode.store) {
+                            reduxStore = fiber.stateNode.store;
+                        }
+                        if (!reduxStore && typeof fiber.memoizedProps?.store?.getState === 'function' &&
+                            typeof fiber.memoizedProps.store.subscribe === 'function') {
+                            reduxStore = fiber.memoizedProps.store;
+                        }
+                        if (!changeFrameFn && fiber.stateNode && typeof fiber.stateNode.changeFrame === 'function') {
+                            changeFrameFn = fiber.stateNode.changeFrame.bind(fiber.stateNode);
+                        }
+                        if (!changeFrameFn && fiber.memoizedProps && typeof fiber.memoizedProps.onChangeFrame === 'function') {
+                            changeFrameFn = fiber.memoizedProps.onChangeFrame;
+                        }
+                        fiber = fiber.return;
+                        depth++;
+                    }
+                }
+            }
+        }
+
+        return { jobInstance, reduxStore, changeFrameFn };
+    }

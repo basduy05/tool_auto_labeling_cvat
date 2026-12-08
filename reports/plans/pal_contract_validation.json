@@ -1,0 +1,30 @@
+{
+  "contract_version": "1.0",
+  "status": "passed",
+  "fixture_only": true,
+  "run_id": "fixture-pal-contract-v1",
+  "round_id": 1,
+  "images": 20,
+  "boxes": 19,
+  "embedding_dimension": 16,
+  "assessment_status_counts": {
+    "not_run": 20,
+    "ok": 0,
+    "partial": 0,
+    "unavailable": 0
+  },
+  "checks": [
+    "json_schema",
+    "geometry",
+    "identity_and_joins",
+    "no_gt_in_s1_s2",
+    "split_groups_and_exact_hashes",
+    "files_and_gt_hashes",
+    "score_formulas_and_states",
+    "embedding_order_dtype_norm_hash"
+  ],
+  "limits": [
+    "No model inference or research metric was measured.",
+    "Group/hash checks do not establish checkpoint training provenance or near-duplicate independence."
+  ]
+}

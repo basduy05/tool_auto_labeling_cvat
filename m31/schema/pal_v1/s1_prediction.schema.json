@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31/schema/pal_v1/s1_prediction.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "image_id",
+    "is_fixture",
+    "run_id",
+    "round_id",
+    "detector_id",
+    "weights_sha256",
+    "image_sha256",
+    "image_width",
+    "image_height",
+    "pre_nms_method",
+    "boxes",
+    "extensions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m31.pal.prediction.v1"
+    },
+    "image_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "is_fixture": {
+      "type": "boolean"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "round_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "detector_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "weights_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "image_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "image_width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pre_nms_method": {
+      "enum": [
+        "exact_iou_assigned",
+        "approximate_relaxed_nms",
+        "unavailable",
+        "synthetic_fixture"
+      ]
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "box_id",
+          "xyxy",
+          "class_name",
+          "conf",
+          "pre_nms_count"
+        ],
+        "properties": {
+          "box_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "xyxy": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "class_name": {
+            "enum": [
+              "pedestrian",
+              "rider",
+              "car",
+              "truck",
+              "bus",
+              "train",
+              "motorcycle",
+              "bicycle",
+              "traffic light",
+              "traffic sign"
+            ]
+          },
+          "conf": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "pre_nms_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "extensions": {
+      "type": "object"
+    }
+  }
+}
