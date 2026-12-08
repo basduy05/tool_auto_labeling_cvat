@@ -1,0 +1,661 @@
+"""Unit and synthetic end-to-end tests for PAL v2.23 offline evaluation and plotting (P5)."""
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import math
+from pathlib import Path
+import random
+import shutil
+import sys
+import unittest
+import uuid
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from tools import eval_v223, plot_v223  # noqa: E402
+from tools.validate_pal_contract import ContractError  # noqa: E402
+
+
+def _binary_entropy(p: float) -> float:
+    if p <= 0.0 or p >= 1.0:
+        return 0.0
+    return -p * math.log(p) - (1.0 - p) * math.log(1.0 - p)
+
+
+def _write_json(path: Path, payload: object) -> str:
+    raw = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _write_jsonl(path: Path, rows: list[dict]) -> None:
+    text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text.encode("utf-8"))
+
+
+def _build_synthetic_bundle(root: Path, *, strong_correlation: bool = True) -> dict:
+    """Create a schema-valid 60-image bundle (30 calib + 30 test) with non-null PAL scores."""
+    rng = random.Random(31)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "images").mkdir(exist_ok=True)
+    (root / "gt").mkdir(exist_ok=True)
+
+    classes = [
+        "pedestrian", "rider", "car", "truck", "bus",
+        "train", "motorcycle", "bicycle", "traffic light", "traffic sign",
+    ]
+    s1_rows, s2_rows, s3_rows = [], [], []
+    test_lock_images = []
+    fig2_records, fig3_records = [], []
+    run_id = "synth-pal-eval-v1"
+    weights_sha = "a" * 64
+
+    for idx in range(60):
+        split = "calib" if idx < 30 else "test"
+        split_idx = idx if idx < 30 else idx - 30
+        iid = f"synth_{split}_{split_idx:03d}"
+        is_night = (split_idx % 2 == 0)
+        attrs = {
+            "weather": "clear" if split_idx % 3 != 0 else "rainy",
+            "scene": "city street",
+            "timeofday": "night" if is_night else "daytime",
+        }
+        img_bytes = f"SYNTH_IMG_{iid}".encode("utf-8")
+        img_rel = f"images/{iid}.jpg"
+        (root / img_rel).write_bytes(img_bytes)
+        img_sha = hashlib.sha256(img_bytes).hexdigest()
+
+        # Deterministic error patterns: 2 zero-box images per split with missed GTs (FN),
+        # plus graded error counts across the remaining images to exercise Q11 cleanly.
+        gt_boxes = []
+        pred_boxes = []
+        s2_boxes = []
+
+        if split_idx in (0, 1):
+            # Zero-detection images with 2 missed pedestrian GTs (FN -> quality_score=null)
+            for g_i in range(2):
+                x0 = 40 + g_i * 120
+                gt_boxes.append({
+                    "gt_id": f"{iid}_g{g_i}",
+                    "xyxy": [x0, 60, x0 + 60, 180],
+                    "class_name": "pedestrian",
+                })
+            s1_rows.append({
+                "schema_version": "m31.pal.prediction.v1",
+                "image_id": iid,
+                "is_fixture": False,
+                "run_id": run_id,
+                "round_id": 2,
+                "detector_id": "yolo11s_synth",
+                "weights_sha256": weights_sha,
+                "image_sha256": img_sha,
+                "image_width": 640,
+                "image_height": 360,
+                "pre_nms_method": "exact_iou_assigned",
+                "boxes": [],
+                "extensions": {"attributes": attrs},
+            })
+            s2_rows.append({
+                "schema_version": "m31.pal.assessment.v1",
+                "image_id": iid,
+                "is_fixture": False,
+                "run_id": run_id,
+                "round_id": 2,
+                "detector_id": "yolo11s_synth",
+                "estimator_id": "clc_logreg_v1",
+                "score_definition_id": "tp_iou50_same_class_v1",
+                "assessment_status": "ok",
+                "calibration_status": "calibrated",
+                "calibration_id": "cal_synth_v1",
+                "selection_context_id": None,
+                "reference_set_id": None,
+                "priority_policy_id": None,
+                "effort_policy_id": "effort_calib_p50_p85_v1",
+                "effort_validation_id": None,
+                "difficulty": None,
+                "novelty": None,
+                "relevance": None,
+                "pal_score": None,
+                "priority_level": None,
+                "quality_score": None,
+                "expected_fp": 0.0,
+                "effort_proxy": "low",
+                "effort_level": None,
+                "decision": ["review"],
+                "reasons": ["NO_DETECTIONS"],
+                "boxes": [],
+                "extensions": {},
+            })
+        else:
+            severity = (split_idx - 2) % 6  # 0..5 errors
+            if not strong_correlation:
+                severity = (split_idx * 7) % 6
+            n_boxes = 4
+            for b_i in range(n_boxes):
+                bx1 = 30 + b_i * 140
+                by1 = 50
+                bx2 = bx1 + 80
+                by2 = 210
+                cls_name = "pedestrian" if b_i < 2 else classes[(b_i + split_idx) % len(classes)]
+                is_err = b_i < min(severity, n_boxes)
+                if not strong_correlation:
+                    # Break correlation between p_tp/effort_proxy and actual error
+                    p_tp = 0.88 if (split_idx % 2 == 0) else 0.18
+                    conf = 0.85 if b_i % 2 == 0 else 0.42
+                else:
+                    p_tp = 0.12 if is_err else 0.91
+                    conf = 0.38 if is_err else 0.87
+
+                bid = f"{iid}_b{b_i}"
+                pred_boxes.append({
+                    "box_id": bid,
+                    "xyxy": [bx1, by1, bx2, by2],
+                    "class_name": cls_name,
+                    "conf": conf,
+                    "pre_nms_count": 2 if is_err else 12,
+                })
+                s2_boxes.append({
+                    "box_id": bid,
+                    "p_tp": p_tp,
+                    "lius": _binary_entropy(p_tp),
+                })
+
+                # Construct matching GT: TP if not error, else delete/relabel/resize
+                if not is_err:
+                    gt_boxes.append({
+                        "gt_id": f"{iid}_g{b_i}",
+                        "xyxy": [bx1, by1, bx2, by2],
+                        "class_name": cls_name,
+                    })
+                elif b_i % 3 == 1:
+                    # Wrong class -> relabel
+                    gt_boxes.append({
+                        "gt_id": f"{iid}_g{b_i}",
+                        "xyxy": [bx1, by1, bx2, by2],
+                        "class_name": "rider" if cls_name == "pedestrian" else "car",
+                    })
+                elif b_i % 3 == 2:
+                    # Shifted box (IoU ~ 0.56) -> resize
+                    gt_boxes.append({
+                        "gt_id": f"{iid}_g{b_i}",
+                        "xyxy": [bx1 + 22, by1, bx2 + 22, by2],
+                        "class_name": cls_name,
+                    })
+                # else: delete (no GT for this pred)
+
+                fig2_records.append({
+                    "round_id": 1 if b_i % 2 == 0 else 2,
+                    "class_name": cls_name,
+                    "conf": conf,
+                    "pre_nms_count": 2 if is_err else 12,
+                    "is_tp": 0 if is_err else 1,
+                })
+                fig3_records.append({
+                    "round_id": 1 if b_i % 2 == 0 else 2,
+                    "box_id": bid,
+                    "x": conf + rng.uniform(-0.03, 0.03),
+                    "y": math.log1p(2 if is_err else 12) + rng.uniform(-0.05, 0.05),
+                    "lius": _binary_entropy(p_tp),
+                    "selected": is_err and (b_i == 0),
+                })
+
+            # Add 1 extra missed GT on every 5th image
+            if split_idx % 5 == 0:
+                gt_boxes.append({
+                    "gt_id": f"{iid}_g_fn",
+                    "xyxy": [520, 220, 580, 320],
+                    "class_name": "pedestrian",
+                })
+
+            ps = [b["p_tp"] for b in s2_boxes]
+            q_score = round(100.0 * sum(ps) / len(ps), 6)
+            exp_fp = round(sum(1.0 - p for p in ps), 6)
+            diff = max(b["lius"] for b in s2_boxes)
+            tier = "high" if exp_fp >= 2.0 else ("medium" if exp_fp >= 0.9 else "low")
+            if not strong_correlation:
+                tier = "low" if (split_idx % 3 == 0) else ("high" if split_idx % 3 == 1 else "medium")
+
+            s1_rows.append({
+                "schema_version": "m31.pal.prediction.v1",
+                "image_id": iid,
+                "is_fixture": False,
+                "run_id": run_id,
+                "round_id": 2,
+                "detector_id": "yolo11s_synth",
+                "weights_sha256": weights_sha,
+                "image_sha256": img_sha,
+                "image_width": 640,
+                "image_height": 360,
+                "pre_nms_method": "exact_iou_assigned",
+                "boxes": pred_boxes,
+                "extensions": {"attributes": attrs},
+            })
+            s2_rows.append({
+                "schema_version": "m31.pal.assessment.v1",
+                "image_id": iid,
+                "is_fixture": False,
+                "run_id": run_id,
+                "round_id": 2,
+                "detector_id": "yolo11s_synth",
+                "estimator_id": "clc_logreg_v1",
+                "score_definition_id": "tp_iou50_same_class_v1",
+                "assessment_status": "ok",
+                "calibration_status": "calibrated",
+                "calibration_id": "cal_synth_v1",
+                "selection_context_id": "ctx_round2_v1",
+                "reference_set_id": "ref_round1_v1",
+                "priority_policy_id": "prio_calib_50_85_v1",
+                "effort_policy_id": "effort_calib_p50_p85_v1",
+                "effort_validation_id": None,
+                "difficulty": diff,
+                "novelty": 0.45,
+                "relevance": 0.60,
+                "pal_score": round(0.9 * diff + 0.02 * 0.5 + 0.04 * (0.4 + 0.6), 6),
+                "priority_level": "medium",
+                "quality_score": q_score,
+                "expected_fp": exp_fp,
+                "effort_proxy": tier,
+                "effort_level": None,
+                "decision": ["review"],
+                "reasons": ["SYNTHETIC_EVAL_TEST"],
+                "boxes": s2_boxes,
+                "extensions": {},
+            })
+
+        gt_rel = f"gt/{iid}.json"
+        gt_sha = _write_json(root / gt_rel, {
+            "schema_version": "m31.pal.ground_truth.v1",
+            "image_id": iid,
+            "is_fixture": False,
+            "image_width": 640,
+            "image_height": 360,
+            "boxes": gt_boxes,
+        })
+        s3_row = {
+            "schema_version": "m31.pal.split.v1",
+            "image_id": iid,
+            "is_fixture": False,
+            "group_id": f"grp_{split}_{split_idx:03d}",
+            "split": split,
+            "image_path": img_rel,
+            "gt_path": gt_rel,
+            "sha256": img_sha,
+            "gt_sha256": gt_sha,
+            "image_width": 640,
+            "image_height": 360,
+            "labeled_round": None,
+            "extensions": {"attributes": attrs},
+        }
+        s3_rows.append(s3_row)
+        if split == "test":
+            test_lock_images.append({
+                "image_id": iid,
+                "group_id": s3_row["group_id"],
+                "sha256": img_sha,
+                "gt_sha256": gt_sha,
+            })
+
+    # Synthetic embeddings for S4 contract completeness
+    vecs = np.ones((len(s3_rows), 8), dtype=np.float32)
+    vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
+    np.save(root / "embeddings.npy", vecs, allow_pickle=False)
+    emb_sha = hashlib.sha256((root / "embeddings.npy").read_bytes()).hexdigest()
+    _write_json(root / "embedding_ids.json", {
+        "schema_version": "m31.pal.embeddings.v1",
+        "is_fixture": False,
+        "embedding_set_id": "synth-emb-v1",
+        "encoder_id": "synthetic-test-only",
+        "encoder_revision": "v1",
+        "dimension": 8,
+        "dtype": "float32",
+        "normalized": True,
+        "embedding_sha256": emb_sha,
+        "image_ids": [r["image_id"] for r in s3_rows],
+        "image_sha256s": [r["sha256"] for r in s3_rows],
+        "extensions": {},
+    })
+
+    _write_jsonl(root / "predictions.jsonl", s1_rows)
+    _write_jsonl(root / "assessments.jsonl", s2_rows)
+    _write_jsonl(root / "split_manifest.jsonl", s3_rows)
+    _write_json(root / "contract_manifest.json", {
+        "schema_version": "m31.pal.bundle.v1",
+        "contract_version": "1.0",
+        "is_fixture": False,
+        "run_id": run_id,
+        "round_id": 2,
+        "detector_id": "yolo11s_synth",
+        "weights_sha256": weights_sha,
+        "class_mapping_id": "bdd10_canonical_v1",
+        "class_names": classes,
+        "inference_config": {
+            "imgsz": 640,
+            "conf_threshold": 0.3,
+            "nms_iou": 0.5,
+            "pre_nms_topk": 1000,
+            "pre_nms_assign_iou": 0.5,
+            "pre_nms_same_class": True,
+        },
+        "files": {
+            "s1": "predictions.jsonl",
+            "s2": "assessments.jsonl",
+            "s3": "split_manifest.jsonl",
+            "embeddings": "embeddings.npy",
+            "embedding_ids": "embedding_ids.json",
+        },
+        "extensions": {},
+    })
+    _write_json(root / "test.lock.json", {
+        "schema_version": "m31.v223.test_lock.v1",
+        "split_manifest_sha256": hashlib.sha256((root / "split_manifest.jsonl").read_bytes()).hexdigest(),
+        "entries": test_lock_images,
+    })
+    _write_json(root / "leakage.json", {"passed": True, "group_leakage_count": 0, "cross_split_duplicate_count": 0})
+    _write_json(root / "fig2_data.json", {"boxes": fig2_records})
+    _write_json(root / "fig3_data.json", {"boxes": fig3_records})
+    _write_json(root / "fault_injection.json", {
+        "false_alarm_clean": 0.04,
+        "by_fault": [
+            {"fault_type": "shift_30_60pct", "count": 20, "recall": 0.75, "note": "label_critic + p_tp"},
+            {"fault_type": "scale_0.5_1.8x", "count": 20, "recall": 0.70, "note": "label_critic + p_tp"},
+            {"fault_type": "duplicate", "count": 12, "recall": 0.92, "note": "autoqc duplicate_shape"},
+            {"fault_type": "class_swap", "count": 20, "recall": 0.65, "note": "p_tp drop"},
+            {"fault_type": "missing_box_fn", "count": 20, "recall": 0.00, "note": "FN outside quality_score scope"},
+        ],
+    })
+
+    with (root / "al_metrics.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["method", "round_id", "n_labeled", "seed", "map50", "slice_ap50", "rare_class_pct", "select_seconds"],
+        )
+        writer.writeheader()
+        for method, base in (("Random", 26.0), ("Entropy", 26.0), ("PAL", 26.0)):
+            gain = {"Random": 2.5, "Entropy": 3.8, "PAL": 5.0}[method]
+            for r_id in range(1, 5):
+                for seed in (1, 2):
+                    delta = 0.2 if seed == 1 else -0.2
+                    writer.writerow({
+                        "method": method,
+                        "round_id": r_id,
+                        "n_labeled": 250 * r_id,
+                        "seed": seed,
+                        "map50": round(base + gain * (r_id - 1) + delta, 2),
+                        "slice_ap50": round(base - 6.0 + gain * 0.9 * (r_id - 1) + delta, 2),
+                        "rare_class_pct": 18.0 if method == "PAL" else 9.0,
+                        "select_seconds": 12.5 if method == "PAL" else 1.5,
+                    })
+
+    # Write calib-only S1 and test-only S1 for Step 0.7 before/after test
+    _write_jsonl(root / "calib_s1.jsonl", [r for r in s1_rows if r["image_id"].startswith("synth_calib_")])
+    _write_jsonl(root / "test_s1.jsonl", [r for r in s1_rows if r["image_id"].startswith("synth_test_")])
+    _write_jsonl(root / "test_s2.jsonl", [r for r in s2_rows if r["image_id"].startswith("synth_test_")])
+    return {"n_calib": 30, "n_test": 30}
+
+
+class EvalV223Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = REPO / "reports/plans" / ("eval_v223_checks_" + uuid.uuid4().hex)
+        cls.scratch.mkdir(parents=True, exist_ok=True)
+        assert cls.scratch.resolve().is_relative_to((REPO / "reports/plans").resolve())
+
+    @classmethod
+    def tearDownClass(cls):
+        target = cls.scratch.resolve()
+        assert target.is_relative_to((REPO / "reports/plans").resolve())
+        if target.exists():
+            shutil.rmtree(target)
+
+    def test_hand_calculated_matching_brier_ece_and_b_full(self):
+        # 3 preds vs 3 GTs: 1 TP, 1 duplicate FP, 1 wrong-class FP, plus 1 ignored region
+        preds = [
+            {"box_id": "b1", "xyxy": [10, 10, 50, 50], "class_name": "car", "conf": 0.90},
+            {"box_id": "b2", "xyxy": [10, 10, 50, 50], "class_name": "car", "conf": 0.60},
+            {"box_id": "b3", "xyxy": [100, 100, 140, 140], "class_name": "pedestrian", "conf": 0.80},
+            {"box_id": "b4", "xyxy": [200, 200, 240, 240], "class_name": "car", "conf": 0.75},
+        ]
+        gts = [
+            {"gt_id": "g1", "xyxy": [10, 10, 50, 50], "class_name": "car"},
+            {"gt_id": "g2", "xyxy": [100, 100, 140, 140], "class_name": "rider"},
+            {"gt_id": "g3", "xyxy": [200, 200, 240, 240], "class_name": "car", "ignore": True},
+            {"gt_id": "g4", "xyxy": [300, 300, 330, 330], "class_name": "bus"},
+        ]
+        outcomes = eval_v223.match_clc_tp_fp(preds, gts, iou_thresh=0.50)
+        self.assertEqual(outcomes["b1"], 1)      # highest conf car matched g1
+        self.assertEqual(outcomes["b2"], 0)      # duplicate car -> FP
+        self.assertEqual(outcomes["b3"], 0)      # pedestrian != rider -> FP
+        self.assertIsNone(outcomes["b4"])        # inside car ignore region
+
+        # T-04 primary B_full: b1=TP(0), b2=delete(1), b3=relabel(1), b4=ignore(0), g4=add(1) => B_full=3
+        bf = eval_v223.compute_b_full_t04(preds, gts)
+        self.assertEqual(bf["B_full"], 3)
+        self.assertEqual(bf["B_existing"], 2)    # delete(1) + relabel(1)
+        self.assertEqual(bf["B_missed"], 1)      # add(1)
+
+        # Hand-calculated Brier & ECE including edge p_tp=1.0 and null box
+        box_recs = [
+            {"p_tp": 0.9, "conf": 0.9, "y_tp": 1},
+            {"p_tp": 0.2, "conf": 0.6, "y_tp": 0},
+            {"p_tp": 1.0, "conf": 0.8, "y_tp": 1},
+            {"p_tp": None, "conf": 0.7, "y_tp": 0},
+        ]
+        cal = eval_v223.compute_calibration_metrics(box_recs)
+        self.assertEqual(cal["n_boxes_total"], 4)
+        self.assertEqual(cal["n_boxes_scored"], 3)
+        self.assertEqual(cal["n_boxes_null"], 1)
+        expected_brier_p = ((0.9 - 1) ** 2 + (0.2 - 0) ** 2 + (1.0 - 1) ** 2) / 3.0
+        expected_brier_c = ((0.9 - 1) ** 2 + (0.6 - 0) ** 2 + (0.8 - 1) ** 2) / 3.0
+        self.assertAlmostEqual(cal["brier_p_tp"], expected_brier_p, places=5)
+        self.assertAlmostEqual(cal["brier_conf"], expected_brier_c, places=5)
+        # Bin [0.2, 0.3): n=1, mean=0.2, emp=0.0 -> 0.2; Bin [0.9, 1.0]: n=2, mean=0.95, emp=1.0 -> 0.05
+        expected_ece = (1 * 0.2 + 2 * 0.05) / 3.0
+        self.assertAlmostEqual(cal["ece_p_tp"], expected_ece, places=5)
+
+    def test_q11_gate_pass_fail_and_constant_safety(self):
+        passed = eval_v223.evaluate_q11_gate(
+            [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2],
+            [0, 1, 0, 1, 3, 4, 3, 5, 7, 8, 9, 10],
+        )
+        self.assertTrue(passed["effort_level_enabled"])
+        self.assertEqual(passed["gate_status"], "PASSED_ENABLE_EFFORT_LEVEL")
+        self.assertEqual(passed["display_field"], "effort_level")
+
+        failed = eval_v223.evaluate_q11_gate(
+            [0, 1, 2, 0, 1, 2, 0, 1, 2],
+            [5, 2, 3, 4, 6, 1, 7, 3, 2],
+        )
+        self.assertFalse(failed["effort_level_enabled"])
+        self.assertEqual(failed["gate_status"], "FAILED_KEEP_EFFORT_PROXY")
+        self.assertEqual(failed["display_field"], "effort_proxy")
+
+        const = eval_v223.evaluate_q11_gate([1, 1, 1, 1], [1, 2, 3, 4])
+        self.assertFalse(const["effort_level_enabled"])
+        self.assertEqual(const["gate_status"], "NOT_EVALUABLE_MISSING_OR_CONSTANT")
+
+    def test_fixture_bundle_runs_cleanly_and_preserves_nulls(self):
+        out_dir = self.scratch / "fixture_out"
+        summary = eval_v223.evaluate_bundle(
+            bundle_dir=REPO / "tests/fixtures/pal_v223",
+            splits=("all",),
+            out_md=out_dir / "results.md",
+            json_out=out_dir / "eval_summary.json",
+        )
+        self.assertTrue(summary["run_metadata"]["is_fixture"])
+        self.assertEqual(summary["run_metadata"]["n_images_evaluated"], 20)
+        self.assertEqual(summary["image_groups"]["n_scored_with_boxes"], 0)
+        self.assertEqual(summary["image_groups"]["zero_detection"]["n_images"], 2)
+        self.assertEqual(summary["calibration"]["all"]["status"], "unavailable")
+        self.assertEqual(summary["gates"]["q11_all_assessed"]["gate_status"], "NOT_EVALUABLE_MISSING_OR_CONSTANT")
+        self.assertGreater(summary["b_full_totals"]["total_b_full"], 0)
+        self.assertTrue((out_dir / "results.md").is_file())
+
+        # Plot generator gracefully skips plots when fixture has no scored boxes
+        plot_manifest = plot_v223.generate_plots(
+            eval_json_path=out_dir / "eval_summary.json",
+            out_dir=out_dir / "plots",
+        )
+        self.assertEqual(plot_manifest["generated"], {})
+        self.assertIn("calibration_curve", plot_manifest["skipped"])
+
+    def test_end_to_end_synthetic_eval_plots_shuffle_invariance_and_step07(self):
+        bdir = self.scratch / "synth_pass"
+        _build_synthetic_bundle(bdir, strong_correlation=True)
+        out_dir = self.scratch / "synth_pass_out"
+
+        rc = eval_v223.main([
+            "--bundle", str(bdir),
+            "--test-lock", str(bdir / "test.lock.json"),
+            "--leakage-report", str(bdir / "leakage.json"),
+            "--al-metrics", str(bdir / "al_metrics.csv"),
+            "--fault-injection", str(bdir / "fault_injection.json"),
+            "--calib-s1", str(bdir / "calib_s1.jsonl"),
+            "--before-after-out", str(out_dir / "before_after.md"),
+            "--out", str(out_dir / "results.md"),
+            "--json-out", str(out_dir / "eval_summary.json"),
+        ])
+        self.assertEqual(rc, 0)
+        summary = json.loads((out_dir / "eval_summary.json").read_text(encoding="utf-8"))
+        self.assertTrue(summary["gates"]["q11_all_assessed"]["effort_level_enabled"])
+        self.assertEqual(summary["gates"]["q11_all_assessed"]["gate_status"], "PASSED_ENABLE_EFFORT_LEVEL")
+        self.assertEqual(summary["calibration"]["all"]["status"], "ok")
+        self.assertEqual(summary["calibration"]["target_slice"]["status"], "ok")
+        self.assertLess(summary["calibration"]["all"]["brier_p_tp"], summary["calibration"]["all"]["brier_conf"])
+        self.assertEqual(summary["image_groups"]["zero_detection"]["n_images"], 2)
+        self.assertGreater(summary["image_groups"]["zero_detection"]["mean_b_full"], 0.0)
+        self.assertIsNotNone(summary["step07_before_after"])
+        self.assertTrue((out_dir / "before_after.md").is_file())
+
+        md_text = (out_dir / "results.md").read_text(encoding="utf-8")
+        for expected_heading in (
+            "PASSED_ENABLE_EFFORT_LEVEL",
+            "pedestrian × night",
+            "Hiệu chuẩn xác suất `p_tp`",
+            "Kết quả Active Learning theo vòng",
+            "Tiêm lỗi bản nhỏ",
+        ):
+            self.assertIn(expected_heading, md_text)
+
+        # Verify join invariance when S1/S2/S3 line order and box order are shuffled
+        bdir_shuf = self.scratch / "synth_shuffled"
+        shutil.copytree(bdir, bdir_shuf)
+        for fname in ("predictions.jsonl", "assessments.jsonl", "split_manifest.jsonl"):
+            p = bdir_shuf / fname
+            rows = [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()]
+            rows.reverse()
+            if fname == "assessments.jsonl":
+                for row in rows:
+                    row["boxes"].reverse()
+            _write_jsonl(p, rows)
+        summary_shuf = eval_v223.evaluate_bundle(
+            bundle_dir=bdir_shuf,
+            out_md=None,
+            json_out=None,
+        )
+        self.assertEqual(summary_shuf["calibration"]["all"]["brier_p_tp"], summary["calibration"]["all"]["brier_p_tp"])
+        self.assertEqual(summary_shuf["gates"]["q11_all_assessed"]["rho"], summary["gates"]["q11_all_assessed"]["rho"])
+
+        # Test plot_v223 CLI rendering all 5 PNG plots
+        plot_rc = plot_v223.main([
+            "--eval-json", str(out_dir / "eval_summary.json"),
+            "--al-metrics", str(bdir / "al_metrics.csv"),
+            "--fig2-data", str(bdir / "fig2_data.json"),
+            "--fig3-data", str(bdir / "fig3_data.json"),
+            "--out-dir", str(out_dir / "plots"),
+        ])
+        self.assertEqual(plot_rc, 0)
+        for png_name in (
+            "calibration_curve.png",
+            "effort_vs_bfull.png",
+            "al_map_curve.png",
+            "fig2_clc_boundary.png",
+            "fig3_lius_feature_space.png",
+        ):
+            png = out_dir / "plots" / png_name
+            self.assertTrue(png.is_file(), f"Missing PNG: {png_name}")
+            raw = png.read_bytes()
+            self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid PNG header: {png_name}")
+            self.assertGreater(len(raw), 5000, f"Suspiciously small PNG: {png_name}")
+
+        # Test external B_full CSV + standalone S1/S2/S3 invocation
+        b_csv = self.scratch / "external_bfull.csv"
+        with b_csv.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["image_id", "B_full", "delete", "add", "relabel", "resize", "both"])
+            writer.writeheader()
+            for r in summary["per_image"]:
+                writer.writerow({
+                    "image_id": r["image_id"],
+                    "B_full": r["B_full"],
+                    "delete": r["B_existing"],
+                    "add": r["B_missed"],
+                    "relabel": 0,
+                    "resize": 0,
+                    "both": 0,
+                })
+        ext_summary = eval_v223.evaluate_bundle(
+            s1_path=bdir / "test_s1.jsonl",
+            s2_path=bdir / "test_s2.jsonl",
+            s3_path=bdir / "split_manifest.jsonl",
+            b_full_path=b_csv,
+            splits=("test",),
+            out_md=None,
+        )
+        self.assertEqual(ext_summary["b_full_totals"]["total_b_full"], summary["b_full_totals"]["total_b_full"])
+
+    def test_q11_negative_gate_and_contract_rejection(self):
+        bdir_fail = self.scratch / "synth_fail"
+        _build_synthetic_bundle(bdir_fail, strong_correlation=False)
+        fail_summary = eval_v223.evaluate_bundle(bundle_dir=bdir_fail, out_md=None)
+        self.assertFalse(fail_summary["gates"]["q11_all_assessed"]["effort_level_enabled"])
+        self.assertEqual(fail_summary["gates"]["q11_all_assessed"]["gate_status"], "FAILED_KEEP_EFFORT_PROXY")
+
+        # Forbidden GT field inside S1 extensions must fail closed
+        s1_path = bdir_fail / "predictions.jsonl"
+        rows = [json.loads(line) for line in s1_path.read_text(encoding="utf-8").splitlines()]
+        rows[0]["extensions"]["B_full"] = 99
+        _write_jsonl(s1_path, rows)
+        with self.assertRaisesRegex(ContractError, "GT/target field"):
+            eval_v223.evaluate_bundle(bundle_dir=bdir_fail, out_md=None)
+
+    def test_fig2_fig3_fallback_builders_and_pca_projection(self):
+        bdir = self.scratch / "synth_fig_fb"
+        _build_synthetic_bundle(bdir, strong_correlation=True)
+        out_dir = self.scratch / "synth_fig_fb_out"
+
+        by_round, bounds = plot_v223.build_fig2_from_s1_gt(
+            [(2, bdir / "test_s1.jsonl", bdir / "gt")],
+            target_class="pedestrian",
+        )
+        self.assertIn(2, by_round)
+        self.assertTrue(plot_v223.plot_fig2_clc_boundary(by_round, bounds, "pedestrian", out_dir / "fig2_fb.png"))
+        self.assertTrue((out_dir / "fig2_fb.png").is_file())
+
+        # Fig. 3 fallback directly from S1 + S2
+        fb_manifest = plot_v223.generate_plots(
+            s1_path=bdir / "test_s1.jsonl",
+            s2_path=bdir / "test_s2.jsonl",
+            out_dir=out_dir / "plots_s1_s2",
+        )
+        self.assertIn("fig3_lius_feature_space", fb_manifest["generated"])
+        self.assertTrue(Path(fb_manifest["generated"]["fig3_lius_feature_space"]).is_file())
+
+        # Fig. 3 with 16-D feature vectors (auto SVD/PCA 2D projection)
+        fig3_hd = self.scratch / "fig3_hd.json"
+        _write_json(fig3_hd, [
+            {"round_id": 1, "box_id": f"b{i}", "features": [float((i + d) % 7) for d in range(16)], "lius": 0.1 + 0.03 * i}
+            for i in range(18)
+        ])
+        hd_manifest = plot_v223.generate_plots(fig3_data_path=fig3_hd, out_dir=out_dir / "plots_hd")
+        self.assertIn("fig3_lius_feature_space", hd_manifest["generated"])
+
+
+if __name__ == "__main__":
+    unittest.main()

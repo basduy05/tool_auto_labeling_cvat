@@ -1,0 +1,1491 @@
+"""Offline evaluation, Q11 statistical gating, and results.md generator for PAL v2.23 (P5)."""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+import csv
+from datetime import datetime, timezone
+import json
+import math
+from pathlib import Path
+import sys
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+import numpy as np
+from scipy.stats import spearmanr
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from detector_adapter import BDD10_CLASSES  # noqa: E402
+from m31_core.baselines import baseline_signals  # noqa: E402
+from m31_core.evaluator import box_iou  # noqa: E402
+from m31_core.features import baseline_readout_features, extract_features  # noqa: E402
+from m31_core.router_rules import load_rules  # noqa: E402
+from tools.m31_t04_compare.primary_snapshot import Box, edit_targets, inside_ignore_region  # noqa: E402
+from tools.validate_pal_contract import (  # noqa: E402
+    ContractError,
+    check_schema,
+    child_path,
+    digest as sha256_file,
+    load_json,
+    load_rows,
+    no_ground_truth,
+)
+
+EFFORT_ORDINAL: Dict[str, float] = {"low": 0.0, "medium": 1.0, "high": 2.0}
+DEFAULT_SCOPE: Dict[str, Any] = {
+    "class_name": "pedestrian",
+    "condition_key": "timeofday",
+    "condition_value": "night",
+    "label": "pedestrian × night",
+}
+DEFAULT_PREREG = REPO_ROOT / "reports" / "m31_v223" / "thresholds_prereg.md"
+DEFAULT_OUT_MD = REPO_ROOT / "reports" / "m31_v223" / "results.md"
+BDD10_SET = set(BDD10_CLASSES)
+
+
+def _index_by_image_id(rows: Sequence[Dict[str, Any]], schema_name: str) -> Dict[str, Dict[str, Any]]:
+    indexed: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        check_schema(row, schema_name, schema_name)
+        iid = str(row["image_id"])
+        if iid in indexed:
+            raise ContractError(f"{schema_name}: duplicate image_id {iid}")
+        indexed[iid] = row
+    return indexed
+
+
+def load_scope_config(path: Optional[Path]) -> Dict[str, Any]:
+    """Load target focus slice (Q13) from scope_v2.23.json or fall back to pedestrian x night."""
+    if path is None or not Path(path).is_file():
+        return dict(DEFAULT_SCOPE)
+    doc = load_json(path)
+    cls_name = str(
+        doc.get("class_name")
+        or doc.get("target_class")
+        or doc.get("primary_class")
+        or DEFAULT_SCOPE["class_name"]
+    ).strip()
+    cond_key = str(doc.get("condition_key") or doc.get("attribute") or DEFAULT_SCOPE["condition_key"]).strip()
+    cond_val = str(
+        doc.get("condition_value")
+        or doc.get("condition")
+        or doc.get(cond_key)
+        or DEFAULT_SCOPE["condition_value"]
+    ).strip()
+    label = str(doc.get("label") or f"{cls_name} × {cond_val}")
+    return {
+        "class_name": cls_name,
+        "condition_key": cond_key,
+        "condition_value": cond_val,
+        "label": label,
+    }
+
+
+def load_metadata_map(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
+    """Load image-level attributes (weather, scene, timeofday) from JSON or JSONL."""
+    if path is None:
+        return {}
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(f"Metadata file not found: {p}")
+    meta: Dict[str, Dict[str, Any]] = {}
+    if p.suffix.lower() == ".jsonl":
+        for row in load_rows(p):
+            iid = str(row["image_id"])
+            attrs = row.get("attributes") if isinstance(row.get("attributes"), dict) else row
+            meta[iid] = {
+                k: attrs.get(k)
+                for k in ("weather", "scene", "timeofday")
+                if attrs.get(k) is not None
+            }
+        return meta
+
+    doc = load_json(p)
+    if isinstance(doc, dict) and "images" in doc and isinstance(doc["images"], list):
+        items = doc["images"]
+    elif isinstance(doc, dict):
+        for iid, attrs in doc.items():
+            if isinstance(attrs, dict):
+                meta[str(iid)] = {
+                    k: attrs.get(k)
+                    for k in ("weather", "scene", "timeofday")
+                    if attrs.get(k) is not None
+                }
+        return meta
+    elif isinstance(doc, list):
+        items = doc
+    else:
+        raise ValueError(f"Unsupported metadata JSON structure in {p}")
+
+    for row in items:
+        iid = str(row["image_id"])
+        attrs = row.get("attributes") if isinstance(row.get("attributes"), dict) else row
+        meta[iid] = {
+            k: attrs.get(k)
+            for k in ("weather", "scene", "timeofday")
+            if attrs.get(k) is not None
+        }
+    return meta
+
+
+def resolve_image_metadata(
+    image_id: str,
+    s3_row: Dict[str, Any],
+    s1_row: Dict[str, Any],
+    external_meta: Dict[str, Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Resolve image weather/scene/timeofday from external metadata or S3/S1 extensions."""
+    merged: Dict[str, Any] = {}
+    for source in (s1_row.get("extensions"), s3_row.get("extensions")):
+        if not isinstance(source, dict):
+            continue
+        attrs = source.get("attributes") if isinstance(source.get("attributes"), dict) else source
+        for key in ("weather", "scene", "timeofday"):
+            val = attrs.get(key) if isinstance(attrs, dict) else None
+            if isinstance(val, str) and val.strip():
+                merged[key] = val.strip()
+    ext = external_meta.get(image_id)
+    if ext:
+        for key in ("weather", "scene", "timeofday"):
+            val = ext.get(key)
+            if isinstance(val, str) and val.strip():
+                merged[key] = val.strip()
+    return merged or None
+
+
+def match_clc_tp_fp(
+    pred_boxes: Sequence[Dict[str, Any]],
+    gt_boxes: Sequence[Dict[str, Any]],
+    *,
+    iou_thresh: float = 0.50,
+) -> Dict[str, Optional[int]]:
+    """Assign CLC labels under tp_iou50_same_class_v1 (greedy by conf descending).
+
+    Returns mapping box_id -> 1 (TP), 0 (FP), or None (inside same-class ignore region).
+    """
+    valid_gts = [g for g in gt_boxes if not g.get("ignore", False)]
+    ignore_regions = [
+        Box(str(g["class_name"]), tuple(float(v) for v in g["xyxy"]), ignored=True)
+        for g in gt_boxes
+        if g.get("ignore", False) and len(g.get("xyxy", [])) == 4
+    ]
+    ignore_regions = [r for r in ignore_regions if r.has_area]
+
+    ranked = sorted(
+        enumerate(pred_boxes),
+        key=lambda pair: (-float(pair[1]["conf"]), pair[0]),
+    )
+    matched_gt: set[int] = set()
+    outcomes: Dict[str, Optional[int]] = {}
+    for _, pred in ranked:
+        bid = str(pred["box_id"])
+        p_cls = str(pred["class_name"])
+        p_xyxy = [float(v) for v in pred["xyxy"]]
+        best_iou = 0.0
+        best_gt_idx = -1
+        for g_idx, gt in enumerate(valid_gts):
+            if g_idx in matched_gt or str(gt["class_name"]) != p_cls:
+                continue
+            ov = box_iou(p_xyxy, gt["xyxy"])
+            if ov > best_iou:
+                best_iou = ov
+                best_gt_idx = g_idx
+        if best_iou >= iou_thresh and best_gt_idx != -1:
+            matched_gt.add(best_gt_idx)
+            outcomes[bid] = 1
+        else:
+            p_box = Box(p_cls, tuple(p_xyxy), float(pred["conf"]))
+            if p_box.has_area and any(inside_ignore_region(p_box, reg, iou_thresh) for reg in ignore_regions):
+                outcomes[bid] = None
+            else:
+                outcomes[bid] = 0
+    return outcomes
+
+
+def compute_b_full_t04(
+    pred_boxes: Sequence[Dict[str, Any]],
+    gt_boxes: Sequence[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Compute exact T-04 primary B_full (pair_iou=0.50, keep_iou=0.75) and operation breakdown."""
+    preds = [
+        Box(str(b["class_name"]), tuple(float(v) for v in b["xyxy"]), float(b["conf"]))
+        for b in pred_boxes
+    ]
+    gts = [
+        Box(
+            str(g["class_name"]),
+            tuple(float(v) for v in g["xyxy"]),
+            ignored=bool(g.get("ignore", False)),
+        )
+        for g in gt_boxes
+    ]
+    res = edit_targets(preds, gts, BDD10_SET, pair_iou=0.50, keep_iou=0.75)
+    counts = res["counts"]
+    delete_n = int(counts.get("delete", 0))
+    add_n = int(counts.get("add", 0))
+    relabel_n = int(counts.get("relabel", 0))
+    resize_n = int(counts.get("resize", 0))
+    both_n = int(counts.get("both", 0))
+    tp_n = int(counts.get("TP", 0))
+    b_existing = delete_n + relabel_n + resize_n + 2 * both_n
+    b_missed = add_n
+    b_full = int(res["B_full"])
+    return {
+        "B_full": b_full,
+        "B_existing": b_existing,
+        "B_missed": b_missed,
+        "TP": tp_n,
+        "delete": delete_n,
+        "add": add_n,
+        "relabel": relabel_n,
+        "resize": resize_n,
+        "both": both_n,
+        "N_GT_supported": int(res["N_GT_supported"]),
+        "source": "t04_primary_snapshot",
+    }
+
+
+def _normalize_b_full_row(raw: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+    iid = str(raw["image_id"])
+    counts = raw.get("counts") if isinstance(raw.get("counts"), dict) else raw
+    delete_n = int(counts.get("delete", 0) or 0)
+    add_n = int(counts.get("add", 0) or 0)
+    relabel_n = int(counts.get("relabel", 0) or 0)
+    resize_n = int(counts.get("resize", 0) or 0)
+    both_n = int(counts.get("both", 0) or 0)
+    tp_n = int(counts.get("TP", counts.get("tp", 0)) or 0)
+    raw_b_full = raw.get("B_full", raw.get("b_full"))
+    has_op_breakdown = any(k in counts for k in ("delete", "add", "relabel", "resize", "both"))
+    b_existing = (
+        int(raw["B_existing"])
+        if raw.get("B_existing") is not None
+        else (delete_n + relabel_n + resize_n + 2 * both_n if has_op_breakdown else None)
+    )
+    b_missed = (
+        int(raw["B_missed"])
+        if raw.get("B_missed") is not None
+        else (add_n if has_op_breakdown else None)
+    )
+    if raw_b_full is not None and raw_b_full != "":
+        b_full = int(raw_b_full)
+    elif has_op_breakdown:
+        b_full = delete_n + add_n + relabel_n + resize_n + 2 * both_n
+    else:
+        raise ValueError(f"Row for image_id={iid} lacks B_full and operation counts")
+    return iid, {
+        "B_full": b_full,
+        "B_existing": b_existing,
+        "B_missed": b_missed,
+        "TP": tp_n,
+        "delete": delete_n,
+        "add": add_n,
+        "relabel": relabel_n,
+        "resize": resize_n,
+        "both": both_n,
+        "source": "external_b_full_table",
+    }
+
+
+def load_b_full_table(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
+    """Load precomputed B_full table from CSV, JSON, or JSONL."""
+    if path is None:
+        return {}
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(f"B_full table not found: {p}")
+    rows: List[Dict[str, Any]] = []
+    suffix = p.suffix.lower()
+    if suffix == ".csv":
+        with p.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    elif suffix == ".jsonl":
+        rows = load_rows(p)
+    else:
+        doc = load_json(p)
+        if isinstance(doc, list):
+            rows = doc
+        elif isinstance(doc, dict) and isinstance(doc.get("rows"), list):
+            rows = doc["rows"]
+        elif isinstance(doc, dict):
+            rows = [{"image_id": k, **v} for k, v in doc.items() if isinstance(v, dict)]
+        else:
+            raise ValueError(f"Unsupported B_full JSON structure: {p}")
+
+    table: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        iid, normalized = _normalize_b_full_row(row)
+        table[iid] = normalized
+    return table
+
+
+def safe_spearman(x: Sequence[float], y: Sequence[float]) -> Dict[str, Any]:
+    """Compute Spearman rho and two-sided p-value without NaN or constant-input warnings."""
+    n = len(x)
+    if n < 3:
+        return {"n": n, "rho": None, "p_value": None, "status": "insufficient_samples"}
+    ax = np.asarray(x, dtype=np.float64)
+    ay = np.asarray(y, dtype=np.float64)
+    if not (np.all(np.isfinite(ax)) and np.all(np.isfinite(ay))):
+        return {"n": n, "rho": None, "p_value": None, "status": "non_finite_values"}
+    if np.ptp(ax) == 0.0 or np.ptp(ay) == 0.0:
+        return {"n": n, "rho": None, "p_value": None, "status": "constant_input"}
+    res = spearmanr(ax, ay)
+    rho = float(res.statistic)
+    pval = float(res.pvalue)
+    if not (math.isfinite(rho) and math.isfinite(pval)):
+        return {"n": n, "rho": None, "p_value": None, "status": "non_finite_result"}
+    return {"n": n, "rho": round(rho, 6), "p_value": pval, "status": "ok"}
+
+
+def evaluate_q11_gate(effort_vals: Sequence[float], b_full_vals: Sequence[float]) -> Dict[str, Any]:
+    """Check pre-registered Q11 criterion: Spearman rho >= 0.5 and p < 0.01."""
+    stat = safe_spearman(effort_vals, b_full_vals)
+    if stat["status"] != "ok":
+        return {
+            **stat,
+            "rho_threshold": 0.5,
+            "p_threshold": 0.01,
+            "effort_level_enabled": False,
+            "gate_status": "NOT_EVALUABLE_MISSING_OR_CONSTANT",
+            "display_field": "effort_proxy",
+        }
+    passed = bool(stat["rho"] >= 0.5 and stat["p_value"] < 0.01)
+    return {
+        **stat,
+        "rho_threshold": 0.5,
+        "p_threshold": 0.01,
+        "effort_level_enabled": passed,
+        "gate_status": "PASSED_ENABLE_EFFORT_LEVEL" if passed else "FAILED_KEEP_EFFORT_PROXY",
+        "display_field": "effort_level" if passed else "effort_proxy",
+    }
+
+
+def compute_calibration_metrics(box_records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Compute Brier score and 10-bin calibration reliability table on scored boxes."""
+    scored = [
+        r for r in box_records
+        if r.get("p_tp") is not None and r.get("y_tp") in (0, 1)
+    ]
+    n_total = len([r for r in box_records if r.get("y_tp") in (0, 1)])
+    n_scored = len(scored)
+    n_null = n_total - n_scored
+    if n_scored == 0:
+        return {
+            "n_boxes_total": n_total,
+            "n_boxes_scored": 0,
+            "n_boxes_null": n_null,
+            "status": "unavailable",
+            "brier_p_tp": None,
+            "brier_conf": None,
+            "brier_improvement": None,
+            "ece_p_tp": None,
+            "ece_conf": None,
+            "acc_at_05_p_tp": None,
+            "acc_at_05_conf": None,
+            "tp_rate": None,
+            "bins": [],
+        }
+
+    p_arr = np.asarray([float(r["p_tp"]) for r in scored], dtype=np.float64)
+    c_arr = np.asarray([float(r["conf"]) for r in scored], dtype=np.float64)
+    y_arr = np.asarray([float(r["y_tp"]) for r in scored], dtype=np.float64)
+
+    brier_p = float(np.mean((p_arr - y_arr) ** 2))
+    brier_c = float(np.mean((c_arr - y_arr) ** 2))
+    acc_p = float(np.mean((p_arr >= 0.5) == y_arr))
+    acc_c = float(np.mean((c_arr >= 0.5) == y_arr))
+
+    bins: List[Dict[str, Any]] = []
+    ece_p = 0.0
+    ece_c = 0.0
+    for idx in range(10):
+        lo = idx * 0.1
+        hi = (idx + 1) * 0.1
+        if idx < 9:
+            mask_p = (p_arr >= lo) & (p_arr < hi)
+            mask_c = (c_arr >= lo) & (c_arr < hi)
+        else:
+            mask_p = (p_arr >= lo) & (p_arr <= 1.0 + 1e-12)
+            mask_c = (c_arr >= lo) & (c_arr <= 1.0 + 1e-12)
+        cnt_p = int(np.sum(mask_p))
+        cnt_c = int(np.sum(mask_c))
+        mean_p = float(np.mean(p_arr[mask_p])) if cnt_p else None
+        emp_p = float(np.mean(y_arr[mask_p])) if cnt_p else None
+        gap_p = abs(mean_p - emp_p) if (mean_p is not None and emp_p is not None) else None
+        if gap_p is not None:
+            ece_p += (cnt_p / n_scored) * gap_p
+
+        mean_c = float(np.mean(c_arr[mask_c])) if cnt_c else None
+        emp_c = float(np.mean(y_arr[mask_c])) if cnt_c else None
+        gap_c = abs(mean_c - emp_c) if (mean_c is not None and emp_c is not None) else None
+        if gap_c is not None:
+            ece_c += (cnt_c / n_scored) * gap_c
+
+        bins.append(
+            {
+                "bin_index": idx,
+                "bin_label": f"[{lo:.1f}, {hi:.1f}{']' if idx == 9 else ')'}",
+                "count_p_tp": cnt_p,
+                "mean_p_tp": round(mean_p, 6) if mean_p is not None else None,
+                "empirical_tp_rate": round(emp_p, 6) if emp_p is not None else None,
+                "abs_gap_p_tp": round(gap_p, 6) if gap_p is not None else None,
+                "count_conf": cnt_c,
+                "mean_conf": round(mean_c, 6) if mean_c is not None else None,
+                "empirical_tp_rate_conf": round(emp_c, 6) if emp_c is not None else None,
+            }
+        )
+
+    return {
+        "n_boxes_total": n_total,
+        "n_boxes_scored": n_scored,
+        "n_boxes_null": n_null,
+        "status": "ok",
+        "brier_p_tp": round(brier_p, 6),
+        "brier_conf": round(brier_c, 6),
+        "brier_improvement": round(brier_c - brier_p, 6),
+        "ece_p_tp": round(ece_p, 6),
+        "ece_conf": round(ece_c, 6),
+        "acc_at_05_p_tp": round(acc_p, 6),
+        "acc_at_05_conf": round(acc_c, 6),
+        "tp_rate": round(float(np.mean(y_arr)), 6),
+        "bins": bins,
+    }
+
+
+def compute_precision_at_k(
+    rows: Sequence[Dict[str, Any]],
+    sort_key_fn: Any,
+    *,
+    k_values: Sequence[int] = (25, 50, 100),
+    high_threshold: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Compute Precision@k for high true edit burden (B_full >= P85) and any edit (B_full > 0)."""
+    if not rows:
+        return {"n_ranked": 0, "high_b_full_threshold": high_threshold, "k_metrics": {}}
+    if high_threshold is None:
+        high_threshold = float(np.percentile([float(r["B_full"]) for r in rows], 85))
+    ordered = sorted(rows, key=sort_key_fn, reverse=True)
+    n_ranked = len(ordered)
+    k_metrics: Dict[str, Any] = {}
+    for k in k_values:
+        k_eff = min(int(k), n_ranked)
+        top = ordered[:k_eff]
+        p_high = sum(1 for r in top if float(r["B_full"]) >= high_threshold) / k_eff
+        p_any = sum(1 for r in top if float(r["B_full"]) > 0) / k_eff
+        mean_bf = float(np.mean([float(r["B_full"]) for r in top]))
+        k_metrics[str(k)] = {
+            "k_requested": int(k),
+            "k_effective": k_eff,
+            "truncated": n_ranked < int(k),
+            "precision_high_burden": round(p_high, 6),
+            "precision_any_edit": round(p_any, 6),
+            "mean_b_full": round(mean_bf, 4),
+        }
+    return {
+        "n_ranked": n_ranked,
+        "high_b_full_threshold": round(float(high_threshold), 4),
+        "k_metrics": k_metrics,
+    }
+
+
+def s1_to_m31_prediction(
+    s1_row: Dict[str, Any],
+    *,
+    inference_config: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Adapt an S1 (m31.pal.prediction.v1) record into m31.prediction.v1 for B0/B1/T-13 helpers."""
+    cfg = inference_config or {}
+    weights_sha = s1_row.get("weights_sha256") or ("0" * 64)
+    boxes = []
+    for box in s1_row.get("boxes", []):
+        cls_name = str(box["class_name"])
+        boxes.append(
+            {
+                "box_id": str(box["box_id"]),
+                "xyxy": [float(v) for v in box["xyxy"]],
+                "class_canonical": cls_name,
+                "class_original": cls_name,
+                "confidence": float(box["conf"]),
+                "in_supported_scope": cls_name in BDD10_SET,
+                "raw_immutable": True,
+            }
+        )
+    return {
+        "schema_version": "m31.prediction.v1",
+        "image_id": str(s1_row["image_id"]),
+        "image_hash": str(s1_row["image_sha256"]),
+        "image_width": int(s1_row["image_width"]),
+        "image_height": int(s1_row["image_height"]),
+        "model_requested": str(s1_row["detector_id"]),
+        "model_resolved": str(s1_row["detector_id"]),
+        "weights_sha256": str(weights_sha),
+        "scope_id": "bdd10",
+        "class_names_source": "explicit_mapping_verified",
+        "raw_confidence_scale": "0_1",
+        "inference_config": {
+            "imgsz": int(cfg.get("imgsz", 640)),
+            "conf_threshold": float(cfg.get("conf_threshold", 0.3)),
+            "iou_threshold": float(cfg.get("nms_iou", cfg.get("iou_threshold", 0.5))),
+            "device": str(cfg.get("device", "cpu")),
+        },
+        "boxes": boxes,
+    }
+
+
+def load_al_metrics(path: Optional[Path]) -> Optional[Dict[str, Any]]:
+    """Load AL round-by-round mAP@0.5 results from CSV or JSON and aggregate mean +- std."""
+    if path is None:
+        return None
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(f"AL metrics file not found: {p}")
+
+    raw_rows: List[Dict[str, Any]] = []
+    if p.suffix.lower() == ".csv":
+        with p.open("r", encoding="utf-8-sig", newline="") as handle:
+            raw_rows = list(csv.DictReader(handle))
+    elif p.suffix.lower() == ".jsonl":
+        raw_rows = load_rows(p)
+    else:
+        doc = load_json(p)
+        if isinstance(doc, list):
+            raw_rows = doc
+        elif isinstance(doc, dict) and isinstance(doc.get("rows"), list):
+            raw_rows = doc["rows"]
+        else:
+            raise ValueError(f"Unsupported AL metrics JSON structure in {p}")
+
+    grouped: Dict[Tuple[str, int], List[Dict[str, Any]]] = defaultdict(list)
+    for row in raw_rows:
+        method = str(row.get("method") or row.get("strategy") or "").strip()
+        round_id = int(row.get("round") or row.get("round_id"))
+        if not method:
+            continue
+        grouped[(method, round_id)].append(row)
+
+    aggregated: List[Dict[str, Any]] = []
+    for (method, round_id), items in sorted(grouped.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        def _stats(keys: Sequence[str]) -> Tuple[Optional[float], Optional[float]]:
+            vals: List[float] = []
+            for item in items:
+                for k in keys:
+                    if item.get(k) not in (None, ""):
+                        vals.append(float(item[k]))
+                        break
+            if not vals:
+                return None, None
+            mean_v = float(np.mean(vals))
+            std_v = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
+            return round(mean_v, 4), round(std_v, 4)
+
+        map_mean, map_std = _stats(("map50", "mAP50", "map_50", "mAP_50"))
+        slice_mean, slice_std = _stats(("slice_ap50", "target_slice_ap50", "ap50_slice"))
+        rare_mean, _ = _stats(("rare_class_pct", "rare_pct"))
+        sec_mean, _ = _stats(("select_seconds", "selection_seconds"))
+        n_labeled_vals = [int(it["n_labeled"]) for it in items if it.get("n_labeled") not in (None, "")]
+        aggregated.append(
+            {
+                "method": method,
+                "round_id": round_id,
+                "n_labeled": n_labeled_vals[0] if n_labeled_vals else None,
+                "n_seeds": len(items),
+                "map50_mean": map_mean,
+                "map50_std": map_std,
+                "slice_ap50_mean": slice_mean,
+                "slice_ap50_std": slice_std,
+                "rare_class_pct_mean": rare_mean,
+                "select_seconds_mean": sec_mean,
+            }
+        )
+    return {"source": str(p), "n_raw_rows": len(raw_rows), "aggregated": aggregated}
+
+
+def load_fault_injection(path: Optional[Path]) -> Optional[Dict[str, Any]]:
+    """Load Step 6.4 fault-injection evaluation results from CSV or JSON."""
+    if path is None:
+        return None
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(f"Fault injection file not found: {p}")
+    if p.suffix.lower() == ".csv":
+        with p.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        return {"source": str(p), "by_fault": rows, "false_alarm_clean": None}
+    doc = load_json(p)
+    if isinstance(doc, list):
+        return {"source": str(p), "by_fault": doc, "false_alarm_clean": None}
+    if isinstance(doc, dict):
+        return {
+            "source": str(p),
+            "by_fault": doc.get("by_fault") or doc.get("rows") or [],
+            "false_alarm_clean": doc.get("false_alarm_clean"),
+            "notes": doc.get("notes"),
+        }
+    raise ValueError(f"Unsupported fault injection format in {p}")
+
+
+def _resolve_gt_file(
+    image_id: str,
+    s3_row: Dict[str, Any],
+    data_root: Path,
+    gt_dir: Optional[Path],
+) -> Optional[Path]:
+    if gt_dir is not None:
+        candidate = Path(gt_dir) / f"{image_id}.json"
+        if candidate.is_file():
+            return candidate
+    rel = s3_row.get("gt_path")
+    if rel:
+        candidate = (data_root / rel).resolve()
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def run_step07_before_after(
+    *,
+    calib_s1_path: Path,
+    calib_s3_rows: Dict[str, Dict[str, Any]],
+    calib_gt_dir: Optional[Path],
+    test_s1_rows: Dict[str, Dict[str, Any]],
+    test_s3_rows: Dict[str, Dict[str, Any]],
+    test_gt_map: Dict[str, Dict[str, Any]],
+    test_b_full_map: Dict[str, Dict[str, Any]],
+    data_root: Path,
+    metadata_map: Dict[str, Dict[str, Any]],
+    out_md_path: Path,
+) -> Dict[str, Any]:
+    """Run Step 0.7 (T-13 linear_cpu + B0/B1 fitted strictly on new Calib, evaluated on Test)."""
+    from sklearn.dummy import DummyClassifier
+    from sklearn.linear_model import LogisticRegression, Ridge
+    from sklearn.metrics import roc_auc_score
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    rules = load_rules()
+    calib_s1 = _index_by_image_id(load_rows(calib_s1_path), "s1_prediction")
+    for row in calib_s1.values():
+        no_ground_truth(row, f"CalibS1/{row['image_id']}")
+
+    def _build_t13_samples(
+        s1_dict: Dict[str, Dict[str, Any]],
+        s3_dict: Dict[str, Dict[str, Any]],
+        gt_cache: Dict[str, Dict[str, Any]],
+        b_full_cache: Optional[Dict[str, Dict[str, Any]]] = None,
+        gt_override_dir: Optional[Path] = None,
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        img_x, img_y, b0_readout, b1_readout = [], [], [], []
+        box_x, box_y, b0_box, b1_box = [], [], [], []
+        for iid, s1_row in sorted(s1_dict.items()):
+            if iid not in s3_dict:
+                continue
+            s3_row = s3_dict[iid]
+            gt_doc = gt_cache.get(iid)
+            if gt_doc is None:
+                gt_file = _resolve_gt_file(iid, s3_row, data_root, gt_override_dir)
+                if gt_file is None:
+                    continue
+                gt_doc = load_json(gt_file)
+                check_schema(gt_doc, "ground_truth", f"GT/{iid}")
+            pred_v1 = s1_to_m31_prediction(s1_row)
+            meta = resolve_image_metadata(iid, s3_row, s1_row, metadata_map)
+            feats = extract_features(pred_v1, image_metadata=meta, rules=rules)
+            b_full_info = b_full_cache.get(iid) if b_full_cache else None
+            if b_full_info is None:
+                b_full_info = compute_b_full_t04(s1_row["boxes"], gt_doc["boxes"])
+            img_x.append(feats["image"])
+            img_y.append(float(b_full_info["B_full"]))
+            b0_readout.append(baseline_readout_features(pred_v1, meta, rules, "B0"))
+            b1_readout.append(baseline_readout_features(pred_v1, meta, rules, "B1"))
+
+            b0_sig = baseline_signals(pred_v1, meta, rules, "B0")["box_scores"]
+            b1_sig = baseline_signals(pred_v1, meta, rules, "B1")["box_scores"]
+            tp_map = match_clc_tp_fp(s1_row["boxes"], gt_doc["boxes"], iou_thresh=0.50)
+            for box, vec in zip(s1_row["boxes"], feats["boxes"]):
+                bid = str(box["box_id"])
+                y_tp = tp_map.get(bid)
+                if y_tp in (0, 1):
+                    box_x.append(vec)
+                    box_y.append(int(y_tp))
+                    b0_box.append(float(b0_sig[bid]))
+                    b1_box.append(float(b1_sig[bid]))
+        return (
+            np.asarray(img_x, dtype=np.float64),
+            np.asarray(img_y, dtype=np.float64),
+            np.asarray(b0_readout, dtype=np.float64),
+            np.asarray(b1_readout, dtype=np.float64),
+            np.asarray(box_x, dtype=np.float64),
+            np.asarray(box_y, dtype=np.int64),
+            np.asarray(b0_box, dtype=np.float64),
+            np.asarray(b1_box, dtype=np.float64),
+        )
+
+    c_ix, c_iy, c_b0r, c_b1r, c_bx, c_by, _, _ = _build_t13_samples(
+        calib_s1, calib_s3_rows, {}, gt_override_dir=calib_gt_dir
+    )
+    t_ix, t_iy, t_b0r, t_b1r, t_bx, t_by, t_b0b, t_b1b = _build_t13_samples(
+        test_s1_rows, test_s3_rows, test_gt_map, b_full_cache=test_b_full_map
+    )
+    if len(c_ix) == 0 or len(t_ix) == 0 or len(c_bx) == 0 or len(t_bx) == 0:
+        raise ValueError("Step 0.7 requires non-empty Calib and Test S1 + GT samples with boxes")
+
+    if len(np.unique(c_by)) < 2:
+        clf = DummyClassifier(strategy="prior")
+    else:
+        clf = make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, random_state=42))
+    clf.fit(c_bx, c_by)
+    reg = make_pipeline(StandardScaler(), Ridge(alpha=1.0))
+    reg.fit(c_ix, c_iy)
+
+    ro_b0 = make_pipeline(StandardScaler(), Ridge(alpha=1.0)).fit(c_b0r, c_iy)
+    ro_b1 = make_pipeline(StandardScaler(), Ridge(alpha=1.0)).fit(c_b1r, c_iy)
+
+    probs = clf.predict_proba(t_bx)
+    classes = list(clf.classes_)
+    p_tp_lin = probs[:, classes.index(1)] if 1 in classes else np.zeros(len(t_bx))
+    pred_b_lin = np.maximum(0.0, reg.predict(t_ix))
+    pred_b_b0 = np.maximum(0.0, ro_b0.predict(t_b0r))
+    pred_b_b1 = np.maximum(0.0, ro_b1.predict(t_b1r))
+
+    two_cls = len(np.unique(t_by)) == 2
+    metrics = {
+        "n_calib_images": int(len(c_ix)),
+        "n_test_images": int(len(t_ix)),
+        "n_test_boxes": int(len(t_by)),
+        "B0_box_brier": round(float(np.mean((t_b0b - t_by) ** 2)), 4),
+        "B0_box_auroc": round(float(roc_auc_score(t_by, t_b0b)), 4) if two_cls else None,
+        "B0_readout_mae": round(float(np.mean(np.abs(t_iy - pred_b_b0))), 4),
+        "B0_readout_spearman": safe_spearman(pred_b_b0.tolist(), t_iy.tolist())["rho"],
+        "B1_box_brier": round(float(np.mean((t_b1b - t_by) ** 2)), 4),
+        "B1_box_auroc": round(float(roc_auc_score(t_by, t_b1b)), 4) if two_cls else None,
+        "B1_readout_mae": round(float(np.mean(np.abs(t_iy - pred_b_b1))), 4),
+        "B1_readout_spearman": safe_spearman(pred_b_b1.tolist(), t_iy.tolist())["rho"],
+        "linear_cpu_box_brier": round(float(np.mean((p_tp_lin - t_by) ** 2)), 4),
+        "linear_cpu_box_auroc": round(float(roc_auc_score(t_by, p_tp_lin)), 4) if two_cls else None,
+        "linear_cpu_box_acc": round(float(np.mean((p_tp_lin >= 0.5) == t_by)), 4),
+        "linear_cpu_mae": round(float(np.mean(np.abs(t_iy - pred_b_lin))), 4),
+        "linear_cpu_spearman": safe_spearman(pred_b_lin.tolist(), t_iy.tolist())["rho"],
+        "test_total_b_full": int(np.sum(t_iy)),
+    }
+
+    now_str = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M (%Z)")
+    def _fmt(v: Any) -> str:
+        return "N/A" if v is None else f"{v}"
+
+    md = "\n".join([
+        "# Báo cáo đối chiếu Trước / Sau khắc phục Leakage (Bước 0.7 — v2.23)",
+        "",
+        f"> **Thời điểm cập nhật:** `{now_str}`  ",
+        "> **Người phụ trách (P5):** Đỗ Huy Kiên (`v223/eval`)  ",
+        f"> **Trạng thái:** Đã chạy lại T-13 (`linear_cpu` + `B0`/`B1`) fit hoàn toàn trên `Calib` mới ({metrics['n_calib_images']} ảnh) và đánh giá trên `Test` mới ({metrics['n_test_images']} ảnh, {metrics['n_test_boxes']} box).",
+        "",
+        "## Bảng đối chiếu Trước (Split cũ có leakage) vs Sau (Split v2.23 sạch)",
+        "",
+        "| Chỉ số | Trước — T-13 v3 trên `Tune` cũ (400 ảnh) | Trạng thái số liệu cũ | Sau — Split mới v2.23 trên `Test` |",
+        "|---|---|---|---|",
+        "| **Chia tách dữ liệu** | Keyframe BDD `val` (tương đương ngẫu nhiên) | Đã xác nhận leakage | Chia theo nhóm phiên + `dHash <= 6`, `Test` khóa SHA-256 |",
+        f"| **`B0` (`mean(conf)`) — Box Brier / AUROC** | `0.1908` / `0.8241` | Chưa xác minh provenance | `{_fmt(metrics['B0_box_brier'])}` / `{_fmt(metrics['B0_box_auroc'])}` |",
+        f"| **`B0_readout` — MAE `B_full` / Spearman ρ** | `3.6018` / `0.8095` | Chưa xác minh provenance | `{_fmt(metrics['B0_readout_mae'])}` / `{_fmt(metrics['B0_readout_spearman'])}` |",
+        f"| **`B1` (`health_score` cap) — Box Brier / AUROC** | `0.1921` / `0.8235` | Chưa xác minh provenance | `{_fmt(metrics['B1_box_brier'])}` / `{_fmt(metrics['B1_box_auroc'])}` |",
+        f"| **`B1_readout` — MAE `B_full` / Spearman ρ** | `3.5674` / `0.8073` | Chưa xác minh provenance | `{_fmt(metrics['B1_readout_mae'])}` / `{_fmt(metrics['B1_readout_spearman'])}` |",
+        f"| **`linear_cpu` — Box Brier / AUROC / Acc@0.5** | `0.1147` / `0.8334` / `0.8297` | Chưa xác minh provenance | `{_fmt(metrics['linear_cpu_box_brier'])}` / `{_fmt(metrics['linear_cpu_box_auroc'])}` / `{_fmt(metrics['linear_cpu_box_acc'])}` |",
+        f"| **`linear_cpu` — MAE `B_full` / Spearman ρ** | `3.5395` / `0.8023` | Chưa xác minh provenance | `{_fmt(metrics['linear_cpu_mae'])}` / `{_fmt(metrics['linear_cpu_spearman'])}` |",
+        f"| **Tổng `B_full` T-04 primary (`0.50/0.75`)** | `4.046` *(300 Test cũ)* | Dữ liệu cũ `bdd10_best.pt` | `{metrics['test_total_b_full']}` *({metrics['n_test_images']} Test mới)* |",
+        "",
+    ])
+    out_md_path.parent.mkdir(parents=True, exist_ok=True)
+    out_md_path.write_text(md, encoding="utf-8", newline="\n")
+    return metrics
+
+
+def evaluate_bundle(
+    *,
+    bundle_dir: Optional[Path] = None,
+    s1_path: Optional[Path] = None,
+    s2_path: Optional[Path] = None,
+    s3_path: Optional[Path] = None,
+    data_root: Optional[Path] = None,
+    gt_dir: Optional[Path] = None,
+    b_full_path: Optional[Path] = None,
+    scope_path: Optional[Path] = None,
+    metadata_path: Optional[Path] = None,
+    al_metrics_path: Optional[Path] = None,
+    fault_injection_path: Optional[Path] = None,
+    test_lock_path: Optional[Path] = None,
+    leakage_path: Optional[Path] = None,
+    prereg_path: Optional[Path] = DEFAULT_PREREG,
+    splits: Sequence[str] = ("test",),
+    allow_partial_split: bool = False,
+    calib_s1_path: Optional[Path] = None,
+    calib_gt_dir: Optional[Path] = None,
+    before_after_out: Optional[Path] = None,
+    out_md: Optional[Path] = DEFAULT_OUT_MD,
+    json_out: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Run full PAL v2.23 offline evaluation and generate results.md + structured JSON."""
+    manifest: Optional[Dict[str, Any]] = None
+    if bundle_dir is not None:
+        bdir = Path(bundle_dir).resolve()
+        manifest = load_json(bdir / "contract_manifest.json")
+        check_schema(manifest, "bundle_manifest", "contract_manifest")
+        resolved_root = Path(data_root).resolve() if data_root else bdir
+        files = manifest["files"]
+        s1_file = s1_path or child_path(bdir, files["s1"])
+        s2_file = s2_path or child_path(bdir, files["s2"])
+        s3_file = s3_path or child_path(bdir, files["s3"])
+    else:
+        if s1_path is None or s2_path is None or s3_path is None:
+            raise ValueError("Provide either --bundle or all of --s1, --s2, and --s3")
+        s1_file, s2_file, s3_file = Path(s1_path), Path(s2_path), Path(s3_path)
+        resolved_root = Path(data_root).resolve() if data_root else s3_file.resolve().parent
+
+    s1_all = _index_by_image_id(load_rows(s1_file), "s1_prediction")
+    s2_all = _index_by_image_id(load_rows(s2_file), "s2_assessment")
+    s3_all = _index_by_image_id(load_rows(s3_file), "s3_split")
+
+    for iid, row in s1_all.items():
+        no_ground_truth(row, f"S1/{iid}")
+    for iid, row in s2_all.items():
+        no_ground_truth(row, f"S2/{iid}")
+
+    split_set = {s.strip().lower() for s in splits}
+    eval_all = "all" in split_set
+    target_ids = sorted(
+        iid for iid, row in s3_all.items()
+        if eval_all or row["split"].lower() in split_set
+    )
+    if not target_ids:
+        raise ValueError(f"No images in S3 match splits={sorted(split_set)}")
+
+    if not allow_partial_split:
+        missing_s1 = [iid for iid in target_ids if iid not in s1_all]
+        missing_s2 = [iid for iid in target_ids if iid not in s2_all]
+        if missing_s1 or missing_s2:
+            raise ContractError(
+                f"Target split images missing in S1 ({len(missing_s1)}) or S2 ({len(missing_s2)})"
+            )
+    else:
+        target_ids = [iid for iid in target_ids if iid in s1_all and iid in s2_all]
+        if not target_ids:
+            raise ContractError("No overlapping image_ids across S1, S2, and target S3 split")
+
+    # Verify Test lock if provided
+    test_lock_status: Dict[str, Any] = {"checked": False, "passed": None, "detail": "not_provided"}
+    if test_lock_path is not None:
+        lock_doc = load_json(test_lock_path)
+        raw_entries = lock_doc.get("entries")
+        if raw_entries is None:
+            raw_entries = lock_doc.get("images")
+        if raw_entries is None:
+            raw_entries = lock_doc.get("rows")
+        if not isinstance(raw_entries, list) or not raw_entries:
+            raise ContractError(f"test.lock.json lacks non-empty 'entries' list: {test_lock_path}")
+        locked_rows = {str(r["image_id"]): r for r in raw_entries}
+        s3_test_ids = {iid for iid, r in s3_all.items() if r["split"] == "test"}
+        mismatches: List[str] = []
+        if lock_doc.get("split_manifest_sha256") and sha256_file(s3_file) != lock_doc["split_manifest_sha256"]:
+            mismatches.append("split_manifest_sha256")
+        if s3_test_ids != set(locked_rows):
+            mismatches.append(f"test_id_count_mismatch(s3={len(s3_test_ids)}, lock={len(locked_rows)})")
+        for iid, lrow in locked_rows.items():
+            if iid not in s3_all:
+                continue
+            srow = s3_all[iid]
+            for key in ("group_id", "sha256", "gt_sha256"):
+                if lrow.get(key) and srow.get(key) != lrow.get(key):
+                    mismatches.append(f"{iid}:{key}")
+        test_lock_status = {
+            "checked": True,
+            "passed": len(mismatches) == 0,
+            "n_locked": len(locked_rows),
+            "mismatches": mismatches[:10],
+        }
+        if mismatches:
+            raise ContractError(f"test.lock.json verification failed: {mismatches[:5]}")
+
+    leakage_status: Dict[str, Any] = {"checked": False, "passed": None, "detail": "not_provided"}
+    if leakage_path is not None:
+        ldoc = load_json(leakage_path)
+        leakage_status = {
+            "checked": True,
+            "passed": bool(ldoc.get("passed")),
+            "group_leakage_count": ldoc.get("group_leakage_count"),
+            "cross_split_duplicate_count": ldoc.get("cross_split_duplicate_count"),
+        }
+        if not leakage_status["passed"]:
+            raise ContractError("Leakage gate report indicates passed=false; refusing evaluation")
+
+    scope_cfg = load_scope_config(scope_path)
+    external_meta = load_metadata_map(metadata_path)
+    external_b_full = load_b_full_table(b_full_path)
+    rules = load_rules()
+    inf_cfg = manifest.get("inference_config", {}) if manifest else {}
+
+    gt_map: Dict[str, Dict[str, Any]] = {}
+    b_full_map: Dict[str, Dict[str, Any]] = {}
+    box_records: List[Dict[str, Any]] = []
+    image_records: List[Dict[str, Any]] = []
+
+    sample_s1 = s1_all[target_ids[0]]
+    run_id = manifest["run_id"] if manifest else sample_s1["run_id"]
+    round_id = manifest["round_id"] if manifest else sample_s1["round_id"]
+    detector_id = manifest["detector_id"] if manifest else sample_s1["detector_id"]
+    weights_sha = manifest["weights_sha256"] if manifest else sample_s1["weights_sha256"]
+    is_fixture = bool(manifest["is_fixture"] if manifest else sample_s1["is_fixture"])
+
+    n_with_metadata = 0
+    n_target_slice_images = 0
+
+    for iid in target_ids:
+        s3_row = s3_all[iid]
+        s1_row = s1_all[iid]
+        s2_row = s2_all[iid]
+
+        # Join boxes strictly by box_id
+        s1_boxes = s1_row["boxes"]
+        s2_boxes_map = {str(b["box_id"]): b for b in s2_row["boxes"]}
+        if set(s2_boxes_map) != {str(b["box_id"]) for b in s1_boxes}:
+            raise ContractError(f"S1/S2 box_id mismatch for image_id={iid}")
+
+        meta = resolve_image_metadata(iid, s3_row, s1_row, external_meta)
+        if meta is not None:
+            n_with_metadata += 1
+        cond_key = scope_cfg["condition_key"]
+        cond_val = scope_cfg["condition_value"]
+        in_target_condition = bool(meta and str(meta.get(cond_key, "")).strip().lower() == cond_val.lower())
+        if in_target_condition:
+            n_target_slice_images += 1
+
+        gt_file = _resolve_gt_file(iid, s3_row, resolved_root, gt_dir)
+        gt_doc: Optional[Dict[str, Any]] = None
+        if gt_file is not None:
+            if s3_row.get("gt_sha256") and sha256_file(gt_file) != s3_row["gt_sha256"]:
+                raise ContractError(f"GT SHA-256 mismatch for image_id={iid}: {gt_file}")
+            gt_doc = load_json(gt_file)
+            check_schema(gt_doc, "ground_truth", f"GT/{iid}")
+            gt_map[iid] = gt_doc
+
+        b_full_info = external_b_full.get(iid)
+        if b_full_info is None and gt_doc is not None:
+            b_full_info = compute_b_full_t04(s1_boxes, gt_doc["boxes"])
+        if b_full_info is not None:
+            b_full_map[iid] = b_full_info
+
+        tp_map: Dict[str, Optional[int]] = {}
+        if gt_doc is not None:
+            tp_map = match_clc_tp_fp(s1_boxes, gt_doc["boxes"], iou_thresh=0.50)
+
+        for b in s1_boxes:
+            bid = str(b["box_id"])
+            s2_b = s2_boxes_map[bid]
+            box_records.append(
+                {
+                    "image_id": iid,
+                    "box_id": bid,
+                    "class_name": str(b["class_name"]),
+                    "conf": float(b["conf"]),
+                    "p_tp": float(s2_b["p_tp"]) if s2_b["p_tp"] is not None else None,
+                    "lius": float(s2_b["lius"]) if s2_b["lius"] is not None else None,
+                    "y_tp": tp_map.get(bid) if gt_doc is not None else None,
+                    "in_target_class": str(b["class_name"]) == scope_cfg["class_name"],
+                    "in_target_slice": (str(b["class_name"]) == scope_cfg["class_name"]) and in_target_condition,
+                }
+            )
+
+        # Baselines B0 & B1 via existing m31_core.baselines
+        pred_v1 = s1_to_m31_prediction(s1_row, inference_config=inf_cfg)
+        b0_sig = baseline_signals(pred_v1, meta, rules, "B0")
+        b1_sig = baseline_signals(pred_v1, meta, rules, "B1")
+
+        quality_val = float(s2_row["quality_score"]) if s2_row["quality_score"] is not None else None
+        b0_val = b0_sig["quality_score"]
+        b1_val = b1_sig["quality_score"]
+
+        image_records.append(
+            {
+                "image_id": iid,
+                "split": s3_row["split"],
+                "n_boxes": len(s1_boxes),
+                "assessment_status": s2_row["assessment_status"],
+                "calibration_status": s2_row["calibration_status"],
+                "quality_score": quality_val,
+                "neg_quality_score": (100.0 - quality_val) if quality_val is not None else None,
+                "expected_fp": float(s2_row["expected_fp"]) if s2_row["expected_fp"] is not None else None,
+                "effort_proxy": s2_row["effort_proxy"],
+                "effort_proxy_ord": EFFORT_ORDINAL.get(str(s2_row["effort_proxy"])) if s2_row["effort_proxy"] is not None else None,
+                "effort_level": s2_row["effort_level"],
+                "pal_score": float(s2_row["pal_score"]) if s2_row["pal_score"] is not None else None,
+                "priority_level": s2_row["priority_level"],
+                "B0_score": b0_val,
+                "neg_B0_score": (100.0 - b0_val) if b0_val is not None else None,
+                "B1_score": b1_val,
+                "neg_B1_score": (100.0 - b1_val) if b1_val is not None else None,
+                "B0_sum_1_minus_conf": round(sum(1.0 - float(b["conf"]) for b in s1_boxes), 6),
+                "B_full": b_full_info["B_full"] if b_full_info else None,
+                "B_existing": b_full_info["B_existing"] if b_full_info else None,
+                "B_missed": b_full_info["B_missed"] if b_full_info else None,
+                "add": b_full_info["add"] if b_full_info else None,
+                "in_target_condition": in_target_condition,
+            }
+        )
+
+    # Step 6.2: p_tp Calibration (All Test, Target Class All, Target Slice)
+    calib_all = compute_calibration_metrics(box_records)
+    calib_target_class = compute_calibration_metrics([r for r in box_records if r["in_target_class"]])
+    calib_target_slice = compute_calibration_metrics([r for r in box_records if r["in_target_slice"]])
+
+    # Step 6.3: Image-level partitioning (strict null handling)
+    with_b_full = [r for r in image_records if r["B_full"] is not None]
+    zero_det_rows = [r for r in with_b_full if r["n_boxes"] == 0]
+    unscored_box_rows = [
+        r for r in with_b_full
+        if r["n_boxes"] > 0 and (r["quality_score"] is None or r["assessment_status"] in ("not_run", "unavailable"))
+    ]
+    scored_box_rows = [
+        r for r in with_b_full
+        if r["n_boxes"] > 0 and r["quality_score"] is not None and r["assessment_status"] in ("ok", "partial")
+    ]
+    all_assessed_ok_rows = [
+        r for r in with_b_full
+        if r["expected_fp"] is not None and r["assessment_status"] in ("ok", "partial")
+    ]
+
+    zero_det_summary = {
+        "n_images": len([r for r in image_records if r["n_boxes"] == 0]),
+        "n_with_b_full": len(zero_det_rows),
+        "pct_of_eval": round(100.0 * len([r for r in image_records if r["n_boxes"] == 0]) / len(image_records), 2),
+        "mean_b_full": round(float(np.mean([r["B_full"] for r in zero_det_rows])), 4) if zero_det_rows else None,
+        "median_b_full": round(float(np.median([r["B_full"] for r in zero_det_rows])), 4) if zero_det_rows else None,
+        "mean_add": round(
+            float(np.mean([r["B_missed"] for r in zero_det_rows if r["B_missed"] is not None])), 4
+        ) if any(r["B_missed"] is not None for r in zero_det_rows) else None,
+        "total_b_full": int(sum(r["B_full"] for r in zero_det_rows)) if zero_det_rows else 0,
+    }
+
+    def _corr_bundle(rows: Sequence[Dict[str, Any]], pred_key: str) -> Dict[str, Any]:
+        valid = [r for r in rows if r.get(pred_key) is not None]
+        res: Dict[str, Any] = {}
+        for target_key in ("B_full", "B_existing", "B_missed"):
+            sub = [r for r in valid if r.get(target_key) is not None]
+            res[target_key] = safe_spearman(
+                [float(r[pred_key]) for r in sub],
+                [float(r[target_key]) for r in sub],
+            )
+        return res
+
+    # Compare both quality_score, expected_fp, effort_proxy, and B0/B1 baselines against B_full/B_existing/B_missed
+    correlations = {
+        "scored_with_boxes_n": len(scored_box_rows),
+        "all_assessed_ok_n": len(all_assessed_ok_rows),
+        "quality_score": _corr_bundle(scored_box_rows, "quality_score"),
+        "inv_quality_score": _corr_bundle(scored_box_rows, "neg_quality_score"),
+        "expected_fp_with_boxes": _corr_bundle(scored_box_rows, "expected_fp"),
+        "expected_fp_all_assessed": _corr_bundle(all_assessed_ok_rows, "expected_fp"),
+        "effort_proxy_with_boxes": _corr_bundle(scored_box_rows, "effort_proxy_ord"),
+        "effort_proxy_all_assessed": _corr_bundle(all_assessed_ok_rows, "effort_proxy_ord"),
+        "B0_score": _corr_bundle([r for r in with_b_full if r["B0_score"] is not None], "B0_score"),
+        "B0_sum_1_minus_conf": _corr_bundle(with_b_full, "B0_sum_1_minus_conf"),
+        "B1_score": _corr_bundle([r for r in with_b_full if r["B1_score"] is not None], "B1_score"),
+    }
+
+    q11_rows = [r for r in all_assessed_ok_rows if r["effort_proxy_ord"] is not None]
+    q11_gate = evaluate_q11_gate(
+        [float(r["effort_proxy_ord"]) for r in q11_rows],
+        [float(r["B_full"]) for r in q11_rows],
+    )
+    q11_with_boxes_rows = [r for r in scored_box_rows if r["effort_proxy_ord"] is not None]
+    q11_gate_with_boxes = evaluate_q11_gate(
+        [float(r["effort_proxy_ord"]) for r in q11_with_boxes_rows],
+        [float(r["B_full"]) for r in q11_with_boxes_rows],
+    )
+
+    high_thr = float(np.percentile([float(r["B_full"]) for r in with_b_full], 85)) if with_b_full else None
+    precision_at_k = {
+        "pal_effort_proxy_and_expected_fp": compute_precision_at_k(
+            all_assessed_ok_rows,
+            lambda r: (
+                r["effort_proxy_ord"] if r["effort_proxy_ord"] is not None else -1.0,
+                r["expected_fp"] if r["expected_fp"] is not None else -1.0,
+                r["neg_quality_score"] if r["neg_quality_score"] is not None else -1.0,
+                r["image_id"],
+            ),
+            high_threshold=high_thr,
+        ),
+        "pal_expected_fp": compute_precision_at_k(
+            all_assessed_ok_rows,
+            lambda r: (r["expected_fp"], r["image_id"]),
+            high_threshold=high_thr,
+        ),
+        "pal_inv_quality_score": compute_precision_at_k(
+            scored_box_rows,
+            lambda r: (r["neg_quality_score"], r["image_id"]),
+            high_threshold=high_thr,
+        ),
+        "baseline_B0_inv_mean_conf": compute_precision_at_k(
+            [r for r in with_b_full if r["neg_B0_score"] is not None],
+            lambda r: (r["neg_B0_score"], r["image_id"]),
+            high_threshold=high_thr,
+        ),
+        "baseline_B0_sum_1_minus_conf": compute_precision_at_k(
+            with_b_full,
+            lambda r: (r["B0_sum_1_minus_conf"], r["image_id"]),
+            high_threshold=high_thr,
+        ),
+        "baseline_B1_inv_health_cap": compute_precision_at_k(
+            [r for r in with_b_full if r["neg_B1_score"] is not None],
+            lambda r: (r["neg_B1_score"], r["image_id"]),
+            high_threshold=high_thr,
+        ),
+    }
+
+    # Edit burden aggregate breakdown
+    b_full_totals = {
+        "n_images_with_b_full": len(with_b_full),
+        "total_b_full": int(sum(r["B_full"] for r in with_b_full)),
+        "mean_b_full": round(float(np.mean([r["B_full"] for r in with_b_full])), 4) if with_b_full else None,
+        "total_b_existing": int(sum(r["B_existing"] for r in with_b_full if r["B_existing"] is not None)),
+        "total_b_missed": int(sum(r["B_missed"] for r in with_b_full if r["B_missed"] is not None)),
+    }
+
+    al_summary = load_al_metrics(al_metrics_path)
+    fault_summary = load_fault_injection(fault_injection_path)
+
+    step07_metrics: Optional[Dict[str, Any]] = None
+    if calib_s1_path is not None:
+        calib_s3_rows = {iid: r for iid, r in s3_all.items() if r["split"] == "calib"}
+        test_s3_rows = {iid: s3_all[iid] for iid in target_ids}
+        test_s1_subset = {iid: s1_all[iid] for iid in target_ids}
+        step07_metrics = run_step07_before_after(
+            calib_s1_path=Path(calib_s1_path),
+            calib_s3_rows=calib_s3_rows,
+            calib_gt_dir=calib_gt_dir,
+            test_s1_rows=test_s1_subset,
+            test_s3_rows=test_s3_rows,
+            test_gt_map=gt_map,
+            test_b_full_map=b_full_map,
+            data_root=resolved_root,
+            metadata_map=external_meta,
+            out_md_path=before_after_out or (REPO_ROOT / "reports" / "m31_v223" / "before_after.md"),
+        )
+
+    prereg_sha = sha256_file(prereg_path) if (prereg_path and Path(prereg_path).is_file()) else None
+
+    summary: Dict[str, Any] = {
+        "schema_version": "m31.v223.eval_summary.v1",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "run_metadata": {
+            "run_id": run_id,
+            "round_id": round_id,
+            "detector_id": detector_id,
+            "weights_sha256": weights_sha,
+            "is_fixture": is_fixture,
+            "splits_evaluated": sorted(split_set),
+            "n_images_evaluated": len(image_records),
+            "n_images_with_gt": len(gt_map),
+            "n_images_with_metadata": n_with_metadata,
+            "n_target_slice_images": n_target_slice_images,
+            "prereg_path": str(prereg_path) if prereg_path else None,
+            "prereg_sha256": prereg_sha,
+        },
+        "scope": scope_cfg,
+        "gates": {
+            "test_lock": test_lock_status,
+            "leakage_report": leakage_status,
+            "q11_all_assessed": q11_gate,
+            "q11_with_boxes": q11_gate_with_boxes,
+        },
+        "image_groups": {
+            "n_total": len(image_records),
+            "n_scored_with_boxes": len(scored_box_rows),
+            "n_unscored_with_boxes": len(unscored_box_rows),
+            "zero_detection": zero_det_summary,
+        },
+        "b_full_totals": b_full_totals,
+        "correlations": correlations,
+        "precision_at_k": precision_at_k,
+        "calibration": {
+            "all": calib_all,
+            "target_class_all": calib_target_class,
+            "target_slice": calib_target_slice,
+        },
+        "active_learning": al_summary,
+        "fault_injection": fault_summary,
+        "step07_before_after": step07_metrics,
+        "per_image": image_records,
+    }
+
+    if out_md is not None:
+        out_md_path = Path(out_md)
+        out_md_path.parent.mkdir(parents=True, exist_ok=True)
+        out_md_path.write_text(render_results_markdown(summary), encoding="utf-8", newline="\n")
+
+    if json_out is not None:
+        json_path = Path(json_out)
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    return summary
+
+
+def _fmt_num(val: Optional[float], digits: int = 4) -> str:
+    if val is None:
+        return "N/A"
+    return f"{val:.{digits}f}"
+
+
+def _fmt_stat(stat: Dict[str, Any]) -> str:
+    if stat.get("status") != "ok":
+        return f"N/A (`{stat.get('status')}`, n={stat.get('n', 0)})"
+    return f"`{stat['rho']:.4f}` (p={stat['p_value']:.2e}, n={stat['n']})"
+
+
+def render_results_markdown(summary: Dict[str, Any]) -> str:
+    """Render auto-generated reports/m31_v223/results.md from evaluation summary."""
+    meta = summary["run_metadata"]
+    scope = summary["scope"]
+    gates = summary["gates"]
+    groups = summary["image_groups"]
+    zero = groups["zero_detection"]
+    corr = summary["correlations"]
+    pak = summary["precision_at_k"]
+    q11 = gates["q11_all_assessed"]
+    cal_all = summary["calibration"]["all"]
+    cal_cls = summary["calibration"]["target_class_all"]
+    cal_slc = summary["calibration"]["target_slice"]
+    bf = summary["b_full_totals"]
+
+    lines: List[str] = [
+        "# Báo cáo đánh giá tự sinh M31 × PAL (v2.23)",
+        "",
+        f"> **Tạo tự động lúc:** `{summary['generated_at_utc']}`  ",
+        f"> **Run / Round:** `{meta['run_id']}` (round `{meta['round_id']}`) · **Detector:** `{meta['detector_id']}` (`weights_sha256={meta['weights_sha256']}`)  ",
+        f"> **Loại dữ liệu:** `{'SYNTHETIC FIXTURE (chỉ dùng kiểm thử hợp đồng, KHÔNG phải số liệu nghiên cứu)' if meta['is_fixture'] else 'REAL BUNDLE'}`  ",
+        f"> **Phạm vi trọng tâm (Q13):** `{scope['label']}` · **Split đánh giá:** `{','.join(meta['splits_evaluated'])}` (`N={meta['n_images_evaluated']}` ảnh)  ",
+        f"> **Pre-registration:** `{meta['prereg_path']}` (SHA-256: `{meta['prereg_sha256'] or 'missing'}`)",
+        "",
+        "---",
+        "",
+        "## 1. Trạng thái cổng chống lộ dữ liệu & hợp đồng",
+        "",
+        f"- **`test.lock.json`:** `checked={gates['test_lock']['checked']}`, `passed={gates['test_lock']['passed']}`",
+        f"- **`leakage.json`:** `checked={gates['leakage_report']['checked']}`, `passed={gates['leakage_report']['passed']}`",
+        f"- **Nhóm ảnh đánh giá:** Tổng `{groups['n_total']}` ảnh — có box đã chấm: `{groups['n_scored_with_boxes']}`, có box chưa chấm (`not_run`/`unavailable`/`null`): `{groups['n_unscored_with_boxes']}`, không có detection (`quality_score=null`): `{zero['n_images']}` ({zero['pct_of_eval']}%).",
+        f"- **Tổng công sửa T-04 (`B_full`):** `{bf['total_b_full']}` thao tác trên `{bf['n_images_with_b_full']}` ảnh (TB `{_fmt_num(bf['mean_b_full'], 2)}`/ảnh) = lỗi trên box đang có `B_existing={bf['total_b_existing']}` + vật bỏ sót FN `B_missed (add)={bf['total_b_missed']}`.",
+        "",
+        "---",
+        "",
+        "## 2. Kiểm chứng `quality_score` / `effort_proxy` vs `B_full` & Cổng Q11 (Bước 6.3)",
+        "",
+        f"- **Kết luận cổng Q11 (`Spearman ρ >= 0.50` & `p < 0.01` giữa `effort_proxy` và `B_full`):** **{q11['gate_status']}** (`ρ={_fmt_num(q11.get('rho'))}`, `p={q11.get('p_value')}` → trường hiển thị được phép: **`{q11['display_field']}`**, `effort_level_enabled={q11['effort_level_enabled']}`).",
+        "",
+        "### 2.1 Tương quan thứ hạng Spearman (tách riêng lỗi box đang có vs FN `add`)",
+        "",
+        "| Tín hiệu đánh giá | vs `B_full` (tổng) | vs `B_existing` (`delete+relabel+resize+2×both`) | vs `B_missed` (`add` — FN) |",
+        "|---|---|---|---|",
+        f"| **`quality_score`** *(càng cao càng ít lỗi box)* | {_fmt_stat(corr['quality_score']['B_full'])} | {_fmt_stat(corr['quality_score']['B_existing'])} | {_fmt_stat(corr['quality_score']['B_missed'])} |",
+        f"| **`100 - quality_score`** *(chiều tăng công sửa)* | {_fmt_stat(corr['inv_quality_score']['B_full'])} | {_fmt_stat(corr['inv_quality_score']['B_existing'])} | {_fmt_stat(corr['inv_quality_score']['B_missed'])} |",
+        f"| **`expected_fp`** *(ảnh có box)* | {_fmt_stat(corr['expected_fp_with_boxes']['B_full'])} | {_fmt_stat(corr['expected_fp_with_boxes']['B_existing'])} | {_fmt_stat(corr['expected_fp_with_boxes']['B_missed'])} |",
+        f"| **`expected_fp`** *(gồm ảnh 0-box `status=ok`)* | {_fmt_stat(corr['expected_fp_all_assessed']['B_full'])} | {_fmt_stat(corr['expected_fp_all_assessed']['B_existing'])} | {_fmt_stat(corr['expected_fp_all_assessed']['B_missed'])} |",
+        f"| **`effort_proxy`** *(ordinal `0/1/2`)* | {_fmt_stat(corr['effort_proxy_all_assessed']['B_full'])} | {_fmt_stat(corr['effort_proxy_all_assessed']['B_existing'])} | {_fmt_stat(corr['effort_proxy_all_assessed']['B_missed'])} |",
+        f"| **Baseline `B0`** *(`100 × mean(conf)`)* | {_fmt_stat(corr['B0_score']['B_full'])} | {_fmt_stat(corr['B0_score']['B_existing'])} | {_fmt_stat(corr['B0_score']['B_missed'])} |",
+        f"| **Baseline `B0 sum(1 - conf)`** | {_fmt_stat(corr['B0_sum_1_minus_conf']['B_full'])} | {_fmt_stat(corr['B0_sum_1_minus_conf']['B_existing'])} | {_fmt_stat(corr['B0_sum_1_minus_conf']['B_missed'])} |",
+        f"| **Baseline `B1`** *(`health_score` cap)* | {_fmt_stat(corr['B1_score']['B_full'])} | {_fmt_stat(corr['B1_score']['B_existing'])} | {_fmt_stat(corr['B1_score']['B_missed'])} |",
+        "",
+        "### 2.2 Precision@k (chỉ số công sửa cao $B_{\\text{full}} \\ge P_{85}$ và có lỗi $B_{\\text{full}} > 0$)",
+        "",
+        "| Phương pháp xếp hạng | $k$ (thực tế) | $B_{\\text{full}} \\ge P_{85}$ | $B_{\\text{full}} > 0$ | TB $B_{\\text{full}}$ trong top-k |",
+        "|---|---:|---:|---:|---:|",
+    ]
+
+    for rank_label, key in (
+        ("PAL (`effort_proxy` + `expected_fp`)", "pal_effort_proxy_and_expected_fp"),
+        ("PAL (`expected_fp`)", "pal_expected_fp"),
+        ("PAL (`100 - quality_score`)", "pal_inv_quality_score"),
+        ("Baseline `B0` (`100 - mean_conf`)", "baseline_B0_inv_mean_conf"),
+        ("Baseline `B0` (`sum(1 - conf)`)", "baseline_B0_sum_1_minus_conf"),
+        ("Baseline `B1` (`100 - health_cap`)", "baseline_B1_inv_health_cap"),
+    ):
+        entry = pak[key]
+        if entry["n_ranked"] == 0:
+            lines.append(f"| {rank_label} | 0 | N/A | N/A | N/A |")
+            continue
+        for k_str in ("25", "50", "100"):
+            km = entry["k_metrics"][k_str]
+            note = f"{km['k_effective']} *(N<{k_str})*" if km["truncated"] else f"{km['k_effective']}"
+            lines.append(
+                f"| {rank_label} | {note} | {km['precision_high_burden']:.3f} | {km['precision_any_edit']:.3f} | {km['mean_b_full']:.2f} |"
+            )
+
+    lines.extend([
+        "",
+        "### 2.3 Nhóm ảnh không có detection (`quality_score = null`)",
+        "",
+        f"- **Số ảnh không có box dự đoán:** `{zero['n_images']}` ({zero['pct_of_eval']}% tổng tập đánh giá; có `B_full`: `{zero['n_with_b_full']}` ảnh).",
+        f"- **`B_full` trung bình nhóm 0-box:** `{_fmt_num(zero['mean_b_full'], 2)}` (trung vị `{_fmt_num(zero['median_b_full'], 2)}`, TB vật bỏ sót `add`: `{_fmt_num(zero['mean_add'], 2)}`, tổng thao tác nhóm 0-box: `{zero['total_b_full']}`).",
+        "- **Kết luận bắt buộc:** Ảnh không có detection luôn giữ `decision=[\"review\"]`; không được suy diễn `expected_fp=0` là không cần sửa vì toàn bộ lỗi là FN (`add`).",
+        "",
+        "---",
+        "",
+        "## 3. Hiệu chuẩn xác suất `p_tp` (Bước 6.2 — `tp_iou50_same_class_v1`)",
+        "",
+        "| Tập kiểm tra | Box đã chấm / Tổng | Brier (`p_tp`) | Brier (`conf` thô) | Cải thiện Brier | ECE (`p_tp`) | ECE (`conf`) | Acc@0.5 (`p_tp` vs `conf`) |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
+    ])
+
+    for title, cal in (
+        ("Toàn bộ `Test` (10 lớp)", cal_all),
+        (f"Riêng lớp `{scope['class_name']}` (mọi điều kiện)", cal_cls),
+        (f"Ô phạm vi `{scope['label']}`", cal_slc),
+    ):
+        acc_str = (
+            f"{_fmt_num(cal['acc_at_05_p_tp'])} vs {_fmt_num(cal['acc_at_05_conf'])}"
+            if cal["status"] == "ok" else "N/A"
+        )
+        lines.append(
+            f"| {title} | {cal['n_boxes_scored']} / {cal['n_boxes_total']} | "
+            f"{_fmt_num(cal['brier_p_tp'])} | {_fmt_num(cal['brier_conf'])} | "
+            f"{_fmt_num(cal['brier_improvement'])} | {_fmt_num(cal['ece_p_tp'])} | "
+            f"{_fmt_num(cal['ece_conf'])} | {acc_str} |"
+        )
+
+    if cal_all["status"] == "ok":
+        lines.extend([
+            "",
+            "### 3.1 Bảng hiệu chuẩn 10 nhóm (Toàn bộ tập đánh giá)",
+            "",
+            "| Khoảng `p_tp` | Số box ($n_k$) | TB `p_tp` | Tỷ lệ TP thực tế | Sai lệch tuyệt đối |",
+            "|---|---:|---:|---:|---:|",
+        ])
+        for b in cal_all["bins"]:
+            lines.append(
+                f"| `{b['bin_label']}` | {b['count_p_tp']} | {_fmt_num(b['mean_p_tp'])} | "
+                f"{_fmt_num(b['empirical_tp_rate'])} | {_fmt_num(b['abs_gap_p_tp'])} |"
+            )
+
+    lines.extend(["", "---", "", "## 4. Kết quả Active Learning theo vòng (Bước 5 — kiểu Table 1)", ""])
+    al = summary.get("active_learning")
+    if al and al.get("aggregated"):
+        lines.extend([
+            "| Phương pháp | Vòng | Số ảnh nhãn | Seeds | mAP@0.5 (%) | AP@0.5 ô phạm vi (%) | % ảnh lớp hiếm | Thời gian chọn (s) |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+        ])
+        for r in al["aggregated"]:
+            m_str = f"{r['map50_mean']:.2f} ± {r['map50_std']:.2f}" if r["map50_mean"] is not None else "N/A"
+            s_str = f"{r['slice_ap50_mean']:.2f} ± {r['slice_ap50_std']:.2f}" if r["slice_ap50_mean"] is not None else "N/A"
+            rare_str = f"{r['rare_class_pct_mean']:.2f}%" if r["rare_class_pct_mean"] is not None else "N/A"
+            sec_str = f"{r['select_seconds_mean']:.2f}" if r["select_seconds_mean"] is not None else "N/A"
+            lines.append(
+                f"| `{r['method']}` | {r['round_id']} | {r['n_labeled'] or 'N/A'} | {r['n_seeds']} | "
+                f"{m_str} | {s_str} | {rare_str} | {sec_str} |"
+            )
+    else:
+        lines.append("*Chưa có dữ liệu bảng mAP Active Learning từ P2 (`--al-metrics` chưa được cung cấp).*")
+
+    lines.extend(["", "---", "", "## 5. Kiểm tra bổ sung: Tiêm lỗi bản nhỏ (Bước 6.4)", ""])
+    fi = summary.get("fault_injection")
+    if fi and fi.get("by_fault"):
+        lines.extend([
+            "| Loại lỗi tiêm | Số mẫu | Recall bắt lỗi (M31) | Ghi chú |",
+            "|---|---:|---:|---|",
+        ])
+        for row in fi["by_fault"]:
+            lines.append(
+                f"| `{row.get('fault_type', row.get('type', 'unknown'))}` | "
+                f"{row.get('count', row.get('n', 'N/A'))} | "
+                f"{row.get('recall', row.get('m31_recall', 'N/A'))} | "
+                f"{row.get('note', '')} |"
+            )
+        if fi.get("false_alarm_clean") is not None:
+            lines.append(f"\n- **Tỷ lệ báo nhầm trên bản sạch (false alarm):** `{fi['false_alarm_clean']}`")
+    else:
+        lines.append("*Chưa có kết quả chạy tiêm lỗi từ P4 (`--fault-injection` chưa được cung cấp).*")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 6. Giới hạn & tách bạch phương pháp",
+        "",
+        "1. **`quality_score` và `expected_fp` chỉ quan sát các box model đã dự đoán:** Mọi vật thể bị bỏ sót hoàn toàn (FN / `add`) không làm giảm `quality_score` trực tiếp và nằm ngoài phạm vi kiểm tra của điểm box hiện có.",
+        "2. **Tách bạch PAL gốc vs biến thể CVAT (Mục 2.9):** Kết quả thí nghiệm Active Learning dùng PAL gốc (`RCSP` trong batch ứng viên `2×b_c`); điểm `novelty` trong CVAT là `1 - max cos` so với toàn bộ ảnh đã gán nhãn.",
+        "3. **Ngưỡng khóa trước:** Mọi tham số phân tầng chỉ fit trên `Calib`; báo cáo này không chỉnh sửa bất kỳ ngưỡng nào sau khi quan sát `Test`.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", type=Path, help="Bundle directory containing contract_manifest.json")
+    parser.add_argument("--s1", type=Path, help="Standalone S1 predictions.jsonl")
+    parser.add_argument("--s2", type=Path, help="Standalone S2 assessments.jsonl")
+    parser.add_argument("--s3", type=Path, help="Standalone S3 split_manifest.jsonl")
+    parser.add_argument("--data-root", type=Path, help="Root directory for relative image/GT paths in S3")
+    parser.add_argument("--gt-dir", type=Path, help="Directory with <image_id>.json GT files")
+    parser.add_argument("--b-full", type=Path, help="External B_full table (CSV/JSON/JSONL) from edit_cost_v223.py")
+    parser.add_argument("--scope", type=Path, help="Path to m31/scope_v2.23.json")
+    parser.add_argument("--metadata", type=Path, help="Optional image attributes JSON/JSONL (weather/scene/timeofday)")
+    parser.add_argument("--al-metrics", type=Path, help="AL round-by-round mAP@0.5 CSV/JSON from P2")
+    parser.add_argument("--fault-injection", type=Path, help="Step 6.4 fault-injection summary JSON/CSV")
+    parser.add_argument("--test-lock", type=Path, help="Path to data/v223/test.lock.json")
+    parser.add_argument("--leakage-report", type=Path, help="Path to reports/m31_v223/leakage.json")
+    parser.add_argument("--prereg", type=Path, default=DEFAULT_PREREG, help="Pre-registration markdown path")
+    parser.add_argument("--split", default="test", help="Comma-separated split(s) to evaluate or 'all' (default: test)")
+    parser.add_argument("--allow-partial-split", action="store_true", help="Evaluate only overlapping IDs in S1/S2/S3")
+    parser.add_argument("--calib-s1", type=Path, help="Optional Calib S1 predictions.jsonl for Step 0.7 T-13 re-eval")
+    parser.add_argument("--calib-gt-dir", type=Path, help="Optional Calib GT directory for Step 0.7")
+    parser.add_argument("--before-after-out", type=Path, help="Output path for Step 0.7 before_after.md")
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT_MD, help="Output path for results.md")
+    parser.add_argument("--json-out", type=Path, help="Optional output path for structured JSON summary")
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_arg_parser().parse_args(argv)
+    splits = [s.strip() for s in str(args.split).split(",") if s.strip()]
+    summary = evaluate_bundle(
+        bundle_dir=args.bundle,
+        s1_path=args.s1,
+        s2_path=args.s2,
+        s3_path=args.s3,
+        data_root=args.data_root,
+        gt_dir=args.gt_dir,
+        b_full_path=args.b_full,
+        scope_path=args.scope,
+        metadata_path=args.metadata,
+        al_metrics_path=args.al_metrics,
+        fault_injection_path=args.fault_injection,
+        test_lock_path=args.test_lock,
+        leakage_path=args.leakage_report,
+        prereg_path=args.prereg,
+        splits=splits,
+        allow_partial_split=args.allow_partial_split,
+        calib_s1_path=args.calib_s1,
+        calib_gt_dir=args.calib_gt_dir,
+        before_after_out=args.before_after_out,
+        out_md=args.out,
+        json_out=args.json_out,
+    )
+    print(
+        json.dumps(
+            {
+                "status": "ok",
+                "n_images": summary["run_metadata"]["n_images_evaluated"],
+                "q11_gate": summary["gates"]["q11_all_assessed"]["gate_status"],
+                "brier_p_tp": summary["calibration"]["all"]["brier_p_tp"],
+                "out_md": str(args.out),
+            },
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
