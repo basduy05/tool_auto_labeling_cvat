@@ -7,6 +7,27 @@
 
 ---
 
+## Lượt 3c — Nhận `s1_calib.jsonl` từ P1, hoàn tất Bước 0.7 (bảng Trước/Sau leakage)
+
+**Thời điểm:** `2026-12-09 01:07`. Đầu vào: [`../s1_calib.jsonl`](../s1_calib.jsonl) (SHA-256 `8f3b6edac9cd…`, 500 dòng, 5.561 box).
+
+1. **Kiểm chứng đầu vào — PASS toàn bộ:** đúng 500 `image_id` `calib` của S3 (sha ảnh + kích thước khớp), `weights_sha256 = 348644f1d17d…` trùng checkpoint vòng 1 (cùng model với S1 Test), `conf ≥ 0.30` toàn bộ, `pre_nms_count` đầy đủ, 0 ảnh 0-box; **5.561 box khớp tuyệt đối** với số box Calib mà P3 (`calibration_holdout`) và P4 (`calib_slice_matrix_round1`) khai báo → cùng một lần inference `shared_round1_seed31_p1`. GT Calib: **500/500 hash khớp** `gt_sha256` trong S3.
+2. **Nối `--calib-s1` / `--calib-gt-dir` vào luồng đánh giá một lệnh** (`evaluate_round_from_handoffs` → `run_step07_before_after`), có ghi provenance vào Mục 0 của `results.md`.
+3. **Kết quả Bước 0.7** — [`reports/m31_v223/before_after.md`](reports/m31_v223/before_after.md) cột **„Sau" đã điền đủ** (fit 100% trên Calib mới 500 ảnh, chấm 1 lần trên Test mới 1.000 ảnh / 10.233 box):
+
+| Chỉ số | Trước (split cũ, leakage) | **Sau (v2.23 sạch)** |
+|---|---|---|
+| `linear_cpu` — Box Brier / AUROC / Acc@0.5 | `0.1147 / 0.8334 / 0.8297` | **`0.1522 / 0.8021 / 0.7607`** |
+| `linear_cpu` — MAE `B_full` / Spearman ρ | `3.5395 / 0.8023` | **`4.7868 / 0.7495`** |
+| `B0` — Box Brier / AUROC | `0.1908 / 0.8241` | **`0.1769 / 0.7854`** |
+| `B1` — Box Brier / AUROC | `0.1921 / 0.8235` | **`0.1770 / 0.7854`** |
+| Tổng `B_full` T-04 | `4.046`/ảnh × 300 (cũ) | **`16.224`/ảnh × 1.000 (mới)** |
+
+   Số „Sau" thấp hơn số cũ là **đúng kỳ vọng**: số cũ bị leakage (đã xác nhận theo `result_status.md` của P4) nên bị thổi phồng; đây chính là bằng chứng „trước/sau" cho demo. **Lưu ý trình bày:** MAE `B_full` cũ (3,54) và mới (4,79) không so trực tiếp được do quy mô Test khác nhau (300 vs 1.000 ảnh) — so ρ và Brier/AUROC là chính.
+4. **Kiểm chứng:** 16/16 tests PASSED; `results.md` Mục 0 có thêm dòng provenance `s1_calib.jsonl` (ĐÃ KIỂM CHỨNG).
+
+---
+
 ## Lượt 3b — Đánh giá thật trên 1.000 ảnh `Test`: gói P1 (Duy) + `GT Test` (Hùng) + artifact P4 trên nhánh dữ liệu
 
 **Lệnh tái lập một phát** (`tools/eval_v223.py`, ~45 giây):

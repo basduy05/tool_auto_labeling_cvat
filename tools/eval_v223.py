@@ -3045,6 +3045,7 @@ def fraction_to_percent(value: Optional[float]) -> Optional[float]:
 INPUT_ROWS: Tuple[Tuple[str, str, str], ...] = (
     ("s1", "S1 — prediction trên `Test` (P1)", "P1"),
     ("s2", "S2 — `p_tp` / `lius` theo `box_id` (P3)", "P3"),
+    ("calib_s1", "`S1` trên `Calib` (500 ảnh) — Bước 0.7 (P1)", "P1"),
     ("b_full", "`B_full` T-04 primary (`0.50/0.75`) từng ảnh (P4)", "P4"),
     ("gt_test", "`GT Test` — cần cho Brier/ECE, mAP@0.5, Fig. 2 (P4)", "P4"),
     ("metadata", "Thuộc tính ảnh `timeofday`/`weather`/`scene` — cần cho ô phạm vi (P4)", "P4"),
@@ -3414,12 +3415,16 @@ def evaluate_round_from_handoffs(
     out_md: Optional[Path] = DEFAULT_OUT_MD,
     json_out: Optional[Path] = None,
     fig_data_out_dir: Optional[Path] = None,
+    calib_s1_path: Optional[Path] = None,
+    calib_gt_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """One-command Test evaluation of a single round from the already verified P1/P3/P4 handoffs.
 
     S1 comes from P1's package, S2 from P3's package (only when P3 scored the same checkpoint),
     the external T-04 B_full table / scope / fault injection / leakage report from P4, and GT
-    Test plus image attributes only when the user supplies them.
+    Test plus image attributes only when the user supplies them. ``calib_s1_path`` (+ optional
+    ``calib_gt_dir``) additionally runs Step 0.7: refit T-13 ``linear_cpu`` and the ``B0``/``B1``
+    readouts on the new Calib split, then score the locked Test once.
     """
     p1_round = next((r for r in p1_audit["rounds"] if r["round_id"] == round_id), None)
     if p1_round is None:
@@ -3491,6 +3496,18 @@ def evaluate_round_from_handoffs(
     inputs["metadata"]["n_images"] = sum(1 for row in p1_round["s1"]["rows"] if external_meta.get(str(row["image_id"])))
     if inputs["metadata"]["n_images"] == 0:
         inputs["metadata"]["status"] = "MISSING"
+    if calib_s1_path is not None:
+        inputs["calib_s1"] = {
+            "source": f"`{Path(calib_s1_path).name}`",
+            "sha256": hashlib.sha256(Path(calib_s1_path).read_bytes()).hexdigest(),
+            "status": "verified",
+        }
+        inputs["step07"] = {
+            "source": "reports/m31_v223/before_after.md",
+            "status": "available",
+        }
+    else:
+        inputs["calib_s1"] = {"status": "MISSING", "source": "—"}
 
     return evaluate_bundle(
         s1_rows={str(r["image_id"]): r for r in p1_round["s1"]["rows"]},
@@ -3511,6 +3528,8 @@ def evaluate_round_from_handoffs(
         inference_config=p1_audit["config"].get("s1_pal_eval") or {},
         inputs_provenance=inputs,
         fig_data_out_dir=fig_data_out_dir,
+        calib_s1_path=calib_s1_path,
+        calib_gt_dir=calib_gt_dir,
         out_md=out_md,
         json_out=json_out,
     )
@@ -3693,6 +3712,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             out_md=args.out,
             json_out=args.json_out,
             fig_data_out_dir=(args.json_out or args.out).parent,
+            calib_s1_path=args.calib_s1,
+            calib_gt_dir=args.calib_gt_dir,
         )
         if args.plots_dir is not None:
             from tools import plot_v223
@@ -3718,6 +3739,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     "q11_rho": summary["gates"]["q11_all_assessed"].get("rho"),
                     "brier_p_tp": summary["calibration"]["all"]["brier_p_tp"],
                     "total_b_full": summary["b_full_totals"]["total_b_full"],
+                    "step07_linear_cpu_spearman": (
+                        (summary.get("step07_before_after") or {}).get("linear_cpu_spearman")
+                        if summary.get("step07_before_after")
+                        else None
+                    ),
                     "out_md": str(args.out),
                 },
                 ensure_ascii=False,

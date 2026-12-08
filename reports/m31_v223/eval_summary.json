@@ -1,6 +1,6 @@
 {
   "schema_version": "m31.v223.eval_summary.v1",
-  "generated_at_utc": "2026-12-08T17:25:19.882492+00:00",
+  "generated_at_utc": "2026-12-08T18:07:21.195463+00:00",
   "run_metadata": {
     "run_id": "random_seed31_s1_pal_eval_test_round1",
     "round_id": 1,
@@ -154,6 +154,15 @@
         }
       },
       "note": "diagnostic only; calibration_status stays 'uncalibrated' until P5 freezes a calibration"
+    },
+    "calib_s1": {
+      "source": "`s1_calib.jsonl`",
+      "sha256": "8f3b6edac9cd8ca9853f69e9c4b46bcdfa4affbb75feb33898bcfe290fd334ef",
+      "status": "verified"
+    },
+    "step07": {
+      "source": "reports/m31_v223/before_after.md",
+      "status": "available"
     }
   },
   "figure_data": {
@@ -1064,7 +1073,25 @@
     },
     "notes": null
   },
-  "step07_before_after": null,
+  "step07_before_after": {
+    "n_calib_images": 500,
+    "n_test_images": 1000,
+    "n_test_boxes": 10233,
+    "B0_box_brier": 0.1769,
+    "B0_box_auroc": 0.7854,
+    "B0_readout_mae": 4.8216,
+    "B0_readout_spearman": 0.744537,
+    "B1_box_brier": 0.177,
+    "B1_box_auroc": 0.7854,
+    "B1_readout_mae": 4.8228,
+    "B1_readout_spearman": 0.744255,
+    "linear_cpu_box_brier": 0.1522,
+    "linear_cpu_box_auroc": 0.8021,
+    "linear_cpu_box_acc": 0.7607,
+    "linear_cpu_mae": 4.7868,
+    "linear_cpu_spearman": 0.749531,
+    "test_total_b_full": 16224
+  },
   "per_image": [
     {
       "image_id": "b1d0a191-03dcecc2",

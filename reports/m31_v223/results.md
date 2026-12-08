@@ -1,6 +1,6 @@
 # Báo cáo đánh giá tự sinh M31 × PAL (v2.23)
 
-> **Tạo tự động lúc:** `2026-12-08T17:25:19.882492+00:00`  
+> **Tạo tự động lúc:** `2026-12-08T18:07:21.195463+00:00`  
 > **Run / Round:** `random_seed31_s1_pal_eval_test_round1` (round `1`) · **Detector:** `yolo11s_bdd10_random_round1` (`weights_sha256=348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783`)  
 > **Loại dữ liệu:** `DỮ LIỆU THẬT — ghép từ các gói bàn giao P1 · P3 · P4 (bảng Mục 0)`  
 > **Phạm vi trọng tâm (Q13):** `pedestrian × night` · **Split đánh giá:** `test` (`N=1000` ảnh)  
@@ -14,6 +14,7 @@
 |---|---|---|---|
 | S1 — prediction trên `Test` (P1) | P1 | `P1_to_P5_Random_Test.zip` · `s1_pal_eval/random_round1_predictions.jsonl` · SHA-256 `5a5a61a3ccf4` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
 | S2 — `p_tp` / `lius` theo `box_id` (P3) | P3 | `P3_to_P2_round1_v2.zip` · `…/assessments.jsonl` · SHA-256 `994e503a61dd` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
+| `S1` trên `Calib` (500 ảnh) — Bước 0.7 (P1) | P1 | `s1_calib.jsonl` · SHA-256 `8f3b6edac9cd` | ĐÃ KIỂM CHỨNG |
 | `B_full` T-04 primary (`0.50/0.75`) từng ảnh (P4) | P4 | `origin/v223/data@4fe6a8d` · `reports/m31_v223/edit_cost_test_round1.jsonl` · SHA-256 `531e45727e60` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
 | `GT Test` — cần cho Brier/ECE, mAP@0.5, Fig. 2 (P4) | P4 | data\v223\pal_v223_gt · 1000 ảnh | CÓ |
 | Thuộc tính ảnh `timeofday`/`weather`/`scene` — cần cho ô phạm vi (P4) | P4 | — · 0 ảnh | **CHƯA CÓ** |
