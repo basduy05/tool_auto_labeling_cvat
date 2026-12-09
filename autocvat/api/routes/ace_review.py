@@ -87,6 +87,29 @@ def bind(_autocvat):
     async def ace_work(eval_id: str):
         return await call(AR.work_log, store, eval_id)
 
+    @app.get("/m31/ace/evaluations/{eval_id}/correction")
+    async def ace_correction_summary(eval_id: str):
+        return await call(AR.correction_summary, store, eval_id)
+
+    @app.post("/m31/ace/evaluations/{eval_id}/proposals/import")
+    async def ace_proposals_import(eval_id: str, request: _autocvat.Request):
+        return await call(AR.import_proposals, store, eval_id, await body_of(request))
+
+    @app.post("/m31/ace/evaluations/{eval_id}/images/{image_id}/proposals/{candidate_id}")
+    async def ace_proposal_decision(eval_id: str, image_id: str, candidate_id: str, request: _autocvat.Request):
+        return await call(AR.proposal_decision, store, eval_id, image_id, candidate_id, await body_of(request))
+
+    @app.post("/m31/ace/evaluations/{eval_id}/images/{image_id}/proposal-pass")
+    async def ace_proposal_pass(eval_id: str, image_id: str, request: _autocvat.Request):
+        form = await request.form()
+        uploaded = form.get("file")
+        if uploaded is None or not hasattr(uploaded, "read"):
+            raise _autocvat.HTTPException(status_code=422, detail="Cần file ảnh gốc của frame")
+        data = await uploaded.read(20 * 1024 * 1024 + 1)
+        if len(data) > 20 * 1024 * 1024:
+            raise _autocvat.HTTPException(status_code=413, detail="Ảnh vượt 20MB")
+        return await call(AR.generate_proposals, store, eval_id, image_id, data)
+
     @app.get("/m31/ace/evaluations/{eval_id}/report")
     async def ace_report(eval_id: str):
         return await call(AR.label_report, store, eval_id)

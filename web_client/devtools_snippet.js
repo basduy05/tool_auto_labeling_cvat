@@ -63,6 +63,15 @@
             <div id="autocvat-ace-image-box" hidden>
                 <h3 id="autocvat-ace-image-title"></h3>
                 <p id="autocvat-ace-route"></p>
+                <div id="autocvat-correction-counts" class="ace-box" aria-live="polite"></div>
+                <div id="autocvat-correction-reference" class="note"></div>
+                <div id="autocvat-correction-observed" class="note"></div>
+                <button id="autocvat-correction-generate">Tìm vùng nghi thiếu trên ảnh này (chạy thêm 1 lượt)</button>
+                <label>Ứng viên thêm từ cache critic/inference <input id="autocvat-correction-import" type="file" accept=".json"></label>
+                <div id="autocvat-correction-proposals" class="autocvat-scroll"></div>
+                <p id="autocvat-correction-add-status" class="ace-op" role="status" aria-live="polite"></p>
+                <button id="autocvat-correction-add-recheck">Kiểm tra thao tác thêm/hoàn tác dang dở</button>
+                <button id="autocvat-correction-add-undo">Hoàn tác lần thêm ứng viên gần nhất</button>
                 <div class="autocvat-row autocvat-check"><label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm trên ảnh</label>
                     <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần kiểm tra</label><label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label><button id="autocvat-ace-zoom-reset">Toàn ảnh</button></div>
                 <div id="autocvat-ace-canvas"></div>
@@ -83,8 +92,10 @@
             <button id="autocvat-ace-op-recheck" hidden>Kiểm tra lại thao tác dang dở</button>
             <h3>Báo cáo &amp; xuất</h3>
             <button id="autocvat-ace-report">Báo cáo theo nhãn</button><button id="autocvat-ace-work">Thao tác review đã ghi nhận</button>
+            <button id="autocvat-correction-summary">Công sửa dự kiến cả Job</button>
+            <div id="autocvat-correction-summary-box" class="note" role="status"></div>
             <div id="autocvat-ace-report-box" class="autocvat-scroll"></div>
-            <div class="autocvat-row"><label>Xuất <select id="autocvat-ace-export"><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
+            <div class="autocvat-row"><label>Xuất <select id="autocvat-ace-export"><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="correction:json">Công sửa dự kiến và coverage (JSON)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
                 <button id="autocvat-ace-download">Tải xuống</button></div>
             <hr><h3>3. Xem kết quả PAL cũ (S2)</h3>
             <p class="note">Nạp assessments.jsonl do pipeline PAL xuất. Bảng đọc nguyên kết quả; không tự tính score hoặc gán score của file này cho prediction vừa chạy.</p>
@@ -116,7 +127,10 @@
         #autocvat-widget-root .ace-lv-check_first{color:#9a3412;border-color:#ea580c;background:#fff1e6}#autocvat-widget-root .ace-lv-has_hint{color:#854d0e;border-color:#ca8a04;background:#fefce8}
         #autocvat-widget-root .ace-lv-less_flagged{color:#1e4d3a;border-color:#4d8f6f;background:#eef7f2}#autocvat-widget-root .ace-lv-unscored,#autocvat-widget-root .ace-lv-stale,#autocvat-widget-root .ace-lv-unknown{color:#475569;border-color:#94a3b8;background:#f1f5f9}
         #autocvat-widget-root .ace-thumb{width:72px;height:40px;object-fit:cover;display:block}
-#autocvat-widget-root table{font:10px/1.4 monospace;border-collapse:collapse}#autocvat-widget-root td,#autocvat-widget-root th{border:1px solid #dce2eb;padding:5px;white-space:nowrap}`;
+#autocvat-widget-root table{font:10px/1.4 monospace;border-collapse:collapse}#autocvat-widget-root td,#autocvat-widget-root th{border:1px solid #dce2eb;padding:5px;white-space:nowrap}
+        #autocvat-correction-counts table{width:100%}#autocvat-correction-counts td{white-space:normal}
+        #autocvat-widget-root .correction-coordinates{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+        #autocvat-widget-root .correction-coordinates label{min-width:0;margin:2px 0}`;
     document.head.appendChild(styles);
     document.body.appendChild(root);
     const element = id => root.querySelector('#autocvat-' + id);
@@ -195,6 +209,10 @@
     }
 
     // ---- content digest: conflict detection that does not rely on `version` (CVAT may always return 0)
+    function cvatWriteWasRejected(error) {
+        // 5xx/408 may arrive after a committed write: reconcile instead of retrying.
+        return [400, 401, 403, 404, 405, 409, 410, 415, 422].includes(error.status);
+    }
     function canonicalJson(value) {
         if (Array.isArray(value)) {
             const items = value.map(canonicalJson);
@@ -462,6 +480,7 @@
     }
 
     async function applyBBoxPreview(preview) {
+        assertNoOpenJournal();
         await assertSavedContext(preview.jobId);
         const path = `/api/jobs/${preview.jobId}/annotations/`;
         const current = await cvatJson(path);
@@ -490,6 +509,7 @@
     }
 
     async function undoLastBBoxApply() {
+        assertNoOpenJournal();
         const undo = JSON.parse(sessionStorage.getItem(UNDO_KEY) || 'null');
         if (!undo) throw new Error('Chưa có lần thêm BBox để hoàn tác trong phiên này.');
         await assertSavedContext(undo.jobId);
@@ -838,6 +858,7 @@
         element('ace-legend').textContent = 'Chú giải: ■ cam nét đứt = Ưu tiên kiểm tra · ■ vàng = Nên xem (có gợi ý) · ■ xanh = Ít bị cảnh báo (không phải chắc chắn đúng) · ' +
             '■ xám chấm = Chưa có điểm · ■ tím = Đã sửa thủ công/chưa chấm lại. ' +
             (p ? `Nguồn ngưỡng: policy ${detail.policy.policy_id}, t_fp = ${p.t_fp} (p_tp dưới ngưỡng → ưu tiên kiểm tra).` : 'Không có ngưỡng policy cho lần đánh giá này.');
+        renderCorrection(detail);
         renderBoxes(); await renderCanvas();
         await backendJson(`/m31/ace/evaluations/${evalId}/review`, {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({cursor: {image_id: imageId, box_id: null}})}).catch(() => {});
@@ -867,8 +888,9 @@
     function visibleBoxes() {
         if (compareMode()) return ace.image.boxes;          // "trước sửa": every original prediction
         const only = element('ace-only-review').checked;
-        return ace.image.boxes.filter(b => !isRemoved(b) &&
+        const list = ace.image.boxes.filter(b => !isRemoved(b) &&
             (!only || b.hints.length || b.hints_before_edit.length || b.priority.level === 'check_first'));
+        return correctionFilteredBoxes(list);
     }
     function scoreText(b) {
         if (compareMode()) {
@@ -879,14 +901,15 @@
     }
     function imageCounts() {
         const all = ace.image.boxes;
-        return {total: all.length, deleted: all.filter(b => boxState(b).code === 'deleted').length,
+        return {total: all.length, added: (ace.image.added_shapes_unscored || []).filter(s => s.type === 'rectangle').length,
+            deleted: all.filter(b => boxState(b).code === 'deleted').length,
             local: all.filter(b => boxState(b).code === 'local_marked').length,
             current: all.filter(b => !isRemoved(b)).length};
     }
     function renderImageTitle() {
         const d = ace.image, c = imageCounts();
         element('ace-image-title').textContent = `Ảnh ${d.image_id} · frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ` +
-            `${REVIEW_VI[d.review_status]} · ${c.current} box hiện có` + (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') +
+            `${REVIEW_VI[d.review_status]} · ${c.current} box S1 còn lại · ${c.added} box mới` + (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') +
             (c.local ? ` · ${c.local} đã loại cục bộ` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
     }
     function renderBoxes() {
@@ -914,7 +937,7 @@
         const st = boxState(b);
         const card = el('div', null, {className: 'ace-box'});
         card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id); card.dataset.state = st.code;
-        card.appendChild(el('strong', `Box #${b.short_id} · ${b.class_name}`));
+        card.appendChild(el('strong', `Box #${b.short_id} · ${compareMode() ? (b.class_name_before_edit || b.class_name) : b.class_name}`));
         const line = el('div');
         line.appendChild(el('span', scoreText(b), {title: tip}));
         if (!compareMode()) {
@@ -922,6 +945,7 @@
             line.appendChild(el('span', b.priority.label, {className: `ace-tag ace-lv-${b.priority.level}`, title: b.priority.source || ''}));
         }
         card.appendChild(line);
+        appendCorrectionProbability(card, b);
         const hints = b.hints.length ? b.hints : b.hints_before_edit;
         if (hints.length) card.appendChild(el('div', (b.hints.length ? 'Gợi ý: ' : 'Gợi ý trước khi sửa: ') + hints.map(h => h.label).join(' · ')));
         if (st.label) card.appendChild(el('div', `Trạng thái: ${st.label}`, {className: 'ace-state'}));
@@ -1006,7 +1030,7 @@
         const compare = compareMode();
         const stroke = Math.max(2, (ace.image.image_width || 1280) / 450);
         for (const b of visibleBoxes()) {
-            const [x1, y1, x2, y2] = b.xyxy;
+            const [x1, y1, x2, y2] = compare ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
             const active = ace.selectedBox === b.box_id;
             const st = boxState(b);
             const rect = document.createElementNS(ns, 'rect');
@@ -1018,8 +1042,9 @@
             for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'none',
                 stroke: color, 'stroke-width': active ? stroke * 2 : stroke, 'stroke-dasharray': dash})) rect.setAttribute(k, v);
             rect.setAttribute('data-box', b.box_id); rect.setAttribute('data-state', compare ? 'before_edit' : st.code);
+            if (!compare && b.rotation) rect.setAttribute('transform', `rotate(${b.rotation} ${(x1+x2)/2} ${(y1+y2)/2})`);
             const title = document.createElementNS(ns, 'title');
-            title.textContent = `#${b.short_id} · ${b.class_name} · ${scoreText(b)}` + (compare ? '' : ` · ${b.priority.label}`) +
+            title.textContent = `#${b.short_id} · ${compare ? (b.class_name_before_edit || b.class_name) : b.class_name} · ${scoreText(b)}` + (compare ? '' : ` · ${b.priority.label}`) +
                 (st.label ? ` · ${st.label}` : '');
             rect.appendChild(title);
             rect.addEventListener('click', () => selectBox(b.box_id));
@@ -1033,10 +1058,12 @@
                 layer.appendChild(label);
             }
         }
+        renderProposalLayer(layer, ns, stroke);
+        renderAddedShapeLayer(layer, ns, stroke);
     }
     function zoomTo(b) {
         selectBox(b.box_id);
-        const [x1, y1, x2, y2] = b.xyxy;
+        const [x1, y1, x2, y2] = compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
         const pw = Math.max(40, (x2 - x1) * 0.6), ph = Math.max(40, (y2 - y1) * 0.6);
         ace.zoom = `${x1 - pw} ${y1 - ph} ${x2 - x1 + 2 * pw} ${y2 - y1 + 2 * ph}`;
         root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox', ace.zoom);
@@ -1201,6 +1228,7 @@
     function readUndo() { return JSON.parse(sessionStorage.getItem(ACE_UNDO_KEY) || '[]'); }
     function writeUndo(stack) { sessionStorage.setItem(ACE_UNDO_KEY, JSON.stringify(stack)); }
     function assertNoOpenJournal() {
+        assertNoOpenProposalOperation();
         const j = readJournal();
         if (j && JOURNAL_OPEN.includes(j.phase)) {
             throw new Error(`Thao tác trước (${j.kind}, ${j.phase}) chưa xác minh xong; bấm “Kiểm tra lại thao tác dang dở” trước. Không gửi lệnh mới.`);
@@ -1269,7 +1297,7 @@
                     body: JSON.stringify({version: current.version, shapes: targets})});
             } catch (error) {
                 ace.deleting.clear();
-                if (error.status) {
+                if (cvatWriteWasRejected(error)) {
                     journal.phase = 'failed';
                     journal.message = `Xóa thất bại, CVAT từ chối (HTTP ${error.status}); không có shape nào bị xóa. ${error.message}`;
                     for (const i of onCvat) ace.failedDelete.set(`${i.imageId}|${i.boxId}`, `HTTP ${error.status}`);
@@ -1390,7 +1418,7 @@
             await cvatJson(jobPath(last.jobId) + '?action=create', {method: 'PATCH', timeoutMs: ACE_WRITE_TIMEOUT_MS,
                 body: JSON.stringify({version: current.version, shapes: last.shapes.map(shapeRestorePayload)})});
         } catch (error) {
-            if (error.status) {
+            if (cvatWriteWasRejected(error)) {
                 j.phase = 'failed'; j.message = `Hoàn tác thất bại, CVAT từ chối (HTTP ${error.status}); không tạo shape nào. ${error.message}`;
             } else {
                 j.phase = 'unknown';
@@ -1561,7 +1589,8 @@
         try { await fn(); } catch (error) { aceStatus(error.message || String(error), true); }
     }
     const EXCLUSIVE_IDS = ['ace-delete', 'ace-undo-delete', 'ace-op-recheck', 'ace-sync', 'ace-eval-job', 'ace-eval-frame',
-        'ace-confirm-review', 'ace-clear-selection', 'ace-start-review'];
+        'ace-confirm-review', 'ace-clear-selection', 'ace-start-review',
+        'correction-add-recheck', 'correction-add-undo', 'correction-generate'];
     async function exclusive(fn) {
         if (ace.busy) { renderOp({text: 'Đang xử lý thao tác trước; bỏ qua lần bấm thêm.'}); return; }
         ace.busy = true;
@@ -1630,6 +1659,314 @@
             if (st && saved.imageId) await openImage(saved.imageId).catch(() => {});
         }
     }
+    // Correction counts and missed-object proposals. Extra inference requires a separate explicit click.
+    const CORRECTION_ADD_KEY = 'autocvat_correction_add_journal_v1';
+    const CORRECTION_UNDO_KEY = 'autocvat_correction_add_undo_v1';
+    const CORRECTION_LABELS = {delete_boxes: 'Xóa', edited_boxes: 'Sửa box khác nhau',
+        relabel_operations: 'Đổi lớp', resize_operations: 'Chỉnh vị trí', both_boxes: 'Cần cả hai',
+        add_boxes: 'Thêm', visible_edit_units: 'Đơn vị sửa trên box đã có', total_edit_units: 'Tổng đơn vị sửa'};
+    let correctionFilter = null;
+    let proposalPreview = null;
+    let correctionImage = null;
+
+    function renderCorrection(detail) {
+        if (correctionImage !== detail.image_id || detail.correction?.stale) correctionFilter = null;
+        correctionImage = detail.image_id; proposalPreview = null;
+        const panel = element('correction-counts'); panel.replaceChildren();
+        panel.appendChild(el('strong', 'A. Công sửa dự kiến — không dùng GT'));
+        const current = detail.correction?.current;
+        panel.appendChild(el('p', current?.reason || 'Phiên cũ chưa có correction estimator; tạo lần đánh giá mới.', {className: 'note'}));
+        const table = el('table');
+        for (const key of Object.keys(CORRECTION_LABELS)) {
+            const tr = el('tr'); tr.appendChild(el('td', CORRECTION_LABELS[key]));
+            const value = current?.estimates?.[key];
+            const cell = el('td');
+            const partial = current?.component_status?.[key] === 'partial';
+            const button = el('button', value == null ? 'Chưa có ước lượng' : `≈ ${fmt(value, 1)}${partial ? ' (phần hỗ trợ)' : ''}`);
+            button.disabled = value == null || ['visible_edit_units', 'total_edit_units'].includes(key);
+            button.addEventListener('click', () => {
+                correctionFilter = correctionFilter === key ? null : key;
+                element('ace-only-review').checked = false;
+                renderBoxes(); renderCanvasBoxes();
+                status(key === 'add_boxes' ? 'Ứng viên thêm lấy từ cache riêng; số ứng viên không bằng số add dự đoán.' :
+                    'Box được xếp theo xác suất loại sửa, không phải danh sách lỗi đã xác nhận. Bấm lại để bỏ lọc.');
+            });
+            cell.appendChild(button); tr.appendChild(cell); table.appendChild(tr);
+        }
+        panel.appendChild(table);
+        panel.appendChild(el('p', 'Một box cần đổi lớp và chỉnh vị trí là 1 box sửa, 2 đơn vị sửa. Các số là kỳ vọng, không phải số phút hay số lần bấm.', {className: 'note'}));
+        panel.appendChild(el('p', current?.source ? `Nguồn ${current.source.artifact_id} · đang phát triển trên Calib; chưa kiểm chứng độc lập. Khoảng dự đoán: chưa hỗ trợ.` :
+            'Thiếu artifact được fit/đối chiếu đúng checkpoint. Không lấy expected_fp hoặc số cảnh báo để điền bảng.', {className: 'note'}));
+        if (detail.correction?.stale) {
+            const before = el('details'); before.appendChild(el('summary', 'Ước lượng trước sửa (đã hết hiệu lực)'));
+            for (const [k, v] of Object.entries(detail.correction.before_edit?.estimates || {}))
+                before.appendChild(el('p', `${CORRECTION_LABELS[k] || k}: ${v == null ? 'chưa có' : '≈ ' + fmt(v, 1)}`));
+            panel.appendChild(before);
+        }
+        element('correction-reference').textContent = 'B. Công sửa tham chiếu GT: không đọc tại runtime. Phiên này không có kết quả đối chiếu theo ảnh; xem báo cáo evaluator riêng theo đúng tập/checkpoint.';
+        element('correction-observed').textContent = 'C. Thao tác đã thực hiện: đang đọc nhật ký…';
+        const evalId = ace.evalId, iid = detail.image_id;
+        backendJson(`/m31/ace/evaluations/${evalId}/work`).then(w => {
+            if (ace.evalId !== evalId || ace.image?.image_id !== iid) return;
+            const item = w.per_image?.[iid];
+            element('correction-observed').textContent = item ? 'C. Thao tác quan sát được: ' +
+                Object.entries(item.ops).map(([k, v]) => `${k}: ${v}`).join(' · ') + ' (không phải dự đoán/GT)' :
+                'C. Chưa có snapshot review để ghi nhận thao tác; không mặc định là 0.';
+        }).catch(error => { if (ace.image?.image_id === iid) element('correction-observed').textContent = 'C. Chưa đọc được nhật ký: ' + error.message; });
+        renderProposals(detail.proposals);
+        renderProposalOperation();
+    }
+
+    function correctionProbability(b, key) {
+        const p = b.correction_probabilities;
+        if (!p) return null;
+        return {delete_boxes: p.delete, edited_boxes: p.relabel + p.resize + p.both,
+            relabel_operations: p.relabel + p.both, resize_operations: p.resize + p.both, both_boxes: p.both}[key] ?? null;
+    }
+    function correctionFilteredBoxes(boxes) {
+        if (!correctionFilter) return boxes;
+        if (correctionFilter === 'add_boxes') return [];
+        return boxes.filter(b => correctionProbability(b, correctionFilter) != null)
+            .sort((a, b) => correctionProbability(b, correctionFilter) - correctionProbability(a, correctionFilter));
+    }
+    function appendCorrectionProbability(host, b) {
+        if (!correctionFilter || correctionFilter === 'add_boxes') return;
+        const p = correctionProbability(b, correctionFilter);
+        if (p != null) host.appendChild(el('p', `${CORRECTION_LABELS[correctionFilter]}: ${fmt(100 * p, 1)}/100 theo classifier T-04; khác điểm TP CLC.`, {className: 'note'}));
+    }
+
+    async function showCorrectionSummary() {
+        if (!ace.evalId) throw new Error('Chọn lần đánh giá trước.');
+        const evalId = ace.evalId;
+        const s = await backendJson(`/m31/ace/evaluations/${evalId}/correction`);
+        if (evalId !== ace.evalId) return;
+        const host = element('correction-summary-box'); host.replaceChildren();
+        host.appendChild(el('strong', `Phạm vi: ${s.n_images_requested} ảnh của lần đánh giá/Job, ${s.n_images_stale} ảnh đã thay đổi`));
+        for (const key of Object.keys(CORRECTION_LABELS)) {
+            const n = s.coverage[key], total = s.dataset_totals[key];
+            host.appendChild(el('p', `${CORRECTION_LABELS[key]}: ${total == null ? 'chưa có tổng đầy đủ' : '≈ ' + fmt(total, 1)} · ` +
+                `coverage ${n}/${s.n_images_requested}` + (total == null && n ? `; phần ${n} ảnh hỗ trợ ≈ ${fmt(s.supported_subset_sums[key], 1)}` : '')));
+        }
+        host.appendChild(el('p', s.note));
+    }
+
+    function proposalUrl(j) {
+        return `/m31/ace/evaluations/${j.evalId}/images/${encodeURIComponent(j.imageId)}/proposals/${encodeURIComponent(j.candidateId)}`;
+    }
+    async function markProposal(j, state, shape) {
+        return backendJson(proposalUrl(j), {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({state, shape, op_id: j.opId, job_id: Number(j.jobId), verified: !!shape,
+                confirmed_by_user: !!shape, labels: stateLabelsForProposal()})});
+    }
+    function stateLabelsForProposal() { return state.labels.map(l => ({id: l.id, name: l.name})); }
+    function renderProposals(data) {
+        const host = element('correction-proposals'); host.replaceChildren();
+        host.appendChild(el('strong', 'Vùng nghi thiếu box — cần duyệt'));
+        host.appendChild(el('p', data?.note || 'Chưa có cache ứng viên. Số đếm không tạo ra tọa độ.', {className: 'note'}));
+        for (const c of data?.candidates || []) {
+            const card = el('div', null, {className: 'ace-box'});
+            card.appendChild(el('strong', `${c.candidate_id} · ${c.class_name || 'Chưa rõ lớp'} · ${c.state}`));
+            card.appendChild(el('p', `${c.reason} · nguồn ${c.source.name}/${c.source.version}` +
+                (c.source_score == null ? '' : ` · điểm nguồn ${fmt(c.source_score, 2)} (không phải p_tp)`), {className: 'note'}));
+            if (!['pending', 'undone'].includes(c.state)) {
+                if (c.state === 'ignored') card.appendChild(el('button', 'Xem lại ứng viên đã bỏ qua', {onclick: () => exclusive(async () => {
+                    assertNoOpenJournal();
+                    await markProposal({evalId: ace.evalId, imageId: ace.image.image_id, candidateId: c.candidate_id}, 'pending');
+                    await openImage(ace.image.image_id, {keepZoom: true});
+                })}));
+                host.appendChild(card); continue;
+            }
+            const label = el('select'); label.appendChild(el('option', 'Chọn nhãn', {value: ''}));
+            for (const l of state.labels || []) { const o = el('option', l.name, {value: String(l.id)}); label.appendChild(o); if (l.name === c.class_name) label.value = String(l.id); }
+            card.appendChild(label);
+            const coordHost = el('div', null, {className: 'correction-coordinates'}); card.appendChild(coordHost);
+            const coords = c.xyxy.map((v, i) => {
+                const field = el('label', ['x1', 'y1', 'x2', 'y2'][i]);
+                const input = el('input', null, {type: 'number', step: '0.1', min: '0'}); input.value = String(v);
+                field.appendChild(input); coordHost.appendChild(field); return input;
+            });
+            const read = () => {
+                const xyxy = coords.map(i => Number(i.value));
+                if (coords.some(i => i.value.trim() === '') || !xyxy.every(Number.isFinite) ||
+                    !(0 <= xyxy[0] && xyxy[0] < xyxy[2] && xyxy[2] <= ace.image.image_width &&
+                      0 <= xyxy[1] && xyxy[1] < xyxy[3] && xyxy[3] <= ace.image.image_height)) throw new Error('Tọa độ phải nằm trong ảnh và có diện tích dương.');
+                return {xyxy, labelId: Number(label.value)};
+            };
+            card.appendChild(el('button', 'Xem gần / xem trước tọa độ', {onclick: () => guarded(() => {
+                const v = read(); proposalPreview = {...c, xyxy: v.xyxy};
+                const [x1, y1, x2, y2] = v.xyxy, px = Math.max(40, (x2 - x1) * 0.5), py = Math.max(40, (y2 - y1) * 0.5);
+                ace.zoom = `${x1 - px} ${y1 - py} ${x2 - x1 + 2 * px} ${y2 - y1 + 2 * py}`;
+                root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox', ace.zoom); renderCanvasBoxes();
+            })}));
+            card.appendChild(el('button', 'Bỏ qua', {onclick: () => exclusive(async () => {
+                assertNoOpenJournal();
+                await markProposal({evalId: ace.evalId, imageId: ace.image.image_id, candidateId: c.candidate_id}, 'ignored');
+                await openImage(ace.image.image_id, {keepZoom: true});
+            })}));
+            card.appendChild(el('button', 'Xác nhận thêm', {onclick: () => exclusive(() => addProposal(c, read()))}));
+            host.appendChild(card);
+        }
+    }
+    function renderProposalLayer(layer, ns, stroke) {
+        if (compareMode() || (correctionFilter && correctionFilter !== 'add_boxes')) return;
+        for (const original of ace.image?.proposals?.candidates || []) {
+            if (!['pending', 'undone'].includes(original.state)) continue;
+            const c = proposalPreview?.candidate_id === original.candidate_id ? proposalPreview : original;
+            const [x1, y1, x2, y2] = c.xyxy;
+            const rect = document.createElementNS(ns, 'rect');
+            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: 'none',
+                stroke: '#0891b2', 'stroke-width': stroke, 'stroke-dasharray': `${stroke * 2} ${stroke * 3}`})) rect.setAttribute(k, v);
+            const title = document.createElementNS(ns, 'title'); title.textContent = `Ứng viên thêm ${c.candidate_id}: chưa xác nhận, không phải annotation`; rect.appendChild(title);
+            layer.appendChild(rect);
+        }
+    }
+
+    function renderAddedShapeLayer(layer, ns, stroke) {
+        if (compareMode()) return;
+        for (const s of ace.image?.added_shapes_unscored || []) {
+            if (s.type !== 'rectangle' || s.points?.length !== 4) continue;
+            const [x1, y1, x2, y2] = s.points;
+            const rect = document.createElementNS(ns, 'rect');
+            for (const [k, v] of Object.entries({x:x1, y:y1, width:x2-x1, height:y2-y1, fill:'none', stroke:'#a855f7',
+                'stroke-width':stroke, 'stroke-dasharray':`${stroke} ${stroke}`})) rect.setAttribute(k,v);
+            if (s.rotation) rect.setAttribute('transform', `rotate(${s.rotation} ${(x1+x2)/2} ${(y1+y2)/2})`);
+            const title = document.createElementNS(ns, 'title'); title.textContent = `${s.label} · shape ${s.shape_id} đã thêm, chưa có điểm CLC`;
+            rect.appendChild(title); rect.addEventListener('click', () => activateCvatShape(s.shape_id)); layer.appendChild(rect);
+        }
+    }
+
+    function readProposalOperation() { return JSON.parse(sessionStorage.getItem(CORRECTION_ADD_KEY) || 'null'); }
+    const proposalOpen = j => j && !['done', 'failed'].includes(j.phase);
+    function assertNoOpenProposalOperation() {
+        if (proposalOpen(readProposalOperation())) throw new Error('Thao tác thêm/hoàn tác ứng viên chưa xác minh; bấm Kiểm tra thao tác dang dở, không gửi lại.');
+    }
+    function renderProposalOperation() {
+        const j = readProposalOperation();
+        element('correction-add-status').textContent = j ? `[${j.kind} · ${j.phase}] ${j.message}` : '';
+        element('correction-add-recheck').hidden = !proposalOpen(j);
+    }
+    function saveProposalOperation(j) { sessionStorage.setItem(CORRECTION_ADD_KEY, JSON.stringify(j)); renderProposalOperation(); }
+    function proposalOverlap(a, b) {
+        const i = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+        return i / Math.max(1e-12, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i);
+    }
+    function matchesRequestedShape(actual, wanted) {
+        return Object.keys(wanted).filter(k => !['id', 'source'].includes(k)).every(k =>
+            JSON.stringify(canonicalJson(actual[k])) === JSON.stringify(canonicalJson(wanted[k])));
+    }
+    async function addProposal(c, approved) {
+        assertNoOpenJournal();
+        const jobId = ace.status?.cvat?.job_id, imageId = ace.image?.image_id, evalId = ace.evalId, frame = ace.image?.frame;
+        const label = state.labels.find(l => l.id === approved.labelId);
+        if (!jobId || frame == null || !label) throw new Error('Mở đúng Job/frame và chọn nhãn trước khi thêm.');
+        if (!confirm(`Thêm 1 box ${label.name}, frame ${frame}, tọa độ ${approved.xyxy.join(', ')}?\nĐây là ứng viên chưa xác nhận; bạn chịu trách nhiệm duyệt. Có hoàn tác.`)) return;
+        await assertSavedContext(jobId);
+        const current = await cvatJson(jobPath(jobId));
+        const sync = readSync();
+        if (!sync || sync.evalId !== evalId || sync.jobId !== String(jobId) || sync.digest !== annotationDigest(current))
+            throw new Error('Annotation đã đổi/chưa đồng bộ. Bấm Đồng bộ lại với CVAT và kiểm tra ứng viên trước khi thêm.');
+        if ((current.shapes || []).some(s => s.frame === frame && s.type === 'rectangle' && s.points?.length === 4 && proposalOverlap(s.points, approved.xyxy) >= 0.9))
+            throw new Error('Ứng viên trùng/chồng rất lớn (IoU ≥ 0,9) với box đã có. Kiểm tra bằng công cụ CVAT; không thêm tự động.');
+        if (ace.evalId !== evalId || ace.image?.image_id !== imageId) throw new Error('Đã chuyển ảnh/phiên, không ghi.');
+        const requested = bboxCreatePayload([{type: 'rectangle', label_id: label.id, points: approved.xyxy}], state.labels, frame, current.version).shapes[0];
+        const j = {kind: 'add', phase: 'pending', opId: newOpId(), jobId: String(jobId), evalId, imageId,
+            candidateId: c.candidate_id, frame, requested, beforeIds: (current.shapes || []).map(s => s.id),
+            beforeDigest: annotationDigest(current), message: 'Đã lưu ý định và dữ liệu trước ghi; đang thêm 1 box.'};
+        saveProposalOperation(j);
+        await sendProposalWrite(j, current.version);
+    }
+    async function sendProposalWrite(j, version) {
+        try {
+            await cvatJson(jobPath(j.jobId) + '?action=' + (j.kind === 'add' ? 'create' : 'delete'),
+                {method: 'PATCH', timeoutMs: ACE_WRITE_TIMEOUT_MS, body: JSON.stringify({version,
+                    shapes: [j.kind === 'add' ? j.requested : j.shape]})});
+        } catch (error) {
+            j.phase = cvatWriteWasRejected(error) ? 'failed' : 'unknown';
+            j.message = `${error.message}. ${j.phase === 'unknown' ? 'Kết quả chưa rõ; chỉ kiểm tra lại, không tự gửi lại.' : 'CVAT từ chối thao tác.'}`;
+            saveProposalOperation(j); return;
+        }
+        j.phase = 'written'; j.message = 'CVAT nhận request; đang đọc lại để xác minh.'; saveProposalOperation(j);
+        await finishProposalOperation(j);
+    }
+    async function finishProposalOperation(j) {
+        if (String(j.jobId) !== String(getJobIdFromUrl()) || ace.evalId !== j.evalId) throw new Error('Mở đúng Job và lần đánh giá để đối soát thao tác thêm.');
+        if (!['verified', 'log_failed', 'sync_failed'].includes(j.phase)) {
+            let after;
+            try { after = await cvatJson(jobPath(j.jobId)); } catch (error) {
+                j.phase = 'unverified'; j.message = 'Chưa đọc lại được CVAT: ' + error.message; saveProposalOperation(j); return;
+            }
+            const beforeIds = new Set(j.beforeIds || []);
+            const hits = j.kind === 'add' ? (after.shapes || []).filter(s => !beforeIds.has(s.id) && matchesRequestedShape(s, j.requested)) : [];
+            const valid = j.kind === 'add' ? hits.length === 1 : !(after.shapes || []).some(s => s.id === j.shape.id);
+            if (!valid) {
+                j.phase = 'unknown'; j.message = 'Chưa xác minh được đúng một kết quả ghi. Không gửi lại để tránh box trùng; kiểm tra Network/CVAT rồi đối soát tiếp.';
+                saveProposalOperation(j); return;
+            }
+            if (j.kind === 'add') j.shape = hits[0];
+            const excluded = j.kind === 'add' ? new Set([j.shape.id]) : null;
+            j.othersUnchanged = annotationDigest(after, excluded) === j.otherDigest || (j.kind === 'add' && annotationDigest(after, excluded) === j.beforeDigest);
+            j.afterDigest = annotationDigest(after); j.phase = 'verified'; j.message = 'GET đã xác minh kết quả; đang ghi nhận liên kết candidate → shape.';
+            saveProposalOperation(j);
+        }
+        try {
+            await markProposal(j, j.kind === 'add' ? 'accepted' : 'undone', j.shape);
+        } catch (error) {
+            j.phase = 'log_failed'; j.message = `CVAT đã ghi nhưng chưa ghi nhận vào ACE: ${error.message}. Chỉ đối soát lại, không gửi PATCH.`;
+            saveProposalOperation(j); return;
+        }
+        try { await syncCvat('proposal_' + j.kind, [j.frame], {reopen: false}); } catch (error) {
+            j.phase = 'sync_failed'; j.message = 'Đã ghi và xác minh; chưa đồng bộ ACE: ' + error.message; saveProposalOperation(j); return;
+        }
+        const stack = JSON.parse(sessionStorage.getItem(CORRECTION_UNDO_KEY) || '[]');
+        if (j.kind === 'add' && !stack.some(s => s.opId === j.opId)) stack.push(j);
+        sessionStorage.setItem(CORRECTION_UNDO_KEY, JSON.stringify(j.kind === 'undo' ? stack.filter(s => s.opId !== j.undoOf) : stack));
+        j.phase = 'done'; j.message = `Đã ${j.kind === 'add' ? 'thêm' : 'hoàn tác'} shape ${j.shape.id}, đọc lại và đồng bộ ACE.` +
+            (j.othersUnchanged ? '' : ' Có thay đổi khác trên Job, hãy kiểm tra.'); saveProposalOperation(j);
+        await openImage(j.imageId, {keepZoom: true}); await refreshQueue();
+        try { await assertSavedContext(j.jobId); window.location.reload(); } catch { status(j.message + ' CVAT có chỉnh sửa chưa lưu; lưu rồi tải lại để đồng bộ canvas.', true); }
+    }
+    async function undoProposal() {
+        assertNoOpenJournal();
+        const stack = JSON.parse(sessionStorage.getItem(CORRECTION_UNDO_KEY) || '[]'), last = stack[stack.length - 1];
+        if (!last) throw new Error('Chưa có lần thêm ứng viên để hoàn tác trong tab này.');
+        if (String(last.jobId) !== String(getJobIdFromUrl()) || last.evalId !== ace.evalId) throw new Error('Mở đúng Job và phiên của lần thêm.');
+        if (!confirm(`Hoàn tác lần thêm candidate ${last.candidateId}, chỉ xóa shape ${last.shape.id}?`)) return;
+        await assertSavedContext(last.jobId);
+        const current = await cvatJson(jobPath(last.jobId));
+        const shape = (current.shapes || []).find(s => s.id === last.shape.id);
+        if (!shape || shapeContentKey(shape) !== shapeContentKey(last.shape) || annotationDigest(current) !== last.afterDigest)
+            throw new Error('Annotation đã đổi sau lần thêm; không hoàn tác tự động.');
+        const j = {...last, kind: 'undo', undoOf: last.opId, opId: newOpId(), phase: 'pending',
+            otherDigest: annotationDigest(current, new Set([shape.id])), message: 'Đã lưu snapshot; đang hoàn tác lần thêm ứng viên.'};
+        saveProposalOperation(j); await sendProposalWrite(j, current.version);
+    }
+
+    element('correction-summary').addEventListener('click', () => guarded(showCorrectionSummary));
+    element('correction-generate').addEventListener('click', () => exclusive(async () => {
+        assertNoOpenJournal();
+        const evalId = ace.evalId, iid = ace.image?.image_id, frame = ace.image?.frame, job = ace.status?.cvat?.job_id;
+        if (!iid || frame == null || String(job) !== String(getJobIdFromUrl())) throw new Error('Mở đúng Job/ảnh trước.');
+        if (!confirm('Chạy thêm 1 lượt detector conf thấp trên ảnh này bằng CPU để tìm ứng viên nghi thiếu?\nKhông thay pre-label gốc; có thể chậm và có cảnh báo nhầm.')) return;
+        element('correction-add-status').textContent = 'Đang tạo/đọc cache ứng viên; không sửa annotation…';
+        const form = new FormData(); form.append('file', await frameBlob(job, frame), iid + '.jpg');
+        const res = await backendJson(`/m31/ace/evaluations/${evalId}/images/${encodeURIComponent(iid)}/proposal-pass`, {method: 'POST', body: form});
+        status(`${res.cached ? 'Đọc cache' : 'Đã chạy lượt bổ sung'}: ${res.n_candidates} ứng viên, không phải số FN thật.`);
+        if (ace.evalId === evalId && ace.image?.image_id === iid) await openImage(iid, {keepZoom: true});
+    }));
+    element('correction-import').addEventListener('change', event => guarded(async () => {
+        assertNoOpenJournal();
+        if (!ace.evalId) throw new Error('Chọn lần đánh giá trước.');
+        const file = event.target.files[0]; if (!file) return;
+        if (file.size > 20 * 1024 * 1024) throw new Error('Cache quá lớn; chia thành các gói dưới 20MB.');
+        const result = await backendJson(`/m31/ace/evaluations/${ace.evalId}/proposals/import`,
+            {method: 'POST', headers: {'Content-Type': 'application/json'}, body: await file.text()});
+        status(`Đã nạp ${result.n_candidates} ứng viên; đây không phải số FN đã xác nhận.`);
+        if (ace.image) await openImage(ace.image.image_id, {keepZoom: true});
+    }));
+    element('correction-add-recheck').addEventListener('click', () => exclusive(async () => {
+        const j = readProposalOperation(); if (proposalOpen(j)) await finishProposalOperation(j);
+    }));
+    element('correction-add-undo').addEventListener('click', () => exclusive(undoProposal));
     async function backendJson(path, options = {}) {
         const response = await smartFetch(CONFIG.serverUrl + path, options);
         const text = await response.text();

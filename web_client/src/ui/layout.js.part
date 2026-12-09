@@ -51,6 +51,15 @@
             <div id="autocvat-ace-image-box" hidden>
                 <h3 id="autocvat-ace-image-title"></h3>
                 <p id="autocvat-ace-route"></p>
+                <div id="autocvat-correction-counts" class="ace-box" aria-live="polite"></div>
+                <div id="autocvat-correction-reference" class="note"></div>
+                <div id="autocvat-correction-observed" class="note"></div>
+                <button id="autocvat-correction-generate">Tìm vùng nghi thiếu trên ảnh này (chạy thêm 1 lượt)</button>
+                <label>Ứng viên thêm từ cache critic/inference <input id="autocvat-correction-import" type="file" accept=".json"></label>
+                <div id="autocvat-correction-proposals" class="autocvat-scroll"></div>
+                <p id="autocvat-correction-add-status" class="ace-op" role="status" aria-live="polite"></p>
+                <button id="autocvat-correction-add-recheck">Kiểm tra thao tác thêm/hoàn tác dang dở</button>
+                <button id="autocvat-correction-add-undo">Hoàn tác lần thêm ứng viên gần nhất</button>
                 <div class="autocvat-row autocvat-check"><label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm trên ảnh</label>
                     <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần kiểm tra</label><label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label><button id="autocvat-ace-zoom-reset">Toàn ảnh</button></div>
                 <div id="autocvat-ace-canvas"></div>
@@ -71,8 +80,10 @@
             <button id="autocvat-ace-op-recheck" hidden>Kiểm tra lại thao tác dang dở</button>
             <h3>Báo cáo &amp; xuất</h3>
             <button id="autocvat-ace-report">Báo cáo theo nhãn</button><button id="autocvat-ace-work">Thao tác review đã ghi nhận</button>
+            <button id="autocvat-correction-summary">Công sửa dự kiến cả Job</button>
+            <div id="autocvat-correction-summary-box" class="note" role="status"></div>
             <div id="autocvat-ace-report-box" class="autocvat-scroll"></div>
-            <div class="autocvat-row"><label>Xuất <select id="autocvat-ace-export"><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
+            <div class="autocvat-row"><label>Xuất <select id="autocvat-ace-export"><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="correction:json">Công sửa dự kiến và coverage (JSON)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
                 <button id="autocvat-ace-download">Tải xuống</button></div>
             <hr><h3>3. Xem kết quả PAL cũ (S2)</h3>
             <p class="note">Nạp assessments.jsonl do pipeline PAL xuất. Bảng đọc nguyên kết quả; không tự tính score hoặc gán score của file này cho prediction vừa chạy.</p>
@@ -104,7 +115,10 @@
         #autocvat-widget-root .ace-lv-check_first{color:#9a3412;border-color:#ea580c;background:#fff1e6}#autocvat-widget-root .ace-lv-has_hint{color:#854d0e;border-color:#ca8a04;background:#fefce8}
         #autocvat-widget-root .ace-lv-less_flagged{color:#1e4d3a;border-color:#4d8f6f;background:#eef7f2}#autocvat-widget-root .ace-lv-unscored,#autocvat-widget-root .ace-lv-stale,#autocvat-widget-root .ace-lv-unknown{color:#475569;border-color:#94a3b8;background:#f1f5f9}
         #autocvat-widget-root .ace-thumb{width:72px;height:40px;object-fit:cover;display:block}
-#autocvat-widget-root table{font:10px/1.4 monospace;border-collapse:collapse}#autocvat-widget-root td,#autocvat-widget-root th{border:1px solid #dce2eb;padding:5px;white-space:nowrap}`;
+#autocvat-widget-root table{font:10px/1.4 monospace;border-collapse:collapse}#autocvat-widget-root td,#autocvat-widget-root th{border:1px solid #dce2eb;padding:5px;white-space:nowrap}
+        #autocvat-correction-counts table{width:100%}#autocvat-correction-counts td{white-space:normal}
+        #autocvat-widget-root .correction-coordinates{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+        #autocvat-widget-root .correction-coordinates label{min-width:0;margin:2px 0}`;
     document.head.appendChild(styles);
     document.body.appendChild(root);
     const element = id => root.querySelector('#autocvat-' + id);

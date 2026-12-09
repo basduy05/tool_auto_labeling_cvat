@@ -46,6 +46,7 @@
     }
 
     async function applyBBoxPreview(preview) {
+        assertNoOpenJournal();
         await assertSavedContext(preview.jobId);
         const path = `/api/jobs/${preview.jobId}/annotations/`;
         const current = await cvatJson(path);
@@ -74,6 +75,7 @@
     }
 
     async function undoLastBBoxApply() {
+        assertNoOpenJournal();
         const undo = JSON.parse(sessionStorage.getItem(UNDO_KEY) || 'null');
         if (!undo) throw new Error('Chưa có lần thêm BBox để hoàn tác trong phiên này.');
         await assertSavedContext(undo.jobId);

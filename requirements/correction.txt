@@ -1,0 +1,4 @@
+# Offline correction-count fitting. Runtime is NumPy-only; no detector is run.
+numpy>=1.26
+scipy>=1.12
+jsonschema>=4

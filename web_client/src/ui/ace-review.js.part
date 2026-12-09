@@ -288,6 +288,7 @@
         element('ace-legend').textContent = 'Chú giải: ■ cam nét đứt = Ưu tiên kiểm tra · ■ vàng = Nên xem (có gợi ý) · ■ xanh = Ít bị cảnh báo (không phải chắc chắn đúng) · ' +
             '■ xám chấm = Chưa có điểm · ■ tím = Đã sửa thủ công/chưa chấm lại. ' +
             (p ? `Nguồn ngưỡng: policy ${detail.policy.policy_id}, t_fp = ${p.t_fp} (p_tp dưới ngưỡng → ưu tiên kiểm tra).` : 'Không có ngưỡng policy cho lần đánh giá này.');
+        renderCorrection(detail);
         renderBoxes(); await renderCanvas();
         await backendJson(`/m31/ace/evaluations/${evalId}/review`, {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({cursor: {image_id: imageId, box_id: null}})}).catch(() => {});
@@ -317,8 +318,9 @@
     function visibleBoxes() {
         if (compareMode()) return ace.image.boxes;          // "trước sửa": every original prediction
         const only = element('ace-only-review').checked;
-        return ace.image.boxes.filter(b => !isRemoved(b) &&
+        const list = ace.image.boxes.filter(b => !isRemoved(b) &&
             (!only || b.hints.length || b.hints_before_edit.length || b.priority.level === 'check_first'));
+        return correctionFilteredBoxes(list);
     }
     function scoreText(b) {
         if (compareMode()) {
@@ -329,14 +331,15 @@
     }
     function imageCounts() {
         const all = ace.image.boxes;
-        return {total: all.length, deleted: all.filter(b => boxState(b).code === 'deleted').length,
+        return {total: all.length, added: (ace.image.added_shapes_unscored || []).filter(s => s.type === 'rectangle').length,
+            deleted: all.filter(b => boxState(b).code === 'deleted').length,
             local: all.filter(b => boxState(b).code === 'local_marked').length,
             current: all.filter(b => !isRemoved(b)).length};
     }
     function renderImageTitle() {
         const d = ace.image, c = imageCounts();
         element('ace-image-title').textContent = `Ảnh ${d.image_id} · frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ` +
-            `${REVIEW_VI[d.review_status]} · ${c.current} box hiện có` + (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') +
+            `${REVIEW_VI[d.review_status]} · ${c.current} box S1 còn lại · ${c.added} box mới` + (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') +
             (c.local ? ` · ${c.local} đã loại cục bộ` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
     }
     function renderBoxes() {
@@ -364,7 +367,7 @@
         const st = boxState(b);
         const card = el('div', null, {className: 'ace-box'});
         card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id); card.dataset.state = st.code;
-        card.appendChild(el('strong', `Box #${b.short_id} · ${b.class_name}`));
+        card.appendChild(el('strong', `Box #${b.short_id} · ${compareMode() ? (b.class_name_before_edit || b.class_name) : b.class_name}`));
         const line = el('div');
         line.appendChild(el('span', scoreText(b), {title: tip}));
         if (!compareMode()) {
@@ -372,6 +375,7 @@
             line.appendChild(el('span', b.priority.label, {className: `ace-tag ace-lv-${b.priority.level}`, title: b.priority.source || ''}));
         }
         card.appendChild(line);
+        appendCorrectionProbability(card, b);
         const hints = b.hints.length ? b.hints : b.hints_before_edit;
         if (hints.length) card.appendChild(el('div', (b.hints.length ? 'Gợi ý: ' : 'Gợi ý trước khi sửa: ') + hints.map(h => h.label).join(' · ')));
         if (st.label) card.appendChild(el('div', `Trạng thái: ${st.label}`, {className: 'ace-state'}));
@@ -456,7 +460,7 @@
         const compare = compareMode();
         const stroke = Math.max(2, (ace.image.image_width || 1280) / 450);
         for (const b of visibleBoxes()) {
-            const [x1, y1, x2, y2] = b.xyxy;
+            const [x1, y1, x2, y2] = compare ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
             const active = ace.selectedBox === b.box_id;
             const st = boxState(b);
             const rect = document.createElementNS(ns, 'rect');
@@ -468,8 +472,9 @@
             for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'none',
                 stroke: color, 'stroke-width': active ? stroke * 2 : stroke, 'stroke-dasharray': dash})) rect.setAttribute(k, v);
             rect.setAttribute('data-box', b.box_id); rect.setAttribute('data-state', compare ? 'before_edit' : st.code);
+            if (!compare && b.rotation) rect.setAttribute('transform', `rotate(${b.rotation} ${(x1+x2)/2} ${(y1+y2)/2})`);
             const title = document.createElementNS(ns, 'title');
-            title.textContent = `#${b.short_id} · ${b.class_name} · ${scoreText(b)}` + (compare ? '' : ` · ${b.priority.label}`) +
+            title.textContent = `#${b.short_id} · ${compare ? (b.class_name_before_edit || b.class_name) : b.class_name} · ${scoreText(b)}` + (compare ? '' : ` · ${b.priority.label}`) +
                 (st.label ? ` · ${st.label}` : '');
             rect.appendChild(title);
             rect.addEventListener('click', () => selectBox(b.box_id));
@@ -483,10 +488,12 @@
                 layer.appendChild(label);
             }
         }
+        renderProposalLayer(layer, ns, stroke);
+        renderAddedShapeLayer(layer, ns, stroke);
     }
     function zoomTo(b) {
         selectBox(b.box_id);
-        const [x1, y1, x2, y2] = b.xyxy;
+        const [x1, y1, x2, y2] = compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
         const pw = Math.max(40, (x2 - x1) * 0.6), ph = Math.max(40, (y2 - y1) * 0.6);
         ace.zoom = `${x1 - pw} ${y1 - ph} ${x2 - x1 + 2 * pw} ${y2 - y1 + 2 * ph}`;
         root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox', ace.zoom);
@@ -651,6 +658,7 @@
     function readUndo() { return JSON.parse(sessionStorage.getItem(ACE_UNDO_KEY) || '[]'); }
     function writeUndo(stack) { sessionStorage.setItem(ACE_UNDO_KEY, JSON.stringify(stack)); }
     function assertNoOpenJournal() {
+        assertNoOpenProposalOperation();
         const j = readJournal();
         if (j && JOURNAL_OPEN.includes(j.phase)) {
             throw new Error(`Thao tác trước (${j.kind}, ${j.phase}) chưa xác minh xong; bấm “Kiểm tra lại thao tác dang dở” trước. Không gửi lệnh mới.`);
@@ -719,7 +727,7 @@
                     body: JSON.stringify({version: current.version, shapes: targets})});
             } catch (error) {
                 ace.deleting.clear();
-                if (error.status) {
+                if (cvatWriteWasRejected(error)) {
                     journal.phase = 'failed';
                     journal.message = `Xóa thất bại, CVAT từ chối (HTTP ${error.status}); không có shape nào bị xóa. ${error.message}`;
                     for (const i of onCvat) ace.failedDelete.set(`${i.imageId}|${i.boxId}`, `HTTP ${error.status}`);
@@ -840,7 +848,7 @@
             await cvatJson(jobPath(last.jobId) + '?action=create', {method: 'PATCH', timeoutMs: ACE_WRITE_TIMEOUT_MS,
                 body: JSON.stringify({version: current.version, shapes: last.shapes.map(shapeRestorePayload)})});
         } catch (error) {
-            if (error.status) {
+            if (cvatWriteWasRejected(error)) {
                 j.phase = 'failed'; j.message = `Hoàn tác thất bại, CVAT từ chối (HTTP ${error.status}); không tạo shape nào. ${error.message}`;
             } else {
                 j.phase = 'unknown';
@@ -1011,7 +1019,8 @@
         try { await fn(); } catch (error) { aceStatus(error.message || String(error), true); }
     }
     const EXCLUSIVE_IDS = ['ace-delete', 'ace-undo-delete', 'ace-op-recheck', 'ace-sync', 'ace-eval-job', 'ace-eval-frame',
-        'ace-confirm-review', 'ace-clear-selection', 'ace-start-review'];
+        'ace-confirm-review', 'ace-clear-selection', 'ace-start-review',
+        'correction-add-recheck', 'correction-add-undo', 'correction-generate'];
     async function exclusive(fn) {
         if (ace.busy) { renderOp({text: 'Đang xử lý thao tác trước; bỏ qua lần bấm thêm.'}); return; }
         ace.busy = true;

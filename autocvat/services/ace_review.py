@@ -31,6 +31,7 @@ import json
 import math
 import os
 import re
+import sys
 import threading
 import time
 import uuid
@@ -41,6 +42,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 from m31_core.ace import review_hints as RH
 from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.pal import scoring as PS
+from autocvat.services import correction_review as CR
 
 EVAL_SCHEMA = "m31.ace.review_eval.v1"
 PROFILES_SCHEMA = "m31.ace.profiles.v1"
@@ -156,6 +158,7 @@ class Runtime:
         self.clc_sha = sha256_file(self.clc_path)
         self.policy_sha = sha256_file(self.policy_path)
         self.check_compatibility()
+        self.correction = CR.Support(root, self.profile, self.manifest, self.clc_sha)
         self._index: Optional[Dict[str, Tuple[int, int]]] = None
         self._lock = threading.Lock()
 
@@ -211,6 +214,7 @@ class Runtime:
                        "hint_params": pol["review_hint_rules"]["params"],
                        "route_note": pol.get("route_note")},
             "created_at": _now(),
+            "correction": self.correction.info,
         }
 
     def index(self) -> Dict[str, Tuple[int, int]]:
@@ -250,7 +254,15 @@ def runtime_for(repo_root: Path, name: str) -> Runtime:
     if name not in profiles:
         raise ReviewError(404, "ACE_PROFILE_NOT_FOUND",
                           f"Không có profile '{name}' trong {PROFILES_FILE} (đã có: {sorted(profiles)})")
-    key = (str(repo_root), json.dumps(profiles[name], sort_keys=True))
+    profile = profiles[name]
+    paths = [profile.get(k) for k in ("clc_params", "policy", "correction_estimator") if profile.get(k)]
+    bundle = _profile_path(repo_root, profile.get("bundle_dir"), "bundle_dir")
+    paths += [str(bundle / "contract_manifest.json")]
+    fingerprint = []
+    for raw in paths:
+        p = Path(raw); p = p if p.is_absolute() else Path(repo_root) / p
+        fingerprint.append((str(p), p.stat().st_mtime_ns, p.stat().st_size) if p.is_file() else (str(p), None, None))
+    key = (str(repo_root), json.dumps([profile, fingerprint], sort_keys=True))
     if key not in _RUNTIMES:
         _RUNTIMES.clear()
         _RUNTIMES[key] = Runtime(repo_root, profiles[name])
@@ -267,6 +279,7 @@ def profile_summary(repo_root: Path) -> List[Dict[str, Any]]:
                         checkpoint_sha256=rt.manifest.get("weights_sha256"),
                         effort_validated=bool(rt.policy.get("effort_validated", False)),
                         n_images_s1=len(rt.index()))
+            item["correction"] = rt.correction.info
         except ReviewError as exc:
             item["error"] = {"code": exc.code, "message": exc.message}
         out.append(item)
@@ -302,7 +315,8 @@ def score_image(rt: Runtime, image_id: str, ident: Dict[str, set]) -> Dict[str, 
     for b in row["ace"]["boxes"]:
         b["conf"] = conf.get(b["box_id"])
     return {"image_id": image_id, "status": status, "image_width": rec.get("image_width"),
-            "image_height": rec.get("image_height"), "score": row, "error": None}
+            "image_height": rec.get("image_height"), "score": row, "error": None,
+            "correction": rt.correction.predict(rec)}
 
 
 # ---------------------------------------------------------------- evaluation store
@@ -405,9 +419,10 @@ class Store:
             rt = runtime_for(self.repo_root, req["profile"])
             prov = _read_json(d / "provenance.json")
             if prov["policy"]["policy_sha256"] != rt.policy_sha or prov["scorer"]["clc_params_sha256"] != rt.clc_sha \
-                    or prov["detector"]["s1_sha256"] != sha256_file(rt.s1_path):
+                    or prov["detector"]["s1_sha256"] != sha256_file(rt.s1_path) \
+                    or prov.get("correction") != rt.correction.info:
                 raise ReviewError(409, "ACE_INPUTS_CHANGED",
-                                  "File S1/CLC/policy đã thay đổi từ khi tạo lần đánh giá; tạo lần đánh giá mới")
+                                  "File S1/CLC/policy/correction estimator đã thay đổi từ khi tạo lần đánh giá; tạo lần đánh giá mới")
         except ReviewError as exc:
             st.update(state="failed", finished_at=_now(), error={"code": exc.code, "message": exc.message})
             _write_json(d / "status.json", st)
@@ -669,16 +684,22 @@ def image_detail(store: Store, eval_id: str, image_id: str) -> Dict[str, Any]:
     mapping = latest_mapping(store, eval_id).get(image_id, {})
     ace = (res.get("score") or {}).get("ace") or {}
     score_reasons = {b["box_id"]: b.get("reasons", []) for b in (res.get("score") or {}).get("boxes", [])}
+    dispositions = {b["box_id"]: b["probabilities"] for b in (res.get("correction") or {}).get("boxes", [])}
     boxes = []
     for i, b in enumerate(ace.get("boxes") or []):
         m = mapping.get(b["box_id"], {})
+        current_shape = mapping.get("_shapes", {}).get(str(m.get("current_shape_id") or m.get("shape_id")))
+        current_xyxy = (current_shape.get("points") if current_shape and current_shape.get("type") == "rectangle" else None)
+        current_class = (mapping.get("_labels", {}).get(str(current_shape.get("label_id"))) if current_shape else None)
         stale = m.get("state") in ("deleted", "relabeled", "geometry_changed")
         p = None if stale else b.get("p_tp")
         prio = _priority(p, params)
         if prio["level"] == "less_flagged" and b.get("review_hints"):
             prio = {"level": "has_hint", "label": "Nên xem (có gợi ý)", "source": prio["source"] + "; có gợi ý quy tắc"}
         boxes.append({
-            "box_id": b["box_id"], "short_id": i + 1, "class_name": b["class_name"], "xyxy": b["xyxy"],
+            "box_id": b["box_id"], "short_id": i + 1, "class_name": current_class or b["class_name"],
+            "xyxy": current_xyxy or b["xyxy"], "xyxy_before_edit": b["xyxy"], "class_name_before_edit": b["class_name"],
+            "rotation": current_shape.get("rotation", 0) if current_shape else 0,
             "conf": b.get("conf"), "p_tp": p, "p_tp_before_edit": b.get("p_tp") if stale else None,
             "score_100": None if p is None else int(round(p * 100)),
             "unscored_reason": ("Đã sửa thủ công/chưa chấm lại" if stale else
@@ -690,6 +711,7 @@ def image_detail(store: Store, eval_id: str, image_id: str) -> Dict[str, Any]:
             "competing_class": b.get("competing_class"), "score_reasons": score_reasons.get(b["box_id"], []),
             "decision": (review.get("boxes") or {}).get(b["box_id"], "none"),
             "cvat": ({**m, "version": mapping.get("_version")} if m else {"state": "not_synced"}),
+            "correction_probabilities": None if stale else dispositions.get(b["box_id"]),
         })
     added = [m for m in mapping.get("_added", [])]
     return {"eval_id": eval_id, "image_id": image_id, "frame": res.get("frame"), "status": res["status"],
@@ -697,7 +719,35 @@ def image_detail(store: Store, eval_id: str, image_id: str) -> Dict[str, Any]:
             "effort_score": ace.get("effort_score"), "quality_score": (res.get("score") or {}).get("quality_score"),
             "route": route_explanation(ace, prov), "region_hints": [region_hint_text(h) for h in ace.get("region_hints", [])],
             "boxes": boxes, "added_shapes_unscored": added, "review_status": review.get("status", "unreviewed"),
-            "tp_event": TP_EVENT, "policy": prov.get("policy")}
+            "tp_event": TP_EVENT, "policy": prov.get("policy"),
+            "correction": CR.image_state(sys.modules[__name__], store, eval_id, image_id, res),
+            "proposals": CR.proposals(sys.modules[__name__], store, eval_id, image_id)}
+
+
+def correction_summary(store, eval_id):
+    return CR.summary(sys.modules[__name__], store, eval_id)
+
+
+def import_proposals(store, eval_id, body):
+    return CR.import_proposals(sys.modules[__name__], store, eval_id, body)
+
+
+def proposal_decision(store, eval_id, image_id, candidate_id, body):
+    try:
+        return CR.proposal_decision(sys.modules[__name__], store, eval_id, image_id, candidate_id, body)
+    except (ValueError, KeyError, TypeError) as exc:
+        if isinstance(exc, ReviewError):
+            raise
+        raise ReviewError(422, "PROPOSAL_BAD_BODY", str(exc)) from exc
+
+
+def generate_proposals(store, eval_id, image_id, image_bytes):
+    try:
+        return CR.generate_proposals(sys.modules[__name__], store, eval_id, image_id, image_bytes)
+    except ReviewError:
+        raise
+    except (ValueError, KeyError, TypeError, RuntimeError, ImportError, OSError) as exc:
+        raise ReviewError(422, "PROPOSAL_GENERATION_FAILED", str(exc)) from exc
 
 
 HINT_VI = {
@@ -1012,6 +1062,7 @@ def diff_frame(base: Mapping[str, Any], shapes: List[Mapping[str, Any]], labels:
                 m["current_shape_id"] = new[m["shape_id"]]["current_id"]
         mapping[bid] = m
     mapping["_added"] = [{"shape_id": op["shape_id"], "label": op["label"], "points": op["points"],
+                          "type": new[op["shape_id"]]["type"], "rotation": new[op["shape_id"]].get("rotation", 0),
                           "status": "Đã sửa thủ công/chưa chấm lại"} for op in ops if op["op"] == "add"]
     return ops, mapping
 
@@ -1019,7 +1070,10 @@ def diff_frame(base: Mapping[str, Any], shapes: List[Mapping[str, Any]], labels:
 def latest_mapping(store: Store, eval_id: str) -> Dict[str, Dict[str, Any]]:
     out: Dict[str, Dict[str, Any]] = {}
     for s in _read_jsonl(store.dir(eval_id) / "cvat.jsonl"):
-        out[s["image_id"]] = {**s["mapping"], "_version": s["version"], "_frame": s["frame"]}
+        out[s["image_id"]] = {**s["mapping"], "_version": s["version"], "_frame": s["frame"],
+                              "_shapes": {str(shape["id"]): shape for shape in s.get("shapes", [])},
+                              "_labels": {str(k): v for k, v in s.get("labels", {}).items()},
+                              "_changed": bool(s.get("ops"))}
     return out
 
 
@@ -1173,6 +1227,8 @@ CSV_FIELDS = ("eval_id", "image_id", "frame", "image_status", "route_proxy", "ef
 def export(store: Store, eval_id: str, part: str, fmt: str) -> Tuple[str, str, str]:
     """-> (filename, media type, text). part: pre | events | post | report."""
     d = store.dir(eval_id)
+    if part == "correction" and fmt == "json":
+        return f"ace_{eval_id}_correction.json", "application/json", json.dumps(correction_summary(store, eval_id), ensure_ascii=False, indent=2)
     if part == "pre":
         if fmt == "jsonl":
             return f"ace_{eval_id}_truoc_sua.jsonl", "application/x-ndjson", (d / "results.jsonl").read_text(encoding="utf-8")
