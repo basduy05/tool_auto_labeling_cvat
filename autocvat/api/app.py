@@ -184,6 +184,8 @@ from autocvat.api.routes.datasets import bind as _bind_17
 globals().update(_bind_17(_context))
 from autocvat.api.routes.mining import bind as _bind_21
 globals().update(_bind_21(_context))
+from autocvat.api.routes.pal import bind as _bind_pal
+globals().update(_bind_pal(_context))
 from autocvat.services.lifecycle import bind as _bind_22
 globals().update(_bind_22(_context))
 
