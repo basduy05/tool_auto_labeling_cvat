@@ -1,0 +1,19 @@
+{
+  "status": "development_only",
+  "unit": "t04_edit_unit",
+  "matcher": "t04_primary_snapshot:pair0.50:keep0.75",
+  "artifact_id": "e6df70c304b4e87ace61c798fd62875114222728d1b93f2c38bc77b8ce73560a",
+  "train": "L",
+  "development": "Calib",
+  "independent_test": "not_run",
+  "interval": "not_supported",
+  "metrics": [
+    "MAE",
+    "RMSE",
+    "bias",
+    "median_L_baseline",
+    "no_detection",
+    "per_class"
+  ],
+  "restriction": "Existing Test was already viewed; do not optimize repeatedly on it. A new independent evaluation protocol must be agreed before new claims."
+}

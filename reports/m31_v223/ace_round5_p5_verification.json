@@ -1,0 +1,121 @@
+{
+ "schema_version": "m31.v223.p5_ace_verification.v1",
+ "verified_by": "P5 (Kiên) — đường code độc lập compute_b_full_t04 (đã khớp 100% bảng P4 ở vòng 1)",
+ "inputs": {
+  "s1_test_round5_sha16": "3ca0e0eb84c235b8",
+  "s2_round5_sha16": "d7d84e342eade110",
+  "effort_policy_id": "9630a97df923",
+  "t50": 2.5078466760071585,
+  "t85": 4.346017183438415,
+  "bfull_high_threshold": 24.0
+ },
+ "b_full_by_round_p5": {
+  "1": {
+   "mean": 16.224,
+   "median": 15.0,
+   "total": 16224,
+   "total_add": 10659,
+   "total_b_existing": 5565,
+   "n": 1000
+  },
+  "2": {
+   "mean": 15.795,
+   "median": 14.5,
+   "total": 15795,
+   "total_add": 9851,
+   "total_b_existing": 5944,
+   "n": 1000
+  },
+  "3": {
+   "mean": 15.668,
+   "median": 14.0,
+   "total": 15668,
+   "total_add": 9546,
+   "total_b_existing": 6122,
+   "n": 1000
+  },
+  "4": {
+   "mean": 15.392,
+   "median": 14.0,
+   "total": 15392,
+   "total_add": 9416,
+   "total_b_existing": 5976,
+   "n": 1000
+  },
+  "5": {
+   "mean": 15.638,
+   "median": 14.0,
+   "total": 15638,
+   "total_add": 8795,
+   "total_b_existing": 6843,
+   "n": 1000
+  }
+ },
+ "q11_round5": {
+  "rho": 0.7690162598740444,
+  "p": 3.641955800114814e-196,
+  "n": 1000,
+  "ci95_group_bootstrap": [
+   0.7388658455546934,
+   0.7960341733858523
+  ],
+  "n_boot": 2000,
+  "seed": 31,
+  "ace": {
+   "rho": 0.7690162598740444,
+   "ci": [
+    0.7388658455546934,
+    0.7960341733858523
+   ]
+  }
+ },
+ "routing_round5": {
+  "Full-assisted": {
+   "n": 511,
+   "B_full_mean": 10.291585127201566,
+   "B_full_median": 9.0,
+   "B_add_mean": 6.4911937377690805,
+   "share_B_full_0": 0.003913894324853229
+  },
+  "Hybrid-assisted": {
+   "n": 311,
+   "B_full_mean": 18.617363344051448,
+   "B_full_median": 18.0,
+   "B_add_mean": 10.106109324758842,
+   "share_B_full_0": 0.0
+  },
+  "Manual": {
+   "n": 175,
+   "B_full_mean": 26.097142857142856,
+   "B_full_median": 25.0,
+   "B_add_mean": 13.217142857142857,
+   "share_B_full_0": 0.0
+  },
+  "no_boxes": {
+   "n": 3,
+   "B_full_mean": 7.333333333333333,
+   "B_full_median": 7.0,
+   "B_add_mean": 7.333333333333333,
+   "share_B_full_0": 0.0
+  }
+ },
+ "precision_at_k": {
+  "p@50": 0.74,
+  "p@100": 0.67
+ },
+ "base_rate_bfull_ge_24": 0.18,
+ "brier": {
+  "p_tp": 0.14994645406152599,
+  "conf": 0.17499529636889624,
+  "ece_p_tp": 0.044128789668936165,
+  "ece_conf": 0.1569953137924318,
+  "n_boxes": 12536
+ },
+ "B_add_share": 0.562412073155135,
+ "total_b_full_round5": 15638,
+ "quality_score": {
+  "coverage": 0.997,
+  "rho_vs_B_full": -0.3502945532142701
+ },
+ "ace_reference_file": "1_khoa_ACE/test_eval.json (be061a19…)"
+}

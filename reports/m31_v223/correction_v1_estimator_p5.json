@@ -1,0 +1,582 @@
+{
+  "schema_version": "m31.correction.estimator.v1",
+  "feature_version": "s1_geometry_counts_v1",
+  "matcher": "t04_primary_snapshot:pair0.50:keep0.75",
+  "identity": {
+    "checkpoint_sha256": "765f50fb64a1a32eb98d572a7858b83e071af6920253ac344f3fbec225394117",
+    "round_id": 5,
+    "class_mapping_id": "bdd10_canonical_v1",
+    "class_names": [
+      "pedestrian",
+      "rider",
+      "car",
+      "truck",
+      "bus",
+      "train",
+      "motorcycle",
+      "bicycle",
+      "traffic light",
+      "traffic sign"
+    ],
+    "inference_config_sha256": "6deaaf8dad4448e12666cd704338aa8969bff73338e5f0631ec249f8ade94cb7",
+    "clc_params_sha256": "6af5029b877d44f038299865d563c69052210539899bb5258f5ebaa5df4cf51e"
+  },
+  "box_features": [
+    "conf",
+    "log1p_pre_nms_count",
+    "count_present",
+    "x",
+    "y",
+    "width",
+    "height",
+    "area",
+    "log_aspect",
+    "touches_edge",
+    "log1p_n_predictions",
+    "class:pedestrian",
+    "class:rider",
+    "class:car",
+    "class:truck",
+    "class:bus",
+    "class:train",
+    "class:motorcycle",
+    "class:bicycle",
+    "class:traffic light",
+    "class:traffic sign"
+  ],
+  "image_features": [
+    "log1p_n_predictions",
+    "no_detection",
+    "mean_conf",
+    "conf_present",
+    "std_conf",
+    "mean_area",
+    "small_fraction",
+    "mean_log_count",
+    "count_present",
+    "log_aspect_image",
+    "log1p_class_count:pedestrian",
+    "log1p_class_count:rider",
+    "log1p_class_count:car",
+    "log1p_class_count:truck",
+    "log1p_class_count:bus",
+    "log1p_class_count:train",
+    "log1p_class_count:motorcycle",
+    "log1p_class_count:bicycle",
+    "log1p_class_count:traffic light",
+    "log1p_class_count:traffic sign"
+  ],
+  "box_model": {
+    "kind": "softmax_t04",
+    "outcomes": [
+      "TP",
+      "delete",
+      "relabel",
+      "resize",
+      "both"
+    ],
+    "mean": [
+      0.5967940973811133,
+      1.60494983727846,
+      1.0,
+      0.4466282109680033,
+      0.4038861908027553,
+      0.04868071000337309,
+      0.08801550343903987,
+      0.00912262878668561,
+      -0.6785593449711521,
+      0.07407253368823823,
+      3.0949653161982362,
+      0.14315421726834138,
+      0.011770088171685244,
+      0.4349525869239727,
+      0.031151222758276493,
+      0.013724837797371485,
+      4.159041756779238e-05,
+      0.006404924305440027,
+      0.013225752786557977,
+      0.18091831641989686,
+      0.16465646315089003
+    ],
+    "scale": [
+      0.1886502719774983,
+      0.5953837628947664,
+      1.0,
+      0.2514540891838779,
+      0.14157110922599167,
+      0.061959644128825334,
+      0.09965647468708785,
+      0.02892407147504879,
+      0.6001846754024074,
+      0.2618888952232785,
+      0.3649256415316191,
+      0.350230049177197,
+      0.1078496787019692,
+      0.49575077816599256,
+      0.17372629069583886,
+      0.11634632192211022,
+      0.006448929198322736,
+      0.07977406376813721,
+      0.11424023918825589,
+      0.38495048928876985,
+      0.3708702094985784
+    ],
+    "coef": [
+      [
+        0.9686943429792579,
+        0.34052591338301497,
+        0.0,
+        -0.012535711928379645,
+        -0.06819231862815248,
+        0.34364222386192955,
+        0.015818667990653467,
+        -0.04785353189837067,
+        0.0062561120218420615,
+        -0.05255033070058782,
+        -0.001906441750221688,
+        0.06593115931552931,
+        -0.08279754284837085,
+        -0.03297942753933343,
+        -0.06680742899664244,
+        -0.011006014813659225,
+        0.006373882669537763,
+        0.018596728404219356,
+        -0.029608276432259502,
+        0.005989298698349583,
+        0.039440051236763224
+      ],
+      [
+        -0.7605417883807611,
+        -0.264314764286982,
+        0.0,
+        0.010657623593811184,
+        -0.029979077009408776,
+        0.03713105829635821,
+        -0.015383851280799294,
+        0.0821177710435545,
+        -0.04771771732622264,
+        0.050292550446610795,
+        -0.006657913366012208,
+        -0.016749100406245915,
+        -0.09500595449474002,
+        -0.014712097784203333,
+        -0.07763434369150135,
+        -0.0764347643381606,
+        -0.004579961327495605,
+        -0.07668532471543997,
+        -0.02033088050977254,
+        0.016317872228745794,
+        0.1293553120852628
+      ],
+      [
+        -0.032282613892778,
+        0.07710959646799685,
+        0.0,
+        -0.0022615946544453057,
+        0.04763034170268148,
+        0.17100626710727773,
+        0.13526961873202548,
+        -0.0016709449781121368,
+        0.08059038249683373,
+        0.01098980487810248,
+        -0.012489949789132728,
+        -0.09050654084165026,
+        0.10194485663979296,
+        0.08481692682154353,
+        0.23538129151847398,
+        0.2011902042009725,
+        -0.0017992627116312986,
+        0.028708277785164896,
+        0.0016267930804104301,
+        -0.117176291639225,
+        -0.11594803840357808
+      ],
+      [
+        0.04659515378619269,
+        0.04955857814436313,
+        0.0,
+        0.0032340750708990244,
+        -0.017816349356760942,
+        -0.49102706137057656,
+        -0.0806134529324147,
+        -0.002343035890172915,
+        0.024117531978784038,
+        -0.016811639640649446,
+        0.01595812068911239,
+        0.052113230533128656,
+        -0.06068896828448729,
+        -0.0005951756801956726,
+        -0.16937021882602263,
+        -0.1455146182600836,
+        2.8884187039423957e-05,
+        0.011594181717500852,
+        0.013920405080982306,
+        0.08037404206454091,
+        0.004010775762332063
+      ],
+      [
+        -0.22246509449191157,
+        -0.20287932370839284,
+        0.0,
+        0.0009056079181148657,
+        0.06835740329164046,
+        -0.06075248789498888,
+        -0.05509098250946505,
+        -0.030250258276898766,
+        -0.06324630917123722,
+        0.008079615016524093,
+        0.005096184216254365,
+        -0.010788748600761717,
+        0.13654760898780502,
+        -0.03653022581781113,
+        0.07843069999569269,
+        0.0317651932109309,
+        -2.3542817450213625e-05,
+        0.0177861368085547,
+        0.03439195878063925,
+        0.01449507864758878,
+        -0.056858100680780135
+      ]
+    ],
+    "intercept": [
+      2.0876867438734994,
+      0.5062247459261934,
+      -1.8026214051600622,
+      1.4253445680840864,
+      -2.216634652723718
+    ]
+  },
+  "add_model": {
+    "kind": "poisson_log_link",
+    "mean": [
+      2.9172123474499476,
+      0.0,
+      0.6062028195862705,
+      1.0,
+      0.17940389263608958,
+      0.010883613124708176,
+      0.6081596246314882,
+      1.627543604465612,
+      1.0,
+      0.5753641449035716,
+      0.8798904477141872,
+      0.13759551871481634,
+      2.1048459134961863,
+      0.338659236429574,
+      0.16560408522278955,
+      0.0005545177444479562,
+      0.07194325515420687,
+      0.148083471400741,
+      1.1825002515756973,
+      1.2488940387282106
+    ],
+    "scale": [
+      0.4556781667494779,
+      1.0,
+      0.06370244376183233,
+      1.0,
+      0.028007321828777538,
+      0.014536498090173464,
+      0.19275998426698465,
+      0.2050280103811475,
+      1.0,
+      1.0,
+      0.897625779322648,
+      0.3233999362236677,
+      0.5607527679701126,
+      0.47480426655937646,
+      0.3345854494177244,
+      0.01959731923518249,
+      0.24955876738341068,
+      0.34528040305403007,
+      0.8465737250300797,
+      0.630671688985311
+    ],
+    "coef": [
+      [
+        0.2569415302229089,
+        0.0,
+        -0.06187662939906603,
+        0.0,
+        0.013317542033615064,
+        -0.06368487988599134,
+        0.0019071387517758179,
+        -0.11540211118318312,
+        0.0,
+        8.853380667020625e-16,
+        0.06902307999717484,
+        -0.04771214201958276,
+        0.03892543042111782,
+        -0.025907930387694997,
+        -0.0006170477704768433,
+        0.011908858079134738,
+        0.011918759370947345,
+        0.034594871364633115,
+        0.051859014253358614,
+        0.005457992657917293
+      ]
+    ],
+    "intercept": [
+      2.2556267300477773
+    ]
+  },
+  "fit_notes": {
+    "outcome_samples": {
+      "TP": 12235,
+      "delete": 4479,
+      "relabel": 254,
+      "resize": 6867,
+      "both": 209
+    },
+    "missing_outcomes": [],
+    "add_positive_images": 1227,
+    "note": "Missing components remain unsupported; no zero/fake model is substituted."
+  },
+  "training": {
+    "scope": "L",
+    "n_images": 1250,
+    "n_box_targets": 24044,
+    "n_no_detection_images": 0,
+    "s1_sha256": "ae9bab8cb432a5c3af25304a04ed5f2256da7a9301653a4f41351f44144c2717",
+    "s3_sha256": "314e723d8548b67e07e2638ab9de990ca06df5af6fc42dfdfba18686d9511649",
+    "L_ids_sha256": "79e8a4abca2443170d96301d256c6dd2d35d8013098d20a1698a1ce56a035b13",
+    "gt_access_log_sha256": "0a8377ee817d5e66719941f1bacc20502693205df21da880b37d96c955d5bf63",
+    "ridge": 0.01,
+    "code_sha256": {
+      "tools\\correction_estimator.py": "99fe4db530f18de12718221895b2f7fe2d7292f098671f0820bc1db6b7a0c089",
+      "m31_core\\correction\\estimator.py": "dd25ef312c7963af05657a67e0e62efa0d4647d86513bd9d7e42a2af96af66d9",
+      "m31_core\\correction\\training.py": "54d00aef415556800875bbf41f9f4c4d39cd29bbe8ba92a9ed65a8796844e71b"
+    }
+  },
+  "validation": {
+    "status": "development_calib_only",
+    "n_images": 500,
+    "n_excluded_adjudication": 0,
+    "components": {
+      "delete_boxes": {
+        "n": 500,
+        "mae": 1.0922105125247235,
+        "rmse": 1.4541554236922274,
+        "bias": -0.3478313286915349
+      },
+      "edited_boxes": {
+        "n": 500,
+        "mae": 1.3126423826880236,
+        "rmse": 1.7338163064379777,
+        "bias": -0.21037514470563884
+      },
+      "relabel_operations": {
+        "n": 500,
+        "mae": 0.4127297107776526,
+        "rmse": 0.5835747358781862,
+        "bias": -0.07847187545390569
+      },
+      "resize_operations": {
+        "n": 500,
+        "mae": 1.296676189703177,
+        "rmse": 1.697041700430309,
+        "bias": -0.14324325952541794
+      },
+      "both_boxes": {
+        "n": 500,
+        "mae": 0.19290581117335462,
+        "rmse": 0.3708413486853595,
+        "bias": -0.011339990273684842
+      },
+      "add_boxes": {
+        "n": 500,
+        "mae": 3.8604775858168443,
+        "rmse": 5.36651060073587,
+        "bias": -0.7789280029534096
+      },
+      "visible_edit_units": {
+        "n": 500,
+        "mae": 1.387904026036952,
+        "rmse": 1.8286742520752528,
+        "bias": -0.5695464636708587
+      },
+      "total_edit_units": {
+        "n": 500,
+        "mae": 4.087820525856804,
+        "rmse": 5.655100306413121,
+        "bias": -1.3484744666242683
+      }
+    },
+    "median_L_baseline": {
+      "delete_boxes": {
+        "training_median": 3.0,
+        "n": 500,
+        "mae": 1.756,
+        "rmse": 2.196360626126775,
+        "bias": 0.176
+      },
+      "edited_boxes": {
+        "training_median": 5.0,
+        "n": 500,
+        "mae": 2.496,
+        "rmse": 3.0554868679148335,
+        "bias": 1.004
+      },
+      "relabel_operations": {
+        "training_median": 0.0,
+        "n": 500,
+        "mae": 0.33,
+        "rmse": 0.6913754406977441,
+        "bias": -0.33
+      },
+      "resize_operations": {
+        "training_median": 5.0,
+        "n": 500,
+        "mae": 2.538,
+        "rmse": 3.0877176036677967,
+        "bias": 1.218
+      },
+      "both_boxes": {
+        "training_median": 0.0,
+        "n": 500,
+        "mae": 0.116,
+        "rmse": 0.39496835316262996,
+        "bias": -0.116
+      },
+      "add_boxes": {
+        "training_median": 9.0,
+        "n": 500,
+        "mae": 4.848,
+        "rmse": 6.339400602580658,
+        "bias": 0.432
+      },
+      "visible_edit_units": {
+        "training_median": 9.0,
+        "n": 500,
+        "mae": 3.976,
+        "rmse": 4.78539444560216,
+        "bias": 2.064
+      },
+      "total_edit_units": {
+        "training_median": 19.0,
+        "n": 500,
+        "mae": 8.092,
+        "rmse": 9.807140255956371,
+        "bias": 3.496
+      }
+    },
+    "no_detection": {
+      "delete_boxes": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      },
+      "edited_boxes": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      },
+      "relabel_operations": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      },
+      "resize_operations": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      },
+      "both_boxes": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      },
+      "add_boxes": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      },
+      "visible_edit_units": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      },
+      "total_edit_units": {
+        "n": 0,
+        "mae": null,
+        "rmse": null,
+        "bias": null
+      }
+    },
+    "disposition_by_class": {
+      "pedestrian": {
+        "n": 420,
+        "correct_disposition": 227,
+        "sample_status": "sample_count_reported",
+        "correct_disposition_rate": 0.5404761904761904
+      },
+      "rider": {
+        "n": 26,
+        "correct_disposition": 14,
+        "sample_status": "insufficient_evidence",
+        "correct_disposition_rate": 0.5384615384615384
+      },
+      "car": {
+        "n": 4018,
+        "correct_disposition": 2723,
+        "sample_status": "sample_count_reported",
+        "correct_disposition_rate": 0.6777003484320557
+      },
+      "truck": {
+        "n": 156,
+        "correct_disposition": 75,
+        "sample_status": "sample_count_reported",
+        "correct_disposition_rate": 0.4807692307692308
+      },
+      "bus": {
+        "n": 63,
+        "correct_disposition": 38,
+        "sample_status": "sample_count_reported",
+        "correct_disposition_rate": 0.6031746031746031
+      },
+      "train": {
+        "n": 0,
+        "correct_disposition": 0,
+        "sample_status": "insufficient_evidence",
+        "correct_disposition_rate": null
+      },
+      "motorcycle": {
+        "n": 15,
+        "correct_disposition": 8,
+        "sample_status": "insufficient_evidence",
+        "correct_disposition_rate": 0.5333333333333333
+      },
+      "bicycle": {
+        "n": 22,
+        "correct_disposition": 14,
+        "sample_status": "insufficient_evidence",
+        "correct_disposition_rate": 0.6363636363636364
+      },
+      "traffic light": {
+        "n": 842,
+        "correct_disposition": 443,
+        "sample_status": "sample_count_reported",
+        "correct_disposition_rate": 0.5261282660332541
+      },
+      "traffic sign": {
+        "n": 1088,
+        "correct_disposition": 604,
+        "sample_status": "sample_count_reported",
+        "correct_disposition_rate": 0.5551470588235294
+      }
+    },
+    "interval_status": "not_supported",
+    "per_class_note": "n<30 is a descriptive low-sample warning, not a scientific pass threshold. Per-class FN counts are not predicted by the image add model.",
+    "note": "Calib diagnostics, not independent Test. Ranking alone does not validate numerical counts. Detector trained on L can make its training error targets optimistic."
+  },
+  "created_at": "2026-12-09T13:49:32.462614+00:00",
+  "interval": null,
+  "artifact_id": "e6df70c304b4e87ace61c798fd62875114222728d1b93f2c38bc77b8ce73560a"
+}

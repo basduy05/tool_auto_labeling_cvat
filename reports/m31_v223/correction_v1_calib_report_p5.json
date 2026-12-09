@@ -1,0 +1,228 @@
+{
+  "status": "development_calib_only",
+  "n_images": 500,
+  "n_excluded_adjudication": 0,
+  "components": {
+    "delete_boxes": {
+      "n": 500,
+      "mae": 1.0922105125247235,
+      "rmse": 1.4541554236922274,
+      "bias": -0.3478313286915349
+    },
+    "edited_boxes": {
+      "n": 500,
+      "mae": 1.3126423826880236,
+      "rmse": 1.7338163064379777,
+      "bias": -0.21037514470563884
+    },
+    "relabel_operations": {
+      "n": 500,
+      "mae": 0.4127297107776526,
+      "rmse": 0.5835747358781862,
+      "bias": -0.07847187545390569
+    },
+    "resize_operations": {
+      "n": 500,
+      "mae": 1.296676189703177,
+      "rmse": 1.697041700430309,
+      "bias": -0.14324325952541794
+    },
+    "both_boxes": {
+      "n": 500,
+      "mae": 0.19290581117335462,
+      "rmse": 0.3708413486853595,
+      "bias": -0.011339990273684842
+    },
+    "add_boxes": {
+      "n": 500,
+      "mae": 3.8604775858168443,
+      "rmse": 5.36651060073587,
+      "bias": -0.7789280029534096
+    },
+    "visible_edit_units": {
+      "n": 500,
+      "mae": 1.387904026036952,
+      "rmse": 1.8286742520752528,
+      "bias": -0.5695464636708587
+    },
+    "total_edit_units": {
+      "n": 500,
+      "mae": 4.087820525856804,
+      "rmse": 5.655100306413121,
+      "bias": -1.3484744666242683
+    }
+  },
+  "median_L_baseline": {
+    "delete_boxes": {
+      "training_median": 3.0,
+      "n": 500,
+      "mae": 1.756,
+      "rmse": 2.196360626126775,
+      "bias": 0.176
+    },
+    "edited_boxes": {
+      "training_median": 5.0,
+      "n": 500,
+      "mae": 2.496,
+      "rmse": 3.0554868679148335,
+      "bias": 1.004
+    },
+    "relabel_operations": {
+      "training_median": 0.0,
+      "n": 500,
+      "mae": 0.33,
+      "rmse": 0.6913754406977441,
+      "bias": -0.33
+    },
+    "resize_operations": {
+      "training_median": 5.0,
+      "n": 500,
+      "mae": 2.538,
+      "rmse": 3.0877176036677967,
+      "bias": 1.218
+    },
+    "both_boxes": {
+      "training_median": 0.0,
+      "n": 500,
+      "mae": 0.116,
+      "rmse": 0.39496835316262996,
+      "bias": -0.116
+    },
+    "add_boxes": {
+      "training_median": 9.0,
+      "n": 500,
+      "mae": 4.848,
+      "rmse": 6.339400602580658,
+      "bias": 0.432
+    },
+    "visible_edit_units": {
+      "training_median": 9.0,
+      "n": 500,
+      "mae": 3.976,
+      "rmse": 4.78539444560216,
+      "bias": 2.064
+    },
+    "total_edit_units": {
+      "training_median": 19.0,
+      "n": 500,
+      "mae": 8.092,
+      "rmse": 9.807140255956371,
+      "bias": 3.496
+    }
+  },
+  "no_detection": {
+    "delete_boxes": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    },
+    "edited_boxes": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    },
+    "relabel_operations": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    },
+    "resize_operations": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    },
+    "both_boxes": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    },
+    "add_boxes": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    },
+    "visible_edit_units": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    },
+    "total_edit_units": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null
+    }
+  },
+  "disposition_by_class": {
+    "pedestrian": {
+      "n": 420,
+      "correct_disposition": 227,
+      "sample_status": "sample_count_reported",
+      "correct_disposition_rate": 0.5404761904761904
+    },
+    "rider": {
+      "n": 26,
+      "correct_disposition": 14,
+      "sample_status": "insufficient_evidence",
+      "correct_disposition_rate": 0.5384615384615384
+    },
+    "car": {
+      "n": 4018,
+      "correct_disposition": 2723,
+      "sample_status": "sample_count_reported",
+      "correct_disposition_rate": 0.6777003484320557
+    },
+    "truck": {
+      "n": 156,
+      "correct_disposition": 75,
+      "sample_status": "sample_count_reported",
+      "correct_disposition_rate": 0.4807692307692308
+    },
+    "bus": {
+      "n": 63,
+      "correct_disposition": 38,
+      "sample_status": "sample_count_reported",
+      "correct_disposition_rate": 0.6031746031746031
+    },
+    "train": {
+      "n": 0,
+      "correct_disposition": 0,
+      "sample_status": "insufficient_evidence",
+      "correct_disposition_rate": null
+    },
+    "motorcycle": {
+      "n": 15,
+      "correct_disposition": 8,
+      "sample_status": "insufficient_evidence",
+      "correct_disposition_rate": 0.5333333333333333
+    },
+    "bicycle": {
+      "n": 22,
+      "correct_disposition": 14,
+      "sample_status": "insufficient_evidence",
+      "correct_disposition_rate": 0.6363636363636364
+    },
+    "traffic light": {
+      "n": 842,
+      "correct_disposition": 443,
+      "sample_status": "sample_count_reported",
+      "correct_disposition_rate": 0.5261282660332541
+    },
+    "traffic sign": {
+      "n": 1088,
+      "correct_disposition": 604,
+      "sample_status": "sample_count_reported",
+      "correct_disposition_rate": 0.5551470588235294
+    }
+  },
+  "interval_status": "not_supported",
+  "per_class_note": "n<30 is a descriptive low-sample warning, not a scientific pass threshold. Per-class FN counts are not predicted by the image add model.",
+  "note": "Calib diagnostics, not independent Test. Ranking alone does not validate numerical counts. Detector trained on L can make its training error targets optimistic."
+}
