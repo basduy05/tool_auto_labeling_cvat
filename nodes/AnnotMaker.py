@@ -84,6 +84,10 @@ class COCOConverter:
                     annotation["attributes"] = {"occluded": False}
                 else:
                     annotation["attributes"] = {"occluded": False, "rotation": 0}
+                scores = getattr(elem, "scores", None)
+                if scores is not None and counter < len(scores):
+                    annotation["score"] = round(scores[counter], 4)
+                    annotation["attributes"]["confidence"] = round(scores[counter], 4)
                 annotations.append(annotation)
                 annotation_id += 1
                 counter += 1

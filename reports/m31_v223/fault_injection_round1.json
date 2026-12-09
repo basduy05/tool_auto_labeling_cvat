@@ -1,0 +1,181 @@
+{
+  "schema_version": "m31.v223.fault_injection_report.v1",
+  "generated_at_utc": "2026-12-08T15:01:44.583290+00:00",
+  "seed": 31,
+  "split": "test",
+  "n_test_images": 1000,
+  "clean_control_fraction": 0.2,
+  "fault_rates": {
+    "shift": 0.05,
+    "scale": 0.05,
+    "duplicate": 0.03,
+    "class_swap": 0.05,
+    "drop": 0.05
+  },
+  "pre_nms_count_rule_for_duplicate": "inherited_from_source_box",
+  "estimator": {
+    "estimator_id": "lius_clc_v1:ee2f7b2c9ab6",
+    "feature_mode": "count_conf",
+    "round_id": 1,
+    "clc_params_sha256": "b9e41fe511f04d2edb7fbcc52b2db0699aa060103715d5dc747f5a3ff427e86d"
+  },
+  "matches_p3_clean_scores": true,
+  "calib_thresholds": {
+    "n_calib_images": 500,
+    "quality_score_p15": 74.8903,
+    "expected_fp_p85": 3.2597,
+    "box_p_tp_p15": 0.559201
+  },
+  "scenarios": [
+    {
+      "scenario": "shift",
+      "n_injected_boxes": 512,
+      "n_injected_images": 367,
+      "n_clean_images": 633,
+      "image_level": {
+        "autoqc_abs_recall": 0.0518,
+        "autoqc_delta_recall": 0.0,
+        "pal_calib_thr_recall": 0.2807,
+        "pal_delta_recall": 0.0,
+        "combined_calib_thr_recall": 0.3079,
+        "combined_delta_recall": 0.0,
+        "clean_false_alarm_autoqc": 0.0442,
+        "clean_false_alarm_pal": 0.2859,
+        "clean_false_alarm_combined": 0.316
+      },
+      "box_level": {
+        "autoqc_flag_recall": 0.0,
+        "pal_calib_thr_recall": 0.1348,
+        "pal_ptp_drop_recall": 0.0,
+        "combined_calib_thr_recall": 0.1348,
+        "combined_delta_recall": 0.0723
+      }
+    },
+    {
+      "scenario": "scale",
+      "n_injected_boxes": 512,
+      "n_injected_images": 361,
+      "n_clean_images": 639,
+      "image_level": {
+        "autoqc_abs_recall": 0.0582,
+        "autoqc_delta_recall": 0.0,
+        "pal_calib_thr_recall": 0.2881,
+        "pal_delta_recall": 0.0,
+        "combined_calib_thr_recall": 0.3213,
+        "combined_delta_recall": 0.0,
+        "clean_false_alarm_autoqc": 0.0454,
+        "clean_false_alarm_pal": 0.2817,
+        "clean_false_alarm_combined": 0.3114
+      },
+      "box_level": {
+        "autoqc_flag_recall": 0.0,
+        "pal_calib_thr_recall": 0.123,
+        "pal_ptp_drop_recall": 0.0,
+        "combined_calib_thr_recall": 0.123,
+        "combined_delta_recall": 0.2129
+      }
+    },
+    {
+      "scenario": "duplicate",
+      "n_injected_boxes": 307,
+      "n_injected_images": 247,
+      "n_clean_images": 753,
+      "image_level": {
+        "autoqc_abs_recall": 0.8381,
+        "autoqc_delta_recall": 0.8016,
+        "pal_calib_thr_recall": 0.3927,
+        "pal_delta_recall": 1.0,
+        "combined_calib_thr_recall": 0.9231,
+        "combined_delta_recall": 1.0,
+        "clean_false_alarm_autoqc": 0.0398,
+        "clean_false_alarm_pal": 0.2722,
+        "clean_false_alarm_combined": 0.2988
+      },
+      "box_level": {
+        "autoqc_flag_recall": 0.7687,
+        "pal_calib_thr_recall": 0.1792,
+        "pal_ptp_drop_recall": 0.0,
+        "combined_calib_thr_recall": 0.8534,
+        "combined_delta_recall": 1.0
+      }
+    },
+    {
+      "scenario": "class_swap",
+      "n_injected_boxes": 512,
+      "n_injected_images": 365,
+      "n_clean_images": 635,
+      "image_level": {
+        "autoqc_abs_recall": 0.0767,
+        "autoqc_delta_recall": 0.0,
+        "pal_calib_thr_recall": 0.2959,
+        "pal_delta_recall": 0.7479,
+        "combined_calib_thr_recall": 0.3479,
+        "combined_delta_recall": 0.7479,
+        "clean_false_alarm_autoqc": 0.0409,
+        "clean_false_alarm_pal": 0.285,
+        "clean_false_alarm_combined": 0.3118
+      },
+      "box_level": {
+        "autoqc_flag_recall": 0.0137,
+        "pal_calib_thr_recall": 0.2031,
+        "pal_ptp_drop_recall": 0.7695,
+        "combined_calib_thr_recall": 0.2168,
+        "combined_delta_recall": 0.7754
+      }
+    },
+    {
+      "scenario": "drop",
+      "n_injected_boxes": 512,
+      "n_injected_images": 361,
+      "n_clean_images": 639,
+      "image_level": {
+        "autoqc_abs_recall": 0.0554,
+        "autoqc_delta_recall": 0.0,
+        "pal_calib_thr_recall": 0.2548,
+        "pal_delta_recall": 0.5402,
+        "combined_calib_thr_recall": 0.2798,
+        "combined_delta_recall": 0.5402,
+        "clean_false_alarm_autoqc": 0.0454,
+        "clean_false_alarm_pal": 0.2739,
+        "clean_false_alarm_combined": 0.3067
+      },
+      "box_level": {
+        "autoqc_flag_recall": 0.0,
+        "pal_calib_thr_recall": 0.0,
+        "pal_ptp_drop_recall": 0.0,
+        "combined_calib_thr_recall": 0.0,
+        "combined_delta_recall": 0.0
+      }
+    },
+    {
+      "scenario": "combined_all_5",
+      "n_injected_boxes": 2355,
+      "n_injected_images": 712,
+      "n_clean_images": 288,
+      "image_level": {
+        "autoqc_abs_recall": 0.3244,
+        "autoqc_delta_recall": 0.2865,
+        "pal_calib_thr_recall": 0.2893,
+        "pal_delta_recall": 0.5899,
+        "combined_calib_thr_recall": 0.5281,
+        "combined_delta_recall": 0.6671,
+        "clean_false_alarm_autoqc": 0.0382,
+        "clean_false_alarm_pal": 0.3021,
+        "clean_false_alarm_combined": 0.3194
+      },
+      "box_level": {
+        "autoqc_flag_recall": 0.1083,
+        "pal_calib_thr_recall": 0.1308,
+        "pal_ptp_drop_recall": 0.1686,
+        "combined_calib_thr_recall": 0.2293,
+        "combined_delta_recall": 0.3707
+      }
+    }
+  ],
+  "hashes": {
+    "split_manifest_sha256": "090643b3b9f373af40ca0870e1f6895baa7c34c555b6fb13d49e4c7fa85f0676",
+    "predictions_sha256": "ea67a7b6dac6ffb72adb3346159db3503969d3f5421ea4b8de4fbb53c508b983",
+    "combined_injected_s1_sha256": "09682a34b7fa173a0b0bf82bb647808fb57467f7086f19f0e88dd0459d934d49",
+    "combined_fault_manifest_sha256": "398ef73464f204a5355a0855b7bfbdb43c6eb54468c606aae624409fd62c3c6f"
+  }
+}

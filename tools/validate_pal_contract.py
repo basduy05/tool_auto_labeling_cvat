@@ -53,14 +53,14 @@ def load_rows(path):
     return result
 
 
-def child_path(root, relative):
+def child_path(root, relative, must_exist=True):
     require(isinstance(relative, str) and bool(relative), "Empty relative path")
     require("\\" not in relative and ":" not in relative and not relative.startswith("/"),
             "Use a POSIX relative path: " + relative)
     require(".." not in relative.split("/"), "Parent traversal is not allowed: " + relative)
     result = (root / relative).resolve()
     require(result.is_relative_to(root.resolve()), "Path escapes its root: " + relative)
-    require(result.is_file(), "File does not exist: " + str(result))
+    require(not must_exist or result.is_file(), "File does not exist: " + str(result))
     return result
 
 
@@ -112,7 +112,12 @@ def check_boxes(boxes, width, height, id_key, label):
     return seen
 
 
-def validate_bundle(bundle, data_root=None, allow_fixture=True):
+def validate_bundle(bundle, data_root=None, allow_fixture=True, gt_scope="all", check_image_hashes=True):
+    """Validate S1-S4. gt_scope="labeled" opens GT only for Calib and pool images with
+    labeled_round <= round_id (what a PAL round may read); Test / unlabeled-pool GT is not
+    opened, so it need not be present. check_image_hashes=False skips hashing image bytes
+    (e.g. images still inside the BDD ZIP); both choices are recorded in the report."""
+    require(gt_scope in ("all", "labeled"), "gt_scope must be 'all' or 'labeled'")
     bundle = Path(bundle).resolve()
     data_root = Path(data_root).resolve() if data_root else bundle
     manifest = load_json(bundle / "contract_manifest.json")
@@ -127,6 +132,7 @@ def validate_bundle(bundle, data_root=None, allow_fixture=True):
     s3 = index_rows(load_rows(paths["s3"]), "s3_split")
     require(set(s1) == set(s2) == set(s3), "S1/S2/S3 image IDs do not match")
     groups, hashes = {}, {}
+    gt_checked = []
     for image_id, record in s3.items():
         label = "S3/" + image_id
         require(record["is_fixture"] == fixture, label + ": mixed fixture/real data")
@@ -138,9 +144,15 @@ def validate_bundle(bundle, data_root=None, allow_fixture=True):
             registry[value] = record["split"]
         require(record["labeled_round"] is None or record["labeled_round"] <= manifest["round_id"],
                 label + ": labeled_round is ahead of this round")
-        image = child_path(data_root, record["image_path"])
+        image = child_path(data_root, record["image_path"], must_exist=check_image_hashes)
+        if check_image_hashes:
+            require(digest(image) == record["sha256"], label + ": image SHA256 mismatch")
+        labeled = record["split"] == "calib" or record["labeled_round"] is not None
+        if gt_scope == "labeled" and not labeled:
+            child_path(data_root, record["gt_path"], must_exist=False)  # path syntax only; never opened
+            continue
         gt_path = child_path(data_root, record["gt_path"])
-        require(digest(image) == record["sha256"], label + ": image SHA256 mismatch")
+        gt_checked.append(image_id)
         require(digest(gt_path) == record["gt_sha256"], label + ": GT SHA256 mismatch")
         gt = load_json(gt_path)
         check_schema(gt, "ground_truth", label + "/GT")
@@ -255,6 +267,8 @@ def validate_bundle(bundle, data_root=None, allow_fixture=True):
             "run_id": manifest["run_id"], "round_id": manifest["round_id"],
             "images": len(s3), "boxes": sum(len(p["boxes"]) for p in s1.values()),
             "embedding_dimension": meta["dimension"],
+            "gt_scope": gt_scope, "gt_files_checked": len(gt_checked),
+            "image_hashes_checked": bool(check_image_hashes),
             "assessment_status_counts": {status: sum(a["assessment_status"] == status for a in s2.values())
                                          for status in ("not_run", "ok", "partial", "unavailable")},
             "checks": ["json_schema", "geometry", "identity_and_joins", "no_gt_in_s1_s2",
@@ -270,9 +284,13 @@ def main():
     parser.add_argument("--data-root", type=Path, help="Root for S3 image_path and gt_path; default: bundle")
     parser.add_argument("--real-only", action="store_true", help="Reject all synthetic fixture bundles")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--gt-scope", choices=("all", "labeled"), default="all",
+                        help="labeled: open GT of Calib + labeled pool only (Test GT not needed)")
+    parser.add_argument("--skip-image-hash", action="store_true", help="do not hash image bytes")
     args = parser.parse_args()
     try:
-        report = validate_bundle(args.bundle, args.data_root, not args.real_only)
+        report = validate_bundle(args.bundle, args.data_root, not args.real_only,
+                                 gt_scope=args.gt_scope, check_image_hashes=not args.skip_image_hash)
     except (ContractError, ValueError, KeyError, OSError) as exc:
         parser.exit(1, "PAL contract validation failed: " + str(exc) + "\n")
     rendered = json.dumps(report, ensure_ascii=False, indent=2)

@@ -1,0 +1,62 @@
+{
+  "schema_version": "m31.v223.edit_cost_summary.v1",
+  "generated_at_utc": "2026-12-08T14:57:38.658166+00:00",
+  "split": "test",
+  "n_images": 1000,
+  "matching_policy": {
+    "method": "t04_hungarian_primary",
+    "pair_iou": 0.5,
+    "keep_iou": 0.75,
+    "formula": "delete + add + relabel + resize + 2 * both"
+  },
+  "detector_run": {
+    "run_id": "shared_round1_seed31_p1",
+    "round_id": 1,
+    "detector_id": "last",
+    "weights_sha256": "348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783"
+  },
+  "B_full_stats": {
+    "total": 16224,
+    "mean": 16.224,
+    "std": 9.0971,
+    "median": 15.0,
+    "p90": 29.0,
+    "max": 53
+  },
+  "B_visible_stats": {
+    "total": 5565,
+    "mean": 5.565,
+    "share_of_B_full": 0.343
+  },
+  "B_add_stats": {
+    "total": 10659,
+    "mean": 10.659,
+    "share_of_B_full": 0.657
+  },
+  "zero_detection_group": {
+    "n_images": 11,
+    "mean_B_full": 7.3636
+  },
+  "disposition_totals": {
+    "TP": 4764,
+    "delete": 2402,
+    "add": 10659,
+    "relabel": 214,
+    "resize": 2757,
+    "both": 96,
+    "ignore": 0,
+    "invalid_geometry": 0,
+    "unsupported": 0
+  },
+  "hashes": {
+    "predictions_sha256": "ea67a7b6dac6ffb72adb3346159db3503969d3f5421ea4b8de4fbb53c508b983",
+    "split_manifest_sha256": "090643b3b9f373af40ca0870e1f6895baa7c34c555b6fb13d49e4c7fa85f0676",
+    "edit_cost_jsonl_sha256": "531e45727e60c0ca4ae07a213bf123fba602cee540f21e183b48824a2fabbed1"
+  },
+  "r2_diagnostic_summary": {
+    "total_B_full_r2": 12201,
+    "mean_B_full_r2": 12.201,
+    "mean_delta_r2_minus_primary": -4.023,
+    "note": "Diagnostic comparison only (T-04); never replaces primary B_full."
+  }
+}
