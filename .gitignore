@@ -122,3 +122,7 @@ m31/sam3_colab_config.local.json
 !releases/AutoCVAT_Extension.zip
 !reports/m31_t07/root_snapshot/smoke_log.txt
 .ruff_cache/
+
+# Kaggle packaging output (tools/kaggle/pack_p3_code.py)
+dist/kaggle_p3_code/
+dist/kaggle_p3_kernel/

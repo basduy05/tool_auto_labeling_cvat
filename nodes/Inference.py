@@ -115,6 +115,12 @@ class Inferencer:
                 for i, cls in enumerate(predictions.boxes.cls.cpu().int().tolist())
                 if i in filtered_indices
             ]
+            # Confidence score for each kept detection
+            element.scores = [
+                float(c)
+                for i, c in enumerate(predictions.boxes.conf.cpu().float().tolist())
+                if i in filtered_indices
+            ]
             # Find annotation ID for each detection relative to the entire dataset
             element.annotations_id = [mask_id + i for i in range(len(filtered_indices))]
             if self.segment:

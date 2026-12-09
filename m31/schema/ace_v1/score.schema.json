@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31.ace.score.v1",
+  "title": "ACE block added under key `ace` to one m31.pal.score.v1 row",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ace_schema_version", "policy_id", "effort_score", "effort_proxy", "route_proxy", "decision",
+               "effort_validated", "reasons", "region_hints", "boxes", "review_boxes"],
+  "properties": {
+    "ace_schema_version": {"const": "m31.ace.score.v1"},
+    "policy_id": {"type": "string", "minLength": 1},
+    "effort_score": {"type": ["number", "null"], "minimum": 0,
+                     "description": "expected_fp; ranking score for visible correction effort, not a B_full prediction"},
+    "effort_proxy": {"enum": ["low", "medium", "high", null]},
+    "route_proxy": {"enum": ["Full-assisted", "Hybrid-assisted", "Manual"]},
+    "decision": {"type": "array", "contains": {"const": "review"}, "items": {"enum": ["review"]}},
+    "effort_validated": {"const": false},
+    "reasons": {"type": "array", "items": {"enum": ["UNAVAILABLE_SCORE_REVIEW", "NO_BOXES_REVIEW"]}},
+    "region_hints": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["type", "reason", "class_name"],
+        "properties": {"type": {"const": "suspected_missed"}, "reason": {"const": "NO_BOXES_REVIEW"},
+                       "class_name": {"type": ["string", "null"]}}
+      }
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["box_id", "class_name", "xyxy", "p_tp", "review_hints"],
+        "properties": {
+          "box_id": {"type": "string"},
+          "class_name": {"type": "string"},
+          "xyxy": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+          "p_tp": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+          "competing_class": {"type": "string"},
+          "review_hints": {
+            "type": "array",
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["type", "reason", "score"],
+              "properties": {
+                "type": {"enum": ["suspected_spurious", "suspected_duplicate", "class_conflict",
+                                  "localization_mismatch"]},
+                "reason": {"enum": ["LOW_P_TP_REVIEW", "SAME_CLASS_OVERLAP_REVIEW", "OTHER_CLASS_OVERLAP_REVIEW",
+                                    "ASPECT_OUTLIER_REVIEW", "EDGE_TRUNCATED_REVIEW"]},
+                "score": {"type": "number"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "review_boxes": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+  }
+}
