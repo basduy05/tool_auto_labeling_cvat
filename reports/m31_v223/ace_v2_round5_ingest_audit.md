@@ -64,3 +64,21 @@
 - **B2 (hiệu chỉnh `p_tp`):** README_P3 ghi rõ "Chưa hiệu chỉnh; P5 chốt" — viễn cảnh chốt isotonic/Platt trên Calib r5 (Calib r5: Brier 0.136, TP rate 0.767, mean p_tp 0.799) là việc chính thức của P5.
 - **Slide:** policy `9630a97df923` dùng nguyên trạng thái; `review_policy_draft.json` chỉ là nháp, tuyệt đối không trích số nháp (t50/t85 của nháp trùng policy chính thức nên không có xung đột).
 - **Lưu ý bảng AL metrics:** vòng 5 PAL **không có `selection.json`** (final) → không có dòng selection mới cho `al_round_metrics.csv`; các dòng hiện có giữ nguyên.
+
+## 7. Gói dùng chung từ Nhật Anh (16:20) — xác minh nguồn thứ hai cho policy `9630a97df923`
+
+Nhận `ACE_Policy_9630a97df923_Shared.zip` (18,8 KB, 16:20) từ Nhật Anh (P2) — giải nén riêng, băm từng file, **so từng byte** với bản đã kiểm ở Mục 1:
+
+| File trong gói | SHA-256 | So với bản của Cường (12:00) |
+|---|---|---|
+| `runs/ace_v2/effort_policy.json` | `6406fb5d53e9f5a4…` | **GIỐNG NGUYÊN BYTE** |
+| `runs/ace/clc_params.json` | `6af5029b877d44f0…` | **GIỮ NGUYÊN BYTE** (= `clc_params` vòng 5 của P3) |
+| `runs/ace_v2/class_report_calib.json` | `d4ba043b54861f43…` | **GIỮ NGUYÊN BYTE** |
+| `audit/available_test_eval_NOT_FINAL.json` | `be061a193decd6e3…` | Giống bản `test_eval.json` nhận lúc 12:00 — P2 đánh dấu rõ **NOT_FINAL** |
+| `configs/ace_profiles.reference.json` | `f6c22d109f0d989c…` | Khớp (chuẩn hóa JSON) với `configs/ace_profiles.json` đã commit trên `main` |
+| `verification.json` · `file_hashes.json` · `README.txt` | `ca520b42…` · `20f8c80e…` · `60ff114f…` | Hash khai trong `file_hashes.json` = hash thật của mọi file ✓ |
+
+- `verification.json` của P2: `status = policy_CLC_verified_report_provenance_incomplete` — đã kiểm `policy_id`/SHA policy/SHA CLC/`estimator_id`/`round_id = 5`/checkpoint `765f50fb…`; `runtime_profile_constructor: passed`; kiểm identity dòng S1 đầu tiên trên máy P2: `passed`; chưa kiểm toàn bộ S1/widget thật; **không có GT/weights/S1, không sửa file nguồn**.
+- **Kết quả chính:** policy `9630a97df923` giờ được xác minh từ **hai nguồn độc lập** (máy chạy ACE — Cường gửi 12:00; máy P2 — 16:20) **cùng nội dung byte** → xác thực chéo hoàn tất, đủ điều kiện dùng cho A2 và profile runtime `configs/ace_profiles.json`.
+- `test_report_warning` của P2 khớp đúng phát hiện ở Mục 5: snapshot `be061a19…` / lock `240601cb…` vs báo cáo `c59c69ea…` / lock `8db21524…`; snapshot chỉ được giữ ở `audit/`, **không** đặt vào `runs/ace_v2/test_eval.json` và **không** coi là bản Test đã khóa — đúng quy tắc.
+- **Còn chờ từ người chạy ACE (đúng đề nghị của P2):** `ace_lock.json`, `test_eval.json` (bản khớp hash báo cáo `c59c69ea…`) và `test_gt_access.log` **đúng bản đã khóa** để hoàn tất bằng chứng A2; kèm S1 bundle vòng 5 tại `runs/pal_v223_archive/round5/p1` để profile runtime sẵn sàng (profile hiện chỉ qua bước "constructor", chưa có S1 thật trên máy P2/P5).
