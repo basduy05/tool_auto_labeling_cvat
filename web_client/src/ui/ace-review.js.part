@@ -941,7 +941,7 @@
             const tr = el('tr');
             const link = (text, hint) => { const td = el('td', text, {'data-clickable': 'true'});
                 td.addEventListener('click', () => guarded(async () => { element('ace-f-class').value = c.class_name; element('ace-f-hint').value = hint || '';
-                    ace.page = 1; await refreshQueue(); })); return td; };
+                    ace.page = 1; await refreshQueue(); switchTab('ace'); })); return td; };
             tr.appendChild(link(c.class_name, ''));
             tr.appendChild(el('td', c.n_images)); tr.appendChild(el('td', c.n_boxes)); tr.appendChild(el('td', c.n_scored));
             tr.appendChild(el('td', pct(c.n_flagged, c.n_scored)));
@@ -951,7 +951,7 @@
         }
         host.appendChild(table);
         const missed = el('p', `Bỏ sót: ${rep.missed.images_no_detection} ảnh không có detection (bấm để lọc). ${rep.missed.note}`, {'data-clickable': 'true'});
-        missed.addEventListener('click', () => guarded(async () => { element('ace-f-class').value = ''; element('ace-f-hint').value = 'suspected_missed'; ace.page = 1; await refreshQueue(); }));
+        missed.addEventListener('click', () => guarded(async () => { element('ace-f-class').value = ''; element('ace-f-hint').value = 'suspected_missed'; ace.page = 1; await refreshQueue(); switchTab('ace'); }));
         host.appendChild(missed);
         for (const n of rep.notes) host.appendChild(el('p', n, {className: 'note'}));
         host.appendChild(el('strong', 'Kết quả đối chiếu GT đã tính sẵn (không phải của dataset đang review)'));

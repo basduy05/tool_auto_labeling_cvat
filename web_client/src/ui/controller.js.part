@@ -155,11 +155,15 @@
             element('s2-summary').textContent = `${file.name} · ${rows.length} ảnh · ${fixtures} fixture giả lập. Chỉ kiểm cấu trúc cơ bản trong trình duyệt; dùng validator để nghiệm thu S1–S4.`;
         } catch (error) { element('s2-table').replaceChildren(); element('s2-summary').textContent = error.message; }
     });
-    element('collapse').addEventListener('click', () => { element('body').hidden = !element('body').hidden; });
+    element('collapse').addEventListener('click', () => {
+        element('body').hidden = !element('body').hidden;
+        root.dataset.collapsed = String(element('body').hidden);
+    });
     const popupMessage = event => {
         if (event.source === window && event.data?.type === 'AUTOCVAT_SHOW_OR_TOGGLE') {
             root.style.display = '';
             element('body').hidden = !element('body').hidden;
+            root.dataset.collapsed = String(element('body').hidden);
         }
     };
     window.addEventListener('message', popupMessage);
