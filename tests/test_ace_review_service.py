@@ -274,6 +274,10 @@ def test_edits_are_observed_scores_go_stale_and_undo_is_not_an_add(tmp_path):
         assert by[bid]["p_tp"] is None and by[bid]["score_100"] is None
         assert by[bid]["unscored_reason"] == "Đã sửa thủ công/chưa chấm lại"
         assert by[bid]["p_tp_before_edit"] is not None
+        assert by[bid]["conf"] is None and by[bid]["conf_before_edit"] is not None   # old detector conf not shown as current
+    # image-level route/effort of the original prediction must not look current after an edit
+    assert det["image_stale"] and det["effort_score"] is None and det["effort_score_before_edit"] is not None
+    assert det["route"]["stale"] and "không còn hiện hành" in det["route"]["label"]
     assert det["added_shapes_unscored"][0]["status"] == "Đã sửa thủ công/chưa chấm lại"
     assert (store.root / eid / "results.jsonl").read_text(encoding="utf-8") == before_lines  # pre-edit result kept
     # undo of the delete re-creates the shape with a new id: not counted as a user add
@@ -480,16 +484,19 @@ def test_import_keeps_ace_contract_and_refuses_s2(tmp_path):
         store.import_scores({"scores_jsonl": json.dumps(rows[0]) + "\n" + json.dumps(other)})
 
 
-def test_detector_output_without_pre_nms_or_wrong_checkpoint_gets_no_score(tmp_path):
+def test_detector_output_is_never_scored_even_with_client_counts(tmp_path):
     root = write_repo(tmp_path)
     rt = AR.runtime_for(root, "p")
     body = {"boxes": [{"box_id": "p:0", "class_name": "car", "conf": 0.9, "xyxy": [1, 1, 9, 9], "pre_nms_count": None}]}
     out = AR.score_detector_output(rt, body, "ff" * 32)
     assert out["status"] == "unavailable" and out["label"] == "Chưa có điểm" and not out["boxes"]
     assert {r["code"] for r in out["reasons"]} == {"CHECKPOINT_MISMATCH", "PAL_PRE_NMS_COUNT_MISSING"}
+    # A count sent by the client has no provenance (method/config/checkpoint): never scored, even on the right
+    # checkpoint. Scoring a new image goes through /m31/ace/live/score (server-side validated extractor).
     body["boxes"][0]["pre_nms_count"] = 4
-    ok = AR.score_detector_output(rt, body, CKPT)
-    assert ok["status"] == "ok" and ok["score"]["ace"]["policy_id"] == rt.policy["policy_id"]
+    out = AR.score_detector_output(rt, body, CKPT)
+    assert out["status"] == "unavailable" and [r["code"] for r in out["reasons"]] == ["PRE_NMS_COUNT_UNTRUSTED"]
+    assert out["live_endpoint"] == "/m31/ace/live/score" and "score" not in out
 
 
 def test_http_routes_round_trip(tmp_path, monkeypatch):

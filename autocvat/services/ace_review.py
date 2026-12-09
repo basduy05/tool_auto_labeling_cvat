@@ -43,6 +43,7 @@ from m31_core.ace import review_hints as RH
 from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.pal import scoring as PS
 from autocvat.services import correction_review as CR
+from autocvat.services import live_prelabel as LP
 
 EVAL_SCHEMA = "m31.ace.review_eval.v1"
 PROFILES_SCHEMA = "m31.ace.profiles.v1"
@@ -79,13 +80,30 @@ def sha256_file(path: Path) -> str:
 
 
 def _read_json(path: Path) -> Any:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    # Windows: opening a file at the instant another thread os.replace()s it raises PermissionError.
+    for attempt in range(50):
+        try:
+            return json.loads(Path(path).read_text(encoding="utf-8"))
+        except PermissionError:
+            if attempt == 49:
+                raise
+            time.sleep(0.02)
 
 
 def _write_json(path: Path, data: Any) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    # Unique temp name per write (two threads may write the same file); on Windows os.replace fails with
+    # PermissionError while a reader (e.g. a status poll) has the target open, so retry briefly.
+    tmp = path.with_suffix(f"{path.suffix}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    for attempt in range(50):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 49:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.02)
 
 
 def _append_jsonl(path: Path, row: Mapping[str, Any]) -> None:
@@ -130,6 +148,8 @@ class Runtime:
     def __init__(self, repo_root: Path, profile: Mapping[str, Any]):
         self.profile = dict(profile)
         root = Path(repo_root)
+        self.root = root
+        self._live = None
         self.bundle_dir = _profile_path(root, profile.get("bundle_dir"), "bundle_dir")
         self.clc_path = _profile_path(root, profile.get("clc_params"), "clc_params")
         self.policy_path = _profile_path(root, profile.get("policy"), "policy")
@@ -255,7 +275,9 @@ def runtime_for(repo_root: Path, name: str) -> Runtime:
         raise ReviewError(404, "ACE_PROFILE_NOT_FOUND",
                           f"Không có profile '{name}' trong {PROFILES_FILE} (đã có: {sorted(profiles)})")
     profile = profiles[name]
-    paths = [profile.get(k) for k in ("clc_params", "policy", "correction_estimator") if profile.get(k)]
+    paths = [profile.get(k) for k in ("clc_params", "policy", "correction_estimator", "proposal_weights") if profile.get(k)]
+    live = profile.get("live_detector") or {}
+    paths += [live[k] for k in ("weights", "extractor_validation") if live.get(k)]
     bundle = _profile_path(repo_root, profile.get("bundle_dir"), "bundle_dir")
     paths += [str(bundle / "contract_manifest.json")]
     fingerprint = []
@@ -288,12 +310,18 @@ def profile_summary(repo_root: Path) -> List[Dict[str, Any]]:
 
 # ---------------------------------------------------------------- per-image scoring (reuses the CLI path)
 def score_image(rt: Runtime, image_id: str, ident: Dict[str, set]) -> Dict[str, Any]:
-    from tools.pal_score import check_identity  # same identity rule as the CLI
-
     rec = rt.record(image_id)
     if rec is None:
         return {"image_id": image_id, "status": "missing", "error": {
             "code": "IMAGE_NOT_IN_S1", "message": "Ảnh không có trong S1 của profile: chưa có prediction để chấm."}}
+    return _score_record(rt, rec, ident)
+
+
+def _score_record(rt: Runtime, rec: Mapping[str, Any], ident: Dict[str, set]) -> Dict[str, Any]:
+    """One S1-shaped record (from the S1 bundle or from the validated live extractor) -> CLC + ACE + correction."""
+    from tools.pal_score import check_identity  # same identity rule as the CLI
+
+    image_id = rec.get("image_id")
     try:
         reject_ground_truth(rec)
         row = PS.score_record(rt.model, rec)
@@ -700,7 +728,8 @@ def image_detail(store: Store, eval_id: str, image_id: str) -> Dict[str, Any]:
             "box_id": b["box_id"], "short_id": i + 1, "class_name": current_class or b["class_name"],
             "xyxy": current_xyxy or b["xyxy"], "xyxy_before_edit": b["xyxy"], "class_name_before_edit": b["class_name"],
             "rotation": current_shape.get("rotation", 0) if current_shape else 0,
-            "conf": b.get("conf"), "p_tp": p, "p_tp_before_edit": b.get("p_tp") if stale else None,
+            "conf": None if stale else b.get("conf"), "conf_before_edit": b.get("conf") if stale else None,
+            "p_tp": p, "p_tp_before_edit": b.get("p_tp") if stale else None,
             "score_100": None if p is None else int(round(p * 100)),
             "unscored_reason": ("Đã sửa thủ công/chưa chấm lại" if stale else
                                 None if b.get("p_tp") is not None else
@@ -714,10 +743,20 @@ def image_detail(store: Store, eval_id: str, image_id: str) -> Dict[str, Any]:
             "correction_probabilities": None if stale else dispositions.get(b["box_id"]),
         })
     added = [m for m in mapping.get("_added", [])]
+    image_stale = bool(added) or any(b["priority"]["level"] == "stale" for b in boxes)
+    route = route_explanation(ace, prov)
+    if image_stale:
+        route = {**route, "stale": True, "label": "Điểm trước khi sửa (không còn hiện hành)",
+                 "why": "Pre-label đã bị sửa/xóa/thêm trên CVAT; route và effort dưới đây tính trên prediction gốc. "
+                        "Không chấm lại được bộ box đã sửa vì box sửa/thêm không có pre_nms_count. " + route.get("why", "")}
     return {"eval_id": eval_id, "image_id": image_id, "frame": res.get("frame"), "status": res["status"],
             "error": res.get("error"), "image_width": res.get("image_width"), "image_height": res.get("image_height"),
-            "effort_score": ace.get("effort_score"), "quality_score": (res.get("score") or {}).get("quality_score"),
-            "route": route_explanation(ace, prov), "region_hints": [region_hint_text(h) for h in ace.get("region_hints", [])],
+            "image_stale": image_stale,
+            "effort_score": None if image_stale else ace.get("effort_score"),
+            "effort_score_before_edit": ace.get("effort_score") if image_stale else None,
+            "quality_score": None if image_stale else (res.get("score") or {}).get("quality_score"),
+            "quality_score_before_edit": (res.get("score") or {}).get("quality_score") if image_stale else None,
+            "route": route, "region_hints": [region_hint_text(h) for h in ace.get("region_hints", [])],
             "boxes": boxes, "added_shapes_unscored": added, "review_status": review.get("status", "unreviewed"),
             "tp_event": TP_EVENT, "policy": prov.get("policy"),
             "correction": CR.image_state(sys.modules[__name__], store, eval_id, image_id, res),
@@ -1324,23 +1363,93 @@ def report_markdown(store: Store, eval_id: str) -> str:
 
 # ---------------------------------------------------------------- detector output (no pre-NMS support)
 def score_detector_output(rt: Runtime, body: Mapping[str, Any], model_sha: Optional[str]) -> Dict[str, Any]:
-    """Prediction just made by the server's /predict. Only scores that are really computable from it are
-    returned: the policy checkpoint must match and every box needs pre_nms_count for count_conf."""
+    """Prediction made by the generic /predict (any model/config). It is never scored: CLC count_conf needs
+    pre_nms_count with the S1 definition, and a count sent by the client has no provenance (unknown method,
+    config, checkpoint). New images are scored only by POST /m31/ace/live/score, which runs the profile's own
+    checkpoint and the validated extractor on the server."""
     boxes = body.get("boxes") or []
     reasons = []
     if model_sha != rt.policy.get("checkpoint_sha256"):
         reasons.append({"code": "CHECKPOINT_MISMATCH",
                         "message": f"Model vừa chạy ({str(model_sha)[:12]}) không phải checkpoint của policy "
                                    f"({str(rt.policy.get('checkpoint_sha256'))[:12]}); CLC không áp dụng được."})
-    if rt.model.feature_mode == "count_conf" and any(b.get("pre_nms_count") is None for b in boxes):
-        reasons.append({"code": PS.REASON_COUNT_MISSING,
-                        "message": "Detector của server không xuất pre_nms_count; CLC count_conf cần đặc trưng này. "
-                                   "Không tự bịa đầu vào."})
-    if reasons:
-        return {"status": "unavailable", "label": "Chưa có điểm", "reasons": reasons, "boxes": []}
-    record = {"image_id": body.get("image_id") or "detector_preview", "boxes": boxes,
-              "pre_nms_method": "server", "image_width": body.get("image_width"),
-              "image_height": body.get("image_height")}
-    row = PS.score_record(rt.model, record)
-    row["ace"] = RH.ace_block(row, record, rt.policy)
-    return {"status": row["assessment_status"], "score": row, "reasons": []}
+    if rt.model.feature_mode == "count_conf":
+        if any(b.get("pre_nms_count") is None for b in boxes):
+            reasons.append({"code": PS.REASON_COUNT_MISSING,
+                            "message": "/predict không xuất pre_nms_count; CLC count_conf cần đặc trưng này. Không tự bịa đầu vào."})
+        else:
+            reasons.append({"code": "PRE_NMS_COUNT_UNTRUSTED",
+                            "message": "pre_nms_count do client gửi không có nguồn gốc (phương pháp/cấu hình/checkpoint) nên không dùng; "
+                                       "chấm ảnh mới qua 'Chấm ảnh mới' (POST /m31/ace/live/score)."})
+    return {"status": "unavailable", "label": "Chưa có điểm", "reasons": reasons, "boxes": [],
+            "live_endpoint": "/m31/ace/live/score"}
+
+
+# ---------------------------------------------------------------- new images (not in S1): live pre-label + scoring
+LIVE_SUBDIR = Path("runs") / "ace_live"
+
+
+def live_info(rt: Runtime) -> Dict[str, Any]:
+    """Cached per Runtime (a Runtime is rebuilt when any profile input changes). Weights/report file changes are
+    caught by their own sha check inside LP.live_status and again before every pass."""
+    if getattr(rt, "_live", None) is None:
+        rt._live = LP.live_status(rt.root, rt.profile, rt.manifest,
+                                  sha256_file(rt.s1_path), rt.clc_sha)
+    return rt._live
+
+
+def score_live(rt: Runtime, body: Mapping[str, Any], *, repo_root: Path, loader=None) -> Dict[str, Any]:
+    """Run the profile's checkpoint on an uploaded image, extract pre_nms_count with the validated extractor,
+    then score with the SAME CLC/policy/correction estimator. Never reads GT, never reuses S1 scores, never
+    writes into the S1/PAL5 bundle. Unavailable inputs -> status 'unavailable' with reasons, no number."""
+    try:
+        reject_ground_truth(body)
+    except GroundTruthForbiddenError as exc:
+        raise ReviewError(400, "GROUND_TRUTH_FORBIDDEN", str(exc)) from exc
+    info = live_info(rt)
+    base = {"schema_version": "m31.ace.live_score.v1", "profile": rt.profile.get("name"),
+            "extractor": {k: info.get(k) for k in ("status", "extractor_id", "extractor_version", "variant",
+                                                    "weights_sha256", "validation_report_sha256", "validation")},
+            "acceptance": "chưa nghiệm thu trên CVAT thật"}
+    if info["status"] != "available":
+        return {**base, "status": "unavailable", "label": "Chưa có điểm", "reasons": info["reasons"], "boxes": [],
+                "record": None, "result": None}
+    try:
+        data, image = LP.decode_image(body.get("image_base64"))
+        sha = LP.sha256_bytes(data)
+        name = body.get("name")
+        image_id = image_id_from_name(name) if isinstance(name, str) and name else "live_" + sha[:16]
+        if not re.fullmatch(r"[^\\/\x00]{1,200}", image_id):
+            raise LP.LiveError("LIVE_BAD_NAME", "Tên ảnh không hợp lệ")
+        mapping = rt.manifest["extensions"]["p1"]["detector_class_mapping"]
+        detector = (loader or LP.load_detector)(Path(info["weights_path"]), rt.manifest["weights_sha256"], mapping)
+        if not LP._DETECT_LOCK.acquire(blocking=False):
+            raise LP.LiveError("LIVE_BUSY", "Đang chấm ảnh khác; đợi rồi thử lại", 409)
+        try:
+            extraction = LP.extract(detector, image, rt.manifest, info["variant"])
+        finally:
+            LP._DETECT_LOCK.release()
+    except LP.LiveError as exc:
+        raise ReviewError(exc.status, exc.code, exc.message) from exc
+    except ReviewError:
+        raise
+    except Exception as exc:  # detector/runtime failure: report, never substitute
+        raise ReviewError(500, "LIVE_DETECTOR_FAILED", f"Detector lỗi: {type(exc).__name__}: {exc}") from exc
+    h, w = image.shape[:2]
+    ident = LP.extractor_identity(rt.manifest, info["variant"])
+    record = LP.build_record(rt.manifest, image_id, data, w, h, extraction, ident, info["validation_report_sha256"])
+    result = _score_record(rt, record, {"round_id": set(), "weights_sha256": set(), "run_id": set()})
+    s1 = rt.record(image_id)
+    in_s1 = None if s1 is None else {"same_bytes": s1.get("image_sha256") == sha,
+                                     "note": "Ảnh trùng tên có trong S1; điểm ở đây tính lại từ lượt detector mới, không lấy từ S1."}
+    out = {**base, "status": result["status"], "image_id": image_id, "image_sha256": sha,
+           "image_width": w, "image_height": h, "record": record, "result": result, "in_s1": in_s1,
+           "reasons": [result["error"]] if result.get("error") else [],
+           "semantics": {"conf": "confidence của detector", "p_tp": "CLC (uncalibrated): P(box khớp GT cùng lớp IoU≥0,5)",
+                         "correction": "số thao tác kỳ vọng từ correction estimator (phát triển trên Calib)",
+                         "effort_validated": bool(rt.policy.get("effort_validated", False))},
+           "created_at": _now()}
+    d = Path(repo_root) / LIVE_SUBDIR
+    d.mkdir(parents=True, exist_ok=True)
+    _write_json(d / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{sha[:12]}.json", out)
+    return out

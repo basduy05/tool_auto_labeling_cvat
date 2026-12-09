@@ -30,6 +30,8 @@
             <p id="autocvat-ace-profile-info" class="note"></p>
             <button id="autocvat-ace-eval-job" class="primary">Đánh giá dataset (cả Job)</button>
             <button id="autocvat-ace-eval-frame">Đánh giá ảnh hiện tại</button>
+            <button id="autocvat-ace-live-score" title="Ảnh không có trong S1: server chạy checkpoint của profile và bộ trích pre_nms_count đã đối chiếu">Chấm ảnh mới (chạy detector của profile)</button>
+            <div id="autocvat-ace-live" class="ace-box" hidden aria-live="polite"></div>
             <div class="autocvat-row"><label>Lần đánh giá đã lưu <select id="autocvat-ace-evals"><option value="">—</option></select></label>
                 <button id="autocvat-ace-open">Mở</button></div>
             <button id="autocvat-ace-resume">Tiếp tục</button><button id="autocvat-ace-stop">Dừng</button><button id="autocvat-wide">Mở rộng khung</button>

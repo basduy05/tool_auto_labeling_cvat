@@ -1020,7 +1020,7 @@
     }
     const EXCLUSIVE_IDS = ['ace-delete', 'ace-undo-delete', 'ace-op-recheck', 'ace-sync', 'ace-eval-job', 'ace-eval-frame',
         'ace-confirm-review', 'ace-clear-selection', 'ace-start-review',
-        'correction-add-recheck', 'correction-add-undo', 'correction-generate'];
+        'correction-add-recheck', 'correction-add-undo', 'correction-generate', 'ace-live-score'];
     async function exclusive(fn) {
         if (ace.busy) { renderOp({text: 'Đang xử lý thao tác trước; bỏ qua lần bấm thêm.'}); return; }
         ace.busy = true;

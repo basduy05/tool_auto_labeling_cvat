@@ -11,9 +11,22 @@
       "policy": "runs/ace_v2/effort_policy.json",
       "correction_estimator": "runs/correction_v1/estimator.json",
       "proposal_weights": "runs/pal_v223_archive/round5/checkpoint/last.pt",
+      "live_detector": {
+        "weights": "runs/pal_v223_archive/round5/checkpoint/last.pt",
+        "extractor_validation": "runs/ace_live/prenms_validation_round5.json",
+        "note": "Chấm ảnh mới: chỉ bật khi weights đúng sha 765f50fb và báo cáo tools/prenms_validate.py đạt."
+      },
       "gt_reports": [
-        {"scope": "Calib (500 ảnh)", "purpose": "dùng chọn ngưỡng policy, không phải kiểm chứng độc lập", "path": "runs/ace_v2/class_report_calib.json"},
-        {"scope": "Test (1000 ảnh, khóa)", "purpose": "kiểm chứng độc lập", "path": "runs/ace_v2/test_eval.json"}
+        {
+          "scope": "Calib (500 ảnh)",
+          "purpose": "dùng chọn ngưỡng policy, không phải kiểm chứng độc lập",
+          "path": "runs/ace_v2/class_report_calib.json"
+        },
+        {
+          "scope": "Test (1000 ảnh, khóa)",
+          "purpose": "kiểm chứng độc lập",
+          "path": "runs/ace_v2/test_eval.json"
+        }
       ]
     }
   ]

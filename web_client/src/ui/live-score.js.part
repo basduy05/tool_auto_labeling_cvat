@@ -1,0 +1,69 @@
+
+    // ---- new image (not in S1): the server runs the profile's own checkpoint + the validated pre_nms_count
+    // extractor, then the same CLC/policy/correction estimator. Display only: nothing is written to CVAT or S1.
+    async function originalFrameBase64(jobId, frame) {
+        // ORIGINAL only: a compressed frame is a different detector input than the one the extractor was checked on.
+        const response = await fetch(`/api/jobs/${jobId}/data?type=frame&number=${frame}&quality=original`, {credentials: 'include'});
+        if (!response.ok) throw new Error(`Không lấy được ảnh GỐC của frame ${frame} (HTTP ${response.status}); không dùng ảnh nén thay thế vì đặc trưng sẽ khác.`);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return btoa(bin);
+    }
+    const LIVE_STATUS_VI = {ok: 'Đã chấm', no_detection: 'Không có detection', unavailable: 'Chưa có điểm', failed: 'Lỗi khi chấm'};
+    function renderLive(res) {
+        const host = element('ace-live');
+        host.hidden = false; host.replaceChildren();
+        host.dataset.status = res.status;
+        host.appendChild(el('strong', `Ảnh mới${res.frame != null ? ` · frame ${res.frame}` : ''}${res.image_id ? ` · ${res.image_id}` : ''}: ` +
+            (LIVE_STATUS_VI[res.status] || res.status)));
+        const x = res.extractor || {};
+        host.appendChild(el('div', `Bộ trích pre_nms_count ${x.extractor_id || '—'}@${x.extractor_version || '—'}: ` +
+            (x.status === 'available' ? `biến thể ${x.variant}, đã đối chiếu với S1 trên ${x.validation?.n_images ?? '?'} ảnh · checkpoint ${String(x.weights_sha256).slice(0, 12)}`
+                : 'chưa dùng được → không chấm ảnh mới'), {className: 'note'}));
+        for (const r of res.reasons || []) host.appendChild(el('div', `${r.code}: ${r.message}`, {className: 'note', 'data-error': 'true'}));
+        const result = res.result;
+        if (result?.score) {
+            const s = result.score, a = s.ace || {};
+            host.appendChild(el('div', `Mức review (proxy): ${a.route_proxy || '—'} · effort_score ${fmt(a.effort_score)} · ` +
+                `chất lượng box TB ${fmt(s.quality_score)} · expected_fp ${fmt(s.expected_fp)}`));
+            host.appendChild(el('div', `effort_validated = ${res.semantics?.effort_validated} · CLC chưa hiệu chỉnh: p_tp dùng để xếp hạng, ` +
+                'không phải xác suất đã kiểm chứng. Conf là điểm của detector, khác p_tp. Không tự nhận/sửa/xóa box.', {className: 'note'}));
+            const byId = Object.fromEntries((res.record?.boxes || []).map(b => [b.box_id, b]));
+            const table = el('table', null, {className: 'ace-live-table'});
+            const head = el('tr');
+            for (const h of ['#', 'Lớp', 'Conf detector', 'pre_nms_count', 'p_tp (CLC)']) head.appendChild(el('th', h));
+            table.appendChild(head);
+            s.boxes.forEach((b, i) => {
+                const rb = byId[b.box_id] || {}, tr = el('tr', null, {'data-box': b.box_id});
+                for (const v of [i + 1, b.class_name, fmt(rb.conf, 3), rb.pre_nms_count ?? 'không có', b.p_tp == null ? 'Chưa có điểm' : fmt(b.p_tp, 3)])
+                    tr.appendChild(el('td', v));
+                table.appendChild(tr);
+            });
+            host.appendChild(table);
+        }
+        const c = result?.correction;
+        if (c) host.appendChild(el('div', c.status === 'unavailable' ? `Số thao tác kỳ vọng: chưa có — ${c.reason}` :
+            `Số thao tác kỳ vọng (${c.status}; phát triển trên Calib, chưa kiểm chứng độc lập): tổng ${fmt(c.estimates?.total_edit_units, 1)} · ` +
+            `xóa ${fmt(c.estimates?.delete_boxes, 1)} · sửa ${fmt(c.estimates?.edited_boxes, 1)} · thêm ${fmt(c.estimates?.add_boxes, 1)}. ` +
+            'Số thêm là số lượng kỳ vọng, không phải vị trí box bị sót.'));
+        if (res.in_s1) host.appendChild(el('div', res.in_s1.note, {className: 'note'}));
+        host.appendChild(el('div', 'Chỉ hiển thị: không ghi vào CVAT, không thêm vào bundle PAL5. Chưa nghiệm thu trên CVAT thật.', {className: 'note'}));
+    }
+    async function scoreLiveFrame() {
+        const profile = profileName();
+        const frames = await jobFrames();
+        const current = getCurrentFrameNumber();
+        const f = frames.find(x => x.frame === current);
+        if (!f) throw new Error(`Frame ${current} không thuộc Job hoặc đã bị xóa.`);
+        const st = await backendJson(`/m31/ace/live/status?profile=${encodeURIComponent(profile)}`);
+        if (st.status !== 'available') { renderLive({status: 'unavailable', frame: f.frame, image_id: f.name, extractor: st, reasons: st.reasons}); return; }
+        const host = element('ace-live');
+        host.hidden = false; host.dataset.status = 'running';
+        host.textContent = `Đang chạy detector trên ảnh gốc frame ${f.frame} (CPU, có thể chậm)…`;
+        const image_base64 = await originalFrameBase64(state.job.id, f.frame);
+        const res = await backendJson('/m31/ace/live/score', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({profile, name: f.name, image_base64})});
+        renderLive({...res, frame: f.frame});
+    }
+    element('ace-live-score').addEventListener('click', () => exclusive(scoreLiveFrame));
