@@ -1,9 +1,24 @@
-# Báo cáo tiến độ triển khai P5 — Nhánh `v223/eval` (Cập nhật Lượt 3)
+# Báo cáo tiến độ triển khai P5 — Nhánh `v223/eval` (Cập nhật Lượt 4)
 
 - **Người thực hiện:** Đỗ Huy Kiên (P5 — Đánh giá offline, thống kê, trực quan hóa & tự sinh báo cáo)
-- **Nhánh Git:** `v223/eval` (lượt 1: `72c9983`, tách từ `main` @ `413512c`; lượt 2: `e109aba`; lượt 3: `f348e9a` + commit hiện tại)
+- **Nhánh Git:** `v223/eval` (lượt 1: `72c9983`; lượt 2: `e109aba`; lượt 3: `f348e9a`→`afb8a02`; lượt 4: merge `main` ×3 (`2d3e5bc`, `f795a4b`, `28df957`, `48d9a30`) + `2a67544`, `8ab12ed`, `f8c6a39`, `5f7a0eb`, `3a72a7a`)
 - **Thời gian hoàn thành lượt 3:** `2026-12-09` *(xem mốc thời gian ở từng phần)*
 - **Review chéo dự kiến:** P4 — Phạm Mạnh Hùng (`origin/v223/data` @ `4fe6a8d`)
+
+---
+
+## Lượt 4 — Kế hoạch ACE: kiểm nghiệm gói Leader/Cường + P2, xác minh độc lập A2/A3, fit Correction Estimator V1
+
+**Thời điểm:** `2026-12-09 11:08 → 20:51`. Bối cảnh: Leader đổi trọng tâm sang "Auto-Label Correction Estimator" (`Ke_Hoach_AI_3h_ACE.md` + `Huong_Sua_Bam_De_Tai.md` — P5 nhận A2/A3/Q11/Bước 6.4); Cường đẩy PAL core + ACE lên `main` (`d960481`) rồi widget ACE review (`3aae77c`), sửa delete/undo (`55d4177`); Nhật Anh đẩy Correction Estimator V1 (`49c1e23`). P5 merge toàn bộ vào `v223/eval`.
+
+1. **Kiểm nghiệm gói Cường 12:00** (`ace_v2_policy_round5.zip` + `P3_round5_final_S2_CLC.zip`, commit `2a67544`): 8/9 hash khớp tuyệt đối (policy `9630a97df923` = `6406fb5d…`, `class_report_calib` `d4ba043b…`, S2 vòng 5 `d7d84e34…` 11.500 dòng, CLC vòng 5 `6af5029b…`, checkpoint `765f50fb…`); số `test_eval` khớp 100% `ACE_Ket_Qua.md`; nhất quán chéo policy↔CLC↔checkpoint↔S1 r5↔S3 r5.
+2. **Xác minh chéo policy từ 2 nguồn** (commit `8ab12ed`): gói `ACE_Policy_9630a97df923_Shared.zip` của Nhật Anh 16:20 — policy/CLC/calib **giống nguyên byte** bản Cường; snapshot `test_eval` được P2 đánh dấu NOT_FINAL đúng quy tắc.
+3. **Nhận checkpoint PAL vòng 2–4 từ P2** (20:16; commit `f8c6a39`): hash + chuỗi `348644f1 → c72f1b → f79c02 → 0ffd0ceb → 765f50fb` khớp toàn bộ (vòng 4 trùng độc lập kế hoạch ACE); **sửa lỗi đếm trùng `% ảnh lớp hiếm`** (49.6% → **57.6%/58.0%/47.6%** cho vòng 2/3/4 — đếm theo ẢNH, bản cũ cộng per-class bị trùng ảnh có ≥2 lớp hiếm); **điền đủ dòng `pal` vòng 2–5 vào Table 1** (`results.md` + `al_round_metrics.csv`, kèm Calib mAP 0.373/0.398/0.419 + phút train của P2); **sửa lỗi băm CRLF của S3** (`_normalize_lf_bytes`) → suite **19/19 PASSED** (+3 test).
+4. **Correction-test của P2** (commit `5f7a0eb`): thêm `requirements/correction-test.txt` + ghi chú runbook; `pytest tests/test_correction_counts.py -q` → **22 passed**.
+5. **Gói `P3_to_P5_Kien_ACE.zip` của Cường 20:43** (1.798 file, `SHA256SUMS` PASS; commit `3a72a7a`): khóa ACE **đủ 2 thế hệ** (mới `240601cb…`/`be061a19…`/log `ad998083…`; cũ `8db21524…`/`c59c69ea…`/`904c290c…` — đóng điểm nghi ngờ hash), `inputs.json` `7bd3c487…`, `class_report_pool/calib`, `scores.jsonl`, 3 hình, bundle vòng 5 + GT L1250/Calib500, **S1 Test vòng 1–5 nhánh PAL** + `s1_calib_round5` + `archive_MANIFEST.json`.
+   - **A2 xác minh độc lập PASS tuyệt đối** (đường code `compute_b_full_t04` của P5 + S2 vòng 5): ρ 0.769016 (CI [0.7389; 0.7960]), định tuyến 511/311/175/3, P@50 0.74/@100 0.67, Brier 0.149946 < 0.174995, ECE 0.0441/0.1570, `B_add` 0.5624 — **trùng ACE từng chữ số** (`ace_round5_p5_check.md` + `ace_round5_p5_verification.json`).
+   - **A3 PASS 5/5 vòng:** `B_full` TB 16.224 / 15.795 / 15.668 / 15.392 / 15.638 — khớp ACE; giảm r1→r4, CI chồng nhau.
+   - **B1 fit PASS:** `tools/correction_estimator.py fit` với bundle + CLC + GT trong gói → artifact `e6df70c3…`, `test: not_run`; Calib500 MAE total_edit_units **4.088** (RMSE 5.655), add_boxes 3.860, hơn baseline median-L; `development_calib_only` (`correction_v1_estimator_p5.json` + calib_report + protocol đã commit).
 
 ---
 
@@ -179,10 +194,10 @@ P1 gửi cache `conf=0.001` thay vì chạy `model.val()`, nên P5 khóa trướ
 
 ---
 
-## Hạng mục còn chờ từ các thành viên khác (cập nhật sau Lượt 3b)
+## Hạng mục còn chờ từ các thành viên khác (cập nhật sau Lượt 4)
 
-1. **Từ P4 (Hùng):** `test_slice_metadata.jsonl` (`timeofday/weather/scene` cho 1.000 Test + 500 Calib) — *còn lại đã nhận đủ*: `GT Test` (1.000 file, hash khớp lock), bảng `B_full` T-04 (đối chiếu lại từ GT khớp 100%), `scope_v2.23.json`, `result_status.md`, tiêm lỗi Bước 6.4 (đều trên `origin/v223/data` @ `4fe6a8d`).
-2. **Từ P1 (Duy):** `S1` trên `Calib` (500 ảnh, để chạy lại Bước 0.7) và các vòng PAL; đã nhận đủ `S1` Test 5 vòng Random (`P1_to_P5_Random_Test.zip`) + cache AP.
-3. **Từ P3 (Cường):** `S2` + `clc_params` cho các vòng PAL 2→3/5 khi P2/P1 chạy xong; đã nhận đủ Vòng 1.
-4. **Từ P2 (Nhật Anh):** nhánh **`Entropy`** và **`PAL`** (hiện chỉ có `Random` 5 vòng — đã chấm đủ mAP Test).
-5. **Hoãn theo kế hoạch (Q16/Q17):** `m31_core/third_party/oc_cost.py` tạm hoãn theo Q16; `m31_core/adapters/cleanlab_adapter.py` (ObjectLab) triển khai ngày 10/12 theo Q17.
+1. **Từ P1 (Duy) — duy nhất còn lại:** cache AP `conf=0.001` cho các vòng PAL (theo `P5_to_P1_Test_Spec.zip`) để chấm cột `mAP@0.5 Test` / `AP@0.5 ô phạm vi` cho dòng `pal` trong Table 1. Đã nhận đủ: S1 Test 5 vòng Random + cache AP (nhánh Random), `s1_calib` vòng 1.
+2. **Từ P3 (Cường):** ĐÃ NHẬN ĐỦ (khóa ACE 2 thế hệ, bundle vòng 5, S1 Test PAL vòng 1–5, `s1_calib` vòng 5, class_report_pool/calib, scores, 3 hình, inputs, MANIFEST); chỉ chờ xác nhận runbook `Correction_Counts.txt` đã đủ so với `49c1e23` (fit phía P5 chạy PASS với đúng các file gói cung cấp).
+3. **Từ P2 (Nhật Anh):** ĐÃ NHẬN ĐỦ (policy dùng chung + checkpoint PAL vòng 2–4 + correction-test; vòng 5 có từ P3). Nhánh `Entropy` nếu kịp thì bổ sung đường đối chứng Q14.
+4. **Từ P4 (Hùng):** không cần thêm file dữ liệu (GT Test, metadata, B_full vòng 1, tiêm lỗi đều đã ingest và khớp); còn phối hợp `M31_PAL_Report_v2.23.md` ngày 10/12.
+5. **Việc nội bộ P5 còn lại:** push 3 commit (`f8c6a39`, `5f7a0eb`, `3a72a7a`); **B2** chốt phương án hiệu chỉnh `p_tp` trên Calib vòng 5; **A4** sắp xếp lại `results.md`/demo theo trình tự correction-estimator; **Q17** `m31_core/adapters/cleanlab_adapter.py` (ObjectLab) ngày 10/12; hoàn thiện `reports/M31_PAL_Report_v2.23.md` cùng P4. *(Q16 `oc_cost.py` giữ nguyên tạm hoãn.)*
