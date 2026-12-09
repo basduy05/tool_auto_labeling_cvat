@@ -1,6 +1,6 @@
 {
   "schema_version": "m31.ace.profiles.v1",
-  "note": "Bộ đầu vào đã chuẩn bị riêng bằng dữ liệu được phép (L/Calib). Runtime chỉ đọc S1 + CLC + policy; không đọc GT/S3.",
+  "note": "Runtime chấm từ S1 + CLC + policy và correction artifact nếu có; không đọc GT/S3. Lượt detector bổ sung chỉ chạy khi người dùng yêu cầu tìm vùng nghi thiếu.",
   "profiles": [
     {
       "name": "bdd10_round5",
@@ -9,6 +9,8 @@
       "bundle_dir": "runs/pal_v223_archive/round5/p1",
       "clc_params": "runs/ace/clc_params.json",
       "policy": "runs/ace_v2/effort_policy.json",
+      "correction_estimator": "runs/correction_v1/estimator.json",
+      "proposal_weights": "runs/pal_v223_archive/round5/checkpoint/last.pt",
       "gt_reports": [
         {"scope": "Calib (500 ảnh)", "purpose": "dùng chọn ngưỡng policy, không phải kiểm chứng độc lập", "path": "runs/ace_v2/class_report_calib.json"},
         {"scope": "Test (1000 ảnh, khóa)", "purpose": "kiểm chứng độc lập", "path": "runs/ace_v2/test_eval.json"}

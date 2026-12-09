@@ -1,0 +1,156 @@
+ƯỚC LƯỢNG CÔNG SỬA VÀ GỢI Ý BOX THIẾU — BẢN PHÁT TRIỂN V1
+
+Trạng thái bàn giao
+Đã có mã fit, runtime, API và widget. Artifact fit, ảnh, GT và weights là dữ liệu
+local không đi kèm Git; clone repo chưa đủ đầu vào để chạy lệnh bên dưới.
+Đầu vào và kết quả của máy bàn giao nằm riêng trong runs/ và data/local/.
+Hướng dẫn này để chủ động fit/nạp artifact và demo, không tự sửa CVAT thật.
+Không sửa matcher, kết quả PAL5, CLC hay effort_policy đã khóa.
+Kiểm thử dùng tham số cố định và CVAT giả lập, không chứng minh độ chính xác mô hình.
+
+1. CHỦ ĐỘNG TẠO ARTIFACT ĐẾM
+Chạy PowerShell tại D:\tool_auto_labeling_cvat, dùng môi trường Python của tool:
+
+python -m pip install -r requirements/correction.txt
+python -X utf8 tools/correction_estimator.py fit `
+  --bundle runs/pal_v223_archive/round5/p1 `
+  --clc runs/ace/clc_params.json `
+  --gt-root data/local/p1_pal_round5_review/received/data_root `
+  --out runs/correction_v1
+
+Đây là fit hai mô hình nhỏ trên CPU, không train lại YOLO và không cần ảnh/GPU.
+Mô hình softmax học 5 kết cục loại trừ nhau của box: giữ đúng, xóa, đổi lớp,
+chỉnh vị trí, cả đổi lớp và chỉnh vị trí. Poisson log-link học số box cần thêm.
+Đặc trưng chỉ từ S1: confidence, pre_nms_count nếu có, hình học, số lượng/lớp.
+CLC được kiểm tra và gắn hash, không dùng 1-p_tp làm xác suất phải xóa.
+Không có mô hình thời gian/phút, không có khoảng dự đoán đã kiểm chứng.
+
+Fit chỉ mở GT của L được phép theo labeled_round; Calib dùng chẩn đoán.
+Mã không mở Test hoặc GT Pool chưa chọn. Bộ GT hiện có dự kiến L1250 + Calib500;
+script tự kiểm tra membership, hash, kích thước và group trước khi dùng.
+Detector đã học L nên target trên L có thể lạc quan; kết quả chỉ là phát triển.
+Không dùng Test cũ để tune lặp. Chốt protocol độc lập mới trước khi khẳng định chất lượng.
+
+Đầu ra: estimator.json, calib_report.json, gt_access_log.json, evaluation_protocol.json.
+Script từ chối ghi đè thư mục đã có. Muốn phiên khác, đổi --out và cập nhật
+correction_estimator của profile bdd10_round5 trong configs/ace_profiles.json.
+Default đã trỏ runs/correction_v1/estimator.json. Artifact cũ reports/m31_t13,
+release R2 khác checkpoint/config và không đủ hợp đồng per-type nên không dùng lại.
+
+Đọc calib_report.json: MAE, RMSE, bias riêng từng thành phần, phần add và tổng,
+so với median của L trên cùng ảnh được hỗ trợ; xem n chấm được, no_detection,
+disposition_by_class. n<30 chỉ là cảnh báo ít mẫu, không phải ngưỡng đạt khoa học.
+Nếu L thiếu một loại sửa, classifier chưa hỗ trợ; không tạo xác suất giả.
+Nếu không có target add dương, mô hình add chưa hỗ trợ, không thay bằng 0.
+Nếu L chưa có ảnh không detection, add trên nhóm đó chưa hỗ trợ.
+Ảnh không box không đồng nghĩa ảnh dễ hoặc không có vật bị bỏ sót.
+Mô hình add hiện không dự đoán số thiếu theo từng lớp; bảng lớp là thống kê
+disposition và số mẫu, không phải ước lượng FN từng lớp.
+
+2. MỞ DEMO SAU KHI FIT
+Tự khởi động/restart backend bằng lệnh đang dùng của dự án, ví dụ:
+python server.py --host 127.0.0.1 --port 5000 --restart
+
+Reload extension trong trang quản lý tiện ích, rồi F5 trang Job CVAT.
+Hoặc cài bản ZIP releases/AutoCVAT_Extension.zip được build cùng mã nguồn.
+GET http://127.0.0.1:5000/m31/ace/profiles cho biết profile và correction.status.
+ready=true của ACE không có nghĩa correction artifact đã có; kiểm tra riêng correction.
+Chọn profile bdd10_round5, TẠO LẦN ĐÁNH GIÁ MỚI; phiên cũ giữ nguyên số liệu cũ.
+Không resume phiên cũ qua artifact khác; mã từ chối khi provenance thay đổi.
+Dữ liệu demo hiện có: data/local/ace_round5_setup/ui_demo (ảnh và pre-label thật R5).
+Đọc data/local/ace_round5_setup/TRANG_THAI_VA_DEMO.txt để nhập ảnh/nhãn vào CVAT.
+
+Mỗi ảnh có A. Công sửa dự kiến, B. Tham chiếu GT, C. Thao tác quan sát.
+Xóa/Sửa/Đổi lớp/Chỉnh vị trí/Cần cả hai cho phép xếp box theo xác suất loại sửa.
+Đó là xếp hạng xác suất, chưa phải danh sách lỗi chắc chắn.
+Thêm chỉ chuyển sang vùng ứng viên đã có bằng chứng tọa độ, không bịa box từ số đếm.
+B. luôn ghi chưa có tham chiếu nếu phiên runtime không nhập kết quả evaluator.
+C. là diff snapshot CVAT và nhật ký review; không phải GT hay số lần click đầy đủ.
+
+Quy ước: sửa box khác nhau = relabel + resize + both.
+Đổi lớp = relabel + both; chỉnh vị trí = resize + both.
+Tổng đơn vị sửa = delete + relabel + resize + 2*both + add.
+Không cộng thêm edited_boxes vào tổng vì sẽ đếm trùng.
+Số hiển thị có thể là số thập phân kỳ vọng. Thành phần thiếu là null/chưa có.
+Sau sửa annotation/đánh dấu loại box, dự đoán hiện tại hết hiệu lực; bản trước sửa
+vẫn xem được. Box mới/chỉnh thủ công không được gắn lại điểm CLC cũ.
+Đánh giá lại cần đầu vào/đặc trưng mới hợp lệ, không chỉ đổi nhãn stale thành fresh.
+
+Nút tổng hợp hiển thị coverage từng thành phần trên các ảnh thuộc lần đánh giá/Job.
+Chỉ có tổng toàn phạm vi khi coverage đầy đủ; phần chấm được ghi rõ là tổng phần.
+Có lựa chọn xuất tổng hợp công sửa JSON. Phiên 5 ảnh không đại diện 11.500 ảnh.
+
+3. CHỦ ĐỘNG TÌM VÙNG NGHI THIẾU (KHÔNG BẮT BUỘC ĐỂ ĐẾM ADD)
+Nút tìm vùng nghi thiếu hỏi xác nhận trước khi backend chạy thêm đúng 1 ảnh.
+Lượt bổ sung dùng checkpoint PAL5 đã khóa, CPU, conf .05, iou .5, max_det1000;
+không thay S1/AL/config thí nghiệm. Loại ứng viên trùng S1 ở IoU >= .45.
+Đây là proposal từ detector conf thấp, không bảo đảm phát hiện vật model hoàn toàn bỏ sót.
+Có thể có nhiều false positive. Điểm nguồn không phải p_tp và không phải xác suất FN.
+Cache được đọc lại khi đã có, không tự inference lại; muốn đổi nguồn tạo phiên mới.
+Backend cần dependency detector của tool (ultralytics, opencv, torch), tách với
+requirements/correction.txt chỉ dành cho count fit. Không tự tải model thay thế.
+
+Weights đã chuẩn bị bằng cách sao chép từ gói PAL5, chưa load/chạy:
+runs/pal_v223_archive/round5/checkpoint/last.pt
+SHA256: 765f50fb64a1a32eb98d572a7858b83e071af6920253ac344f3fbec225394117
+Profile proposal_weights trỏ file này; runtime bắt buộc hash đúng S1, không fallback.
+File nhị phân này nằm local, không đưa vào Git.
+Ảnh gửi từ CVAT phải có byte hash đúng S1; nếu CVAT re-encode ảnh, mã từ chối.
+Khi đó dùng ảnh gốc để tạo cache bên ngoài và nhập cache; đừng bỏ kiểm tra hash.
+
+Cũng có thể nạp cache từ critic đã chạy, không chạy critic trong lệnh chuyển đổi:
+python -X utf8 tools/correction_estimator.py proposals `
+  --bundle runs/pal_v223_archive/round5/p1 `
+  --clc runs/ace/clc_params.json `
+  --critic-json <report_critic.json> --image <anh_goc.jpg> `
+  --source-name <ten_critic> --source-version <phien_ban> `
+  --out <cache_moi.json>
+
+Thay các phần <...> bằng đường dẫn/giá trị thật. Report phải là m31.v2.label_critic.v1,
+có suspected_missed thật, tọa độ hợp lệ; adapter chỉ kiểm tra và đóng gói,
+không chứng thực được quá trình report đã chạy. Chỉ nhập nguồn đáng tin cậy.
+Cache schema m31.correction.proposals.v1 gắn checkpoint/round/mapping/config/CLC,
+image_id, hash, kích thước, nguồn và phiên bản. Cache không có GT.
+
+4. DUYỆT VÀ THÊM BOX
+Xem ứng viên nét đứt, bấm xem gần; chọn lớp và chỉnh x1,y1,x2,y2 nếu cần.
+Bỏ qua không sửa CVAT. Xác nhận thêm hiện hộp thoại, rồi chỉ tạo shape đã chọn.
+Phải lưu các chỉnh sửa CVAT trước đó và đồng bộ snapshot trước khi ghi.
+Mã kiểm tra đúng Job/frame, tọa độ, lớp và box gần trùng (IoU >= .9), ghi journal
+trước PATCH, đọc lại để xác minh và ghi mapping candidate -> shape.
+Hoàn tác lần thêm dùng shape đầy đủ đã lưu; chặn nếu annotation đã thay đổi.
+Undo của lần thêm tách với undo xóa box có sẵn, không thay annotation khác.
+Nếu nhiều thao tác xen kẽ làm digest thay đổi, undo tự động có thể bị chặn;
+kiểm tra thủ công thay vì ép ghi đè dữ liệu.
+
+Mất phản hồi/HTTP5xx sau PATCH: trạng thái chưa biết; nút kiểm tra lại chỉ đọc CVAT
+và đồng bộ, không gửi PATCH lần hai. Không thấy shape chưa đủ chứng minh ghi thất bại.
+Giữ tab để còn journal sessionStorage; đóng tab/mất storage làm mất khả năng
+khôi phục journal phía trình duyệt. Khi đó kiểm tra CVAT và log, không bấm thêm lại mù.
+API quyết định lưu xác nhận/shape do client đọc lại cung cấp; không phải backend
+đăng nhập CVAT để xác minh độc lập. Thử nghiệm live cần kiểm tra cả canvas và dữ liệu sau F5.
+
+5. KIỂM TRA RIÊNG CHẤT LƯỢNG ĐỊNH VỊ
+Cache gốc được giữ tại runs/ace_review/<evaluation_id>/proposal_cache/<cache_id>.json.
+Không dùng proposals.json chứa quyết định review thay cho cache gốc.
+Lệnh sau chỉ dùng cache có ảnh Calib; cache Pool/Test bị từ chối:
+python -X utf8 tools/correction_estimator.py evaluate-proposals `
+  --bundle runs/pal_v223_archive/round5/p1 `
+  --clc runs/ace/clc_params.json `
+  --gt-root data/local/p1_pal_round5_review/received/data_root `
+  --cache <cache_Calib.json> --out <bao_cao_dinh_vi_moi.json>
+
+Ghép 1-1 với GT bị thiếu theo matcher T04, IoU >= .5; báo riêng đúng lớp và chỉ vị trí,
+precision/recall, FP trên ảnh, số ảnh có cache và nhóm không có GT bị thiếu.
+Cache thiếu ảnh không được coi là đã kiểm tra ảnh đó. Không có mẫu dương thì recall null.
+Đánh giá tất cả candidate trong cache gốc, không chọn lại theo thao tác duyệt.
+Kết quả này độc lập với MAE số đếm add và chỉ là chẩn đoán Calib.
+Chưa chạy phép kiểm chứng này trên dữ liệu thật; không tuyên bố định vị FN tốt.
+
+6. KIỂM THỬ VÀ GIỚI HẠN
+Python unit tests dùng coefficient cố định: không gọi optimizer/fit thật.
+Test API dùng FastAPI TestClient trong process, proposal detector được mock.
+Node contract tests dùng DOM và CVAT giả lập, không truy cập CVAT thật.
+Builder kiểm tra đồng nhất source/snippet/extension/userscript/release ZIP.
+Cần bạn chủ động fit, xem báo cáo, restart và chạy demo để xác nhận tích hợp live.
+Không có số MAE/precision thực nào được tạo sẵn hoặc bịa vào giao diện.

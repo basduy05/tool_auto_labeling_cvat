@@ -9,6 +9,7 @@
     "cvat/annotations.js.part",
     "api/pal-results.js.part",
     "ui/ace-review.js.part",
+    "ui/correction.js.part",
     "ui/controller.js.part"
   ]
 }

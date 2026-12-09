@@ -1,7 +1,7 @@
 {
   "source": "web_client/sources.json",
   "generated_widget": "web_client/devtools_snippet.js",
-  "canonical_sha256_lf": "7344d474a1e37ca984c43ced4b5b00b0af08cb77348166f43d867d9d600e660a",
+  "canonical_sha256_lf": "32b02fb3d5aa43b376c5378ab7dfd17a53a7fe297f25ca1e964d6be9ca844bc8",
   "targets": [
     "AutoCVAT_Extension.zip:bundle.js",
     "AutoCVAT_Extension/bundle.js",
@@ -16,6 +16,7 @@
     "web_client/src/cvat/annotations.js.part",
     "web_client/src/api/pal-results.js.part",
     "web_client/src/ui/ace-review.js.part",
+    "web_client/src/ui/correction.js.part",
     "web_client/src/ui/controller.js.part"
   ]
 }

@@ -133,3 +133,9 @@ reports/m31_v223/*.jsonl
 # Kaggle packaging output (tools/kaggle/pack_p3_code.py)
 dist/kaggle_p3_code/
 dist/kaggle_p3_kernel/
+
+# Local BDD images, labels and review exports; never publish real training data.
+/data/local/
+
+# Repository runbook, not local runtime output.
+!docs/runbooks/Correction_Counts.txt

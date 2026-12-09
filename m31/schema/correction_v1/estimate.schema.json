@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m31.correction.estimate.v1",
+  "title": "GT-free correction estimate, separate from PAL/S2 v1",
+  "type": "object",
+  "required": ["schema_version", "status", "reason", "unit", "estimates", "component_status", "boxes", "interval", "interval_status"],
+  "properties": {
+    "schema_version": {"const": "m31.correction.estimate.v1"},
+    "status": {"enum": ["available", "partial", "unavailable", "stale"]},
+    "reason": {"type": "string"},
+    "unit": {"const": "t04_edit_unit"},
+    "estimates": {
+      "type": "object",
+      "required": ["delete_boxes", "edited_boxes", "relabel_operations", "resize_operations", "both_boxes", "add_boxes", "visible_edit_units", "total_edit_units"],
+      "additionalProperties": {"anyOf": [{"type": "number", "minimum": 0}, {"type": "null"}]}
+    },
+    "component_status": {
+      "type": "object",
+      "required": ["delete_boxes", "edited_boxes", "relabel_operations", "resize_operations", "both_boxes", "add_boxes", "visible_edit_units", "total_edit_units"],
+      "additionalProperties": {"enum": ["available", "partial", "unavailable"]}
+    },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["box_id", "probabilities", "target"],
+        "properties": {
+          "box_id": {"type": "string"},
+          "target": {"const": "t04_primary_snapshot:pair0.50:keep0.75"},
+          "probabilities": {
+            "type": "object",
+            "required": ["TP", "delete", "relabel", "resize", "both"],
+            "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        }
+      }
+    },
+    "interval": {"type": "null"},
+    "interval_status": {"const": "not_supported"}
+  }
+}

@@ -44,7 +44,9 @@ jobs:
 
       - name: Check BBox widget and CVAT write contracts
         if: ${{ !cancelled() }}
-        run: node tests/contract/bbox_widget.cjs
+        run: |
+          node tests/contract/bbox_widget.cjs
+          node tests/contract/correction_widget.cjs
 
   pytest:
     name: Pytest (Windows, Python 3.12)
@@ -71,19 +73,21 @@ jobs:
             requirements.txt
             requirements/runtime.txt
             requirements/pal.txt
+            requirements/correction.txt
             requirements/t09.txt
             requirements/t13.txt
 
       - name: Install test dependencies
         run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
-          python -m pip install -r requirements/pal.txt -r requirements/t13.txt 'ultralytics==8.4.215' pytest httpx pycocotools scipy 'pandera[pandas]'
+          python -m pip install -r requirements/pal.txt -r requirements/correction.txt -r requirements/t13.txt 'ultralytics==8.4.215' pytest httpx pycocotools scipy 'pandera[pandas]'
 
       - name: Run tests
         # Offline checks for the supported PAL/BBox scope. Research/model jobs
         # retain separate commands and require their real frozen artifacts.
         run: >-
           python -m pytest -q tests/contract tests/test_pal_data_contract.py
+          tests/test_correction_counts.py
           tests/test_t09_api.py tests/test_t09_rules.py tests/test_targets.py
           tests/test_label_critic_and_temporal.py tests/test_embedding_slice_and_mining.py
           tests/test_data_contract.py tests/test_qa_audit.py tests/test_universal_autoqc.py tests/test_golden_dataset.py
