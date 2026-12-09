@@ -1,6 +1,6 @@
 # Báo cáo tiếp nhận & kiểm chứng gói PAL từ P3 (`P3_to_P2_round1_v2.zip`)
 
-> **Thời điểm kiểm tra:** `2026-12-09 01:06 (SE Asia Standard Time)`  
+> **Thời điểm kiểm tra:** `2026-12-09 10:09 (SE Asia Standard Time)`  
 > **Người thực hiện (P5):** Đỗ Huy Kiên (`v223/eval`)  
 > **Run / Source Round:** `shared_round1_seed31_p1` (vòng `1` → chọn vòng `2`) · Checkpoint SHA-256: `348644f1d17d`
 

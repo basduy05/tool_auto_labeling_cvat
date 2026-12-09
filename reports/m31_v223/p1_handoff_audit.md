@@ -1,6 +1,6 @@
 # Báo cáo tiếp nhận & kiểm chứng gói inference `Test` từ P1 (`P1_to_P5_Random_Test.zip`)
 
-> **Thời điểm kiểm tra:** `2026-12-09 01:07 (SE Asia Standard Time)`  
+> **Thời điểm kiểm tra:** `2026-12-09 10:10 (SE Asia Standard Time)`  
 > **Người thực hiện (P5):** Đỗ Huy Kiên (`v223/eval`)  
 > **Nhánh AL:** `random` · seed `31` · **5** checkpoint trên **1.000** ảnh `Test` đã khóa
 
@@ -49,11 +49,12 @@
 - **Quy ước** (khóa tại `reports/m31_v223/ap_test_prereg_addendum.md` *trước khi* có GT Test): quy ước `ap_per_class` của Ultralytics 8.4 — ghép tham lam theo `conf` giảm dần, cùng lớp, IoU ≥ 0.50; bao lồi precision; trapz 101 điểm; precision = 0 sau recall đạt được cuối; lớp không có GT không vào trung bình (`ultralytics_8.4_ap_per_class_replica_iou50`).
 - `map50_all` = trung bình AP@0.5 trên 10 lớp BDD10, toàn bộ 1.000 ảnh `Test` (từ cache `conf=0.001`). **Tuyệt đối không** dùng S1 `conf=0.30` để tính mAP.
 - `ap50_scope` = AP@0.5 của lớp trọng tâm trên các ảnh thuộc điều kiện trọng tâm (mặc định `pedestrian × night`) — cần `timeofday` của từng ảnh `Test` từ P4.
-- Vòng 1: `map50_all=0.258538` (18.490 GT, 269.056 prediction), `ap50_scope`=*(chưa có GT của lớp trọng tâm trong ô hoặc chưa có metadata điều kiện)*.
-- Vòng 2: `map50_all=0.297027` (18.490 GT, 262.390 prediction), `ap50_scope`=*(chưa có GT của lớp trọng tâm trong ô hoặc chưa có metadata điều kiện)*.
-- Vòng 3: `map50_all=0.32245` (18.490 GT, 265.966 prediction), `ap50_scope`=*(chưa có GT của lớp trọng tâm trong ô hoặc chưa có metadata điều kiện)*.
-- Vòng 4: `map50_all=0.332994` (18.490 GT, 262.044 prediction), `ap50_scope`=*(chưa có GT của lớp trọng tâm trong ô hoặc chưa có metadata điều kiện)*.
-- Vòng 5: `map50_all=0.342635` (18.490 GT, 267.615 prediction), `ap50_scope`=*(chưa có GT của lớp trọng tâm trong ô hoặc chưa có metadata điều kiện)*.
+- Số ảnh `Test` thuộc điều kiện trọng tâm: `382`.
+- Vòng 1: `map50_all=0.258538` (18.490 GT, 269.056 prediction), `ap50_scope=0.367794`.
+- Vòng 2: `map50_all=0.297027` (18.490 GT, 262.390 prediction), `ap50_scope=0.39207`.
+- Vòng 3: `map50_all=0.32245` (18.490 GT, 265.966 prediction), `ap50_scope=0.41801`.
+- Vòng 4: `map50_all=0.332994` (18.490 GT, 262.044 prediction), `ap50_scope=0.425484`.
+- Vòng 5: `map50_all=0.342635` (18.490 GT, 267.615 prediction), `ap50_scope=0.399284`.
 
 ## 6. Cập nhật `al_round_metrics.csv`
 

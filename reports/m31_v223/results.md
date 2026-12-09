@@ -1,6 +1,6 @@
 # Báo cáo đánh giá tự sinh M31 × PAL (v2.23)
 
-> **Tạo tự động lúc:** `2026-12-08T18:07:21.195463+00:00`  
+> **Tạo tự động lúc:** `2026-12-09T03:10:59.400422+00:00`  
 > **Run / Round:** `random_seed31_s1_pal_eval_test_round1` (round `1`) · **Detector:** `yolo11s_bdd10_random_round1` (`weights_sha256=348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783`)  
 > **Loại dữ liệu:** `DỮ LIỆU THẬT — ghép từ các gói bàn giao P1 · P3 · P4 (bảng Mục 0)`  
 > **Phạm vi trọng tâm (Q13):** `pedestrian × night` · **Split đánh giá:** `test` (`N=1000` ảnh)  
@@ -17,12 +17,10 @@
 | `S1` trên `Calib` (500 ảnh) — Bước 0.7 (P1) | P1 | `s1_calib.jsonl` · SHA-256 `8f3b6edac9cd` | ĐÃ KIỂM CHỨNG |
 | `B_full` T-04 primary (`0.50/0.75`) từng ảnh (P4) | P4 | `origin/v223/data@4fe6a8d` · `reports/m31_v223/edit_cost_test_round1.jsonl` · SHA-256 `531e45727e60` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
 | `GT Test` — cần cho Brier/ECE, mAP@0.5, Fig. 2 (P4) | P4 | data\v223\pal_v223_gt · 1000 ảnh | CÓ |
-| Thuộc tính ảnh `timeofday`/`weather`/`scene` — cần cho ô phạm vi (P4) | P4 | — · 0 ảnh | **CHƯA CÓ** |
+| Thuộc tính ảnh `timeofday`/`weather`/`scene` — cần cho ô phạm vi (P4) | P4 | ..\test_slice_metadata.jsonl · 1000 ảnh | CÓ |
 | Chính sách `effort_proxy` (khóa trên `Calib`) | P5 | `calib_effort_policy_v1.json` · `calib_efp_q50_q85_r1:8d142ac66964` · khóa trên `calib` | ĐÃ KHÓA TRÊN `CALIB` |
 | Phạm vi trọng tâm Q13 (`scope_v2.23.json`) | P4 | `origin/v223/data@4fe6a8d` · `m31/scope_v2.23.json` · SHA-256 `453468d49dfd` | GIỮ MẶC ĐỊNH Q13 |
 | Tiêm lỗi bản nhỏ — Bước 6.4 | P4 | `origin/v223/data@4fe6a8d` · `reports/m31_v223/fault_injection_round1.json` · SHA-256 `dd7e4f9ac92f` | ĐÃ KIỂM CHỨNG |
-
-**Đang chặn các phép đo sau** (không suy diễn, không thay thế bằng số giả): ô phạm vi `pedestrian × night` và `ap50_scope` (cần thuộc tính ảnh của `Test`).
 
 ---
 
@@ -91,7 +89,7 @@
 |---|---:|---:|---:|---:|---:|---:|---|
 | Toàn bộ `Test` (10 lớp) | 10233 / 10233 | 0.1609 | 0.1769 | 0.0160 | 0.0815 | 0.1390 | 0.7555 vs 0.7200 |
 | Riêng lớp `pedestrian` (mọi điều kiện) | 537 / 537 | 0.1695 | 0.1900 | 0.0205 | 0.0973 | 0.1794 | 0.7393 vs 0.7058 |
-| Ô phạm vi `pedestrian × night` | 0 / 0 | N/A | N/A | N/A | N/A | N/A | N/A |
+| Ô phạm vi `pedestrian × night` | 129 / 129 | 0.1867 | 0.1921 | 0.0054 | 0.1417 | 0.1484 | 0.7054 vs 0.7287 |
 
 ### 3.1 Bảng hiệu chuẩn 10 nhóm (Toàn bộ tập đánh giá)
 
@@ -130,11 +128,11 @@
 
 | Phương pháp | Vòng | Số ảnh nhãn | Seeds | mAP@0.5 Test (%) | AP@0.5 ô phạm vi (%) | % ảnh lớp hiếm | TG chọn (s) | TG train (phút) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `initial_shared` | 1 | 250 | 1 | 25.85 | N/A | N/A | N/A | 5.44 |
-| `random` | 2 | 500 | 1 | 29.70 | N/A | N/A | N/A | 9.75 |
-| `random` | 3 | 750 | 1 | 32.25 | N/A | N/A | N/A | 14.45 |
-| `random` | 4 | 1000 | 1 | 33.30 | N/A | N/A | N/A | 19.10 |
-| `random` | 5 | 1250 | 1 | 34.26 | N/A | N/A | N/A | 23.55 |
+| `initial_shared` | 1 | 250 | 1 | 25.85 | 36.78 | N/A | N/A | 5.44 |
+| `random` | 2 | 500 | 1 | 29.70 | 39.21 | N/A | N/A | 9.75 |
+| `random` | 3 | 750 | 1 | 32.25 | 41.80 | N/A | N/A | 14.45 |
+| `random` | 4 | 1000 | 1 | 33.30 | 42.55 | N/A | N/A | 19.10 |
+| `random` | 5 | 1250 | 1 | 34.26 | 39.93 | N/A | N/A | 23.55 |
 
 ---
 

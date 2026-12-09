@@ -7,6 +7,24 @@
 
 ---
 
+## Lượt 3d — Nhận `test_slice_metadata.jsonl` từ P4: mở khóa ô `pedestrian × night` (điểm chặn cuối cùng)
+
+**Thời điểm:** `2026-12-09` (buổi sáng). Đầu vào: [`../test_slice_metadata.jsonl`](../test_slice_metadata.jsonl) (SHA-256 `b98c9b5606ba…`, 1.500 dòng = 1.000 Test + 500 Calib).
+
+1. **Kiểm chứng đầu vào — PASS toàn bộ:** đúng 1.500 `image_id` của split `test`+`calib` trong S3, không trùng, đủ 3 trường `timeofday/weather/scene` (giá trị gốc BDD100K, gồm cả `dawn/dusk` và `undefined` — giữ nguyên không làm sạch tùy tiện); **kiểm tra chéo: 71 ảnh đêm Calib khớp tuyệt đối** `n_condition_images: 71` trong `calib_slice_matrix_round1.json` của P4 → cùng nguồn nhãn; Test có **382 ảnh đêm**.
+2. **Chạy lại một lệnh** (thêm `--metadata ../test_slice_metadata.jsonl`) — toàn bộ pipeline + Bước 0.7 + 5 PNG tái sinh trong ~2 phút.
+3. **Kết quả đã mở khóa:**
+   - **`ap50_scope` (AP@0.5 của `pedestrian` trên 382 ảnh đêm Test)** điền đủ 5 vòng: **36.78 → 39.21 → 41.80 → 42.55 → 39.93%** — thấy rõ đường học lên đến vòng 4 và giảm ở vòng 5 (quy mô lớp nhỏ nên phương sai cao, đúng như dự báo trong phụ lục đăng ký trước).
+   - **Bảng hiệu chuẩn ô `pedestrian × night`** (129 box đêm): Brier `p_tp` = **0.1867** < conf thô 0.1921; ECE 0.1417 vs 0.1484; Acc@0.5 0.7054 vs 0.7287 (conf nhỉnh hơn ở ô nhỏ mẫu — ghi nhận trung thực).
+   - **`al_map_curve.png` vẽ đủ 2 panel** (Overall BDD10 + Target Slice `pedestrian × night`).
+   - **Bước 0.7 cập nhật lần cuối:** `linear_cpu` giờ dùng đủ features metadata như thiết kế T-13 gốc — Spearman ρ = **0.7543** (trước khi có metadata: 0.7495), Box Brier 0.1528 / AUROC 0.8000 / MAE 4.7951. Đây là số so sánh trực tiếp (apples-to-apples) với T-13 v3 cũ 0.8023.
+   - Khối „Đang chặn các phép đo" trong `results.md` **không còn tồn tại** — P5 không còn đầu vào nào bị thiếu.
+4. **Kiểm chứng:** 16/16 tests PASSED.
+
+**→ Toàn bộ đầu vào P5 đã đủ 100%. Các phần chưa có (Entropy/PAL vòng 2–5, ObjectLab Q17) là phần nhóm đã thống nhất tạm dừng/dời, không phải thiếu dữ liệu.**
+
+---
+
 ## Lượt 3c — Nhận `s1_calib.jsonl` từ P1, hoàn tất Bước 0.7 (bảng Trước/Sau leakage)
 
 **Thời điểm:** `2026-12-09 01:07`. Đầu vào: [`../s1_calib.jsonl`](../s1_calib.jsonl) (SHA-256 `8f3b6edac9cd…`, 500 dòng, 5.561 box).
