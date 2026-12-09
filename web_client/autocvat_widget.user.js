@@ -83,7 +83,7 @@
                 <h3 id="autocvat-ace-image-title"></h3>
                 <p id="autocvat-ace-route"></p>
                 <div class="autocvat-row autocvat-check"><label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm trên ảnh</label>
-                    <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần kiểm tra</label><button id="autocvat-ace-zoom-reset">Toàn ảnh</button></div>
+                    <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần kiểm tra</label><label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label><button id="autocvat-ace-zoom-reset">Toàn ảnh</button></div>
                 <div id="autocvat-ace-canvas"></div>
                 <p id="autocvat-ace-legend" class="note"></p>
                 <div id="autocvat-ace-boxes" class="autocvat-scroll"></div>
@@ -98,6 +98,8 @@
                 <button id="autocvat-ace-delete">Xem lại &amp; xác nhận xóa</button><button id="autocvat-ace-clear-selection">Bỏ chọn tất cả</button>
             </div>
             <button id="autocvat-ace-undo-delete">Hoàn tác lần xóa box gần nhất</button>
+            <p id="autocvat-ace-op-status" class="ace-op" role="status" aria-live="polite"></p>
+            <button id="autocvat-ace-op-recheck" hidden>Kiểm tra lại thao tác dang dở</button>
             <h3>Báo cáo &amp; xuất</h3>
             <button id="autocvat-ace-report">Báo cáo theo nhãn</button><button id="autocvat-ace-work">Thao tác review đã ghi nhận</button>
             <div id="autocvat-ace-report-box" class="autocvat-scroll"></div>
@@ -128,7 +130,7 @@
         #autocvat-widget-root .autocvat-check label{display:flex;align-items:center;gap:4px}#autocvat-widget-root .autocvat-check input{display:inline;width:auto;margin:0}
         #autocvat-ace-canvas svg{width:100%;display:block;background:#1d2433}#autocvat-ace-canvas rect{cursor:pointer}
         #autocvat-widget-root tr[data-active=true] td{background:#fff3c4}#autocvat-widget-root tr[data-clickable=true]{cursor:pointer}
-        #autocvat-widget-root .ace-box{border:1px solid #dce2eb;border-radius:6px;padding:6px;margin:4px 0}#autocvat-widget-root .ace-box[data-active=true]{border-color:#165cbd;box-shadow:0 0 0 2px #165cbd55}
+        #autocvat-widget-root .ace-box{border:1px solid #dce2eb;border-radius:6px;padding:6px;margin:4px 0}#autocvat-widget-root .ace-box[data-active=true]{border-color:#165cbd;box-shadow:0 0 0 2px #165cbd55}#autocvat-widget-root .ace-box[data-state=selected],#autocvat-widget-root .ace-box[data-state=deleting]{border-color:#dc2626;background:#fef2f2}#autocvat-widget-root .ace-box[data-state=delete_failed]{border-color:#b91c1c;border-style:dashed}#autocvat-widget-root .ace-state{font-weight:600}#autocvat-widget-root .ace-op{white-space:pre-wrap;margin:4px 0}#autocvat-widget-root .ace-op[data-error=true]{color:#b91c1c}
         #autocvat-widget-root .ace-tag{display:inline-block;border-radius:4px;padding:0 5px;margin-right:4px;font-size:11px;border:1px solid}
         #autocvat-widget-root .ace-lv-check_first{color:#9a3412;border-color:#ea580c;background:#fff1e6}#autocvat-widget-root .ace-lv-has_hint{color:#854d0e;border-color:#ca8a04;background:#fefce8}
         #autocvat-widget-root .ace-lv-less_flagged{color:#1e4d3a;border-color:#4d8f6f;background:#eef7f2}#autocvat-widget-root .ace-lv-unscored,#autocvat-widget-root .ace-lv-stale,#autocvat-widget-root .ace-lv-unknown{color:#475569;border-color:#94a3b8;background:#f1f5f9}
@@ -161,16 +163,100 @@
         return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
     }
 
+    function cvatFieldErrors(body, prefix = '') {
+        // {"shapes": [{"label_id": ["This field is required."]}]} -> "shapes[0].label_id: This field is required."
+        if (body == null) return '';
+        if (typeof body === 'string') return prefix ? `${prefix}: ${body}` : body;
+        if (Array.isArray(body)) {
+            if (body.every(x => typeof x === 'string')) return (prefix ? `${prefix}: ` : '') + body.join(' ');
+            return body.map((x, i) => cvatFieldErrors(x, `${prefix}[${i}]`)).filter(Boolean).join('; ');
+        }
+        if (typeof body === 'object') {
+            return Object.entries(body).map(([k, v]) => cvatFieldErrors(v, prefix ? `${prefix}.${k}` : k)).filter(Boolean).join('; ');
+        }
+        return String(body);
+    }
+
     async function cvatJson(path, options = {}) {
-        const headers = {...(options.headers || {})};
-        if (options.method && options.method !== 'GET') {
+        const {timeoutMs, ...fetchOptions} = options;
+        const method = fetchOptions.method || 'GET';
+        const headers = {...(fetchOptions.headers || {})};
+        if (method !== 'GET') {
             headers['Content-Type'] = 'application/json';
             const token = getCsrfToken();
             if (token) headers['X-CSRFToken'] = token;
         }
-        const response = await fetch(path, {...options, credentials: 'include', headers});
-        if (!response.ok) throw new Error(`CVAT HTTP ${response.status}: ${(await response.text()).slice(0, 250)}`);
-        return response.json();
+        const controller = timeoutMs && typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        let response;
+        try {
+            response = await fetch(path, {...fetchOptions, ...(controller ? {signal: controller.signal} : {}),
+                credentials: 'include', headers});
+        } catch (error) {
+            // No HTTP status: a write may or may not have reached CVAT. Callers must not resend blindly.
+            const err = new Error(`Không nhận được phản hồi CVAT cho ${method} ${path} (` +
+                (controller?.signal.aborted ? `hết ${Math.round(timeoutMs / 1000)}s chờ` : error.message) + ')');
+            err.outcomeUnknown = method !== 'GET';
+            throw err;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+        if (!response.ok) {
+            const text = await response.text();
+            let body; try { body = JSON.parse(text); } catch { body = text; }
+            const err = new Error(`CVAT HTTP ${response.status} cho ${method} ${path}: ` +
+                (cvatFieldErrors(body) || String(text).slice(0, 250) || response.statusText));
+            err.status = response.status; err.body = body;
+            throw err;
+        }
+        const text = await response.text();
+        try { return text ? JSON.parse(text) : null; } catch { return null; }
+    }
+
+    // ---- content digest: conflict detection that does not rely on `version` (CVAT may always return 0)
+    function canonicalJson(value) {
+        if (Array.isArray(value)) {
+            const items = value.map(canonicalJson);
+            const key = ['id', 'spec_id'].find(k => items.length && items.every(x => x && typeof x === 'object' && !Array.isArray(x) && k in x));
+            if (key) items.sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+            return items;
+        }
+        if (value && typeof value === 'object') {
+            const out = {};
+            for (const k of Object.keys(value).sort()) out[k] = canonicalJson(value[k]);
+            return out;
+        }
+        return value;
+    }
+    function hashText(text) {
+        let a = 0x811c9dc5, b = 0x01000193 ^ text.length;
+        for (let i = 0; i < text.length; i++) {
+            const c = text.charCodeAt(i);
+            a = Math.imul(a ^ c, 0x01000193) >>> 0;
+            b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; b ^= b >>> 15;
+        }
+        return a.toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0') + ':' + text.length;
+    }
+    function annotationDigest(data, excludeShapeIds = null) {
+        // every field the job returns (shapes, tracks, tags, other keys) except `version`
+        const {version, ...rest} = data || {};
+        if (excludeShapeIds) rest.shapes = (rest.shapes || []).filter(s => !excludeShapeIds.has(s.id));
+        return hashText(JSON.stringify(canonicalJson(rest)));
+    }
+    function shapeContentKey(shape) {
+        const {id, ...rest} = shape || {};
+        if (Array.isArray(rest.elements)) rest.elements = rest.elements.map(({id: _id, ...e}) => e);
+        return JSON.stringify(canonicalJson(rest));
+    }
+    function shapeMatchKey(shape) {
+        // identity of a restored shape: everything except id and `source` (CVAT may set source itself on create)
+        const {source, ...rest} = shape || {};
+        return shapeContentKey(rest);
+    }
+    function shapeRestorePayload(shape) {
+        const {id, ...rest} = shape;
+        if (Array.isArray(rest.elements)) rest.elements = rest.elements.map(({id: _id, ...e}) => e);
+        return JSON.parse(JSON.stringify(rest));
     }
 
     async function loadJobContext() {
@@ -383,14 +469,15 @@
             created.some(s => !Number.isInteger(s.id) || existing.has(s.id))) {
             throw new Error('CVAT đã nhận request nhưng danh sách ID mới chưa xác minh được. Không gửi lại; hãy kiểm tra Job.');
         }
-        created.forEach((shape, index) => {
-            const wanted = requested[index];
-            if (shape.type !== 'rectangle' || shape.label_id !== wanted.label_id || shape.frame !== wanted.frame ||
-                JSON.stringify(shape.points) !== JSON.stringify(wanted.points)) {
-                throw new Error('Kết quả CVAT không khớp preview. Không tự gửi lại request.');
-            }
+        // Match by content, not by response order.
+        const sig = s => JSON.stringify([s.type, s.frame, s.label_id, s.points]);
+        const left = [...created];
+        const ordered = requested.map(wanted => {
+            const k = left.findIndex(shape => sig(shape) === sig(wanted));
+            if (k < 0) throw new Error('Kết quả CVAT không khớp preview. Không tự gửi lại request.');
+            return left.splice(k, 1)[0];
         });
-        return created;
+        return ordered;
     }
 
     async function applyBBoxPreview(preview) {
@@ -427,12 +514,17 @@
         await assertSavedContext(undo.jobId);
         const path = `/api/jobs/${undo.jobId}/annotations/`;
         const current = await cvatJson(path);
-        if (current.version !== undo.version || undo.created.some(item =>
-            JSON.stringify((current.shapes || []).find(s => s.id === item.id)) !== JSON.stringify(item.shape))) {
-            throw new Error('Job đã thay đổi sau lần thêm BBox; không hoàn tác tự động.');
+        // So nội dung từng shape đã tạo (không dựa vào version: CVAT có thể luôn trả 0).
+        const targets = undo.created.map(item => (current.shapes || []).find(s => s.id === item.id));
+        if (targets.some((shape, i) => !shape || shapeContentKey(shape) !== shapeContentKey(undo.created[i].shape))) {
+            throw new Error('Shape do lần thêm BBox tạo ra đã bị sửa hoặc xóa; không hoàn tác tự động.');
         }
-        await cvatJson(path + '?action=delete', {method: 'PATCH', body: JSON.stringify({version: current.version,
-            shapes: undo.created.map(item => ({id: item.id}))})});
+        // Serializer CVAT kiểm tra cả type/frame/label_id/points: gửi nguyên shape đã xác minh, không chỉ {id}.
+        await cvatJson(path + '?action=delete', {method: 'PATCH', timeoutMs: 30000,
+            body: JSON.stringify({version: current.version, shapes: targets})});
+        const after = await cvatJson(path);
+        const ids = new Set(targets.map(s => s.id));
+        if ((after.shapes || []).some(s => ids.has(s.id))) throw new Error('CVAT trả thành công nhưng shape vẫn còn; kiểm tra Job.');
         sessionStorage.removeItem(UNDO_KEY);
     }
     function parsePalAssessments(text) {
@@ -482,9 +574,12 @@
     const ACE_SESSION_KEY = 'autocvat_ace_session_v1';
     const ACE_UNDO_KEY = 'autocvat_ace_delete_undo_v1';
     const ACE_IDLE_CAP_MS = 120000;
+    const ACE_OP_KEY = 'autocvat_ace_op_journal_v1';     // last delete/undo operation, written before each mutation
+    const ACE_SYNC_KEY = 'autocvat_ace_sync_digest_v1';  // content digest of the job at the last ACE sync
+    const ACE_WRITE_TIMEOUT_MS = Number(window.__AUTOCVAT_WRITE_TIMEOUT_MS__) || 30000;
     const ace = {profiles: [], evalId: null, status: null, page: 1, pageSize: 20, queue: null, image: null,
         selectedBox: null, zoom: null, selection: new Map(), poll: null, review: null, imageUrl: null,
-        frameMeta: null, storeUnsub: null, needBaseline: false};
+        frameMeta: null, storeUnsub: null, needBaseline: false, busy: false, deleting: new Set(), failedDelete: new Map()};
     const HINT_VI = {suspected_spurious: 'Nghi box thừa/sai', suspected_duplicate: 'Nghi trùng box',
         class_conflict: 'Nghi xung đột lớp', localization_mismatch: 'Nghi vị trí/tỷ lệ box cần kiểm tra',
         suspected_missed: 'Nghi bỏ sót (cảnh báo toàn ảnh)'};
@@ -609,7 +704,7 @@
         // Kết quả cũ không được hiển thị như thể thuộc lần đánh giá mới.
         stopPolling();
         ace.evalId = null; ace.status = null; ace.queue = null; ace.image = null; ace.selectedBox = null; ace.zoom = null;
-        ace.selection.clear(); ace.page = 1; ace.needBaseline = false;
+        ace.selection.clear(); ace.page = 1; ace.needBaseline = false; ace.deleting.clear(); ace.failedDelete.clear();
         element('ace-queue').replaceChildren(); element('ace-boxes').replaceChildren(); element('ace-canvas').replaceChildren();
         element('ace-report-box').replaceChildren(); element('ace-box-detail').replaceChildren();
         element('ace-queue-box').hidden = true; element('ace-image-box').hidden = true; element('ace-delete-box').hidden = true;
@@ -699,7 +794,8 @@
             tr.appendChild(el('td', ROUTE_VI[r.route_proxy] || 'Kiểm tra đầy đủ/thủ công'));
             tr.appendChild(el('td', r.effort_score == null ? 'Chưa có điểm' : fmt(r.effort_score)));
             tr.appendChild(el('td', r.quality_score == null ? '—' : fmt(r.quality_score, 0) + '/100'));
-            tr.appendChild(el('td', `${r.n_boxes} (${r.n_review_boxes})`));
+            tr.appendChild(el('td', `${r.n_boxes - (r.n_boxes_removed || 0)} (${r.n_review_boxes})` +
+                (r.n_boxes_removed ? ` · ${r.n_boxes_removed} đã xóa/loại` : '')));
             const st = STATUS_VI[r.status] || r.status;
             tr.appendChild(el('td', (r.status === 'no_detection' ? 'Không có detection – xem toàn ảnh' : st) +
                 (r.error ? ` · ${r.error.code}` : '') + (r.stale ? ' · đã sửa, điểm cũ' : ''), {title: r.error?.message || ''}));
@@ -753,8 +849,6 @@
         if (ace.image?.image_id !== imageId) finishReviewTimer(false);
         ace.image = detail; ace.selectedBox = null; if (!keepZoom) ace.zoom = null;
         element('ace-image-box').hidden = false;
-        element('ace-image-title').textContent = `Ảnh ${detail.image_id} · frame ${detail.frame ?? '—'} · ${STATUS_VI[detail.status] || detail.status} · ` +
-            REVIEW_VI[detail.review_status];
         const r = detail.route;
         element('ace-route').textContent = `${r.label}: ${r.why} ${r.validation_note} ${r.note}` +
             detail.region_hints.map(h => ` · ${h.label}: ${h.note}`).join('') +
@@ -774,42 +868,95 @@
         if (ace.queue) renderQueue(ace.queue);
     }
 
+    function boxKey(b) { return `${ace.image.image_id}|${b.box_id}`; }
+    function boxState(b) {
+        // One state per box: never "Giữ" and "Đã xóa" at the same time.
+        const key = boxKey(b);
+        if (b.cvat?.state === 'deleted') return {code: 'deleted', label: 'Đã xóa trên CVAT'};
+        if (b.decision === 'marked_delete') return {code: 'local_marked', label: 'Đã đánh dấu loại (prediction cục bộ, không có trên CVAT)'};
+        if (ace.deleting.has(key)) return {code: 'deleting', label: 'Đang xóa…'};
+        if (ace.failedDelete.has(key)) return {code: 'delete_failed', label: 'Xóa thất bại: ' + ace.failedDelete.get(key)};
+        if (ace.selection.has(key)) return {code: 'selected', label: 'Đã chọn xóa (chưa ghi)'};
+        if (['relabeled', 'geometry_changed'].includes(b.cvat?.state)) return {code: 'edited', label: cvatStateText(b.cvat)};
+        if (b.decision === 'keep') return {code: 'kept', label: 'Đã giữ'};
+        return {code: 'present', label: ''};
+    }
+    const isRemoved = b => ['deleted', 'local_marked'].includes(boxState(b).code);
+    const compareMode = () => !!element('ace-compare').checked;
     function visibleBoxes() {
+        if (compareMode()) return ace.image.boxes;          // "trước sửa": every original prediction
         const only = element('ace-only-review').checked;
-        return ace.image.boxes.filter(b => !only || b.hints.length || b.hints_before_edit.length || b.priority.level === 'check_first');
+        return ace.image.boxes.filter(b => !isRemoved(b) &&
+            (!only || b.hints.length || b.hints_before_edit.length || b.priority.level === 'check_first'));
     }
     function scoreText(b) {
+        if (compareMode()) {
+            const p = b.p_tp ?? b.p_tp_before_edit;
+            return p == null ? 'Trước sửa: chưa có điểm' : `Trước sửa: điểm box ${Math.round(p * 100)}/100`;
+        }
         return b.score_100 == null ? `Chưa có điểm · ${b.unscored_reason || 'không rõ lý do'}` : `Điểm box: ${b.score_100}/100`;
     }
+    function imageCounts() {
+        const all = ace.image.boxes;
+        return {total: all.length, deleted: all.filter(b => boxState(b).code === 'deleted').length,
+            local: all.filter(b => boxState(b).code === 'local_marked').length,
+            current: all.filter(b => !isRemoved(b)).length};
+    }
+    function renderImageTitle() {
+        const d = ace.image, c = imageCounts();
+        element('ace-image-title').textContent = `Ảnh ${d.image_id} · frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ` +
+            `${REVIEW_VI[d.review_status]} · ${c.current} box hiện có` + (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') +
+            (c.local ? ` · ${c.local} đã loại cục bộ` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
+    }
     function renderBoxes() {
+        renderImageTitle();
         const host = element('ace-boxes'); host.replaceChildren();
         const tip = ace.image.tp_event + ' Bộ chấm: CLC chưa hiệu chỉnh thêm (calibration_status uncalibrated); ' +
             'kiểm chứng trên Test độc lập xem trong Báo cáo. Đây là điểm ước lượng, không phải accuracy đã đo.';
         const list = visibleBoxes();
-        if (!list.length) host.appendChild(el('p', ace.image.boxes.length ? 'Không có box cần kiểm tra theo bộ lọc.' :
+        if (compareMode()) host.appendChild(el('p', 'Chế độ đối chiếu: hiện mọi prediction ban đầu và điểm trước sửa; không phải trạng thái hiện tại trên CVAT.', {className: 'note'}));
+        if (!list.length) host.appendChild(el('p', ace.image.boxes.length ? 'Không có box hiện có cần kiểm tra theo bộ lọc.' :
             'Ảnh không có detection: cần xem toàn ảnh, thuật toán không định vị vật bị bỏ sót.'));
-        for (const b of list) {
-            const card = el('div', null, {className: 'ace-box'});
-            card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id);
-            card.appendChild(el('strong', `Box #${b.short_id} · ${b.class_name}`));
-            const line = el('div');
-            line.appendChild(el('span', scoreText(b), {title: tip}));
+        for (const b of list) host.appendChild(boxCard(b, tip));
+        const removed = compareMode() ? [] : ace.image.boxes.filter(isRemoved);
+        if (removed.length) {
+            host.appendChild(el('strong', `Đã xóa / đã loại (${removed.length}) — không còn là annotation hiện tại`));
+            for (const b of removed) {
+                const st = boxState(b);
+                const before = b.p_tp_before_edit ?? b.p_tp;
+                host.appendChild(el('div', `#${b.short_id} · ${b.class_name} · ${st.label}` +
+                    (before != null ? ` · điểm trước sửa ${Math.round(before * 100)}/100 (chỉ để đối chiếu)` : ''), {className: 'note'}));
+            }
+        }
+    }
+    function boxCard(b, tip) {
+        const st = boxState(b);
+        const card = el('div', null, {className: 'ace-box'});
+        card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id); card.dataset.state = st.code;
+        card.appendChild(el('strong', `Box #${b.short_id} · ${b.class_name}`));
+        const line = el('div');
+        line.appendChild(el('span', scoreText(b), {title: tip}));
+        if (!compareMode()) {
             line.appendChild(el('span', ' · '));
             line.appendChild(el('span', b.priority.label, {className: `ace-tag ace-lv-${b.priority.level}`, title: b.priority.source || ''}));
-            card.appendChild(line);
-            const hints = b.hints.length ? b.hints : b.hints_before_edit;
-            if (hints.length) card.appendChild(el('div', (b.hints.length ? 'Gợi ý: ' : 'Gợi ý trước khi sửa: ') + hints.map(h => h.label).join(' · ')));
-            if (b.cvat?.state && b.cvat.state !== 'mapped') card.appendChild(el('div', `CVAT: ${cvatStateText(b.cvat)}`, {className: 'note'}));
-            const key = `${ace.image.image_id}|${b.box_id}`;
-            const bar = el('div');
-            bar.appendChild(el('button', 'Phóng to', {onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
-            bar.appendChild(el('button', b.decision === 'keep' ? 'Đã giữ' : 'Giữ', {onclick: ev => { ev.stopPropagation?.(); guarded(() => keepBox(b)); }}));
-            bar.appendChild(el('button', ace.selection.has(key) ? 'Bỏ chọn xóa' : 'Chọn xóa', {onclick: ev => { ev.stopPropagation?.(); toggleDelete(b); }}));
-            bar.appendChild(el('button', 'Chi tiết', {onclick: ev => { ev.stopPropagation?.(); selectBox(b.box_id); showDetail(b); }}));
-            card.appendChild(bar);
-            card.addEventListener('click', () => selectBox(b.box_id));
-            host.appendChild(card);
         }
+        card.appendChild(line);
+        const hints = b.hints.length ? b.hints : b.hints_before_edit;
+        if (hints.length) card.appendChild(el('div', (b.hints.length ? 'Gợi ý: ' : 'Gợi ý trước khi sửa: ') + hints.map(h => h.label).join(' · ')));
+        if (st.label) card.appendChild(el('div', `Trạng thái: ${st.label}`, {className: 'ace-state'}));
+        else if (b.cvat?.state && b.cvat.state !== 'mapped') card.appendChild(el('div', `CVAT: ${cvatStateText(b.cvat)}`, {className: 'note'}));
+        const bar = el('div');
+        bar.appendChild(el('button', 'Phóng to', {onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
+        const editable = !compareMode() && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code);
+        if (editable) {
+            bar.appendChild(el('button', st.code === 'kept' ? 'Bỏ giữ' : 'Giữ', {onclick: ev => { ev.stopPropagation?.(); guarded(() => keepBox(b)); }}));
+            if (st.code !== 'kept') bar.appendChild(el('button', st.code === 'selected' ? 'Bỏ chọn xóa' : 'Chọn xóa',
+                {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
+        }
+        bar.appendChild(el('button', 'Chi tiết', {onclick: ev => { ev.stopPropagation?.(); selectBox(b.box_id); showDetail(b); }}));
+        card.appendChild(bar);
+        card.addEventListener('click', () => selectBox(b.box_id));
+        return card;
     }
     function cvatStateText(m) {
         return {mapped: `shape #${m.shape_id}`, unmapped: 'chưa có shape CVAT tương ứng (chỉ là prediction)',
@@ -842,7 +989,7 @@
             showDetail(b);
             backendJson(`/m31/ace/evaluations/${ace.evalId}/review`, {method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({cursor: {image_id: ace.image.image_id, box_id: boxId}})}).catch(() => {});
-            if (!fromCvat && b.cvat?.state === 'mapped') activateCvatShape(b.cvat.current_shape_id || b.cvat.shape_id);
+            if (!fromCvat && b.cvat?.state === 'mapped' && !isRemoved(b)) activateCvatShape(b.cvat.current_shape_id || b.cvat.shape_id);
         }
     }
 
@@ -875,25 +1022,33 @@
         layer.replaceChildren();
         const ns = 'http://www.w3.org/2000/svg';
         const showScores = element('ace-show-scores').checked;
+        const compare = compareMode();
         const stroke = Math.max(2, (ace.image.image_width || 1280) / 450);
         for (const b of visibleBoxes()) {
             const [x1, y1, x2, y2] = b.xyxy;
             const active = ace.selectedBox === b.box_id;
+            const st = boxState(b);
             const rect = document.createElementNS(ns, 'rect');
             const level = b.priority.level;
+            const pending = ['selected', 'deleting', 'delete_failed'].includes(st.code);
+            const color = compare ? '#cbd5e1' : pending ? '#dc2626' : (LEVEL_COLOR[level] || '#94a3b8');
+            const dash = compare ? `${stroke * 2} ${stroke * 2}` : pending ? `${stroke} ${stroke}` :
+                level === 'check_first' ? `${stroke * 4} ${stroke * 2}` : level === 'unscored' ? `${stroke} ${stroke * 2}` : '';
             for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'none',
-                stroke: LEVEL_COLOR[level] || '#94a3b8', 'stroke-width': active ? stroke * 2 : stroke,
-                'stroke-dasharray': level === 'check_first' ? `${stroke * 4} ${stroke * 2}` : level === 'unscored' ? `${stroke} ${stroke * 2}` : ''})) rect.setAttribute(k, v);
+                stroke: color, 'stroke-width': active ? stroke * 2 : stroke, 'stroke-dasharray': dash})) rect.setAttribute(k, v);
+            rect.setAttribute('data-box', b.box_id); rect.setAttribute('data-state', compare ? 'before_edit' : st.code);
             const title = document.createElementNS(ns, 'title');
-            title.textContent = `#${b.short_id} · ${b.class_name} · ${scoreText(b)} · ${b.priority.label}`;
+            title.textContent = `#${b.short_id} · ${b.class_name} · ${scoreText(b)}` + (compare ? '' : ` · ${b.priority.label}`) +
+                (st.label ? ` · ${st.label}` : '');
             rect.appendChild(title);
             rect.addEventListener('click', () => selectBox(b.box_id));
             layer.appendChild(rect);
-            if (active || showScores) {
+            if (active || showScores || compare) {
                 const label = document.createElementNS(ns, 'text');
                 for (const [k, v] of Object.entries({x: x1 + 2, y: Math.max(12, y1 - 4), fill: '#fff', stroke: '#000', 'stroke-width': 0.6,
                     'font-size': active ? stroke * 7 : stroke * 5, 'pointer-events': 'none'})) label.setAttribute(k, v);
-                label.textContent = active ? `#${b.short_id} ${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}` : `#${b.short_id}`;
+                label.textContent = compare ? `#${b.short_id} trước sửa` : active ?
+                    `#${b.short_id} ${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}` : `#${b.short_id}`;
                 layer.appendChild(label);
             }
         }
@@ -947,6 +1102,7 @@
     }
     async function keepBox(b) {
         const decision = b.decision === 'keep' ? 'none' : 'keep';
+        if (decision === 'keep' && ace.selection.delete(boxKey(b))) renderSelection();   // "Giữ" cancels "Chọn xóa"
         await backendJson(`/m31/ace/evaluations/${ace.evalId}/review`, {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({image_id: ace.image.image_id, box_decisions: {[b.box_id]: decision}})});
         await openImage(ace.image.image_id, {keepZoom: true});
@@ -970,7 +1126,8 @@
     }
 
     // ---- CVAT sync: box <-> shape mapping, observed edits, stale scores
-    async function syncCvat(phase, frames) {
+    function readSync() { return JSON.parse(sessionStorage.getItem(ACE_SYNC_KEY) || 'null'); }
+    async function syncCvat(phase, frames, {reopen = true} = {}) {
         const jobId = ace.status?.cvat?.job_id;
         if (!jobId) throw new Error('Lần đánh giá không gắn với Job CVAT.');
         if (String(jobId) !== String(getJobIdFromUrl())) throw new Error(`Mở Job ${jobId} để đồng bộ.`);
@@ -981,13 +1138,16 @@
             body: JSON.stringify({job_id: Number(jobId), version: ann.version, phase, frames: evalFrames,
                 labels: state.labels.map(l => ({id: l.id, name: l.name})),
                 shapes: (ann.shapes || []).filter(s => evalFrames.includes(s.frame))})});
+        // The box<->shape mapping the server returned was computed from exactly this read.
+        sessionStorage.setItem(ACE_SYNC_KEY, JSON.stringify({evalId: ace.evalId, jobId: String(jobId),
+            digest: annotationDigest(ann), at: new Date().toISOString()}));
         const ops = Object.values(res.images).flatMap(i => i.ops || []);
         if (phase !== 'baseline' && ace.image) {
             const mine = res.images[ace.image.image_id];
             element('ace-observed').textContent = mine ? `Thao tác quan sát được trên frame ${mine.frame} (so với lúc đánh giá): ` +
-                (mine.ops.length ? mine.ops.map(o => o.op).join(', ') : 'không có thay đổi') + `. Version CVAT ${mine.version}.` : '';
+                (mine.ops.length ? mine.ops.map(o => o.op).join(', ') : 'không có thay đổi') + '.' : '';
         }
-        if (ace.image) await openImage(ace.image.image_id, {keepZoom: true});
+        if (reopen && ace.image) await openImage(ace.image.image_id, {keepZoom: true});
         return ops;
     }
     async function allEvalFrames() {
@@ -1002,121 +1162,327 @@
         return frames;
     }
 
-    // ---- controlled delete (selected boxes only, verified mapping, version check, full undo)
+    // ---- controlled delete and undo
+    // Each mutation: verify against the content digest of the last sync (not `version`, which CVAT may always
+    // return as 0), write a recovery journal, send one PATCH with the full verified shapes, then confirm by GET.
+    // A missing response is "unverified" and is never resent automatically. The digest check runs on the
+    // client only: CVAT offers no atomic compare-and-set here, so an edit landing between our GET and our PATCH
+    // is detected only afterwards, by the verifying GET.
     function toggleDelete(b) {
-        const key = `${ace.image.image_id}|${b.box_id}`;
+        const key = boxKey(b);
+        const st = boxState(b).code;
+        if (ace.busy) throw new Error('Đang xử lý thao tác khác.');
         if (ace.selection.has(key)) ace.selection.delete(key);
-        else ace.selection.set(key, {imageId: ace.image.image_id, frame: ace.image.frame, boxId: b.box_id, shortId: b.short_id,
-            className: b.class_name, xyxy: b.xyxy, cvat: b.cvat, hints: b.hints.map(h => h.type)});
-        renderSelection(); renderBoxes();
+        else {
+            if (!['present', 'delete_failed'].includes(st)) throw new Error(`Box #${b.short_id} không chọn xóa được (${boxState(b).label || st}).`);
+            ace.failedDelete.delete(key);
+            ace.selection.set(key, {imageId: ace.image.image_id, frame: ace.image.frame, boxId: b.box_id, shortId: b.short_id,
+                className: b.class_name, xyxy: b.xyxy, cvat: b.cvat, hints: b.hints.map(h => h.type)});
+        }
+        renderSelection(); renderBoxes(); renderCanvasBoxes();
+    }
+    function splitSelection(items) {
+        const onCvat = items.filter(i => i.cvat?.state === 'mapped');
+        const local = items.filter(i => ['unmapped', 'label_missing'].includes(i.cvat?.state));
+        const blocked = items.filter(i => !onCvat.includes(i) && !local.includes(i));
+        return {onCvat, local, blocked};
     }
     function renderSelection() {
         const items = [...ace.selection.values()];
         element('ace-delete-box').hidden = !items.length;
-        const onCvat = items.filter(i => i.cvat?.state === 'mapped');
-        const local = items.filter(i => i.cvat?.state !== 'mapped');
+        const {onCvat, local, blocked} = splitSelection(items);
         const frames = [...new Set(items.map(i => i.frame))].sort((a, b) => a - b);
         const conflict = items.filter(i => i.hints.some(t => ['class_conflict', 'localization_mismatch'].includes(t)));
         element('ace-selection').textContent = `${items.length} box đã chọn trên ${frames.length} frame (${frames.join(', ')}). ` +
             `${onCvat.length} box sẽ xóa annotation đã lưu trên CVAT (Job ${ace.status?.cvat?.job_id ?? '—'}); ` +
-            `${local.length} box chỉ là prediction cục bộ (không có shape CVAT tương ứng) → chỉ đánh dấu loại, không ghi CVAT.` +
+            `${local.length} box chỉ là prediction cục bộ (không có shape CVAT) → chỉ đánh dấu loại, không ghi CVAT.` +
+            (blocked.length ? ` ${blocked.length} box không xóa được (${blocked.map(i => `#${i.shortId}: ${cvatStateText(i.cvat || {state: 'not_synced'})}`).join(', ')}): bỏ chọn hoặc đồng bộ lại.` : '') +
             (conflict.length ? ` Lưu ý: ${conflict.length} box có gợi ý cần đổi lớp/chỉnh tọa độ, xóa có thể không phải cách sửa đúng.` : '');
     }
+
+    const JOURNAL_OPEN = ['pending', 'unknown', 'written', 'unverified', 'verify_failed', 'verified', 'log_failed', 'logged', 'sync_failed'];
+    function readJournal() { return JSON.parse(sessionStorage.getItem(ACE_OP_KEY) || 'null'); }
+    function writeJournal(j) {
+        j.updatedAt = new Date().toISOString();
+        sessionStorage.setItem(ACE_OP_KEY, JSON.stringify(j));
+        renderOp();
+    }
+    function renderOp(extra) {
+        const j = readJournal();
+        const host = element('ace-op-status');
+        if (extra) { host.textContent = extra.text; host.dataset.error = String(!!extra.error); }
+        else if (j) {
+            host.textContent = `[${j.kind === 'delete' ? 'Xóa' : 'Hoàn tác'} · ${j.phase}] ${j.message}`;
+            host.dataset.error = String(!['done', 'pending', 'written', 'verified', 'logged'].includes(j.phase));
+        } else { host.textContent = ''; host.dataset.error = 'false'; }
+        element('ace-op-recheck').hidden = !(j && JOURNAL_OPEN.includes(j.phase));
+    }
+    function readUndo() { return JSON.parse(sessionStorage.getItem(ACE_UNDO_KEY) || '[]'); }
+    function writeUndo(stack) { sessionStorage.setItem(ACE_UNDO_KEY, JSON.stringify(stack)); }
+    function assertNoOpenJournal() {
+        const j = readJournal();
+        if (j && JOURNAL_OPEN.includes(j.phase)) {
+            throw new Error(`Thao tác trước (${j.kind}, ${j.phase}) chưa xác minh xong; bấm “Kiểm tra lại thao tác dang dở” trước. Không gửi lệnh mới.`);
+        }
+    }
+    const newOpId = () => 'op-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const jobPath = jobId => `/api/jobs/${jobId}/annotations/`;
+    async function postEvent(evalId, body) {
+        return backendJson(`/m31/ace/evaluations/${evalId}/events`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body)});
+    }
+
     async function deleteSelected() {
         const items = [...ace.selection.values()];
         if (!items.length) throw new Error('Chưa chọn box nào.');
+        assertNoOpenJournal();
         const jobId = ace.status?.cvat?.job_id;
-        const onCvat = items.filter(i => i.cvat?.state === 'mapped');
-        const local = items.filter(i => i.cvat?.state !== 'mapped');
-        const frames = [...new Set(onCvat.map(i => i.frame))];
+        const {onCvat, local, blocked} = splitSelection(items);
+        if (blocked.length) throw new Error(`Không xóa: ${blocked.map(i => `#${i.shortId} (${cvatStateText(i.cvat || {state: 'not_synced'})})`).join(', ')}. ` +
+            'Bỏ chọn hoặc bấm “Đồng bộ lại với CVAT”.');
+        const frames = [...new Set(onCvat.map(i => i.frame))].sort((a, b) => a - b);
         const text = `Xóa ${onCvat.length} annotation đã lưu trên CVAT (Job ${jobId}, frame ${frames.join(', ') || '—'}):\n` +
-            onCvat.map(i => `  • frame ${i.frame} · #${i.shortId} ${i.className} (shape ${i.cvat.shape_id})`).join('\n') +
-            `\nvà đánh dấu loại ${local.length} prediction cục bộ.\nChỉ xóa các box này; giữ annotation, tracks, tags khác. Có thể hoàn tác. Tiếp tục?`;
-        if (!confirm(text)) return;
+            onCvat.map(i => `  • frame ${i.frame} · #${i.shortId} ${i.className} (shape ${i.cvat.current_shape_id || i.cvat.shape_id})`).join('\n') +
+            `\nvà đánh dấu loại ${local.length} prediction cục bộ (không ghi CVAT).\n` +
+            'Chỉ xóa các shape này; giữ annotation, tracks, tags khác. Có thể hoàn tác. Tiếp tục?';
+        if (!confirm(text)) { renderOp({text: 'Đã hủy; không ghi gì lên CVAT.'}); return; }
+        let journal = null;
         if (onCvat.length) {
             if (String(jobId) !== String(getJobIdFromUrl())) throw new Error(`Mở Job ${jobId} trước khi xóa.`);
+            renderOp({text: 'Đang kiểm tra trạng thái lưu và nội dung annotation CVAT…'});
             await assertSavedContext(jobId);
-            const path = `/api/jobs/${jobId}/annotations/`;
-            const current = await cvatJson(path);
-            const synced = syncedVersions();
-            if (!synced.length || synced.some(v => v !== current.version)) throw new Error(`Annotation CVAT đã đổi (đồng bộ ở version ${synced.join('/') || '—'}, hiện tại ${current.version}). ` +
-                'Bấm “Đồng bộ lại với CVAT”, kiểm tra rồi chọn lại; không ghi.');
+            if (!state.job || String(state.job.id) !== String(jobId) || !state.labels?.length) await loadJobContext();
+            const current = await cvatJson(jobPath(jobId));
+            const synced = readSync();
+            if (!synced || synced.evalId !== ace.evalId || synced.jobId !== String(jobId)) {
+                throw new Error('Chưa có ảnh chụp đồng bộ CVAT của lần đánh giá này trong phiên; bấm “Đồng bộ lại với CVAT”. Không ghi.');
+            }
+            if (annotationDigest(current) !== synced.digest) {
+                throw new Error('Annotation CVAT đã thay đổi kể từ lần đồng bộ (so nội dung shape/tracks/tags, không dựa vào version). ' +
+                    'Bấm “Đồng bộ lại với CVAT”, kiểm tra rồi chọn lại. Không ghi.');
+            }
+            const seen = new Set();
             const targets = onCvat.map(i => {
                 const id = i.cvat.current_shape_id || i.cvat.shape_id;
                 const shape = (current.shapes || []).find(s => s.id === id);
                 const label = state.labels.find(l => l.id === shape?.label_id);
-                if (!shape || shape.frame !== i.frame || shape.type !== 'rectangle' || label?.name !== i.className ||
-                    shape.points.some((v, k) => Math.abs(v - i.xyxy[k]) > 1)) {
-                    throw new Error(`Không xác minh được box #${i.shortId} ↔ shape ${id} (frame/nhãn/tọa độ đã khác). Không ghi.`);
+                if (!shape || seen.has(id) || shape.frame !== i.frame || shape.type !== 'rectangle' || label?.name !== i.className ||
+                    !Array.isArray(shape.points) || shape.points.length !== 4 || shape.points.some((v, k) => Math.abs(v - i.xyxy[k]) > 1)) {
+                    throw new Error(`Không xác minh được box #${i.shortId} ↔ shape ${id} (frame/nhãn/tọa độ đã khác hoặc trùng). Không ghi.`);
                 }
-                return shape;
+                seen.add(id);
+                return JSON.parse(JSON.stringify(shape));
             });
-            sessionStorage.setItem(ACE_UNDO_KEY + '_probe', '1'); sessionStorage.removeItem(ACE_UNDO_KEY + '_probe');
-            await cvatJson(path + '?action=delete', {method: 'PATCH', body: JSON.stringify({version: current.version,
-                shapes: targets.map(s => ({id: s.id}))})});
-            const after = await cvatJson(path);
-            const removed = new Set(targets.map(s => s.id));
-            if ((after.shapes || []).some(s => removed.has(s.id)) ||
-                JSON.stringify(after.tracks || []) !== JSON.stringify(current.tracks || []) ||
-                JSON.stringify(after.tags || []) !== JSON.stringify(current.tags || []) ||
-                (current.shapes || []).filter(s => !removed.has(s.id)).some(old =>
-                    JSON.stringify((after.shapes || []).find(s => s.id === old.id)) !== JSON.stringify(old))) {
-                throw new Error('Đã gửi lệnh xóa nhưng đọc lại thấy thay đổi ngoài dự kiến. Kiểm tra Job; không tự gửi lại.');
+            const ids = new Set(targets.map(t => t.id));
+            journal = {opId: newOpId(), kind: 'delete', evalId: ace.evalId, jobId: String(jobId), phase: 'pending',
+                startedAt: new Date().toISOString(), frames, targets,
+                boxes: onCvat.map(i => ({image_id: i.imageId, box_id: i.boxId, frame: i.frame, short_id: i.shortId})),
+                beforeIds: (current.shapes || []).map(s => s.id), otherDigest: annotationDigest(current, ids),
+                message: `Đang xóa ${targets.length} shape (${[...ids].join(', ')}); đã lưu bản phục hồi trước khi ghi.`};
+            writeJournal(journal);                                     // recovery snapshot before the mutation
+            for (const i of onCvat) ace.deleting.add(`${i.imageId}|${i.boxId}`);
+            if (ace.image) { renderBoxes(); renderCanvasBoxes(); }
+            try {
+                // CVAT's serializer validates type/frame/label_id/points: send the verified shapes, not {id}.
+                await cvatJson(jobPath(jobId) + '?action=delete', {method: 'PATCH', timeoutMs: ACE_WRITE_TIMEOUT_MS,
+                    body: JSON.stringify({version: current.version, shapes: targets})});
+            } catch (error) {
+                ace.deleting.clear();
+                if (error.status) {
+                    journal.phase = 'failed';
+                    journal.message = `Xóa thất bại, CVAT từ chối (HTTP ${error.status}); không có shape nào bị xóa. ${error.message}`;
+                    for (const i of onCvat) ace.failedDelete.set(`${i.imageId}|${i.boxId}`, `HTTP ${error.status}`);
+                } else {
+                    journal.phase = 'unknown';
+                    journal.message = `${error.message}. Chưa biết CVAT đã xóa hay chưa; không tự gửi lại. Bấm “Kiểm tra lại thao tác dang dở”.`;
+                }
+                writeJournal(journal);
+                if (ace.image) { renderBoxes(); renderCanvasBoxes(); }
+                return;
             }
-            const stack = JSON.parse(sessionStorage.getItem(ACE_UNDO_KEY) || '[]');
-            stack.push({evalId: ace.evalId, jobId, versionAfter: after.version, shapes: targets});
-            sessionStorage.setItem(ACE_UNDO_KEY, JSON.stringify(stack));
-            await backendJson(`/m31/ace/evaluations/${ace.evalId}/events`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({type: 'widget_delete', job_id: jobId, version_before: current.version, version_after: after.version,
-                    boxes: onCvat.map(i => ({image_id: i.imageId, box_id: i.boxId})), shapes: targets})});
-            await syncCvat('after_delete', frames);
+            journal.phase = 'written';
+            journal.message = 'CVAT đã nhận lệnh xóa (HTTP 2xx); đang đọc lại để xác minh…';
+            writeJournal(journal);
+            const ok = await finishDelete(journal);
+            ace.deleting.clear();
+            if (!ok) { if (ace.image) { renderBoxes(); renderCanvasBoxes(); } return; }
         }
         for (const i of local) {
             await backendJson(`/m31/ace/evaluations/${ace.evalId}/review`, {method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({image_id: i.imageId, box_decisions: {[i.boxId]: 'marked_delete'}})});
         }
         ace.selection.clear(); renderSelection(); saveSession();
-        if (onCvat.length) {
-            status(`Đã xóa ${onCvat.length} box trên CVAT; đang tải lại CVAT để đồng bộ giao diện.`);
+        if (journal) {
+            status('Đã xóa và xác minh trên CVAT; đang tải lại CVAT để giao diện CVAT khớp dữ liệu.');
             window.location.reload();
-        } else if (ace.image) await openImage(ace.image.image_id, {keepZoom: true});
+        } else {
+            renderOp({text: `Đã đánh dấu loại ${local.length} prediction cục bộ; không ghi CVAT.`});
+            if (ace.image) await openImage(ace.image.image_id, {keepZoom: true});
+            await refreshQueue();
+        }
     }
-    function syncedVersions() {
-        // version CVAT của lần đồng bộ đã tạo ánh xạ box ↔ shape (lưu trên từng box lúc chọn)
-        const v = [...ace.selection.values()].filter(i => i.cvat?.state === 'mapped').map(i => i.cvat.version);
-        return v.every(x => Number.isInteger(x)) ? [...new Set(v)] : [];
+
+    async function finishDelete(j) {
+        if (['pending', 'unknown', 'written', 'unverified', 'verify_failed'].includes(j.phase)) {
+            let after;
+            try { after = await cvatJson(jobPath(j.jobId)); } catch (error) {
+                j.phase = 'unverified';
+                j.message = `Đã gửi lệnh xóa nhưng không đọc lại được CVAT (${error.message}); chưa xác minh, không tự gửi lại.`;
+                writeJournal(j); return false;
+            }
+            const ids = new Set(j.targets.map(s => s.id));
+            const still = (after.shapes || []).filter(s => ids.has(s.id));
+            if (still.length === j.targets.length && ['pending', 'unknown'].includes(j.phase)) {
+                j.phase = 'failed';
+                j.message = 'Đọc lại CVAT: chưa shape nào bị xóa (lệnh không tới CVAT). Có thể chọn xóa lại.';
+                writeJournal(j); return false;
+            }
+            if (still.length) {
+                j.phase = 'verify_failed';
+                j.message = `CVAT vẫn còn ${still.length}/${j.targets.length} shape (${still.map(s => s.id).join(', ')}). Không kết luận đã xóa; kiểm tra Job.`;
+                writeJournal(j); return false;
+            }
+            const othersSame = annotationDigest(after, ids) === j.otherDigest;
+            const stack = readUndo();
+            if (!stack.some(e => e.opId === j.opId)) {
+                stack.push({opId: j.opId, evalId: j.evalId, jobId: j.jobId, frames: j.frames, shapes: j.targets, boxes: j.boxes,
+                    afterDigest: annotationDigest(after)});
+                writeUndo(stack);
+            }
+            j.phase = 'verified'; j.verifiedAt = new Date().toISOString(); j.othersUnchanged = othersSame;
+            j.message = `Đã xác minh bằng GET: shape ${[...ids].join(', ')} không còn trên CVAT.` +
+                (othersSame ? ' Annotation khác, tracks, tags không đổi.' : ' CẢNH BÁO: annotation khác cũng thay đổi (có thể người khác sửa cùng lúc); kiểm tra Job.');
+            writeJournal(j);
+        }
+        if (['verified', 'log_failed'].includes(j.phase)) {
+            try {
+                await postEvent(j.evalId, {type: 'widget_delete', op_id: j.opId, verified: true, job_id: Number(j.jobId),
+                    boxes: j.boxes, shapes: j.targets, others_unchanged: j.othersUnchanged});
+            } catch (error) {
+                j.phase = 'log_failed';
+                j.message = `Đã xóa và xác minh trên CVAT, nhưng ghi nhật ký ACE thất bại (${error.message}). Bấm “Kiểm tra lại…” để ghi lại; không xóa lại.`;
+                writeJournal(j); return false;
+            }
+            j.phase = 'logged'; writeJournal(j);
+        }
+        if (['logged', 'sync_failed'].includes(j.phase)) {
+            try {
+                if (ace.evalId === j.evalId) await syncCvat('after_delete', j.frames, {reopen: false});
+            } catch (error) {
+                j.phase = 'sync_failed';
+                j.message = `Đã xóa, xác minh và ghi nhật ký; đồng bộ ACE thất bại (${error.message}). Bấm “Kiểm tra lại…”.`;
+                writeJournal(j); return false;
+            }
+            j.phase = 'done';
+            j.message = `Đã xóa ${j.targets.length} shape (${j.targets.map(s => s.id).join(', ')}) ở frame ${j.frames.join(', ')}, ` +
+                'xác minh bằng GET, ghi nhật ký và đồng bộ ACE.' + (j.othersUnchanged ? '' : ' Có thay đổi khác trên Job, hãy kiểm tra.');
+            writeJournal(j);
+        }
+        return j.phase === 'done';
     }
+
     async function undoDelete() {
-        const stack = JSON.parse(sessionStorage.getItem(ACE_UNDO_KEY) || '[]');
+        assertNoOpenJournal();
+        const stack = readUndo();
         const last = stack[stack.length - 1];
         if (!last) throw new Error('Chưa có lần xóa box nào để hoàn tác trong phiên này.');
-        if (!confirm(`Khôi phục ${last.shapes.length} shape đã xóa ở Job ${last.jobId} (đầy đủ nhãn, tọa độ, thuộc tính, z_order, group)? Trang sẽ tải lại.`)) return;
+        if (!confirm(`Khôi phục ${last.shapes.length} shape đã xóa ở Job ${last.jobId}, frame ${last.frames.join(', ')} ` +
+            '(đủ nhãn, tọa độ, thuộc tính, occluded, z_order, group, source)? Trang sẽ tải lại.')) {
+            renderOp({text: 'Đã hủy hoàn tác; không ghi gì.'}); return;
+        }
+        if (String(last.jobId) !== String(getJobIdFromUrl())) throw new Error(`Mở Job ${last.jobId} để hoàn tác.`);
         await assertSavedContext(last.jobId);
-        const path = `/api/jobs/${last.jobId}/annotations/`;
-        const current = await cvatJson(path);
-        if (current.version !== last.versionAfter) throw new Error(`Job đã thay đổi sau lần xóa (version ${last.versionAfter} → ${current.version}); không hoàn tác tự động.`);
-        const shapes = last.shapes.map(s => {
-            const copy = {...s}; delete copy.id;
-            if (Array.isArray(copy.elements)) copy.elements = copy.elements.map(e => { const c = {...e}; delete c.id; return c; });
-            return copy;
-        });
-        const response = await cvatJson(path + '?action=create', {method: 'PATCH', body: JSON.stringify({version: current.version, shapes})});
-        const created = response.shapes || [];
-        if (created.length !== shapes.length || created.some((s, k) => s.frame !== shapes[k].frame || s.label_id !== shapes[k].label_id ||
-            JSON.stringify(s.points) !== JSON.stringify(shapes[k].points))) {
-            throw new Error('CVAT trả kết quả khôi phục không khớp; kiểm tra Job, không tự gửi lại.');
+        const current = await cvatJson(jobPath(last.jobId));
+        const keys = last.shapes.map(shapeMatchKey);
+        if ((current.shapes || []).some(s => keys.includes(shapeMatchKey(s)))) {
+            throw new Error('Job đã có shape trùng nội dung với shape cần khôi phục (có thể đã khôi phục trước đó). Không tạo thêm để tránh box trùng.');
         }
-        const after = await cvatJson(path);
-        if ((current.shapes || []).some(old => JSON.stringify((after.shapes || []).find(s => s.id === old.id)) !== JSON.stringify(old)) ||
-            JSON.stringify(after.tracks || []) !== JSON.stringify(current.tracks || []) || JSON.stringify(after.tags || []) !== JSON.stringify(current.tags || [])) {
-            throw new Error('Đã khôi phục nhưng đọc lại thấy thay đổi ngoài dự kiến. Kiểm tra Job.');
+        if (annotationDigest(current) !== last.afterDigest) {
+            throw new Error('Job đã thay đổi sau lần xóa (so nội dung, không dựa vào version); không hoàn tác tự động. Kiểm tra Job.');
         }
-        await backendJson(`/m31/ace/evaluations/${last.evalId}/events`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({type: 'widget_undo_delete', job_id: last.jobId, shapes: last.shapes, restored: created.map(s => s.id)})});
-        stack.pop(); sessionStorage.setItem(ACE_UNDO_KEY, JSON.stringify(stack));
-        if (ace.evalId === last.evalId) await syncCvat('after_undo', [...new Set(last.shapes.map(s => s.frame))]);
-        status('Đã khôi phục shape; đang tải lại CVAT.');
-        window.location.reload();
+        const j = {opId: newOpId(), kind: 'undo', undoOf: last.opId, evalId: last.evalId, jobId: String(last.jobId), phase: 'pending',
+            startedAt: new Date().toISOString(), frames: last.frames, shapes: last.shapes, boxes: last.boxes,
+            beforeIds: (current.shapes || []).map(s => s.id), otherDigest: annotationDigest(current),
+            message: `Đang khôi phục ${last.shapes.length} shape; đã lưu bản phục hồi trước khi ghi.`};
+        writeJournal(j);
+        try {
+            await cvatJson(jobPath(last.jobId) + '?action=create', {method: 'PATCH', timeoutMs: ACE_WRITE_TIMEOUT_MS,
+                body: JSON.stringify({version: current.version, shapes: last.shapes.map(shapeRestorePayload)})});
+        } catch (error) {
+            if (error.status) {
+                j.phase = 'failed'; j.message = `Hoàn tác thất bại, CVAT từ chối (HTTP ${error.status}); không tạo shape nào. ${error.message}`;
+            } else {
+                j.phase = 'unknown';
+                j.message = `${error.message}. Chưa biết CVAT đã khôi phục hay chưa; không tự gửi lại (tránh box trùng). Bấm “Kiểm tra lại thao tác dang dở”.`;
+            }
+            writeJournal(j); return;
+        }
+        j.phase = 'written'; j.message = 'CVAT đã nhận lệnh khôi phục; đang đọc lại để xác minh…'; writeJournal(j);
+        if (await finishUndo(j)) { status('Đã khôi phục và xác minh; đang tải lại CVAT.'); window.location.reload(); }
+    }
+
+    async function finishUndo(j) {
+        if (['pending', 'unknown', 'written', 'unverified', 'verify_failed'].includes(j.phase)) {
+            let after;
+            try { after = await cvatJson(jobPath(j.jobId)); } catch (error) {
+                j.phase = 'unverified';
+                j.message = `Đã gửi lệnh khôi phục nhưng không đọc lại được CVAT (${error.message}); chưa xác minh, không tự gửi lại.`;
+                writeJournal(j); return false;
+            }
+            // Map old -> new ids by verified content (never by response order).
+            const before = new Set(j.beforeIds);
+            const fresh = (after.shapes || []).filter(s => !before.has(s.id));
+            const hits = j.shapes.map(orig => fresh.filter(s => shapeMatchKey(s) === shapeMatchKey(orig)));
+            if (hits.every(h => !h.length) && ['pending', 'unknown'].includes(j.phase)) {
+                j.phase = 'failed'; j.message = 'Đọc lại CVAT: chưa shape nào được khôi phục (lệnh không tới CVAT). Có thể hoàn tác lại.';
+                writeJournal(j); return false;
+            }
+            if (hits.some(h => h.length !== 1)) {
+                j.phase = 'verify_failed';
+                j.message = `Khôi phục chưa khớp: ${hits.map((h, i) => `shape ${j.shapes[i].id} → ${h.length} bản`).join(', ')}. Kiểm tra Job; không tự gửi lại.`;
+                writeJournal(j); return false;
+            }
+            j.restored = hits.map(h => h[0].id);
+            j.sourceChanged = hits.filter((h, i) => (h[0].source ?? null) !== (j.shapes[i].source ?? null)).map(h => h[0].id);
+            const othersSame = annotationDigest(after, new Set(j.restored)) === j.otherDigest;
+            j.othersUnchanged = othersSame;
+            writeUndo(readUndo().filter(e => e.opId !== j.undoOf));
+            j.phase = 'verified';
+            j.message = `Đã xác minh: ${j.shapes.map((s, i) => `${s.id}→${j.restored[i]}`).join(', ')} khôi phục đủ nội dung.` +
+                (othersSame ? '' : ' CẢNH BÁO: annotation khác cũng thay đổi; kiểm tra Job.') +
+                (j.sourceChanged.length ? ` Lưu ý: CVAT đặt lại trường source của shape ${j.sourceChanged.join(', ')}.` : '');
+            writeJournal(j);
+        }
+        if (['verified', 'log_failed'].includes(j.phase)) {
+            try {
+                await postEvent(j.evalId, {type: 'widget_undo_delete', source_changed: j.sourceChanged, op_id: j.opId, undo_of: j.undoOf, verified: true,
+                    job_id: Number(j.jobId), shapes: j.shapes, restored: j.restored, boxes: j.boxes});
+            } catch (error) {
+                j.phase = 'log_failed';
+                j.message = `Đã khôi phục và xác minh, nhưng ghi nhật ký ACE thất bại (${error.message}). Bấm “Kiểm tra lại…”; không khôi phục lại.`;
+                writeJournal(j); return false;
+            }
+            j.phase = 'logged'; writeJournal(j);
+        }
+        if (['logged', 'sync_failed'].includes(j.phase)) {
+            try { if (ace.evalId === j.evalId) await syncCvat('after_undo', j.frames, {reopen: false}); } catch (error) {
+                j.phase = 'sync_failed'; j.message = `Đã khôi phục, xác minh, ghi nhật ký; đồng bộ ACE thất bại (${error.message}). Bấm “Kiểm tra lại…”.`;
+                writeJournal(j); return false;
+            }
+            j.phase = 'done';
+            j.message = `Đã hoàn tác: ${j.shapes.map((s, i) => `${s.id}→${j.restored[i]}`).join(', ')}, xác minh bằng GET, ghi nhật ký, đồng bộ ACE.`;
+            writeJournal(j);
+        }
+        return j.phase === 'done';
+    }
+
+    async function recheckOp() {
+        const j = readJournal();
+        if (!j || !JOURNAL_OPEN.includes(j.phase)) { renderOp(); return; }
+        if (String(j.jobId) !== String(getJobIdFromUrl())) throw new Error(`Mở Job ${j.jobId} để kiểm tra lại thao tác.`);
+        const ok = j.kind === 'delete' ? await finishDelete(j) : await finishUndo(j);
+        if (ok) { status('Đã xác minh xong thao tác dang dở; đang tải lại CVAT.'); window.location.reload(); }
+        else if (ace.image) await openImage(ace.image.image_id, {keepZoom: true});
     }
 
     // ---- reports, recorded work, export, import
@@ -1213,9 +1579,26 @@
     async function guarded(fn) {
         try { await fn(); } catch (error) { aceStatus(error.message || String(error), true); }
     }
+    const EXCLUSIVE_IDS = ['ace-delete', 'ace-undo-delete', 'ace-op-recheck', 'ace-sync', 'ace-eval-job', 'ace-eval-frame',
+        'ace-confirm-review', 'ace-clear-selection', 'ace-start-review'];
+    async function exclusive(fn) {
+        if (ace.busy) { renderOp({text: 'Đang xử lý thao tác trước; bỏ qua lần bấm thêm.'}); return; }
+        ace.busy = true;
+        const buttons = EXCLUSIVE_IDS.map(id => element(id));
+        const previous = buttons.map(b => b.disabled);
+        buttons.forEach(b => { b.disabled = true; });
+        try { await fn(); } catch (error) {
+            aceStatus(error.message || String(error), true);
+            renderOp({text: error.message || String(error), error: true});
+        } finally {
+            ace.busy = false;
+            buttons.forEach((b, i) => { b.disabled = previous[i]; });
+        }
+    }
     function aceAction(id, fn) { element(id).addEventListener('click', () => guarded(fn)); }
-    aceAction('ace-eval-job', () => aceEvaluate('dataset'));
-    aceAction('ace-eval-frame', () => aceEvaluate('image'));
+    function aceExclusive(id, fn) { element(id).addEventListener('click', () => exclusive(fn)); }
+    aceExclusive('ace-eval-job', () => aceEvaluate('dataset'));
+    aceExclusive('ace-eval-frame', () => aceEvaluate('image'));
     aceAction('ace-open', () => openEval(element('ace-evals').value));
     aceAction('ace-resume', async () => { if (!ace.evalId) throw new Error('Mở một lần đánh giá trước.');
         await backendJson(`/m31/ace/evaluations/${ace.evalId}/resume`, {method: 'POST'}); startPolling(); });
@@ -1228,12 +1611,13 @@
     aceAction('ace-next-box', nextBox);
     aceAction('ace-zoom-reset', () => { ace.zoom = null; root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox',
         `0 0 ${ace.image?.image_width || 1280} ${ace.image?.image_height || 720}`); });
-    aceAction('ace-start-review', startReview);
-    aceAction('ace-confirm-review', confirmReview);
-    aceAction('ace-sync', async () => { await syncCvat('refresh', null); await refreshQueue(); status('Đã đồng bộ lại toàn bộ frame của lần đánh giá với CVAT.'); });
-    aceAction('ace-delete', deleteSelected);
-    aceAction('ace-clear-selection', () => { ace.selection.clear(); renderSelection(); if (ace.image) renderBoxes(); });
-    aceAction('ace-undo-delete', undoDelete);
+    aceExclusive('ace-start-review', startReview);
+    aceExclusive('ace-confirm-review', confirmReview);
+    aceExclusive('ace-sync', async () => { await syncCvat('refresh', null); await refreshQueue(); status('Đã đồng bộ lại toàn bộ frame của lần đánh giá với CVAT.'); });
+    aceExclusive('ace-delete', deleteSelected);
+    aceExclusive('ace-op-recheck', recheckOp);
+    aceExclusive('ace-clear-selection', () => { ace.selection.clear(); ace.failedDelete.clear(); renderSelection(); if (ace.image) { renderBoxes(); renderCanvasBoxes(); } });
+    aceExclusive('ace-undo-delete', undoDelete);
     aceAction('ace-report', showReport);
     aceAction('ace-work', showWork);
     aceAction('ace-download', download);
@@ -1243,11 +1627,13 @@
     element('ace-profile').addEventListener('change', renderProfileInfo);
     element('ace-show-scores').addEventListener('change', renderCanvasBoxes);
     element('ace-only-review').addEventListener('change', () => { if (ace.image) { renderBoxes(); renderCanvasBoxes(); } });
+    element('ace-compare').addEventListener('change', () => { if (ace.image) { renderBoxes(); renderCanvasBoxes(); } });
     element('ace-import').addEventListener('change', event => {
         const file = event.target.files[0]; if (file) guarded(() => importScores(file));
     });
 
     async function aceInit() {
+        renderOp();
         await aceLoadProfiles();
         watchCvatSelection();
         const saved = JSON.parse(localStorage.getItem(ACE_SESSION_KEY) || 'null');

@@ -34,14 +34,15 @@
             created.some(s => !Number.isInteger(s.id) || existing.has(s.id))) {
             throw new Error('CVAT đã nhận request nhưng danh sách ID mới chưa xác minh được. Không gửi lại; hãy kiểm tra Job.');
         }
-        created.forEach((shape, index) => {
-            const wanted = requested[index];
-            if (shape.type !== 'rectangle' || shape.label_id !== wanted.label_id || shape.frame !== wanted.frame ||
-                JSON.stringify(shape.points) !== JSON.stringify(wanted.points)) {
-                throw new Error('Kết quả CVAT không khớp preview. Không tự gửi lại request.');
-            }
+        // Match by content, not by response order.
+        const sig = s => JSON.stringify([s.type, s.frame, s.label_id, s.points]);
+        const left = [...created];
+        const ordered = requested.map(wanted => {
+            const k = left.findIndex(shape => sig(shape) === sig(wanted));
+            if (k < 0) throw new Error('Kết quả CVAT không khớp preview. Không tự gửi lại request.');
+            return left.splice(k, 1)[0];
         });
-        return created;
+        return ordered;
     }
 
     async function applyBBoxPreview(preview) {
@@ -78,11 +79,16 @@
         await assertSavedContext(undo.jobId);
         const path = `/api/jobs/${undo.jobId}/annotations/`;
         const current = await cvatJson(path);
-        if (current.version !== undo.version || undo.created.some(item =>
-            JSON.stringify((current.shapes || []).find(s => s.id === item.id)) !== JSON.stringify(item.shape))) {
-            throw new Error('Job đã thay đổi sau lần thêm BBox; không hoàn tác tự động.');
+        // So nội dung từng shape đã tạo (không dựa vào version: CVAT có thể luôn trả 0).
+        const targets = undo.created.map(item => (current.shapes || []).find(s => s.id === item.id));
+        if (targets.some((shape, i) => !shape || shapeContentKey(shape) !== shapeContentKey(undo.created[i].shape))) {
+            throw new Error('Shape do lần thêm BBox tạo ra đã bị sửa hoặc xóa; không hoàn tác tự động.');
         }
-        await cvatJson(path + '?action=delete', {method: 'PATCH', body: JSON.stringify({version: current.version,
-            shapes: undo.created.map(item => ({id: item.id}))})});
+        // Serializer CVAT kiểm tra cả type/frame/label_id/points: gửi nguyên shape đã xác minh, không chỉ {id}.
+        await cvatJson(path + '?action=delete', {method: 'PATCH', timeoutMs: 30000,
+            body: JSON.stringify({version: current.version, shapes: targets})});
+        const after = await cvatJson(path);
+        const ids = new Set(targets.map(s => s.id));
+        if ((after.shapes || []).some(s => ids.has(s.id))) throw new Error('CVAT trả thành công nhưng shape vẫn còn; kiểm tra Job.');
         sessionStorage.removeItem(UNDO_KEY);
     }

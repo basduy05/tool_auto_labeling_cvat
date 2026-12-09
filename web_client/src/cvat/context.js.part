@@ -16,16 +16,100 @@
         return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
     }
 
+    function cvatFieldErrors(body, prefix = '') {
+        // {"shapes": [{"label_id": ["This field is required."]}]} -> "shapes[0].label_id: This field is required."
+        if (body == null) return '';
+        if (typeof body === 'string') return prefix ? `${prefix}: ${body}` : body;
+        if (Array.isArray(body)) {
+            if (body.every(x => typeof x === 'string')) return (prefix ? `${prefix}: ` : '') + body.join(' ');
+            return body.map((x, i) => cvatFieldErrors(x, `${prefix}[${i}]`)).filter(Boolean).join('; ');
+        }
+        if (typeof body === 'object') {
+            return Object.entries(body).map(([k, v]) => cvatFieldErrors(v, prefix ? `${prefix}.${k}` : k)).filter(Boolean).join('; ');
+        }
+        return String(body);
+    }
+
     async function cvatJson(path, options = {}) {
-        const headers = {...(options.headers || {})};
-        if (options.method && options.method !== 'GET') {
+        const {timeoutMs, ...fetchOptions} = options;
+        const method = fetchOptions.method || 'GET';
+        const headers = {...(fetchOptions.headers || {})};
+        if (method !== 'GET') {
             headers['Content-Type'] = 'application/json';
             const token = getCsrfToken();
             if (token) headers['X-CSRFToken'] = token;
         }
-        const response = await fetch(path, {...options, credentials: 'include', headers});
-        if (!response.ok) throw new Error(`CVAT HTTP ${response.status}: ${(await response.text()).slice(0, 250)}`);
-        return response.json();
+        const controller = timeoutMs && typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        let response;
+        try {
+            response = await fetch(path, {...fetchOptions, ...(controller ? {signal: controller.signal} : {}),
+                credentials: 'include', headers});
+        } catch (error) {
+            // No HTTP status: a write may or may not have reached CVAT. Callers must not resend blindly.
+            const err = new Error(`Không nhận được phản hồi CVAT cho ${method} ${path} (` +
+                (controller?.signal.aborted ? `hết ${Math.round(timeoutMs / 1000)}s chờ` : error.message) + ')');
+            err.outcomeUnknown = method !== 'GET';
+            throw err;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+        if (!response.ok) {
+            const text = await response.text();
+            let body; try { body = JSON.parse(text); } catch { body = text; }
+            const err = new Error(`CVAT HTTP ${response.status} cho ${method} ${path}: ` +
+                (cvatFieldErrors(body) || String(text).slice(0, 250) || response.statusText));
+            err.status = response.status; err.body = body;
+            throw err;
+        }
+        const text = await response.text();
+        try { return text ? JSON.parse(text) : null; } catch { return null; }
+    }
+
+    // ---- content digest: conflict detection that does not rely on `version` (CVAT may always return 0)
+    function canonicalJson(value) {
+        if (Array.isArray(value)) {
+            const items = value.map(canonicalJson);
+            const key = ['id', 'spec_id'].find(k => items.length && items.every(x => x && typeof x === 'object' && !Array.isArray(x) && k in x));
+            if (key) items.sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+            return items;
+        }
+        if (value && typeof value === 'object') {
+            const out = {};
+            for (const k of Object.keys(value).sort()) out[k] = canonicalJson(value[k]);
+            return out;
+        }
+        return value;
+    }
+    function hashText(text) {
+        let a = 0x811c9dc5, b = 0x01000193 ^ text.length;
+        for (let i = 0; i < text.length; i++) {
+            const c = text.charCodeAt(i);
+            a = Math.imul(a ^ c, 0x01000193) >>> 0;
+            b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; b ^= b >>> 15;
+        }
+        return a.toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0') + ':' + text.length;
+    }
+    function annotationDigest(data, excludeShapeIds = null) {
+        // every field the job returns (shapes, tracks, tags, other keys) except `version`
+        const {version, ...rest} = data || {};
+        if (excludeShapeIds) rest.shapes = (rest.shapes || []).filter(s => !excludeShapeIds.has(s.id));
+        return hashText(JSON.stringify(canonicalJson(rest)));
+    }
+    function shapeContentKey(shape) {
+        const {id, ...rest} = shape || {};
+        if (Array.isArray(rest.elements)) rest.elements = rest.elements.map(({id: _id, ...e}) => e);
+        return JSON.stringify(canonicalJson(rest));
+    }
+    function shapeMatchKey(shape) {
+        // identity of a restored shape: everything except id and `source` (CVAT may set source itself on create)
+        const {source, ...rest} = shape || {};
+        return shapeContentKey(rest);
+    }
+    function shapeRestorePayload(shape) {
+        const {id, ...rest} = shape;
+        if (Array.isArray(rest.elements)) rest.elements = rest.elements.map(({id: _id, ...e}) => e);
+        return JSON.parse(JSON.stringify(rest));
     }
 
     async function loadJobContext() {

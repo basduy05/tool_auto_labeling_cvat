@@ -52,7 +52,7 @@
                 <h3 id="autocvat-ace-image-title"></h3>
                 <p id="autocvat-ace-route"></p>
                 <div class="autocvat-row autocvat-check"><label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm trên ảnh</label>
-                    <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần kiểm tra</label><button id="autocvat-ace-zoom-reset">Toàn ảnh</button></div>
+                    <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần kiểm tra</label><label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label><button id="autocvat-ace-zoom-reset">Toàn ảnh</button></div>
                 <div id="autocvat-ace-canvas"></div>
                 <p id="autocvat-ace-legend" class="note"></p>
                 <div id="autocvat-ace-boxes" class="autocvat-scroll"></div>
@@ -67,6 +67,8 @@
                 <button id="autocvat-ace-delete">Xem lại &amp; xác nhận xóa</button><button id="autocvat-ace-clear-selection">Bỏ chọn tất cả</button>
             </div>
             <button id="autocvat-ace-undo-delete">Hoàn tác lần xóa box gần nhất</button>
+            <p id="autocvat-ace-op-status" class="ace-op" role="status" aria-live="polite"></p>
+            <button id="autocvat-ace-op-recheck" hidden>Kiểm tra lại thao tác dang dở</button>
             <h3>Báo cáo &amp; xuất</h3>
             <button id="autocvat-ace-report">Báo cáo theo nhãn</button><button id="autocvat-ace-work">Thao tác review đã ghi nhận</button>
             <div id="autocvat-ace-report-box" class="autocvat-scroll"></div>
@@ -97,7 +99,7 @@
         #autocvat-widget-root .autocvat-check label{display:flex;align-items:center;gap:4px}#autocvat-widget-root .autocvat-check input{display:inline;width:auto;margin:0}
         #autocvat-ace-canvas svg{width:100%;display:block;background:#1d2433}#autocvat-ace-canvas rect{cursor:pointer}
         #autocvat-widget-root tr[data-active=true] td{background:#fff3c4}#autocvat-widget-root tr[data-clickable=true]{cursor:pointer}
-        #autocvat-widget-root .ace-box{border:1px solid #dce2eb;border-radius:6px;padding:6px;margin:4px 0}#autocvat-widget-root .ace-box[data-active=true]{border-color:#165cbd;box-shadow:0 0 0 2px #165cbd55}
+        #autocvat-widget-root .ace-box{border:1px solid #dce2eb;border-radius:6px;padding:6px;margin:4px 0}#autocvat-widget-root .ace-box[data-active=true]{border-color:#165cbd;box-shadow:0 0 0 2px #165cbd55}#autocvat-widget-root .ace-box[data-state=selected],#autocvat-widget-root .ace-box[data-state=deleting]{border-color:#dc2626;background:#fef2f2}#autocvat-widget-root .ace-box[data-state=delete_failed]{border-color:#b91c1c;border-style:dashed}#autocvat-widget-root .ace-state{font-weight:600}#autocvat-widget-root .ace-op{white-space:pre-wrap;margin:4px 0}#autocvat-widget-root .ace-op[data-error=true]{color:#b91c1c}
         #autocvat-widget-root .ace-tag{display:inline-block;border-radius:4px;padding:0 5px;margin-right:4px;font-size:11px;border:1px solid}
         #autocvat-widget-root .ace-lv-check_first{color:#9a3412;border-color:#ea580c;background:#fff1e6}#autocvat-widget-root .ace-lv-has_hint{color:#854d0e;border-color:#ca8a04;background:#fefce8}
         #autocvat-widget-root .ace-lv-less_flagged{color:#1e4d3a;border-color:#4d8f6f;background:#eef7f2}#autocvat-widget-root .ace-lv-unscored,#autocvat-widget-root .ace-lv-stale,#autocvat-widget-root .ace-lv-unknown{color:#475569;border-color:#94a3b8;background:#f1f5f9}
