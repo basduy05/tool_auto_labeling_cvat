@@ -68,3 +68,39 @@ python -X utf8 tools/correction_estimator.py fit --bundle 2_bundle_round5/bundle
 ## 7. Đối chiếu chéo hash chủ chốt (đều PASS)
 
 `predictions.jsonl` (S1 r5) `ae9bab8c…` · `split_manifest.jsonl` (S3 r5) `314e723d…` · `effort_policy.json` `6406fb5d…` · `clc_params.json` `6af5029b…` · `inputs.json` `7bd3c487…` · `class_report_pool.json` `0fdae332…` · S2 vòng 5 `d7d84e34…` — trùng khớp mọi nguồn trước đó (ACE_Ket_Qua §6 bản mới, gói 12:00, gói 16:20 của P2, kế hoạch ACE §2.2).
+
+## 8. B2 — CHỐT hiệu chỉnh `p_tp` (fit CHỈ trên Calib vòng 5, Test chấm một lần)
+
+Quyết định của P5 (B2 — `Huong_Sua_Bam_De_Tai.md`): **chọn Platt scaling**, artifact `b2_p_tp_calibration_p5.json`.
+
+| Trạng thái | Test Brier | Test ECE | mean p vs TP rate |
+|---|---:|---:|---|
+| Trước (p_tp thô, `uncalibrated`) | 0.149946 | 0.044129 | 0.7869 vs 0.7523 (quá tự tin) |
+| **Sau Platt** — `p_tp_platt_calibr5` | **0.147948** | **0.019582** | 0.7549 ≈ 0.7523 ✓ |
+| Sau isotonic | 0.148263 | 0.022733 | 0.7547 ≈ 0.7523 ✓ |
+
+- Fit **chỉ trên Calib 500** (6.650 box, TP rate 0.7669); Test 12.536 box chấm một lần, không tune. Calib in-sample Brier 0.136051 — khớp `pal_report` của P3 (0.136) ✓.
+- Kết luận: **Platt giảm ECE hơn một nửa (0.0441 → 0.0196)** và hết lệch quá tự tin; Brier cải thiện khiêm tốn (+0.002). `calibration_id = p_tp_platt_calibr5` — **đề xuất P3 tích hợp từ vòng/s2 tiếp theo**; S2 vòng 5 đã phát hành giữ nguyên `uncalibrated` theo hợp đồng (không sửa S2 đã phát hành).
+
+## 9. A3 — `B_full` theo vòng: PAL vs Random (hình chính mới thay mAP)
+
+`fig_bfull_by_round_p5.png` (cùng thư mục `plots/`) + `a3_bfull_by_round_p5.json` — T-04 primary trên cùng 1.000 ảnh Test khóa, CI 95% bootstrap theo `group_id` (1.000 lần, seed 31):
+
+| Vòng (ngân sách) | PAL `B_full` TB [CI] | Random `B_full` TB [CI] | PAL − Random |
+|---|---|---|---:|
+| 1 (250) | 16.224 [15.54; 16.86] | 16.224 [15.59; 16.90] | 0 (cùng checkpoint) |
+| 2 (500) | 15.795 [15.17; 16.37] | 16.057 [15.39; 16.67] | **−0.26** |
+| 3 (750) | 15.668 [14.99; 16.31] | 15.840 [15.20; 16.46] | **−0.17** |
+| 4 (1000) | 15.392 [14.73; 16.06] | 15.708 [15.11; 16.37] | **−0.32** |
+| 5 (1250) | 15.638 [15.04; 16.35] | 16.051 [15.34; 16.71] | **−0.41** |
+
+- **PAL ít công sửa hơn Random ở cả 4 vòng so sánh được** (−0.17 → −0.41 thao tác/ảnh ≈ −1.1% → −2.6% tương đối); Random hầu như không giảm theo vòng (vòng 5 còn tăng trở lại 16.05).
+- Kết hợp mAP (PAL cao hơn +1.5 → +3.0 điểm ở mọi vòng): pre-label của PAL **vừa chính xác hơn vừa ít công sửa hơn** — đúng thông điệp đề tài.
+- **Trình bày trung thực:** các CI giữa PAL/Random **chồng nhau** (chênh lệch nhỏ so với biến thiên giữa nhóm) → ghi "ít công sửa hơn đều nhưng chưa reject được ở mức 95% theo bootstrap thô"; xu hướng nhất quán 4/4 vòng + mAP là bằng chứng chính.
+
+## 10. Trình tự A4 — sắp xếp lại bằng chứng (đã đủ nguyên liệu, thứ tự trình bày đề xuất)
+
+1. **M31 chấm từng pre-label** (`p_tp`, `quality_score`, `expected_fp`) → **ước lượng công sửa** (`effort_score`, B2: Platt `p_tp_platt_calibr5`) → **định tuyến** (`route_proxy`; Full 10.3 / Hybrid 18.6 / Manual 26.1 — đã xác minh độc lập).
+2. **Bằng chứng:** Brier 0.1499 → 0.1479 sau hiệu chỉnh (ECE 0.0441 → 0.0196) · ρ 0.769 (CI nhóm) · P@50 0.74 / @100 0.67 · bảng định tuyến · gợi ý theo box (spurious P 0.53/R 0.37) · tiêm lỗi Bước 6.4 · **A2/A3 xác minh độc lập PASS** (`ace_round5_p5_check.md`).
+3. **PAL và vòng AL:** hình chính **`fig_bfull_by_round_p5.png`** (công sửa giảm theo vòng, PAL < Random 4/4) + `% lớp hiếm` 57.6/58.0/47.6% vs ~18–29% + Table 1 mAP (PAL cao hơn 4/4) — mAP chuyển phụ lục.
+4. **Giới hạn:** `effort_score` không thấy add (56% `B_full`) · `p_tp` S2 vòng 5 vẫn `uncalibrated` (Platt là đề xuất chờ tích hợp) · một detector/một dataset · precision Calib lạc quan · CI PAL–Random chồng nhau.

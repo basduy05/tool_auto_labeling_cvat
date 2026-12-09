@@ -1,0 +1,46 @@
+{
+ "schema_version": "m31.v223.p5_p_tp_calibration.v1",
+ "decision_by": "P5 (Kiên) — B2",
+ "fit_scope": "CHỈ Calib vòng 5 (500 ảnh, s1_calib_round5 9a9a0325…); Test chỉ chấm một lần, không tune",
+ "label_convention": "tp_iou50_same_class_v1 (greedy theo conf giảm dần, cùng lớp, IoU >= 0.5)",
+ "p_tp_source": "S2 vòng 5 d7d84e34… (P3), chưa hiệu chỉnh",
+ "methods": {
+  "platt": {
+   "params": {
+    "a": 0.852651255593748,
+    "b": -0.12247453153553509
+   },
+   "calibration_id": "p_tp_platt_calibr5:fbce0bfb",
+   "n_boxes": 12536,
+   "test_brier": 0.147948,
+   "test_ece": 0.019582,
+   "test_mean_p": 0.754926,
+   "test_tp_rate": 0.752313,
+   "calib_brier_insample": 0.136051,
+   "calib_ece_insample": 0.033953
+  },
+  "isotonic": {
+   "thresholds_n": 69,
+   "calibration_id": "p_tp_isotonic_calibr5:6076aa1a",
+   "n_boxes": 12536,
+   "test_brier": 0.148263,
+   "test_ece": 0.022733,
+   "test_mean_p": 0.754672,
+   "test_tp_rate": 0.752313,
+   "calib_brier_insample": 0.136051,
+   "calib_ece_insample": 0.033953
+  }
+ },
+ "before_uncalibrated": {
+  "n_boxes": 12536,
+  "test_brier": 0.149946,
+  "test_ece": 0.044129,
+  "test_mean_p": 0.786938,
+  "test_tp_rate": 0.752313,
+  "calib_brier_insample": 0.136051,
+  "calib_ece_insample": 0.033953
+ },
+ "recommended": "after_platt",
+ "adoption_note": "Đề xuất đặt calibration_id tương ứng vào S2 từ vòng sau (P3 tích hợp); S2 vòng 5 hiện tại vẫn giữ uncalibrated theo hợp đồng — không sửa S2 đã phát hành.",
+ "test_eval_reference": "ACE test_eval.json: Brier 0.149946 / ECE 0.044 (trước hiệu chỉnh) — khớp cột 'before' ở trên"
+}

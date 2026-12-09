@@ -1,0 +1,105 @@
+{
+ "schema_version": "m31.v223.p5_bfull_by_round.v1",
+ "matcher": "T-04 primary (pair_iou 0.50, keep_iou 0.75) — compute_b_full_t04, đã khớp 100% bảng P4 vòng 1",
+ "test_images": 1000,
+ "bootstrap": {
+  "unit": "group_id",
+  "iters": 1000,
+  "seed": 31
+ },
+ "pal": {
+  "1": {
+   "mean": 16.224,
+   "median": 15.0,
+   "total": 16224,
+   "ci95": [
+    15.5446,
+    16.8621
+   ]
+  },
+  "2": {
+   "mean": 15.795,
+   "median": 14.5,
+   "total": 15795,
+   "ci95": [
+    15.1658,
+    16.3689
+   ]
+  },
+  "3": {
+   "mean": 15.668,
+   "median": 14.0,
+   "total": 15668,
+   "ci95": [
+    14.9901,
+    16.3058
+   ]
+  },
+  "4": {
+   "mean": 15.392,
+   "median": 14.0,
+   "total": 15392,
+   "ci95": [
+    14.7281,
+    16.0564
+   ]
+  },
+  "5": {
+   "mean": 15.638,
+   "median": 14.0,
+   "total": 15638,
+   "ci95": [
+    15.043,
+    16.3458
+   ]
+  }
+ },
+ "random": {
+  "1": {
+   "mean": 16.224,
+   "median": 15.0,
+   "total": 16224,
+   "ci95": [
+    15.5912,
+    16.8989
+   ]
+  },
+  "2": {
+   "mean": 16.057,
+   "median": 15.0,
+   "total": 16057,
+   "ci95": [
+    15.3897,
+    16.6701
+   ]
+  },
+  "3": {
+   "mean": 15.84,
+   "median": 15.0,
+   "total": 15840,
+   "ci95": [
+    15.1966,
+    16.4612
+   ]
+  },
+  "4": {
+   "mean": 15.708,
+   "median": 14.0,
+   "total": 15708,
+   "ci95": [
+    15.1093,
+    16.3741
+   ]
+  },
+  "5": {
+   "mean": 16.051,
+   "median": 14.0,
+   "total": 16051,
+   "ci95": [
+    15.3359,
+    16.7101
+   ]
+  }
+ },
+ "note": "Cả hai nhánh chấm trên cùng 1.000 ảnh Test khóa, cùng GT; S1 Test PAL từ gói P3 (3_s1), Random từ gói P1 (đã duyệt)."
+}
