@@ -1588,6 +1588,48 @@ def _update_al_metrics_csv(path: Path, updates: Mapping[Tuple[str, int], Dict[st
         writer.writerows(rows)
 
 
+def merge_p3_selection_row(al_metrics_path: Path, p3_audit: Dict[str, Any]) -> bool:
+    """Upsert the PAL next-round selection row (method=pal) in al_round_metrics.csv.
+
+    The P3 acquisition for the next PAL round is a completed AL step (class-budget
+    selection) even though that round's model has not been trained yet, so the row
+    carries rare_class_selected_pct and leaves every Test column empty.
+    """
+    rare = (p3_audit.get("rare") or {}).get("pct", p3_audit.get("rare_class_selected_pct"))
+    round_id = p3_audit.get("next_labeled_round")
+    if rare is None or round_id is None or not Path(al_metrics_path).is_file():
+        return False
+    path = Path(al_metrics_path)
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = list(reader.fieldnames or AL_METRICS_FIELDNAMES)
+        rows = list(reader)
+    values = {
+        "method": "pal",
+        "seed": p3_audit.get("seed") or 31,
+        "round_id": int(round_id),
+        "n_labeled": p3_audit.get("n_labeled"),
+        "rare_class_selected_pct": rare,
+        "test_evaluated": "False",
+        "checkpoint_sha256": p3_audit.get("checkpoint_sha256"),
+        "test_predictions_verified": "False",
+    }
+    for key in values:
+        if key not in fieldnames:
+            fieldnames.append(key)
+    hits = [r for r in rows if r.get("method") == "pal" and str(r.get("round_id")) == str(round_id)]
+    if hits:
+        for row in hits:
+            row.update({k: ("" if v is None else v) for k, v in values.items()})
+    else:
+        rows.append({**{k: "" for k in fieldnames}, **{k: ("" if v is None else v) for k, v in values.items()}})
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    return True
+
+
 class GtStore:
     """Read-only lookup of GT documents (<image_id>.json) inside a directory or a ZIP archive.
 
@@ -3305,6 +3347,15 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
                     "(xem `p1_handoff_audit.md`), nhưng mAP chỉ tính được khi có `GT Test`.*",
                 ]
             )
+        elif any(r["map50_mean"] is None for r in al["aggregated"]):
+            lines.extend(
+                [
+                    "",
+                    "*Dòng có `mAP@0.5 Test` trống (vd. `pal` vòng 2) là vòng **đã chọn xong ảnh** nhưng model của vòng đó chưa huấn luyện "
+                    "(nhánh tạm dừng theo phạm vi hiện tại); cột `% ảnh lớp hiếm` vẫn có nghĩa — nó đo hiệu quả class-budget của bước chọn ảnh "
+                    "(paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn).*",
+                ]
+            )
     else:
         lines.append("*Chưa có dữ liệu bảng mAP Active Learning từ P2 (`--al-metrics` chưa được cung cấp).*")
 
@@ -3629,6 +3680,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             s3_path=args.s3,
             out_dir=p3_out_dir,
         )
+        if al_metrics_path is None:
+            al_metrics_path = p3_out_dir / "al_round_metrics.csv"
+        # The PAL next-round acquisition (class-budget selection) belongs in the AL metrics
+        # table even though that round's model is not trained yet: upsert its rare-class row.
+        if p3_audit.get("rare_class_selected_pct") is not None and al_metrics_path is not None:
+            merge_p3_selection_row(al_metrics_path, p3_audit)
         if effort_policy_path is None:
             effort_policy_path = p3_out_dir / "calib_effort_policy_v1.json"
 

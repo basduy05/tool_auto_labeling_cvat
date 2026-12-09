@@ -7,6 +7,17 @@
 
 ---
 
+## Lượt 3e — Điền cột `% ảnh lớp hiếm` (`rare_class_selected_pct`) từ GT Pool
+
+**Thời điểm:** `2026-12-09` (trước code freeze). Đầu vào: GT Pool đã có sẵn trong `data/v223/pal_v223_gt/` (10.000 file), thêm cờ `--pool-gt-dir` vào cùng lệnh đánh giá một phát.
+
+1. **Kết quả điền đủ cho 5 dòng Random** (`verify_and_ingest_p2_handoff` đếm trực tiếp từ GT của đúng các ảnh được chọn): khởi tạo vòng 1 **25.6%**, Random vòng 2–5 = **25.6 / 24.4 / 29.2 / 18.4%**.
+2. **Dòng `pal` vòng 2 được đưa vào bảng AL** (`merge_p3_selection_row` — upsert bền vững, không bị ghi đè khi re-ingest P2): **49.6%** ảnh lớp hiếm, các cột Test để trống kèm chú thích trong `results.md` (vòng đã chọn xong ảnh nhưng model chưa huấn luyện — nhánh tạm dừng).
+3. **Điểm demo:** PAL chọn **49.6%** ảnh có lớp hiếm — gần **gấp đôi** Random (~18–29%) ở cùng ngân sách 250 ảnh → bằng chứng trực tiếp cho hiệu quả class-budget (`r_c`) của paper PAL, đúng yêu cầu kết quả Bước 5 (*"tỷ lệ phần trăm ảnh lớp hiếm được chọn ở mỗi phương pháp"*).
+4. **Kiểm chứng:** 16/16 tests PASSED; `al_map_curve.png` không đổi (dòng `pal` không có mAP nên không vào đường cong).
+
+---
+
 ## Lượt 3d — Nhận `test_slice_metadata.jsonl` từ P4: mở khóa ô `pedestrian × night` (điểm chặn cuối cùng)
 
 **Thời điểm:** `2026-12-09` (buổi sáng). Đầu vào: [`../test_slice_metadata.jsonl`](../test_slice_metadata.jsonl) (SHA-256 `b98c9b5606ba…`, 1.500 dòng = 1.000 Test + 500 Calib).

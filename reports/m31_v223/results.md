@@ -1,6 +1,6 @@
 # Báo cáo đánh giá tự sinh M31 × PAL (v2.23)
 
-> **Tạo tự động lúc:** `2026-12-09T03:10:59.400422+00:00`  
+> **Tạo tự động lúc:** `2026-12-09T03:43:58.436157+00:00`  
 > **Run / Round:** `random_seed31_s1_pal_eval_test_round1` (round `1`) · **Detector:** `yolo11s_bdd10_random_round1` (`weights_sha256=348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783`)  
 > **Loại dữ liệu:** `DỮ LIỆU THẬT — ghép từ các gói bàn giao P1 · P3 · P4 (bảng Mục 0)`  
 > **Phạm vi trọng tâm (Q13):** `pedestrian × night` · **Split đánh giá:** `test` (`N=1000` ảnh)  
@@ -128,11 +128,14 @@
 
 | Phương pháp | Vòng | Số ảnh nhãn | Seeds | mAP@0.5 Test (%) | AP@0.5 ô phạm vi (%) | % ảnh lớp hiếm | TG chọn (s) | TG train (phút) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `initial_shared` | 1 | 250 | 1 | 25.85 | 36.78 | N/A | N/A | 5.44 |
-| `random` | 2 | 500 | 1 | 29.70 | 39.21 | N/A | N/A | 9.75 |
-| `random` | 3 | 750 | 1 | 32.25 | 41.80 | N/A | N/A | 14.45 |
-| `random` | 4 | 1000 | 1 | 33.30 | 42.55 | N/A | N/A | 19.10 |
-| `random` | 5 | 1250 | 1 | 34.26 | 39.93 | N/A | N/A | 23.55 |
+| `initial_shared` | 1 | 250 | 1 | 25.85 | 36.78 | 25.60% | N/A | 5.44 |
+| `pal` | 2 | 500 | 1 | N/A | N/A | 49.60% | N/A | N/A |
+| `random` | 2 | 500 | 1 | 29.70 | 39.21 | 25.60% | N/A | 9.75 |
+| `random` | 3 | 750 | 1 | 32.25 | 41.80 | 24.40% | N/A | 14.45 |
+| `random` | 4 | 1000 | 1 | 33.30 | 42.55 | 29.20% | N/A | 19.10 |
+| `random` | 5 | 1250 | 1 | 34.26 | 39.93 | 18.40% | N/A | 23.55 |
+
+*Dòng có `mAP@0.5 Test` trống (vd. `pal` vòng 2) là vòng **đã chọn xong ảnh** nhưng model của vòng đó chưa huấn luyện (nhánh tạm dừng theo phạm vi hiện tại); cột `% ảnh lớp hiếm` vẫn có nghĩa — nó đo hiệu quả class-budget của bước chọn ảnh (paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn).*
 
 ---
 

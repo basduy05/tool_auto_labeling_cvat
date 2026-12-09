@@ -1,6 +1,6 @@
 {
   "schema_version": "m31.v223.eval_summary.v1",
-  "generated_at_utc": "2026-12-09T03:10:59.400422+00:00",
+  "generated_at_utc": "2026-12-09T03:43:58.436157+00:00",
   "run_metadata": {
     "run_id": "random_seed31_s1_pal_eval_test_round1",
     "round_id": 1,
@@ -1000,7 +1000,7 @@
   },
   "active_learning": {
     "source": "D:\\VinUni\\GroupProject\\BuildPhaseA005\\tool_auto_labeling_cvat\\reports\\m31_v223\\al_round_metrics.csv",
-    "n_raw_rows": 5,
+    "n_raw_rows": 6,
     "aggregated": [
       {
         "method": "initial_shared",
@@ -1011,10 +1011,24 @@
         "map50_std": 0.0,
         "slice_ap50_mean": 0.3678,
         "slice_ap50_std": 0.0,
-        "rare_class_pct_mean": null,
+        "rare_class_pct_mean": 25.6,
         "select_seconds_mean": null,
         "train_time_min_mean": 5.44,
         "calib_map50_mean": 0.3169
+      },
+      {
+        "method": "pal",
+        "round_id": 2,
+        "n_labeled": 500,
+        "n_seeds": 1,
+        "map50_mean": null,
+        "map50_std": null,
+        "slice_ap50_mean": null,
+        "slice_ap50_std": null,
+        "rare_class_pct_mean": 49.6,
+        "select_seconds_mean": null,
+        "train_time_min_mean": null,
+        "calib_map50_mean": null
       },
       {
         "method": "random",
@@ -1025,7 +1039,7 @@
         "map50_std": 0.0,
         "slice_ap50_mean": 0.3921,
         "slice_ap50_std": 0.0,
-        "rare_class_pct_mean": null,
+        "rare_class_pct_mean": 25.6,
         "select_seconds_mean": null,
         "train_time_min_mean": 9.751,
         "calib_map50_mean": 0.3432
@@ -1039,7 +1053,7 @@
         "map50_std": 0.0,
         "slice_ap50_mean": 0.418,
         "slice_ap50_std": 0.0,
-        "rare_class_pct_mean": null,
+        "rare_class_pct_mean": 24.4,
         "select_seconds_mean": null,
         "train_time_min_mean": 14.451,
         "calib_map50_mean": 0.3617
@@ -1053,7 +1067,7 @@
         "map50_std": 0.0,
         "slice_ap50_mean": 0.4255,
         "slice_ap50_std": 0.0,
-        "rare_class_pct_mean": null,
+        "rare_class_pct_mean": 29.2,
         "select_seconds_mean": null,
         "train_time_min_mean": 19.1,
         "calib_map50_mean": 0.3842
@@ -1067,7 +1081,7 @@
         "map50_std": 0.0,
         "slice_ap50_mean": 0.3993,
         "slice_ap50_std": 0.0,
-        "rare_class_pct_mean": null,
+        "rare_class_pct_mean": 18.4,
         "select_seconds_mean": null,
         "train_time_min_mean": 23.546,
         "calib_map50_mean": 0.3773
