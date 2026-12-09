@@ -16,7 +16,7 @@ class InferenceOptions(BaseModel):
     task_b: StrictStr = 'detect'
     conf: float = Field(0.20, ge=0, le=1, allow_inf_nan=False)
     iou: float = Field(0.65, ge=0, le=1, allow_inf_nan=False)
-    imgsz: int = Field(1280, gt=0)
+    imgsz: int | None = Field(None, gt=0)  # None -> per-model default (detector registry, else 1280)
     frame_number: int = Field(0, ge=0)
     minimize_points: bool = True
     parallel_pass: bool = False

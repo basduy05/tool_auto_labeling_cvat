@@ -1,0 +1,17 @@
+{
+  "schema_version": "autocvat.detector_registry.v1",
+  "note": "Add-only registry of extra BBox detectors. Existing catalog entries, 'auto' -> bdd10_best.pt and ACE profiles are unaffected. Weights are never committed; install the file under weights/ and the server checks its SHA-256 before loading.",
+  "models": [
+    {
+      "id": "bdd10_l2250_rare_last_960_v1",
+      "file": "bdd10_l2250_rare_last_960_v1.pt",
+      "sha256": "d420109938e2db94a1ea15961df31d71cfb58fa9229bb3c37af6689b04a3802d",
+      "title": "BDD10 L2250 rare last @960 (thử nghiệm)",
+      "status": "experimental",
+      "class_names": ["pedestrian", "rider", "car", "truck", "bus", "train", "motorcycle", "bicycle", "traffic light", "traffic sign"],
+      "imgsz": 960,
+      "ace_profile": null,
+      "evidence": "docs/Danh_gia_model_L2250_last_960.md"
+    }
+  ]
+}
