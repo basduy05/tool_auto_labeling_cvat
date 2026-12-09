@@ -103,3 +103,21 @@ Nhận `P2_PAL_Rounds2_4_For_P5.zip` (53,4 MB, `30920ddb…`): 3 checkpoint `las
 - **B1 fit PASS:** `tools/correction_estimator.py fit` với bundle vòng 5 + CLC `6af5029b…` + GT L1250/Calib500 trong gói → artifact `e6df70c3…`, `test: not_run`; Calib500: MAE total_edit_units **4.088** (RMSE 5.655), add_boxes 3.860, hơn baseline median-L; trạng thái `development_calib_only` — kiểm chứng Test chờ protocol chung. Artifacts: `correction_v1_estimator_p5.json` / `correction_v1_calib_report_p5.json` / `correction_v1_evaluation_protocol_p5.json`.
 - **Hash chéo PASS:** S1 r5 `ae9bab8c…`, S3 r5 `314e723d…`, policy `6406fb5d…`, CLC `6af5029b…`, inputs `7bd3c487…`, class_report_pool `0fdae332…`, S2 r5 `d7d84e34…`.
 - **Còn ngoài gói:** cache AP `conf=0.001` các vòng PAL (P1/Duy) — cột Test của dòng `pal` trong Table 1 vẫn chờ; GT Test đã có từ P4.
+
+## 10. Cache AP Test PAL vòng 1–5 từ Duy (21:29) — Table 1 HOÀN CHỈNH
+
+Nhận `P1_to_P5_PAL_Test_AP.zip`: `ap_test_eval/pal_round{1..5}_predictions.jsonl` + `test_inference.json` + `test.lock.json` + `test_inference_config.json` + README.
+
+- **Xác minh PASS:** `test.lock.json` `dfdec5e1…` và `test_inference_config.json` `8b0cf1cb…` trùng byte với gói Random đã duyệt; S3 gốc `090643b3…`; `weights_sha256` từng dòng trùng checkpoint PAL đã xác minh (r1 `348644f1` shared → r5 `765f50fb`); `class_id ↔ class_name` khớp `class_names_order` (0 lỗi); 1.000 ảnh/vòng; config đúng spec (conf 0.001 / NMS 0.7 / max_det 300 / per-class / rect, Ultralytics 8.4.208).
+- **mAP@0.5 Test (quy ước đã khóa `ap_test_prereg_addendum.md`, `compute_map50` bản sao 8.4):**
+
+| Vòng | PAL | Random cùng ngân sách | Δ | Đêm PAL | Đêm Random | Δ |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 (500) | **31.83%** | 29.70% | +2.13 | **41.73%** | 39.21% | +2.52 |
+| 3 (750) | **33.77%** | 32.25% | +1.52 | **46.14%** | 41.80% | +4.34 |
+| 4 (1000) | **36.34%** | 33.30% | +3.04 | **43.51%** | 42.55% | +0.96 |
+| 5 (1250) | **36.12%** | 34.26% | +1.86 | **45.27%** | 39.93% | +5.34 |
+
+- **Kiểm chứng chéo:** cache vòng 1 (checkpoint shared `348644f1`) cho mAP 25.8538% / đêm 36.7794% — **trùng tuyệt đối** dòng `initial_shared` (hai lần inference độc lập, cùng số liệu).
+- **Đã điền durable** qua `pal_round_checkpoints.json` (`map50_all`, `ap50_scope`, `test_evaluated=True`, `test_predictions_verified=True`, hash cache từng vòng) + regenerate `results.md`/CSV/`eval_summary.json`/5 PNG — **Table 1 giờ đầy đủ cả 3 cột cho 10 dòng**; footnote mới ghi rõ nguồn cache AP.
+- Kết luận demo: **PAL thắng Random ở cả 4 vòng so sánh được, cả toàn lớp lẫn ô `pedestrian × night`** (cộng thêm bằng chứng class-budget 57.6/58.0/47.6% vs ~18–29%).

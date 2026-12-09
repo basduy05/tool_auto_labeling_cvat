@@ -1,6 +1,6 @@
 # Báo cáo đánh giá tự sinh M31 × PAL (v2.23)
 
-> **Tạo tự động lúc:** `2026-12-09T13:39:17.919365+00:00`  
+> **Tạo tự động lúc:** `2026-12-09T14:40:22.500048+00:00`  
 > **Run / Round:** `random_seed31_s1_pal_eval_test_round1` (round `1`) · **Detector:** `yolo11s_bdd10_random_round1` (`weights_sha256=348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783`)  
 > **Loại dữ liệu:** `DỮ LIỆU THẬT — ghép từ các gói bàn giao P1 · P3 · P4 (bảng Mục 0)`  
 > **Phạm vi trọng tâm (Q13):** `pedestrian × night` · **Split đánh giá:** `test` (`N=1000` ảnh)  
@@ -129,16 +129,16 @@
 | Phương pháp | Vòng | Số ảnh nhãn | Seeds | mAP@0.5 Test (%) | AP@0.5 ô phạm vi (%) | % ảnh lớp hiếm | TG chọn (s) | TG train (phút) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `initial_shared` | 1 | 250 | 1 | 25.85 | 36.78 | 25.60% | N/A | 5.44 |
-| `pal` | 2 | 500 | 1 | N/A | N/A | 57.60% | N/A | 9.75 |
+| `pal` | 2 | 500 | 1 | 31.83 | 41.73 | 57.60% | N/A | 9.75 |
 | `random` | 2 | 500 | 1 | 29.70 | 39.21 | 25.60% | N/A | 9.75 |
-| `pal` | 3 | 750 | 1 | N/A | N/A | 58.00% | N/A | 16.78 |
+| `pal` | 3 | 750 | 1 | 33.77 | 46.14 | 58.00% | N/A | 16.78 |
 | `random` | 3 | 750 | 1 | 32.25 | 41.80 | 24.40% | N/A | 14.45 |
-| `pal` | 4 | 1000 | 1 | N/A | N/A | 47.60% | N/A | 22.13 |
+| `pal` | 4 | 1000 | 1 | 36.34 | 43.51 | 47.60% | N/A | 22.13 |
 | `random` | 4 | 1000 | 1 | 33.30 | 42.55 | 29.20% | N/A | 19.10 |
-| `pal` | 5 | 1250 | 1 | N/A | N/A | N/A | N/A | N/A |
+| `pal` | 5 | 1250 | 1 | 36.12 | 45.27 | N/A | N/A | N/A |
 | `random` | 5 | 1250 | 1 | 34.26 | 39.93 | 18.40% | N/A | 23.55 |
 
-*Dòng có `mAP@0.5 Test` trống (các dòng `pal`) là vòng **đã train xong checkpoint** (P2 bàn giao đủ `last.pt` vòng 2–4, hash xác minh theo `checkpoint_manifest.json`; vòng 5 từ bàn giao P3 round5) nhưng **chưa chấm trên Test** — chờ S1 Test của các vòng PAL. Cột `% ảnh lớp hiếm` đo bằng đếm theo ẢNH có ≥1 lớp hiếm trong GT pool (sửa lỗi đếm trùng per-class của bản cũ); cột `calib mAP@0.5` là số P2 ghi trên Calib (không phải Test) — paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn.*
+*Toàn bộ dòng đã có `mAP@0.5 Test` — cache AP `conf=0.001` do P1 cung cấp, chấm theo quy ước đã khóa trong `ap_test_prereg_addendum.md` (bản sao `ap_per_class` Ultralytics 8.4, kiểm chứng khớp thư viện); PAL vòng 1 dùng chung checkpoint khởi tạo nên trùng dòng `initial_shared` (hai lần inference độc lập cùng số liệu). Cột `% ảnh lớp hiếm` đếm theo ẢNH có ≥1 lớp hiếm trong GT pool; cột `calib mAP@0.5` là số P2 ghi trên Calib (tham chiếu, không phải Test).*
 
 ---
 

@@ -1,0 +1,120 @@
+{
+ "schema_version": "m31.v223.p5_pal_ap_verification.v1",
+ "package": "P1_to_P5_PAL_Test_AP.zip (P1/Duy)",
+ "test_lock": "dfdec5e1…",
+ "config": "8b0cf1cb… (trùng gói Random, spec conf=0.001/NMS 0.7)",
+ "class_names_order": [
+  "pedestrian",
+  "rider",
+  "car",
+  "truck",
+  "bus",
+  "train",
+  "motorcycle",
+  "bicycle",
+  "traffic light",
+  "traffic sign"
+ ],
+ "rounds": {
+  "1": {
+   "weights_sha256": "348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783",
+   "n_images": 1000,
+   "n_boxes": 269056,
+   "map50_all": 0.258538,
+   "ap50_scope_pedestrian_night": 0.367794,
+   "n_night_images": 382,
+   "ap50_all_classes": {
+    "pedestrian": 0.419642,
+    "rider": 0.04,
+    "car": 0.603049,
+    "truck": 0.31001,
+    "bus": 0.203748,
+    "train": 0.043261,
+    "motorcycle": 0.069054,
+    "bicycle": 0.278978,
+    "traffic light": 0.282424,
+    "traffic sign": 0.335213
+   }
+  },
+  "2": {
+   "weights_sha256": "c72f1b13627d6f26dfc1e4119a75c7fbf3e1cd289424dd0a9b58c46fdcb6278d",
+   "n_images": 1000,
+   "n_boxes": 260559,
+   "map50_all": 0.3183,
+   "ap50_scope_pedestrian_night": 0.417347,
+   "n_night_images": 382,
+   "ap50_all_classes": {
+    "pedestrian": 0.486926,
+    "rider": 0.119731,
+    "car": 0.635311,
+    "truck": 0.37644,
+    "bus": 0.335588,
+    "train": 0.0,
+    "motorcycle": 0.120527,
+    "bicycle": 0.32935,
+    "traffic light": 0.373962,
+    "traffic sign": 0.405166
+   }
+  },
+  "3": {
+   "weights_sha256": "f79c0231ad1a2434bfafa8b81b0d34b59f48029d0be0c391bba15334dbb62d24",
+   "n_images": 1000,
+   "n_boxes": 262622,
+   "map50_all": 0.337659,
+   "ap50_scope_pedestrian_night": 0.461354,
+   "n_night_images": 382,
+   "ap50_all_classes": {
+    "pedestrian": 0.505708,
+    "rider": 0.17506,
+    "car": 0.645285,
+    "truck": 0.400981,
+    "bus": 0.361555,
+    "train": 0.0,
+    "motorcycle": 0.161613,
+    "bicycle": 0.303856,
+    "traffic light": 0.409447,
+    "traffic sign": 0.413089
+   }
+  },
+  "4": {
+   "weights_sha256": "0ffd0ceb33bf00ca482d78eb3f864c343e43cee1be9dc37e05867af3a58a7fec",
+   "n_images": 1000,
+   "n_boxes": 250032,
+   "map50_all": 0.363392,
+   "ap50_scope_pedestrian_night": 0.435125,
+   "n_night_images": 382,
+   "ap50_all_classes": {
+    "pedestrian": 0.501872,
+    "rider": 0.201073,
+    "car": 0.647559,
+    "truck": 0.425909,
+    "bus": 0.388591,
+    "train": 0.090455,
+    "motorcycle": 0.17638,
+    "bicycle": 0.345008,
+    "traffic light": 0.427001,
+    "traffic sign": 0.430069
+   }
+  },
+  "5": {
+   "weights_sha256": "765f50fb64a1a32eb98d572a7858b83e071af6920253ac344f3fbec225394117",
+   "n_images": 1000,
+   "n_boxes": 265496,
+   "map50_all": 0.361233,
+   "ap50_scope_pedestrian_night": 0.452672,
+   "n_night_images": 382,
+   "ap50_all_classes": {
+    "pedestrian": 0.512337,
+    "rider": 0.198573,
+    "car": 0.664491,
+    "truck": 0.427777,
+    "bus": 0.407134,
+    "train": 0.0,
+    "motorcycle": 0.135852,
+    "bicycle": 0.370503,
+    "traffic light": 0.442267,
+    "traffic sign": 0.453396
+   }
+  }
+ }
+}

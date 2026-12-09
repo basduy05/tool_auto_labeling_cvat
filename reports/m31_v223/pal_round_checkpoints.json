@@ -9,7 +9,7 @@
   "rare_counting": "per_image_gt — đếm theo ẢNH có >=1 lớp hiếm (train/bus/motorcycle/bicycle/rider) trong GT pool; sửa lỗi đếm trùng per-class của bản cũ (49.6% -> 57.6% cho vòng 2)",
   "rare_source": "GT pool data/v223/pal_v223_gt do P5 tính lại ngày 09/12/2026; selection vòng 2 của P2 trùng 250/250 với selection.json của P3",
   "calib_map50_source": "checkpoint_manifest.json recorded_Calib_metrics (P2 chấm trên Calib, không phải Test)",
-  "test_metrics_included": false,
+  "test_metrics_included": true,
   "rounds": [
     {
       "round_id": 2,
@@ -20,7 +20,11 @@
       "rare_class_selected_pct": 57.6,
       "calib_map50": 0.37332,
       "train_time_min": 9.75,
-      "selection_time_sec": null
+      "selection_time_sec": null,
+      "map50_all": 0.3183,
+      "ap50_scope": 0.417347,
+      "test_evaluated": true,
+      "test_predictions_verified": true
     },
     {
       "round_id": 3,
@@ -31,7 +35,11 @@
       "rare_class_selected_pct": 58.0,
       "calib_map50": 0.39771,
       "train_time_min": 16.78,
-      "selection_time_sec": null
+      "selection_time_sec": null,
+      "map50_all": 0.337659,
+      "ap50_scope": 0.461354,
+      "test_evaluated": true,
+      "test_predictions_verified": true
     },
     {
       "round_id": 4,
@@ -42,7 +50,11 @@
       "rare_class_selected_pct": 47.6,
       "calib_map50": 0.41866,
       "train_time_min": 22.13,
-      "selection_time_sec": null
+      "selection_time_sec": null,
+      "map50_all": 0.363392,
+      "ap50_scope": 0.435125,
+      "test_evaluated": true,
+      "test_predictions_verified": true
     },
     {
       "round_id": 5,
@@ -54,7 +66,20 @@
       "calib_map50": null,
       "train_time_min": null,
       "selection_time_sec": null,
-      "note": "vòng final final_no_selection — không còn selection.json; checkpoint theo README_P3_round5_final.md (P3) trùng kế hoạch ACE"
+      "note": "vòng final final_no_selection — không còn selection.json; checkpoint theo README_P3_round5_final.md (P3) trùng kế hoạch ACE",
+      "map50_all": 0.361233,
+      "ap50_scope": 0.452672,
+      "test_evaluated": true,
+      "test_predictions_verified": true
     }
-  ]
+  ],
+  "ap_cache_source": "P1_to_P5_PAL_Test_AP.zip (P1/Duy, gửi 21:29 ngày 09/12/2026) — ap_test_eval/pal_round{1..5}_predictions.jsonl, cache model.val conf=0.001 / NMS IoU 0.7 / max_det 300 / per-class / rect, Ultralytics 8.4.208; P5 chấm theo quy ước đã khóa (ap_test_prereg_addendum.md), xác minh: test.lock dfdec5e1…, config 8b0cf1cb…, S3 gốc 090643b3…, weights từng dòng trùng checkpoint PAL đã xác minh, class_id↔class_name khớp class_names_order.",
+  "ap_cache_sha256": {
+    "round1": "b7a3a767da6e88ab15b19cc329c863e400f5e9fab81830fd18e21ed384c0f8a3",
+    "round2": "91725be95b9e11f218cee53df8d3706558e898cead5a371c5c43a0e631b2d321",
+    "round3": "a4929f5ed2f49668aec6c92f04acb1333162e96ef3005f3293f697091f613df6",
+    "round4": "d7fb894bdc08606a0644d92d0a8c51aafa19cc12b1c6a7bfaa1e1b9744ae814c",
+    "round5": "842cc63d65a3342f6d510d2f24c7d79e07be9ad132313c8694fbf06615bc1dd5"
+  },
+  "ap_round1_note": "vòng 1 dùng chung checkpoint khởi tạo: mAP/AP50-scope trùng tuyệt đối dòng initial_shared (25.8538%/36.7794%) — kiểm chứng chéo hai lần inference độc lập."
 }

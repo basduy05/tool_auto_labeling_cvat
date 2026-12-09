@@ -1709,7 +1709,7 @@ def merge_pal_checkpoint_rows(al_metrics_path: Path, meta_path: Path) -> int:
             "calib_map50": entry.get("calib_map50"),
             "test_evaluated": "True" if entry.get("test_evaluated") else "False",
             "checkpoint_sha256": entry.get("checkpoint_sha256"),
-            "test_predictions_verified": "False",
+            "test_predictions_verified": "True" if entry.get("test_predictions_verified") else "False",
         }
         hits = [r for r in rows if r.get("method") == "pal" and str(r.get("round_id")) == str(rid)]
         payload = {k: ("" if v is None else v) for k, v in values.items()}
@@ -3452,6 +3452,15 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
                     "*Dòng có `mAP@0.5 Test` trống (các dòng `pal`) là vòng **đã train xong checkpoint** (P2 bàn giao đủ `last.pt` vòng 2–4, hash xác minh theo `checkpoint_manifest.json`; vòng 5 từ bàn giao P3 round5) "
                     "nhưng **chưa chấm trên Test** — chờ S1 Test của các vòng PAL. Cột `% ảnh lớp hiếm` đo bằng đếm theo ẢNH có ≥1 lớp hiếm trong GT pool (sửa lỗi đếm trùng per-class của bản cũ); "
                     "cột `calib mAP@0.5` là số P2 ghi trên Calib (không phải Test) — paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn.*",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "",
+                    "*Toàn bộ dòng đã có `mAP@0.5 Test` — cache AP `conf=0.001` do P1 cung cấp, chấm theo quy ước đã khóa trong `ap_test_prereg_addendum.md` (bản sao `ap_per_class` Ultralytics 8.4, kiểm chứng khớp thư viện); "
+                    "PAL vòng 1 dùng chung checkpoint khởi tạo nên trùng dòng `initial_shared` (hai lần inference độc lập cùng số liệu). "
+                    "Cột `% ảnh lớp hiếm` đếm theo ẢNH có ≥1 lớp hiếm trong GT pool; cột `calib mAP@0.5` là số P2 ghi trên Calib (tham chiếu, không phải Test).*",
                 ]
             )
     else:
