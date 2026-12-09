@@ -25,7 +25,7 @@ if str(ROOT) not in sys.path:
 
 from m31_core.ace import review_hints as RH  # noqa: E402
 from m31_core.ace import stats as ST  # noqa: E402
-from m31_core.ace.common import iter_jsonl, read_json, read_jsonl, sha256_file, split_sets, write_json  # noqa: E402
+from m31_core.ace.common import box_kind_map, iter_jsonl, read_json, read_jsonl, sha256_file, split_sets, write_json  # noqa: E402
 
 KINDS = ("missed", "class_confusion", "geometry", "spurious")
 LABELLED_EVENTS = {"class_confusion": ("relabel", "both"), "geometry": ("resize", "both"), "spurious": ("delete",)}
@@ -95,9 +95,9 @@ def class_summary(status_by_kind):
 def hint_perf_by_class(calib_ace, box_kind):
     """Calib per-class precision/recall of each hint type (optimistic)."""
     acc = collections.defaultdict(lambda: {t: {"tp": 0, "fp": 0, "fn": 0} for t in RH.BOX_HINT_TYPES})
-    for ace in calib_ace:
+    for iid, ace in calib_ace:
         for b in ace["boxes"]:
-            kind = box_kind.get(b["box_id"])
+            kind = box_kind.get((iid, b["box_id"]))
             if kind not in RH.EVAL_KINDS:
                 continue
             got = {h["type"] for h in b["review_hints"]}
@@ -144,7 +144,7 @@ def build(args):
         if row["image_id"] in pool_ids:
             pool_ace.append((row["image_id"], row["ace"]))
         elif row["image_id"] in calib_ids:
-            calib_ace.append(row["ace"])
+            calib_ace.append((row["image_id"], row["ace"]))
     if len(pool_ace) != len(pool_ids) or len(calib_ace) != len(calib_ids):
         raise ValueError("scores do not cover Pool-unlabelled / Calib")
     for name, path, n in (("calib", args.calib_bfull, len(calib_ids)), ("L", args.l_bfull, len(sets["L"]))):
@@ -175,7 +175,7 @@ def build(args):
     cc, confusion = labelled_counts(calib_rows)
     calib_status = {k: ST.weak_status(v, rule, labelled=True) for k, v in cc.items()}
     calib_summary = class_summary(calib_status)
-    box_kind = {b["box_id"]: b["kind"] for r in calib_rows for b in r["box_ops"]}
+    box_kind = box_kind_map(calib_rows)
     perf = hint_perf_by_class(calib_ace, box_kind)
     for c, s in calib_summary.items():
         worst = sorted((r for r in calib_rows if any(b["class_name"] == c and b["kind"] not in ("TP",)

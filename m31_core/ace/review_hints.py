@@ -72,6 +72,8 @@ class ImageGeometry:
         self.height = float(s1_record.get("image_height") or 0)
         self.boxes = list(s1_record.get("boxes", []))
         self.ids = [b["box_id"] for b in self.boxes]
+        if len(set(self.ids)) != len(self.ids):
+            raise ValueError(f"{self.image_id}: duplicate box_id inside one image")
         self.cls = [b["class_name"] for b in self.boxes]
         self.conf = [float(b["conf"]) for b in self.boxes]
         self.p_tp = [p_tp.get(b["box_id"]) for b in self.boxes]
@@ -200,7 +202,7 @@ def verify_policy(policy: Mapping[str, Any]) -> None:
         raise ValueError("policy_id does not match the policy content (edited?)")
 
 
-def hint_confusion(geos: Sequence[ImageGeometry], box_kind: Mapping[str, str], params: Mapping[str, float],
+def hint_confusion(geos: Sequence[ImageGeometry], box_kind: Mapping[tuple, str], params: Mapping[str, float],
                    aspect_stats: Mapping[str, Mapping[str, float]], types: Sequence[str] = BOX_HINT_TYPES
                    ) -> Dict[str, Dict[str, Any]]:
     """Per hint type: tp/fp/fn/precision/recall/f1 against matcher kinds, plus hinted-TP rate.
@@ -212,7 +214,7 @@ def hint_confusion(geos: Sequence[ImageGeometry], box_kind: Mapping[str, str], p
     for geo in geos:
         hints, _ = box_hints(geo, params, aspect_stats)
         for bid in geo.ids:
-            kind = box_kind.get(bid)
+            kind = box_kind.get((geo.image_id, bid))
             if kind not in EVAL_KINDS:
                 continue
             got = {h["type"] for h in hints[bid]}

@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
 from m31_core.ace import gt_io  # noqa: E402
 from m31_core.ace import review_hints as RH  # noqa: E402
 from m31_core.ace import stats as ST  # noqa: E402
-from m31_core.ace.common import iter_jsonl, read_json, read_jsonl, sha256_file, split_sets, write_json  # noqa: E402
+from m31_core.ace.common import box_kind_map, iter_jsonl, read_json, read_jsonl, sha256_file, split_sets, write_json  # noqa: E402
 from m31_core.pal import scoring as PS  # noqa: E402
 
 GRID = {  # each list ordered strictest first, so ties keep the stricter value
@@ -109,7 +109,7 @@ def build(args):
 
     # 5. hint grid on Calib vs matcher ops
     aspect = aspect_stats_from_L(s3, args.gt_root, args.round, sets["L"])
-    box_kind = {b["box_id"]: b["kind"] for r in calib_bf.values() for b in r["box_ops"]}
+    box_kind = box_kind_map(calib_bf.values())
     geos = [RH.ImageGeometry(s1_calib[i], {b["box_id"]: b["p_tp"] for b in rows[i]["boxes"]})
             for i in sorted(rows) if rows[i]["assessment_status"] == "ok"]
     chosen, grid_log = dict(DEFAULT), {}

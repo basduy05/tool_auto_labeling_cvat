@@ -24,6 +24,19 @@ def sha256_ids(ids: Iterable[str]) -> str:
     return sha256_text("".join(f"{i}\n" for i in sorted(ids)))
 
 
+def box_kind_map(rows: Iterable[Dict[str, Any]]) -> Dict[tuple, str]:
+    """{(image_id, box_id): matcher kind} from B_full rows. box_id is only unique inside one image,
+    so every join between scores and matcher ops goes through (image_id, box_id)."""
+    out: Dict[tuple, str] = {}
+    for r in rows:
+        for b in r["box_ops"]:
+            key = (r["image_id"], b["box_id"])
+            if key in out:
+                raise ValueError(f"duplicate box {key} in B_full rows")
+            out[key] = b["kind"]
+    return out
+
+
 def write_json(path, payload: Any) -> None:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",

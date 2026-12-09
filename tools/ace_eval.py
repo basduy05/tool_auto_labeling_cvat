@@ -29,7 +29,7 @@ if str(ROOT) not in sys.path:
 from m31_core.ace import edit_ops, gt_io  # noqa: E402
 from m31_core.ace import review_hints as RH  # noqa: E402
 from m31_core.ace import stats as ST  # noqa: E402
-from m31_core.ace.common import iter_jsonl, read_json, read_jsonl, sha256_file, sha256_ids, write_json  # noqa: E402
+from m31_core.ace.common import box_kind_map, iter_jsonl, read_json, read_jsonl, sha256_file, sha256_ids, write_json  # noqa: E402
 from m31_core.pal import lius as L  # noqa: E402
 
 N_BOOT = 2000
@@ -68,6 +68,20 @@ def verify_lock(lock, code_root=ROOT):
     test_ids = sorted(r["image_id"] for r in s3 if r["split"] == "test")
     if sha256_ids(test_ids) != lock["test_ids"]["ids_sha256"]:
         bad.append("test_ids")
+    lock_mod = _sibling("ace_lock")
+    tl = lock.get("test_lock")
+    tl_path = _resolve(tl["path"]) if tl else None
+    if tl is None or not tl_path.is_file() or lock_mod.sha256_lf(tl_path) != tl["sha256_lf"] \
+            or tl["sha256_lf"] != lock.get("original_test_lock_sha256"):
+        bad.append("P4 test lock")
+        tl_path = None
+    needed = ("inputs", "policy", "clc_params", "s1", "split_manifest", "baseline_scores", "scores",
+              "scores_meta", "baseline_meta")
+    if not bad and all(k in lock["files"] for k in needed):
+        bad += ["link: " + e for e in lock_mod.link_errors(
+            {k: _resolve(f["path"]) for k, f in lock["files"].items()}, tl_path)]
+    elif not bad:
+        bad.append("lock lacks run metadata (old lock schema)")
     if bad:
         raise LockError("lock mismatch: " + "; ".join(bad))
     return s3, test_ids
@@ -108,7 +122,7 @@ def hint_vs_ops(ace_rows, box_kind, add_by_image):
     examples = {t: {"hit": [], "miss": []} for t in RH.BOX_HINT_TYPES}
     for iid, ace in ace_rows:
         for b in ace["boxes"]:
-            kind = box_kind.get(b["box_id"])
+            kind = box_kind.get((iid, b["box_id"]))
             if kind not in RH.EVAL_KINDS:
                 continue
             got = {h["type"] for h in b["review_hints"]}
@@ -226,7 +240,7 @@ def evaluate(lock_path, gt_root, out_path, round_s1=None, figures_dir=None):
                    "effort_vs_B_full": ST.spearman([r["effort"] for r in no_adj], [r["B_full"] for r in no_adj])}
     p_at_k = precision_at_k([r["effort"] for r in ok], [r["B_full"] for r in ok], [r["image_id"] for r in ok],
                             policy["bfull_high_threshold"])
-    box_kind = {b["box_id"]: b["kind"] for r in bfull_rows for b in r["box_ops"]}
+    box_kind = box_kind_map(bfull_rows)
     hints = hint_vs_ops([(i, scores[i]["ace"]) for i in test_ids], box_kind,
                         {r["image_id"]: r["B_add"] for r in bfull_rows})
     report_mod = _sibling("ace_class_report")

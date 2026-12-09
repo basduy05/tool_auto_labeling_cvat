@@ -35,6 +35,27 @@ def sha256_file(path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def check_identity(rec, n, model, policy, ident) -> None:
+    """Refuse an S1 record from another round / checkpoint than the CLC (and the ACE policy) it is
+    scored with, and an S1 file that mixes rounds, checkpoints or runs. Scoring the wrong
+    predictions must fail loudly instead of producing plausible-looking routes."""
+    for k in ident:
+        ident[k].add(rec.get(k))
+        if len(ident[k]) > 1:
+            raise ValueError(f"line {n}: S1 mixes several {k} values: {sorted(map(str, ident[k]))}")
+    rid = rec.get("round_id")
+    if rid is None:
+        raise ValueError(f"line {n}: S1 record lacks round_id (identity unknown)")
+    if model.round_id is not None and rid != model.round_id:
+        raise ValueError(f"line {n}: S1 round_id {rid} != CLC round_id {model.round_id}")
+    if policy is not None:
+        if rid != policy["round_id"]:
+            raise ValueError(f"line {n}: S1 round_id {rid} != policy round_id {policy['round_id']}")
+        if rec["weights_sha256"] != policy.get("checkpoint_sha256"):
+            raise ValueError(f"line {n}: S1 weights_sha256 is not the policy checkpoint "
+                             f"{str(policy.get('checkpoint_sha256'))[:12]}")
+
+
 def run(args) -> dict:
     s1_path, out = Path(args.s1).resolve(), Path(args.out).resolve()
     if out == s1_path:
@@ -48,6 +69,8 @@ def run(args) -> dict:
             raise ValueError("policy estimator_id does not match --clc-params")
         if policy["clc_params_sha256"] != sha256_file(args.clc_params):
             raise ValueError("policy clc_params_sha256 does not match --clc-params")
+        if policy.get("round_id") != model.round_id:
+            raise ValueError(f"policy round_id {policy.get('round_id')} != CLC round_id {model.round_id}")
     keep = None
     if args.split:
         if not args.split_manifest:
@@ -60,6 +83,7 @@ def run(args) -> dict:
                     if row["split"] == args.split:
                         keep.add(row["image_id"])
     rows, seen = [], set()
+    ident = {"round_id": set(), "weights_sha256": set(), "run_id": set()}
     with open(s1_path, encoding="utf-8") as fh:
         for n, line in enumerate(fh, 1):
             if not line.strip():
@@ -71,7 +95,8 @@ def run(args) -> dict:
                 raise ValueError(f"line {n}: duplicate image_id {rec.get('image_id')}")
             seen.add(rec.get("image_id"))
             try:
-                row = PS.score_record(model, rec)
+                row = PS.score_record(model, rec)          # refuses GT first (exit 2)
+                check_identity(rec, n, model, policy, ident)
                 if policy is not None:
                     row["ace"] = RH.ace_block(row, rec, policy)
                 rows.append(row)
@@ -89,6 +114,7 @@ def run(args) -> dict:
         "estimator_id": model.estimator_id, "feature_mode": model.feature_mode,
         "clc_round_id": model.round_id, "calibration_status": "uncalibrated",
         "clc_params_sha256": sha256_file(args.clc_params), "s1_sha256": sha256_file(s1_path),
+        "s1_identity": {k: (next(iter(v)) if len(v) == 1 else None) for k, v in ident.items()},
         "split_filter": args.split, "split_manifest_sha256": (sha256_file(args.split_manifest)
                                                               if args.split_manifest else None),
         "n_images": len(rows), "n_boxes": sum(len(r["boxes"]) for r in rows),

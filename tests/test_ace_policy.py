@@ -62,7 +62,8 @@ def test_both_counts_for_class_conflict_and_localization():
              box("z", "car", (300, 300, 700, 310))])  # very flat car -> aspect outlier
     geo = RH.ImageGeometry(r, {"x": 0.9, "y": 0.9, "z": 0.9})
     aspect = {"car": {"mean": 0.3, "sd": 0.3, "n": 100}}
-    conf = RH.hint_confusion([geo], {"x": "both", "y": "TP", "z": "both"}, PARAMS, aspect)
+    iid = r["image_id"]
+    conf = RH.hint_confusion([geo], {(iid, "x"): "both", (iid, "y"): "TP", (iid, "z"): "both"}, PARAMS, aspect)
     assert conf["class_conflict"]["tp"] == 1 and conf["class_conflict"]["fp"] == 1   # x hit, y is TP
     assert conf["class_conflict"]["fn"] == 1                                        # z both, no conflict
     assert conf["localization_mismatch"]["tp"] == 1 and conf["localization_mismatch"]["fn"] == 1
