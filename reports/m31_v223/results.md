@@ -1,10 +1,10 @@
 # Báo cáo đánh giá tự sinh M31 × PAL (v2.23)
 
-> **Tạo tự động lúc:** `2026-12-09T03:43:58.436157+00:00`  
+> **Tạo tự động lúc:** `2026-12-09T13:39:17.919365+00:00`  
 > **Run / Round:** `random_seed31_s1_pal_eval_test_round1` (round `1`) · **Detector:** `yolo11s_bdd10_random_round1` (`weights_sha256=348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783`)  
 > **Loại dữ liệu:** `DỮ LIỆU THẬT — ghép từ các gói bàn giao P1 · P3 · P4 (bảng Mục 0)`  
 > **Phạm vi trọng tâm (Q13):** `pedestrian × night` · **Split đánh giá:** `test` (`N=1000` ảnh)  
-> **Pre-registration:** `D:\VinUni\GroupProject\BuildPhaseA005\tool_auto_labeling_cvat\reports\m31_v223\thresholds_prereg.md` (SHA-256: `de44957998c4f72cf8562a20597f75473263b5d784f72be978bbdd384312a136`)
+> **Pre-registration:** `D:\VinUni\GroupProject\BuildPhaseA005\tool_auto_labeling_cvat\reports\m31_v223\thresholds_prereg.md` (SHA-256: `efa6a0441433e6a169fa8f15689b72b27eab3d42fd210d7df652b2253fab620a`)
 
 ---
 
@@ -15,12 +15,12 @@
 | S1 — prediction trên `Test` (P1) | P1 | `P1_to_P5_Random_Test.zip` · `s1_pal_eval/random_round1_predictions.jsonl` · SHA-256 `5a5a61a3ccf4` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
 | S2 — `p_tp` / `lius` theo `box_id` (P3) | P3 | `P3_to_P2_round1_v2.zip` · `…/assessments.jsonl` · SHA-256 `994e503a61dd` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
 | `S1` trên `Calib` (500 ảnh) — Bước 0.7 (P1) | P1 | `s1_calib.jsonl` · SHA-256 `8f3b6edac9cd` | ĐÃ KIỂM CHỨNG |
-| `B_full` T-04 primary (`0.50/0.75`) từng ảnh (P4) | P4 | `origin/v223/data@4fe6a8d` · `reports/m31_v223/edit_cost_test_round1.jsonl` · SHA-256 `531e45727e60` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
+| `B_full` T-04 primary (`0.50/0.75`) từng ảnh (P4) | P4 | `4fe6a8d@4fe6a8d` · `reports/m31_v223/edit_cost_test_round1.jsonl` · SHA-256 `531e45727e60` · 1000 ảnh | ĐÃ KIỂM CHỨNG |
 | `GT Test` — cần cho Brier/ECE, mAP@0.5, Fig. 2 (P4) | P4 | data\v223\pal_v223_gt · 1000 ảnh | CÓ |
 | Thuộc tính ảnh `timeofday`/`weather`/`scene` — cần cho ô phạm vi (P4) | P4 | ..\test_slice_metadata.jsonl · 1000 ảnh | CÓ |
 | Chính sách `effort_proxy` (khóa trên `Calib`) | P5 | `calib_effort_policy_v1.json` · `calib_efp_q50_q85_r1:8d142ac66964` · khóa trên `calib` | ĐÃ KHÓA TRÊN `CALIB` |
-| Phạm vi trọng tâm Q13 (`scope_v2.23.json`) | P4 | `origin/v223/data@4fe6a8d` · `m31/scope_v2.23.json` · SHA-256 `453468d49dfd` | GIỮ MẶC ĐỊNH Q13 |
-| Tiêm lỗi bản nhỏ — Bước 6.4 | P4 | `origin/v223/data@4fe6a8d` · `reports/m31_v223/fault_injection_round1.json` · SHA-256 `dd7e4f9ac92f` | ĐÃ KIỂM CHỨNG |
+| Phạm vi trọng tâm Q13 (`scope_v2.23.json`) | P4 | `4fe6a8d@4fe6a8d` · `m31/scope_v2.23.json` · SHA-256 `453468d49dfd` | GIỮ MẶC ĐỊNH Q13 |
+| Tiêm lỗi bản nhỏ — Bước 6.4 | P4 | `4fe6a8d@4fe6a8d` · `reports/m31_v223/fault_injection_round1.json` · SHA-256 `dd7e4f9ac92f` | ĐÃ KIỂM CHỨNG |
 
 ---
 
@@ -129,13 +129,16 @@
 | Phương pháp | Vòng | Số ảnh nhãn | Seeds | mAP@0.5 Test (%) | AP@0.5 ô phạm vi (%) | % ảnh lớp hiếm | TG chọn (s) | TG train (phút) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `initial_shared` | 1 | 250 | 1 | 25.85 | 36.78 | 25.60% | N/A | 5.44 |
-| `pal` | 2 | 500 | 1 | N/A | N/A | 49.60% | N/A | N/A |
+| `pal` | 2 | 500 | 1 | N/A | N/A | 57.60% | N/A | 9.75 |
 | `random` | 2 | 500 | 1 | 29.70 | 39.21 | 25.60% | N/A | 9.75 |
+| `pal` | 3 | 750 | 1 | N/A | N/A | 58.00% | N/A | 16.78 |
 | `random` | 3 | 750 | 1 | 32.25 | 41.80 | 24.40% | N/A | 14.45 |
+| `pal` | 4 | 1000 | 1 | N/A | N/A | 47.60% | N/A | 22.13 |
 | `random` | 4 | 1000 | 1 | 33.30 | 42.55 | 29.20% | N/A | 19.10 |
+| `pal` | 5 | 1250 | 1 | N/A | N/A | N/A | N/A | N/A |
 | `random` | 5 | 1250 | 1 | 34.26 | 39.93 | 18.40% | N/A | 23.55 |
 
-*Dòng có `mAP@0.5 Test` trống (vd. `pal` vòng 2) là vòng **đã chọn xong ảnh** nhưng model của vòng đó chưa huấn luyện (nhánh tạm dừng theo phạm vi hiện tại); cột `% ảnh lớp hiếm` vẫn có nghĩa — nó đo hiệu quả class-budget của bước chọn ảnh (paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn).*
+*Dòng có `mAP@0.5 Test` trống (các dòng `pal`) là vòng **đã train xong checkpoint** (P2 bàn giao đủ `last.pt` vòng 2–4, hash xác minh theo `checkpoint_manifest.json`; vòng 5 từ bàn giao P3 round5) nhưng **chưa chấm trên Test** — chờ S1 Test của các vòng PAL. Cột `% ảnh lớp hiếm` đo bằng đếm theo ẢNH có ≥1 lớp hiếm trong GT pool (sửa lỗi đếm trùng per-class của bản cũ); cột `calib mAP@0.5` là số P2 ghi trên Calib (không phải Test) — paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn.*
 
 ---
 

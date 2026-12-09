@@ -1,6 +1,6 @@
 {
   "schema_version": "m31.v223.al_selected_ids.v1",
-  "generated_at_utc": "2026-12-09T03:42:36.379223+00:00",
+  "generated_at_utc": "2026-12-09T13:38:02.165759+00:00",
   "methods": {
     "initial_shared": {
       "1": {
@@ -1326,7 +1326,7 @@
           "traffic sign": 26,
           "car": 12
         },
-        "rare_class_selected_pct": 49.6,
+        "rare_class_selected_pct": 57.6,
         "selected_ids": [
           "82628a98-0ba9e701",
           "15569b20-7a712165",

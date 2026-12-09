@@ -1,6 +1,6 @@
 # Báo cáo đối chiếu Trước / Sau khắc phục Leakage (Bước 0.7 — v2.23)
 
-> **Thời điểm cập nhật:** `2026-12-09 10:43 (SE Asia Standard Time)`  
+> **Thời điểm cập nhật:** `2026-12-09 20:39 (SE Asia Standard Time)`  
 > **Người phụ trách (P5):** Đỗ Huy Kiên (`v223/eval`)  
 > **Trạng thái:** Đã chạy lại T-13 (`linear_cpu` + `B0`/`B1`) fit hoàn toàn trên `Calib` mới (500 ảnh) và đánh giá trên `Test` mới (1000 ảnh, 10233 box).
 

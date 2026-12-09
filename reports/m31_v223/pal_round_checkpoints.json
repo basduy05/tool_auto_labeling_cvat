@@ -1,0 +1,60 @@
+{
+  "schema_version": "m31.v223.pal_round_checkpoints.v1",
+  "branch": "pal",
+  "seed": 31,
+  "source": "P2_PAL_Rounds2_4_For_P5.zip (Nhật Anh/P2, gửi 20:16 ngày 09/12/2026); vòng 5 theo README_P3_round5_final.md + checkpoint_manifest của kế hoạch ACE",
+  "source_zip_sha256": "30920ddbd550fbcb105721b80dd86e2a470e27540913360a2a7dd3b260f817d2",
+  "manifest_status": "PAL_rounds2_4_checkpoint_and_chain_verified",
+  "chain_note": "checkpoint vòng r được train từ checkpoint vòng r-1: 348644f1 (shared r1) -> c72f1b -> f79c023 -> 0ffd0ceb -> 765f50fb (vòng 5, từ gói P3 round5); P5 đã xác minh chuỗi và hash file thật khớp manifest",
+  "rare_counting": "per_image_gt — đếm theo ẢNH có >=1 lớp hiếm (train/bus/motorcycle/bicycle/rider) trong GT pool; sửa lỗi đếm trùng per-class của bản cũ (49.6% -> 57.6% cho vòng 2)",
+  "rare_source": "GT pool data/v223/pal_v223_gt do P5 tính lại ngày 09/12/2026; selection vòng 2 của P2 trùng 250/250 với selection.json của P3",
+  "calib_map50_source": "checkpoint_manifest.json recorded_Calib_metrics (P2 chấm trên Calib, không phải Test)",
+  "test_metrics_included": false,
+  "rounds": [
+    {
+      "round_id": 2,
+      "n_labeled": 500,
+      "checkpoint_sha256": "c72f1b13627d6f26dfc1e4119a75c7fbf3e1cd289424dd0a9b58c46fdcb6278d",
+      "selection_sha256": "40f64021976b68a971f4fedb1cf435c69068aa0893e174866f6607a66196432a",
+      "source_model_sha256": "348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783",
+      "rare_class_selected_pct": 57.6,
+      "calib_map50": 0.37332,
+      "train_time_min": 9.75,
+      "selection_time_sec": null
+    },
+    {
+      "round_id": 3,
+      "n_labeled": 750,
+      "checkpoint_sha256": "f79c0231ad1a2434bfafa8b81b0d34b59f48029d0be0c391bba15334dbb62d24",
+      "selection_sha256": "c6c001cdc41f908c7cc86b486a2a2acee9bf7d1e39199b2c840a4d9dcabc57c0",
+      "source_model_sha256": "c72f1b13627d6f26dfc1e4119a75c7fbf3e1cd289424dd0a9b58c46fdcb6278d",
+      "rare_class_selected_pct": 58.0,
+      "calib_map50": 0.39771,
+      "train_time_min": 16.78,
+      "selection_time_sec": null
+    },
+    {
+      "round_id": 4,
+      "n_labeled": 1000,
+      "checkpoint_sha256": "0ffd0ceb33bf00ca482d78eb3f864c343e43cee1be9dc37e05867af3a58a7fec",
+      "selection_sha256": "6fc205167fc6c7fbd701a3c247a90db3f18d9deacd8cfef58b99d569efd19c65",
+      "source_model_sha256": "f79c0231ad1a2434bfafa8b81b0d34b59f48029d0be0c391bba15334dbb62d24",
+      "rare_class_selected_pct": 47.6,
+      "calib_map50": 0.41866,
+      "train_time_min": 22.13,
+      "selection_time_sec": null
+    },
+    {
+      "round_id": 5,
+      "n_labeled": 1250,
+      "checkpoint_sha256": "765f50fb64a1a32eb98d572a7858b83e071af6920253ac344f3fbec225394117",
+      "selection_sha256": null,
+      "source_model_sha256": "0ffd0ceb33bf00ca482d78eb3f864c343e43cee1be9dc37e05867af3a58a7fec",
+      "rare_class_selected_pct": null,
+      "calib_map50": null,
+      "train_time_min": null,
+      "selection_time_sec": null,
+      "note": "vòng final final_no_selection — không còn selection.json; checkpoint theo README_P3_round5_final.md (P3) trùng kế hoạch ACE"
+    }
+  ]
+}

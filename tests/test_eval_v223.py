@@ -9,6 +9,7 @@ from pathlib import Path
 import random
 import shutil
 import sys
+import tempfile
 import unittest
 import uuid
 import zipfile
@@ -1646,3 +1647,76 @@ class EvalV223Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PalRoundCheckpointsAndS3CrlfTests(unittest.TestCase):
+    """CRLF-tolerant S3 hashing + P2 PAL trained-checkpoint rows (added 2026-12-09)."""
+
+    def test_normalize_lf_bytes_hashes_like_git_blob(self):
+        lf = b'{"image_id": "a"}\n{"image_id": "b"}\n'
+        crlf = lf.replace(b"\n", b"\r\n")
+        self.assertEqual(eval_v223._normalize_lf_bytes(crlf), lf)
+        self.assertEqual(
+            hashlib.sha256(eval_v223._normalize_lf_bytes(crlf)).hexdigest(),
+            hashlib.sha256(lf).hexdigest(),
+        )
+
+    def test_merge_pal_checkpoint_rows_upserts_and_protects_tested_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = Path(tmp) / "al_round_metrics.csv"
+            fieldnames = list(eval_v223.AL_METRICS_FIELDNAMES)
+            with csv_path.open("w", encoding="utf-8", newline="") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerow({
+                    "method": "pal", "seed": 31, "round_id": 2, "n_labeled": 500,
+                    "map50_all": 30.0, "ap50_scope": 40.0, "rare_class_selected_pct": 49.6,
+                    "test_evaluated": "True", "checkpoint_sha256": "old",
+                    "test_predictions_verified": "True",
+                })
+            meta_path = Path(tmp) / "pal_round_checkpoints.json"
+            meta_path.write_text(json.dumps({
+                "rounds": [
+                    {"round_id": 2, "n_labeled": 500, "checkpoint_sha256": "c72f",
+                     "rare_class_selected_pct": 57.6, "calib_map50": 0.37332, "train_time_min": 9.75},
+                    {"round_id": 3, "n_labeled": 750, "checkpoint_sha256": "f79c",
+                     "rare_class_selected_pct": 58.0, "calib_map50": 0.39771, "train_time_min": 16.78},
+                ]
+            }), encoding="utf-8")
+            touched = eval_v223.merge_pal_checkpoint_rows(csv_path, meta_path)
+            self.assertEqual(touched, 2)
+            rows = {
+                int(r["round_id"]): r
+                for r in csv.DictReader(csv_path.open(encoding="utf-8-sig"))
+                if r["method"] == "pal"
+            }
+            self.assertEqual(rows[2]["checkpoint_sha256"], "c72f")
+            self.assertEqual(rows[2]["rare_class_selected_pct"], "57.6")
+            self.assertEqual(rows[2]["calib_map50"], "0.37332")
+            # đã chấm Test trước đó: không bị merge ghi đè số Test
+            self.assertEqual(rows[2]["test_evaluated"], "True")
+            self.assertEqual(rows[2]["map50_all"], "30.0")
+            self.assertEqual(rows[2]["test_predictions_verified"], "True")
+            self.assertEqual(rows[3]["checkpoint_sha256"], "f79c")
+            self.assertEqual(rows[3]["test_evaluated"], "False")
+            self.assertEqual(rows[3]["map50_all"], "")
+            self.assertEqual(rows[3]["test_predictions_verified"], "False")
+
+    def test_pool_rare_pct_counts_images_not_per_class(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gt_dir = Path(tmp) / "gt"
+            gt_dir.mkdir()
+            boxes = {
+                "img_a": [{"class_name": "car"}],
+                "img_b": [{"class_name": "bus"}, {"class_name": "motorcycle"}],
+                "img_c": [{"class_name": "train"}],
+                "img_d": [{"class_name": "traffic light"}],
+                "img_e": [{"class_name": "bicycle"}],
+            }
+            for iid, bs in boxes.items():
+                (gt_dir / f"{iid}.json").write_text(
+                    json.dumps({"image_id": iid, "boxes": bs}), encoding="utf-8"
+                )
+            ids = list(boxes)
+            self.assertEqual(eval_v223._pool_rare_pct(ids, gt_dir), 60.0)
+            self.assertIsNone(eval_v223._pool_rare_pct(ids, None))

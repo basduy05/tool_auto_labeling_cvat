@@ -1,6 +1,6 @@
 {
   "schema_version": "m31.v223.eval_summary.v1",
-  "generated_at_utc": "2026-12-09T03:43:58.436157+00:00",
+  "generated_at_utc": "2026-12-09T13:39:17.919365+00:00",
   "run_metadata": {
     "run_id": "random_seed31_s1_pal_eval_test_round1",
     "round_id": 1,
@@ -15,7 +15,7 @@
     "n_images_with_metadata": 1000,
     "n_target_slice_images": 382,
     "prereg_path": "D:\\VinUni\\GroupProject\\BuildPhaseA005\\tool_auto_labeling_cvat\\reports\\m31_v223\\thresholds_prereg.md",
-    "prereg_sha256": "de44957998c4f72cf8562a20597f75473263b5d784f72be978bbdd384312a136",
+    "prereg_sha256": "efa6a0441433e6a169fa8f15689b72b27eab3d42fd210d7df652b2253fab620a",
     "effort_policy_id": "calib_efp_q50_q85_r1:8d142ac66964",
     "n_effort_proxy_assigned_by_frozen_policy": 1000,
     "n_effort_proxy_from_s2": 0
@@ -36,7 +36,7 @@
       "n_images": 1000
     },
     "b_full": {
-      "source": "`origin/v223/data@4fe6a8d`",
+      "source": "`4fe6a8d@4fe6a8d`",
       "member": "reports/m31_v223/edit_cost_test_round1.jsonl",
       "sha256": "531e45727e60c0ca4ae07a213bf123fba602cee540f21e183b48824a2fabbed1",
       "status": "verified",
@@ -44,13 +44,13 @@
       "computed_by": "P4 (external T-04 primary table)"
     },
     "scope": {
-      "source": "`origin/v223/data@4fe6a8d`",
+      "source": "`4fe6a8d@4fe6a8d`",
       "member": "m31/scope_v2.23.json",
       "sha256": "453468d49dfdcbdcb5a8ebcc71facf9f167114eff409b95eb1af62cf4794a962",
       "status": "kept_q13_default"
     },
     "fault_injection": {
-      "source": "`origin/v223/data@4fe6a8d`",
+      "source": "`4fe6a8d@4fe6a8d`",
       "member": "reports/m31_v223/fault_injection_round1.json",
       "sha256": "dd7e4f9ac92f1fe6ce746f7bb4773a2b21c07f1c42b0537146ee7ee2972d5155",
       "status": "verified"
@@ -1000,7 +1000,7 @@
   },
   "active_learning": {
     "source": "D:\\VinUni\\GroupProject\\BuildPhaseA005\\tool_auto_labeling_cvat\\reports\\m31_v223\\al_round_metrics.csv",
-    "n_raw_rows": 6,
+    "n_raw_rows": 9,
     "aggregated": [
       {
         "method": "initial_shared",
@@ -1025,10 +1025,10 @@
         "map50_std": null,
         "slice_ap50_mean": null,
         "slice_ap50_std": null,
-        "rare_class_pct_mean": 49.6,
+        "rare_class_pct_mean": 57.6,
         "select_seconds_mean": null,
-        "train_time_min_mean": null,
-        "calib_map50_mean": null
+        "train_time_min_mean": 9.75,
+        "calib_map50_mean": 0.3733
       },
       {
         "method": "random",
@@ -1045,6 +1045,20 @@
         "calib_map50_mean": 0.3432
       },
       {
+        "method": "pal",
+        "round_id": 3,
+        "n_labeled": 750,
+        "n_seeds": 1,
+        "map50_mean": null,
+        "map50_std": null,
+        "slice_ap50_mean": null,
+        "slice_ap50_std": null,
+        "rare_class_pct_mean": 58.0,
+        "select_seconds_mean": null,
+        "train_time_min_mean": 16.78,
+        "calib_map50_mean": 0.3977
+      },
+      {
         "method": "random",
         "round_id": 3,
         "n_labeled": 750,
@@ -1059,6 +1073,20 @@
         "calib_map50_mean": 0.3617
       },
       {
+        "method": "pal",
+        "round_id": 4,
+        "n_labeled": 1000,
+        "n_seeds": 1,
+        "map50_mean": null,
+        "map50_std": null,
+        "slice_ap50_mean": null,
+        "slice_ap50_std": null,
+        "rare_class_pct_mean": 47.6,
+        "select_seconds_mean": null,
+        "train_time_min_mean": 22.13,
+        "calib_map50_mean": 0.4187
+      },
+      {
         "method": "random",
         "round_id": 4,
         "n_labeled": 1000,
@@ -1071,6 +1099,20 @@
         "select_seconds_mean": null,
         "train_time_min_mean": 19.1,
         "calib_map50_mean": 0.3842
+      },
+      {
+        "method": "pal",
+        "round_id": 5,
+        "n_labeled": 1250,
+        "n_seeds": 1,
+        "map50_mean": null,
+        "map50_std": null,
+        "slice_ap50_mean": null,
+        "slice_ap50_std": null,
+        "rare_class_pct_mean": null,
+        "select_seconds_mean": null,
+        "train_time_min_mean": null,
+        "calib_map50_mean": null
       },
       {
         "method": "random",

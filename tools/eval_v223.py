@@ -1174,6 +1174,12 @@ def _git_rev_parse(ref: str) -> str:
         raise ContractError(f"Unknown git ref '{ref}' in {REPO_ROOT}") from exc
 
 
+def _normalize_lf_bytes(raw: bytes) -> bytes:
+    """Handoff hashes (lock, pal_report, manifests) are recorded over LF bytes; a Windows
+    checkout with `core.autocrlf=true` exposes CRLF on disk. Always hash normalized bytes."""
+    return raw.replace(b"\r\n", b"\n")
+
+
 def _load_s3_rows_with_fallback(s3_path: Optional[Path]) -> Tuple[Dict[str, Dict[str, Any]], str]:
     """Load S3 split_manifest.jsonl from explicit path, local data/v223, or the P4 data branch."""
     if s3_path is not None:
@@ -1185,6 +1191,7 @@ def _load_s3_rows_with_fallback(s3_path: Optional[Path]) -> Tuple[Dict[str, Dict
             if local_s3.is_file()
             else _git_show(P4_DATA_REF, "data/v223/split_manifest.jsonl")
         )
+    raw = _normalize_lf_bytes(raw)
     s3_sha = hashlib.sha256(raw).hexdigest()
     rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
     return _index_by_image_id(rows, "s3_split"), s3_sha
@@ -1297,6 +1304,23 @@ def render_p3_handoff_audit_md(audit: Dict[str, Any], handoff_status: Optional[D
     return "\n".join(md_lines)
 
 
+def _pool_rare_pct(selected_ids: Iterable[str], pool_gt_dir: Optional[Path]) -> Optional[float]:
+    """Share of selected images whose GT contains >=1 rare class — counted per IMAGE so an
+    image holding two rare classes contributes once (pal_report.per_class would double-count)."""
+    if pool_gt_dir is None or not selected_ids:
+        return None
+    root = Path(pool_gt_dir)
+    n_rare = 0
+    for iid in selected_ids:
+        gt_file = root / f"{iid}.json"
+        if not gt_file.is_file():
+            return None
+        gdoc = load_json(gt_file)
+        if any(str(b.get("class_name")) in BDD10_RARE_CLASSES for b in gdoc.get("boxes", [])):
+            n_rare += 1
+    return round(100.0 * n_rare / len(selected_ids), 2)
+
+
 def verify_and_ingest_p3_handoff(
     handoff_path: Path,
     *,
@@ -1304,6 +1328,7 @@ def verify_and_ingest_p3_handoff(
     out_dir: Optional[Path] = None,
     merge_selected_ids_path: Optional[Path] = None,
     handoff_status: Optional[Dict[str, str]] = None,
+    pool_gt_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Validate P3 PAL handoff ZIP/dir, freeze Calib effort_policy_id, and emit Fig.2 CLC config."""
     hp = Path(handoff_path)
@@ -1441,8 +1466,15 @@ def verify_and_ingest_p3_handoff(
     }
 
     per_class_sel = {k: len(v) for k, v in pal_report.get("per_class", {}).items()}
-    n_rare_sel = sum(cnt for cls_n, cnt in per_class_sel.items() if cls_n in BDD10_RARE_CLASSES)
-    rare_sel_pct = round(100.0 * n_rare_sel / len(selected_ids), 2) if (per_class_sel and selected_ids) else None
+    gt_rare_pct = _pool_rare_pct(selected_ids, pool_gt_dir)
+    if gt_rare_pct is not None:
+        # Per-image GT count: an image with two rare classes counts once.
+        n_rare_sel = round(gt_rare_pct * len(selected_ids) / 100.0)
+        rare_sel_pct, rare_method = gt_rare_pct, "per_image_gt"
+    else:
+        n_rare_sel = sum(cnt for cls_n, cnt in per_class_sel.items() if cls_n in BDD10_RARE_CLASSES)
+        rare_sel_pct = round(100.0 * n_rare_sel / len(selected_ids), 2) if (per_class_sel and selected_ids) else None
+        rare_method = "per_class_sum_approx"
 
     cal_hold = pal_report.get("calibration_holdout") or {}
     ped_cal = (cal_hold.get("per_class") or {}).get(DEFAULT_SCOPE["class_name"]) or {}
@@ -1463,7 +1495,7 @@ def verify_and_ingest_p3_handoff(
         "n_selected": len(selected_ids),
         "n_calib_images": len(calib_efps),
         "rare_class_selected_pct": rare_sel_pct,
-        "rare": {"pct": rare_sel_pct, "n_rare": n_rare_sel, "per_class": per_class_sel},
+        "rare": {"pct": rare_sel_pct, "n_rare": n_rare_sel, "per_class": per_class_sel, "method": rare_method},
         "calib_effort_policy": calib_policy,
         "frozen_policy_reused_from_round": None,
         "clc": {
@@ -1628,6 +1660,72 @@ def merge_p3_selection_row(al_metrics_path: Path, p3_audit: Dict[str, Any]) -> b
         writer.writeheader()
         writer.writerows(rows)
     return True
+
+
+def merge_pal_checkpoint_rows(al_metrics_path: Path, meta_path: Path) -> int:
+    """Upsert method=pal rows for PAL rounds with *trained* checkpoints (P2 handoff metadata).
+
+    The JSON records, per round: the trained checkpoint SHA-256, labeled-image count, the
+    per-image rare-class share of that round's selection, and P2's recorded Calib mAP@0.5.
+    Test columns stay empty until the locked Test evaluation actually runs for that round;
+    a row already marked test_evaluated=True keeps its Test values and only gets its
+    selection-side fields refreshed.
+    """
+    meta = json.loads(Path(meta_path).read_text(encoding="utf-8-sig"))
+    rounds = meta.get("rounds") or []
+    if not rounds or not Path(al_metrics_path).is_file():
+        return 0
+    path = Path(al_metrics_path)
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = list(reader.fieldnames or AL_METRICS_FIELDNAMES)
+        rows = list(reader)
+    for key in (
+        "map50_all",
+        "ap50_scope",
+        "rare_class_selected_pct",
+        "selection_time_sec",
+        "train_time_min",
+        "calib_map50",
+        "test_evaluated",
+        "checkpoint_sha256",
+        "test_predictions_verified",
+    ):
+        if key not in fieldnames:
+            fieldnames.append(key)
+    touched = 0
+    for entry in rounds:
+        rid = int(entry["round_id"])
+        values = {
+            "method": "pal",
+            "seed": entry.get("seed", 31),
+            "round_id": rid,
+            "n_labeled": entry.get("n_labeled"),
+            "map50_all": entry.get("map50_all"),
+            "ap50_scope": entry.get("ap50_scope"),
+            "rare_class_selected_pct": entry.get("rare_class_selected_pct"),
+            "selection_time_sec": entry.get("selection_time_sec"),
+            "train_time_min": entry.get("train_time_min"),
+            "calib_map50": entry.get("calib_map50"),
+            "test_evaluated": "True" if entry.get("test_evaluated") else "False",
+            "checkpoint_sha256": entry.get("checkpoint_sha256"),
+            "test_predictions_verified": "False",
+        }
+        hits = [r for r in rows if r.get("method") == "pal" and str(r.get("round_id")) == str(rid)]
+        payload = {k: ("" if v is None else v) for k, v in values.items()}
+        if hits:
+            for row in hits:
+                already_evaluated = str(row.get("test_evaluated")).strip().lower() == "true"
+                merge_keys = {k: v for k, v in payload.items() if not (already_evaluated and k in ("map50_all", "ap50_scope", "test_evaluated", "test_predictions_verified"))}
+                row.update(merge_keys)
+        else:
+            rows.append({**{k: "" for k in fieldnames}, **payload})
+        touched += 1
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    return touched
 
 
 class GtStore:
@@ -3351,9 +3449,9 @@ def render_results_markdown(summary: Dict[str, Any]) -> str:
             lines.extend(
                 [
                     "",
-                    "*Dòng có `mAP@0.5 Test` trống (vd. `pal` vòng 2) là vòng **đã chọn xong ảnh** nhưng model của vòng đó chưa huấn luyện "
-                    "(nhánh tạm dừng theo phạm vi hiện tại); cột `% ảnh lớp hiếm` vẫn có nghĩa — nó đo hiệu quả class-budget của bước chọn ảnh "
-                    "(paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn).*",
+                    "*Dòng có `mAP@0.5 Test` trống (các dòng `pal`) là vòng **đã train xong checkpoint** (P2 bàn giao đủ `last.pt` vòng 2–4, hash xác minh theo `checkpoint_manifest.json`; vòng 5 từ bàn giao P3 round5) "
+                    "nhưng **chưa chấm trên Test** — chờ S1 Test của các vòng PAL. Cột `% ảnh lớp hiếm` đo bằng đếm theo ẢNH có ≥1 lớp hiếm trong GT pool (sửa lỗi đếm trùng per-class của bản cũ); "
+                    "cột `calib mAP@0.5` là số P2 ghi trên Calib (không phải Test) — paper PAL: lớp hiếm được ưu tiên ngân sách `b_c` lớn hơn.*",
                 ]
             )
     else:
@@ -3679,6 +3777,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             args.p3_handoff,
             s3_path=args.s3,
             out_dir=p3_out_dir,
+            pool_gt_dir=args.pool_gt_dir,
         )
         if al_metrics_path is None:
             al_metrics_path = p3_out_dir / "al_round_metrics.csv"
@@ -3686,6 +3785,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         # table even though that round's model is not trained yet: upsert its rare-class row.
         if p3_audit.get("rare_class_selected_pct") is not None and al_metrics_path is not None:
             merge_p3_selection_row(al_metrics_path, p3_audit)
+        # PAL rounds with *trained* checkpoints (P2 handoff metadata) keep the table durable
+        # across re-ingestion: rounds 2-5 carry checkpoint hashes, per-image rare share and
+        # P2's recorded Calib mAP; Test columns stay empty until the locked Test eval runs.
+        pal_meta_path = REPO_ROOT / "reports" / "m31_v223" / "pal_round_checkpoints.json"
+        if pal_meta_path.is_file() and al_metrics_path is not None:
+            merge_pal_checkpoint_rows(al_metrics_path, pal_meta_path)
         if effort_policy_path is None:
             effort_policy_path = p3_out_dir / "calib_effort_policy_v1.json"
 
