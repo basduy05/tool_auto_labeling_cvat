@@ -8,7 +8,8 @@ def bind(_autocvat):
         _autocvat.require_model_feature('', task)
         installed = _autocvat.get_installed_models()
         recommended = 'bdd10_best.pt' if 'bdd10_best.pt' in installed else (installed[0] if installed else None)
-        models = [{'model': item['name'], 'is_available': bool(item['installed']), 'task': 'detect', 'title': item['name']}
+        models = [{'model': item['name'], 'is_available': bool(item['installed']), 'task': 'detect',
+                   'title': item.get('title') or item['name'], 'status': item.get('status', 'stable')}
                   for item in _autocvat.get_model_catalog()]
         return {'recommended_model': recommended, 'recommendation_reason': 'Installed BBox weights only; no accuracy estimate.',
                 'hardware': 'cuda:0' if _autocvat.torch.cuda.is_available() else 'cpu', 'models': models}
@@ -39,8 +40,10 @@ def bind(_autocvat):
     def inference_arguments(options, image, model, task):
         _autocvat.require_model_feature(model, task)
         mapping, names = _autocvat.parse_label_mapping_data(options.label_mapping)
-        return dict(img=image, model_name='bdd10_best.pt' if model in ('auto', '') else model,
-            task=task, conf=options.conf, iou=options.iou, imgsz=options.imgsz,
+        model_name = 'bdd10_best.pt' if model in ('auto', '') else model
+        imgsz = options.imgsz if options.imgsz is not None else _autocvat.detector_registry.default_imgsz(model_name)
+        return dict(img=image, model_name=model_name,
+            task=task, conf=options.conf, iou=options.iou, imgsz=imgsz,
             minimize_points=options.minimize_points, frame_number=options.frame_number,
             parsed_mapping=mapping, name_to_cvat_id=names, guideline_rules=options.guideline)
 
@@ -52,7 +55,7 @@ def bind(_autocvat):
         task: str = _autocvat.Form('detect'),
         conf: float = _autocvat.Form(0.20),
         iou: float = _autocvat.Form(0.65),
-        imgsz: int = _autocvat.Form(1280),
+        imgsz: _autocvat.Optional[int] = _autocvat.Form(None),
         minimize_points: bool = _autocvat.Form(True),
         frame_number: int = _autocvat.Form(0),
         default_label_id: _autocvat.Optional[int] = _autocvat.Form(None),
@@ -81,7 +84,7 @@ def bind(_autocvat):
         task_b: str = _autocvat.Form('detect'),
         conf: float = _autocvat.Form(0.20),
         iou: float = _autocvat.Form(0.65),
-        imgsz: int = _autocvat.Form(1280),
+        imgsz: _autocvat.Optional[int] = _autocvat.Form(None),
         frame_number: int = _autocvat.Form(0),
         label_mapping: _autocvat.Optional[str] = _autocvat.Form(None),
         guideline: _autocvat.Optional[str] = _autocvat.Form(None),

@@ -183,6 +183,8 @@ Các bước harness (CVAT giả lập: `version` luôn 0, serializer bắt bu�
 
 ## 5. Nghiệm thu trên CVAT thật (chưa làm, cần Job demo được phép ghi)
 
+Checklist đầy đủ, có cột kết quả và chỗ lưu bằng chứng: `docs/ACE_cham_anh_moi_va_nghiem_thu.md` mục 7 (tất cả CHƯA CHẠY).
+
 1. Tạo Job demo (ví dụ từ `runs/ace_demo`) và chạy “Đánh giá cả Job”. Không dùng Job 46 hay job làm thật.
 2. Mở DevTools > Network. Chọn 1 trong 3 box của một frame, rồi “Xem lại & xác nhận xóa”.
    - PATCH `?action=delete` phải trả 2xx.

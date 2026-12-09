@@ -48,6 +48,7 @@ from m31_core.guards import reject_ground_truth
 from autocvat.config import *
 from autocvat.profiles import features, route_feature, validate_profile
 from autocvat.services.inference_requests import parse_prediction_request
+from autocvat.services import detector_registry
 
 # `import server` historically exposes the root entrypoint path. Preserve that
 # attribute (including test overrides); code objects retain their real filenames.

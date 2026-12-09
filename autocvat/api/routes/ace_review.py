@@ -137,4 +137,15 @@ def bind(_autocvat):
             return AR.score_detector_output(rt, body, sha)
         return await call(go)
 
+    @app.get("/m31/ace/live/status")
+    async def ace_live_status(profile: str):
+        """Can this profile score NEW images (weights + validated pre_nms_count extractor)? Never loads a detector."""
+        return await call(lambda: AR.live_info(AR.runtime_for(repo_root, profile)))
+
+    @app.post("/m31/ace/live/score")
+    async def ace_live_score(request: _autocvat.Request):
+        """Pre-label + score one new image with the profile's checkpoint. Body: {profile, name, image_base64}."""
+        body = await body_of(request)
+        return await call(lambda: AR.score_live(AR.runtime_for(repo_root, body.get("profile")), body, repo_root=repo_root))
+
     return {"ace_store": store}

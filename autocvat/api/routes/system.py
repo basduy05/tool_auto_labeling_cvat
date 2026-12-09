@@ -25,6 +25,7 @@ def bind(_autocvat):
         base_dir = _autocvat.os.path.dirname(_autocvat.os.path.abspath(_autocvat.__file__))
         installed = _autocvat.get_installed_models()
         available = _autocvat.get_available_models()
+        catalog = _autocvat.get_model_catalog()
         return {
             "status": "online",
             "profile": _autocvat.PROFILE_NAME,
@@ -35,7 +36,8 @@ def bind(_autocvat):
             "device_name": device_name,
             "installed_models": installed,
             "available_models": available,
-            "model_catalog": _autocvat.get_model_catalog(),
+            "model_catalog": catalog,
+            "model_titles": {item["name"]: item["title"] for item in catalog if item.get("title")},
             "loaded_models": [k for k in _autocvat.MODEL_CACHE.keys() if not _autocvat.os.path.isabs(k)],
             "project_dir": _autocvat.os.path.abspath(base_dir)
         }

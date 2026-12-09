@@ -39,7 +39,9 @@ Kết quả mỗi lần đánh giá nằm ở `runs/ace_review/<eval_id>/`:
 | POST | `/{id}/events` | `widget_delete`, `widget_undo_delete`, `review_time` |
 | GET | `/{id}/work`, `/{id}/report` | Thao tác đã ghi nhận; báo cáo theo nhãn (không GT) + báo cáo Calib/Test |
 | GET | `/{id}/export?part=pre|events|post|report&format=jsonl|csv|md` | Xuất file |
-| POST | `/m31/ace/score-detector` | Chấm prediction vừa chạy, chỉ khi đúng checkpoint và có `pre_nms_count` |
+| POST | `/m31/ace/score-detector` | Không chấm prediction của `/predict`: luôn “Chưa có điểm” kèm lý do (count do client gửi không có nguồn gốc) |
+| GET | `/m31/ace/live/status?profile=` | Profile có chấm được ảnh mới không (weights đúng sha + báo cáo đối chiếu bộ trích) |
+| POST | `/m31/ace/live/score` | Chấm ảnh mới: server chạy checkpoint của profile + bộ trích `pre_nms_count` đã đối chiếu. Xem `docs/ACE_cham_anh_moi_va_nghiem_thu.md` |
 
 ## 3. Quy tắc đã cài
 
@@ -153,7 +155,7 @@ Kết quả mỗi lần đánh giá nằm ở `runs/ace_review/<eval_id>/`:
 - **Luồng xóa/hoàn tác chưa nghiệm thu trên CVAT thật.** Cần một Job demo được phép ghi; checklist ở
   `docs/ACE_xoa_hoan_tac_ban_giao.md` mục 5. Không thử trên Job 46 hay job làm thật.
 - Máy này không có Node: `bbox_widget.cjs` mới chạy qua shim trong trình duyệt; CI sẽ chạy bằng Node.
-- Prediction mới từ `/predict` luôn “Chưa có điểm”: detector của server không xuất `pre_nms_count`, CLC `count_conf` cần đặc trưng này. Muốn chấm prediction mới phải thêm bước pre-NMS ở P1; việc đó ngoài phạm vi đợt này.
+- Prediction từ `/predict` luôn “Chưa có điểm”. Ảnh mới chấm qua nút “Chấm ảnh mới” (`/m31/ace/live/score`). Trên máy hiện tại nút này vẫn trả “Chưa có điểm” vì thiếu checkpoint PAL5 và báo cáo đối chiếu bộ trích (`tools/prenms_validate.py`); xem `docs/ACE_cham_anh_moi_va_nghiem_thu.md`.
 - Box đã sửa tay không được chấm lại (ghi “Đã sửa thủ công/chưa chấm lại”).
 - Thao tác chỉ ghi nhận cho frame đã đồng bộ. Sửa ở frame chưa bấm xác nhận hoặc đồng bộ thì chưa có trong nhật ký.
 - API không có xác thực riêng; chỉ nên chạy server ở `127.0.0.1`.

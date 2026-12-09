@@ -16,11 +16,12 @@
         localStorage.setItem('autocvat_server_url', CONFIG.serverUrl);
         const health = await backendJson('/health');
         const models = health.installed_models || [];
+        const titles = health.model_titles || {};
         const select = element('model');
         const current = select.value;
         select.replaceChildren();
         for (const name of models) {
-            const option = document.createElement('option'); option.value = name; option.textContent = name;
+            const option = document.createElement('option'); option.value = name; option.textContent = titles[name] || name;
             select.appendChild(option);
         }
         if (models.includes(current)) select.value = current;
