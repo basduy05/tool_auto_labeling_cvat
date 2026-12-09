@@ -121,3 +121,10 @@ Nhận `P1_to_P5_PAL_Test_AP.zip`: `ap_test_eval/pal_round{1..5}_predictions.jso
 - **Kiểm chứng chéo:** cache vòng 1 (checkpoint shared `348644f1`) cho mAP 25.8538% / đêm 36.7794% — **trùng tuyệt đối** dòng `initial_shared` (hai lần inference độc lập, cùng số liệu).
 - **Đã điền durable** qua `pal_round_checkpoints.json` (`map50_all`, `ap50_scope`, `test_evaluated=True`, `test_predictions_verified=True`, hash cache từng vòng) + regenerate `results.md`/CSV/`eval_summary.json`/5 PNG — **Table 1 giờ đầy đủ cả 3 cột cho 10 dòng**; footnote mới ghi rõ nguồn cache AP.
 - Kết luận demo: **PAL thắng Random ở cả 4 vòng so sánh được, cả toàn lớp lẫn ô `pedestrian × night`** (cộng thêm bằng chứng class-budget 57.6/58.0/47.6% vs ~18–29%).
+
+## 11. Đối chiếu review runbook của Cường (21:5x) — khớp; đã refit `runs/correction_v1`
+
+- **Cường đối chiếu thẳng code `49c1e23` → HEAD:** runbook + `correction_estimator.py` + `m31_core/correction` + `requirements/correction.txt` không đổi; fit chỉ cần `--bundle/--clc/--gt-root/--out`; PASS của P5 với đúng các file gói là **khớp code** — P5 xác nhận lại bằng `git diff 49c1e23..HEAD` (trên nhánh P5 chỉ thêm 5 dòng ghi chú test-deps từ gói P2, commit `5f7a0eb`; trên `main` không đổi).
+- **Đã refit theo đúng đường dẫn mặc định của profile** (`configs/ace_profiles.json` → `runs/correction_v1/estimator.json`) để demo đọc trực tiếp: PASS, cùng số mẫu kết cục (TP 12.235 / delete 4.479 / relabel 254 / resize 6.867 / both 209; 1.227 ảnh add dương); `artifact_id` khác lần fit đầu (`ae21f63e…` vs `e6df70c3…`) do provenance (đường dẫn + thời điểm) — nội dung model giống nhau. `runs/` bị gitignore, artifact ở máy cục bộ.
+- **`calib_report` chỉ là số phát triển** (fit trên L, `development_calib_only`) — mọi tài liệu P5 (`ace_round5_p5_check.md`, audit) đã ghi đúng nhãn này, không gọi là kết quả kiểm chứng.
+- **Còn pending (theo Cường chỉ ra):** mục 2 demo cần `data/local/ace_round5_setup/ui_demo` + `TRANG_THAI_VA_DEMO.txt` (**Nhật Anh**); mục 3 tìm box thiếu cần `last.pt` vòng 5 sha `765f50fb…` (**Nhật Anh/Leader**); mục 5 `evaluate-proposals` chưa ai chạy trên dữ liệu thật (tùy chọn, cần checkpoint + ảnh).
