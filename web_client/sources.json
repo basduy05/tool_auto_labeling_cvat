@@ -8,6 +8,7 @@
     "api/transport.js.part",
     "cvat/annotations.js.part",
     "api/pal-results.js.part",
+    "ui/ace-review.js.part",
     "ui/controller.js.part"
   ]
 }
