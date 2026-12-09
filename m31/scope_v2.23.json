@@ -1,0 +1,50 @@
+{
+  "schema_version": "m31.v223.scope.v1",
+  "generated_at_utc": "2026-12-08T14:55:17.563004+00:00",
+  "decision_rule": "Q13 (default pedestrian x night unless < 30 objects or recall not weaker)",
+  "kept_q13_default": true,
+  "focus_class": "pedestrian",
+  "focus_condition": {
+    "axis": "timeofday",
+    "value": "night"
+  },
+  "focus_slice_key": "pedestrian x night",
+  "calib_stats": {
+    "n_calib_images": 500,
+    "n_gt_objects": 59,
+    "n_tp": 14,
+    "n_fp": 8,
+    "n_condition_images": 71,
+    "n_images_with_class": 20,
+    "recall_iou50": 0.2373,
+    "fp_per_image": 0.1127,
+    "pedestrian_daytime_recall_iou50": 0.3472,
+    "median_eligible_cell_recall_iou50": 0.3333
+  },
+  "rationale": "Giữ nguyên phạm vi mặc định Q13 (pedestrian x night): có 59 GT objects (>= 30), recall=0.2373 thấp hơn pedestrian x daytime (0.3472 nếu có) và thấp hơn trung vị các ô đủ mẫu (0.3333), đồng thời pedestrian là lớp trọng yếu an toàn giao thông (VRU).",
+  "pal_training_classes": [
+    "pedestrian",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle",
+    "traffic light",
+    "traffic sign"
+  ],
+  "note": "PAL vẫn chạy đủ 10 lớp BDD10 cho class budget; focus_slice dùng để báo cáo trọng tâm (AP ô yếu) và demo.",
+  "evidence": {
+    "calib_slice_matrix_path": "reports/m31_v223/calib_slice_matrix_round1.json",
+    "calib_slice_matrix_sha256": "32898fc15696fc743135ac992510d933a560e97f6b80f49ad334f3994a72cd05",
+    "split_manifest_sha256": "090643b3b9f373af40ca0870e1f6895baa7c34c555b6fb13d49e4c7fa85f0676",
+    "detector_run": {
+      "run_id": "shared_round1_seed31_p1",
+      "round_id": 1,
+      "detector_id": "last",
+      "weights_sha256": "348644f1d17d01d9a8597e541c342d3e3dc45f9345202efb968b17ec69601783",
+      "pre_nms_method": "approximate_relaxed_nms"
+    }
+  }
+}

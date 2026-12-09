@@ -1,0 +1,1500 @@
+{"image_id":"b1cac6a7-04e33135","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b1dce572-c6a8cb5e","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b1f0efd9-37a14dda","split":"calib","timeofday":"dawn/dusk","weather":"undefined","scene":"residential"}
+{"image_id":"b1f0efd9-e900c6e5","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b204a5c1-05981158","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b204a5c1-064b0040","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b204a5c1-fa3d5b88","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b214d1e1-f248c616","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b2208b0f-2796a692","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b229488e-e4714bb7","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b231a630-c4522992","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b24071b8-b3ee1196","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b270d8e4-0f565398","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b2715214-13e3dd85","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b2715214-d38332ea","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b27369f3-9b9598f4","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b27369f3-dd3c0b46","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b27688b6-1af27060","split":"calib","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"b27688b6-cd521517","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b2794401-ba7d3c05","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b27b0cd9-f184d9a3","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b2860d72-0b43e851","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b29806ee-7194648d","split":"calib","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b29806ee-ac06730f","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"b29806ee-e89a39a6","split":"calib","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b2ae0446-4b0bfda7","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"b2ae0446-f456c162","split":"calib","timeofday":"night","weather":"undefined","scene":"undefined"}
+{"image_id":"b2ae4fc5-3abd5802","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b2ae4fc5-d1082ddf","split":"calib","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b2bceb54-0b1f3332","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b2bceb54-4d3cc92c","split":"calib","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"b2bdb7b6-041bebc9","split":"calib","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"b2bdb7b6-137acb11","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b2bdb7b6-3e75222e","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"b2bdb7b6-602437cb","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b2bdb7b6-d34fab57","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b2de938e-84eab379","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b2de938e-a8430554","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b2f68bad-aa8f35d1","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3091a27-aa7841b5","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b3154d05-86ce5ff2","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b3154d05-8bc595ba","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b31c98f7-a342fff6","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b32a9f8b-2b3d9894","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b3422c91-f0c36ed7","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3566b0e-f8e7b731","split":"calib","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b368ee71-aba6eeef","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b368ee71-c63152ff","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b368ee71-cf27b7fa","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b368ee71-e2f04304","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b36fcdfe-fd6585e0","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b37c86c4-53f2f54c","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b37dfad0-708bd5bb","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b3815e24-b9565680","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"b3865788-92f46f80","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b3da33d5-a64e7657","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b3e32b36-0ca66c00","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b3e74777-122e3878","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3ea802a-8830eb32","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b3ea802a-c689de9a","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b3eb8895-e5b1e6df","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b4201bd2-75c1998d","split":"calib","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"b4333743-072dae1e","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b4478c66-0103c647","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b45928e6-f07ac4c9","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b48eb8a9-6e9beea8","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b48fc70b-2ca6ed01","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b48fc70b-34dc3139","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b48fc70b-72a49533","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b48fc70b-9d91e215","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b48fc70b-b1a801f2","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b4ae70d9-a8099055","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"b4b47b81-90c3dbae","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b4b4b979-a64f258c","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4e3e68f-3aa63f29","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b4e58e8f-dff21e6a","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b5047c50-e1facff6","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b5110041-5e70bd90","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b52793ed-49faf8b6","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b52e7443-1a4b1fbc","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b5402d64-6759c697","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b54c065e-8b13cfe7","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b554e4c9-dd8f7f1f","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b557283b-51959094","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b557283b-523d9a0c","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b557283b-705f9d96","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"b557283b-dee9d9ed","split":"calib","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"b559d3b0-dd72ed94","split":"calib","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"b563b270-0fe8e937","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b563b270-1a5c6c73","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b563b270-47d67962","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b563b270-63d4d8fc","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b563b270-8df1c342","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b563b270-d18e77f6","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b57b533b-58103d3d","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b57b533b-cabdbef5","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b590ba79-1c95c8d9","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b596ea23-44b2e05a","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b5a72f23-5cb9552b","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b5a72f23-72643897","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b5a72f23-dfdc4b86","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b5bb11f2-227b8c25","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b5cf8afa-b54535d2","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b5d06d78-e4ecfa0c","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b5e247fe-c9599f82","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b620fed9-6d88be73","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b6377978-3fa655d3","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b6763bf3-348c7b94","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b68445f5-cf8714b0","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b68445f5-fcfc98f7","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b6b0d831-7abd7933","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b6b871e8-e0718c93","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"b6e90f9b-3f3431d4","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b6f4b139-527d7e55","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b6f4b139-744f76c0","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b6f4b139-d7311df5","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b700e409-b6515113","split":"calib","timeofday":"dawn/dusk","weather":"rainy","scene":"city street"}
+{"image_id":"b70d1e4a-467d8c58","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b7446774-29ac1db2","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b7446774-2faa796d","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b7446774-60e761ec","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b7480124-540c4b41","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b7548e7c-9b143316","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b764f1b2-7ce1c79f","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b768b26a-f90ad09d","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b76fff5c-46f35d4c","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b77a6ed6-5661f543","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b77f3729-fcbf9b93","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b7a3fc87-1c0a396b","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b7d7b438-7e499016","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b7ec8e2f-b673fc33","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b836b14a-fb13c905","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b839982e-68902593","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b84da41b-2d3fce12","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b84da41b-fe80f694","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b85eb331-920d81fe","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b875ad93-deec14af","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b875ad93-f21a6d0a","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b898a22f-d6bcd9d3","split":"calib","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"b8afaffa-21f32286","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b8afaffa-5ec67bbb","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b8b0554a-35795cdf","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"b8b0554a-ecca669e","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"b8b3e840-06f018d3","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b8b69c99-e0c0b8bb","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b90f7487-17bb6cb9","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b90f7487-7fb37cf4","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b936e35e-55e17398","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b936e35e-e46a87e6","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b936e35e-f493bf16","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b93e0d1b-5e1e35f8","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b94b1f35-b8e48adf","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b95dcb10-45d68fcc","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b95dcb10-4ff5c14d","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b95dcb10-5838c763","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b981b2ec-9368ed56","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b9966b34-d7579b48","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b9966b34-db0fb6ba","split":"calib","timeofday":"daytime","weather":"overcast","scene":"undefined"}
+{"image_id":"b999b5f5-38c7b100","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b9f22148-5d881ca7","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b9f22148-6ad84326","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b9f22148-bb552f30","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b9f22148-fee94d83","split":"calib","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"ba0a9afb-ba786259","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ba37b3d4-a8126899","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ba402b44-b17beb78","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ba510a80-edefe47f","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ba510a80-f9582aea","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"ba52422d-dbf0a992","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"parking lot"}
+{"image_id":"baa0cbfb-46b96329","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bab9f7f7-1cc4e542","split":"calib","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"baeb920c-a950cb02","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"baecebd1-0c93fa0d","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bafa2401-045c70c7","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bb123691-777cee95","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bb21e706-33f63a66","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bb310e6e-bf25b98d","split":"calib","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"bb321d10-119ded2e","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"bb3ada23-9d8e8e6e","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"bb42e52c-ee27bde3","split":"calib","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"bb4935b0-e3fcded0","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bb6575eb-90478df6","split":"calib","timeofday":"dawn/dusk","weather":"rainy","scene":"highway"}
+{"image_id":"bb6e6241-1fdd0e57","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bb890202-d9d48310","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"bbb08020-5a72fc33","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bbc0f7ea-2bceb55e","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"bbc0f7ea-3435af88","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"highway"}
+{"image_id":"bbc0f7ea-39a32393","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bbc0f7ea-77bee0c4","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bbc0f7ea-8623a974","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"bbc357f2-ddaa5e79","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bbe2ac68-e15af654","split":"calib","timeofday":"night","weather":"undefined","scene":"city street"}
+{"image_id":"bbe7c596-88457d26","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bbecbb69-bd7c745a","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bbf6edef-5d90487a","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"bbfe3b4f-354e4430","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"bbfe3b4f-5137ff9f","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bbfe3b4f-71b57b40","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bc0932fb-416a9475","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"bc0932fb-f2731c60","split":"calib","timeofday":"dawn/dusk","weather":"rainy","scene":"city street"}
+{"image_id":"bc101f0f-2bd5f9ec","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"bc101f0f-6b6d71e7","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"bc101f0f-6efce9bc","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bc101f0f-7607f480","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"bc39d438-0d513b75","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bc39d438-7a6fb2dc","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bc5e32e9-73480461","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"bc5e32e9-9471ac2d","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"bc5e32e9-f71674c4","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"bc63cae9-0690f6dc","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"bc63cae9-937f8e06","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bc63cae9-e06137d7","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"bc7caf3c-da14eed9","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"bc8ccccd-bbc93b76","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bc97328c-1869fa3c","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"bc97328c-8b9ba7ab","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bc9e1979-8b3e9fcc","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"bc9e1979-f1fb1692","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bca28d76-e40b21eb","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"bccd4f82-5c8f9f28","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bce05158-6821fc1f","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd0829be-0bb0f1cb","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"bd0829be-8ed71976","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"bd0829be-ba790c09","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"bd138b54-7e85623f","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bd507fe5-c54d7cb2","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bd507fe5-eca39153","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bd50d9a3-1e2466bf","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"bd5e7386-b01b09fb","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bd5f8f37-b3008fa1","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"bd8aa347-4a6405a9","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bdd6d823-2c4989f0","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bdd6d823-659f71fd","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"be0571c8-03dae021","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"be08673a-fe5b7035","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"be2d5044-9707da3e","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"be377d8f-7c22e445","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"be42e5e6-33445d5b","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be42e5e6-73d1f920","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"be67f423-8aec9ba5","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bedd1376-090caeff","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"bedd1376-60cdb96b","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"bedd1376-f4b27761","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"bef016fa-761bfbc6","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bef703f9-1b27304e","split":"calib","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"bf0038bc-5446bb48","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"bf0038bc-5512f257","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf037fa1-01adcdac","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bf2a6720-a23c2b5e","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"bf5c77a9-13452168","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf671862-75861ff3","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bf86bb70-2699b8b6","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"bf879071-533b979e","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bfa5fc6e-d45ac06d","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bfa5fc6e-d9573dba","split":"calib","timeofday":"undefined","weather":"undefined","scene":"undefined"}
+{"image_id":"bfa5fc6e-e4c87cf7","split":"calib","timeofday":"daytime","weather":"overcast","scene":"parking lot"}
+{"image_id":"bfd08f2c-b67851d1","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bfdd9ffd-3943106e","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bfdd9ffd-82f78be7","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bff76a29-d83cd75e","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c00cc83c-a6a9ce44","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"c00d02a5-01e36f95","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c00d02a5-6d49812c","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c011d5e2-d4732967","split":"calib","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c02d414a-44e52614","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c02d414a-7176a61e","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c02eb4ca-1f560719","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c02eb4ca-b352643a","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c03d48c2-869f09b4","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c055ff34-c10a74d4","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c05df6d2-9959222a","split":"calib","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c0697e71-428e14b1","split":"calib","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c0697e71-84867efa","split":"calib","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c0697e71-b05bc4b3","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c0697e71-ba9f6c4f","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c0905216-425f59d3","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c0924681-14dd2682","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c09af0c6-3c0b82a7","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c09af0c6-61c87b58","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c09af0c6-d87bbf00","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c09b6e1f-e23f6359","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c09dfe6c-f23991eb","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c09ffc61-d494d8f0","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c0c63f02-77b9b06d","split":"calib","timeofday":"night","weather":"clear","scene":"parking lot"}
+{"image_id":"c0e24bac-16ba0eb9","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c0e24bac-261d32aa","split":"calib","timeofday":"dawn/dusk","weather":"undefined","scene":"residential"}
+{"image_id":"c0e24bac-d541b20d","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c0e24bac-f07076d1","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c0fb59eb-895d806d","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c0fce69f-42d06912","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c107c2f1-b2b8fff0","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c107ca7b-e60766f2","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c1428d85-1e1afff5","split":"calib","timeofday":"undefined","weather":"undefined","scene":"tunnel"}
+{"image_id":"c14425b1-5fa20993","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"c146d100-4ee36f35","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c146d100-64e024d1","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c146d100-917008e9","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c146d100-92fd1b9f","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c146d100-c0e4da58","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c146d100-cb76d05b","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c1617c3b-c295ec43","split":"calib","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c192dc69-59bbb54c","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c19aa2da-25679033","split":"calib","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c1ae330e-0543c8dc","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c1b16eee-24ccb54b","split":"calib","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c1b16eee-4d40da01","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c1b16eee-61bd970b","split":"calib","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c1b16eee-7773662a","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c1b16eee-d45c1777","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c1b7f449-2e7ddbce","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c1e10ddc-10a024c6","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c1e10ddc-9aaafa4c","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c1f7104e-b64ae3b2","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c1f9740a-41816cad","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c20e5778-cfbaabbf","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c22feff4-14505161","split":"calib","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"c239f9d5-92e82ab6","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c239f9d5-a5ccfdec","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c239f9d5-ba69ae6a","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c249fd49-2b590a59","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"highway"}
+{"image_id":"c26f2635-1d311675","split":"calib","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c26f2635-26462f90","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c26f2635-f33e1d9f","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c2a26f9b-634ed98f","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c2a26f9b-f5f43bb4","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c2bd70f5-009e856e","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c2bd70f5-b518c14f","split":"calib","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"c2bd70f5-d811bd56","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c2c38d09-ac9ea6ea","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c2e3cd3c-27871334","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c2e3cd3c-d9fd1bfd","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c2e3cd3c-fc972e2e","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c2f0d1f5-0fe37fc4","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c3061560-56ac649f","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c3061560-cb940839","split":"calib","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c3061560-df40e898","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c3061560-e5d3971d","split":"calib","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c315b14e-429b1108","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c3346363-41b4ddf6","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c33ec7c6-ab13ff1b","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c33fd06b-7beab8d7","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c356bbec-0c1293f7","split":"calib","timeofday":"dawn/dusk","weather":"snowy","scene":"city street"}
+{"image_id":"c356bbec-10171932","split":"calib","timeofday":"undefined","weather":"undefined","scene":"tunnel"}
+{"image_id":"c376fce7-54f5721d","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c37bffe3-a98ee42d","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c37fdf68-03ba744c","split":"calib","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c37fdf68-18b4792a","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c3a26429-19fefafb","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c3a26429-70b45205","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c3a26429-e8f01a18","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c3a5542d-132f75f3","split":"calib","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c3bb4925-a3b4c1ed","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c3bb4925-f78e285a","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c3c4afe7-b9a0a895","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c3c4bbae-eff92ddd","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3cd6c82-21bd6ca4","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c3cd6c82-b5d52beb","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c3eae174-c44b69cb","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c3f8a4ce-2090da6b","split":"calib","timeofday":"night","weather":"undefined","scene":"highway"}
+{"image_id":"c400a0e1-c137168b","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c411687d-24c5fb83","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c411687d-73471431","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c411687d-830f8ddf","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c41585dc-6fe06ca1","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c43eaa20-61c1ec04","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c43eaa20-8450cd59","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c43eaa20-a3a0a7e8","split":"calib","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"c43eaa20-ee66c295","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c455b31c-12fbb7a9","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c46cdbf7-7e30902e","split":"calib","timeofday":"daytime","weather":"undefined","scene":"parking lot"}
+{"image_id":"c47ac0cd-42edbc96","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c47ac0cd-7e14e3f2","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c47f172b-42e86c73","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c4933980-04482b56","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"highway"}
+{"image_id":"c4a9c191-20e1a3c3","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c4accb9c-58311122","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c4c4db55-82c87232","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c4c5ba90-bb1f87c2","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c4ccd765-48590402","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c4eb96a1-92fb9d6f","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c4f4718b-5356b324","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"c4f4718b-7a18cd62","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c4f4718b-f6e8ce43","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c4f62823-9d3f8519","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c50e6ae2-b9b2e863","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c5134065-dce97cfb","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"c54a2f90-4762b269","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c55da7df-537c27fd","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c55da7df-facccafc","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c55dde26-9a4d91e4","split":"calib","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c56915dc-1eb8abe1","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c56915dc-8d1f7b7a","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-0738a573","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-13855f70","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c569c251-16b6f263","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-3845bd46","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c569c251-411184c2","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-695c432c","split":"calib","timeofday":"dawn/dusk","weather":"undefined","scene":"residential"}
+{"image_id":"c569c251-8a583641","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-a065134a","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-cc941b80","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-e9e2071f","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c569c251-ee16dcb1","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c57363a5-1237e193","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c573ac02-6c5f037e","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c5796880-a7005e6e","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c579ded4-2bdbcd45","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c57caddc-26ab6ed5","split":"calib","timeofday":"undefined","weather":"undefined","scene":"tunnel"}
+{"image_id":"c58446da-3863db47","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c5a11aec-af855969","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c5c8a92c-49d1ba7c","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c5c8a92c-ed6160d8","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c5cbe746-95cc81dc","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c5e8cd7e-2fc99e96","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c60ffc99-13f7f8e0","split":"calib","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c6367bde-a28b0ad2","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c63f6bb5-e23a253e","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c63f6bb5-f2449af8","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c66f60f8-4a20099b","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c675081b-c71e159b","split":"calib","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c675081b-df5291b4","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c692ed67-1f8ee968","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c6adfd20-170409d2","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6adfd20-788e8bba","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6adfd20-c54d2b0f","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c6adfd20-d22d0b5d","split":"calib","timeofday":"night","weather":"undefined","scene":"highway"}
+{"image_id":"c6adfd20-e456ed13","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c6adfd20-ef044a06","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6b8f394-6e6a9b99","split":"calib","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c6bb2e07-3276c201","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c6bb2e07-5ed95699","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"c6bb2e07-b043bd9e","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c6c1c9ad-c21d153e","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6cf9b39-8831232f","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c6ffd190-bde22441","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6ffd190-c9536b0b","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6ffd190-dae2fb47","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c71de7ef-6343421b","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c71de7ef-ad5d9110","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c73c95f5-2fc1e83d","split":"calib","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c754ce77-a105a975","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c7576575-60923084","split":"calib","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"c759b6f8-e906aa6a","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c759b6f8-fd634f2a","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c75a249b-f1341238","split":"calib","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c7922063-3c0bf396","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c7922063-76dde2db","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c7ec3b49-2dea9747","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c817d55e-a60cc241","split":"calib","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c81afdad-8b689a37","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c81afdad-8ceefe85","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c82d6978-3b12b940","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c82d6978-af07c78d","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c8333fbd-e2650427","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c836f138-19c8ed41","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c836f138-aa4d7408","split":"calib","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c836f138-d9b4f7a1","split":"calib","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c854d83c-ab3b375a","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c8628ccd-a4bc1f43","split":"calib","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c88fa35f-b1639d6e","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c88fa35f-e6582069","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c89ee093-58ed3db1","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c89ee093-65ac0019","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c89ee093-6fd1a5bc","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c89ee093-bf3f50b3","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c89ee093-f527ef81","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c89fc3e2-aaab0dfb","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c8a5c2cd-c1d58c72","split":"calib","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c8c4134b-6e17c1d0","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c8cbb112-9d16c5da","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c8cbb112-c7c84f4b","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c8d42255-691c9c96","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c8d4fbd6-5d396c2e","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c909551e-fb24caeb","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c90c8198-92fb12cc","split":"calib","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"c90c8198-f73aed79","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c91eb48f-a7497694","split":"calib","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c91eb48f-fa7a6cdc","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c924c4a4-7f9aa43a","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c924c4a4-bd2df2dc","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c93017ac-e728a438","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c93f8df2-9f9687f1","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c93f8df2-d683a18b","split":"calib","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c9427dd5-4779940e","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c9427dd5-8dd8e51f","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c946b395-eac458c3","split":"calib","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c94c8cef-c8c484fc","split":"calib","timeofday":"dawn/dusk","weather":"snowy","scene":"residential"}
+{"image_id":"c94c8cef-e3a67ff5","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c95979e7-efb74491","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c98c1005-1a53d7d2","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c98c1005-7d014761","split":"calib","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c9a9a2a9-57519e11","split":"calib","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c9b2aaae-f2ff02a7","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c9ca4c6c-4c9db372","split":"calib","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c9de245d-d0bf2816","split":"calib","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c9eb9a86-523e6e0f","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9eb9a86-c9dd6104","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"ca319f4c-b34af0f1","split":"calib","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"ca430d8c-0b371423","split":"calib","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"fe1cc363-a3f36598","split":"calib","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b1d0a191-03dcecc2","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b1d0a191-06deb55d","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b1d0a191-28f0e779","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b1d0a191-2ed2269e","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b1d0a191-5490450b","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b1d0a191-65deaeef","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b1d0a191-de8948f6","split":"test","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"b1d4b62c-60aab822","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"b1d4b62c-89eeb5d3","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"b1d4b62c-d9805029","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b1da9c53-0f3d4c5d","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b1db7e22-cfa74dc3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b1e0c01d-dd9e6e2f","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b1e88fd2-c1e4fd2b","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b1f62c41-ed0c6521","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b2036451-aa924fd1","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"residential"}
+{"image_id":"b20b69d2-64b9cdb8","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b20b69d2-650e674d","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b20b69d2-6e2b9e73","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b20b69d2-7767e6b6","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b20b69d2-bd242bf0","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b20b69d2-ca16c907","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b20b69d2-e31380a7","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b20b69d2-ffc1d6af","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b20b9c19-91e01a50","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b20eae11-149766ce","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"b20eae11-18cd8ca2","split":"test","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"b20eae11-6817ba7a","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"b237db93-fab44bf2","split":"test","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"b23fe89b-c704fe97","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b242f6b2-0033bdfb","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b242f6b2-99d2f2c1","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b242f6b2-eaa39345","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b242f6b2-f5da110f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b25ae6c0-311e72c2","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b25ae6c0-fb9fea6a","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b25fb716-78d8d49b","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b26331b9-102f5d9a","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b26610ce-083c3bd1","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b27098c3-0db780d5","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b27098c3-915a9986","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b27098c3-c443b6e3","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b27098c3-dedf92b2","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b27127df-eac9b95e","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"b279bc06-3c8aeb90","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b279bc06-4fa57251","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"b279bc06-b7bc42a9","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b28cb5d3-2cf728ac","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b28cb5d3-9ff4ab4a","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b28cb5d3-c4758dfd","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b28cb5d3-f800ecd2","split":"test","timeofday":"night","weather":"undefined","scene":"city street"}
+{"image_id":"b28f288b-784f7606","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b29026f0-d5a5ee8c","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b29377e0-83e8340a","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b29f9214-4846c10c","split":"test","timeofday":"night","weather":"snowy","scene":"residential"}
+{"image_id":"b2a1e013-638d6e4d","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b2a4738f-1c4a1373","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b2a8e8b4-50058f09","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b2a8e8b4-a4e93829","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b2a9d547-f7f6fa92","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"b2be7200-b6f7fe0a","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b2cbf6d8-732b47be","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b2d4c878-2267ca6d","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b2e2b2be-4142962b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b2e63097-51c16783","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b2eed8fa-2694b15d","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b2eed8fa-cf59a253","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b3064012-5a01e51a","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b3432539-8f9fc466","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b3599e04-174421e4","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3599e04-2aa7d131","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"b3599e04-6f80b3b7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b35dac08-031e3f6f","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b35dac08-396cde53","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b35dac08-a80be8c5","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b3683422-cce330a8","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b36de7af-08e5967a","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b36de7af-887696f9","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b36de7af-ca137216","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b36e0178-0f46bca5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b36e0178-2037ca44","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b378e452-3aa3d11d","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"b378e452-c639ce0f","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"b3823cab-48611ba2","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b3823cab-b88da702","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b38b4f98-0e8820b0","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3967d1b-0088ba4e","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b3967d1b-2ff5c0ef","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b3967d1b-5dbec492","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b3a87019-ba714074","split":"test","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"b3a94ee5-68ed7d65","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"b3be4113-1fb56ec4","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3be4113-a7c6d89b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3c3f8ef-8f40dc74","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"b3d4554c-86182e6e","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b3ec8e38-41c64395","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"highway"}
+{"image_id":"b3ee5ba2-6cc0565d","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b3eede0e-f4585509","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b3f3c908-0ab1d376","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b3f3c908-48568eda","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b3f3c908-baffb699","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b403b27c-37cac4b8","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b409ed8a-da6926db","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b409ed8a-e7d46dce","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b40cd5b3-ebe11d7a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b4235ab3-6f3f972f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b4235ab3-a1c929ae","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b4235ab3-b305d3e9","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b4284bbe-1905abe0","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b42e6271-4bce300c","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"b433534e-ff3646aa","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4448a1d-e9c03bb5","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4475526-2f0bca11","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b4475526-4a48bfe5","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b470a84a-fcde9033","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b4715825-7c265849","split":"test","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"b4715825-e1fbf174","split":"test","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"b4735a56-3315b8d6","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b477c2e7-6590a089","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b48c7b5f-0beee565","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b48c7b5f-49fec7f1","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b48c7b5f-76b4418e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b48c7b5f-800d31b4","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b48c7b5f-ae58463a","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b48c7b5f-cec3fed8","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b48c7b5f-d1d94eaf","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b4a8ec73-0c39599d","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b4a8ec73-1c6196a0","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4a8ec73-22166ba3","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4a8ec73-4a6c61c7","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b4a8ec73-70456cee","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4a8ec73-7e0ae9b4","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4a8ec73-893c4da4","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4a99fcc-7870a48b","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"residential"}
+{"image_id":"b4a99fcc-8552240d","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b4a99fcc-a81c5051","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b4a99fcc-cc3d571d","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4a99fcc-d849eaf4","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b4a99fcc-e26717df","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b4ad4365-c1607665","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b4b99a3e-21dfc344","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b4b99a3e-76e632f3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b4b99a3e-e90cbb5a","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b4be0173-249b5f2f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b4ccfe4f-6585fb74","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b4d65110-23299ece","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b4d65110-ac665389","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b4dd1c23-355940ff","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b4fcf852-0d288dba","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b51dfd71-9599e952","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"b5238f1c-f5d779fc","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b5264a14-892dc259","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b52949cd-2439cac6","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b535fb0a-845db498","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b541e2e6-f5256160","split":"test","timeofday":"night","weather":"undefined","scene":"city street"}
+{"image_id":"b5460637-3b501a2e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b54735e3-4c968f67","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b54735e3-65f77c99","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b54735e3-b251b872","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b54eb6de-06e04487","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"b56a8196-9b3b361b","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"b56edcfa-49d5dd9e","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b56edcfa-cf47f5af","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b5770084-83b143c9","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b5770084-9b15155d","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b58f8128-3d42f144","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b58f8128-5be35778","split":"test","timeofday":"night","weather":"clear","scene":"undefined"}
+{"image_id":"b5b02b31-283dcc5c","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b5b02b31-753a8a4a","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b5b02b31-f19988fb","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b5b94ff0-26c04398","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b5b94ff0-c8b06edc","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b5be77ad-b861ba83","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b5bf322d-0a139ab3","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b5bf322d-9e707096","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b5c259f3-b10eeca5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b5c30297-f0b3279b","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b5cd5f72-32232751","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b5d7832a-63caf5b3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b5f84825-4e6d3b68","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"b5f84825-956ae1a6","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b5f84825-c97df380","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b5fac784-638336fd","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b5fcec51-bb59c567","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b61459f8-ae92ce64","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b61aec41-121a3d3a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b61aec41-15e06558","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b61aec41-7b16e55c","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b61aec41-95a44c1c","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"b61aec41-fe792c56","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b61f7b3d-1e5fa9ff","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b6227ecd-ecc44823","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b6230fb4-02138607","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b624162c-dd74b4df","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b62b4989-3b60bb9c","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b634ca9d-c0211c64","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b63a501b-90039f36","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b63f0379-f0b444b5","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b643ea5a-af37c824","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b64e5796-3aa7adc0","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b64e5796-be9c7667","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b651ca9e-a11f85d6","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b65688be-a25d3375","split":"test","timeofday":"night","weather":"clear","scene":"parking lot"}
+{"image_id":"b6673f98-1e13354a","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b6673f98-662b331b","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b6673f98-d6661115","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b6769965-61689289","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b67a1d26-573dee1f","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b6804637-851a6e28","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b685046c-a16279b4","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b69876fe-79c5a97a","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b6a8503c-4991b168","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b6a8503c-52e3490b","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b6a8503c-5e7375a8","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b6a8503c-a797867c","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"b6a8503c-b04e247c","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b6b047b4-3fccc761","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"highway"}
+{"image_id":"b6b047b4-7bdf1e93","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b6b047b4-ca577730","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b6b047b4-e61f09a7","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"b6b616b3-979e75c3","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b6b9d3c1-d683dfce","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b6bb7bc8-795f455a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b6e264cf-d2600371","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"b71bf87d-528e531c","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b71bf87d-894c1a21","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"b721f994-43356f34","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b729d9e2-1a443f51","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"residential"}
+{"image_id":"b729d9e2-a4d95e09","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b7301a4a-b25a846a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b730ab01-492b4489","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"b73dd344-03413fbf","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b73f18e7-6341f45b","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b747b30e-991436c7","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b7537b2b-acc8384f","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b762e497-59b064e0","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b7676214-60e4d9eb","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b7676214-b10e4e0e","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b7719f1d-8245d9ce","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b7719f1d-e6e580dd","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b77e197d-572d6c7b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b783536b-93708b03","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"b7841cd5-1fe9c108","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b797647c-5f2154db","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b797647c-674197dc","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b7993af5-b544c0da","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b7a43d54-9a0a14f5","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b7ad967b-5ffacb53","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"b7b07700-7dd6ec37","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b7b07700-ba279921","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b7b132fc-12fe1b49","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b7b132fc-72617f81","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b7b132fc-ba819254","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b7b7c088-13945e4c","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b7b7c088-2fda29df","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b7bb64a4-885f7346","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b7c91476-fe3e68ec","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b7f43f41-b1354d92","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b7fd3f86-2750b2d7","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b7fd3f86-3536dfed","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b7fd3f86-4716e687","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b7fd3f86-5366a23c","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b7fd3f86-ba8bf79c","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"b7fd3f86-c4f5da2e","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b80ccebf-3de2a87d","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b8125aef-74d00aed","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b8125aef-ae843995","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b821ab2e-089c3379","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"b8222542-d055faeb","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b8322a8e-438f9ef0","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"b84146a1-a5f588ef","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b85fb98d-41e7213c","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"b873c993-1d508f5a","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b873c993-69e9f8fb","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b88a00df-65e5355b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b88a00df-b4d6d3d8","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b88a00df-e8484d02","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b88b6624-3b54ae18","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b88b6624-e1aabf99","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b8a52657-426c14ae","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b8a52657-64748163","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b8a52657-f74f7fd0","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b8b2be1e-3a26a65d","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b8b2be1e-4c0bf0b9","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b8b2be1e-e42d11d8","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b8b4115a-19b5976e","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b8b4115a-ea1a60b6","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"parking lot"}
+{"image_id":"b8c3f870-c6c86746","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"city street"}
+{"image_id":"b8c3f870-d6a887c8","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"b8c3f870-db0f236f","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"highway"}
+{"image_id":"b8c3f870-e1c1bd34","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"city street"}
+{"image_id":"b8d26b85-e5941e4b","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b8fa884b-5cad0e15","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b8fcdf93-4aac8105","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b909df8f-51c5470e","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"b90d0148-081f5e0b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b90d0148-2d15443f","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"b90d0148-6d64cd06","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b90d0148-bbecdb11","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b911a419-7bb3a8a4","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b91af789-f9098734","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b91eae9e-c8fb98e5","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"b938ff6a-6eeaa410","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"b94071ab-d4385c1a","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"b94eb13b-6189d792","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"city street"}
+{"image_id":"b9524a81-89273957","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b975a665-43da0ef1","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"b975a665-66f04c31","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"b975a665-7b202002","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"b975a665-aed15a8d","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b97f47c3-906ebdd5","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b98eabcc-573dccd2","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"b996d83b-2f6ef415","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"b99aea27-68a2c988","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"b99c17a7-bc6ee752","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"b99c5931-2ded1a3c","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"b99c5931-4e76f057","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"b99c5931-81b850be","split":"test","timeofday":"night","weather":"snowy","scene":"residential"}
+{"image_id":"b99c5931-834bb88c","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"b9fdf8bf-42564342","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b9fdf8bf-9de2321b","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"b9fdf8bf-a7d770dc","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ba31ed47-117c074b","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ba3d031c-e85b19e4","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"ba3f4265-46c99d41","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"ba3f4265-77da2806","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"ba3f4265-d8adfa71","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"ba4432a9-35b2f81e","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"ba4432a9-3956a266","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"ba4432a9-5439b6db","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"ba4432a9-9df2cbad","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"ba4432a9-d3c31edf","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"ba477574-906b0b32","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"ba477574-b5e29f22","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"ba4a95e2-388b7299","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"ba893ca0-7ad6a523","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"ba91b65d-886141fd","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"ba9a0c7f-77967cea","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"ba9baf3d-415342a2","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"baa0bfdb-0267b9d2","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"bac8fe51-1b610115","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"bac8fe51-6b258bd9","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bacbfdaa-837ca39c","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"bad81f09-0d02e84b","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"bade898f-11350592","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bae16c60-044a4822","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"bae16c60-c2949e41","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"bae16c60-cf344206","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"highway"}
+{"image_id":"bae16c60-e19bbf7a","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"city street"}
+{"image_id":"baef8908-b0802135","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bafcc992-a5faf18d","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bafcc992-dcddfe75","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"city street"}
+{"image_id":"bb0af861-7e6c3e30","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bb0dced8-65a75aec","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"bb0dced8-7c117b8e","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"bb145d9b-5ae8376f","split":"test","timeofday":"night","weather":"undefined","scene":"highway"}
+{"image_id":"bb160b7f-0553000b","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bb17665d-27525f20","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bb17665d-8f5794bb","split":"test","timeofday":"night","weather":"undefined","scene":"city street"}
+{"image_id":"bb2c3ff8-a1444b2b","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"bb2e43e4-5e7a7129","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"bb390224-2ea34fb1","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bb423617-10625110","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bb46a3b5-6fb47078","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bb49532f-ae2b40d1","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bb5a3238-ab2ba223","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"bb725082-6cfb3269","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"bb7444d5-e76820f4","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"bb820c34-c959c253","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bb8b844a-ed14e8b9","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bb9a0374-e9c6de20","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bb9d3fc8-c2a034bd","split":"test","timeofday":"night","weather":"undefined","scene":"highway"}
+{"image_id":"bba7d3fc-86ab3822","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bbd5188d-1a9b5ef0","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"bbd5188d-894df529","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bbd5188d-91d0926f","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bbe95ad4-1df76d9d","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"bbe95ad4-8870089d","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bbf5747b-35f769d6","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bc013163-09158f28","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"bc24e2f5-286f9781","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bc24e2f5-b39b7137","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"city street"}
+{"image_id":"bc277e93-208f225f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bc280a80-42084620","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"bc5c87da-f8979312","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bc6091c9-30b92a47","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bc72e27e-3c6f35f0","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"bc7b78f1-bdbc2b5a","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"bc83797e-8a4b2d6a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bc92f518-fa316e88","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"bca1cbed-a81e3dba","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"bcafa205-40fde1da","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bcafa205-9648f156","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bcc942dc-d64dc48f","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bcd900a7-02adf687","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bcf8b229-8bcd6901","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"bd1d6a81-01f9b2c4","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bd2dfe52-a557f832","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"bd34d992-8b08de8e","split":"test","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"bd3c3916-579aeb09","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd4c8e34-0a6f19e0","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bd4f2165-76098163","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"bd512863-2e6735a4","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bd512863-814ab9b3","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bd5bb58b-24a6f5e7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd5bb58b-7087c7f3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd5bb58b-7c049603","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd5bb58b-7daa536b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd60d984-66b1a49f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd626633-996f4be9","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd626633-ad3626a7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd65dd37-4c3cdf2d","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bd75454a-69e7f645","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bd8f4dfa-4e126a95","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bd8f4dfa-52cf9375","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"highway"}
+{"image_id":"bd9ad5aa-3d7d3c6b","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bd9ad5aa-fe1b1a19","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bda04f67-927d28d6","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"bda1cdfa-5da26736","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"bda1cdfa-a4626edd","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"bda1cdfa-ecdcbce2","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bda35230-332be7ac","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bdc7adfd-ac352f36","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"highway"}
+{"image_id":"bdcb68eb-1d074566","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bdcb68eb-4a3561a4","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"bdcb68eb-8174c535","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"bdcb68eb-86671b13","split":"test","timeofday":"night","weather":"snowy","scene":"residential"}
+{"image_id":"bdcb68eb-e897551f","split":"test","timeofday":"night","weather":"snowy","scene":"residential"}
+{"image_id":"bddce207-87f8c60f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bdde507b-1ce1ac20","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bde48a59-81b1f93a","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"bde83a65-61f8f702","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"bde83a65-d8ce4ddc","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bde95d2c-6c4a2eca","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"be042f25-579f9c94","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"be045ad5-53b75245","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"be2034df-1d272a6f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be2034df-3fbd9d5b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be2034df-a6b260a5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be22a1e1-cbcd82a6","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"be35fa0d-caedd8ab","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"be45679b-3cf3ef8d","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be49ccee-b084e427","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"be52b29f-0ae76ecf","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"be52b29f-10b6ef30","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be52b29f-337d4ed4","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"be52b29f-3c297726","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"be52b29f-61846699","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be52b29f-aa3b290b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be52b29f-de33251f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"be5559e0-15ecaa2b","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"be776742-fe6599b2","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"be85bd88-4aad89d7","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"be85bd88-d849c034","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"be97ef40-3cdcb388","split":"test","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"be9ce27e-304f0df0","split":"test","timeofday":"night","weather":"clear","scene":"parking lot"}
+{"image_id":"be9ce27e-65ec1c4e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"be9ce27e-b78ea956","split":"test","timeofday":"daytime","weather":"undefined","scene":"parking lot"}
+{"image_id":"beaa00a7-25aba714","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"residential"}
+{"image_id":"beaae4eb-e874663f","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"beaae4eb-f6975a4f","split":"test","timeofday":"undefined","weather":"undefined","scene":"tunnel"}
+{"image_id":"beb53c44-1aa54ed7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"beb53c44-3b9231ca","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"beb53c44-6af8d3b4","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"beb53c44-f3619124","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"beb712cc-6594b626","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"beb712cc-ee31a67b","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"bebb5b76-68384a7d","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bec165a2-cc4b47ed","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bec94d5a-e7effd81","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"becfc708-145da944","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"becfc708-24488979","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"becfc708-b7f59377","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"becfc708-eaf36a96","split":"test","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"bedb6dc2-777e4568","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf05e3be-6a2103bc","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf05e3be-96b558db","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf165ce1-a936b909","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"city street"}
+{"image_id":"bf1e5669-0beb1b4a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf1e5669-69f07222","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf1e5669-860f46d0","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf1e5669-bbaafa89","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf1e5669-e6da49f2","split":"test","timeofday":"night","weather":"undefined","scene":"highway"}
+{"image_id":"bf293835-27fe9270","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"bf343a92-8db05f89","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"bf383078-27a885cb","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"bf4b0c94-a416bc37","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"bf601884-354b9229","split":"test","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"bf601884-af1b43e3","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"bf668f9e-a12cb035","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"bf688d4d-54210a91","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"bf688d4d-e96a15d5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bf80599d-c04f3cbb","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bf8ff5f5-1133a840","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"bf8ff5f5-877edaa0","split":"test","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"bf8ff5f5-916b50d0","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"bf8ff5f5-9ae0cea2","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bfa087f5-1913ced9","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"bfb0e8d5-bd35f625","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"bfb37269-2df1685d","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"bfb3cabc-90e4418a","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"bfbaca55-12ec55cc","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bfbaca55-9e368f0e","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"bfbaca55-cb5e8edb","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"bfd74a4a-94602dce","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"highway"}
+{"image_id":"bfee349b-7f157350","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bff4bb8b-08eee3f5","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"bff4bb8b-152c6105","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"bff4bb8b-8a96fd04","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"bffbaf67-67882851","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c0035eda-6e1b34d6","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c0071cbb-02fb08c6","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c00c9631-ae7bd0ad","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c00d0859-8e02615e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c01c4d85-3381ebcd","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c01c4d85-36b417ee","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c01c4d85-745a5a22","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c01c4d85-a68b0ac8","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c01c4d85-e0e6780a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c01eddca-7c14637e","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"city street"}
+{"image_id":"c02ee64a-3178b7fa","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c02ee64a-64c0a49a","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c02ee64a-ec68fa8e","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c02fb811-03f28b56","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"c030d423-3c82226c","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c030d423-7f21731a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c030d423-d10bec89","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c030d423-f3c1f768","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c030d423-f82b1a39","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c038cdca-4df5e979","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c0639f50-9ecb84f1","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c068a67b-03b6e200","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c06defbe-c0034220","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c06defbe-d63aaecb","split":"test","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"c06defbe-fff19cfc","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c0726425-0b2f4892","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c0750fe1-50a37a79","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c0750fe1-95210aca","split":"test","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"c0756468-c4fd9382","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c0b30dae-548c5972","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c0ba2a86-363aebd6","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c0ba2a86-f44beec8","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"c0c821a8-361cc57e","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c0c8ee02-431b9781","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c0ca172c-5f15e9fb","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c0dc5a95-26ea2d7d","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c0dc5a95-27a7b607","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c0dc5a95-b4bfcb2c","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c0dcabad-155ca5ee","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c0dcabad-418c9ebf","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c0ddb55a-d705f3c3","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c0e05e70-6431cfed","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c0e701ee-42f7323e","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c0e701ee-58d60493","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c0eab4d0-010273fa","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c0eab4d0-f30a0b42","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c111bb7d-c3aa5b7a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c119a2ea-f59c8486","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c11bcaaf-2213faec","split":"test","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"c1211833-1ba939db","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c1211833-db271204","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c1243d2d-1a754959","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c1243d2d-ea0d84a3","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c12b8a48-168db729","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"c12ea027-1f29fc11","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c12ea027-2919c581","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c12ea027-76835823","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c13ab9cd-88c99ae5","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c13ef0e9-9cc08bb3","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c149583d-ba5e16cb","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c1496e0d-45fb4823","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c1496e0d-bb0887f7","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c14ccf5b-41faebd2","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c152d738-646ba59f","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c155b6d9-3f10e2e8","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c155b6d9-8938e3d3","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c155b6d9-a803a8d9","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c155b6d9-cfa6c733","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c15c29a5-184070ba","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c15c29a5-3a80f3b2","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c15c29a5-47a16c75","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c15c29a5-5be4dad3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c15c29a5-6881956e","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c15c29a5-74788f46","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c15c29a5-9af1055d","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c15c29a5-b3da941e","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c15c29a5-eb30cb60","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c15c29a5-f475b344","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"c15defff-3d0670f9","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c168558d-9a3f4c8c","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c16a24ab-c8c540e1","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c16d1626-a3df1547","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c1807c66-2813073f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c1862df8-21ee7c12","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c1862df8-a1c9702a","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c18c9fe9-a30aa4ca","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"c1b26cc4-7a7cf86b","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c1ba5ee6-1a00a269","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c1ba5ee6-1ac54091","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c1ba5ee6-81459f71","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c1ba5ee6-a7916d65","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c1ba5ee6-b2cb1e51","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c1ba5ee6-c2c5967a","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c1ba5ee6-d5c419d3","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"residential"}
+{"image_id":"c1ba5ee6-d7c173ea","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c1bbc01a-42a391bd","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c1bbc01a-be613683","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c1bbc01a-cd5108c4","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c1bf3315-d2d3b34f","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c1c91c87-beecba09","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c1cc53e4-301ce7f6","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c1ed2bc1-13f7b91b","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"city street"}
+{"image_id":"c1ed2bc1-3d9c0425","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c1ed2bc1-6a2e61c4","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c1ed2bc1-883eb236","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c1eec0f9-986b3a7c","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"city street"}
+{"image_id":"c1f7cec6-549a06ac","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c1f9f357-0ea2a4a9","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c1f9f357-ab0da339","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c1fd3aad-0fdb8c7c","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c1fd3aad-e12c3c56","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c2021c8c-474a8eda","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c2032247-86ea336e","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c20ae70f-0e43133b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c20ae70f-197a71ae","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c20ae70f-1c40dc28","split":"test","timeofday":"night","weather":"rainy","scene":"undefined"}
+{"image_id":"c20ae70f-3fee400d","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c20ae70f-8d54d4cb","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c20ae70f-a8207705","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c20ae70f-b0b530cf","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c20ae70f-bc706ea7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c20ae70f-f5107b2c","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c20ae70f-fb4f0da6","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c20db6e7-6613883a","split":"test","timeofday":"night","weather":"clear","scene":"parking lot"}
+{"image_id":"c213a6ff-1ee61516","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c213a6ff-386e0c8e","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c213a6ff-9de3bb98","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c2179f35-d4666c72","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c2201fab-5d3df1a5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c2201fab-cbe7ff17","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c2201fab-f8248caa","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c22f5c49-f16b772b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c237ce66-cf2860b7","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c239dcd2-0868f0e1","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c239dcd2-bbd38c33","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c24aece5-9554f636","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c24e5f86-035733db","split":"test","timeofday":"night","weather":"partly cloudy","scene":"parking lot"}
+{"image_id":"c24e5f86-182d7a32","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c24e5f86-317d18d5","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c24e5f86-c7ad4eac","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c264943c-5e493c9f","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c26b9b25-a8bbf0b5","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c274ce4e-e2f8d81b","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c279d4e7-97fb3340","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c288c7a7-347f9b29","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c288c7a7-785cdad5","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c28cecbb-11796cf6","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c29eff38-fcac5247","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c2a4a88f-1a60e4a6","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c2a5efc2-5db1bfef","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c2bc5a4c-69603eab","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c2bc5a4c-714081e9","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c2bc5a4c-b2bc828b","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c2bc5a4c-c4864ac1","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c2bcd344-ee1fa1cf","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c2c32a23-8636a7e4","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c2c32a23-b356a99b","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c2c5fee5-a8360924","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c2c5fee5-da368df3","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c2c5fee5-f8ce1342","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c2e068f4-1ba33b01","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c2ee74ff-63374b3e","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c2ee74ff-9e493288","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"c2f149f0-1074361e","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c30226a9-f882478c","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3026ac7-8105e9a9","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c308724a-56daf08b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c30f013a-9e9fe3ce","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c30f013a-a0802298","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c32dbcaf-480ffc17","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c32dbcaf-4947ca34","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c32dbcaf-50f0a281","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c3436372-070af78a","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3436372-eb18934d","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c345715a-b532f7a9","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c346c42b-748697b5","split":"test","timeofday":"dawn/dusk","weather":"rainy","scene":"highway"}
+{"image_id":"c3529718-252e80fb","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c357f7fe-3f94d6aa","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c3783c84-e38a9213","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c3784403-0c68fd6c","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c3784403-212cfb2e","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c3784403-4532f110","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3787c5e-8a246457","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c389631f-34a8e513","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c389631f-a4b2d909","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c389631f-b7bb20cb","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c38e77f6-edc3c34b","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c396b7c0-cf46a981","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3981cf1-6e95c296","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3981cf1-a949f363","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3981cf1-fb7c634e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c3acc6a5-00d3dc8d","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c3ae39d6-f5f25d64","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c3ba4a87-4d02b5ab","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c3c0f47b-1e1b1003","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c3c0f47b-3d4e0313","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c3c0f47b-5cee9e20","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c3c0f47b-7f004614","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c3c0f47b-8210803f","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c3c0f47b-936bc208","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c3c0f47b-ac19bef3","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c3c0f47b-cccf82b7","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c3c0f47b-e11941f3","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c3c0f47b-f5a22431","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c3d39d44-4ee18d50","split":"test","timeofday":"daytime","weather":"snowy","scene":"parking lot"}
+{"image_id":"c3def78d-b3fa5b93","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c3e363a2-505e84d5","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c3ecb3cb-5fb43d29","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c3fdd07a-6a106ecd","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c3fdd07a-70b28379","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c4031040-488a6ce0","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c4031040-73e296bc","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c4031040-ec530889","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c415a08c-50060410","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c415a08c-a6cb455e","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c415a08c-d4f4488e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c41ae6bb-8973ad18","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c41b6f56-ac54b332","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c41b6f56-cf6480a5","split":"test","timeofday":"dawn/dusk","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c428ad7c-f3bbc3a0","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c42cd95d-d4b78e2d","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c434f595-753bae5b","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c439e607-c03383c7","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c43daa45-612283ce","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c4406d9a-1864ada7","split":"test","timeofday":"night","weather":"snowy","scene":"highway"}
+{"image_id":"c4436054-23e266f5","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c4436054-434051b8","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c4436054-c0d83d61","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c4436054-d3c3dccf","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c44a2ecf-b5b2f533","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c44bf71d-c073c94e","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c44d8c58-1e08c667","split":"test","timeofday":"daytime","weather":"snowy","scene":"highway"}
+{"image_id":"c44d8c58-cca1e1a3","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"c46ab79d-5e0c7623","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c485d97d-e833c4a1","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c48ba79f-920445ac","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c48ba79f-a2bf2dcf","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c48ba79f-d11f6d9b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c48ba79f-d8e0bf32","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c4910419-e8cf2965","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c49d39a3-738d6240","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c49d39a3-9064a5ae","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c4a6feae-63c06b39","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c4b3ce3d-077bb161","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c4b3ce3d-2e77b39d","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c4b3ce3d-42ddd6a3","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c4b3ce3d-6e999bfc","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c4b3ce3d-8b344a2f","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c4b3ce3d-cdc056ce","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c4b3ce3d-ef12b7eb","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c4b77809-63fd577c","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c4c5f66a-a1df8079","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c4c62e31-64421eb6","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c4cf6bff-d98bdd3c","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"c4d631ce-55e4d4e9","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c4d83625-8af1c66e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c4e3cf95-4f803484","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c4e3cf95-ceb5651a","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c4e5de4b-35f6a1b1","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c4e926af-43c5f8d3","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c4e926af-54c0d842","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c4e926af-bb5132fd","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c4e96efa-73bd2e38","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c4e96efa-94aad2be","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c4e96efa-cbe1be6a","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c4e96efa-ea5f524b","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c503e333-c84c1f79","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c51a2815-5d5e6d1a","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c532201e-8531945e","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c53941d4-889b2e48","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c54925a2-af3b6166","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c54e3b28-168e2176","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c556b94f-70bb8f52","split":"test","timeofday":"night","weather":"rainy","scene":"highway"}
+{"image_id":"c56c951e-07a935da","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c56c951e-9eadf2b7","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c56d9ab9-fd988840","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c57cda5b-7783c7cb","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c57cda5b-7ca48687","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"c57cda5b-92fa0083","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c57cda5b-e43a49aa","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c589f726-1a6459e8","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"c59af260-1bec72c5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c59af260-aa52b5d0","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c5b1e3f5-479118b6","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c5b76b45-6a9e676b","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c5c1956a-f18fba95","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c5dee1e2-e17da4f5","split":"test","timeofday":"daytime","weather":"rainy","scene":"city street"}
+{"image_id":"c5ec1247-80a84ca0","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c5f2e071-fcf05969","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c6013f78-376051fb","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c60535ee-007fd6dd","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c6079e86-f5203076","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c60f0eb4-bb0d650b","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c614250f-060df27c","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c614250f-612cd1b1","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c614250f-8197deb8","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c6180886-aaf908a0","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c61e7344-d27499c3","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c629768e-7da2d4f0","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6338e17-c0df8fbe","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c639e1c0-2eb71da1","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c6406d76-4b7872d2","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c6406d76-b7b64e81","split":"test","timeofday":"daytime","weather":"undefined","scene":"residential"}
+{"image_id":"c6406d76-bbf7229f","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c64d742b-1ecf1b4b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c64d742b-b58c8bc3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c665137e-6fffaf45","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c665137e-a9471287","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c665137e-c5ba935a","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c66c709e-de7a55ed","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c66cd6fa-73c96046","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c66cd6fa-979934f5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c66cd6fa-bd40ffc6","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c66cd6fa-e9647604","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6716c49-04844b01","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c6716c49-8a602ea6","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c6716c49-d48c3543","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c678cb00-1c6211ab","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c6a0e7c1-4171ca59","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c6a0e7c1-b9bc987c","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c6a365eb-7d11a7c1","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c6a3d2c9-ccd19954","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c6a5ec44-26ea8514","split":"test","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"c6a5ec44-7b0e5542","split":"test","timeofday":"daytime","weather":"foggy","scene":"highway"}
+{"image_id":"c6a922ec-c98fe832","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c6ad7737-578d58ca","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c6ad7737-9c7f7e4e","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c6ad7737-dfa1f87b","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c6af6422-517e663a","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"residential"}
+{"image_id":"c6af6422-ca528e3b","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c6b7ebec-b2b3a6c0","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c6bb7ee7-9fec7fdb","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c6bb9629-1727269a","split":"test","timeofday":"dawn/dusk","weather":"undefined","scene":"city street"}
+{"image_id":"c6bc8f3a-29ce4dc7","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c6bc8f3a-719bb999","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c6c642f5-730bd067","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"c6d7400d-8a08045e","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c6e4273a-c3e46891","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c6ec3031-9fa4354c","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6ec3031-cb866ce6","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c6f9ec52-0bf3e2f7","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c715680d-cd283438","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c71a5c66-93c9eca0","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c723ad21-efed33e5","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c734eb0a-125bba62","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c734eb0a-9d6807cb","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c73bced0-43cfc465","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c74bbfcc-5814e80f","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c74cdf7e-2ab53378","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c76e6e4f-2915de4e","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c76e6e4f-34963f80","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c7776076-222a8092","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c7776076-4907b63e","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c7776076-95aab855","split":"test","timeofday":"night","weather":"snowy","scene":"highway"}
+{"image_id":"c78eafc0-f18ef119","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c79687a5-923d4388","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c79687a5-a0f3794d","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c79687a5-b610723c","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c79687a5-c8dae3f7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c796ff16-6fed522b","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c79e45ca-9ad90248","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c7acf715-2c8a1413","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c7d0b0a7-7f2306d8","split":"test","timeofday":"daytime","weather":"overcast","scene":"residential"}
+{"image_id":"c7d0b0a7-a0e6b491","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c7dbfac6-5784ebc9","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c7dbfac6-c3921e8b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c7f167f5-edf85801","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c7fca0c0-c8778e79","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c80bb624-37b71a0f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c80cf60a-8bb33a63","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}
+{"image_id":"c80cf60a-9a7aabc6","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c82b8f6c-0e90f4f7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c82b8f6c-b7c57473","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"c82b8f6c-bb5a30c7","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c8317cdd-1703e2a7","split":"test","timeofday":"night","weather":"snowy","scene":"city street"}
+{"image_id":"c83351be-a122d44f","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c8359900-96959e0f","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c8359900-cda76263","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c84417f6-ca6fd5ac","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c84417f6-cd126053","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c8476b52-383b95f4","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"highway"}
+{"image_id":"c8476b52-3f18494f","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c8476b52-a66aa1c5","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c84fc7aa-26a0b1c4","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c84feccd-a9ee80f0","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c84feccd-b5e6cf53","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c85d1e8c-8013a9d3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c85d1e8c-a96baacd","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c86c1d47-6c425e8f","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"highway"}
+{"image_id":"c86db817-522e17d6","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c86db817-d6bec56a","split":"test","timeofday":"night","weather":"clear","scene":"undefined"}
+{"image_id":"c874ddc1-0aee57cf","split":"test","timeofday":"dawn/dusk","weather":"snowy","scene":"city street"}
+{"image_id":"c874ddc1-78b9084d","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c874ddc1-d660401e","split":"test","timeofday":"night","weather":"rainy","scene":"city street"}
+{"image_id":"c874ddc1-ff4e2b39","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c87793e4-f899b0b4","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c88c11f9-46b63b1e","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c897cc2b-01aaad95","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c897cc2b-2a1bc9f0","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c897cc2b-4104fbc7","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c897cc2b-6612f914","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c8a13aff-dfec2bff","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"c8a6707c-ce95509d","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c8af3e03-11a30ece","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c8af3e03-7468b30d","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c8af3e03-876c4d1b","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c8af3e03-8966234c","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c8af3e03-a4734700","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c8b46126-d3019096","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c8b7195b-738b9147","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c8b983aa-59bbf82b","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c8e22fdb-a7148306","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c8e895be-9bf55449","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c8ed82f7-fe694d2f","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"c8edf7ac-e984287f","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c8f0adf0-85eb7754","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c90ec86b-c3698408","split":"test","timeofday":"daytime","weather":"snowy","scene":"residential"}
+{"image_id":"c9172da6-c3a38f22","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c92db9da-58694b5b","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9312bb0-091a6594","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9312bb0-7ac780f4","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9312bb0-89c7cf4d","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c9312bb0-95b57597","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9312bb0-f07bcf18","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c934b18d-b08b04d2","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c93557c9-87e615cc","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c936d348-99cf17b9","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c9484cde-1da408d7","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c9484cde-c9b46dc0","split":"test","timeofday":"daytime","weather":"overcast","scene":"city street"}
+{"image_id":"c94958a6-299180ee","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c94958a6-b66af171","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c94958a6-beac6097","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c94b896e-40638bf9","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c94d8213-1f593522","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c94d8213-847662eb","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c962949b-dddd40b2","split":"test","timeofday":"daytime","weather":"clear","scene":"highway"}
+{"image_id":"c963d910-fa6c706d","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"c968f598-3507eb4b","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c968f598-7b3b4c6d","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c96d485d-63a73865","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9736046-5b96af10","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"c9736046-d8b9fd11","split":"test","timeofday":"daytime","weather":"rainy","scene":"residential"}
+{"image_id":"c9768773-d9cf584c","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"residential"}
+{"image_id":"c992d89e-45d612c4","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"c992d89e-63020be4","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"c994e726-55ae7597","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c994e726-d8b6115b","split":"test","timeofday":"night","weather":"clear","scene":"residential"}
+{"image_id":"c9a91df9-fa338ec9","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9a9290b-86ad51fb","split":"test","timeofday":"daytime","weather":"snowy","scene":"city street"}
+{"image_id":"c9b0054d-bded8b46","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9b0054d-c043599e","split":"test","timeofday":"night","weather":"undefined","scene":"city street"}
+{"image_id":"c9b0aa61-15573161","split":"test","timeofday":"undefined","weather":"undefined","scene":"tunnel"}
+{"image_id":"c9b9fef4-8aca0267","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c9b9fef4-a58bf3d5","split":"test","timeofday":"daytime","weather":"undefined","scene":"city street"}
+{"image_id":"c9c77676-1fa8e0d6","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-2215a6b7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-27dae64a","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-2bf3ae13","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-361e5664","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-3d954113","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c9c9235f-8c053a4c","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-94e65449","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-c15e8390","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c9c9235f-c6c0bdf8","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-cc8f42ba","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9c9235f-d2de2015","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9ca4ffe-8eb6d592","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9ca4ffe-c34137ab","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c9df836e-5955e515","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9df836e-80c5caa3","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9df836e-b8fcc9d7","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9dfbdd0-1d00a047","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"c9e77458-658d5966","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"c9ead9ee-4ebeef77","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"ca095e13-3477eff3","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ca095e13-ac7f314a","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"ca0f0248-0350c116","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"ca0f0248-0d55e8dd","split":"test","timeofday":"night","weather":"clear","scene":"highway"}
+{"image_id":"ca189794-fa2c18e9","split":"test","timeofday":"night","weather":"clear","scene":"city street"}
+{"image_id":"ca309fd3-10ac1488","split":"test","timeofday":"daytime","weather":"undefined","scene":"highway"}
+{"image_id":"ca309fd3-4a6f706c","split":"test","timeofday":"dawn/dusk","weather":"clear","scene":"city street"}
+{"image_id":"ca309fd3-c485c1eb","split":"test","timeofday":"daytime","weather":"rainy","scene":"highway"}
+{"image_id":"ca309fd3-f767659b","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"residential"}
+{"image_id":"ca3736db-3471ce50","split":"test","timeofday":"dawn/dusk","weather":"overcast","scene":"city street"}
+{"image_id":"ca3736db-ab6db00c","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"city street"}
+{"image_id":"ca3736db-cc8e1fb7","split":"test","timeofday":"daytime","weather":"partly cloudy","scene":"highway"}
+{"image_id":"ca3736db-cd087585","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ca3736db-cf9e0cd4","split":"test","timeofday":"daytime","weather":"clear","scene":"residential"}
+{"image_id":"ca52e79f-eca3eeec","split":"test","timeofday":"daytime","weather":"clear","scene":"city street"}
+{"image_id":"ca5fba82-4e60d94e","split":"test","timeofday":"daytime","weather":"overcast","scene":"highway"}

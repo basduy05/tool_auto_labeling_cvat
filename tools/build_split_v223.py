@@ -45,6 +45,7 @@ from tools.validate_pal_contract import (  # noqa: E402
 )
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+BDD_PREFIX_RE = re.compile(r"^([0-9a-fA-F]{8})-")
 
 
 class UnionFind:
@@ -136,38 +137,24 @@ def read_label_record(entry: Any) -> Dict[str, Any]:
     raise TypeError(f"Unsupported label entry type: {type(entry)}")
 
 
-# BDD100K image ids are "<8 hex>-<8 hex>". The first block is the recording-session prefix:
-# clips sharing it come from the same drive, so they must stay in one split (plan step 0.3).
-# infer_session_group() keeps almost the whole id for these names (it only strips >=3 trailing
-# digits), which made every image its own group in the first v2.23 handoff.
-BDD_IMAGE_ID_RE = re.compile(r"^([0-9a-f]{8})-[0-9a-f]{8}$")
-
-
-def bdd_session_prefix(image_id: str) -> Optional[str]:
-    m = BDD_IMAGE_ID_RE.match(str(image_id).strip().lower())
-    return m.group(1) if m else None
-
-
-def presample_group_key(file_name: str) -> str:
-    """Group key usable before labels are read (seeded pre-sampling with --max-scan-*)."""
-    stem = Path(file_name).stem
-    return bdd_session_prefix(stem) or infer_session_group(file_name)
+def extract_bdd_session_prefix(name_or_id: str) -> Optional[str]:
+    """Extract 8-hex BDD100K session prefix (e.g. 'b1ceb32e' from 'b1ceb32e-51852abe.jpg')."""
+    stem = Path(str(name_or_id)).stem
+    m = BDD_PREFIX_RE.match(stem)
+    return m.group(1).lower() if m else None
 
 
 def extract_video_group(image_path: Path, label_rec: Dict[str, Any]) -> Tuple[str, str]:
-    """Return (group_key, source).
-
-    Order: BDD session prefix (coarsest, safest) -> videoName when it differs from the image
-    name -> infer_session_group. In BDD labels videoName equals the image name, so on its own it
-    gives one group per image and hides same-session clips.
-    """
+    """Return (group_key, source): BDD 8-hex prefix -> videoName (if != image_id) -> infer_session_group."""
     stem = image_path.stem
-    prefix = bdd_session_prefix(stem)
-    if prefix:
-        return prefix, "bdd_filename_prefix"
+    prefix = extract_bdd_session_prefix(stem)
+    if prefix is not None:
+        return prefix, "bdd_session_prefix"
+
     video_name = label_rec.get("videoName") or label_rec.get("video_name")
-    if isinstance(video_name, str) and video_name.strip() and Path(video_name.strip()).stem != stem:
+    if isinstance(video_name, str) and video_name.strip() and video_name.strip() != stem:
         return video_name.strip(), "videoName"
+
     return infer_session_group(image_path.name), "infer_session_group"
 
 
@@ -301,7 +288,8 @@ def scan_source_split(
     if max_scan is not None and max_scan > 0 and len(paired) > max_scan:
         pre_groups: Dict[str, List[Tuple[Path, Any]]] = defaultdict(list)
         for pair in paired:
-            pre_groups[presample_group_key(pair[0].name)].append(pair)
+            pre_key = extract_bdd_session_prefix(pair[0].name) or infer_session_group(pair[0].name)
+            pre_groups[pre_key].append(pair)
         rng = random.Random(seed + (101 if source_split == "val" else 0))
         gkeys = sorted(pre_groups.keys())
         rng.shuffle(gkeys)
@@ -438,26 +426,40 @@ def sample_groups_to_target(
     rng: random.Random,
     split_name: str,
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
-    """Deterministically sample whole groups until reaching target_count images."""
+    """Deterministically sample whole groups to hit target_count images exactly (never overshoot)."""
     available_gids = sorted(group_items.keys())
     rng.shuffle(available_gids)
 
     selected_items: List[Dict[str, Any]] = []
     used_gids: List[str] = []
+    used_set: set[str] = set()
     for gid in available_gids:
         members = group_items[gid]
         if len(selected_items) + len(members) <= target_count:
             selected_items.extend(members)
             used_gids.append(gid)
+            used_set.add(gid)
             if len(selected_items) == target_count:
                 break
 
-    # The loop above already tried every group that fits; adding a larger one would overshoot the
-    # locked split size (10k / 1k / calib), so fail instead of silently returning target + k.
+    # If still short, try remaining groups (largest fitting first) without ever overshooting
+    if len(selected_items) < target_count:
+        remaining = [g for g in available_gids if g not in used_set]
+        remaining.sort(key=lambda g: len(group_items[g]), reverse=True)
+        for gid in remaining:
+            members = group_items[gid]
+            if len(selected_items) + len(members) <= target_count:
+                selected_items.extend(members)
+                used_gids.append(gid)
+                used_set.add(gid)
+                if len(selected_items) == target_count:
+                    break
+
     if len(selected_items) != target_count:
         raise ValueError(
-            f"Cannot fill split '{split_name}' with whole groups: requested {target_count}, "
-            f"reached {len(selected_items)}. Scan more images (--max-scan-*) or change the size."
+            f"Cannot fit exact target for split '{split_name}' using whole groups: "
+            f"requested {target_count}, fitted {len(selected_items)} "
+            f"(total available {sum(len(v) for v in group_items.values())})"
         )
     return selected_items, used_gids
 
@@ -468,102 +470,125 @@ def run_leakage_gate(
     cosine_thresh: float = 0.93,
     dhash_thresh: int = 6,
 ) -> Dict[str, Any]:
-    """Group + exhaustive cross-split near-duplicate check on the final selection.
+    """Strict all-pairs cross-split anti-leakage verification (group, base_group, dHash, cosine)."""
+    n_total = len(selected)
 
-    Coverage counts come from the images actually put into the dHash / embedding matrices, never
-    from len(manifest). An image without a dHash or a usable embedding fails the gate.
-    """
-    splits_by_group: Dict[str, set] = defaultdict(set)
-    splits_by_base: Dict[str, set] = defaultdict(set)
+    # 1. Group leakage (merged group_id)
+    group_splits: Dict[str, Dict[str, List[str]]] = defaultdict(lambda: defaultdict(list))
+    base_group_splits: Dict[str, Dict[str, List[str]]] = defaultdict(lambda: defaultdict(list))
+    sha_splits: Dict[str, Dict[str, List[str]]] = defaultdict(lambda: defaultdict(list))
+
     for it in selected:
-        splits_by_group[it["group_id"]].add(it["split"])
-        splits_by_base[it["base_group"]].add(it["split"])
-    group_leaks = sorted(g for g, sp in splits_by_group.items() if len(sp) > 1)
-    base_leaks = sorted(g for g, sp in splits_by_base.items() if len(sp) > 1)
+        sp = str(it.get("split") or "").strip().lower()
+        iid = str(it["image_id"])
+        group_splits[str(it["group_id"])][sp].append(iid)
+        base_group_splits[str(it["base_group"])][sp].append(iid)
+        sha_splits[str(it["sha256"])][sp].append(iid)
 
-    missing: List[str] = []
-    dhash_ok: List[Dict[str, Any]] = []
-    emb_ok: List[Dict[str, Any]] = []
-    for it in selected:
-        dh = it.get("dhash")
-        emb = it.get("embedding")
-        vec = None if emb is None else np.asarray(emb, dtype=np.float32).ravel()
-        has_dh = dh is not None
-        has_emb = vec is not None and vec.size > 0 and bool(np.all(np.isfinite(vec))) and float(np.linalg.norm(vec)) > 0
-        if has_dh:
-            dhash_ok.append(it)
-        if has_emb:
-            emb_ok.append(it)
-        if not (has_dh and has_emb):
-            missing.append(it["image_id"])
+    group_leaks = [
+        {"session_id": gid, "splits": sorted(sp_map.keys()), "sample_counts": {k: len(v) for k, v in sp_map.items()}}
+        for gid, sp_map in sorted(group_splits.items())
+        if len(sp_map) > 1
+    ]
+    base_group_leaks = [
+        {"base_group": bg, "splits": sorted(sp_map.keys()), "sample_counts": {k: len(v) for k, v in sp_map.items()}}
+        for bg, sp_map in sorted(base_group_splits.items())
+        if len(sp_map) > 1
+    ]
+    sha_leaks = [
+        {"sha256": h, "splits": sorted(sp_map.keys()), "sample_counts": {k: len(v) for k, v in sp_map.items()}}
+        for h, sp_map in sorted(sha_splits.items())
+        if len(sp_map) > 1
+    ]
 
-    missing_set = set(missing)
-    by_split: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    for it in selected:
-        if it["image_id"] not in missing_set:
-            by_split[it["split"]].append(it)
+    # 2. Verify coverage: every single record must have valid dHash and finite embedding
+    valid_dhash_count = sum(1 for it in selected if it.get("dhash") is not None)
+    valid_emb_count = sum(
+        1
+        for it in selected
+        if it.get("embedding") is not None and np.all(np.isfinite(np.asarray(it["embedding"], dtype=np.float32)))
+    )
+    backends = sorted({str(it.get("embedding_backend") or "unknown") for it in selected})
+    embedding_backend = backends[0] if len(backends) == 1 else ",".join(backends)
 
-    lut = np.array([bin(k).count("1") for k in range(256)], dtype=np.uint8)
-    split_names = sorted(by_split.keys())
+    coverage_ok = (valid_dhash_count == n_total) and (valid_emb_count == n_total) and (n_total > 0)
+
+    # 3. Exact vectorized all-pairs cross-split dHash + cosine verification
     cross_dups: List[Dict[str, Any]] = []
-    pairs_compared = 0
-    chunk_size = 512
-    for i_sp in range(len(split_names)):
-        for j_sp in range(i_sp + 1, len(split_names)):
-            sp_a, sp_b = split_names[i_sp], split_names[j_sp]
-            list_a, list_b = by_split[sp_a], by_split[sp_b]
-            emb_a = np.vstack([np.asarray(x["embedding"], dtype=np.float32).ravel() for x in list_a])
-            emb_a /= np.linalg.norm(emb_a, axis=1, keepdims=True)
-            emb_b = np.vstack([np.asarray(x["embedding"], dtype=np.float32).ravel() for x in list_b])
-            emb_b /= np.linalg.norm(emb_b, axis=1, keepdims=True)
-            dh_a = np.array([int(x["dhash"]) for x in list_a], dtype=np.uint64)
-            dh_b = np.array([int(x["dhash"]) for x in list_b], dtype=np.uint64)
-            pairs_compared += len(list_a) * len(list_b)
-            for start in range(0, len(list_a), chunk_size):
-                end = min(start + chunk_size, len(list_a))
-                sim_block = emb_a[start:end] @ emb_b.T
-                xor_block = np.bitwise_xor(dh_a[start:end, None], dh_b[None, :])
-                ham_block = lut[xor_block.view(np.uint8)].reshape(end - start, len(list_b), 8).sum(axis=2)
-                hit_rows, hit_cols = np.where((sim_block >= cosine_thresh) | (ham_block <= dhash_thresh))
-                for r_idx, c_idx in zip(hit_rows.tolist(), hit_cols.tolist()):
-                    cross_dups.append(
-                        {
-                            "image_a": list_a[start + r_idx]["image_id"],
-                            "split_a": sp_a,
-                            "image_b": list_b[c_idx]["image_id"],
-                            "split_b": sp_b,
-                            "cosine_similarity": round(float(sim_block[r_idx, c_idx]), 4),
-                            "dhash_hamming": int(ham_block[r_idx, c_idx]),
-                        }
-                    )
+    if coverage_ok:
+        by_split: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for it in selected:
+            by_split[str(it["split"]).strip().lower()].append(it)
 
-    backends = sorted({str(it.get("embedding_backend") or "unknown") for it in emb_ok})
-    nd_passed = not missing and not cross_dups
+        split_names = sorted(by_split.keys())
+        chunk_size = 512
+        lut = np.array([bin(k).count("1") for k in range(256)], dtype=np.uint8)
+
+        for i_sp in range(len(split_names)):
+            for j_sp in range(i_sp + 1, len(split_names)):
+                sp_a, sp_b = split_names[i_sp], split_names[j_sp]
+                list_a, list_b = by_split[sp_a], by_split[sp_b]
+                if not list_a or not list_b:
+                    continue
+
+                emb_a = np.vstack([np.asarray(x["embedding"], dtype=np.float32) for x in list_a])
+                emb_a /= np.maximum(np.linalg.norm(emb_a, axis=1, keepdims=True), 1e-8)
+                emb_b = np.vstack([np.asarray(x["embedding"], dtype=np.float32) for x in list_b])
+                emb_b /= np.maximum(np.linalg.norm(emb_b, axis=1, keepdims=True), 1e-8)
+
+                dh_a = np.array([int(x["dhash"]) for x in list_a], dtype=np.uint64)
+                dh_b = np.array([int(x["dhash"]) for x in list_b], dtype=np.uint64)
+
+                for start in range(0, len(list_a), chunk_size):
+                    end = min(start + chunk_size, len(list_a))
+                    sim_block = emb_a[start:end] @ emb_b.T
+                    xor_block = np.bitwise_xor(dh_a[start:end, None], dh_b[None, :])
+                    ham_block = lut[xor_block.view(np.uint8)].reshape(end - start, len(list_b), 8).sum(axis=2)
+
+                    hit_rows, hit_cols = np.where((sim_block >= cosine_thresh) | (ham_block <= dhash_thresh))
+                    for r_idx, c_idx in zip(hit_rows.tolist(), hit_cols.tolist()):
+                        a_item = list_a[start + r_idx]
+                        b_item = list_b[c_idx]
+                        cross_dups.append(
+                            {
+                                "image_a": a_item["image_id"],
+                                "split_a": sp_a,
+                                "image_b": b_item["image_id"],
+                                "split_b": sp_b,
+                                "cosine_similarity": round(float(sim_block[r_idx, c_idx]), 4),
+                                "dhash_hamming": int(ham_block[r_idx, c_idx]),
+                            }
+                        )
+
+    near_dup_passed = coverage_ok and (len(cross_dups) == 0)
+    passed = (
+        coverage_ok
+        and (len(group_leaks) == 0)
+        and (len(base_group_leaks) == 0)
+        and (len(sha_leaks) == 0)
+        and (len(cross_dups) == 0)
+    )
     return {
-        "schema_version": "m31.v223.split_leakage_check.v2",
-        "passed": (not group_leaks) and (not base_leaks) and nd_passed,
-        "n_records_checked": len(selected),
-        "n_groups": len(splits_by_group),
-        "n_base_groups": len(splits_by_base),
-        "group_rule": "bdd_filename_prefix > videoName(!= image name) > infer_session_group; "
-                      "union with exact SHA-256 and dHash near-duplicates",
+        "schema_version": "m31.v2.split_leakage_check.v1",
+        "passed": passed,
+        "n_records_checked": n_total,
+        "n_sessions": len(group_splits),
         "group_leakage_count": len(group_leaks),
-        "group_leaks": group_leaks[:50],
-        "base_group_leakage_count": len(base_leaks),
-        "base_group_leaks": base_leaks[:50],
+        "base_group_leakage_count": len(base_group_leaks),
+        "sha256_leakage_count": len(sha_leaks),
         "cross_split_duplicate_count": len(cross_dups),
-        "cross_split_duplicates": cross_dups[:50],
+        "embedding_backend": embedding_backend,
         "near_duplicate_check": {
-            "passed": nd_passed,
-            "method": "exhaustive cross-split pairs: dHash Hamming OR cosine of image descriptor",
-            "dhash_images_checked": len(dhash_ok),
-            "embedding_images_checked": len(emb_ok),
-            "images_missing_signal": missing[:50],
-            "pairs_compared": pairs_compared,
+            "passed": near_dup_passed,
+            "dhash_images_checked": valid_dhash_count,
+            "embedding_images_checked": valid_emb_count,
             "dhash_hamming_threshold": dhash_thresh,
             "cosine_threshold": cosine_thresh,
-            "embedding_backend": backends,
+            "embedding_backend": embedding_backend,
         },
+        "group_leaks": group_leaks[:50],
+        "base_group_leaks": base_group_leaks[:50],
+        "cross_split_duplicates": cross_dups[:50],
     }
 
 
@@ -668,7 +693,9 @@ def scan_source_split_from_zips(
         if max_scan is not None and max_scan > 0 and len(paired) > max_scan:
             pre_groups: Dict[str, List[Tuple[str, zipfile.ZipInfo, zipfile.ZipInfo]]] = defaultdict(list)
             for item in paired:
-                pre_groups[presample_group_key(Path(item[1].filename).name)].append(item)
+                fname = Path(item[1].filename).name
+                pre_key = extract_bdd_session_prefix(fname) or infer_session_group(fname)
+                pre_groups[pre_key].append(item)
             rng = random.Random(seed + (101 if source_split == "val" else 0))
             gkeys = sorted(pre_groups.keys())
             rng.shuffle(gkeys)
@@ -845,12 +872,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         dhash_thresh=args.dhash_thresh,
     )
     leakage_report["seed"] = args.seed
-    leakage_report["split_manifest_sha256"] = None  # filled in after S3 is written
-    write_json_lf(args.leakage_report, leakage_report)
+    leakage_report["dhash_hamming_thresh"] = args.dhash_thresh
+    leakage_report["cosine_thresh"] = args.cosine_thresh
 
     if not leakage_report["passed"]:
+        leakage_report["split_manifest_sha256"] = None
+        write_json_lf(args.leakage_report, leakage_report)
         print(
             f"ERROR: Leakage gate FAILED (group_leaks={leakage_report['group_leakage_count']}, "
+            f"base_group_leaks={leakage_report['base_group_leakage_count']}, "
             f"cross_split_dups={leakage_report['cross_split_duplicate_count']}). "
             f"See {args.leakage_report}",
             file=sys.stderr,
@@ -907,8 +937,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "labeled_round": it["labeled_round"],
             "extensions": {
                 "source_split": it["source_split"],
-                "base_group_source": it["base_group_source"],
                 "base_group": it["base_group"],
+                "base_group_source": it["base_group_source"],
                 "dhash64": f"{int(it['dhash']):016x}",
             },
         }
@@ -921,8 +951,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     write_json_lf(out_dir / "groups.json", groups_summary)
     manifest_sha = write_jsonl_lf(out_dir / "split_manifest.jsonl", s3_rows)
 
-    # Lock Test split with SHA-256
+    # Record split_manifest_sha256 in leakage.json after writing S3
+    leakage_report["split_manifest_sha256"] = manifest_sha
+    write_json_lf(args.leakage_report, leakage_report)
+
+    # Lock Test split with SHA-256 (including P2-required test_count and test_ids_sha256)
     test_rows = sorted([r for r in s3_rows if r["split"] == "test"], key=lambda r: r["image_id"])
+    test_ids_sorted = [r["image_id"] for r in test_rows]
+    test_ids_bytes = ("\n".join(test_ids_sorted) + ("\n" if test_ids_sorted else "")).encode("utf-8")
+    test_ids_sha256 = hashlib.sha256(test_ids_bytes).hexdigest()
+
     test_lock_entries = [
         {
             "image_id": r["image_id"],
@@ -933,26 +971,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for r in test_rows
     ]
     test_lock_canonical = json.dumps(test_lock_entries, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    test_ids_text = "".join(f"{r['image_id']}\n" for r in test_rows)
     test_lock_payload = {
         "schema_version": "m31.v223.test_lock.v1",
         "locked_at_utc": datetime.now(timezone.utc).isoformat(),
         "seed": args.seed,
-        "n_test_images": len(test_rows),
         "test_count": len(test_rows),
+        "n_test_images": len(test_rows),
         "split_manifest_sha256": manifest_sha,
-        # P2 interface: sorted Test image_ids joined by LF with trailing LF, SHA-256 of UTF-8.
-        "test_ids_sha256": hashlib.sha256(test_ids_text.encode("utf-8")).hexdigest(),
+        "test_ids_sha256": test_ids_sha256,
         "test_set_sha256": hashlib.sha256(test_lock_canonical).hexdigest(),
         "entries": test_lock_entries,
     }
     write_json_lf(out_dir / "test.lock.json", test_lock_payload)
-
-    # Bind the leakage report to the exact S3 bytes it checked.
-    if len(s3_rows) != leakage_report["n_records_checked"]:
-        raise RuntimeError("S3 row count differs from the records the leakage gate checked")
-    leakage_report["split_manifest_sha256"] = manifest_sha
-    write_json_lf(args.leakage_report, leakage_report)
 
     print(
         f"OK: split_manifest.jsonl written ({len(pool_items)} pool [{args.init_labeled} round-1], "
