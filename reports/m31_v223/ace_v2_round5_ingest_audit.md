@@ -1,0 +1,66 @@
+# Kiểm nghiệm gói ACE vòng 5 + S2/CLC vòng 5 (P3/Leader gửi 12:00 ngày 09/12)
+
+> **Người kiểm (P5):** Đỗ Huy Kiên · **Thời điểm:** `2026-12-09 12:15 (UTC+07:00)` · **Nhánh:** `v223/eval`
+> **Gói nhận:** `ace_v2_policy_round5.zip` (3 file + README, 14 KB) · `P3_round5_final_S2_CLC.zip` (7 file, 4,4 MB)
+> **Giải nén từng gói vào thư mục riêng** (`ingest_20261209/…`, ngoài repo), băm từng file bằng SHA-256, đối chiếu với bảng hash `reports/m31_v223/ACE_Ket_Qua.md` (§6) và `Ke_Hoach_AI_3h_ACE.md` (§2.2). Không chạy pipeline, không đọc thêm dữ liệu nào.
+
+## 1. Kết luận nhanh
+
+| File | SHA-256 nhận được | Đối chiếu | Kết quả |
+|---|---|---|---|
+| `runs/ace_v2/effort_policy.json` | `6406fb5d53e9f5a4…` | `ACE_Ket_Qua.md` §6 + README gói | **KHỚP** |
+| `runs/ace_v2/class_report_calib.json` | `d4ba043b54861f43…` | `ACE_Ket_Qua.md` §6 | **KHỚP** |
+| `runs/ace_v2/test_eval.json` | `be061a193decd6e3…` | `ACE_Ket_Qua.md` §6 ghi `c59c69ea…` | **LỆCH BYTE — số liệu khớp 100%** (mục 4) |
+| `assessments.jsonl` (S2 vòng 5) | `d7d84e342eade110…` | Kế hoạch ACE §2.2 (`runs\pal_v223_archive\round5\p3`) | **KHỚP** |
+| `clc_params.json` (vòng 5) | `6af5029b877d44f0…` | `ACE_Ket_Qua.md` §6 + README policy | **KHỚP** |
+| `pal_report.json` | `55c17c56951e830e…` | README_P3_round5_final.md | **KHỚP** |
+| `fit_ids.json` | `b77c77a4794b7b73…` | README_P3_round5_final.md | **KHỚP** |
+| `review_policy_draft.json` | `48f2350296e96443…` | README_P3_round5_final.md | **KHỚP** |
+| `run_config.json` | `4e2530668fdcb5c0…` | README_P3_round5_final.md | **KHỚP** |
+
+**Tóm tắt:** 8/9 file khớp hash tuyệt đối. Riêng `test_eval.json` khác byte so với bảng hash trong báo cáo ACE nhưng **mọi thống kê trùng khít** (mục 3) — bản trong gói là bản chạy lại sau commit sửa code `d960481` (10:37), kèm lock mới `240601cb…`; bảng §6 của `ACE_Ket_Qua.md` ghi bản cũ (`c59c69ea…` / lock `8db21524…`). Không phải dấu hiệu can thiệp số liệu — đã ghi vào mục 5 để Cường xác nhận.
+
+## 2. Nhất quán chéo policy ↔ CLC ↔ checkpoint ↔ S1 ↔ S3 (vòng 5)
+
+| Ràng buộc | Giá trị trong policy `9630a97df923` | Nguồn độc lập | Khớp? |
+|---|---|---|---|
+| `estimator_id` | `lius_clc_v1:8957858cf185` | `clc_params.json` r5, S2 r5, `fit_ids.json` | ✓ |
+| `clc_params_sha256` | `6af5029b877d44f038299865d563c69052210539899bb5258f5ebaa5df4cf51e` | SHA-256 thật của `clc_params.json` nhận được | ✓ (trùng từng byte) |
+| `checkpoint_sha256` | `765f50fb64a1a32e…` | `run_config.json`, `pal_report.json`, README_P3, kế hoạch ACE §2.2 | ✓ |
+| `inputs.s1_sha256` (S1 vòng 5) | `ae9bab8cb432a5c3…` | README_P3_round5_final.md, kế hoạch ACE §2.2 | ✓ |
+| `inputs.split_manifest_sha256` (S3 vòng 5) | `314e723d8548b67e…` | README_P3, `run_config.json`, `fit_ids.json` | ✓ |
+| `inputs.original…` (S3 gốc P4) | `090643b3…` (run_config) | Khóa Test đang giữ (`dfdec5e1…` băm trên S3 gốc `090643b3…`) | ✓ |
+| `inputs.inputs_json_sha256` | `7bd3c487e5f0b866…` | `ACE_Ket_Qua.md` §6 (inputs.json) | ✓ |
+| Ngưỡng effort t50/t85 | `2.5078466760071585` / `4.346017183438415` | `review_policy_draft.json` (bản nháp cùng phân vị trên Calib 500) | ✓ nhất quán |
+| CLC fit trên L1250 | `n_tp 19179 + n_fp 4865 = 24.044` box | README_P3 ("L1250 tổng 24.044 detection") | ✓ |
+| CLC mode | `final_no_selection` — không chọn lô vòng 6, **không có `selection.json`** | `run_config.json` (`--no-selection`), `pal_report.json` (`next_labeled_round: null`) | ✓ |
+
+## 3. Số liệu `test_eval.json` (khớp `ACE_Ket_Qua.md` từng con số)
+
+- **Q11:** ρ(`effort_score`, `B_full`) = `0.7690162598740444`, p = `3.642e-196`, n = 1000, CI 95% bootstrap theo `group_id` (2000 lần, seed 31) = `[0.73887, 0.79603]`, `q11_passed = true`, `q11_robust = true`.
+- **Hiệu chuẩn `p_tp`** (12.536 box): Brier `0.149946` < conf thô `0.174995`; bảng reliability 10 bin đầy đủ.
+- **Precision@k:** ngưỡng tuyệt đối từ Calib `B_full ≥ 24.0` (P85 Calib), tỷ lệ nền `0.18`: **p@50 = 0.74, p@100 = 0.67**.
+- **Bảng định tuyến:** Full-assisted 511 ảnh (TB `B_full` 10.29, trung vị 9) · Hybrid 311 (18.62/18) · Manual 175 (26.10/25) · no_boxes 3 (7.33); `B_add_share = 0.5624`.
+- **Gợi ý theo box:** `suspected_spurious` P 0.5318 / R 0.3654 (kèm ví dụ hit/miss); các loại còn lại đầy đủ.
+- **Lớp yếu Test xác nhận:** `bicycle·spurious`, `bus·class_confusion`, `traffic light·geometry`, `truck·class_confusion`; đối chiếu pool_suspected có trong `weak_test_vs_pool`.
+- **`B_full` theo vòng 1→5:** 16.224 → 15.795 → 15.668 → … (kèm CI theo nhóm và `s1_sha256` từng vòng). **Vòng 1 = 16.224 khớp đúng tổng `B_full` P5 đã tự tính lại từ GT (16.224/1000 ảnh)** — hai pipeline độc lập cùng kết luận.
+- `quality_score` coverage 0.997, ρ vs `B_full` = −0.3503; độ nhạy bỏ ảnh adjudication: n_excluded = 0.
+
+## 4. S2 vòng 5 (`assessments.jsonl`) — cấu trúc hợp lệ
+
+- **11.500 dòng**, `round_id = 5`, `run_id = pal_round5_seed31_p1`, `estimator_id = lius_clc_v1:8957858cf185`, `score_definition_id = tp_iou50_same_class_v1`.
+- Mức box: `p_tp` + `lius` theo `box_id` đầy đủ; **28 ảnh không box** (khớp 28 `quality_score = null`).
+- Mọi dòng `decision = ["review"]`; `priority_level / pal_score = null` (mode final); **`effort_proxy = null` trên cả 11.500 dòng** → A2 trên vòng 5 sẽ gán theo policy ACE `9630a97df923` (t50/t85 = 2.5078/4.3460), **không** dùng policy vòng 1 của P5 và **không** dùng `review_policy_draft` (đã đánh dấu `draft_unvalidated`).
+
+## 5. Cần xác nhận lại với Cường (không chặn, nhưng phải rõ ràng)
+
+1. **`test_eval.json` lệch hash:** bản nhận `be061a19…` vs `c59c69ea…` trong `ACE_Ket_Qua.md` §6; `lock_sha256` bên trong file là `240601cb…` vs `8db21524…` trong báo cáo. Số liệu khớp 100% → khả năng cao là bản chạy lại sau commit `d960481` (sửa kiểm tra identity/lock, không đụng tính toán) và bảng §6 chưa cập nhật. Đề nghị Cường xác nhận + cập nhật bảng hash (hoặc gửi kèm `ace_lock.json` có `8db21524…`/`240601cb…` tương ứng).
+2. **Chưa nhận được** (chỉ có hash tham chiếu): `ace_lock.json`, `inputs.json`, `class_report_pool.json`, `scores.jsonl`, 3 hình (`fig_reliability.png`, `fig_effort_vs_bfull.png`, `fig_bfull_by_round.png`).
+3. **Còn thiếu để P5 tự chạy A2/A3 độc lập:** S1 Test vòng 2–5 (file `predictions.jsonl`, chỉ mới có hash vòng 5 `ae9bab8c…` và hash S1 từng vòng trong `B_full_by_round`), cache AP `conf=0.001` (theo `P5_to_P1_Test_Spec`), `s1_calib` vòng 5, hash checkpoint vòng 2–3 (đã có: vòng 4 `0ffd0ceb…` theo kế hoạch, vòng 5 `765f50fb…`).
+
+## 6. Ý nghĩa cho P5
+
+- **A2 có thể bắt đầu phần đối chiếu chéo:** mọi số Test của ACE giờ có hồ sơ hash + policy đầy đủ ở phía P5; phần tự tính lại độc lập chỉ còn chờ S1 vòng 5 (và 2–4 cho A3).
+- **B2 (hiệu chỉnh `p_tp`):** README_P3 ghi rõ "Chưa hiệu chỉnh; P5 chốt" — viễn cảnh chốt isotonic/Platt trên Calib r5 (Calib r5: Brier 0.136, TP rate 0.767, mean p_tp 0.799) là việc chính thức của P5.
+- **Slide:** policy `9630a97df923` dùng nguyên trạng thái; `review_policy_draft.json` chỉ là nháp, tuyệt đối không trích số nháp (t50/t85 của nháp trùng policy chính thức nên không có xung đột).
+- **Lưu ý bảng AL metrics:** vòng 5 PAL **không có `selection.json`** (final) → không có dòng selection mới cho `al_round_metrics.csv`; các dòng hiện có giữ nguyên.
