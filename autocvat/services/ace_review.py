@@ -638,7 +638,8 @@ def queue(store: Store, eval_id: str, q: Mapping[str, Any]) -> Dict[str, Any]:
     results = store.results(eval_id)
     review = store.review(eval_id)
     stale = stale_images(store, eval_id)
-    rows = [_image_row(r, review, stale) for r in results]
+    removed = removed_counts(store, eval_id, review)
+    rows = [{**_image_row(r, review, stale), "n_boxes_removed": removed.get(r["image_id"], 0)} for r in results]
     rows.sort(key=_sort_key(q.get("sort") or "risk"))
     filtered = _filter(rows, q)
     page = max(1, int(q.get("page") or 1))
@@ -805,9 +806,16 @@ def set_review(store: Store, eval_id: str, body: Mapping[str, Any]) -> Dict[str,
                     raise ReviewError(422, "ACE_CONFIRM_REQUIRED", "Đánh dấu đã review cần người dùng xác nhận")
                 img["status"] = body["status"]
                 img["updated_at"] = _now()
+            cvat_map = latest_mapping(store, eval_id).get(iid, {}) if body.get("box_decisions") else {}
             for bid, dec in (body.get("box_decisions") or {}).items():
                 if dec not in BOX_DECISIONS:
                     raise ReviewError(422, "ACE_BAD_PARAM", f"quyết định box phải thuộc {BOX_DECISIONS}")
+                cstate = (cvat_map.get(bid) or {}).get("state")
+                if cstate == "deleted" and dec != "none":
+                    raise ReviewError(409, "ACE_BOX_DELETED", f"Box {bid} đã bị xóa trên CVAT; không thể {dec}")
+                if dec == "marked_delete" and cstate not in ("unmapped", "label_missing"):
+                    raise ReviewError(409, "ACE_BOX_ON_CVAT", f"Box {bid} có shape CVAT ({cstate or 'chưa đồng bộ'}); "
+                                      "dùng thao tác xóa có xác minh, không đánh dấu cục bộ")
                 img["boxes"][bid] = dec
         _write_json(d / "review.json", rv)
     if iid is not None and ("status" in body or body.get("box_decisions")):
@@ -825,6 +833,12 @@ def add_event(store: Store, eval_id: str, body: Mapping[str, Any]) -> Dict[str, 
     t = body.get("type")
     if t not in EVENT_TYPES:
         raise ReviewError(422, "ACE_BAD_PARAM", f"type phải thuộc {EVENT_TYPES}")
+    op_id = body.get("op_id")
+    if op_id is not None:
+        if not isinstance(op_id, str) or not op_id or len(op_id) > 100:
+            raise ReviewError(422, "ACE_BAD_PARAM", "op_id không hợp lệ")
+    elif t in ("widget_delete", "widget_undo_delete"):
+        raise ReviewError(422, "ACE_BAD_PARAM", "op_id là bắt buộc cho thao tác xóa/hoàn tác")
     ev = {"ts": _now(), "type": t, "source": "widget_action", **{k: v for k, v in body.items() if k != "type"}}
     if t == "review_time":
         s = body.get("active_seconds")
@@ -833,13 +847,25 @@ def add_event(store: Store, eval_id: str, body: Mapping[str, Any]) -> Dict[str, 
         ev["rule"] = f"Thời gian thao tác ghi nhận; khoảng nghỉ > {IDLE_CAP_S}s chỉ tính {IDLE_CAP_S}s"
     if t in ("widget_delete", "widget_undo_delete"):
         shapes = body.get("shapes")
-        if not isinstance(shapes, list) or not shapes or not all(isinstance(s, dict) and "id" in s for s in shapes):
-            raise ReviewError(422, "ACE_BAD_PARAM", "shapes (đầy đủ shape CVAT) là bắt buộc")
+        need = ("id", "type", "frame", "label_id", "points")
+        if not isinstance(shapes, list) or not shapes or not all(isinstance(s, dict) and all(k in s for k in need)
+                                                                 for s in shapes):
+            raise ReviewError(422, "ACE_BAD_PARAM", "shapes (đầy đủ shape CVAT: id, type, frame, label_id, points) là bắt buộc")
+        if body.get("verified") is not True:
+            raise ReviewError(422, "ACE_BAD_PARAM", "chỉ ghi nhật ký thao tác đã xác minh bằng cách đọc lại CVAT (verified=true)")
         if t == "widget_undo_delete":
             restored = body.get("restored")
-            if not isinstance(restored, list) or len(restored) != len(shapes):
-                raise ReviewError(422, "ACE_BAD_PARAM", "restored phải nêu id mới cho từng shape đã khôi phục")
-    _append_jsonl(d / "events.jsonl", ev)
+            if (not isinstance(restored, list) or len(restored) != len(shapes) or
+                    not all(isinstance(x, int) and not isinstance(x, bool) for x in restored) or len(set(restored)) != len(restored)):
+                raise ReviewError(422, "ACE_BAD_PARAM", "restored phải nêu id mới (khác nhau) cho từng shape đã khôi phục")
+    with store.lock(eval_id):
+        # idempotent per op_id: a log retried after a lost response is recorded once
+        for old in (_read_jsonl(d / "events.jsonl") if op_id is not None else []):
+            if old.get("op_id") == op_id:
+                if old["type"] != t:
+                    raise ReviewError(409, "ACE_OP_CONFLICT", f"op_id {op_id} đã dùng cho {old['type']}")
+                return {**old, "duplicate": True}
+        _append_jsonl(d / "events.jsonl", ev)
     return ev
 
 
@@ -930,12 +956,16 @@ def cvat_sync(store: Store, eval_id: str, body: Mapping[str, Any]) -> Dict[str, 
 
 
 def _restored_ids(d: Path) -> Dict[int, int]:
-    """new shape id -> original id, from undo events (a restored shape is not a user 'add')."""
-    out = {}
+    """new shape id -> ORIGINAL baseline id, from undo events (a restored shape is not a user 'add').
+
+    Chains resolve transitively: delete A, undo -> B, delete B, undo -> C gives {B: A, C: A}, so C is
+    the baseline annotation A again (not an add, and A is not counted as deleted)."""
+    out: Dict[int, int] = {}
     for ev in _read_jsonl(d / "events.jsonl"):
         if ev["type"] == "widget_undo_delete":
             for old, new in zip(ev["shapes"], ev["restored"]):
-                out[int(new)] = int(old["id"])
+                prev = int(old["id"])
+                out[int(new)] = out.get(prev, prev)
     return out
 
 
@@ -990,6 +1020,20 @@ def latest_mapping(store: Store, eval_id: str) -> Dict[str, Dict[str, Any]]:
     out: Dict[str, Dict[str, Any]] = {}
     for s in _read_jsonl(store.dir(eval_id) / "cvat.jsonl"):
         out[s["image_id"]] = {**s["mapping"], "_version": s["version"], "_frame": s["frame"]}
+    return out
+
+
+def removed_counts(store: Store, eval_id: str, review: Optional[Mapping[str, Any]] = None) -> Dict[str, int]:
+    """Boxes no longer current per image: deleted on CVAT (observed) or marked removed (local prediction only)."""
+    review = review or store.review(eval_id)
+    mapping = latest_mapping(store, eval_id)
+    out: Dict[str, int] = {}
+    for iid in set(mapping) | set((review.get("images") or {})):
+        m = mapping.get(iid, {})
+        dec = ((review.get("images") or {}).get(iid) or {}).get("boxes") or {}
+        ids = {k for k, v in m.items() if not k.startswith("_") and isinstance(v, dict) and v.get("state") == "deleted"}
+        ids |= {k for k, v in dec.items() if v == "marked_delete"}
+        out[iid] = len(ids)
     return out
 
 

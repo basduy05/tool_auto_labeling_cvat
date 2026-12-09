@@ -259,8 +259,8 @@ def test_edits_are_observed_scores_go_stale_and_undo_is_not_an_add(tmp_path):
     AR.cvat_sync(store, eid, {"job_id": 2, "version": 1, "labels": LABELS, "shapes": base, "frames": [0]})
     before_lines = (store.root / eid / "results.jsonl").read_text(encoding="utf-8")
     # user: deletes x:2 via the widget, relabels x:1, moves x:0, draws a new box
-    AR.add_event(store, eid, {"type": "widget_delete", "job_id": 2, "shapes": [base[2]],
-                              "boxes": [{"image_id": "dup", "box_id": "x:2"}]})
+    AR.add_event(store, eid, {"type": "widget_delete", "op_id": "op-d1", "verified": True, "job_id": 2,
+                              "shapes": [base[2]], "boxes": [{"image_id": "dup", "box_id": "x:2"}]})
     after = [dict(base[0], points=[501, 100, 540, 200]), dict(base[1], label_id=2),
              {"id": 300, "type": "rectangle", "frame": 0, "label_id": 1, "points": [1, 1, 20, 20], "rotation": 0}]
     out = AR.cvat_sync(store, eid, {"job_id": 2, "version": 2, "labels": LABELS, "shapes": after, "frames": [0],
@@ -277,7 +277,8 @@ def test_edits_are_observed_scores_go_stale_and_undo_is_not_an_add(tmp_path):
     assert det["added_shapes_unscored"][0]["status"] == "Đã sửa thủ công/chưa chấm lại"
     assert (store.root / eid / "results.jsonl").read_text(encoding="utf-8") == before_lines  # pre-edit result kept
     # undo of the delete re-creates the shape with a new id: not counted as a user add
-    AR.add_event(store, eid, {"type": "widget_undo_delete", "job_id": 2, "shapes": [base[2]], "restored": [777]})
+    AR.add_event(store, eid, {"type": "widget_undo_delete", "op_id": "op-u1", "verified": True, "job_id": 2,
+                              "shapes": [base[2]], "restored": [777]})
     undone = after + [dict(base[2], id=777)]
     out = AR.cvat_sync(store, eid, {"job_id": 2, "version": 3, "labels": LABELS, "shapes": undone, "frames": [0]})
     ops = sorted(o["op"] for o in out["images"]["dup"]["ops"])
@@ -289,6 +290,94 @@ def test_edits_are_observed_scores_go_stale_and_undo_is_not_an_add(tmp_path):
     assert w["observed_ops"] == {"delete": 0, "add": 1, "relabel": 1, "geometry": 1, "attributes": 0}
     assert w["widget_actions"]["widget_delete"] == 1 and w["widget_actions"]["widget_undo_delete"] == 1
     assert AR.queue(store, eid, {})["rows"][0]["stale"]
+
+
+def _sync(store, eid, shapes, phase="refresh"):
+    return AR.cvat_sync(store, eid, {"job_id": 2, "version": 0, "labels": LABELS, "shapes": shapes, "frames": [0],
+                                     "phase": phase})
+
+
+def test_delete_undo_chain_twice_resolves_to_original_and_is_not_an_add(tmp_path):
+    """CVAT 2.74 reports version 0 always; the chain must be resolved from verified undo events only."""
+    root = write_repo(tmp_path)
+    store = AR.Store(root)
+    eid = evaluate(store, ["dup"])
+    base = shapes_for(store.results(eid))
+    _sync(store, eid, base, "baseline")
+    x1 = base[1]
+    others = [base[0], base[2]]
+    shapes, current = list(base), x1
+    for cycle, new_id in enumerate((501, 502), 1):
+        AR.add_event(store, eid, {"type": "widget_delete", "op_id": f"d{cycle}", "verified": True, "job_id": 2,
+                                  "shapes": [current], "boxes": [{"image_id": "dup", "box_id": "x:1"}]})
+        shapes = others[:]
+        out = _sync(store, eid, shapes, "after_delete")
+        assert [o["op"] for o in out["images"]["dup"]["ops"]] == ["delete"]
+        det = {b["box_id"]: b for b in AR.image_detail(store, eid, "dup")["boxes"]}
+        assert det["x:1"]["cvat"]["state"] == "deleted" and det["x:1"]["p_tp"] is None
+        assert det["x:1"]["p_tp_before_edit"] is not None                      # kept for comparison only
+        assert AR.queue(store, eid, {})["rows"][0]["n_boxes_removed"] == 1
+        with pytest.raises(AR.ReviewError) as exc:                            # never "Giữ" on a deleted box
+            AR.set_review(store, eid, {"image_id": "dup", "box_decisions": {"x:1": "keep"}})
+        assert exc.value.code == "ACE_BOX_DELETED"
+        restored = dict(current, id=new_id)                                  # same content, new id
+        AR.add_event(store, eid, {"type": "widget_undo_delete", "op_id": f"u{cycle}", "undo_of": f"d{cycle}",
+                                  "verified": True, "job_id": 2, "shapes": [current], "restored": [new_id]})
+        shapes = others + [restored]
+        out = _sync(store, eid, shapes, "after_undo")
+        assert out["images"]["dup"]["ops"] == [], cycle                        # back to baseline: no add, no delete
+        det = {b["box_id"]: b for b in AR.image_detail(store, eid, "dup")["boxes"]}
+        assert det["x:1"]["cvat"]["state"] == "mapped" and det["x:1"]["cvat"]["current_shape_id"] == new_id
+        assert det["x:1"]["cvat"]["shape_id"] == x1["id"]                     # original annotation, not 501
+        assert det["x:1"]["p_tp"] is not None
+        assert det["x:0"]["cvat"]["current_shape_id"] == base[0]["id"]        # others untouched
+        assert AR.queue(store, eid, {})["rows"][0]["n_boxes_removed"] == 0
+        current = restored
+    assert AR._restored_ids(store.root / eid) == {501: x1["id"], 502: x1["id"]}
+    w = AR.work_log(store, eid)
+    assert w["observed_ops"] == {"delete": 0, "add": 0, "relabel": 0, "geometry": 0, "attributes": 0}
+    assert w["widget_actions"]["widget_delete"] == 2 and w["widget_actions"]["widget_undo_delete"] == 2
+
+
+def test_widget_events_are_idempotent_and_need_verified_full_shapes(tmp_path):
+    root = write_repo(tmp_path)
+    store = AR.Store(root)
+    eid = evaluate(store, ["dup"])
+    base = shapes_for(store.results(eid))
+    body = {"type": "widget_delete", "op_id": "op-1", "verified": True, "job_id": 2, "shapes": [base[0]]}
+    AR.add_event(store, eid, body)
+    again = AR.add_event(store, eid, body)                                    # log retried after a lost response
+    assert again["duplicate"] is True
+    assert AR.work_log(store, eid)["widget_actions"]["widget_delete"] == 1
+    bad = [
+        {**body, "op_id": "op-2", "shapes": [{"id": base[0]["id"]}]},       # id-only: what CVAT rejects
+        {**body, "op_id": "op-3", "verified": False},                         # not confirmed by re-read
+        {k: v for k, v in body.items() if k != "op_id"},
+        {"type": "widget_undo_delete", "op_id": "op-4", "verified": True, "shapes": [base[0]], "restored": [5, 5][:1] * 2},
+        {"type": "widget_undo_delete", "op_id": "op-5", "verified": True, "shapes": [base[0], base[1]], "restored": [7, 7]},
+    ]
+    for b in bad:
+        with pytest.raises(AR.ReviewError) as exc:
+            AR.add_event(store, eid, b)
+        assert exc.value.status == 422, b
+    with pytest.raises(AR.ReviewError) as exc:
+        AR.add_event(store, eid, {**body, "type": "widget_undo_delete", "restored": [9]})
+    assert exc.value.status == 409
+
+
+def test_local_mark_only_for_predictions_without_cvat_shape(tmp_path):
+    root = write_repo(tmp_path)
+    store = AR.Store(root)
+    eid = evaluate(store, ["dup"])
+    base = shapes_for(store.results(eid))
+    _sync(store, eid, [base[0], base[2]], "baseline")                       # x:1 has no CVAT shape
+    with pytest.raises(AR.ReviewError) as exc:
+        AR.set_review(store, eid, {"image_id": "dup", "box_decisions": {"x:0": "marked_delete"}})
+    assert exc.value.code == "ACE_BOX_ON_CVAT"
+    AR.set_review(store, eid, {"image_id": "dup", "box_decisions": {"x:1": "marked_delete"}})
+    det = {b["box_id"]: b for b in AR.image_detail(store, eid, "dup")["boxes"]}
+    assert det["x:1"]["decision"] == "marked_delete" and det["x:1"]["cvat"]["state"] == "unmapped"
+    assert AR.queue(store, eid, {})["rows"][0]["n_boxes_removed"] == 1
 
 
 def test_review_needs_explicit_confirmation(tmp_path):

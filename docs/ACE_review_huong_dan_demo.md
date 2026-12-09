@@ -64,13 +64,27 @@ Kết quả mỗi lần đánh giá nằm ở `runs/ace_review/<eval_id>/`:
   - nhiều shape khớp → `ambiguous`; không có shape → `unmapped`; Job thiếu nhãn → `label_missing`;
   - mọi trường hợp không phải `mapped` đều bị chặn ghi;
   - không suy đoán theo chỉ số mảng; khóa luôn là `(image_id, box_id)`.
-- **Xóa:**
-  - chỉ xóa box người dùng chọn, sau khi xem lại số box, frame và phạm vi;
-  - phân biệt annotation CVAT với prediction cục bộ;
-  - chặn khi CVAT còn thay đổi chưa lưu, khi version khác lần đồng bộ, hoặc khi shape không còn khớp;
-  - đọc lại sau khi ghi để kiểm tra annotation, tracks và tags khác không đổi;
-  - nhật ký giữ nguyên shape đầy đủ;
-  - **hoàn tác** tạo lại đúng shape (nhãn, tọa độ, thuộc tính, z_order, group, source). Shape khôi phục không bị đếm là “thêm”.
+- **Xóa** (chi tiết, nguyên nhân lỗi cũ và bằng chứng: `docs/ACE_xoa_hoan_tac_ban_giao.md`):
+  - chỉ xóa box người dùng chọn, sau khi xem lại số box, frame, shape và phạm vi;
+  - phân biệt annotation CVAT với prediction cục bộ: prediction cục bộ chỉ “đánh dấu loại”, không ghi CVAT;
+  - chặn khi CVAT còn thay đổi chưa lưu, khi box `ambiguous`/chưa đồng bộ, hoặc khi shape không còn khớp (frame, nhãn, tọa độ);
+  - phát hiện xung đột bằng **digest nội dung** (shapes, tracks, tags, mọi trường trừ `version`) so với lần đồng bộ gần nhất.
+    CVAT 2.74.1 trả `version = 0` nên không dùng version. Đây là kiểm tra phía client, **không phải khóa nguyên tử**:
+    một sửa đổi chen vào giữa GET và PATCH chỉ được phát hiện sau đó, khi đọc lại;
+  - gửi **đúng một** `PATCH ?action=delete` chứa **shape đầy đủ** đã xác minh (serializer CVAT bắt buộc
+    `type`, `frame`, `label_id`, `points`). Không DELETE toàn bộ annotation, không PUT cả Job;
+  - lưu nhật ký thao tác (`sessionStorage`) **trước** khi ghi; khóa các nút ghi trong lúc chạy (chống bấm đúp);
+  - chỉ báo “đã xóa” sau khi GET xác nhận shape không còn. Mất phản hồi, đọc lại lỗi, ghi log lỗi hoặc đồng bộ lỗi:
+    báo “chưa xác minh” kèm nút “Kiểm tra lại thao tác dang dở”, **không tự gửi lại**;
+  - lỗi hiện ngay dưới nút: mã HTTP và lỗi từng trường (ví dụ `shapes[0].label_id: …`).
+- **Hiển thị box:** box đã xóa không còn vẽ trên canvas hay trong danh sách box hiện tại; nằm ở mục “Đã xóa / đã loại”
+  kèm điểm trước sửa (chỉ để đối chiếu). Mỗi box có đúng một trạng thái: đã chọn xóa, đang xóa, đã xóa trên CVAT,
+  đã đánh dấu loại (prediction cục bộ), xóa thất bại, đã giữ. Không có “Giữ” cùng “Đã xóa”.
+  Ô **“Trước sửa”** hiện mọi prediction ban đầu, chỉ xem.
+- **Hoàn tác:** tạo lại shape đầy đủ (nhãn, tọa độ, thuộc tính, occluded, z_order, group, source). Id mới được gán theo
+  **nội dung** shape đọc lại, không theo thứ tự phản hồi. Chặn khi Job đã có shape trùng nội dung, khi Job đổi sau lần xóa,
+  hoặc khi thao tác trước chưa xác minh (tránh box trùng). Chuỗi xóa → hoàn tác → xóa → hoàn tác quy về annotation gốc,
+  không bị đếm là “thêm”. Nhật ký sự kiện có `op_id`, ghi lại nhiều lần vẫn chỉ tính một.
 - **Thao tác thực tế:**
   - so ảnh chụp CVAT sau review với ảnh chụp lúc đánh giá: xóa, thêm, đổi lớp, chỉnh box, đổi thuộc tính;
   - tách khỏi edit target do matcher tính;
@@ -118,24 +132,12 @@ Kết quả mỗi lần đánh giá nằm ở `runs/ace_review/<eval_id>/`:
 
 ## 5. Đã kiểm tra
 
-- `tests/test_ace_review_service.py`: 21 test đạt. Gồm:
-  - sai checkpoint/round/class mapping/policy;
-  - thiếu `pre_nms_count`;
-  - ảnh không detection, ảnh thiếu, ảnh lỗi, chạy tiếp sau gián đoạn;
-  - đầu vào đổi giữa chừng;
-  - trùng `box_id` giữa ảnh;
-  - ánh xạ mơ hồ;
-  - thao tác quan sát được, điểm hết hiệu lực, hoàn tác;
-  - xác nhận review, báo cáo, phân trang, xuất/nhập;
-  - API HTTP.
-- Trình duyệt thật (bundle đã build, DOM thật), dữ liệu round 5 thật, phản hồi backend do chính service sinh ra; CVAT và server được giả lập. 44/44 bước đạt. Gồm:
-  - widget gọi backend;
-  - chuyển frame, liên kết canvas ↔ danh sách ↔ object CVAT;
-  - chặn khi chưa lưu và khi lệch version;
-  - xóa đúng một shape, giữ tracks và tags;
-  - tải lại rồi mở lại phiên;
-  - hoàn tác đầy đủ shape;
-  - xác nhận review, báo cáo, lọc, xuất.
+- `tests/test_ace_review_service.py`: 24 test đạt (thêm 3 test: chuỗi xóa/hoàn tác 2 vòng, sự kiện idempotent và
+  bắt buộc shape đầy đủ + `verified`, đánh dấu loại chỉ cho prediction không có shape CVAT).
+- Harness trình duyệt (bundle thật, DOM thật, CVAT giả lập theo hành vi 2.74.1: `version` luôn 0, serializer bắt buộc
+  đủ trường): 61/61 bước đạt. Danh sách trong `docs/ACE_xoa_hoan_tac_ban_giao.md`.
+- `tests/contract/bbox_widget.cjs` (giả lập đã sửa: version 0, xóa chỉ `{id}` → 400): đạt khi chạy nguyên văn trong
+  trình duyệt qua lớp shim `node:assert/fs/vm`; chưa chạy bằng Node thật.
 - Không có thay đổi nào trong `m31_core/ace`, `tools/ace_*.py`, `tools/pal_score.py`, `m31/schema`, nên lock ACE không đổi.
 
 ## 6. Chưa xác minh trên CVAT thật / còn thiếu
@@ -148,7 +150,9 @@ Kết quả mỗi lần đánh giá nằm ở `runs/ace_review/<eval_id>/`:
   - PATCH `create`/`delete` có `elements`.
 
   Nếu không tự chuyển được frame, widget báo để bạn chuyển tay.
-- Máy này không có Node nên chưa chạy `node tests/contract/bbox_widget.cjs`. Đã cập nhật giả lập cho các lệnh ACE lúc khởi động; CI sẽ chạy.
+- **Luồng xóa/hoàn tác chưa nghiệm thu trên CVAT thật.** Cần một Job demo được phép ghi; checklist ở
+  `docs/ACE_xoa_hoan_tac_ban_giao.md` mục 5. Không thử trên Job 46 hay job làm thật.
+- Máy này không có Node: `bbox_widget.cjs` mới chạy qua shim trong trình duyệt; CI sẽ chạy bằng Node.
 - Prediction mới từ `/predict` luôn “Chưa có điểm”: detector của server không xuất `pre_nms_count`, CLC `count_conf` cần đặc trưng này. Muốn chấm prediction mới phải thêm bước pre-NMS ở P1; việc đó ngoài phạm vi đợt này.
 - Box đã sửa tay không được chấm lại (ghi “Đã sửa thủ công/chưa chấm lại”).
 - Thao tác chỉ ghi nhận cho frame đã đồng bộ. Sửa ở frame chưa bấm xác nhận hoặc đồng bộ thì chưa có trong nhật ký.

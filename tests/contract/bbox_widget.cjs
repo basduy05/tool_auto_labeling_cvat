@@ -32,7 +32,8 @@ const document = {head: new Element('head'), body: new Element('body'), cookie: 
 const storage = () => { const values = new Map(); return {getItem: key => values.get(key) || null,
     setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key)}; };
 const clone = value => JSON.parse(JSON.stringify(value));
-const original = {version: 1, shapes: [{id: 20, type: 'rectangle', frame: 0, label_id: 3, points: [1, 1, 20, 20],
+// CVAT 2.74.1 reports version 0 on every read (Job 46): staleness must be detected from content.
+const original = {version: 0, shapes: [{id: 20, type: 'rectangle', frame: 0, label_id: 3, points: [1, 1, 20, 20],
     attributes: [{spec_id: 9, value: 'human-reviewed'}]}], tracks: [{id: 40, shapes: [{frame: 0}]}], tags: [{id: 50, label_id: 4}]};
 let annotations = clone(original);
 let confirmResult = true, reloads = 0, patchCalls = [], proxyCalls = 0;
@@ -61,13 +62,19 @@ async function fetchMock(url, options = {}) {
         assert.ok(!('tracks' in payload) && !('tags' in payload));
         if (url.endsWith('?action=create')) {
             const created = payload.shapes.map((shape, index) => ({...shape, id: 100 + index}));
-            annotations.shapes.push(...created); annotations.version++;
-            return json({version: annotations.version, shapes: created});
+            annotations.shapes.push(...created);
+            return json({version: 0, shapes: created});
         }
         if (url.endsWith('?action=delete')) {
-            assert.deepEqual(payload.shapes, [{id: 100}]);
+            // The shape serializer requires type/frame/label_id/points: {id} alone is HTTP 400 on real CVAT.
+            for (const shape of payload.shapes) {
+                const missing = ['id', 'type', 'frame', 'label_id', 'points'].filter(key => !(key in shape));
+                if (missing.length) return new Response(JSON.stringify({shapes: [Object.fromEntries(missing.map(key =>
+                    [key, ['This field is required.']]))]}), {status: 400, headers: {'Content-Type': 'application/json'}});
+            }
+            assert.deepEqual(payload.shapes, [annotations.shapes.find(shape => shape.id === 100)]);
             annotations.shapes = annotations.shapes.filter(shape => !payload.shapes.some(item => item.id === shape.id));
-            annotations.version++; return json(annotations);
+            return json({version: 0, shapes: payload.shapes});
         }
     }
     throw new Error('Unexpected fetch: ' + url);
@@ -111,10 +118,10 @@ const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(reso
     await nodes.get('autocvat-apply').click();
     assert.equal(patchCalls.length, 0, 'Unsaved CVAT state must prevent writes');
     window.cvat.job.annotations.hasUnsavedChanges = () => false;
-    annotations.version++; await nodes.get('autocvat-apply').click();
-    assert.equal(patchCalls.length, 0, 'Stale preview never writes annotations');
+    annotations.tags.push({id: 51, label_id: 4}); await nodes.get('autocvat-apply').click();
+    assert.equal(patchCalls.length, 0, 'Stale preview (content changed, version still 0) never writes annotations');
     assert.equal(nodes.get('autocvat-status').dataset.error, 'true');
-    annotations.version = 1;
+    annotations.tags.pop();
     await nodes.get('autocvat-apply').click();
     assert.equal(patchCalls.length, 1);
     assert.equal(reloads, 1);
@@ -123,10 +130,11 @@ const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(reso
     assert.deepEqual(annotations.shapes[1].attributes, [{spec_id: 10, value: 'pending'}]);
     // Page reload keeps undo in session storage and installs the widget again.
     vm.runInContext(code, context); await settle();
-    annotations.version++;
+    const createdPoints = annotations.shapes[1].points;
+    annotations.shapes[1].points = [11, 11, 41, 51];
     await nodes.get('autocvat-undo').click();
-    assert.equal(patchCalls.length, 1, 'Concurrent edits must prevent undo deletion');
-    annotations.version--;
+    assert.equal(patchCalls.length, 1, 'An edit of the created box (version still 0) must prevent undo deletion');
+    annotations.shapes[1].points = createdPoints;
     await nodes.get('autocvat-undo').click();
     assert.equal(reloads, 2);
     assert.deepEqual(annotations.shapes, original.shapes);
