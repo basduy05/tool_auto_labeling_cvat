@@ -95,6 +95,10 @@
         state.preview = preview;
         renderPreview(preview, blob);
         status(`Đã chạy detector: ${preview.shapes.length} BBox. Kiểm tra preview trước khi thêm vào CVAT.`);
+        const info = element('preview-info');
+        const base = info.textContent;
+        scoreDetectorPreview(preview).then(text => { if (state.preview === preview) info.textContent = `${base} ${text}`; })
+            .catch(error => { if (state.preview === preview) info.textContent = `${base} Điểm ACE: Chưa có điểm — ${error.message}`; });
     }
 
     function action(id, handler) {
@@ -178,6 +182,7 @@
         if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
         root.remove(); styles.remove();
     };
-    connect().catch(error => status(error.message + ' · Chạy python server.py trên máy cục bộ.', true));
+    connect().catch(error => status(error.message + ' · Chạy python server.py trên máy cục bộ.', true))
+        .then(() => aceInit()).catch(error => aceStatus('ACE: ' + error.message, true));
     if (getJobIdFromUrl()) loadJob().catch(error => status(error.message, true));
 })();

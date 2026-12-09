@@ -36,6 +36,7 @@ const original = {version: 1, shapes: [{id: 20, type: 'rectangle', frame: 0, lab
     attributes: [{spec_id: 9, value: 'human-reviewed'}]}], tracks: [{id: 40, shapes: [{frame: 0}]}], tags: [{id: 50, label_id: 4}]};
 let annotations = clone(original);
 let confirmResult = true, reloads = 0, patchCalls = [], proxyCalls = 0;
+const aceCalls = [];
 const windowListeners = [];
 const window = {location: {pathname: '/tasks/1/jobs/2', protocol: 'https:', href: 'https://cvat.example/tasks/1/jobs/2',
     origin: 'https://cvat.example', reload: () => { reloads++; }},
@@ -74,8 +75,12 @@ async function fetchMock(url, options = {}) {
 window.postMessage = message => {
     if (message.type !== 'AUTOCVAT_PROXY_REQUEST') return;
     proxyCalls++;
-    const data = message.url.endsWith('/health') ? health : prediction;
-    if (message.url.endsWith('/predict')) {
+    const ace = message.url.includes('/m31/ace/');
+    if (ace) aceCalls.push(message.url);
+    const data = message.url.endsWith('/health') ? health : message.url.endsWith('/m31/ace/profiles') ? {profiles: []} :
+        message.url.endsWith('/m31/ace/evaluations') ? {evaluations: []} : prediction;
+    if (ace) assert.ok(/\/m31\/ace\/(profiles|evaluations)$/.test(message.url), 'ACE startup only lists profiles and evaluations');
+    else if (message.url.endsWith('/predict')) {
         const body = JSON.parse(message.options.body);
         assert.equal(body.task, 'detect'); assert.equal(body.model_name, 'fake_bbox.pt');
         assert.ok(body.image_base64.startsWith('data:image/png;base64,'));
@@ -127,6 +132,8 @@ const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(reso
     assert.deepEqual(annotations.shapes, original.shapes);
     assert.deepEqual(annotations.tracks, original.tracks); assert.deepEqual(annotations.tags, original.tags);
     assert.ok(proxyCalls >= 3, 'HTTPS pages use the extension transport');
+    assert.ok(aceCalls.some(url => url.endsWith('/m31/ace/profiles')), 'ACE section asks the backend for prepared profiles');
+    assert.equal(nodes.get('autocvat-ace-profile').children[0].textContent, 'Server chưa có profile ACE');
     const assessments = fs.readFileSync(path.join(__dirname, '../fixtures/pal_v223/assessments.jsonl'), 'utf8');
     await nodes.get('autocvat-s2-file').fire('change', {target: {files: [{name: 'assessments.jsonl', text: async () => assessments}]}});
     const table = nodes.get('autocvat-s2-table').children[0];

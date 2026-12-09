@@ -1,0 +1,117 @@
+"""ACE review endpoints (/m31/ace/...): evaluate pre-labels from the UI, queue, review state, observed edits,
+label report and export. Logic lives in autocvat.services.ace_review; this file only maps HTTP to it."""
+from pathlib import Path
+from typing import Any, Dict
+
+from autocvat.services import ace_review as AR
+
+
+def bind(_autocvat):
+    repo_root = Path(_autocvat.ROOT)
+    store = AR.Store(repo_root)
+    app = _autocvat.app
+
+    def fail(err: AR.ReviewError):
+        raise _autocvat.HTTPException(status_code=err.status, detail={"error_code": err.code, "message": err.message})
+
+    async def body_of(request) -> Dict[str, Any]:
+        try:
+            data = await request.json()
+        except Exception:
+            raise _autocvat.HTTPException(status_code=400, detail="Invalid JSON payload.")
+        return data
+
+    async def call(fn, *args):
+        try:
+            return await _autocvat.run_in_threadpool(fn, *args)
+        except AR.ReviewError as err:
+            fail(err)
+
+    @app.get("/m31/ace/profiles")
+    async def ace_profiles():
+        """Prepared S1 bundle + CLC + policy sets, with their compatibility check result."""
+        return {"profiles": await call(AR.profile_summary, repo_root)}
+
+    @app.post("/m31/ace/evaluations")
+    async def ace_create(request: _autocvat.Request):
+        """Start an evaluation (dataset or current image). Returns at once; poll GET /m31/ace/evaluations/{id}."""
+        return await call(store.create, await body_of(request))
+
+    @app.post("/m31/ace/evaluations/import")
+    async def ace_import(request: _autocvat.Request):
+        """Import an existing ACE scores.jsonl (m31.pal.score.v1 + ace) for review/research reuse."""
+        return await call(store.import_scores, await body_of(request))
+
+    @app.get("/m31/ace/evaluations")
+    async def ace_list():
+        return {"evaluations": await call(store.list)}
+
+    @app.get("/m31/ace/evaluations/{eval_id}")
+    async def ace_status(eval_id: str):
+        return await call(store.status, eval_id)
+
+    @app.post("/m31/ace/evaluations/{eval_id}/resume")
+    async def ace_resume(eval_id: str):
+        def go():
+            store.start(eval_id)
+            return store.status(eval_id)
+        return await call(go)
+
+    @app.post("/m31/ace/evaluations/{eval_id}/stop")
+    async def ace_stop(eval_id: str):
+        return await call(store.stop, eval_id)
+
+    @app.get("/m31/ace/evaluations/{eval_id}/queue")
+    async def ace_queue(eval_id: str, request: _autocvat.Request):
+        q = dict(request.query_params)
+        return await call(AR.queue, store, eval_id, q)
+
+    @app.get("/m31/ace/evaluations/{eval_id}/images/{image_id}")
+    async def ace_image(eval_id: str, image_id: str):
+        return await call(AR.image_detail, store, eval_id, image_id)
+
+    @app.post("/m31/ace/evaluations/{eval_id}/review")
+    async def ace_review_state(eval_id: str, request: _autocvat.Request):
+        return await call(AR.set_review, store, eval_id, await body_of(request))
+
+    @app.post("/m31/ace/evaluations/{eval_id}/events")
+    async def ace_event(eval_id: str, request: _autocvat.Request):
+        return await call(AR.add_event, store, eval_id, await body_of(request))
+
+    @app.post("/m31/ace/evaluations/{eval_id}/cvat-sync")
+    async def ace_cvat_sync(eval_id: str, request: _autocvat.Request):
+        """CVAT annotation snapshot for some frames: box<->shape mapping, observed edits, stale scores."""
+        return await call(AR.cvat_sync, store, eval_id, await body_of(request))
+
+    @app.get("/m31/ace/evaluations/{eval_id}/work")
+    async def ace_work(eval_id: str):
+        return await call(AR.work_log, store, eval_id)
+
+    @app.get("/m31/ace/evaluations/{eval_id}/report")
+    async def ace_report(eval_id: str):
+        return await call(AR.label_report, store, eval_id)
+
+    @app.get("/m31/ace/evaluations/{eval_id}/export")
+    async def ace_export(eval_id: str, part: str = "pre", format: str = "jsonl"):
+        name, media, text = await call(AR.export, store, eval_id, part, format)
+        return _autocvat.Response(content=text.encode("utf-8"), media_type=media + "; charset=utf-8",
+                                  headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.post("/m31/ace/score-detector")
+    async def ace_score_detector(request: _autocvat.Request):
+        """Score a prediction the server just made, only if it is really scorable (checkpoint, pre_nms_count)."""
+        body = await body_of(request)
+
+        def go():
+            rt = AR.runtime_for(repo_root, body.get("profile"))
+            sha = None
+            name = body.get("model_name")
+            if name:
+                try:
+                    _, sha, _ = _autocvat.resolve_weights(name, allow_fallback=False)
+                except Exception as exc:  # weights missing or not a known model
+                    raise AR.ReviewError(404, "MODEL_NOT_FOUND", f"Không xác định được weights của {name}: {exc}")
+            return AR.score_detector_output(rt, body, sha)
+        return await call(go)
+
+    return {"ace_store": store}

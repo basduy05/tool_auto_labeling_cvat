@@ -1,0 +1,18 @@
+{
+  "schema_version": "m31.ace.profiles.v1",
+  "note": "Bộ đầu vào đã chuẩn bị riêng bằng dữ liệu được phép (L/Calib). Runtime chỉ đọc S1 + CLC + policy; không đọc GT/S3.",
+  "profiles": [
+    {
+      "name": "bdd10_round5",
+      "label": "BDD10 · round 5 · checkpoint 765f50fb · policy 9630a97df923",
+      "class_mapping_id": "bdd10_canonical_v1",
+      "bundle_dir": "runs/pal_v223_archive/round5/p1",
+      "clc_params": "runs/ace/clc_params.json",
+      "policy": "runs/ace_v2/effort_policy.json",
+      "gt_reports": [
+        {"scope": "Calib (500 ảnh)", "purpose": "dùng chọn ngưỡng policy, không phải kiểm chứng độc lập", "path": "runs/ace_v2/class_report_calib.json"},
+        {"scope": "Test (1000 ảnh, khóa)", "purpose": "kiểm chứng độc lập", "path": "runs/ace_v2/test_eval.json"}
+      ]
+    }
+  ]
+}
