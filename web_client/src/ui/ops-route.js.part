@@ -79,6 +79,10 @@
     function opsRender() {
         const cur = ops.cur; if (!cur) return;
         const d = cur.decision;
+        const reference=cur.scoringMethod==='reference' || d.scorer?.score_kind==='reference_agreement';
+        element('ops-scoring-method').textContent=reference ?
+            'Đối chiếu model — thử nghiệm. Điểm khớp và thao tác gợi ý, không phải CLC/correction estimator.' :
+            'CLC theo kế hoạch · công sửa từ correction estimator PAL5 khi có đặc trưng hợp lệ.';
         element('ops-panel').hidden = false;
         element('ops-title').textContent = cur.imageName || `Ảnh ${cur.frame}`;
         const badge = element('ops-badge'); badge.dataset.route = d.route || 'none';
@@ -86,14 +90,14 @@
         const stagesHost = element('ops-stages'); stagesHost.replaceChildren();
         stagesHost.appendChild(el('div', aceOutcomeText(cur), {className: 'ops-outcome', 'data-outcome': cur.outcome || ''}));
         for (const line of aceStageLines(cur.stages)) stagesHost.appendChild(el('div', line));
-        element('ops-validation').textContent = cur.xmlSessionId ? 'Điểm đối chiếu với model, không phải độ chính xác.' : ACE_MODEL_WARNING;
+        element('ops-validation').textContent = reference ? 'Điểm đối chiếu với model, không phải độ chính xác.' : 'p_tp từ CLC chưa hiệu chỉnh; không phải confidence detector. '+ACE_MODEL_WARNING;
         element('ops-why').textContent = aceRouteWhy(d);
         const ul = element('ops-reasons'); ul.replaceChildren();
         for (const r of d.reasons) ul.appendChild(el('li', r.text + (r.detail ? ' — ' + [].concat(r.detail).join('; ') : '') +
             (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '')));
         const im = d.image, e = d.estimates, v = e.values || {}, cs = e.component_status || {};
         renderReviewMetrics(element('ops-scorecards'), {quality:im.quality_score,values:v,components:cs,
-            available:aceIsScored(cur) && !d.auto_blocked,reference:!!cur.xmlSessionId});
+            available:aceIsScored(cur) && !d.auto_blocked,reference});
         const comp = k => v[k] == null ? '—' : fmt(v[k], 1);
         if (!aceIsScored(cur)) {
             // nothing was evaluated: never show 0/0 or effort numbers as if it were a result
@@ -252,6 +256,7 @@
         ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
             xmlSessionId: res.xml_session_id || null, profile: res.profile,
             annotationSource:res.annotation_source || (res.xml_session_id ? 'xml' : 'detector'),
+            scoringMethod:res.scoring_method || 'clc',
             edits: dr?.edits || {}, reviewedOriginal: new Set(dr?.reviewed_original_ids || []),
             addedIds: new Set(dr?.added_candidate_ids || []), candidates: res.missing_candidates || [],
             width: res.image_width, height: res.image_height, decision: d, route: dr?.route || d.route || 'Manual',

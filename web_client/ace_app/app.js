@@ -215,7 +215,7 @@
     }
     async function openDataset(id, pre) {
         S.dsId = id; localStorage.setItem('ace_app_last_ds', id);
-        S.summary = pre || await api(`/m31/ace/ds/${id}`);
+        S.summary = pre || await api(`/m31/ace/ds/${id}?scoring_method=${$('scoring-method').value}`);
         S.classes = S.summary.dataset.validation.model_classes || [];
         $('sec-dataset').hidden = false; $('sec-cvat').hidden = false;
         $('ds-title').textContent = `${S.summary.dataset.name} (${id})`;
@@ -261,7 +261,7 @@
         ANNOTATION_UNSCORED: 'annotation chưa chấm được', EMPTY_UNSCORED: 'chưa chấm, 0 detection', PRELABEL_NOT_RUN: 'chưa tạo pre-label',
         TECHNICAL_ERROR: 'lỗi kỹ thuật', INPUT_ERROR: 'đầu vào lỗi'};
     async function reloadSummary() {
-        S.summary = await api(`/m31/ace/ds/${S.dsId}`);
+        S.summary = await api(`/m31/ace/ds/${S.dsId}?scoring_method=${$('scoring-method').value}`);
         renderDataset();
     }
 
@@ -269,7 +269,8 @@
     async function openImage(imageId) {
         if (S.cur?.draft?.dirty && !confirm('Bản nháp ảnh hiện tại chưa lưu. Bỏ thay đổi và mở ảnh khác?')) return;
         const item = await api(`/m31/ace/ds/${S.dsId}/item/${encodeURIComponent(imageId)}`);
-        const result = item.results[source()] || null;
+        const stored = item.results[source()] || null;
+        const result = source()==='annotation' && stored?.scoring_method!==$('scoring-method').value ? null : stored;
         S.cur = {image_id: imageId, item, result, draft: result ? logic.draftFromServer(result) : null, active: null};
         $('sec-image').hidden = false;
         $('img-title').textContent = `${item.image.file_name} (${item.image.width}×${item.image.height})`;
@@ -282,7 +283,7 @@
         const cur = S.cur; if (!cur) return;
         const r = cur.result;
         $('outcome').dataset.outcome = r?.outcome || '';
-        $('outcome').textContent = r ? aceOutcomeText(r) : `Ảnh này chưa được xử lý từ nguồn “${$('source').selectedOptions[0].textContent}”. Bấm “Xử lý ảnh này”.`;
+        $('outcome').textContent = r ? `${r.scoring_method==='reference'?'Đối chiếu thử nghiệm':'CLC theo kế hoạch'}: ${aceOutcomeText(r)}` : `Chưa có kết quả cho cách chấm đang chọn. Bấm “Xử lý ảnh này”.`;
         const st = $('stages'); st.replaceChildren();
         if (r) for (const line of aceStageLines(r.stages)) st.appendChild(el('div', line));
         const badge = $('badge');
@@ -390,7 +391,7 @@
     async function processCurrent() {
         if (!S.cur) throw new Error('Chọn một ảnh trước.');
         ok($('draft-status'), 'Đang xử lý (detector chạy trên CPU có thể mất vài giây)…');
-        const r = await api(`/m31/ace/ds/${S.dsId}/item/${encodeURIComponent(S.cur.image_id)}/process`, json('POST', {source: source()}));
+        const r = await api(`/m31/ace/ds/${S.dsId}/item/${encodeURIComponent(S.cur.image_id)}/process`, json('POST', {source: source(),scoring_method:$('scoring-method').value}));
         ok($('draft-status'), aceOutcomeText(r) + ' Chưa có gì được gửi lên CVAT.');
         S.cur.draft = null;
         await openImage(S.cur.image_id); await reloadSummary();
@@ -409,13 +410,13 @@
     }
     async function processAll() {
         S.stop = false;
-        const ids = [...S.order], src = source();
+        const ids = [...S.order], src = source(),method=$('scoring-method').value;
         let n = 0, scored = 0, unscored = 0, failed = 0;
         for (const id of ids) {
-            if (S.stop) break;
+            if (S.stop || $('scoring-method').value!==method) break;
             ok($('batch-status'), `Đang xử lý ${n + 1}/${ids.length}: ${id}…`);
             try {
-                const r = await api(`/m31/ace/ds/${S.dsId}/item/${encodeURIComponent(id)}/process`, json('POST', {source: src}));
+                const r = await api(`/m31/ace/ds/${S.dsId}/item/${encodeURIComponent(id)}/process`, json('POST', {source: src,scoring_method:method}));
                 if (aceIsScored(r)) scored++; else if (r.outcome === 'TECHNICAL_ERROR') failed++; else unscored++;
             } catch (e) { failed++; $('batch-status').textContent = `${id}: ${e.message}`; }
             n++;
@@ -446,7 +447,7 @@
         const url = $('cvat-url').value.trim();
         localStorage.setItem('ace_app_cvat_url', url);
         S.plan = null; refreshApplyButton();
-        const p = await api(`/m31/ace/ds/${S.dsId}/cvat/plan`, json('POST', {cvat_url: url, source: source(), image_ids: scopeIds(), target: cvatTarget()}, cvatHeaders()));
+        const p = await api(`/m31/ace/ds/${S.dsId}/cvat/plan`, json('POST', {cvat_url: url, source: source(),scoring_method:$('scoring-method').value, image_ids: scopeIds(), target: cvatTarget()}, cvatHeaders()));
         S.plan = p;
         const host = $('plan'); host.replaceChildren();
         const t = p.target;
@@ -502,6 +503,8 @@
     guard($('btn-process-all'), processAll);
     $('btn-stop').addEventListener('click', () => { S.stop = true; });
     guard($('btn-process'), processCurrent);
+    $('scoring-method').addEventListener('change',async()=>{S.stop=true;S.plan=null;refreshApplyButton();$('plan').replaceChildren();
+        if(S.dsId)await reloadSummary();if(S.cur)await openImage(S.cur.image_id);});
     guard($('btn-save-draft'), saveDraft);
     guard($('btn-prev'), () => { const k = S.order.indexOf(S.cur?.image_id); if (k > 0) return openImage(S.order[k - 1]); });
     guard($('btn-next'), () => { const k = S.order.indexOf(S.cur?.image_id); if (k >= 0 && k < S.order.length - 1) return openImage(S.order[k + 1]); });

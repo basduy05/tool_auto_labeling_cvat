@@ -180,6 +180,7 @@ class Runtime:
         self.check_compatibility()
         self.correction = CR.Support(root, self.profile, self.manifest, self.clc_sha)
         self._index: Optional[Dict[str, Tuple[int, int]]] = None
+        self._hash_index = None
         self._lock = threading.Lock()
 
     def check_compatibility(self) -> None:
@@ -264,6 +265,26 @@ class Runtime:
         with open(self.s1_path, "rb") as fh:
             fh.seek(loc[0])
             return json.loads(fh.read(loc[1]).decode("utf-8"))
+
+    def record_for_hash(self, image_sha256: str) -> Optional[Dict[str, Any]]:
+        """Look up original image bytes, including renamed XML images. Never reads GT."""
+        with self._lock:
+            if self._hash_index is None:
+                index = {}
+                with open(self.s1_path, 'rb') as fh:
+                    pos = 0
+                    for raw in fh:
+                        match = re.search(rb'"image_sha256"\s*:\s*"([a-f0-9]{64})"', raw)
+                        if match:
+                            index.setdefault(match.group(1).decode(), []).append((pos, len(raw)))
+                        pos += len(raw)
+                self._hash_index = index
+            locations = self._hash_index.get(image_sha256, [])
+        if len(locations) != 1:
+            return None  # duplicated image evidence is ambiguous; use validated live extraction instead
+        with open(self.s1_path, 'rb') as fh:
+            fh.seek(locations[0][0])
+            return json.loads(fh.read(locations[0][1]).decode('utf-8'))
 
 
 _RUNTIMES: Dict[Tuple[str, str], Runtime] = {}

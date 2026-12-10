@@ -97,7 +97,7 @@ jobs:
         run: >-
           python -m pytest -q tests/contract tests/test_pal_data_contract.py
           tests/test_correction_counts.py
-          tests/test_annotation_review.py tests/test_annotation_reference.py tests/test_ace_xml.py tests/test_ace_upload_flow.py tests/test_ace_review_ops.py tests/test_ace_ops_route.py
+          tests/test_annotation_clc.py tests/test_annotation_review.py tests/test_annotation_reference.py tests/test_ace_xml.py tests/test_ace_upload_flow.py tests/test_ace_review_ops.py tests/test_ace_ops_route.py
           tests/test_bdd_to_yolo.py tests/test_p2_al.py
           tests/test_t09_api.py tests/test_t09_rules.py tests/test_targets.py
           tests/test_label_critic_and_temporal.py tests/test_embedding_slice_and_mining.py

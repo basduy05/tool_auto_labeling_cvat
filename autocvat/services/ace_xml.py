@@ -19,6 +19,7 @@ from autocvat.services import ace_review as AR
 from autocvat.services import live_prelabel as LP
 from autocvat.services import ops_route_service as OPS
 from autocvat.services.annotation_baseline import before_tool, summarize
+from autocvat.services.annotation_clc import method as scoring_method
 
 STORE = Path("runs") / "ace_xml_sessions"
 MAX_XML_BYTES = 20 * 1024 * 1024
@@ -65,6 +66,7 @@ def _parse(text):
 
 
 def create(root: Path, body: dict):
+    selected_method = scoring_method(body.get('scoring_method','clc'))
     text = body.get("xml_text")
     images = _parse(text)
     profile = body.get("profile")
@@ -106,8 +108,11 @@ def create(root: Path, body: dict):
     meta = {"session_id": sid, "job_id": job, "profile": profile, "filename": str(body.get("filename") or "annotations.xml"),
             "xml_sha256": hashlib.sha256(data).hexdigest(), "created_at": AR._now(), "frames": mapped, "items": {},
             'annotation_source':'xml', 'n_job_frames':len(frames),
+            'scoring_method':selected_method,
             "note": "Chỉ nhập tên lớp và tọa độ box. Thuộc tính/occluded/z-order XML chưa được áp dụng. "
-                    "Điểm đối chiếu là mức khớp với model, không phải xác suất đúng. Chưa ghi annotation lên CVAT."}
+                    + ("CLC chỉ chấm khi xác minh được đặc trưng của đúng box; điểm chưa hiệu chỉnh. " if selected_method == 'clc' else
+                       "Điểm đối chiếu là mức khớp với model, không phải xác suất đúng. ")
+                    + "Chưa ghi annotation lên CVAT."}
     AR._write_json(d / "session.json", meta)
     return summary(root, sid, job)
 
@@ -132,15 +137,15 @@ def summary(root, sid, job):
     for f in meta["frames"]:
         item = meta["items"].get(str(f["frame"]))
         row = {**f, "processed": False}
-        if item:
+        if item and meta.get('scoring_method') in ('clc','reference'):
             r = DS.get_item(root, item["dataset_id"], item["image_id"])["results"].get("annotation")
-            if r:
+            if r and r.get('scoring_method') == meta.get('scoring_method'):
                 baseline = before_tool(r)
                 row.update(processed=True, route=r["decision"]["route"], outcome=r["outcome"], draft=r["draft"], before_tool=baseline)
                 results.append(r)
         rows.append(row)
     return {**{k: v for k, v in meta.items() if k not in ("frames", "items")}, "frames": rows,
-            'before_tool': summarize(results, len(rows))}
+            'before_tool': summarize(results, len(rows)), 'requires_method_selection':meta.get('scoring_method') not in ('clc','reference')}
 
 
 def create_cvat(root, body):
@@ -196,6 +201,10 @@ def process_frame(root, sid, body, *, loader=None):
     """
     with _LOCKS.setdefault(sid, threading.Lock()):
         d, meta = _load(root, sid, body.get("job_id"))
+        if meta.get('scoring_method') not in ('clc','reference'):
+            raise _error('SCORING_METHOD_REQUIRED','Phiên cũ chưa ghi bộ chấm. Chọn CLC hoặc Đối chiếu thử nghiệm và tạo phiên mới.',409)
+        if body.get('scoring_method',meta['scoring_method']) != meta['scoring_method']:
+            raise _error('SCORING_METHOD_CHANGED','Bộ chấm đã đổi; tạo phiên mới để không trộn điểm.',409)
         if meta.get('annotation_source') == 'cvat' and body.get('annotation_digest') != meta['annotation_digest']:
             raise _error('CVAT_CHANGED', 'Annotation trên Job đã đổi. Chấm lại để tránh dùng điểm cũ.', 409)
         frame = OPS._frame(body.get("frame"))
@@ -229,12 +238,13 @@ def process_frame(root, sid, body, *, loader=None):
             meta["items"][str(frame)] = item
             AR._write_json(d / "session.json", meta)
         res = DS.get_item(root, item["dataset_id"], item["image_id"])["results"].get("annotation")
-        if res is None or (res.get("scorer", {}).get("score_kind") == "reference_agreement" and
+        if res is None or res.get('scoring_method') != meta['scoring_method'] or (res.get("scorer", {}).get("score_kind") == "reference_agreement" and
                            res["decision"].get("repair_review_version", 0) < 3):
-            res = DS.process_item(root, item["dataset_id"], item["image_id"], "annotation", loader=loader)
+            res = DS.process_item(root, item["dataset_id"], item["image_id"], "annotation", loader=loader,scoring_method=meta['scoring_method'])
         snap = OPS._save_snapshot(root, meta["job_id"], frame, {
             "source": "uploaded_xml", "xml_session_id": sid, "xml_sha256": meta["xml_sha256"],
             'annotation_source': meta.get('annotation_source','xml'), 'before_tool': before_tool(res),
+            'scoring_method':meta['scoring_method'], 'feature_binding':res.get('feature_binding'),
             "dataset_id": item["dataset_id"], "image_id": item["image_id"], "result_id": res["result_id"],
             "image_name": f["name"], "image_width": w, "image_height": h, "image_sha256": sha,
             "model": res.get("model"), "scorer": res["decision"].get("scorer"),
@@ -247,7 +257,11 @@ def process_frame(root, sid, body, *, loader=None):
 def save_draft(root, sid, body):
     with _LOCKS.setdefault(sid, threading.Lock()):
         _, meta = _load(root, sid, body.get("job_id"))
+        if meta.get('scoring_method') not in ('clc','reference'):
+            raise _error('SCORING_METHOD_REQUIRED','Phiên cũ chưa chọn bộ chấm; tạo phiên mới.',409)
         snap = OPS.load_snapshot(root, meta["job_id"], body.get("snapshot_id"))
+        if snap.get('scoring_method') != meta['scoring_method']:
+            raise _error('SCORING_METHOD_CHANGED','Snapshot không thuộc bộ chấm của phiên này.',409)
         if snap.get("xml_session_id") != sid:
             raise _error("XML_SNAPSHOT", "Kết quả chấm thuộc phiên XML khác.", 409)
         if snap["decision"]["auto_blocked"] and body.get("route") != "Manual":

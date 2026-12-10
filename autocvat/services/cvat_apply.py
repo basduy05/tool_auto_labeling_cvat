@@ -156,7 +156,7 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
     source = body.get("source") or "detector"
     _, ds, _ = DS._dataset(root, dataset_id)
     image_ids = body.get("image_ids") or [i["image_id"] for i in ds["images"]]
-    drafts = DS.drafts_for_apply(root, dataset_id, image_ids, source)
+    drafts = DS.drafts_for_apply(root, dataset_id, image_ids, source,scoring_method=body.get('scoring_method','clc') if source=='annotation' else None)
     target = body.get("target") or {}
     mode = target.get("mode")
     blocked, items = [], []

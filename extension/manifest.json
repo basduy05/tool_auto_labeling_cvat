@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AutoCVAT Assistant - Gán Nhãn Tự Động CVAT",
-  "version": "2.23.0",
+  "version": "2.23.1",
   "description": "AutoCVAT PAL/BBox: xem trước pre-label, xác nhận ghi CVAT và đọc kết quả PAL S2 qua kết nối extension proxy.",
   "icons": {
     "16": "icons/icon16.png",
@@ -15,7 +15,7 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     },
-    "default_title": "AutoCVAT Assistant v2.23.0 (Team A-005)"
+    "default_title": "AutoCVAT Assistant v2.23.1 (Team A-005)"
   },
   "background": {
     "service_worker": "background.js"

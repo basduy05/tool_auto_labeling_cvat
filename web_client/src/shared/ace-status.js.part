@@ -18,7 +18,8 @@
     const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
         unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
     const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
-        correction: 'Correction estimator', ops_policy: 'Policy vận hành', annotation_review: 'Đánh giá annotation tải lên'};
+        correction: 'Correction estimator', ops_policy: 'Policy vận hành', annotation_review: 'Chấm annotation bằng CLC',
+        annotation_review_reference:'Đối chiếu model (tùy chọn thử nghiệm)'};
     const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
         unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
     function aceIsScored(res) {

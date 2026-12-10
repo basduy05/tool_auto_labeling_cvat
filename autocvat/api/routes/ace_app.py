@@ -99,8 +99,8 @@ def bind(_autocvat):
         return {"datasets": await call(DS.list_datasets, repo_root)}
 
     @app.get("/m31/ace/ds/{dataset_id}")
-    async def ace_ds_get(dataset_id: str, route: str = None, source: str = None):
-        return await call(DS.summary, repo_root, dataset_id, route, source)
+    async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None):
+        return await call(DS.summary, repo_root, dataset_id, route, source,scoring_method=scoring_method)
 
     @app.get("/m31/ace/ds/{dataset_id}/image/{image_id}")
     async def ace_ds_image(dataset_id: str, image_id: str):
@@ -115,7 +115,7 @@ def bind(_autocvat):
     async def ace_ds_process(dataset_id: str, image_id: str, request: _autocvat.Request):
         """{source: 'annotation' | 'detector'}. Returns stages; HTTP 200 does not mean 'scored'."""
         body = await body_of(request)
-        return await call(DS.process_item, repo_root, dataset_id, image_id, body.get("source"))
+        return await call(DS.process_item, repo_root, dataset_id, image_id, body.get("source"),scoring_method=body.get('scoring_method','clc'))
 
     @app.put("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
     async def ace_ds_draft(dataset_id: str, image_id: str, request: _autocvat.Request):

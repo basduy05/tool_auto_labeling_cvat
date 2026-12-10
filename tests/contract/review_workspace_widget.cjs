@@ -39,7 +39,7 @@ const cards=ui=>ui.element('ops-scorecards').children.filter(n=>n['data-metric']
     assert.ok(tile('add_boxes').textContent.includes('Chưa có ước lượng'));
     ui.api.ops.cur.selected.clear();ui.api.opsRender();assert.ok(tile('total').textContent.includes('7.5'));
     await ui.show(decision({blocked:true}));assert.ok(cards(ui).every(n=>n.textContent.includes('Chưa có ước lượng')));
-    const x=decision();x.estimates.component_status={total_edit_units:'unavailable'};
+    const x=decision();x.scorer={score_kind:'reference_agreement'};x.estimates.component_status={total_edit_units:'unavailable'};
     await ui.show(x,0,{xml_session_id:'xml'});
     assert.ok(tile('total').textContent.includes('Chưa có ước lượng'));
     assert.ok(tile('quality').textContent.includes('Điểm khớp model TB'));

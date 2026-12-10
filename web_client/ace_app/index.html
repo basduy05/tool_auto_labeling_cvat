@@ -46,6 +46,10 @@
       </select>
     </label>
     <button id="btn-process-all" type="button" class="primary">Xử lý tất cả ảnh theo nguồn này</button>
+    <label>Cách chấm annotation <select id="scoring-method">
+      <option value="clc">CLC theo kế hoạch (mặc định)</option>
+      <option value="reference">Đối chiếu model — thử nghiệm</option>
+    </select></label>
     <button id="btn-stop" type="button" class="danger">Dừng</button>
     <label>Lọc theo tuyến đề xuất
       <select id="filter"><option value="">Tất cả</option><option>Full</option><option>Hybrid</option><option>Manual</option><option value="none">Chưa có đề xuất</option><option value="__none">Chưa xử lý</option></select>

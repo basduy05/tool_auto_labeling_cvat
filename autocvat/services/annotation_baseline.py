@@ -20,18 +20,28 @@ def before_tool(result):
         supported = valid and status in ('available', 'partial') and finite(value)
         metrics[key] = {'value': value if supported else None, 'status': status if supported else 'unavailable'}
     boxes = decision.get('boxes') or []
-    scores = [b.get('box_score') for b in boxes if finite(b.get('box_score'))] if valid else []
+    reference = (result.get('scorer') or {}).get('score_kind') == 'reference_agreement'
+    score_key='box_score' if reference else 'p_tp'
+    scores = [b.get(score_key) for b in boxes if finite(b.get(score_key))] if valid else []
     return {'schema_version': 'm31.annotation.before_filter.v1', 'scope': 'original_annotation_before_filter',
             'n_boxes': len(boxes), 'n_scored_boxes': len(scores),
             'quality_score': 100 * sum(scores) / len(scores) if scores else None,
-            'metrics': metrics, 'score_kind': decision.get('scorer', {}).get('score_kind'),
+            'metrics': metrics, 'score_kind':(result.get('scorer') or decision.get('scorer') or {}).get('score_kind'),
+            'scoring_method':result.get('scoring_method','reference' if reference else 'clc'),
             'validated': False, 'unit': 'edit_unit',
-            'note': 'Nếu dùng nguyên nhãn đầu vào: thao tác gợi ý theo model, không phải công sửa đã đo hay số phút. '
+            'note': ('Đối chiếu thử nghiệm: thao tác gợi ý theo model kiểm tra. ' if reference else 'CLC + correction estimator của profile. ') +
+                    'Công sửa trước lọc chưa phải số phút hoặc công sửa đã đo. '
                     'Không tính lại sau khi lọc; chưa có phép đo công tiết kiệm.'}
 
 
 def summarize(results, n_images):
     rows = [before_tool(r) for r in results]
+    methods=sorted({r['scoring_method'] for r in rows})
+    if len(methods)>1:
+        return {'scope':'original_annotation_before_filter','n_images':n_images,'n_processed':len(rows),
+            'n_boxes_processed':sum(r['n_boxes'] for r in rows),'n_scored_boxes':0,'quality_score':None,
+            'metrics':{k:{'value':None,'status':'unavailable','measured_images':0,'total_images':n_images} for k in KEYS},
+            'validated':False,'scoring_methods':methods,'note':'Không cộng/trung bình kết quả từ hai bộ chấm; hãy chấm cùng một phương pháp.'}
     counts = {key: sum(row['metrics'][key]['value'] is not None for row in rows) for key in KEYS}
     metrics = {}
     for key in KEYS:

@@ -6,7 +6,7 @@ const {setup, decision} = require('./ops_route_widget.cjs');
 
 function xmlSetup(opts = {}) {
     const ui = setup(opts), requests = [], stored = new Map(), drafts = new Map(), storage = new Map();
-    const s = {session_id: 'xml_' + 'a'.repeat(32), job_id: '7', profile: 'bdd10_round5', filename: 'mine.xml',
+    const s = {session_id: 'xml_' + 'a'.repeat(32), job_id: '7', profile: 'bdd10_round5', filename: 'mine.xml',scoring_method:opts.method || 'reference',
         note: 'Điểm đối chiếu không phải xác suất đúng.', frames: [
             {frame: 0, name: 'a.jpg', width: 100, height: 100, n_boxes: 4, processed: false},
             {frame: 1, name: 'b.jpg', width: 100, height: 100, n_boxes: 4, processed: false}]};
@@ -20,14 +20,20 @@ function xmlSetup(opts = {}) {
             if (path.includes('/ops/log')) return oldBackend(path, options);
             const body = options.body ? JSON.parse(options.body) : null;
             requests.push({path, method: options.method, body});
-            if (path === '/m31/ace/xml') {s.annotation_source='xml';return structuredClone(s);}
-            if (path === '/m31/ace/review/cvat') {s.annotation_source='cvat';return structuredClone(s);}
+            if (path === '/m31/ace/xml') {s.annotation_source='xml';s.scoring_method=body.scoring_method;return structuredClone(s);}
+            if (path === '/m31/ace/review/cvat') {s.annotation_source='cvat';s.scoring_method=body.scoring_method;return structuredClone(s);}
             if (path.endsWith('/frame')) {
+                const currentDecision=structuredClone(d);
+                currentDecision.scorer={score_kind:s.scoring_method==='clc'?'p_tp_clc':'reference_agreement'};
+                for(const b of currentDecision.boxes){const score=b.box_score ?? b.p_tp;
+                    if(s.scoring_method==='clc'){b.p_tp=score;b.score_kind='p_tp_clc';delete b.box_score;}
+                    else {b.p_tp=null;b.box_score=score;b.score_kind='reference_agreement';}}
                 const r = {frame: body.frame, image_name: body.name, image_width: 100, image_height: 100,
                     snapshot_id: 'abcdabcdabcdabc' + body.frame, xml_session_id: s.session_id, profile: s.profile,
                     annotation_source:s.annotation_source || 'xml',
+                    scoring_method:s.scoring_method,
                     outcome: 'ANNOTATION_REVIEWED', stages: {scoring: {status:'ok', message:'Đối chiếu XML'}},
-                    decision: structuredClone(d), missing_candidates:opts.candidates || [], draft: drafts.get(body.frame) || {route:d.route, saved:false}};
+                    decision: currentDecision, missing_candidates:opts.candidates || [], draft: drafts.get(body.frame) || {route:d.route, saved:false}};
                 stored.set(r.snapshot_id, body.frame); return r;
             }
             if (path.endsWith('/draft')) {
@@ -45,10 +51,26 @@ function xmlSetup(opts = {}) {
     vm.runInContext(fs.readFileSync('web_client/src/ui/xml-review.js.part', 'utf8') + `
         globalThis.xmlApi = {xmlUpload, xmlProcessAll, xmlOpenFrame, xmlResume, xmlSaveCurrentDraft, xmlReview, reviewStart, reviewSourceChanged};`, ui.context);
     ui.element('xml-file').files = [{name:'mine.xml', size:100, text:async () => '<annotations>original XML</annotations>'}];
-    return {...ui, xml:ui.sandbox.xmlApi, requests, drafts, storage};
+    const defaultMethod=ui.element('review-method').value;
+    ui.element('review-method').value=opts.method || 'reference'; // legacy comparison cases opt in explicitly
+    return {...ui, xml:ui.sandbox.xmlApi, requests, drafts, storage,defaultMethod};
 }
 
 (async () => {
+    const chosen=xmlSetup({method:'clc'});assert.equal(chosen.defaultMethod,'clc');
+    await chosen.xml.reviewStart('image');
+    assert.ok(chosen.requests.find(r=>r.path==='/m31/ace/review/cvat').body.scoring_method==='clc');
+    assert.ok(chosen.element('ops-scoring-method').textContent.includes('CLC theo kế hoạch'));
+    assert.ok(!chosen.element('ops-validation').textContent.includes('Điểm đối chiếu'));
+    const callsBefore=chosen.requests.length;
+    chosen.element('review-method').value='reference';chosen.element('review-method').handlers.change();
+    assert.equal(chosen.api.ops.cur,null);assert.equal(chosen.xml.xmlReview.session,null);
+    assert.equal(chosen.requests.length,callsBefore,'changing a method only clears display, never auto-runs the alternative');
+    await chosen.xml.reviewStart('image');assert.equal(chosen.api.ops.cur.scoringMethod,'reference');
+    assert.ok(chosen.element('ops-scoring-method').textContent.includes('thử nghiệm'));
+    chosen.element('review-method').value='clc';
+    await assert.rejects(()=>chosen.xml.xmlSaveCurrentDraft(),/Cách chấm/);
+    assert.equal(chosen.patches.length,0);
     // The two main inputs share the same frame scorer and review UI, and read original Job pixels.
     let cv=xmlSetup();await cv.xml.reviewStart('image');
     const sourceRequest=cv.requests.find(r=>r.path==='/m31/ace/review/cvat');

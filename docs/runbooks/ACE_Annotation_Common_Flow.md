@@ -3,10 +3,15 @@
 Hai nguồn dùng cùng bộ chấm annotation, cùng cách tính điểm và cùng màn hình kết quả.
 Không lấy prediction S1 thay cho annotation đang cần đánh giá.
 
+**Cập nhật sau tag v2.23.0:** mặc định **CLC theo kế hoạch**. Có thể chủ động chọn
+**Đối chiếu model — thử nghiệm**. Chi tiết điều kiện đầu vào, điểm và công sửa của
+hai phương pháp ở [hướng dẫn bộ chấm](ACE_CLC_va_Doi_Chieu.md). Hai nguồn CVAT/XML
+dùng cùng phương pháp đang chọn; không tự fallback hoặc cộng chung hai loại điểm.
+
 1. Mở Job CVAT. Với nhãn đang có trên Job, bấm **Save** trước.
 2. Trong **ACE Review**, chọn **Nhãn đang có trên CVAT** hoặc **Tải annotation XML lên**.
    Nếu chọn XML, chọn file CVAT for images XML khớp tên và kích thước ảnh của Job.
-3. Bấm **Chấm cả Job** / **Chấm tất cả ảnh trong XML**, hoặc **Chấm ảnh đang mở**.
+3. Chọn **Cách chấm** rồi bấm **Chấm cả Job** / **Chấm tất cả ảnh trong XML**, hoặc **Chấm ảnh đang mở**.
    Tool chỉ đọc ảnh và annotation, chưa ghi vào CVAT. Có thể bấm **Dừng chấm**.
 4. Xem tổng bộ nhãn ở trên, rồi xem từng ảnh bằng **Ảnh trước / Ảnh sau**.
    Bấm một box/thẻ để xem riêng; lăn chuột để zoom, kéo ảnh để di chuyển.
@@ -14,7 +19,8 @@ Không lấy prediction S1 thay cho annotation đang cần đánh giá.
 
 **“Công sửa nếu dùng nguyên nhãn”** là tổng thao tác gợi ý trên annotation đầu vào,
 trước khi chọn Full/Hybrid/Manual hoặc sửa bản nháp. Đổi lớp và chỉnh vị trí cùng một
-box là hai đơn vị sửa. Đây là đối chiếu với model, chưa phải công sửa đã đo, số phút,
+box là hai đơn vị sửa. CLC dùng correction estimator tương thích; chế độ đối chiếu
+dùng proxy từ model kiểm tra. Đây chưa phải công sửa đã đo, số phút,
 hay bằng chứng tool tiết kiệm được bao nhiêu công. Model kiểm tra có thể sai/bỏ sót.
 
 Kết quả tổng chỉ cộng phần đã chấm được. Ảnh chưa xử lý, lớp chưa hỗ trợ hoặc lỗi chấm

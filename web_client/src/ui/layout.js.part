@@ -53,19 +53,24 @@
                             <option value="xml">Tải annotation XML lên</option>
                         </select></label>
                         <p id="autocvat-review-source-help" class="note">Ảnh và nhãn lấy từ Job CVAT đang mở.</p>
+                        <label>2. Cách chấm <select id="autocvat-review-method">
+                            <option value="clc">CLC theo kế hoạch (mặc định)</option>
+                            <option value="reference">Đối chiếu model — thử nghiệm</option>
+                        </select></label>
+                        <p id="autocvat-review-method-help" class="note">CLC cần đặc trưng đúng box từ PAL5. Thiếu dữ liệu sẽ báo chưa chấm được.</p>
                         <label id="autocvat-review-upload" hidden>Chọn annotation XML <input id="autocvat-xml-file" type="file" accept=".xml"></label>
                         <details class="autocvat-subcard"><summary>Bộ chấm &amp; cấu hình</summary>
-                        <label>Bộ chấm <select id="autocvat-ace-profile"><option value="">Chờ kết nối</option></select></label>
+                        <label>Profile / vòng model <select id="autocvat-ace-profile"><option value="">Chờ kết nối</option></select></label>
                         <p id="autocvat-ace-profile-info" class="note"></p>
                         <details><summary>Chi tiết kỹ thuật</summary><p id="autocvat-ace-profile-tech" class="note"></p><p id="autocvat-ace-provenance" class="note"></p></details>
                         </details>
                         <div class="autocvat-btn-grid">
-                            <button id="autocvat-ace-eval-job" class="primary">2. Chấm cả Job</button>
+                            <button id="autocvat-ace-eval-job" class="primary">3. Chấm cả Job</button>
                             <button id="autocvat-ace-eval-frame">Chấm ảnh đang mở</button>
                         </div>
                         <button id="autocvat-xml-stop" type="button">Dừng chấm</button>
                         <div id="autocvat-xml-panel" class="autocvat-subcard" hidden>
-                            <h3>3. Xem kết quả &amp; duyệt nhãn</h3>
+                            <h3>4. Xem kết quả &amp; duyệt nhãn</h3>
                             <p id="autocvat-review-results-help" class="note">Công sửa được tính trên nhãn gốc, trước khi chọn giữ hoặc loại box.</p>
                             <details class="autocvat-subcard"><summary>Tác vụ phiên</summary>
                             <div class="autocvat-btn-row">
@@ -267,6 +272,7 @@
                             <h3 id="autocvat-ops-title">B. Tuyến đề xuất</h3>
                             <span id="autocvat-ops-badge" class="ops-badge"></span>
                         </div>
+                        <p id="autocvat-ops-scoring-method" class="autocvat-info-box"></p>
                         <div class="review-workspace">
                             <section class="review-preview" aria-label="Preview ảnh và box">
                         <h3>Bản nháp</h3>

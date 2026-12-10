@@ -62,9 +62,11 @@ def rt():
 def store(tmp_path, monkeypatch):
     from autocvat.services import ace_dataset as DS, ops_route_service as OPS
     from autocvat.services import annotation_review as ANN
+    from autocvat.services import annotation_clc as CLC
     # Compatibility cases exercise unavailable assessment, without a real model.
     # Enabled reference assessment is covered in test_annotation_review.py.
     monkeypatch.setattr(ANN, "process", lambda *a, **k: None)
+    monkeypatch.setattr(CLC, "process", lambda *a, **k: None)  # never run a real detector in compatibility tests
     monkeypatch.setattr(DS, "STORE", tmp_path / "ds")
     monkeypatch.setattr(OPS, "STORE", tmp_path / "ops")
     return tmp_path
@@ -154,7 +156,7 @@ def test_class_mapping_error_reported(rt):
 def test_preflight_components_independent(rt, monkeypatch, tmp_path):
     from autocvat.services import ace_pipeline as P, ace_review as AR
     pf = P.preflight(ROOT, PROFILE)
-    assert set(pf["components"]) == {"detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review"}
+    assert set(pf["components"]) == {"detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review",'annotation_review_reference'}
     assert all("status" in c and "message" in c for c in pf["components"].values())
     # missing ops policy + missing extractor report -> each named, capability derived, no blanket ready
     rt._ops = {"status": "unavailable", "policy": None, "errors": ["Thiếu file ops policy runs/ace_ops/ops_policy.json"]}
@@ -165,7 +167,8 @@ def test_preflight_components_independent(rt, monkeypatch, tmp_path):
     assert pf["components"]["extractor"]["status"] == "missing" and "prenms_validate.py" in pf["components"]["extractor"]["fix"]
     assert pf["capabilities"] == {"prelabel": pf["components"]["detector"]["status"] == "ok", "score": False,
                                   "route_full_hybrid": False,
-                                  "score_uploaded_annotation": pf["components"]["annotation_review"]["status"] == "ok"}
+                                  "score_uploaded_annotation": pf["components"]["annotation_review"]["status"] == "ok",
+                                  'score_uploaded_annotation_reference':pf['components']['annotation_review_reference']['status']=='ok'}
 
 
 def test_preflight_profile_missing():
@@ -237,19 +240,19 @@ def test_unscored_annotation_has_no_recommendation_and_is_not_faked(ds):
     # no score -> no automatic verdict (not "Manual = bad image"); nothing is sent until the user chooses
     assert dec["route"] is None and dec["recommendation"]["status"] == "none"
     assert r["draft"]["route"] is None and r["draft"]["n_sent"] == 0
-    # the user's own boxes: may be sent by hand (Hybrid/Full) only with a reason; invalid boxes never
+    # CLC default: missing feature provenance cannot be overridden into Full/Hybrid.
     ok_id = dec["boxes"][0]["box_id"]; bad_id = dec["boxes"][1]["box_id"]   # bad: unsupported class
-    assert dec["allowed_routes"] == {"Full": True, "Hybrid": True, "Manual": True}
+    assert dec["allowed_routes"] == {"Full": False, "Hybrid": False, "Manual": True}
     with pytest.raises(Exception) as e:
         DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Hybrid", "selected_box_ids": [ok_id]})
-    assert getattr(e.value, "code", "") == "DS_OVERRIDE_REASON"
+    assert getattr(e.value, "code", "") == "DS_ROUTE_REJECTED"
     with pytest.raises(Exception) as e:
         DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Hybrid",
                                           "selected_box_ids": [bad_id], "override_reason": "x"})
     assert getattr(e.value, "code", "") == "DS_ROUTE_REJECTED"
-    dr = DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Hybrid",
-                                          "selected_box_ids": [ok_id], "override_reason": "box tự vẽ, đã kiểm tra"})
-    assert dr["n_sent"] == 1 and dr["sent_boxes"][0]["score_valid"] is False and dr["user_choice_without_recommendation"]
+    with pytest.raises(Exception):
+        DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Hybrid",
+                                          "selected_box_ids": [ok_id], "override_reason": "Không được bỏ qua guard CLC"})
     dr = DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Manual"})
     assert dr["n_sent"] == 0 and dr["override"] is False
     s = DS.summary(ROOT, ds_id)

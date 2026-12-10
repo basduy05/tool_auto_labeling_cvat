@@ -445,9 +445,9 @@ def _annotation_unscored(rt: AR.Runtime, image: Mapping[str, Any], ann: Optional
     decision = OR.decide(image_id=image["image_id"], score_status="unavailable", score_row=None, ace={"boxes": ace_boxes},
                          correction=None, policy=pol, classes=rt.manifest.get("class_names") or [],
                          width=image["width"], height=image["height"], binding_errors=why or ["chưa chấm"],
-                         allow_unscored_send=ann is not None)
+                         allow_unscored_send=False)
     stages["routing"] = PIPE._stage("blocked", "Chưa có đề xuất tự động vì chưa chấm được. Annotation gốc vẫn xem được; "
-                                    "bạn tự chọn tuyến (gửi box chưa có điểm cần ghi lý do).", route=None)
+                                    "chỉ cho Manual; không gửi box thiếu điểm theo Full/Hybrid.", route=None)
     return {"image_id": image["image_id"], "image_width": image["width"], "image_height": image["height"],
             "prediction": [], "stages": stages, "outcome": "ANNOTATION_UNSCORED" if ann is not None else "INPUT_ERROR",
             "decision": decision, "score": None, "correction": None,
@@ -470,7 +470,9 @@ def _read_result(p: Path) -> Dict[str, Any]:
     return r
 
 
-def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None) -> Dict[str, Any]:
+def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None, scoring_method='clc') -> Dict[str, Any]:
+    from autocvat.services import annotation_clc as CLC
+    selected_method = CLC.method(scoring_method)
     d, ds, anns = _dataset(root, dataset_id)
     image = next((i for i in ds["images"] if i["image_id"] == image_id), None)
     if image is None:
@@ -480,7 +482,8 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
     if source == "annotation":
         ann = anns.get(image_id)
         rec = (ann or {}).get("record")
-        if rec is not None and not (why := _annotation_scorable(rt, rec, image)):
+        why=[]
+        if selected_method == 'clc' and rec is not None and not (why := _annotation_scorable(rt, rec, image)):
             stages = PIPE.stages_blank()
             stages["input"] = PIPE._stage("ok", f"Record m31 có nguồn gốc hợp lệ ({len(rec.get('boxes') or [])} box).")
             stages["prelabel"] = PIPE._stage("not_applicable", "Dùng đúng box trong record đã upload, không chạy detector lại.")
@@ -491,6 +494,8 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         else:
             if ann is None:
                 why = ["ảnh không có annotation"]
+            elif selected_method == 'reference':
+                why = ['Đã chọn đối chiếu thử nghiệm nhưng bộ đối chiếu chưa trả kết quả hợp lệ.']
             elif rec is None:
                 missing_conf = sum(1 for b in ann["boxes"] if b.get("confidence") is None)
                 why = [f"annotation định dạng {ds['annotation']['format']} không mang pre_nms_count và confidence của checkpoint "
@@ -498,15 +503,23 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                 if missing_conf:
                     why.append(f"{missing_conf}/{len(ann['boxes'])} box thiếu confidence")
             res = None
-            if ann is not None:
-                from autocvat.services import annotation_review as ANN
+            if ann is not None and (selected_method == 'reference' or rec is None):
                 try:
-                    res = ANN.process(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
-                                      cache_path=d / "reference_cache" / (image_id + ".json"), loader=loader)
+                    if selected_method == 'reference':
+                        from autocvat.services import annotation_review as ANN
+                        res = ANN.process(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
+                                          cache_path=d / "reference_cache" / (image_id + ".json"), loader=loader)
+                    else:
+                        res = CLC.process(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
+                                          cache_path=d / 'clc_features' / (image_id + '.json'), loader=loader)
                 except (ValueError, OSError, RuntimeError, LP.LiveError) as exc:
-                    why = why + ["Không đối chiếu được annotation: " + str(exc)]
+                    why = why + [f"Bộ chấm {selected_method}: " + str(exc)]
             if res is None:
                 res = _annotation_unscored(rt, image, ann, why)
+                if selected_method == 'reference':
+                    res['scorer']={'estimator_id':'annotation_reference_iou_v1','score_kind':'reference_agreement',
+                                   'clc_params_sha256':None,'calibration_status':'not_applicable','validated':False}
+                    res['decision']['scorer']=dict(res['scorer'])
     else:
         import cv2
         import numpy as np
@@ -517,10 +530,12 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         res = PIPE.prelabel_and_route(rt, data, img, image_id, loader=loader)
         res.pop("record", None)
     body = {"schema_version": "m31.ace.dataset_item.v1", "dataset_id": dataset_id, "image_id": image_id, "source": source,
+            'scoring_method': selected_method if source == 'annotation' else 'clc',
             "created_at": _now(), "profile": ds["profile"],
             "scorer": res.get("scorer") or {"estimator_id": rt.model.estimator_id, "clc_params_sha256": rt.clc_sha, "calibration_status": "uncalibrated"},
             **{k: v for k, v in res.items() if k != "record"}}
     if source == 'annotation':
+        body['scorer'].setdefault('score_kind','p_tp_clc' if selected_method == 'clc' else 'reference_agreement')
         from autocvat.services.annotation_baseline import before_tool
         body['before_tool'] = before_tool(body)
     body["result_id"] = _sha(json.dumps(body, sort_keys=True, default=str).encode())[:16]
@@ -669,7 +684,10 @@ def reset_draft(root: Path, dataset_id: str, image_id: str, source: str) -> Dict
 
 
 # ---------------------------------------------------------------- dataset level
-def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Optional[str] = None) -> Dict[str, Any]:
+def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Optional[str] = None, scoring_method=None) -> Dict[str, Any]:
+    if scoring_method is not None:
+        from autocvat.services.annotation_clc import method
+        method(scoring_method)
     d, ds, anns = _dataset(root, dataset_id)
     items = []
     for im in ds["images"]:
@@ -680,8 +698,11 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
             p = _result_path(d, im["image_id"], src)
             if p.is_file():
                 r = _read_result(p)
+                if src=='annotation' and scoring_method is not None and r.get('scoring_method')!=scoring_method:
+                    continue
                 dr = _draft_state(d, im["image_id"], src, r)
                 row["sources"][src] = {"outcome": r["outcome"], "suggested_route": r["decision"]["route"],
+                                       'scoring_method':r.get('scoring_method'),
                                        "scored": PIPE_scored(r), "chosen_route": dr["route"], "n_sent": dr["n_sent"],
                                        "draft_saved": dr["saved"], "override": dr.get("override", False)}
         items.append(row)
@@ -705,7 +726,7 @@ def PIPE_scored(r: Mapping[str, Any]) -> bool:
     return (r.get("stages") or {}).get("scoring", {}).get("status") in ("ok", "no_detection")
 
 
-def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], source: str) -> List[Dict[str, Any]]:
+def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], source: str, scoring_method=None) -> List[Dict[str, Any]]:
     """Per image: the confirmed route and the exact boxes to send (after the user's edits)."""
     d, ds, _ = _dataset(root, dataset_id)
     by_id = {i["image_id"]: i for i in ds["images"]}
@@ -718,6 +739,9 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
             out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "not_processed", "route": None, "boxes": []})
             continue
         r = _read_result(p)
+        if source=='annotation' and scoring_method is not None and r.get('scoring_method')!=scoring_method:
+            out.append({'image_id':iid,'file_name':by_id[iid]['file_name'],'status':'wrong_scoring_method','route':None,'boxes':[]})
+            continue
         dr = _draft_state(d, iid, source, r)
         if dr.get("pending_edit_box_ids"):
             out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "pending_repairs",

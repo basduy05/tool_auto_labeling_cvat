@@ -42,7 +42,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(OPS, "STORE", tmp_path / "ops")
     data = io.BytesIO(); Image.new("RGB", (200, 100)).save(data, "PNG")
     b64 = base64.b64encode(data.getvalue()).decode()
-    body = {"profile": "fake", "job_id": "123", "xml_text": XML, "filename": "mine.xml",
+    body = {"profile": "fake", "job_id": "123", "xml_text": XML, "filename": "mine.xml",'scoring_method':'reference',
             "frames": [{"frame": 7, "name": "one.png", "width": 200, "height": 100}]}
     return tmp_path, body, b64, calls
 
@@ -145,6 +145,25 @@ def test_cvat_adapter_refuses_unsupported_or_ambiguous_input(env,bad):
     if bad=='nan':request['annotations']['shapes'][0]['points'][0]=float('nan')
     if bad=='missing_digest':request.pop('annotation_digest')
     with pytest.raises(AR.ReviewError):X.create_cvat(root,request)
+
+
+def test_clc_is_default_no_reference_fallback_and_mode_is_immutable(env):
+    root,body,b64,calls=env
+    request={k:v for k,v in body.items() if k!='scoring_method'}
+    s=X.create(root,request)
+    assert s['scoring_method']=='clc'
+    frame={'job_id':'123','frame':7,'name':'one.png','image_base64':b64,'scoring_method':'clc'}
+    r=X.process_frame(root,s['session_id'],frame)
+    assert r['scoring_method']=='clc' and r['score'] is None and r['outcome']=='ANNOTATION_UNSCORED'
+    assert not calls,'CLC missing features must never invoke the reference scorer'
+    with pytest.raises(AR.ReviewError,match='đã đổi'):
+        X.process_frame(root,s['session_id'],{**frame,'scoring_method':'reference'})
+    with pytest.raises(AR.ReviewError):X.create(root,{**request,'scoring_method':'auto'})
+    d,meta=X._load(root,s['session_id'],'123');meta.pop('scoring_method');AR._write_json(d/'session.json',meta)
+    legacy=X.summary(root,s['session_id'],'123')
+    assert legacy['requires_method_selection'] and legacy['before_tool']['n_processed']==0
+    with pytest.raises(AR.ReviewError,match='Phiên cũ'):
+        X.process_frame(root,s['session_id'],frame)
 
 
 def test_full_hybrid_manual_drafts_restore_and_log_bind_to_exact_snapshot(env):

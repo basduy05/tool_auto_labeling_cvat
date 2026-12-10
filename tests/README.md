@@ -1,5 +1,7 @@
 # Chạy kiểm tra
 
+Luồng hiện tại mặc định CLC, đối chiếu model là tùy chọn: [hướng dẫn và điều kiện chấm](../docs/runbooks/ACE_CLC_va_Doi_Chieu.md).
+
 Nghiệm thu extension trên CVAT thật: [kịch bản v2.23.0](../docs/testing/Kich_ban_nghiem_thu_v2.23.0.md)
 và [mẫu báo cáo chưa chạy](../docs/testing/Mau_bao_cao_v2.23.0.md).
 

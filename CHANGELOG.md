@@ -6,6 +6,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 ---
 
 
+
+## [2.23.1] - 2026-12-10
+
+### Cải Tiến / Sửa Lỗi
+- Restore CLC as default annotation scorer; keep reference assessment as explicit experimental option
+
 ## [2.23.0] - 2026-12-10
 
 ### Cải Tiến / Sửa Lỗi

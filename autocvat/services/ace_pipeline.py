@@ -65,10 +65,13 @@ def preflight(repo_root: Path, profile: str) -> Dict[str, Any]:
             comps[k] = _comp("unknown", msg)
         comps["scorer"] = _comp("unavailable", msg, "Kiểm tra bundle/CLC/policy khai báo trong configs/ace_profiles.json.", code=exc.code)
         return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps,
-                "capabilities": {"prelabel": False, "score": False, "route_full_hybrid": False, "score_uploaded_annotation": False}}
+                "capabilities": {"prelabel": False, "score": False, "route_full_hybrid": False, "score_uploaded_annotation": False,
+                                 'score_uploaded_annotation_reference':False}}
     comps["detector"] = detector_status(rt)
     from autocvat.services import annotation_review as ANN
-    comps["annotation_review"] = ANN.info(rt)
+    comps["annotation_review_reference"] = ANN.info(rt)
+    comps['annotation_review'] = _comp('ok','CLC theo kế hoạch: chỉ chấm annotation gắn được đúng đặc trưng S1/PAL5; thiếu đặc trưng thì báo chưa chấm, không tự đổi bộ chấm.',
+                                     method='clc',requires_feature_binding=True)
     live = AR.live_info(rt)
     report = (rt.profile.get("live_detector") or {}).get("extractor_validation")
     ex_reasons = [r for r in live["reasons"] if r["code"] not in ("LIVE_WEIGHTS_MISSING", "LIVE_WEIGHTS_MISMATCH")]
@@ -107,7 +110,8 @@ def preflight(repo_root: Path, profile: str) -> Dict[str, Any]:
     ok = lambda k: comps[k]["status"] == "ok"
     caps = {"prelabel": ok("detector"), "score": ok("detector") and ok("extractor") and ok("scorer"),
             "route_full_hybrid": ok("detector") and ok("extractor") and ok("scorer") and ok("correction") and ok("ops_policy"),
-            "score_uploaded_annotation": ok("annotation_review")}
+            "score_uploaded_annotation": ok("annotation_review"),
+            "score_uploaded_annotation_reference":ok('annotation_review_reference')}
     return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps, "capabilities": caps,
             "note": "Model trong catalog /predict khác weights của profile; chỉ detector của profile dùng được cho chấm ACE."}
 

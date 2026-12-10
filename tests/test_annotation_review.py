@@ -154,21 +154,21 @@ def dataset(tmp_path,monkeypatch):
 def test_xml_pipeline_scores_original_without_clc_and_caches_reference(dataset):
     rt,did,calls=dataset;d=DS.ds_dir(ROOT,did)
     original=(d/'annotations_original.json').read_bytes()
-    r=DS.process_item(ROOT,did,'one','annotation')
+    r=DS.process_item(ROOT,did,'one','annotation',scoring_method='reference')
     assert r['outcome']=='ANNOTATION_REVIEWED' and r['decision']['boxes'][0]['box_score']==1
     assert r['scorer']['score_kind']=='reference_agreement' and r['scorer']['clc_params_sha256'] is None
     assert r['prediction'][0]['conf'] is None
     assert len(calls)==1
-    DS.process_item(ROOT,did,'one','annotation');assert len(calls)==1
+    DS.process_item(ROOT,did,'one','annotation',scoring_method='reference');assert len(calls)==1
     rt.manifest['inference_config']['conf_threshold']=.4
-    DS.process_item(ROOT,did,'one','annotation');assert len(calls)==2
+    DS.process_item(ROOT,did,'one','annotation',scoring_method='reference');assert len(calls)==2
     assert (d/'annotations_original.json').read_bytes()==original
 
 
 def test_xml_manual_and_reset_are_draft_only_and_original_stays(dataset):
     _,did,_=dataset;d=DS.ds_dir(ROOT,did)
     before=hashlib.sha256((d/'annotations_original.json').read_bytes()).hexdigest()
-    result=DS.process_item(ROOT,did,'one','annotation')
+    result=DS.process_item(ROOT,did,'one','annotation',scoring_method='reference')
     draft=DS.save_draft(ROOT,did,'one',{'source':'annotation','result_id':result['result_id'],
         'route':'Manual','override_reason':'Manual review'})
     assert draft['n_sent']==0
@@ -180,7 +180,7 @@ def test_xml_manual_and_reset_are_draft_only_and_original_stays(dataset):
 def test_detector_failure_preserves_annotation_and_has_no_success(dataset,monkeypatch):
     _,did,_=dataset
     monkeypatch.setattr(PIPE,'prelabel_and_route',lambda *a,**k:{'stages':{'prelabel':{'status':'failed','message':'fake detector failure'}}})
-    result=DS.process_item(ROOT,did,'one','annotation')
+    result=DS.process_item(ROOT,did,'one','annotation',scoring_method='reference')
     assert result['outcome']=='ANNOTATION_UNSCORED' and result['decision']['route'] is None
     assert result['decision']['boxes'][0]['p_tp'] is None
     assert DS.get_item(ROOT,did,'one')['annotation_original']['boxes'][0]['xyxy']==[10.,10.,40.,50.]

@@ -1,6 +1,6 @@
 {
   "schema_version": "m31.ace.profiles.v1",
-  "note": "Runtime chấm từ S1 + CLC + policy và correction artifact nếu có; không đọc GT/S3. Lượt detector bổ sung chỉ chạy khi người dùng yêu cầu tìm vùng nghi thiếu.",
+  "note": "Mặc định chấm bằng S1/đặc trưng PAL5 + CLC + correction estimator khi tương thích, không đọc GT/S3. Đối chiếu model là tùy chọn reference riêng do người dùng chọn, không tự fallback hoặc gộp điểm.",
   "profiles": [
     {
       "name": "bdd10_round5",

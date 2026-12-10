@@ -1,10 +1,10 @@
-/** AutoCVAT v2.23.0 — BBox and PAL assessment review. */
+/** AutoCVAT v2.23.1 — BBox and PAL assessment review. */
 (function () {
     'use strict';
     window.__AUTOCVAT_CLEANUP__?.();
     document.getElementById('autocvat-widget-root')?.remove();
     document.getElementById('autocvat-styles')?.remove();
-    const APP_VERSION = '2.23.0';
+    const APP_VERSION = '2.23.1';
     const CONFIG = {serverUrl: localStorage.getItem('autocvat_server_url') || 'http://127.0.0.1:5000'};
     const state = {labels: [], job: null, preview: null, imageUrl: null, busy: false};
     const UNDO_KEY = 'autocvat_bbox_undo_v1';
@@ -97,19 +97,24 @@
                             <option value="xml">Tải annotation XML lên</option>
                         </select></label>
                         <p id="autocvat-review-source-help" class="note">Ảnh và nhãn lấy từ Job CVAT đang mở.</p>
+                        <label>2. Cách chấm <select id="autocvat-review-method">
+                            <option value="clc">CLC theo kế hoạch (mặc định)</option>
+                            <option value="reference">Đối chiếu model — thử nghiệm</option>
+                        </select></label>
+                        <p id="autocvat-review-method-help" class="note">CLC cần đặc trưng đúng box từ PAL5. Thiếu dữ liệu sẽ báo chưa chấm được.</p>
                         <label id="autocvat-review-upload" hidden>Chọn annotation XML <input id="autocvat-xml-file" type="file" accept=".xml"></label>
                         <details class="autocvat-subcard"><summary>Bộ chấm &amp; cấu hình</summary>
-                        <label>Bộ chấm <select id="autocvat-ace-profile"><option value="">Chờ kết nối</option></select></label>
+                        <label>Profile / vòng model <select id="autocvat-ace-profile"><option value="">Chờ kết nối</option></select></label>
                         <p id="autocvat-ace-profile-info" class="note"></p>
                         <details><summary>Chi tiết kỹ thuật</summary><p id="autocvat-ace-profile-tech" class="note"></p><p id="autocvat-ace-provenance" class="note"></p></details>
                         </details>
                         <div class="autocvat-btn-grid">
-                            <button id="autocvat-ace-eval-job" class="primary">2. Chấm cả Job</button>
+                            <button id="autocvat-ace-eval-job" class="primary">3. Chấm cả Job</button>
                             <button id="autocvat-ace-eval-frame">Chấm ảnh đang mở</button>
                         </div>
                         <button id="autocvat-xml-stop" type="button">Dừng chấm</button>
                         <div id="autocvat-xml-panel" class="autocvat-subcard" hidden>
-                            <h3>3. Xem kết quả &amp; duyệt nhãn</h3>
+                            <h3>4. Xem kết quả &amp; duyệt nhãn</h3>
                             <p id="autocvat-review-results-help" class="note">Công sửa được tính trên nhãn gốc, trước khi chọn giữ hoặc loại box.</p>
                             <details class="autocvat-subcard"><summary>Tác vụ phiên</summary>
                             <div class="autocvat-btn-row">
@@ -311,6 +316,7 @@
                             <h3 id="autocvat-ops-title">B. Tuyến đề xuất</h3>
                             <span id="autocvat-ops-badge" class="ops-badge"></span>
                         </div>
+                        <p id="autocvat-ops-scoring-method" class="autocvat-info-box"></p>
                         <div class="review-workspace">
                             <section class="review-preview" aria-label="Preview ảnh và box">
                         <h3>Bản nháp</h3>
@@ -2007,7 +2013,8 @@
     const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
         unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
     const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
-        correction: 'Correction estimator', ops_policy: 'Policy vận hành', annotation_review: 'Đánh giá annotation tải lên'};
+        correction: 'Correction estimator', ops_policy: 'Policy vận hành', annotation_review: 'Chấm annotation bằng CLC',
+        annotation_review_reference:'Đối chiếu model (tùy chọn thử nghiệm)'};
     const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
         unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
     function aceIsScored(res) {
@@ -4099,6 +4106,10 @@
     function opsRender() {
         const cur = ops.cur; if (!cur) return;
         const d = cur.decision;
+        const reference=cur.scoringMethod==='reference' || d.scorer?.score_kind==='reference_agreement';
+        element('ops-scoring-method').textContent=reference ?
+            'Đối chiếu model — thử nghiệm. Điểm khớp và thao tác gợi ý, không phải CLC/correction estimator.' :
+            'CLC theo kế hoạch · công sửa từ correction estimator PAL5 khi có đặc trưng hợp lệ.';
         element('ops-panel').hidden = false;
         element('ops-title').textContent = cur.imageName || `Ảnh ${cur.frame}`;
         const badge = element('ops-badge'); badge.dataset.route = d.route || 'none';
@@ -4106,14 +4117,14 @@
         const stagesHost = element('ops-stages'); stagesHost.replaceChildren();
         stagesHost.appendChild(el('div', aceOutcomeText(cur), {className: 'ops-outcome', 'data-outcome': cur.outcome || ''}));
         for (const line of aceStageLines(cur.stages)) stagesHost.appendChild(el('div', line));
-        element('ops-validation').textContent = cur.xmlSessionId ? 'Điểm đối chiếu với model, không phải độ chính xác.' : ACE_MODEL_WARNING;
+        element('ops-validation').textContent = reference ? 'Điểm đối chiếu với model, không phải độ chính xác.' : 'p_tp từ CLC chưa hiệu chỉnh; không phải confidence detector. '+ACE_MODEL_WARNING;
         element('ops-why').textContent = aceRouteWhy(d);
         const ul = element('ops-reasons'); ul.replaceChildren();
         for (const r of d.reasons) ul.appendChild(el('li', r.text + (r.detail ? ' — ' + [].concat(r.detail).join('; ') : '') +
             (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '')));
         const im = d.image, e = d.estimates, v = e.values || {}, cs = e.component_status || {};
         renderReviewMetrics(element('ops-scorecards'), {quality:im.quality_score,values:v,components:cs,
-            available:aceIsScored(cur) && !d.auto_blocked,reference:!!cur.xmlSessionId});
+            available:aceIsScored(cur) && !d.auto_blocked,reference});
         const comp = k => v[k] == null ? '—' : fmt(v[k], 1);
         if (!aceIsScored(cur)) {
             // nothing was evaluated: never show 0/0 or effort numbers as if it were a result
@@ -4272,6 +4283,7 @@
         ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
             xmlSessionId: res.xml_session_id || null, profile: res.profile,
             annotationSource:res.annotation_source || (res.xml_session_id ? 'xml' : 'detector'),
+            scoringMethod:res.scoring_method || 'clc',
             edits: dr?.edits || {}, reviewedOriginal: new Set(dr?.reviewed_original_ids || []),
             addedIds: new Set(dr?.added_candidate_ids || []), candidates: res.missing_candidates || [],
             width: res.image_width, height: res.image_height, decision: d, route: dr?.route || d.route || 'Manual',
@@ -4616,12 +4628,16 @@
     // JSON transport also works through the HTTPS extension bridge (no multipart loss).
     const xmlReview = {session: null, stop: false, errors:new Map()};
     EXCLUSIVE_IDS.push('xml-upload', 'xml-all', 'xml-save', 'ace-open-upload');
-    const xmlStorageKey = job => `autocvat_xml_review_${job}`;
+    const reviewScoringMethod=()=>element('review-method').value || 'clc';
+    const xmlStorageKey = job => `autocvat_xml_review_${job}_${reviewScoringMethod()}`;
     function reviewSourceChanged() {
         if (!xmlCheckLeaving()) { element('review-source').value=xmlReview.session?.annotation_source || 'xml'; return false; }
         const source=element('review-source').value;
         element('review-upload').hidden=source!=='xml';
-        element('ace-eval-job').textContent=source==='xml' ? '2. Chấm tất cả ảnh trong XML' : '2. Chấm cả Job';
+        element('ace-eval-job').textContent=source==='xml' ? '3. Chấm tất cả ảnh trong XML' : '3. Chấm cả Job';
+        element('review-method-help').textContent=reviewScoringMethod()==='reference' ?
+            'Thử nghiệm: điểm khớp với YOLOv8m, không phải p_tp CLC; công sửa là proxy đối chiếu, không phải estimator theo kế hoạch.' :
+            'CLC cần confidence và pre_nms_count của đúng box PAL5. Không mượn điểm box khác, không tự chuyển sang đối chiếu khi thiếu dữ liệu.';
         element('review-source-help').textContent=source==='xml' ? 'Ảnh lấy từ CVAT; nhãn lấy đúng từ XML bạn tải lên. Chưa nhập nhãn vào CVAT.' :
             'Ảnh và nhãn lấy từ Job CVAT đang mở. Hãy Save trên CVAT trước khi chấm.';
         if (ops.cur?.xmlSessionId) { ops.cur.viewport?.destroy(); if(ops.cur.imageUrl)URL.revokeObjectURL(ops.cur.imageUrl); ops.cur=null; element('ops-panel').hidden=true; }
@@ -4633,7 +4649,7 @@
     async function reviewStart(scope) {
         try {
             if (!xmlCheckLeaving()) return;
-            const source=element('review-source').value || 'cvat';
+            const source=element('review-source').value || 'cvat',method=reviewScoringMethod();
             const frames=await jobFrames(), job=String(state.job.id), profile=profileName();
             if (source==='cvat') {
                 await assertSavedContext(job);
@@ -4642,13 +4658,14 @@
                 if (!selected.length) throw new Error('Không tìm thấy ảnh đang mở trong Job.');
                 element('xml-panel').hidden=false; xmlMessage('Đang lấy đúng nhãn hiện tại trên CVAT…');
                 const s=await backendJson('/m31/ace/review/cvat',{method:'POST',headers:{'Content-Type':'application/json'},
-                    body:JSON.stringify({profile,job_id:job,frames:selected,labels:state.labels,annotations,annotation_digest:annotationDigest(annotations)})});
-                if (String(getJobIdFromUrl())!==job || profileName()!==profile) throw new Error('Job/bộ chấm đã đổi. Chấm lại.');
+                    body:JSON.stringify({profile,job_id:job,frames:selected,labels:state.labels,annotations,annotation_digest:annotationDigest(annotations),scoring_method:method})});
+                if (String(getJobIdFromUrl())!==job || profileName()!==profile || reviewScoringMethod()!==method) throw new Error('Job/bộ chấm đã đổi. Chấm lại.');
+                if(s.scoring_method!==method)throw new Error('Backend chưa xác nhận đúng cách chấm. Khởi động lại backend mới.');
                 xmlReview.session=s;
                 xmlReview.errors.clear();
             } else {
                 const file=element('xml-file').files?.[0];
-                if (!xmlReview.session || xmlReview.session.annotation_source==='cvat' || file!==xmlReview.file) await xmlUpload();
+                if (!xmlReview.session || xmlReview.session.annotation_source==='cvat' || xmlReview.session.scoring_method!==method || file!==xmlReview.file) await xmlUpload();
             }
             element('xml-panel').hidden=false;
             if (scope==='image') {
@@ -4674,12 +4691,13 @@
     function reviewRenderSummary() {
         const host=element('review-dataset-summary');host.replaceChildren();
         const s=xmlReview.session,b=s?.before_tool;if(!b)return;
-        host.appendChild(el('h3','Toàn bộ nhãn đầu vào — trước khi lọc'));
+        const reference=s.scoring_method==='reference';
+        host.appendChild(el('h3',reference?'Đối chiếu thử nghiệm — trước khi lọc':'CLC theo kế hoạch — công sửa trước lọc'));
         host.appendChild(el('p',`Đã xử lý ${b.n_processed}/${b.n_images} ảnh · ${b.n_scored_boxes}/${b.n_boxes_processed} box có điểm.`,{className:'note'}));
         if(s.n_job_frames>s.frames.length)host.appendChild(el('p',`Nguồn nhãn có ${s.frames.length}/${s.n_job_frames} ảnh của Job; ảnh ngoài nguồn này chưa được đánh giá.`,{className:'note'}));
         const metrics=el('div',null,{className:'review-metrics'}),values={},components={};
         for(const [k,v] of Object.entries(b.metrics||{})){values[k]=v.value;components[k]=v.status;}
-        renderReviewMetrics(metrics,{quality:b.quality_score,values,components,reference:true});host.appendChild(metrics);
+        renderReviewMetrics(metrics,{quality:b.quality_score,values,components,reference});host.appendChild(metrics);
         host.appendChild(el('p',b.note,{className:'note'}));
         element('review-results-help').textContent=s.annotation_source==='cvat' ?
             'Chấm nhãn đang có trên CVAT. Lưu lựa chọn review không ghi thêm nhãn; sửa trên CVAT rồi chấm lại.' :
@@ -4789,6 +4807,7 @@
         if (!session) throw new Error('Chọn XML và bấm Đọc XML trước.');
         if (String(getJobIdFromUrl()) !== session.job_id) throw new Error('Job đã đổi. Mở lại XML cho đúng Job.');
         if (profileName() !== session.profile) throw new Error('Bộ chấm đã đổi. Chọn đúng profile của phiên XML hoặc đọc lại XML.');
+        if(session.scoring_method!==reviewScoringMethod())throw new Error('Cách chấm đã đổi. Tạo phiên mới, không trộn kết quả hai phương pháp.');
     }
     function xmlRenderList() {
         const s = xmlReview.session, host = element('xml-list'); host.replaceChildren();
@@ -4814,6 +4833,7 @@
         try {
             const s = await backendJson(`/m31/ace/xml/${encodeURIComponent(sid)}?job_id=${encodeURIComponent(job)}`);
             if (String(getJobIdFromUrl()) !== String(job)) return;
+            if(s.requires_method_selection || s.scoring_method!==reviewScoringMethod())throw new Error('Phiên cũ/chế độ khác: chọn cách chấm và tạo phiên mới.');
             xmlReview.session = s; xmlRenderList();
             xmlMessage('Đã mở lại phiên XML. Chọn ảnh để xem điểm/bản nháp đã lưu; chưa ghi CVAT.');
         } catch (error) { xmlMessage('Không mở lại được phiên XML: ' + error.message + '. Bạn có thể chọn lại XML.'); }
@@ -4823,11 +4843,12 @@
         const file = element('xml-file').files?.[0];
         if (!file || !file.name.toLowerCase().endsWith('.xml')) throw new Error('Chọn file .xml CVAT for images.');
         if (file.size > 20 * 1024 * 1024) throw new Error('XML tối đa 20 MB.');
-        const profile = profileName(), frames = await jobFrames(), job = String(state.job.id);
+        const profile = profileName(), frames = await jobFrames(), job = String(state.job.id), method=reviewScoringMethod();
         xmlMessage('Đang kiểm tra tên ảnh và kích thước XML với Job…');
         const s = await backendJson('/m31/ace/xml', {method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({profile, job_id: job, frames, filename: file.name, xml_text: await file.text()})});
-        if (String(getJobIdFromUrl()) !== job || profileName() !== profile) throw new Error('Job/profile đã đổi, mở lại phiên XML.');
+            body: JSON.stringify({profile, job_id: job, frames, filename: file.name, xml_text: await file.text(),scoring_method:method})});
+        if (String(getJobIdFromUrl()) !== job || profileName() !== profile || reviewScoringMethod()!==method) throw new Error('Job/profile/cách chấm đã đổi, mở lại phiên XML.');
+        if(s.scoring_method!==method)throw new Error('Backend chưa xác nhận đúng cách chấm. Khởi động lại backend mới.');
         xmlReview.session = s; localStorage.setItem(xmlStorageKey(job), s.session_id);
         xmlReview.file=file; element('xml-panel').hidden=false;
         xmlReview.errors.clear();
@@ -4845,8 +4866,9 @@
         xmlAssertContext(s);
         const res = await backendJson(`/m31/ace/xml/${s.session_id}/frame`, {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({job_id: s.job_id, frame: f.frame, name: f.name, image_base64,
-                ...(annotations ? {annotation_digest:annotationDigest(annotations)} : {})})});
+                scoring_method:s.scoring_method,...(annotations ? {annotation_digest:annotationDigest(annotations)} : {})})});
         xmlAssertContext(s);
+        if(res.scoring_method!==s.scoring_method)throw new Error('Kết quả trả về sai cách chấm, không sử dụng.');
         Object.assign(f, {processed: true, route: res.decision.route, outcome: res.outcome, draft: res.draft,before_tool:res.before_tool});
         return {res, image_base64};
     }
@@ -4908,6 +4930,11 @@
             try { await fn(); } catch (error) { xmlMessage(error.message); throw error; }
         }));
     element('review-source').value='cvat';
+    element('review-method').value='clc';
+    element('review-method').addEventListener('change',()=>{
+        const previous=xmlReview.session?.scoring_method || 'clc';
+        if(!reviewSourceChanged())element('review-method').value=previous;
+    });
     element('review-source').addEventListener('change', reviewSourceChanged);
     for(const [id,delta]of [['review-prev',-1],['review-next',1]])element(id).addEventListener('click',()=>exclusive(async()=>{
         const s=xmlReview.session;if(!s||!xmlCheckLeaving())return;
