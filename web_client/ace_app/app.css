@@ -42,8 +42,25 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .badge { font-weight: 700; border: 2px solid #111; border-radius: 4px; padding: 1px 8px; }
 .badge[data-route="Full"] { background: #dcfce7; } .badge[data-route="Hybrid"] { background: #fef3c7; } .badge[data-route="Manual"] { background: #e5e7eb; }
 .boxes { max-height: 360px; overflow: auto; font-size: 12px; }
-.brow { display: grid; grid-template-columns: 22px 1fr; gap: 4px; padding: 3px 0; border-bottom: 1px solid #e5e7eb; }
+.brow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; border-bottom: 1px solid #e5e7eb; }
+.brow > div:first-child { flex: 1 1 260px; }
 .brow[data-active="true"] { background: #e0f2fe; }
-.brow .edit { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; }
+.brow .edit { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; }
 .brow .edit input { width: 64px; }
 .err { color: #b91c1c; }
+
+.why { margin: 4px 0; }
+.effort { margin: 4px 0; padding-left: 18px; }
+.notice:empty { display: none; }
+.notice { background: #fff7ed; padding: 4px 6px; border-radius: 4px; }
+.manual { background: #eff6ff; padding: 6px; border-radius: 4px; }
+.badge[data-route="none"] { border-style: dotted; }
+.tag { font-weight: 700; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; }
+.tag[data-kind="review"] { border-style: dashed; } .tag[data-kind="exclude"], .tag[data-kind="raw"] { border-style: dotted; }
+.ob span { font-size: 13px; line-height: 1.2; white-space: nowrap; }
+details.tech { margin-top: 8px; }
+
+/* labels on the image: hidden by default (no overlap); shown on hover/selection or with "Hiện điểm trên ảnh" */
+#overlay .ob span { display: none; }
+#overlay .ob:hover span, #overlay .ob[data-active="true"] span, #overlay.labels .ob span { display: block; }
+#overlay .ob:hover, #overlay .ob[data-active="true"] { z-index: 3; }

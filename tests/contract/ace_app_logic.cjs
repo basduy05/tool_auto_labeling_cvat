@@ -1,49 +1,76 @@
-// Standalone app logic (web_client/ace_app/app.js) + shared status texts. No DOM, no server.
+// Standalone ACE Review logic (web_client/ace_app/app.js) + shared status texts. No DOM, no server.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
 const ctx = vm.createContext({console, JSON, Math, Number, Set, Map, Object, Array, String});
 vm.runInContext(fs.readFileSync('web_client/src/shared/ace-status.js.part', 'utf8') +
-    '\n;globalThis.S = {ACE_OUTCOME_VI, aceIsScored, aceOutcomeText, aceStageLines, acePreflightLines, aceCapabilityText, aceBoxTag, aceBoxPercent};', ctx);
+    '\n;globalThis.S = {ACE_OUTCOME_VI, aceIsScored, aceOutcomeText, aceStageLines, acePreflightLines, aceCapabilityText, aceBoxTag, aceBoxPercent, aceEffortLines, aceRouteWhy, aceRouteBadge};', ctx);
 vm.runInContext(fs.readFileSync('web_client/ace_app/app.js', 'utf8'), ctx);
 const L = ctx.aceAppLogic, S = ctx.S;
 const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));   // values cross the vm realm
 
-const box = (id, decision, p, xyxy, codes = []) => ({box_id: id, class_name: 'car', xyxy, p_tp: p, conf: .9, decision, reason_codes: codes});
+const codes = {keep: ['high_p_tp'], review: ['mid_p_tp'], exclude: ['low_p_tp']};
+const box = (id, decision, p, xyxy, extra = []) => ({box_id: id, class_name: 'car', xyxy, p_tp: p, conf: .9, decision,
+    reason_codes: extra.includes('invalid_geometry') ? extra : (p == null ? ['no_score'] : [...(codes[decision] || []), ...extra])});
 const dec = (over = {}) => ({route: 'Hybrid', auto_blocked: false, allowed_routes: {Full: true, Hybrid: true, Manual: true},
     boxes: [box('k', 'keep', .95, [0, 0, 10, 10]), box('r', 'review', .6, [20, 0, 30, 10]), box('x', 'exclude', .2, [40, 0, 50, 10]),
-        box('g', 'exclude', .9, [60, 10, 55, 5], ['invalid_geometry'])],
+        box('g', 'exclude', null, [60, 10, 55, 5], ['invalid_geometry'])],
     draft: {Full: ['k', 'r', 'x'], Hybrid: ['k'], Manual: []},
-    image: {quality_score: 80, keep_fraction: .25, keep_fraction_label: 'Tỷ lệ box đạt ngưỡng giữ', n_keep: 1, n_boxes: 4},
-    estimates: {label: 'Công sửa ước lượng trên pre-label gốc', status: 'available', values: {total_edit_units: 3, add_boxes: 1}}, ...over});
-const scoredStages = {scoring: {status: 'ok', message: 'ok'}};
+    image: {quality_score: 80, keep_fraction: .25, n_keep: 1, n_boxes: 4},
+    estimates: {status: 'available', values: {total_edit_units: 3, add_boxes: 1, delete_boxes: 1, edited_boxes: 1}, component_status: {}}, ...over});
+const blocked = over => dec({route: null, auto_blocked: true, allowed_routes: {Full: false, Hybrid: false, Manual: true},
+    boxes: [box('k', 'review', null, [0, 0, 10, 10]), box('r', 'review', null, [20, 0, 30, 10])], draft: {Full: ['k', 'r'], Hybrid: [], Manual: []}, ...over});
+const draftOf = (route, sel = [], extra = {}) => ({route, selected: new Set(sel), edits: {}, reason: '', ...extra});
 
-// selection: Hybrid limited to sendable; blocked/Manual send nothing
+// selection: Hybrid limited to sendable; Manual / no route / disallowed route send nothing
 let d = dec();
-let draft = {route: 'Hybrid', selected: new Set(['k', 'r', 'g', 'zzz']), edits: {}, reason: ''};
-same([...L.sentIds(d, draft)].sort(), ['k', 'r'], 'invalid-geometry box and unknown ids are never sent');
-assert.equal(L.sentIds(d, {...draft, route: 'Manual'}).size, 0);
-same([...L.sentIds(d, {...draft, route: 'Full'})].sort(), ['k', 'r', 'x']);
-assert.equal(L.sentIds(dec({auto_blocked: true}), {...draft, route: 'Hybrid'}).size, 0);
-assert.equal(L.isOverride(d, draft), true);
-assert.equal(L.isOverride(d, {route: 'Hybrid', selected: new Set(['k'])}), false);
+same([...L.sentIds(d, draftOf('Hybrid', ['k', 'r', 'g', 'zzz']))].sort(), ['k', 'r']);
+assert.equal(L.sentIds(d, draftOf('Manual', ['k'])).size, 0);
+assert.equal(L.sentIds(d, draftOf(null, ['k'])).size, 0);
+same([...L.sentIds(d, draftOf('Full'))].sort(), ['k', 'r', 'x']);
+assert.equal(L.sentIds(blocked(), draftOf('Hybrid', ['k'])).size, 0, 'unscored detector prediction is never sent');
+// the user's own unscored annotation may be sent by hand (allowed by the server) but needs a reason
+const own = blocked({allowed_routes: {Full: true, Hybrid: true, Manual: true}, unscored_send_allowed: true});
+assert.equal(L.sentIds(own, draftOf('Hybrid', ['k'])).size, 1);
+assert.equal(L.isOverride(own, draftOf('Hybrid', ['k'])), false);
+assert.equal(L.needsReason(own, draftOf('Hybrid', ['k'])), true);
+assert.equal(L.needsReason(own, draftOf('Manual')), false);
+assert.equal(L.isOverride(d, draftOf('Hybrid', ['k', 'r'])), true);
+assert.equal(L.isOverride(d, draftOf('Hybrid', ['k'])), false);
+
+// Full: leaving one box out turns the draft into Hybrid; Hybrid emptied suggests Manual
+let dr = draftOf('Full');
+L.toggle(d, dr, 'r');
+assert.equal(dr.route, 'Hybrid'); same([...L.sentIds(d, dr)].sort(), ['k', 'x']);
+assert.ok(dr.notice.includes('chuyển sang Hybrid') && dr.dirty);
+dr = draftOf('Hybrid', ['k']); L.toggle(d, dr, 'k');
+assert.ok(dr.notice.includes('Manual') && L.sentIds(d, dr).size === 0);
+assert.throws(() => L.toggle(d, draftOf('Manual'), 'k'));
+assert.throws(() => L.toggle(d, draftOf('Hybrid', []), 'g'), 'invalid box cannot be kept');
+// back to Hybrid from Manual: the policy kept set again
+dr = draftOf('Manual'); L.setRoute(d, dr, 'Hybrid'); same([...L.sentIds(d, dr)], ['k']);
 
 // draft body: Hybrid selection list; edits only kept for boxes actually sent
-draft = {route: 'Hybrid', selected: new Set(['k']), edits: {k: {class_name: 'truck'}, r: {class_name: 'bus'}}, reason: 'lý do'};
-const body = L.draftBody({decision: d, result_id: 'R1'}, draft, 'detector');
+dr = {route: 'Hybrid', selected: new Set(['k']), edits: {k: {class_name: 'truck'}, r: {class_name: 'bus'}}, reason: 'lý do'};
+const body = L.draftBody({decision: d, result_id: 'R1'}, dr, 'detector');
 same(body.selected_box_ids, ['k']); same(Object.keys(body.edits), ['k']); assert.equal(body.result_id, 'R1');
 
-// overlay, draft view: words not only colours; edited coords used; invalid shown as error
-draft = {route: 'Hybrid', selected: new Set(['k']), edits: {k: {xyxy: [1, 1, 9, 9]}}};
-const ov = L.overlayItems({}, 'detector', 'draft', {decision: d}, draft);
+// overlay, draft view: words + score/100, edited coords used, invalid shown as error
+dr = {route: 'Hybrid', selected: new Set(['k']), edits: {k: {xyxy: [1, 1, 9, 9]}}};
+const ov = L.overlayItems({}, 'detector', 'draft', {decision: d}, dr);
 const byId = Object.fromEntries(ov.map(o => [o.box_id, o]));
-assert.equal(byId.k.tag, 'GỬI (đã sửa)'); same(byId.k.xyxy, [1, 1, 9, 9]); assert.equal(byId.k.kind, 'send');
+assert.equal(byId.k.tag, 'GIỮ (đã sửa) · car · 95/100'); same(byId.k.xyxy, [1, 1, 9, 9]); assert.equal(byId.k.kind, 'send');
 assert.ok(byId.k.title.includes('không còn hợp lệ'));
-assert.equal(byId.r.tag, 'XEM LẠI'); assert.equal(byId.x.tag, 'KHÔNG GỬI'); assert.equal(byId.g.kind, 'bad');
-// blocked decision: predictions still drawn, as CHƯA CHẤM
-const ovb = L.overlayItems({}, 'detector', 'draft', {decision: dec({auto_blocked: true})}, {route: 'Manual', selected: new Set(), edits: {}});
-assert.equal(ovb.filter(o => o.tag === 'CHƯA CHẤM').length, 3);
+assert.equal(byId.r.tag, 'CẦN KIỂM TRA (chưa dùng) · car · 60/100'); assert.equal(byId.x.tag, 'KHÔNG DÙNG · car · 20/100');
+assert.equal(byId.g.kind, 'bad'); assert.ok(byId.g.tag.includes('chưa có điểm') && !byId.g.tag.includes('0/100'));
+// Manual: preview has no box unless "Xem nhãn gốc"
+assert.equal(L.overlayItems({}, 'detector', 'draft', {decision: d}, draftOf('Manual')).length, 0);
+const shown = L.overlayItems({}, 'detector', 'draft', {decision: d}, draftOf('Manual', [], {showOriginal: true}));
+assert.equal(shown.length, 4); assert.ok(shown.every(o => o.tag.startsWith('GỐC (không dùng)')));
+// no recommendation: boxes drawn as CHƯA CÓ ĐIỂM, never a score
+const ovb = L.overlayItems({}, 'detector', 'draft', {decision: blocked()}, draftOf(null));
+assert.ok(ovb.length === 2 && ovb.every(o => o.tag.startsWith('CHƯA CÓ ĐIỂM') && o.tag.endsWith('chưa có điểm')));
 // original view of an uploaded annotation keeps the user's boxes, flags issues
 const item = {annotation_original: {boxes: [{box_id: 'a0', xyxy: [1, 2, 3, 4], label_raw: 'car', confidence: null, issues: []},
     {box_id: 'a1', xyxy: [5, 5, 2, 9], label_raw: 'unicorn', issues: ['unsupported_class', 'invalid_geometry']}]}};
@@ -54,12 +81,28 @@ same(ovo[0].xyxy, [1, 2, 3, 4]);
 // overlay coordinates are percentages of the original image size (zoom/resize safe)
 same(S.aceBoxPercent([128, 72, 256, 144], 1280, 720), {left: 10, top: 10, width: 10, height: 10});
 
-// metrics: unscored never shows 0/0 or effort numbers
+// box line: score/100 + verdict + plain reason; unscored -> "Chưa có điểm", no score-based reason
+assert.equal(L.boxLine(d, d.boxes[0]), 'car · Điểm đánh giá: 95/100 · Nên giữ (điểm cao)');
+assert.equal(L.boxLine(d, d.boxes[1]), 'car · Điểm đánh giá: 60/100 · Cần kiểm tra (điểm ở mức chưa chắc)');
+assert.equal(L.boxLine(blocked(), blocked().boxes[0]), 'car · Chưa có điểm');
+
+// counts / metrics: unscored never shows 0/0
 assert.ok(L.metricsText({stages: {scoring: {status: 'blocked'}}, decision: dec()}).startsWith('Chưa đánh giá'));
 assert.ok(!L.metricsText({stages: {scoring: {status: 'unsupported'}}, decision: dec()}).includes('0/0'));
-assert.ok(L.metricsText({stages: scoredStages, decision: dec()}).includes('(1/4)'));
-assert.ok(L.countsText({decision: dec({auto_blocked: true})}, {route: 'Manual', selected: new Set(), edits: {}}).includes('gửi 0 box'));
-assert.ok(L.countsText({decision: d}, {route: 'Hybrid', selected: new Set(['k']), edits: {}}).includes('không trừ đi box bị loại'));
+assert.ok(L.metricsText({stages: {scoring: {status: 'ok'}}, decision: dec()}).includes('1/4 box nên giữ'));
+assert.ok(L.countsText({decision: blocked()}, draftOf(null)).startsWith('Chưa chọn tuyến'));
+assert.ok(L.countsText({decision: d}, draftOf('Manual')).includes('dùng 0 box'));
+assert.ok(L.countsText({decision: d}, draftOf('Hybrid', ['k'])).includes('sẽ dùng 1 box · không dùng 3 box'));
+// server draft: no recommendation -> no route chosen
+assert.equal(L.draftFromServer({decision: blocked(), draft: {route: null, saved: false}}).route, null);
+assert.equal(L.draftFromServer({decision: d, draft: {route: 'Manual', saved: true}}).route, 'Manual');
+
+// shared texts: no recommendation is not a Manual verdict; effort never 0 for a missing part
+assert.equal(S.aceRouteBadge(blocked()), 'Chưa có đề xuất tự động');
+const eff = S.aceEffortLines({values: {delete_boxes: 1, edited_boxes: null, add_boxes: 2, total_edit_units: 3}, component_status: {edited_boxes: 'unavailable'}});
+assert.equal(eff.lines[1], 'Dự kiến sửa: chưa ước lượng được');
+assert.equal(eff.lines[3], 'Tổng khoảng 3 đơn vị sửa');
+assert.ok(S.aceRouteWhy(dec({reasons: [{code: 'HYBRID_OK'}, {code: 'ADD_HIGH'}]})).includes('bỏ sót'));
 
 // status texts: HTTP 200 is not "scored"; each outcome has its own distinct text
 assert.equal(S.aceIsScored({stages: {scoring: {status: 'blocked'}}}), false);
@@ -73,5 +116,4 @@ const pf = {components: {detector: {status: 'ok', message: 'ok'}, extractor: {st
     ops_policy: {status: 'missing', message: 'Thiếu file', fix: 'chạy ace_ops_policy'}}, capabilities: {prelabel: true, score: false, route_full_hybrid: false}};
 const lines = S.acePreflightLines(pf);
 assert.ok(lines[1].startsWith('✗') && lines[1].includes('chạy prenms_validate'));
-assert.equal(S.aceCapabilityText(pf), 'Chỉ tạo được pre-label để xem; chưa chấm được nên chỉ cho Manual.');
-console.log('PASS: standalone app logic (selection, override, draft body, overlay tags/coords, unscored metrics, distinct outcomes, preflight)');
+console.log('PASS: standalone ACE Review logic (selection, Full→Hybrid on exclusion, Manual empty preview + original on demand, no recommendation ≠ Manual, reasons, score/100, effort never 0, overlay coords, distinct outcomes, preflight)');

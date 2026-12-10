@@ -85,7 +85,7 @@ def test_detector_blocked_is_not_zero_detection(rt, monkeypatch):
     r = P.prelabel_and_route(rt, data, decode(data), "img1", loader=loader_for(FakeDetector([])))
     assert r["outcome"] == "PRELABEL_NOT_RUN"
     assert r["stages"]["prelabel"]["status"] == "not_run" and r["stages"]["prelabel"]["message"].startswith("Chưa tạo pre-label:")
-    assert r["stages"]["scoring"]["status"] == "not_run" and r["decision"]["route"] == "Manual" and r["decision"]["auto_blocked"]
+    assert r["stages"]["scoring"]["status"] == "not_run" and r["decision"]["route"] is None and r["decision"]["auto_blocked"]
 
 
 @needs_rt
@@ -221,19 +221,42 @@ def test_upload_keeps_user_boxes_exactly(ds, store):
 
 
 @needs_rt
-def test_unscored_annotation_is_manual_only_and_not_faked(ds):
+def test_unscored_annotation_has_no_recommendation_and_is_not_faked(ds):
     from autocvat.services import ace_dataset as DS
     ds_id, _ = ds
     r = DS.process_item(ROOT, ds_id, "a", "annotation")
+    dec = r["decision"]
     assert r["outcome"] == "ANNOTATION_UNSCORED" and r["stages"]["scoring"]["status"] == "unsupported"
-    assert all(b["p_tp"] is None for b in r["decision"]["boxes"]) and r["score"] is None
-    assert r["decision"]["allowed_routes"]["Hybrid"] is False
+    assert all(b["p_tp"] is None for b in dec["boxes"]) and r["score"] is None
+    # no score -> no automatic verdict (not "Manual = bad image"); nothing is sent until the user chooses
+    assert dec["route"] is None and dec["recommendation"]["status"] == "none"
+    assert r["draft"]["route"] is None and r["draft"]["n_sent"] == 0
+    # the user's own boxes: may be sent by hand (Hybrid/Full) only with a reason; invalid boxes never
+    ok_id = dec["boxes"][0]["box_id"]; bad_id = dec["boxes"][1]["box_id"]   # bad: unsupported class
+    assert dec["allowed_routes"] == {"Full": True, "Hybrid": True, "Manual": True}
+    with pytest.raises(Exception) as e:
+        DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Hybrid", "selected_box_ids": [ok_id]})
+    assert getattr(e.value, "code", "") == "DS_OVERRIDE_REASON"
     with pytest.raises(Exception) as e:
         DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Hybrid",
-                                          "selected_box_ids": [r["decision"]["boxes"][0]["box_id"]], "override_reason": "x"})
+                                          "selected_box_ids": [bad_id], "override_reason": "x"})
     assert getattr(e.value, "code", "") == "DS_ROUTE_REJECTED"
+    dr = DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Hybrid",
+                                          "selected_box_ids": [ok_id], "override_reason": "box tự vẽ, đã kiểm tra"})
+    assert dr["n_sent"] == 1 and dr["sent_boxes"][0]["score_valid"] is False and dr["user_choice_without_recommendation"]
     dr = DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Manual"})
-    assert dr["n_sent"] == 0
+    assert dr["n_sent"] == 0 and dr["override"] is False
+    s = DS.summary(ROOT, ds_id)
+    assert s["counts"]["annotation"]["no_recommendation"] == 1 and s["counts"]["annotation"]["Manual"] == 0
+
+
+def test_unscored_detector_prediction_never_sendable():
+    from m31_core.ace import ops_route as OR
+    pol = {"policy_id": "x", "validated": False, "box": {"keep_min_p_tp": .8, "drop_max_p_tp": .45},
+           "full": {"min_keep_fraction": .8, "max_total_edit_units": 9, "max_add_boxes": 5}, "manual": {"min_edit_to_redraw_ratio": 1}}
+    d = OR.decide(image_id="i", score_status="unavailable", score_row=None, ace={"boxes": [{"box_id": "b", "class_name": "car", "xyxy": [1, 1, 9, 9]}]},
+                  correction=None, policy=pol, classes=["car"])
+    assert d["route"] is None and d["allowed_routes"] == {"Full": False, "Hybrid": False, "Manual": True}
 
 
 @needs_rt
@@ -468,3 +491,32 @@ def test_legacy_hybrid_filter_sends_only_keep():
     assert [b["box_id"] for b in _filtered_boxes_for_item(It, hybrid_filter=True)] == ["k"]
     It.audit = {**It.audit, "route": "Manual"}
     assert _filtered_boxes_for_item(It, hybrid_filter=True) == []
+
+
+@needs_rt
+def test_reset_draft_and_legacy_result_read(ds, store):
+    from autocvat.services import ace_dataset as DS
+    ds_id, _ = ds
+    r = DS.process_item(ROOT, ds_id, "a", "annotation")
+    DS.save_draft(ROOT, ds_id, "a", {"source": "annotation", "result_id": r["result_id"], "route": "Manual"})
+    assert DS.get_item(ROOT, ds_id, "a")["results"]["annotation"]["draft"]["route"] == "Manual"
+    assert DS.reset_draft(ROOT, ds_id, "a", "annotation") == {"reset": True}
+    it = DS.get_item(ROOT, ds_id, "a")
+    assert it["results"]["annotation"]["draft"]["route"] is None and it["annotation_original"]["boxes"][0]["xyxy"] == [10.5, 20.25, 40.5, 60.25]
+    # a result written by the old contract (unscored saved as Manual) is read as "no recommendation"
+    p = Path(store) / "ds" / ds_id / "items" / "a__annotation.json"
+    old = json.loads(p.read_text(encoding="utf-8"))
+    old["decision"]["route"] = "Manual"; old["decision"].pop("recommendation")
+    p.write_text(json.dumps(old), encoding="utf-8")
+    res = DS.get_item(ROOT, ds_id, "a")["results"]["annotation"]
+    assert res["decision"]["route"] is None and res["decision"]["legacy_schema"] and res["draft"]["route"] is None
+
+
+@needs_rt
+def test_cvat_plan_blocks_images_without_a_chosen_route(ds):
+    from autocvat.services import ace_dataset as DS, cvat_apply as CA
+    ds_id, _ = ds
+    DS.process_item(ROOT, ds_id, "a", "annotation")
+    p = CA.plan(ROOT, ds_id, {"source": "annotation", "image_ids": ["a"], "target": {"mode": "existing_job", "job_id": 7}}, client(FakeCVAT()))
+    assert not p["ready"] and "chưa chọn tuyến" in p["items"][0]["problems"][0]
+    assert "không gửi DELETE" in p["existing_annotations"]

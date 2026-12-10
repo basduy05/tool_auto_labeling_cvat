@@ -98,6 +98,10 @@ def bind(_autocvat):
     async def ace_ds_draft(dataset_id: str, image_id: str, request: _autocvat.Request):
         return await call(DS.save_draft, repo_root, dataset_id, image_id, await body_of(request))
 
+    @app.delete("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
+    async def ace_ds_draft_reset(dataset_id: str, image_id: str, source: str = ""):
+        return await call(DS.reset_draft, repo_root, dataset_id, image_id, source)
+
     @app.post("/m31/ace/ds/{dataset_id}/cvat/plan")
     async def ace_ds_cvat_plan(dataset_id: str, request: _autocvat.Request):
         """Read-only: target, frame/label mapping, duplicates, counts. Nothing is written."""

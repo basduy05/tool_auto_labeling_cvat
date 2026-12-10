@@ -153,9 +153,10 @@ def _route(rt: AR.Runtime, stages: Dict[str, Any], *, image_id: str, score_statu
                          correction=correction, policy=pol, classes=rt.manifest.get("class_names") or [],
                          width=width, height=height, binding_errors=list(block_reasons) + (pol_errs if score_status in ("ok", "no_detection") else []))
     if decision["auto_blocked"]:
-        stages["routing"] = _stage("blocked", "Chưa đề xuất Full/Hybrid hợp lệ: " +
-                                   "; ".join((list(block_reasons) + pol_errs) or ["chưa chấm được"]) + ". Chỉ cho phép Manual.",
-                                   route="Manual")
+        stages["routing"] = _stage("blocked", "Chưa có đề xuất tự động: " +
+                                   "; ".join((list(block_reasons) + pol_errs) or ["chưa chấm được"]) +
+                                   ". Prediction chưa chấm không được gửi; chỉ chọn được Manual (không gửi box).",
+                                   route=None)
     else:
         stages["routing"] = _stage("ok", f"Đề xuất {decision['route']} theo {decision['policy']['label'].lower()}.", route=decision["route"])
     return decision

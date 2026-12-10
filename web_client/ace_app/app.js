@@ -5,15 +5,57 @@
 
     // ------------------------------------------------------------------ pure logic
     const logic = {
+        // Box ids the draft sends. No route chosen / Manual -> none. A route the decision does not allow sends nothing.
         sentIds(dec, draft) {
-            if (!dec || dec.auto_blocked || draft.route === 'Manual') return new Set();
+            if (!dec || !draft?.route || draft.route === 'Manual' || !dec.allowed_routes?.[draft.route]) return new Set();
             if (draft.route === 'Full') return new Set(dec.draft.Full);
             return new Set([...draft.selected].filter(id => dec.draft.Full.includes(id)));
         },
+        // Changing the recommendation is an override. Without a recommendation the choice is the user's (not an override).
         isOverride(dec, draft) {
+            if (!dec?.route) return false;
             if (draft.route !== dec.route) return true;
             if (draft.route !== 'Hybrid') return false;
-            return [...draft.selected].sort().join('|') !== [...dec.draft.Hybrid].sort().join('|');
+            return [...logic.sentIds(dec, draft)].sort().join('|') !== [...dec.draft.Hybrid].sort().join('|');
+        },
+        needsReason(dec, draft) {
+            return logic.isOverride(dec, draft) || (!dec?.route && ['Full', 'Hybrid'].includes(draft.route));
+        },
+        // Giữ / Chọn loại. Leaving a box out of Full turns the draft into Hybrid (never "Full" with a part).
+        toggle(dec, draft, boxId) {
+            if (!['Full', 'Hybrid'].includes(draft.route) || !dec.allowed_routes[draft.route] || !dec.draft.Full.includes(boxId))
+                throw new Error('Box này không chọn được trong tuyến hiện tại.');
+            if (draft.route === 'Full') {
+                draft.route = 'Hybrid';
+                draft.selected = new Set(dec.draft.Full.filter(id => id !== boxId));
+                draft.notice = 'Bạn loại một box khỏi Full nên bản nháp chuyển sang Hybrid (chỉ gửi phần đã chọn).';
+            } else {
+                if (draft.selected.has(boxId)) draft.selected.delete(boxId); else draft.selected.add(boxId);
+                draft.notice = logic.sentIds(dec, draft).size ? '' : 'Không còn box nào được giữ: nên chuyển bản nháp sang Manual.';
+            }
+            draft.dirty = true;
+            return draft;
+        },
+        setRoute(dec, draft, route) {
+            draft.route = route || null;
+            if (route === 'Hybrid' && !logic.sentIds(dec, draft).size)
+                draft.selected = new Set(dec.draft.Hybrid.length ? dec.draft.Hybrid : dec.draft.Full);
+            draft.showOriginal = false; draft.notice = ''; draft.dirty = true;
+            return draft;
+        },
+        mark(dec, draft, b) {
+            if (!draft.route) return {kind: 'raw', tag: dec.auto_blocked ? 'CHƯA CÓ ĐIỂM' : 'GỐC'};
+            if (draft.route === 'Manual') return {kind: 'raw', tag: 'GỐC (không dùng)'};
+            if (logic.sentIds(dec, draft).has(b.box_id)) return {kind: 'send', tag: 'GIỮ'};
+            if ((b.reason_codes || []).includes('invalid_geometry')) return {kind: 'bad', tag: 'LỖI TOẠ ĐỘ'};
+            if (b.decision === 'review') return {kind: 'review', tag: 'CẦN KIỂM TRA (chưa dùng)'};
+            return {kind: 'exclude', tag: 'KHÔNG DÙNG'};
+        },
+        boxLine(dec, b) {
+            const scoreBased = ['high_p_tp', 'mid_p_tp', 'low_p_tp', 'no_score'];
+            const codes = dec.auto_blocked || b.p_tp == null ? (b.reason_codes || []).filter(c => !scoreBased.includes(c)) : b.reason_codes;
+            const verdict = aceVerdict(b, dec.auto_blocked), why = aceReasonPlain(codes);
+            return `${b.class_name} · ${aceScoreText(b.p_tp)}${verdict && verdict !== 'Chưa có điểm' ? ' · ' + verdict : ''}${why ? ' (' + why + ')' : ''}`;
         },
         overlayItems(item, source, mode, result, draft) {
             const out = [];
@@ -23,29 +65,27 @@
                         const bad = (b.issues || []).length > 0;
                         if (!Array.isArray(b.xyxy)) continue;
                         out.push({box_id: b.box_id, xyxy: b.xyxy, kind: bad ? 'bad' : 'raw',
-                            tag: bad ? 'LỖI: ' + b.issues.join(', ') : 'GỐC', title: `${b.label_raw} · conf ${b.confidence ?? 'không có'}`});
+                            tag: bad ? 'LỖI: ' + b.issues.join(', ') : 'GỐC', title: `${b.label_raw} · confidence ${b.confidence ?? 'không có'}`});
                     }
                 } else {
                     for (const b of result?.prediction || []) out.push({box_id: b.box_id, xyxy: b.xyxy, kind: 'raw', tag: 'GỐC',
-                        title: `${b.class_name} · conf ${Number(b.conf).toFixed(2)} · pre_nms_count ${b.pre_nms_count ?? 'chưa xác minh'}`});
+                        title: `${b.class_name} · confidence detector ${Number(b.conf).toFixed(2)}`});
                 }
                 return out;
             }
             const dec = result?.decision;
-            if (!dec) return out;
+            if (!dec || !draft) return out;
+            if (draft.route === 'Manual' && !draft.showOriginal) return out;   // Manual: the draft preview has no box
             const sent = logic.sentIds(dec, draft);
             for (const b of dec.boxes) {
                 const e = draft.edits[b.box_id];
                 const xyxy = (sent.has(b.box_id) && e?.xyxy) || b.xyxy;
                 if (!Array.isArray(xyxy) || xyxy.length !== 4) continue;
-                const invalid = (b.reason_codes || []).includes('invalid_geometry');
-                const isSent = sent.has(b.box_id);
-                const kind = invalid ? 'bad' : isSent ? 'send' : dec.auto_blocked ? 'raw' : b.decision === 'exclude' ? 'exclude' : 'review';
-                let tag = invalid ? 'LỖI HÌNH HỌC' : aceBoxTag(b, {sent: isSent, blocked: dec.auto_blocked, raw: false});
-                if (isSent && e) tag += ' (đã sửa)';
-                out.push({box_id: b.box_id, xyxy, kind, tag,
-                    title: `${e?.class_name || b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : b.p_tp.toFixed(2)}` +
-                        (isSent && e ? ' · điểm trước sửa, không còn hợp lệ' : '')});
+                const m = logic.mark(dec, draft, b);
+                const s100 = aceScore100(b.p_tp);
+                out.push({box_id: b.box_id, xyxy, kind: m.kind,
+                    tag: `${m.tag}${sent.has(b.box_id) && e ? ' (đã sửa)' : ''} · ${e?.class_name || b.class_name} · ${s100 == null ? 'chưa có điểm' : s100 + '/100'}`,
+                    title: logic.boxLine(dec, b) + (sent.has(b.box_id) && e ? ' · điểm là điểm trước sửa, không còn hợp lệ' : '')});
             }
             return out;
         },
@@ -58,30 +98,25 @@
                 override_reason: draft.reason || null, edits};
         },
         countsText(result, draft) {
-            const dec = result.decision;
+            const dec = result.decision, n = dec.boxes.length;
             const sent = logic.sentIds(dec, draft);
-            if (dec.auto_blocked) return `Chưa chấm được: ${dec.boxes.length} box chỉ để xem, gửi 0 box. Chỉ được chọn Manual (không gửi box).`;
+            if (!draft.route) return `Chưa chọn tuyến: chưa dùng box nào (${n} box gốc giữ nguyên).`;
+            if (draft.route === 'Manual') return `Manual: bản nháp dùng 0 box, không dùng ${n} box. Annotation gốc không bị xóa.`;
             const nEdit = [...sent].filter(id => draft.edits[id]).length;
-            return `Tuyến ${draft.route}: gửi ${sent.size} box · không gửi ${dec.boxes.length - sent.size}` +
-                (nEdit ? ` · ${nEdit} box đã sửa (điểm của chúng là điểm trước sửa, không còn hợp lệ)` : '') +
-                '. Annotation gốc không bị thay đổi; số công sửa ở trên là ước lượng trên bộ box gốc, không trừ đi box bị loại.';
+            return `${ACE_ROUTE_NAME[draft.route]}: sẽ dùng ${sent.size} box · không dùng ${n - sent.size} box` +
+                (nEdit ? ` · ${nEdit} box đã sửa (điểm cũ của chúng không còn hợp lệ)` : '') + '.';
         },
         metricsText(result) {
-            if (!aceIsScored(result)) return 'Chưa đánh giá: không có điểm chất lượng, tỷ lệ giữ hay ước lượng công sửa.';
-            const d = result.decision, im = d.image, e = d.estimates, v = e.values || {};
-            const f = (x, n = 1) => x == null ? 'chưa hỗ trợ' : Number(x).toFixed(n);
-            return `Điểm chất lượng ảnh ${f(im.quality_score)} · ${im.keep_fraction_label}: ` +
-                `${im.keep_fraction == null ? '—' : Math.round(im.keep_fraction * 100) + '%'} (${im.n_keep}/${im.n_boxes}). ` +
-                `${e.label} [${e.status}]: tổng ${f(v.total_edit_units)} · xóa ${f(v.delete_boxes)} · đổi lớp ${f(v.relabel_operations)} · ` +
-                `chỉnh vị trí ${f(v.resize_operations)} · thêm ${f(v.add_boxes)}` +
-                (e.redraw_estimate != null ? ` · vẽ lại ước lượng ${f(e.redraw_estimate)} (tỷ lệ sửa/vẽ ${f(e.edit_to_redraw_ratio, 2)})` : '') + '.';
+            if (!aceIsScored(result)) return 'Chưa đánh giá: chưa có điểm và chưa ước lượng được công sửa.';
+            const im = result.decision.image;
+            return `${im.n_keep}/${im.n_boxes} box nên giữ (${im.keep_fraction == null ? '—' : Math.round(im.keep_fraction * 100) + '%'}). ${ACE_SCORE_HELP}`;
         },
         draftFromServer(result) {
             const dec = result.decision, dr = result.draft || {};
-            const route = dr.route || dec.route;
+            const route = dr.saved ? dr.route : (dr.route ?? dec.route ?? null);
             const selected = new Set(route === 'Hybrid' && dr.selected_box_ids ? dr.selected_box_ids : dec.draft.Hybrid);
             return {route, selected, edits: JSON.parse(JSON.stringify(dr.edits || {})), reason: dr.override_reason || '', dirty: false,
-                saved: !!dr.saved};
+                saved: !!dr.saved, showOriginal: false, notice: dr.note || ''};
         },
     };
     global.aceAppLogic = logic;
@@ -201,17 +236,18 @@
         const src = source(), c = S.summary.counts[src], n = S.summary.n_images;
         $('counts').textContent = `Nguồn “${$('source').selectedOptions[0].textContent}”: đã xử lý ${c.processed}/${n} ảnh · ` +
             `đã chấm ${c.scored} · chưa chấm được ${c.unscored} · chưa xử lý ${n - c.processed}. Đề xuất: Full ${c.Full} · Hybrid ${c.Hybrid} · ` +
-            `Manual ${c.Manual}. ${S.summary.coverage_note}`;
+            `Manual ${c.Manual} · chưa có đề xuất ${c.no_recommendation ?? 0}. ${S.summary.coverage_note}`;
         const filt = $('filter').value;
         S.order = S.summary.items.filter(it => {
             const s = it.sources[src];
             if (filt === '__none') return !s;
+            if (filt === 'none') return !!s && !s.suggested_route;
             return !filt || s?.suggested_route === filt;
         }).map(it => it.image_id);
         const host = $('image-list'); host.replaceChildren();
         for (const it of S.summary.items.filter(i => S.order.includes(i.image_id))) {
             const s = it.sources[src];
-            const txt = `${it.file_name} · ` + (s ? `${ACE_OUTCOME_SHORT[s.outcome] || s.outcome} · đề xuất ${s.suggested_route}` +
+            const txt = `${it.file_name} · ` + (s ? `${ACE_OUTCOME_SHORT[s.outcome] || s.outcome} · ${s.suggested_route ? 'đề xuất ' + s.suggested_route : 'chưa có đề xuất'}` +
                 (s.draft_saved ? ` · nháp: ${s.chosen_route}${s.override ? ' (override)' : ''}, gửi ${s.n_sent}` : '') : 'chưa xử lý');
             host.appendChild(el('button', txt, {type: 'button', 'data-active': String(S.cur?.image_id === it.image_id),
                 onclick: () => openImage(it.image_id).catch(report)}));
@@ -240,27 +276,39 @@
     function viewMode() { return document.querySelector('input[name="view"]:checked').value; }
     function renderImage() {
         const cur = S.cur; if (!cur) return;
-        const r = cur.result, im = cur.item.image;
+        const r = cur.result;
         $('outcome').dataset.outcome = r?.outcome || '';
         $('outcome').textContent = r ? aceOutcomeText(r) : `Ảnh này chưa được xử lý từ nguồn “${$('source').selectedOptions[0].textContent}”. Bấm “Xử lý ảnh này”.`;
         const st = $('stages'); st.replaceChildren();
         if (r) for (const line of aceStageLines(r.stages)) st.appendChild(el('div', line));
         const badge = $('badge');
+        $('sec-draft').hidden = !r;
         if (r) {
-            const d = r.decision;
-            badge.dataset.route = d.route;
-            badge.textContent = d.auto_blocked ? 'Chỉ MANUAL (chưa chấm được)' : `Đề xuất: ${d.route.toUpperCase()}`;
-            $('policy-label').textContent = `${d.policy.label} · policy ${d.policy.policy_id}. p_tp là điểm CLC (chưa hiệu chỉnh), không phải confidence detector.`;
-            const ul = $('reasons'); ul.replaceChildren();
-            for (const x of d.reasons) ul.appendChild(el('li', x.text + (x.detail ? ' — ' + [].concat(x.detail).join('; ') : '') +
-                (x.value != null ? ` (giá trị ${Number(x.value).toFixed(2)}${x.limit != null ? ', mức ' + Number(x.limit).toFixed(2) : ''})` : '')));
+            const d = r.decision, dr = cur.draft;
+            badge.dataset.route = d.route || 'none';
+            badge.textContent = aceRouteBadge(d);
+            $('why').textContent = aceRouteWhy(d);
+            $('warning').textContent = d.route ? ACE_MODEL_WARNING : '';
+            const eff = $('effort'); eff.replaceChildren();
+            if (!aceIsScored(r)) eff.appendChild(el('li', 'Công sửa: chưa ước lượng được vì ảnh chưa có điểm hợp lệ.'));
+            else { const e = aceEffortLines(d.estimates); for (const l of e.lines) eff.appendChild(el('li', l));
+                eff.appendChild(el('li', `${e.basis} ${ACE_EFFORT_HELP}`, {class: 'note', title: e.detail})); }
             $('metrics').textContent = logic.metricsText(r);
-            for (const opt of $('route').options) opt.disabled = !d.allowed_routes[opt.value];
-            $('route').value = cur.draft.route;
-            $('draft-counts').textContent = logic.countsText(r, cur.draft) +
-                (logic.isOverride(d, cur.draft) ? ' · ĐÂY LÀ OVERRIDE: cần lý do.' : '') + (cur.draft.dirty ? ' · Chưa lưu.' : '');
+            $('policy-label').textContent = `${d.policy.label} · policy ${d.policy.policy_id} · ${d.scorer.note || ''}`;
+            const ul = $('reasons'); ul.replaceChildren();
+            for (const x of d.reasons) ul.appendChild(el('li', `[${x.code}] ${x.text}` + (x.detail ? ' — ' + [].concat(x.detail).join('; ') : '') +
+                (x.value != null ? ` (giá trị ${Number(x.value).toFixed(2)}${x.limit != null ? ', mức ' + Number(x.limit).toFixed(2) : ''})` : '')));
+            $('tech-effort').textContent = `Công sửa chi tiết: ${aceEffortLines(d.estimates).detail} · trạng thái ${d.estimates.status}.`;
+            for (const opt of $('route').options) opt.disabled = !!opt.value && !d.allowed_routes[opt.value];
+            $('route').value = dr.route || '';
+            $('manual-note').hidden = dr.route !== 'Manual';
+            $('btn-show-original').textContent = dr.showOriginal ? 'Ẩn nhãn gốc' : 'Xem nhãn gốc';
+            $('notice').textContent = dr.notice || '';
+            $('draft-counts').textContent = logic.countsText(r, dr) +
+                (logic.needsReason(d, dr) ? (d.route ? ' Khác đề xuất: cần ghi lý do.' : ' Gửi box chưa có điểm: cần ghi lý do.') : '') + (dr.dirty ? ' · Chưa lưu.' : '');
+            $('btn-save-draft').disabled = !dr.route;
         } else {
-            badge.textContent = ''; $('reasons').replaceChildren(); $('metrics').textContent = ''; $('draft-counts').textContent = ''; $('policy-label').textContent = '';
+            badge.textContent = '';
         }
         renderBoxes(); renderOverlay();
     }
@@ -286,23 +334,25 @@
     function renderBoxes() {
         const cur = S.cur, host = $('boxes'); host.replaceChildren();
         if (!cur?.result) return;
-        const d = cur.result.decision, sent = logic.sentIds(d, cur.draft), sendable = new Set(d.draft.Full);
+        const d = cur.result.decision, dr = cur.draft, sent = logic.sentIds(d, dr);
+        if (dr.route === 'Manual' && !dr.showOriginal) return;   // Manual: no per-box actions
         for (const b of d.boxes) {
             const row = el('div', null, {class: 'brow', 'data-box-id': b.box_id, 'data-active': String(cur.active === b.box_id)});
             row.addEventListener('mouseenter', () => highlight(b.box_id));
-            const cb = el('input', null, {type: 'checkbox'});
-            cb.checked = sent.has(b.box_id);
-            cb.disabled = d.auto_blocked || cur.draft.route !== 'Hybrid' || !sendable.has(b.box_id);
-            cb.addEventListener('change', () => {
-                if (cb.checked) cur.draft.selected.add(b.box_id); else cur.draft.selected.delete(b.box_id);
-                cur.draft.dirty = true; renderImage();
-            });
-            row.appendChild(cb);
-            const tag = d.auto_blocked ? 'CHƯA CHẤM' : aceBoxTag(b, {sent: sent.has(b.box_id), blocked: false, raw: false});
-            const e = cur.draft.edits[b.box_id];
-            row.appendChild(el('div', `${tag} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : b.p_tp.toFixed(2)}` +
-                `${b.conf != null ? ' · conf ' + Number(b.conf).toFixed(2) : ''} · ${b.reason_vi || ''}` +
-                (e ? ` · ĐÃ SỬA (${e.class_name || b.class_name}${e.xyxy ? ', toạ độ mới' : ''}; điểm trước sửa ${b.p_tp == null ? '—' : b.p_tp.toFixed(2)} không còn hợp lệ)` : '')));
+            const m = logic.mark(d, dr, b);
+            const e = dr.edits[b.box_id];
+            const head = el('div');
+            head.appendChild(el('span', m.tag, {class: 'tag', 'data-kind': m.kind}));
+            head.appendChild(el('span', ' ' + logic.boxLine(d, b) +
+                (e ? ` · ĐÃ SỬA (${e.class_name || b.class_name}${e.xyxy ? ', toạ độ mới' : ''}; điểm cũ không còn hợp lệ)` : ''),
+                {title: `${ACE_SCORE_HELP} Confidence detector: ${b.conf == null ? 'không có' : Number(b.conf).toFixed(2)} (không phải điểm đánh giá).`}));
+            row.appendChild(head);
+            const canToggle = ['Full', 'Hybrid'].includes(dr.route) && d.allowed_routes[dr.route] && d.draft.Full.includes(b.box_id);
+            if (canToggle) {
+                const t = el('button', sent.has(b.box_id) ? 'Chọn loại' : 'Giữ', {type: 'button', 'data-toggle': b.box_id});
+                t.addEventListener('click', () => { try { logic.toggle(d, dr, b.box_id); renderImage(); } catch (err) { report(err); } });
+                row.appendChild(t);
+            }
             if (sent.has(b.box_id)) {
                 const edit = el('div', null, {class: 'edit'});
                 const cls = el('select'); for (const c of S.classes) cls.appendChild(el('option', c, {value: c}));
@@ -345,10 +395,12 @@
         const cur = S.cur;
         if (!cur?.result) throw new Error('Ảnh chưa được xử lý.');
         cur.draft.reason = $('override-reason').value.trim();
-        if (logic.isOverride(cur.result.decision, cur.draft) && !cur.draft.reason) throw new Error('Đây là override: ghi lý do trước khi lưu.');
+        if (!cur.draft.route) throw new Error('Chọn tuyến cho bản nháp trước.');
+        if (cur.draft.route === 'Hybrid' && !logic.sentIds(cur.result.decision, cur.draft).size) throw new Error('Không còn box nào được giữ: chọn Manual thay cho Hybrid rỗng.');
+        if (logic.needsReason(cur.result.decision, cur.draft) && !cur.draft.reason) throw new Error('Bản nháp khác đề xuất (hoặc gửi box chưa có điểm): ghi lý do trước khi lưu.');
         const r = await api(`/m31/ace/ds/${S.dsId}/item/${encodeURIComponent(cur.image_id)}/draft`, json('PUT', logic.draftBody(cur.result, cur.draft, source())));
         cur.draft.dirty = false; cur.draft.saved = true;
-        ok($('draft-status'), `Đã lưu bản nháp: tuyến ${r.route}${r.override ? ' (override)' : ''}, gửi ${r.n_sent} box, không gửi ${r.n_not_sent}. Chưa ghi CVAT.`);
+        ok($('draft-status'), `Đã lưu bản nháp: ${r.route}${r.override ? ' (khác đề xuất)' : ''}, dùng ${r.n_sent} box, không dùng ${r.n_not_sent}. Chưa ghi CVAT.`);
         await reloadSummary(); renderImage();
     }
     async function processAll() {
@@ -450,12 +502,18 @@
     guard($('btn-prev'), () => { const k = S.order.indexOf(S.cur?.image_id); if (k > 0) return openImage(S.order[k - 1]); });
     guard($('btn-next'), () => { const k = S.order.indexOf(S.cur?.image_id); if (k >= 0 && k < S.order.length - 1) return openImage(S.order[k + 1]); });
     for (const r of document.querySelectorAll('input[name="view"]')) r.addEventListener('change', renderOverlay);
+    $('show-labels').addEventListener('change', () => $('overlay').classList.toggle('labels', $('show-labels').checked));
     $('zoom').addEventListener('input', () => { $('canvas').style.width = $('zoom').value + '%'; });
     $('route').addEventListener('change', () => {
         const cur = S.cur; if (!cur?.draft) return;
-        cur.draft.route = $('route').value;
-        if (cur.draft.route === 'Hybrid' && !cur.draft.selected.size) cur.draft.selected = new Set(cur.result.decision.draft.Hybrid);
-        cur.draft.dirty = true; renderImage();
+        logic.setRoute(cur.result.decision, cur.draft, $('route').value); renderImage();
+    });
+    $('btn-show-original').addEventListener('click', () => { if (S.cur?.draft) { S.cur.draft.showOriginal = !S.cur.draft.showOriginal; renderImage(); } });
+    guard($('btn-reset-draft'), async () => {
+        const cur = S.cur; if (!cur?.result) return;
+        await api(`/m31/ace/ds/${S.dsId}/item/${encodeURIComponent(cur.image_id)}/draft?source=${source()}`, {method: 'DELETE'});
+        cur.draft = null; await openImage(cur.image_id); await reloadSummary();
+        ok($('draft-status'), 'Đã khôi phục bản nháp theo đề xuất (annotation gốc không đổi).');
     });
     $('override-reason').addEventListener('input', () => { if (S.cur?.draft) { S.cur.draft.reason = $('override-reason').value; S.cur.draft.dirty = true; } });
     guard($('btn-plan'), makePlan);

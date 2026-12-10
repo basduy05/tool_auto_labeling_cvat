@@ -32,7 +32,7 @@ EST_KEYS = ("delete_boxes", "edited_boxes", "relabel_operations", "resize_operat
             "add_boxes", "visible_edit_units", "total_edit_units")
 
 REASON_VI = {
-    "SCORER_UNAVAILABLE": "Chưa chấm được pre-label (thiếu đầu vào hợp lệ cho CLC); không đề xuất Full/Hybrid tự động.",
+    "SCORER_UNAVAILABLE": "Chưa chấm được (thiếu đầu vào hợp lệ cho bộ chấm), nên chưa có đề xuất tự động. Đây không phải kết luận ảnh kém.",
     "NO_DETECTION": "Ảnh không có detection. Không coi là ảnh sạch: có thể có vật bị bỏ sót, cần vẽ tay.",
     "NO_KEEP_BOX": "Không còn box nào đạt ngưỡng giữ.",
     "EDIT_NOT_CHEAPER": "Công sửa ước lượng không thấp hơn công vẽ lại ước lượng (cùng đơn vị edit-unit).",
@@ -156,9 +156,14 @@ def _reason(code: str, **extra) -> Dict[str, Any]:
 def decide(*, image_id: str, score_status: str, score_row: Optional[Mapping[str, Any]], ace: Optional[Mapping[str, Any]],
            correction: Optional[Mapping[str, Any]], policy: Mapping[str, Any], classes: Sequence[str],
            width: Optional[int] = None, height: Optional[int] = None,
-           binding_errors: Sequence[str] = ()) -> Dict[str, Any]:
+           binding_errors: Sequence[str] = (), allow_unscored_send: bool = False) -> Dict[str, Any]:
     """One image -> suggested operational route, per-box decisions and the draft each route would send.
-    score_status: 'ok' | 'no_detection' | 'unavailable' | 'failed' | 'missing' (from the scorer)."""
+    score_status: 'ok' | 'no_detection' | 'unavailable' | 'failed' | 'missing' (from the scorer).
+
+    When the image could not be scored there is NO recommendation: route is None (never 'Manual', which
+    would read as a quality verdict). The user may still choose Manual (sends nothing) and, only when
+    allow_unscored_send (the user's own uploaded annotation), choose Full/Hybrid by hand with a reason.
+    Unscored detector predictions are never sendable."""
     supported = set(classes)
     boxes_in = list((ace or {}).get("boxes") or [])
     boxes = [box_decision(b, policy, supported=b.get("class_name") in supported, width=width, height=height)
@@ -182,7 +187,7 @@ def decide(*, image_id: str, score_status: str, score_row: Optional[Mapping[str,
     scored = score_status in ("ok", "no_detection") and score_row is not None and not binding_errors
     blocked = False
     if not scored:
-        route, blocked = "Manual", True
+        route, blocked = None, True
         reasons.append(_reason("SCORER_UNAVAILABLE", detail=list(binding_errors) or [score_status]))
     elif score_status == "no_detection" or n == 0:
         route = "Manual"; reasons.append(_reason("NO_DETECTION"))
@@ -207,12 +212,13 @@ def decide(*, image_id: str, score_status: str, score_row: Optional[Mapping[str,
         else:
             route = "Full"
             reasons.append(_reason("FULL_WITH_REVIEW_BOXES", n=count["review"]) if count["review"] else _reason("FULL_OK"))
-    if not policy.get("validated", False):
+    if not policy.get("validated", False) and not blocked:
         reasons.append(_reason("POLICY_EXPERIMENTAL"))
     sendable = [b["box_id"] for b in boxes if "invalid_geometry" not in b["reason_codes"]
                 and "unsupported_class" not in b["reason_codes"]]
     draft = {"Full": sendable, "Hybrid": [b["box_id"] for b in boxes if b["decision"] == "keep"], "Manual": []}
-    allowed = {"Full": not blocked and bool(sendable), "Hybrid": not blocked and bool(sendable), "Manual": True}
+    send_ok = bool(sendable) and (not blocked or allow_unscored_send)
+    allowed = {"Full": send_ok, "Hybrid": send_ok, "Manual": True}
     return {
         "schema_version": OUTPUT_SCHEMA, "image_id": image_id,
         "policy": {"policy_id": policy["policy_id"], "status": policy.get("status"), "validated": bool(policy.get("validated", False)),
@@ -230,11 +236,27 @@ def decide(*, image_id: str, score_status: str, score_row: Optional[Mapping[str,
                       "redraw_estimate": redraw, "edit_to_redraw_ratio": ratio,
                       "after_filter": None,
                       "after_filter_note": "Chưa có phương pháp chấm hợp lệ sau lọc: không trừ số box bị loại (loại box đúng có thể làm tăng số cần thêm)."},
-        "route": route, "route_vi": ROUTE_VI[route], "reasons": reasons, "auto_blocked": blocked,
+        "route": route, "route_vi": ROUTE_VI[route] if route else "Chưa có đề xuất tự động",
+        "recommendation": ({"status": "none", "text": "Chưa có đề xuất tự động",
+                            "why": "Chưa chấm được nên không đề xuất Full/Hybrid/Manual. Bạn vẫn xem được box và tự chọn tuyến."}
+                           if blocked else
+                           {"status": "suggested", "text": ROUTE_VI[route],
+                            "why": "Manual được đề xuất từ kết quả chấm hợp lệ." if route == "Manual" else None}),
+        "reasons": reasons, "auto_blocked": blocked, "unscored_send_allowed": bool(blocked and allow_unscored_send),
         "allowed_routes": allowed, "draft": draft, "boxes": boxes,
         "route_proxy": {"value": (ace or {}).get("route_proxy"),
                         "note": "route_proxy (policy ACE đã khóa) chỉ là mức độ cần review theo expected_fp; khác tuyến vận hành ở đây."},
     }
+
+
+def normalize_decision(decision: Dict[str, Any]) -> Dict[str, Any]:
+    """Read a decision stored before route=None existed (old session): an unscored image was saved as
+    route 'Manual' + auto_blocked. It is shown as 'no recommendation', and marked as legacy."""
+    if decision.get("auto_blocked") and decision.get("route") == "Manual" and "recommendation" not in decision:
+        decision = {**decision, "route": None, "route_vi": "Chưa có đề xuất tự động", "legacy_schema": True,
+                    "recommendation": {"status": "none", "text": "Chưa có đề xuất tự động",
+                                       "why": "Kết quả phiên cũ: ảnh chưa chấm được nên không có đề xuất (phiên cũ ghi là Manual)."}}
+    return decision
 
 
 def draft_for(decision: Mapping[str, Any], route: str, selected: Optional[Sequence[str]] = None) -> List[str]:

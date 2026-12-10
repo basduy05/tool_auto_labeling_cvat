@@ -34,6 +34,7 @@
     }
     function opsIsOverride(cur) {
         const d = cur.decision;
+        if (d.route == null) return false;   // no recommendation: whatever the user picks is their choice, not an override
         if (cur.route !== d.route) return true;
         if (cur.route !== 'Hybrid') return false;
         const a = [...cur.selected].sort().join('|'), b = [...d.draft.Hybrid].sort().join('|');
@@ -44,8 +45,8 @@
         const d = cur.decision;
         element('ops-panel').hidden = false;
         element('ops-title').textContent = `B. Tuyến đề xuất · frame ${cur.frame}${cur.imageName ? ' · ' + cur.imageName : ''}`;
-        const badge = element('ops-badge'); badge.dataset.route = d.route;
-        badge.textContent = d.auto_blocked ? 'Chỉ MANUAL (chưa chấm được)' : `Đề xuất: ${OPS_ROUTE_VI[d.route]}`;
+        const badge = element('ops-badge'); badge.dataset.route = d.route || 'none';
+        badge.textContent = d.route == null ? 'Chưa có đề xuất tự động (chưa chấm được)' : `Đề xuất: ${OPS_ROUTE_VI[d.route]}`;
         const stagesHost = element('ops-stages'); stagesHost.replaceChildren();
         stagesHost.appendChild(el('div', aceOutcomeText(cur), {className: 'ops-outcome', 'data-outcome': cur.outcome || ''}));
         for (const line of aceStageLines(cur.stages)) stagesHost.appendChild(el('div', line));
@@ -142,7 +143,7 @@
         if (ops.cur?.imageUrl) URL.revokeObjectURL(ops.cur.imageUrl);
         const d = res.decision;
         ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
-            width: res.image_width, height: res.image_height, decision: d, route: d.route,
+            width: res.image_width, height: res.image_height, decision: d, route: d.route || 'Manual',
             selected: new Set(d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
             stages: res.stages, outcome: res.outcome,
             baseDigest: annotationDigest(annotations)};
@@ -193,7 +194,7 @@
         const cur = ops.cur;
         if (!cur) throw new Error('Chấm một frame trước (bước A).');
         if (cur.decision.auto_blocked && cur.route !== 'Manual')
-            throw new Error('Pre-label chưa chấm được: chỉ cho phép Manual (không gửi prediction), override không mở được Full/Hybrid.');
+            throw new Error('Pre-label chưa chấm được nên chưa có đề xuất: chỉ chọn được Manual (không gửi prediction); override không mở được Full/Hybrid.');
         const route = cur.route, override = opsIsOverride(cur);
         const reason = element('ops-override-reason').value.trim();
         if (override && !reason) throw new Error('Đây là override (đổi tuyến hoặc chọn lại box): ghi lý do trước khi xác nhận.');

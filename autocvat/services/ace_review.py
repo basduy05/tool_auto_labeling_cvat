@@ -670,6 +670,11 @@ def _filter(rows: Iterable[Dict[str, Any]], q: Mapping[str, Any]) -> List[Dict[s
                 continue
         if q.get("route") and row["route_proxy"] != q["route"]:
             continue
+        if q.get("ops"):
+            if q["ops"] == "none" and row.get("ops_route") is not None:
+                continue
+            if q["ops"] != "none" and row.get("ops_route") != q["ops"]:
+                continue
         if q.get("review") and row["review_status"] != q["review"]:
             continue
         if q.get("status") and row["status"] != q["status"]:
@@ -683,7 +688,11 @@ def queue(store: Store, eval_id: str, q: Mapping[str, Any]) -> Dict[str, Any]:
     review = store.review(eval_id)
     stale = stale_images(store, eval_id)
     removed = removed_counts(store, eval_id, review)
-    rows = [{**_image_row(r, review, stale), "n_boxes_removed": removed.get(r["image_id"], 0)} for r in results]
+    from autocvat.services import ace_review_ops as OPSR
+    maps = latest_mapping(store, eval_id)
+    rows = [{**_image_row(r, review, stale), "n_boxes_removed": removed.get(r["image_id"], 0),
+             **OPSR.row_fields(store, eval_id, r, review, maps.get(r["image_id"], {}), bool(stale.get(r["image_id"])))}
+            for r in results]
     rows.sort(key=_sort_key(q.get("sort") or "risk"))
     filtered = _filter(rows, q)
     page = max(1, int(q.get("page") or 1))
@@ -695,7 +704,10 @@ def queue(store: Store, eval_id: str, q: Mapping[str, Any]) -> Dict[str, Any]:
                             for k in ("ok", "no_detection", "unavailable", "failed", "missing")},
               "boxes": sum(r["n_boxes"] for r in rows),
               "boxes_scored": sum(r["n_boxes"] for r in rows if r["status"] == "ok"),
-              "review": {k: sum(1 for r in rows if r["review_status"] == k) for k in REVIEW_STATES}}
+              "review": {k: sum(1 for r in rows if r["review_status"] == k) for k in REVIEW_STATES},
+              "ops": {**{k: sum(1 for r in rows if r.get("ops_route") == k) for k in OPSR.ROUTES},
+                      "none": sum(1 for r in rows if r.get("ops_route") is None)},
+              "ops_note": "Đếm theo tuyến đề xuất; 'none' là ảnh chưa có đề xuất tự động (chưa chấm được hoặc điểm không thuộc box trên Job), không phải Manual."}
     nxt = next((r for r in filtered if r["review_status"] != "reviewed"), None)
     return {"eval_id": eval_id, "state": st["state"], "totals": totals, "n_filtered": len(filtered),
             "page": page, "page_size": size, "rows": filtered[(page - 1) * size: page * size],
@@ -750,7 +762,14 @@ def image_detail(store: Store, eval_id: str, image_id: str) -> Dict[str, Any]:
         route = {**route, "stale": True, "label": "Điểm trước khi sửa (không còn hiện hành)",
                  "why": "Pre-label đã bị sửa/xóa/thêm trên CVAT; route và effort dưới đây tính trên prediction gốc. "
                         "Không chấm lại được bộ box đã sửa vì box sửa/thêm không có pre_nms_count. " + route.get("why", "")}
+    from autocvat.services import ace_review_ops as OPSR
+    try:
+        ops = OPSR.decision(store, eval_id, res, mapping, image_stale=image_stale)
+        ops_draft, ops_error = OPSR.draft_state(review, ops, mapping), None
+    except ReviewError as exc:   # e.g. the evaluation's profile is no longer configured: the rest stays readable
+        ops, ops_draft, ops_error = None, None, {"code": exc.code, "message": "Chưa có đề xuất Full/Hybrid/Manual: " + exc.message}
     return {"eval_id": eval_id, "image_id": image_id, "frame": res.get("frame"), "status": res["status"],
+            "ops": ops, "ops_draft": ops_draft, "ops_error": ops_error,
             "error": res.get("error"), "image_width": res.get("image_width"), "image_height": res.get("image_height"),
             "image_stale": image_stale,
             "effort_score": None if image_stale else ace.get("effort_score"),
@@ -1311,9 +1330,30 @@ def export(store: Store, eval_id: str, part: str, fmt: str) -> Tuple[str, str, s
                                      "shapes_after": s and s["shapes"],
                                      "box_state": s and s["mapping"]}, ensure_ascii=False))
         return f"ace_{eval_id}_sau_sua.jsonl", "application/x-ndjson", "\n".join(lines) + "\n"
+    if part == "ops" and fmt == "jsonl":
+        # Full/Hybrid/Manual per image from the same decision source as the screen (and its saved draft)
+        from autocvat.services import ace_review_ops as OPSR
+        rv = store.review(eval_id)
+        maps = latest_mapping(store, eval_id)
+        stale = stale_images(store, eval_id)
+        lines = []
+        for r in store.results(eval_id):
+            iid = r["image_id"]
+            dec = OPSR.decision(store, eval_id, r, maps.get(iid, {}), image_stale=bool(stale.get(iid)))
+            dr = OPSR.draft_state((rv.get("images") or {}).get(iid) or {}, dec, maps.get(iid, {}))
+            lines.append(json.dumps({
+                "schema_version": "m31.ace.review_ops_export.v1", "eval_id": eval_id, "image_id": iid, "frame": r.get("frame"),
+                "suggested_route": dec["route"], "recommendation": dec["recommendation"]["status"],
+                "reason_codes": [x["code"] for x in dec["reasons"]], "policy": dec["policy"], "decision_id": dec["decision_id"],
+                "score_source": dec["score_source"]["status"], "estimates_pre_filter": dec["estimates"]["values"],
+                "boxes": [{k: b[k] for k in ("box_id", "class_name", "p_tp", "decision", "reason_codes")} for b in dec["boxes"]],
+                "draft": {"route": dr["route"], "saved": dr["saved"], "override": dr.get("override", False),
+                          "override_reason": dr.get("override_reason"), "sent_box_ids": dr["sent_box_ids"],
+                          "unused_box_ids": dr["unused_box_ids"]}}, ensure_ascii=False))
+        return f"ace_{eval_id}_full_hybrid_manual.jsonl", "application/x-ndjson", "\n".join(lines) + ("\n" if lines else "")
     if part == "report" and fmt == "md":
         return f"ace_{eval_id}_bao_cao.md", "text/markdown", report_markdown(store, eval_id)
-    raise ReviewError(422, "ACE_BAD_PARAM", "part/format hợp lệ: pre jsonl|csv, events jsonl, post jsonl, report md")
+    raise ReviewError(422, "ACE_BAD_PARAM", "part/format hợp lệ: pre jsonl|csv, events jsonl, post jsonl, ops jsonl, report md")
 
 
 def _f(v: Any, nd: int = 2) -> str:

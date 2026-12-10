@@ -57,3 +57,53 @@
         const [x1, y1, x2, y2] = xyxy.map(Number);
         return {left: 100 * x1 / width, top: 100 * y1 / height, width: 100 * (x2 - x1) / width, height: 100 * (y2 - y1) / height};
     }
+
+    // ---- Plain-language score / verdict / effort (main screen). Technical names stay in "Chi tiết kỹ thuật".
+    const ACE_SCORE_HELP = 'Điểm cao: bộ chấm đánh giá box có khả năng dùng được hơn. Điểm này chưa phải độ chính xác đã đo.';
+    const ACE_EFFORT_HELP = 'Một box cần đổi lớp và chỉnh vị trí tính là hai đơn vị sửa. Đây là ước lượng, không phải số phút.';
+    const ACE_MODEL_WARNING = 'Đây là đề xuất của mô hình, bạn cần kiểm tra trước khi áp dụng.';
+    const ACE_ROUTE_NAME = {Full: 'Full — dùng toàn bộ', Hybrid: 'Hybrid — dùng một phần', Manual: 'Manual — vẽ lại'};
+    const ACE_VERDICT_VI = {keep: 'Nên giữ', review: 'Cần kiểm tra', exclude: 'Không dùng'};
+    const ACE_REASON_PLAIN = {high_p_tp: 'điểm cao', mid_p_tp: 'điểm ở mức chưa chắc', low_p_tp: 'điểm thấp',
+        no_score: 'chưa có điểm', invalid_geometry: 'toạ độ box không hợp lệ', unsupported_class: 'lớp không thuộc model',
+        'hint:suspected_duplicate': 'nghi trùng với box khác', 'hint:class_conflict': 'nghi sai lớp',
+        'hint:localization_mismatch': 'nghi lệch vị trí'};
+    function aceScore100(p) { return p == null || !Number.isFinite(Number(p)) ? null : Math.round(Number(p) * 100); }
+    function aceScoreText(p) { const s = aceScore100(p); return s == null ? 'Chưa có điểm' : `Điểm đánh giá: ${s}/100`; }
+    function aceVerdict(box, blocked) { return blocked || box?.p_tp == null && box?.decision !== 'exclude' ? 'Chưa có điểm' : (ACE_VERDICT_VI[box?.decision] || ''); }
+    function aceReasonPlain(codes) {
+        const t = (codes || []).map(c => ACE_REASON_PLAIN[c] || null).filter(Boolean);
+        return t.length ? t.join(', ') : '';
+    }
+    function aceRouteBadge(dec) { return dec?.route ? `Đề xuất: ${ACE_ROUTE_NAME[dec.route]}` : 'Chưa có đề xuất tự động'; }
+    // Short "why" (one or two sentences), no codes or thresholds.
+    function aceRouteWhy(dec) {
+        if (!dec) return '';
+        if (!dec.route) return dec.recommendation?.why || 'Chưa chấm được nên chưa có đề xuất. Đây không phải kết luận ảnh kém.';
+        const codes = new Set((dec.reasons || []).map(r => r.code));
+        if (dec.route === 'Full') return 'Phần lớn box có điểm tốt và công sửa dự kiến thấp, kể cả phần vật có thể bị bỏ sót.';
+        if (dec.route === 'Hybrid') {
+            const why = [];
+            if (codes.has('KEEP_FRACTION_LOW') || codes.has('HAS_EXCLUDED_BOX')) why.push('một số box điểm thấp hoặc cần kiểm tra');
+            if (codes.has('ADD_HIGH')) why.push('có thể còn nhiều vật bị bỏ sót');
+            if (codes.has('TOTAL_EFFORT_HIGH')) why.push('công sửa dự kiến khá cao');
+            if (codes.has('SERIOUS_HINT')) why.push('có box nghi trùng, sai lớp hoặc lệch vị trí');
+            return 'Chỉ dùng các box đáng giữ' + (why.length ? ' vì ' + why.join(', ') : '') + '.';
+        }
+        if (codes.has('NO_DETECTION')) return 'Ảnh không có box nào; không coi là ảnh sạch, nên vẽ trên CVAT.';
+        if (codes.has('NO_KEEP_BOX')) return 'Không có box nào đủ điểm để giữ.';
+        if (codes.has('EDIT_NOT_CHEAPER')) return 'Sửa pre-label dự kiến tốn công bằng hoặc hơn vẽ lại.';
+        return 'Vẽ lại sẽ nhanh hơn sửa pre-label.';
+    }
+    // Effort: "Dự kiến … khoảng N box"; a missing component says so, never 0.
+    function aceEffortLines(est) {
+        const v = est?.values || {}, cs = est?.component_status || {};
+        const f = k => (v[k] == null || (cs[k] && cs[k] !== 'available')) ? null : Math.round(Number(v[k]) * 10) / 10;
+        const line = (k, text, unit = 'box') => f(k) == null ? `${text}: chưa ước lượng được` : `${text} khoảng ${f(k)} ${unit}`;
+        const lines = [line('delete_boxes', 'Dự kiến xóa'), line('edited_boxes', 'Dự kiến sửa'), line('add_boxes', 'Dự kiến thêm'),
+            line('total_edit_units', 'Tổng', 'đơn vị sửa')];
+        const detail = [f('relabel_operations') == null ? 'đổi lớp: chưa ước lượng được' : `đổi lớp ~${f('relabel_operations')}`,
+            f('resize_operations') == null ? 'chỉnh vị trí: chưa ước lượng được' : `chỉnh vị trí ~${f('resize_operations')}`,
+            f('both_boxes') == null ? 'cả hai: chưa ước lượng được' : `cả hai ~${f('both_boxes')}`].join(' · ');
+        return {lines, detail, basis: 'Tính trên toàn bộ pre-label gốc; không trừ đi các box bạn loại.'};
+    }

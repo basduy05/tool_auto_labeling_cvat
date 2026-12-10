@@ -95,7 +95,9 @@ def test_no_detection_is_manual_not_clean():
 def test_unscored_blocks_full_and_hybrid():
     for status in ("unavailable", "failed", "missing"):
         d = decide([box(0, None)], status=status)
-        assert d["route"] == "Manual" and d["auto_blocked"]
+        # no recommendation at all (not a Manual verdict); the user may still choose Manual (sends nothing)
+        assert d["route"] is None and d["auto_blocked"] and d["recommendation"]["status"] == "none"
+        assert "không phải kết luận ảnh kém" in d["reasons"][0]["text"]
         assert d["allowed_routes"] == {"Full": False, "Hybrid": False, "Manual": True}
         with pytest.raises(OR.OpsPolicyError):
             OR.draft_for(d, "Full")
@@ -103,7 +105,7 @@ def test_unscored_blocks_full_and_hybrid():
 
 def test_wrong_checkpoint_binding_blocks():
     d = decide([box(0, 0.95)], binding_errors=["checkpoint khác policy vận hành"])
-    assert d["route"] == "Manual" and d["auto_blocked"]
+    assert d["route"] is None and d["auto_blocked"]
 
 
 def test_edit_not_cheaper_than_redraw_is_manual():
@@ -196,9 +198,10 @@ def test_job_summary_per_frame_no_mixing(tmp_path):
     snap(tmp_path, 4, [box(0, None)], status="unavailable")
     snap(tmp_path, 0, [box(0, 0.9), box(1, 0.2)], job="8")
     s = OPS.job_summary(tmp_path, "7", n_frames=6)
-    assert s["counts_by_route"] == {"Full": 1, "Hybrid": 1, "Manual": 2}
+    # the unscored frame has no route: counted as unscored, never as Manual
+    assert s["counts_by_route"] == {"Full": 1, "Hybrid": 1, "Manual": 1}
     assert s["n_unscored"] == 1 and s["n_frames_not_routed"] == 2
-    assert [i["frame"] for i in OPS.job_summary(tmp_path, "7", route="Manual")["items"]] == [2, 4]
+    assert len(OPS.job_summary(tmp_path, "7", route="Manual")["items"]) == 1
     assert OPS.job_summary(tmp_path, "8")["counts_by_route"]["Hybrid"] == 1
 
 
@@ -231,3 +234,14 @@ def test_real_profile_policy_binds_when_present():
     assert OPS.ops_policy(rt)["status"] == "available"
     pol = json.loads((root / "runs/ace_ops/ops_policy.json").read_text(encoding="utf-8"))
     assert pol["validated"] is False and pol["status"] == "experimental_unvalidated"
+
+
+def test_legacy_unscored_manual_is_read_as_no_recommendation():
+    old = {"route": "Manual", "auto_blocked": True, "boxes": [], "draft": {"Full": [], "Hybrid": [], "Manual": []},
+           "allowed_routes": {"Full": False, "Hybrid": False, "Manual": True}}
+    d = OR.normalize_decision(old)
+    assert d["route"] is None and d["legacy_schema"] and d["recommendation"]["status"] == "none"
+    scored_manual = {**old, "auto_blocked": False}
+    assert OR.normalize_decision(scored_manual)["route"] == "Manual"   # a real Manual recommendation is untouched
+    new = decide([box(0, None)], status="unavailable")
+    assert OR.normalize_decision(new) == new

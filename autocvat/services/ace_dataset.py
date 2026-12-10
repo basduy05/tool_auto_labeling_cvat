@@ -436,14 +436,22 @@ def _annotation_unscored(rt: AR.Runtime, image: Mapping[str, Any], ann: Optional
                   "conf": b.get("confidence"), "p_tp": None, "review_hints": []} for b in boxes]
     decision = OR.decide(image_id=image["image_id"], score_status="unavailable", score_row=None, ace={"boxes": ace_boxes},
                          correction=None, policy=pol, classes=rt.manifest.get("class_names") or [],
-                         width=image["width"], height=image["height"], binding_errors=why or ["chưa chấm"])
-    stages["routing"] = PIPE._stage("blocked", "Chưa chấm được nên không đề xuất Full/Hybrid; chỉ cho phép Manual.", route="Manual")
+                         width=image["width"], height=image["height"], binding_errors=why or ["chưa chấm"],
+                         allow_unscored_send=ann is not None)
+    stages["routing"] = PIPE._stage("blocked", "Chưa có đề xuất tự động vì chưa chấm được. Annotation gốc vẫn xem được; "
+                                    "bạn tự chọn tuyến (gửi box chưa có điểm cần ghi lý do).", route=None)
     return {"image_id": image["image_id"], "image_width": image["width"], "image_height": image["height"],
             "prediction": [], "stages": stages, "outcome": "ANNOTATION_UNSCORED" if ann is not None else "INPUT_ERROR",
             "decision": decision, "score": None, "correction": None,
             "unsupported_components": {"p_tp": "cần confidence + pre_nms_count của checkpoint profile",
                                        "correction_estimate": "cần đặc trưng của scorer",
                                        "route_full_hybrid": "cần điểm hợp lệ"}}
+
+
+def _read_result(p: Path) -> Dict[str, Any]:
+    r = _read(p)
+    r["decision"] = OR.normalize_decision(r["decision"])
+    return r
 
 
 def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None) -> Dict[str, Any]:
@@ -501,7 +509,7 @@ def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
     for src in SOURCES:
         p = _result_path(d, image_id, src)
         if p.is_file():
-            r = _read(p)
+            r = _read_result(p)
             out["results"][src] = {**r, "draft": _draft_state(d, image_id, src, r)}
     return out
 
@@ -526,6 +534,8 @@ def _draft_state(d: Path, image_id: str, source: str, result: Mapping[str, Any])
 
 
 def _draft_boxes(dec: Mapping[str, Any], dr: Mapping[str, Any]) -> Dict[str, Any]:
+    if dr["route"] is None:   # no recommendation and the user has not chosen yet: nothing is sent
+        return {"sent_boxes": [], "n_sent": 0, "n_not_sent": len(dec["boxes"])}
     sel = dr.get("selected_box_ids") if dr["route"] == "Hybrid" else None
     sent = OR.draft_for(dec, dr["route"], sel)
     edits = dr.get("edits") or {}
@@ -546,7 +556,7 @@ def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, An
     path = _result_path(d, image_id, source)
     if not path.is_file():
         raise _err(409, "DS_NOT_PROCESSED", "Ảnh chưa được xử lý từ nguồn này")
-    res = _read(path)
+    res = _read_result(path)
     if body.get("result_id") != res["result_id"]:
         raise _err(409, "DS_STALE_RESULT", "Kết quả đã được chấm lại; tải lại ảnh rồi sửa bản nháp")
     dec = res["decision"]
@@ -574,15 +584,34 @@ def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, An
             clean["xyxy"] = [float(v) for v in xy]
         if clean:
             edits[bid] = clean
-    override = route != dec["route"] or (route == "Hybrid" and sel is not None and set(sel) != set(dec["draft"]["Hybrid"]))
+    if dec["route"] is None:
+        # no automatic recommendation: the choice is the user's; sending boxes without a score needs a reason
+        override = False
+        need_reason = route != "Manual"
+    else:
+        override = route != dec["route"] or (route == "Hybrid" and sel is not None and set(sel) != set(dec["draft"]["Hybrid"]))
+        need_reason = override
     reason = str(body.get("override_reason") or "").strip()
-    if override and not reason:
-        raise _err(400, "DS_OVERRIDE_REASON", "Đổi tuyến hoặc chọn lại box là override: cần ghi lý do")
+    if need_reason and not reason:
+        raise _err(400, "DS_OVERRIDE_REASON", "Đổi tuyến/chọn lại box (hoặc gửi box chưa có điểm) cần ghi lý do")
     dr = {"result_id": res["result_id"], "route": route, "selected_box_ids": sent if route == "Hybrid" else None,
           "override": override, "override_reason": reason or None, "edits": edits, "updated_at": _now(),
+          "user_choice_without_recommendation": dec["route"] is None,
           "suggested_route": dec["route"]}
     _write(_draft_path(d, image_id, source), dr)
     return {**dr, "saved": True, **_draft_boxes(dec, dr)}
+
+
+def reset_draft(root: Path, dataset_id: str, image_id: str, source: str) -> Dict[str, Any]:
+    """Back to the recommendation (or to 'no choice'); the original annotation and the result are untouched."""
+    d, _, _ = _dataset(root, dataset_id)
+    if source not in SOURCES:
+        raise _err(400, "DS_BAD_SOURCE", f"source phải thuộc {SOURCES}")
+    p = _draft_path(d, image_id, source)
+    existed = p.is_file()
+    if existed:
+        p.unlink()
+    return {"reset": existed}
 
 
 # ---------------------------------------------------------------- dataset level
@@ -596,18 +625,21 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
         for src in SOURCES:
             p = _result_path(d, im["image_id"], src)
             if p.is_file():
-                r = _read(p)
+                r = _read_result(p)
                 dr = _draft_state(d, im["image_id"], src, r)
                 row["sources"][src] = {"outcome": r["outcome"], "suggested_route": r["decision"]["route"],
                                        "scored": PIPE_scored(r), "chosen_route": dr["route"], "n_sent": dr["n_sent"],
                                        "draft_saved": dr["saved"], "override": dr.get("override", False)}
         items.append(row)
     srcs = [source] if source in SOURCES else list(SOURCES)
-    counts = {s: {"processed": 0, "scored": 0, "unscored": 0, **{r: 0 for r in OR.ROUTES}} for s in SOURCES}
+    counts = {s: {"processed": 0, "scored": 0, "unscored": 0, "no_recommendation": 0, **{r: 0 for r in OR.ROUTES}} for s in SOURCES}
     for it in items:
         for s, v in it["sources"].items():
-            c = counts[s]; c["processed"] += 1; c["scored" if v["scored"] else "unscored"] += 1; c[v["suggested_route"]] += 1
-    if route:
+            c = counts[s]; c["processed"] += 1; c["scored" if v["scored"] else "unscored"] += 1
+            c[v["suggested_route"] or "no_recommendation"] += 1
+    if route == "none":
+        items = [i for i in items if any(s in i["sources"] and i["sources"][s]["suggested_route"] is None for s in srcs)]
+    elif route:
         items = [i for i in items if any(i["sources"].get(s, {}).get("suggested_route") == route for s in srcs)]
     return {"dataset": {k: ds[k] for k in ("dataset_id", "name", "profile", "created_at", "annotation", "validation", "note")},
             "n_images": len(ds["images"]), "counts": counts,
@@ -631,7 +663,7 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
         if not p.is_file():
             out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "not_processed", "route": None, "boxes": []})
             continue
-        r = _read(p)
+        r = _read_result(p)
         dr = _draft_state(d, iid, source, r)
         out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "ok", "route": dr["route"],
                     "suggested_route": r["decision"]["route"], "override": dr.get("override", False),

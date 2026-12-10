@@ -18,7 +18,7 @@ function decision({route = 'Hybrid', blocked = false, frame = 0} = {}) {
     const b = (id, decisionKind, p, cls = 'car', x = 0) => ({box_id: id, class_name: cls, xyxy: [x, 10, x + 20, 40], conf: .9, p_tp: p,
         decision: decisionKind, reason_codes: [], reason_vi: '', hints: []});
     const boxes = [b('k1', 'keep', .95, 'car', 0), b('k2', 'keep', .9, 'truck', 30), b('r1', 'review', .6, 'car', 60), b('x1', 'exclude', .2, 'car', 90)];
-    return {route, auto_blocked: blocked, policy: {policy_id: 'p', label: 'Policy thử nghiệm / chưa kiểm chứng'},
+    return {route: blocked ? null : route, auto_blocked: blocked, policy: {policy_id: 'p', label: 'Policy thử nghiệm / chưa kiểm chứng'},
         route_proxy: {value: 'Hybrid-assisted', note: 'khác tuyến vận hành'}, reasons: [{code: 'HYBRID_OK', text: 'ok'}],
         image: {quality_score: 80, keep_fraction: .5, keep_fraction_label: 'Tỷ lệ box đạt ngưỡng giữ', n_boxes: 4, n_keep: 2, n_review: 1, n_exclude: 1},
         estimates: {label: 'Công sửa ước lượng trên pre-label gốc', status: 'available', values: {total_edit_units: 5, add_boxes: 2},

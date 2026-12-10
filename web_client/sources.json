@@ -9,10 +9,11 @@
     "api/transport.js.part",
     "cvat/annotations.js.part",
     "api/pal-results.js.part",
+    "shared/ace-status.js.part",
     "ui/ace-review.js.part",
+    "ui/ace-ops.js.part",
     "ui/correction.js.part",
     "ui/live-score.js.part",
-    "shared/ace-status.js.part",
     "ui/ops-route.js.part",
     "ui/controller.js.part"
   ]

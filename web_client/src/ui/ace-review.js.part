@@ -191,7 +191,8 @@
         if (!ace.evalId) return;
         const f = currentFilters();
         const params = new URLSearchParams({page: String(ace.page), page_size: String(ace.pageSize), sort: f.sort});
-        for (const k of ['class', 'hint', 'route', 'review']) if (f[k]) params.set(k, f[k]);
+        for (const k of ['class', 'hint', 'review']) if (f[k]) params.set(k, f[k]);
+        if (f.route) params.set('ops', f.route);   // filter by the operational route (Full/Hybrid/Manual/none)
         const evalId = ace.evalId;
         const q = await backendJson(`/m31/ace/evaluations/${evalId}/queue?${params}`);
         if (evalId !== ace.evalId) return;
@@ -200,14 +201,16 @@
     function renderQueue(q) {
         element('ace-queue-box').hidden = false;
         const t = q.totals;
-        element('ace-totals').textContent = `${t.images_processed}/${t.images_requested} ảnh đã xử lý · chờ ${t.images_pending} · ` +
-            `đã chấm ${t.by_status.ok} · không có detection ${t.by_status.no_detection} · không chấm được ${t.by_status.unavailable} · ` +
-            `lỗi ${t.by_status.failed} · chưa có prediction ${t.by_status.missing} · ${t.boxes} box (${t.boxes_scored} có điểm) · ` +
-            `review: ${t.review.unreviewed} chưa / ${t.review.in_review} đang / ${t.review.reviewed} đã. ` +
-            'Tổng rủi ro = expected_fp (tổng 1 − p_tp các box, tăng theo số box); chất lượng TB = trung bình điểm box. Hai số khác nhau.';
+        const o = t.ops || {};
+        element('ace-totals').textContent = `${t.images_processed}/${t.images_requested} ảnh đã xử lý` +
+            (t.images_pending ? ` · còn ${t.images_pending} chờ` : '') +
+            ` · đề xuất Full ${o.Full ?? 0} · Hybrid ${o.Hybrid ?? 0} · Manual ${o.Manual ?? 0} · chưa có đề xuất ${o.none ?? 0}` +
+            ` · đã review ${t.review.reviewed}/${t.images_processed}.`;
+        element('ace-totals').title = `Đã chấm ${t.by_status.ok} · không có detection ${t.by_status.no_detection} · không chấm được ${t.by_status.unavailable} · ` +
+            `lỗi ${t.by_status.failed} · chưa có prediction ${t.by_status.missing} · ${t.boxes} box (${t.boxes_scored} có điểm). ${t.ops_note || ''}`;
         const table = el('table');
         const head = el('tr');
-        for (const h of ['Ảnh', 'Frame', 'Mức review', 'Tổng rủi ro', 'Chất lượng TB', 'Box (gợi ý)', 'Trạng thái', 'Review']) head.appendChild(el('th', h));
+        for (const h of ['Ảnh', 'Frame', 'Đề xuất', 'Bản nháp', 'Box', 'Chấm', 'Review']) head.appendChild(el('th', h));
         table.appendChild(head);
         const jobId = state.job?.id || getJobIdFromUrl();
         for (const r of q.rows) {
@@ -222,14 +225,13 @@
             thumb.appendChild(el('div', r.image_id));
             tr.appendChild(thumb);
             tr.appendChild(el('td', r.frame ?? '—'));
-            tr.appendChild(el('td', ROUTE_VI[r.route_proxy] || 'Kiểm tra đầy đủ/thủ công'));
-            tr.appendChild(el('td', r.effort_score == null ? 'Chưa có điểm' : fmt(r.effort_score)));
-            tr.appendChild(el('td', r.quality_score == null ? '—' : fmt(r.quality_score, 0) + '/100'));
-            tr.appendChild(el('td', `${r.n_boxes - (r.n_boxes_removed || 0)} (${r.n_review_boxes})` +
-                (r.n_boxes_removed ? ` · ${r.n_boxes_removed} đã xóa/loại` : '')));
-            const st = STATUS_VI[r.status] || r.status;
-            tr.appendChild(el('td', (r.status === 'no_detection' ? 'Không có detection – xem toàn ảnh' : st) +
-                (r.error ? ` · ${r.error.code}` : '') + (r.stale ? ' · đã sửa, điểm cũ' : ''), {title: r.error?.message || ''}));
+            tr.appendChild(el('td', r.ops_route || 'Chưa có đề xuất', {'data-route': r.ops_route || 'none'}));
+            tr.appendChild(el('td', !r.ops_chosen_route ? '—' : `${r.ops_chosen_route}${r.ops_draft_saved ? '' : ' (mặc định)'} · dùng ${r.ops_n_sent}`));
+            tr.appendChild(el('td', `${r.n_boxes - (r.n_boxes_removed || 0)}` + (r.n_boxes_removed ? ` · ${r.n_boxes_removed} đã xóa` : '')));
+            const scored = r.status === 'ok' || r.status === 'no_detection';
+            tr.appendChild(el('td', (r.stale ? 'Đã sửa sau khi chấm' : scored ? (r.status === 'no_detection' ? 'Đã chấm · không có box' : 'Đã chấm') : 'Chưa chấm được') +
+                (r.ops_score_source === 'mismatch' ? ' · box trên Job khác box đã chấm' : ''),
+                {title: (r.error ? `${r.error.code}: ${r.error.message}` : '') + (r.route_proxy ? ` · route_proxy ${r.route_proxy}, expected_fp ${fmt(r.effort_score)}` : '')}));
             tr.appendChild(el('td', REVIEW_VI[r.review_status] || r.review_status));
             tr.addEventListener('click', () => guarded(() => openImage(r.image_id)));
             table.appendChild(tr);
@@ -279,6 +281,7 @@
         if (evalId !== ace.evalId) return;
         if (ace.image?.image_id !== imageId) finishReviewTimer(false);
         ace.image = detail; ace.selectedBox = null; if (!keepZoom) ace.zoom = null;
+        aceOpsLoad(detail);
         element('ace-image-box').hidden = false;
         const r = detail.route;
         element('ace-route').textContent = `${r.label}: ${r.why} ${r.validation_note} ${r.note}` +
@@ -338,15 +341,21 @@
     }
     function renderImageTitle() {
         const d = ace.image, c = imageCounts();
-        element('ace-image-title').textContent = `Ảnh ${d.image_id} · frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ` +
-            `${REVIEW_VI[d.review_status]} · ${c.current} box S1 còn lại · ${c.added} box mới` + (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') +
-            (c.local ? ` · ${c.local} đã loại cục bộ` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
+        const scored = d.status === 'ok' || d.status === 'no_detection';
+        element('ace-image-title').textContent = `Ảnh ${d.image_id} · ${d.image_stale ? 'đã sửa sau khi chấm (điểm cũ hết hiệu lực)' :
+            scored ? 'đã chấm' : 'chưa chấm được'} · ${c.current} box` + (c.added ? ` · ${c.added} box mới chưa có điểm` : '') +
+            (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
+        element('ace-image-title').title = `frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ${REVIEW_VI[d.review_status]}`;
     }
     function renderBoxes() {
         renderImageTitle();
         const host = element('ace-boxes'); host.replaceChildren();
         const tip = ace.image.tp_event + ' Bộ chấm: CLC chưa hiệu chỉnh thêm (calibration_status uncalibrated); ' +
             'kiểm chứng trên Test độc lập xem trong Báo cáo. Đây là điểm ước lượng, không phải accuracy đã đo.';
+        if (!compareMode() && aceOpsManualHidden()) {
+            host.appendChild(el('p', 'Không dùng pre-label của ảnh này. Bạn sẽ vẽ lại trên CVAT.', {className: 'ace-ops-manual-note'}));
+            return;
+        }
         const list = visibleBoxes();
         if (compareMode()) host.appendChild(el('p', 'Chế độ đối chiếu: hiện mọi prediction ban đầu và điểm trước sửa; không phải trạng thái hiện tại trên CVAT.', {className: 'note'}));
         if (!list.length) host.appendChild(el('p', ace.image.boxes.length ? 'Không có box hiện có cần kiểm tra theo bộ lọc.' :
@@ -369,10 +378,17 @@
         card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id); card.dataset.state = st.code;
         card.appendChild(el('strong', `Box #${b.short_id} · ${compareMode() ? (b.class_name_before_edit || b.class_name) : b.class_name}`));
         const line = el('div');
-        line.appendChild(el('span', scoreText(b), {title: tip}));
-        if (!compareMode()) {
-            line.appendChild(el('span', ' · '));
-            line.appendChild(el('span', b.priority.label, {className: `ace-tag ace-lv-${b.priority.level}`, title: b.priority.source || ''}));
+        const opsLine = !compareMode() && !b.p_tp_before_edit && b.cvat?.state !== 'deleted' ? aceOpsBoxLine(b.box_id) : null;
+        const mark = opsLine ? aceOpsMark(b.box_id) : null;
+        if (opsLine) {
+            line.appendChild(el('span', mark.tag, {className: 'ace-ops-tag', 'data-kind': mark.kind}));
+            line.appendChild(el('span', ' · ' + opsLine, {title: ACE_SCORE_HELP}));
+        } else {
+            line.appendChild(el('span', scoreText(b), {title: tip}));
+            if (!compareMode()) {
+                line.appendChild(el('span', ' · '));
+                line.appendChild(el('span', b.priority.label, {className: `ace-tag ace-lv-${b.priority.level}`, title: b.priority.source || ''}));
+            }
         }
         card.appendChild(line);
         appendCorrectionProbability(card, b);
@@ -383,7 +399,15 @@
         const bar = el('div');
         bar.appendChild(el('button', 'Phóng to', {onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
         const editable = !compareMode() && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code);
-        if (editable) {
+        if (ace.ops && !compareMode()) {
+            // the draft decides what is used; deleting stored shapes is the separate verified operation
+            if (aceOpsCanToggle(b.box_id) && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code)) {
+                const used = aceOpsSent().has(b.box_id);
+                bar.appendChild(el('button', used ? 'Chọn loại' : 'Giữ', {'data-ops-toggle': b.box_id,
+                    onclick: ev => { ev.stopPropagation?.(); guarded(() => aceOpsToggle(b.box_id)); }}));
+            }
+            if (st.code === 'selected') bar.appendChild(el('button', 'Bỏ chọn xóa', {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
+        } else if (editable) {
             bar.appendChild(el('button', st.code === 'kept' ? 'Bỏ giữ' : 'Giữ', {onclick: ev => { ev.stopPropagation?.(); guarded(() => keepBox(b)); }}));
             if (st.code !== 'kept') bar.appendChild(el('button', st.code === 'selected' ? 'Bỏ chọn xóa' : 'Chọn xóa',
                 {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
@@ -459,15 +483,19 @@
         const showScores = element('ace-show-scores').checked;
         const compare = compareMode();
         const stroke = Math.max(2, (ace.image.image_width || 1280) / 450);
-        for (const b of visibleBoxes()) {
+        const hideAll = !compare && aceOpsManualHidden();   // Manual draft: preview has no box
+        for (const b of hideAll ? [] : visibleBoxes()) {
             const [x1, y1, x2, y2] = compare ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
             const active = ace.selectedBox === b.box_id;
             const st = boxState(b);
             const rect = document.createElementNS(ns, 'rect');
             const level = b.priority.level;
             const pending = ['selected', 'deleting', 'delete_failed'].includes(st.code);
-            const color = compare ? '#cbd5e1' : pending ? '#dc2626' : (LEVEL_COLOR[level] || '#94a3b8');
-            const dash = compare ? `${stroke * 2} ${stroke * 2}` : pending ? `${stroke} ${stroke}` :
+            const mark = !compare && !pending && ace.ops ? aceOpsMark(b.box_id) : null;
+            const OPS_STYLE = {keep: ['#16a34a', ''], review: ['#ea580c', `${stroke * 4} ${stroke * 2}`],
+                drop: ['#94a3b8', `${stroke} ${stroke * 2}`], original: ['#64748b', `${stroke * 2} ${stroke}`]};
+            const color = compare ? '#cbd5e1' : pending ? '#dc2626' : mark ? OPS_STYLE[mark.kind][0] : (LEVEL_COLOR[level] || '#94a3b8');
+            const dash = compare ? `${stroke * 2} ${stroke * 2}` : pending ? `${stroke} ${stroke}` : mark ? OPS_STYLE[mark.kind][1] :
                 level === 'check_first' ? `${stroke * 4} ${stroke * 2}` : level === 'unscored' ? `${stroke} ${stroke * 2}` : '';
             for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'none',
                 stroke: color, 'stroke-width': active ? stroke * 2 : stroke, 'stroke-dasharray': dash})) rect.setAttribute(k, v);
@@ -482,9 +510,9 @@
             if (active || showScores || compare) {
                 const label = document.createElementNS(ns, 'text');
                 for (const [k, v] of Object.entries({x: x1 + 2, y: Math.max(12, y1 - 4), fill: '#fff', stroke: '#000', 'stroke-width': 0.6,
-                    'font-size': active ? stroke * 7 : stroke * 5, 'pointer-events': 'none'})) label.setAttribute(k, v);
-                label.textContent = compare ? `#${b.short_id} trước sửa` : active ?
-                    `#${b.short_id} ${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}` : `#${b.short_id}`;
+                    'font-size': active ? stroke * 8 : stroke * 6, 'paint-order': 'stroke', 'pointer-events': 'none'})) label.setAttribute(k, v);
+                label.textContent = compare ? `#${b.short_id} trước sửa` :
+                    `#${b.short_id} ${mark ? mark.tag + ' · ' : ''}${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}`;
                 layer.appendChild(label);
             }
         }

@@ -71,6 +71,16 @@ def bind(_autocvat):
     async def ace_image(eval_id: str, image_id: str):
         return await call(AR.image_detail, store, eval_id, image_id)
 
+    @app.post("/m31/ace/evaluations/{eval_id}/images/{image_id}/ops-draft")
+    async def ace_ops_draft(eval_id: str, image_id: str, request: _autocvat.Request):
+        from autocvat.services import ace_review_ops as OPSR
+        return await call(OPSR.save_draft, store, eval_id, image_id, await body_of(request))
+
+    @app.delete("/m31/ace/evaluations/{eval_id}/images/{image_id}/ops-draft")
+    async def ace_ops_draft_reset(eval_id: str, image_id: str):
+        from autocvat.services import ace_review_ops as OPSR
+        return await call(OPSR.reset_draft, store, eval_id, image_id)
+
     @app.post("/m31/ace/evaluations/{eval_id}/review")
     async def ace_review_state(eval_id: str, request: _autocvat.Request):
         return await call(AR.set_review, store, eval_id, await body_of(request))

@@ -1,0 +1,172 @@
+    // ---- ACE Review: Full / Hybrid / Manual of the open image. One decision source: detail.ops (server,
+    // m31_core.ace.ops_route on this evaluation's own scores + versioned ops policy). The draft only records the
+    // choice; it never writes to CVAT. Removing stored pre-label shapes is the separate verified delete operation.
+    function aceOpsLoad(detail) {
+        const dec = detail.ops, dr = detail.ops_draft || {};
+        if (!dec) {
+            ace.ops = null; aceOpsRender();
+            if (detail.ops_error) status(detail.ops_error.message, true);
+            return;
+        }
+        ace.ops = {imageId: detail.image_id, dec, saved: dr, route: dr.route ?? null, reason: dr.override_reason || '',
+            selected: new Set(dr.route === 'Hybrid' ? (dr.selected_box_ids || dec.draft.Hybrid) : dec.draft.Hybrid),
+            dirty: false, showOriginal: false, notice: dr.note || ''};
+        aceOpsRender();
+    }
+    function aceOpsBox(boxId) { return ace.ops?.dec.boxes.find(b => b.box_id === boxId) || null; }
+    function aceOpsSent(o = ace.ops) {
+        if (!o || !o.route || o.route === 'Manual') return new Set();
+        if (o.route === 'Full') return new Set(o.dec.draft.Full);
+        const ok = new Set(o.dec.draft.Full);
+        return new Set([...o.selected].filter(id => ok.has(id)));
+    }
+    function aceOpsIsOverride(o = ace.ops) {
+        if (!o || !o.dec.route) return false;   // no recommendation: the user's choice is not an override
+        if (o.route !== o.dec.route) return true;
+        if (o.route !== 'Hybrid') return false;
+        return [...aceOpsSent(o)].sort().join('|') !== [...o.dec.draft.Hybrid].sort().join('|');
+    }
+    const aceOpsManualHidden = () => ace.ops?.route === 'Manual' && !ace.ops.showOriginal;
+    function aceOpsCanToggle(boxId) {
+        const o = ace.ops;
+        return !!o && ['Full', 'Hybrid'].includes(o.route) && o.dec.allowed_routes[o.route] && o.dec.draft.Full.includes(boxId);
+    }
+    // Giữ / Chọn loại: draft only. Leaving one box out of Full makes the draft Hybrid (never "Full" with a part).
+    function aceOpsToggle(boxId) {
+        const o = ace.ops;
+        if (!aceOpsCanToggle(boxId)) throw new Error('Box này không chọn được trong tuyến hiện tại.');
+        if (o.route === 'Full') {
+            o.route = 'Hybrid';
+            o.selected = new Set(o.dec.draft.Full.filter(id => id !== boxId));
+            o.notice = 'Bạn loại một box khỏi Full nên bản nháp chuyển sang Hybrid (chỉ gửi phần đã chọn).';
+        } else {
+            if (o.selected.has(boxId)) o.selected.delete(boxId); else o.selected.add(boxId);
+            o.notice = o.selected.size ? '' : 'Không còn box nào được giữ: nên chuyển bản nháp sang Manual.';
+        }
+        o.dirty = true;
+        aceOpsRender(); renderBoxes(); renderCanvasBoxes();
+    }
+    function aceOpsSetRoute(route) {
+        const o = ace.ops; if (!o) return;
+        o.route = route || null;
+        if (route === 'Hybrid' && !aceOpsSent(o).size) o.selected = new Set(o.dec.draft.Hybrid.length ? o.dec.draft.Hybrid : o.dec.draft.Full);
+        o.showOriginal = false; o.dirty = true; o.notice = '';
+        aceOpsRender(); renderBoxes(); renderCanvasBoxes();
+    }
+    // What the preview draws for one box (word + stroke, never colour only).
+    function aceOpsMark(boxId) {
+        const o = ace.ops, b = aceOpsBox(boxId);
+        if (!o || !b) return null;
+        if (o.route === 'Manual') return {kind: 'original', tag: 'GỐC (không dùng)'};
+        if (!o.route) return {kind: 'original', tag: o.dec.auto_blocked ? 'CHƯA CÓ ĐIỂM' : 'GỐC'};
+        if (aceOpsSent(o).has(boxId)) return {kind: 'keep', tag: 'GIỮ'};
+        if (b.decision === 'review') return {kind: 'review', tag: 'CẦN KIỂM TRA (chưa dùng)'};
+        return {kind: 'drop', tag: 'KHÔNG DÙNG'};
+    }
+    function aceOpsBoxLine(boxId) {
+        const o = ace.ops, b = aceOpsBox(boxId);
+        if (!o || !b) return null;
+        const verdict = aceVerdict(b, o.dec.auto_blocked);
+        const scoreBased = ['high_p_tp', 'mid_p_tp', 'low_p_tp', 'no_score'];
+        const codes = o.dec.auto_blocked || b.p_tp == null ? (b.reason_codes || []).filter(c => !scoreBased.includes(c)) : b.reason_codes;
+        const why = aceReasonPlain(codes);
+        return `${b.class_name} · ${aceScoreText(b.p_tp)}${verdict && verdict !== 'Chưa có điểm' ? ' · ' + verdict : ''}${why ? ' (' + why + ')' : ''}`;
+    }
+    function aceOpsRender() {
+        const box = element('ace-ops'); if (!box) return;
+        const o = ace.ops;
+        box.hidden = !o;
+        if (!o) return;
+        const d = o.dec;
+        const badge = element('ace-ops-badge');
+        badge.textContent = aceRouteBadge(d); badge.dataset.route = d.route || 'none';
+        element('ace-ops-why').textContent = aceRouteWhy(d);
+        element('ace-ops-warning').textContent = d.route ? ACE_MODEL_WARNING : '';
+        const eff = element('ace-ops-effort'); eff.replaceChildren();
+        if (d.auto_blocked) eff.appendChild(el('li', 'Công sửa: chưa ước lượng được vì ảnh chưa có điểm hợp lệ.'));
+        else {
+            const e = aceEffortLines(d.estimates);
+            for (const line of e.lines) eff.appendChild(el('li', line));
+            eff.appendChild(el('li', `${e.basis} ${ACE_EFFORT_HELP}`, {className: 'note', title: e.detail}));
+        }
+        const sent = aceOpsSent(o), n = d.boxes.length;
+        element('ace-ops-counts').textContent = !o.route ? `Chưa chọn tuyến: chưa dùng box nào (${n} box gốc vẫn giữ nguyên).` :
+            o.route === 'Manual' ? `Manual: bản nháp dùng 0 box, không dùng ${n} box pre-label.` :
+            `${ACE_ROUTE_NAME[o.route]}: sẽ dùng ${sent.size} box · không dùng ${n - sent.size} box.` +
+            (aceOpsIsOverride(o) ? ' Đây là thay đổi so với đề xuất: ghi lý do.' : '');
+        element('ace-ops-notice').textContent = o.notice || '';
+        element('ace-ops-manual').hidden = o.route !== 'Manual';
+        element('ace-ops-show-original').textContent = o.showOriginal ? 'Ẩn nhãn gốc' : 'Xem nhãn gốc';
+        const sel = element('ace-ops-route');
+        for (const opt of sel.options) opt.disabled = !!opt.value && !d.allowed_routes[opt.value];
+        sel.value = o.route || '';
+        element('ace-ops-reason').value = o.reason;
+        element('ace-ops-save').disabled = !o.route;
+        element('ace-ops-save').textContent = o.dirty ? 'Lưu bản nháp (chưa lưu)' : 'Lưu bản nháp';
+        const cand = (o.saved.cvat_delete_candidates || []);
+        const prep = element('ace-ops-prepare-delete');
+        prep.disabled = o.dirty || !o.saved.saved || !cand.length;
+        prep.textContent = `Chuẩn bị xóa ${cand.length} pre-label không dùng khỏi CVAT…`;
+        element('ace-ops-effect').textContent = (o.dirty ? 'Lựa chọn chưa lưu. ' : '') + (o.saved.cvat_effect || '');
+        const tech = element('ace-ops-tech'); tech.replaceChildren();
+        const src = d.score_source || {};
+        for (const line of [
+            `Nguồn điểm: ${src.kind || '—'}. ${src.text || ''}`,
+            `Policy vận hành ${d.policy.policy_id} · ${d.policy.label} · trạng thái ${d.policy.validated ? 'đã kiểm chứng' : 'chưa kiểm chứng (thử nghiệm)'}.`,
+            `Bộ chấm: CLC, điểm chưa hiệu chỉnh (calibration_status = ${d.scorer.calibration_status}); confidence detector chỉ xem trong chi tiết box.`,
+            ...d.reasons.map(r => `Lý do [${r.code}]: ${r.text}` + (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '') +
+                (r.detail ? ' — ' + [].concat(r.detail).join('; ') : '')),
+            `Công sửa chi tiết: ${aceEffortLines(d.estimates).detail}. Trạng thái ước lượng: ${d.estimates.status}.`,
+            `route_proxy (mức review theo expected_fp, policy ACE đã khóa): ${d.route_proxy?.value || '—'}. ${d.route_proxy?.note || ''}`,
+            `decision_id ${d.decision_id} · schema ${d.schema_version}.`,
+        ]) tech.appendChild(el('div', line));
+    }
+    async function aceOpsSave() {
+        const o = ace.ops; if (!o) throw new Error('Mở một ảnh trước.');
+        if (!o.route) throw new Error('Chọn tuyến cho bản nháp trước.');
+        if (o.route === 'Hybrid' && !aceOpsSent(o).size) throw new Error('Không còn box nào được giữ: chọn Manual thay cho Hybrid rỗng.');
+        o.reason = element('ace-ops-reason').value.trim();
+        if (aceOpsIsOverride(o) && !o.reason) throw new Error('Bản nháp khác đề xuất: ghi lý do trước khi lưu.');
+        const evalId = ace.evalId, imageId = o.imageId;
+        await backendJson(`/m31/ace/evaluations/${evalId}/images/${encodeURIComponent(imageId)}/ops-draft`, {method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({decision_id: o.dec.decision_id, route: o.route,
+                selected_box_ids: o.route === 'Hybrid' ? [...aceOpsSent(o)] : null, override_reason: o.reason || null})});
+        if (evalId !== ace.evalId || ace.image?.image_id !== imageId) return;
+        await openImage(imageId, {keepZoom: true});
+        status(`Đã lưu bản nháp ${o.route} cho ảnh ${imageId}. Chưa ghi gì lên CVAT.`);
+    }
+    async function aceOpsReset() {
+        const o = ace.ops; if (!o) throw new Error('Mở một ảnh trước.');
+        await backendJson(`/m31/ace/evaluations/${ace.evalId}/images/${encodeURIComponent(o.imageId)}/ops-draft`, {method: 'DELETE'});
+        await openImage(o.imageId, {keepZoom: true});
+        status('Đã khôi phục bản nháp theo đề xuất; annotation gốc không đổi.');
+    }
+    // The only bridge to CVAT: put the saved draft's unused, origin-known pre-label shapes into the existing delete
+    // selection. Nothing is written until "Xem lại & xác nhận xóa" (preview, confirm, GET verify, undo).
+    function aceOpsPrepareDelete() {
+        const o = ace.ops;
+        if (!o?.saved?.saved || o.dirty) throw new Error('Lưu bản nháp trước khi chuẩn bị xóa.');
+        let n = 0;
+        for (const id of o.saved.cvat_delete_candidates || []) {
+            const b = ace.image.boxes.find(x => x.box_id === id);
+            if (!b || ace.selection.has(boxKey(b)) || !['present', 'delete_failed'].includes(boxState(b).code)) continue;
+            toggleDelete(b); n++;
+        }
+        const unknown = (o.saved.cvat_unknown_origin || []).length;
+        status(`Đã đưa ${n} pre-label không dùng vào danh sách xóa (chưa ghi). Kiểm tra rồi bấm “Xem lại & xác nhận xóa”.` +
+            (unknown ? ` ${unknown} box không rõ nguồn gốc trên CVAT nên không đưa vào.` : ''));
+    }
+    element('ace-ops-route').addEventListener('change', () => aceOpsSetRoute(element('ace-ops-route').value));
+    element('ace-ops-reason').addEventListener('input', () => { if (ace.ops) { ace.ops.reason = element('ace-ops-reason').value; } });
+    element('ace-ops-show-original').addEventListener('click', () => {
+        if (!ace.ops) return; ace.ops.showOriginal = !ace.ops.showOriginal; aceOpsRender(); renderBoxes(); renderCanvasBoxes();
+    });
+    aceExclusive('ace-ops-save', aceOpsSave);
+    aceExclusive('ace-ops-reset', aceOpsReset);
+    aceAction('ace-ops-prepare-delete', aceOpsPrepareDelete);
+    aceAction('ace-open-upload', () => {
+        const url = `${CONFIG.serverUrl.replace(/\/$/, '')}/m31/ace/app`;
+        window.open(url, '_blank', 'noopener');
+        status(`Đã mở ACE Review (upload ảnh + annotation) ở ${url}. Không cần Job CVAT cho tới bước xác nhận áp dụng.`);
+    });

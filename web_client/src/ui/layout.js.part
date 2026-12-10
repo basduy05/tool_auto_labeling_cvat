@@ -52,6 +52,7 @@
                             <button id="autocvat-ace-eval-job" class="primary">Đánh giá dataset (cả Job)</button>
                             <button id="autocvat-ace-eval-frame">Đánh giá ảnh hiện tại</button>
                         </div>
+                        <button id="autocvat-ace-open-upload" title="Mở ACE Review trên server: upload ảnh + annotation, chấm, chọn Full/Hybrid/Manual, rồi mới xác nhận áp dụng vào CVAT">Upload ảnh + annotation (không cần Job)</button>
                         <button id="autocvat-ace-live-score" title="Ảnh không có trong S1: server chạy checkpoint của profile và bộ trích pre_nms_count đã đối chiếu">Chấm ảnh mới (chạy detector của profile)</button>
                         <div id="autocvat-ace-live" class="ace-box" hidden aria-live="polite"></div>
                         <div class="autocvat-row autocvat-row-compact">
@@ -80,9 +81,9 @@
                             <label>Gợi ý <select id="autocvat-ace-f-hint"><option value="">Tất cả</option><option value="suspected_spurious">Nghi box thừa/sai</option><option value="suspected_duplicate">Nghi trùng box</option><option value="class_conflict">Nghi xung đột lớp</option><option value="localization_mismatch">Nghi vị trí/tỷ lệ</option><option value="suspected_missed">Nghi bỏ sót (toàn ảnh)</option></select></label>
                         </div>
                         <div class="autocvat-row">
-                            <label>Mức review <select id="autocvat-ace-f-route"><option value="">Tất cả</option><option value="Manual">Kiểm tra đầy đủ/thủ công</option><option value="Hybrid-assisted">Kiểm tra tập trung</option><option value="Full-assisted">Kiểm tra nhanh</option></select></label>
+                            <label>Đề xuất <select id="autocvat-ace-f-route"><option value="">Tất cả</option><option value="Full">Full</option><option value="Hybrid">Hybrid</option><option value="Manual">Manual</option><option value="none">Chưa có đề xuất</option></select></label>
                             <label>Trạng thái <select id="autocvat-ace-f-review"><option value="">Tất cả</option><option value="unreviewed">Chưa review</option><option value="in_review">Đang review</option><option value="reviewed">Đã review</option></select></label>
-                            <label>Sắp xếp <select id="autocvat-ace-sort"><option value="risk">Mức review → tổng rủi ro</option><option value="effort">Tổng rủi ro</option><option value="quality">Chất lượng box TB (thấp trước)</option><option value="frame">Frame</option></select></label>
+                            <label>Sắp xếp <select id="autocvat-ace-sort"><option value="risk">Cần kiểm tra trước</option><option value="effort">Rủi ro box (cao trước)</option><option value="quality">Chất lượng box TB (thấp trước)</option><option value="frame">Frame</option></select></label>
                         </div>
                         <div class="autocvat-btn-grid">
                             <button id="autocvat-ace-next-image" class="primary">Ảnh cần kiểm tra tiếp theo</button>
@@ -100,7 +101,33 @@
                         <div class="autocvat-card-head">
                             <h3 id="autocvat-ace-image-title"></h3>
                         </div>
-                        <p id="autocvat-ace-route" class="autocvat-route-banner"></p>
+                        <div id="autocvat-ace-ops" class="ace-ops" hidden>
+                            <div class="ace-ops-head"><span id="autocvat-ace-ops-badge" class="ace-ops-badge"></span></div>
+                            <p id="autocvat-ace-ops-why" class="ace-ops-why"></p>
+                            <p id="autocvat-ace-ops-warning" class="note"></p>
+                            <ul id="autocvat-ace-ops-effort" class="ace-ops-effort"></ul>
+                            <p id="autocvat-ace-ops-counts" class="ace-ops-counts" aria-live="polite"></p>
+                            <p id="autocvat-ace-ops-notice" class="ace-ops-notice" aria-live="polite"></p>
+                            <p id="autocvat-ace-ops-manual" class="ace-ops-manual-note" hidden>Không dùng pre-label của ảnh này. Bạn sẽ vẽ lại trên CVAT.
+                                <button id="autocvat-ace-ops-show-original" class="autocvat-btn-fit" type="button">Xem nhãn gốc</button></p>
+                            <div class="autocvat-row">
+                                <label>Tuyến bản nháp <select id="autocvat-ace-ops-route"><option value="">— chọn —</option><option value="Full">Full — dùng toàn bộ</option><option value="Hybrid">Hybrid — dùng một phần</option><option value="Manual">Manual — vẽ lại</option></select></label>
+                                <label>Lý do (khi khác đề xuất) <input id="autocvat-ace-ops-reason" type="text" maxlength="300"></label>
+                            </div>
+                            <div class="autocvat-btn-row">
+                                <button id="autocvat-ace-ops-save" class="primary" type="button">Lưu bản nháp</button>
+                                <button id="autocvat-ace-ops-reset" type="button">Khôi phục đề xuất</button>
+                            </div>
+                            <button id="autocvat-ace-ops-prepare-delete" class="danger" type="button">Chuẩn bị xóa pre-label không dùng khỏi CVAT…</button>
+                            <p id="autocvat-ace-ops-effect" class="note"></p>
+                            <details class="autocvat-subcard">
+                                <summary>Chi tiết kỹ thuật</summary>
+                                <div class="autocvat-subcard-body note">
+                                    <div id="autocvat-ace-ops-tech"></div>
+                                    <p id="autocvat-ace-route" class="autocvat-route-banner"></p>
+                                </div>
+                            </details>
+                        </div>
                         <div class="autocvat-row autocvat-check autocvat-toolbar">
                             <label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm</label>
                             <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần xem</label>
@@ -272,7 +299,7 @@
                         <div id="autocvat-correction-summary-box" class="note autocvat-detail-box" role="status"></div>
                         <div id="autocvat-ace-report-box" class="autocvat-scroll autocvat-table-wrap"></div>
                         <div class="autocvat-row autocvat-row-compact">
-                            <label>Xuất dữ liệu <select id="autocvat-ace-export"><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="correction:json">Công sửa dự kiến và coverage (JSON)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
+                            <label>Xuất dữ liệu <select id="autocvat-ace-export"><option value="ops:jsonl">Full/Hybrid/Manual và bản nháp (JSONL)</option><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="correction:json">Công sửa dự kiến và coverage (JSON)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
                             <button id="autocvat-ace-download" class="primary autocvat-btn-fit">Tải xuống</button>
                         </div>
                     </div>
@@ -963,6 +990,23 @@
             width: 100%;
             height: 100%;
         }
+        .ace-ops { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+        .ace-ops-badge { display: inline-block; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 2px solid #64748b; }
+        .ace-ops-badge[data-route="Full"] { border-color: #16a34a; }
+        .ace-ops-badge[data-route="Hybrid"] { border-color: #ea580c; border-style: dashed; }
+        .ace-ops-badge[data-route="Manual"] { border-color: #2563eb; border-style: double; }
+        .ace-ops-badge[data-route="none"] { border-color: #94a3b8; border-style: dotted; }
+        .ace-ops-why { margin: 6px 0 2px; }
+        .ace-ops-effort { margin: 4px 0; padding-left: 18px; }
+        .ace-ops-counts { font-weight: 600; }
+        .ace-ops-notice:empty { display: none; }
+        .ace-ops-notice { background: #fff7ed; padding: 4px 6px; border-radius: 4px; }
+        .ace-ops-manual-note { background: #eff6ff; padding: 6px; border-radius: 4px; }
+        .ace-ops-tag { font-weight: 700; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; }
+        .ace-ops-tag[data-kind="keep"] { color: #15803d; }
+        .ace-ops-tag[data-kind="review"] { color: #c2410c; border-style: dashed; }
+        .ace-ops-tag[data-kind="drop"] { color: #64748b; border-style: dotted; }
+        .ace-ops-tag[data-kind="original"] { color: #475569; border-style: dashed; }
         #autocvat-ace-canvas svg {
             width: 100%;
             display: block;

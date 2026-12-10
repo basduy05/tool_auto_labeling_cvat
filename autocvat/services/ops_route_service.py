@@ -199,7 +199,9 @@ def load_snapshot(root: Path, job_id, snapshot_id: str) -> Dict[str, Any]:
     p = _job_dir(root, job_id) / f"snap_{snapshot_id}.json"
     if not p.is_file():
         raise AR.ReviewError(404, "OPS_SNAPSHOT_NOT_FOUND", "Không có snapshot định tuyến này cho Job")
-    return AR._read_json(p)
+    snap = AR._read_json(p)
+    snap["decision"] = OR.normalize_decision(snap["decision"])   # old sessions stay readable, shown as no recommendation
+    return snap
 
 
 # ---------------------------------------------------------------- confirmation log
@@ -212,7 +214,7 @@ def log_event(root: Path, body: Mapping[str, Any]) -> Dict[str, Any]:
         raise AR.ReviewError(400, "OPS_BAD_EVENT", f"event phải thuộc {LOG_EVENTS}")
     if body.get("frame") != snap["frame"]:
         raise AR.ReviewError(409, "OPS_FRAME_MISMATCH", "Frame của thao tác khác frame của snapshot")
-    d = snap["decision"]
+    d = OR.normalize_decision(snap["decision"])
     route = body.get("route")
     selected = body.get("selected_box_ids")
     try:
@@ -221,14 +223,17 @@ def log_event(root: Path, body: Mapping[str, Any]) -> Dict[str, Any]:
         raise AR.ReviewError(409, "OPS_ROUTE_REJECTED", str(exc)) from exc
     if event in ("intent", "written", "verified") and route != "Manual" and set(sent) != set(body.get("sent_box_ids") or []):
         raise AR.ReviewError(409, "OPS_DRAFT_MISMATCH", "Danh sách box gửi không khớp bản nháp của tuyến đã chọn")
-    override = route != d["route"] or (route == "Hybrid" and selected is not None and set(selected) != set(d["draft"]["Hybrid"]))
+    # an old snapshot (before m31.ace.ops_route route=None) may say Manual for an unscored frame: auto_blocked tells
+    suggested = None if d.get("auto_blocked") else d["route"]
+    override = suggested is not None and (route != suggested or (route == "Hybrid" and selected is not None
+                                                                 and set(selected) != set(d["draft"]["Hybrid"])))
     if override and event == "intent" and not str(body.get("override_reason") or "").strip():
         raise AR.ReviewError(400, "OPS_OVERRIDE_REASON", "Đổi tuyến hoặc chọn lại box là override: cần ghi lý do")
     sent_set = set(sent)
     row = {"schema_version": LOG_SCHEMA, "at": _now(), "event": event, "op_id": body.get("op_id"),
            "job_id": str(job_id), "frame": snap["frame"], "snapshot_id": snap["snapshot_id"], "image_name": snap.get("image_name"),
            "model": snap.get("model"), "scorer": snap.get("scorer"), "ops_policy": snap.get("ops_policy"),
-           "suggested_route": d["route"], "chosen_route": route, "override": override,
+           "suggested_route": suggested, "chosen_route": route, "override": override,
            "override_reason": body.get("override_reason"),
            "estimates_pre_apply": d["estimates"]["values"], "quality_score": d["image"]["quality_score"],
            "boxes": {"sent": sorted(sent_set),
@@ -255,7 +260,7 @@ def job_summary(root: Path, job_id, n_frames: Optional[int] = None, route: Optio
         snap = AR._read_json(d / f"snap_{r['snapshot_id']}.json")
         dec = snap["decision"]
         items.append({"frame": frame, "image_name": snap.get("image_name"), "snapshot_id": r["snapshot_id"],
-                      "source": snap["source"], "route": dec["route"], "scored": not dec["auto_blocked"],
+                      "source": snap["source"], "route": None if dec["auto_blocked"] else dec["route"], "scored": not dec["auto_blocked"],
                       "n_keep": dec["image"]["n_keep"], "n_review": dec["image"]["n_review"], "n_exclude": dec["image"]["n_exclude"],
                       "total_edit_units": dec["estimates"]["values"].get("total_edit_units"),
                       "add_boxes": dec["estimates"]["values"].get("add_boxes"),

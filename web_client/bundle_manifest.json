@@ -1,7 +1,7 @@
 {
   "source": "web_client/sources.json",
   "generated_widget": "web_client/devtools_snippet.js",
-  "canonical_sha256_lf": "dd7831810fd85aea392daeb9cf9a24b5b4ccca73961e020705ef7cc24667432b",
+  "canonical_sha256_lf": "9a6534091cd16c729f3a4b0ae8ac10b7815c2080b6c693964e0dedb8b96b2209",
   "targets": [
     "AutoCVAT_Extension.zip:bundle.js",
     "AutoCVAT_Extension/bundle.js",
@@ -16,10 +16,11 @@
     "web_client/src/api/transport.js.part",
     "web_client/src/cvat/annotations.js.part",
     "web_client/src/api/pal-results.js.part",
+    "web_client/src/shared/ace-status.js.part",
     "web_client/src/ui/ace-review.js.part",
+    "web_client/src/ui/ace-ops.js.part",
     "web_client/src/ui/correction.js.part",
     "web_client/src/ui/live-score.js.part",
-    "web_client/src/shared/ace-status.js.part",
     "web_client/src/ui/ops-route.js.part",
     "web_client/src/ui/controller.js.part"
   ]

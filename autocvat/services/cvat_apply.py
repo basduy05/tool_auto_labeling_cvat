@@ -199,6 +199,8 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
               "boxes": []}
         if dr["status"] != "ok":
             it.update(status="blocked", problems=["Ảnh chưa được xử lý/định tuyến"])
+        elif dr["route"] is None:
+            it.update(status="blocked", problems=["Chưa có đề xuất tự động và bạn chưa chọn tuyến (chọn Manual nếu không muốn gửi box)"])
         if frames is not None:
             fr = frames.get(dr["file_name"])
             if fr is None or fr in deleted:
@@ -231,6 +233,10 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
            "counts": {"images": len(items), "images_blocked": len(blocked), "images_manual": n_manual, "boxes_to_send": n_send,
                       "images_new_task_upload": len(items) if mode == "new_task" else 0},
            "ready": not blocked, "writes": "Chưa ghi gì. Bấm xác nhận để ghi.",
+           "manual_images": [i["file_name"] for i in items if i["route"] == "Manual"],
+           "existing_annotations": ("Annotation đang có trên Job được giữ nguyên: chỉ THÊM box của bản nháp. Ảnh Manual không gửi box "
+                                    "và không xóa gì; tool không gửi DELETE trong bước này."
+                                    if mode == "existing_job" else "Task mới chưa có annotation; chỉ thêm box của bản nháp."),
            "warning": ("Job đích không được còn chỉnh sửa chưa lưu trong CVAT; nếu annotation thay đổi sau bước này, lần ghi sẽ bị từ chối."
                        if mode == "existing_job" else "Một Task mới sẽ được tạo với các ảnh trên; Task không bao giờ tự bị xóa.")}
     _save(_dir(root, dataset_id) / f"plan_{plan_id}.json", out)

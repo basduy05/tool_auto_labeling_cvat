@@ -96,6 +96,7 @@
                             <button id="autocvat-ace-eval-job" class="primary">Đánh giá dataset (cả Job)</button>
                             <button id="autocvat-ace-eval-frame">Đánh giá ảnh hiện tại</button>
                         </div>
+                        <button id="autocvat-ace-open-upload" title="Mở ACE Review trên server: upload ảnh + annotation, chấm, chọn Full/Hybrid/Manual, rồi mới xác nhận áp dụng vào CVAT">Upload ảnh + annotation (không cần Job)</button>
                         <button id="autocvat-ace-live-score" title="Ảnh không có trong S1: server chạy checkpoint của profile và bộ trích pre_nms_count đã đối chiếu">Chấm ảnh mới (chạy detector của profile)</button>
                         <div id="autocvat-ace-live" class="ace-box" hidden aria-live="polite"></div>
                         <div class="autocvat-row autocvat-row-compact">
@@ -124,9 +125,9 @@
                             <label>Gợi ý <select id="autocvat-ace-f-hint"><option value="">Tất cả</option><option value="suspected_spurious">Nghi box thừa/sai</option><option value="suspected_duplicate">Nghi trùng box</option><option value="class_conflict">Nghi xung đột lớp</option><option value="localization_mismatch">Nghi vị trí/tỷ lệ</option><option value="suspected_missed">Nghi bỏ sót (toàn ảnh)</option></select></label>
                         </div>
                         <div class="autocvat-row">
-                            <label>Mức review <select id="autocvat-ace-f-route"><option value="">Tất cả</option><option value="Manual">Kiểm tra đầy đủ/thủ công</option><option value="Hybrid-assisted">Kiểm tra tập trung</option><option value="Full-assisted">Kiểm tra nhanh</option></select></label>
+                            <label>Đề xuất <select id="autocvat-ace-f-route"><option value="">Tất cả</option><option value="Full">Full</option><option value="Hybrid">Hybrid</option><option value="Manual">Manual</option><option value="none">Chưa có đề xuất</option></select></label>
                             <label>Trạng thái <select id="autocvat-ace-f-review"><option value="">Tất cả</option><option value="unreviewed">Chưa review</option><option value="in_review">Đang review</option><option value="reviewed">Đã review</option></select></label>
-                            <label>Sắp xếp <select id="autocvat-ace-sort"><option value="risk">Mức review → tổng rủi ro</option><option value="effort">Tổng rủi ro</option><option value="quality">Chất lượng box TB (thấp trước)</option><option value="frame">Frame</option></select></label>
+                            <label>Sắp xếp <select id="autocvat-ace-sort"><option value="risk">Cần kiểm tra trước</option><option value="effort">Rủi ro box (cao trước)</option><option value="quality">Chất lượng box TB (thấp trước)</option><option value="frame">Frame</option></select></label>
                         </div>
                         <div class="autocvat-btn-grid">
                             <button id="autocvat-ace-next-image" class="primary">Ảnh cần kiểm tra tiếp theo</button>
@@ -144,7 +145,33 @@
                         <div class="autocvat-card-head">
                             <h3 id="autocvat-ace-image-title"></h3>
                         </div>
-                        <p id="autocvat-ace-route" class="autocvat-route-banner"></p>
+                        <div id="autocvat-ace-ops" class="ace-ops" hidden>
+                            <div class="ace-ops-head"><span id="autocvat-ace-ops-badge" class="ace-ops-badge"></span></div>
+                            <p id="autocvat-ace-ops-why" class="ace-ops-why"></p>
+                            <p id="autocvat-ace-ops-warning" class="note"></p>
+                            <ul id="autocvat-ace-ops-effort" class="ace-ops-effort"></ul>
+                            <p id="autocvat-ace-ops-counts" class="ace-ops-counts" aria-live="polite"></p>
+                            <p id="autocvat-ace-ops-notice" class="ace-ops-notice" aria-live="polite"></p>
+                            <p id="autocvat-ace-ops-manual" class="ace-ops-manual-note" hidden>Không dùng pre-label của ảnh này. Bạn sẽ vẽ lại trên CVAT.
+                                <button id="autocvat-ace-ops-show-original" class="autocvat-btn-fit" type="button">Xem nhãn gốc</button></p>
+                            <div class="autocvat-row">
+                                <label>Tuyến bản nháp <select id="autocvat-ace-ops-route"><option value="">— chọn —</option><option value="Full">Full — dùng toàn bộ</option><option value="Hybrid">Hybrid — dùng một phần</option><option value="Manual">Manual — vẽ lại</option></select></label>
+                                <label>Lý do (khi khác đề xuất) <input id="autocvat-ace-ops-reason" type="text" maxlength="300"></label>
+                            </div>
+                            <div class="autocvat-btn-row">
+                                <button id="autocvat-ace-ops-save" class="primary" type="button">Lưu bản nháp</button>
+                                <button id="autocvat-ace-ops-reset" type="button">Khôi phục đề xuất</button>
+                            </div>
+                            <button id="autocvat-ace-ops-prepare-delete" class="danger" type="button">Chuẩn bị xóa pre-label không dùng khỏi CVAT…</button>
+                            <p id="autocvat-ace-ops-effect" class="note"></p>
+                            <details class="autocvat-subcard">
+                                <summary>Chi tiết kỹ thuật</summary>
+                                <div class="autocvat-subcard-body note">
+                                    <div id="autocvat-ace-ops-tech"></div>
+                                    <p id="autocvat-ace-route" class="autocvat-route-banner"></p>
+                                </div>
+                            </details>
+                        </div>
                         <div class="autocvat-row autocvat-check autocvat-toolbar">
                             <label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm</label>
                             <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần xem</label>
@@ -316,7 +343,7 @@
                         <div id="autocvat-correction-summary-box" class="note autocvat-detail-box" role="status"></div>
                         <div id="autocvat-ace-report-box" class="autocvat-scroll autocvat-table-wrap"></div>
                         <div class="autocvat-row autocvat-row-compact">
-                            <label>Xuất dữ liệu <select id="autocvat-ace-export"><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="correction:json">Công sửa dự kiến và coverage (JSON)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
+                            <label>Xuất dữ liệu <select id="autocvat-ace-export"><option value="ops:jsonl">Full/Hybrid/Manual và bản nháp (JSONL)</option><option value="pre:jsonl">Kết quả trước sửa (JSONL)</option><option value="pre:csv">Kết quả trước sửa (CSV, mỗi box một dòng)</option><option value="correction:json">Công sửa dự kiến và coverage (JSON)</option><option value="events:jsonl">Thao tác review (JSONL)</option><option value="post:jsonl">Trạng thái sau sửa (JSONL)</option><option value="report:md">Báo cáo dễ đọc (Markdown)</option></select></label>
                             <button id="autocvat-ace-download" class="primary autocvat-btn-fit">Tải xuống</button>
                         </div>
                     </div>
@@ -1007,6 +1034,23 @@
             width: 100%;
             height: 100%;
         }
+        .ace-ops { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+        .ace-ops-badge { display: inline-block; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 2px solid #64748b; }
+        .ace-ops-badge[data-route="Full"] { border-color: #16a34a; }
+        .ace-ops-badge[data-route="Hybrid"] { border-color: #ea580c; border-style: dashed; }
+        .ace-ops-badge[data-route="Manual"] { border-color: #2563eb; border-style: double; }
+        .ace-ops-badge[data-route="none"] { border-color: #94a3b8; border-style: dotted; }
+        .ace-ops-why { margin: 6px 0 2px; }
+        .ace-ops-effort { margin: 4px 0; padding-left: 18px; }
+        .ace-ops-counts { font-weight: 600; }
+        .ace-ops-notice:empty { display: none; }
+        .ace-ops-notice { background: #fff7ed; padding: 4px 6px; border-radius: 4px; }
+        .ace-ops-manual-note { background: #eff6ff; padding: 6px; border-radius: 4px; }
+        .ace-ops-tag { font-weight: 700; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; }
+        .ace-ops-tag[data-kind="keep"] { color: #15803d; }
+        .ace-ops-tag[data-kind="review"] { color: #c2410c; border-style: dashed; }
+        .ace-ops-tag[data-kind="drop"] { color: #64748b; border-style: dotted; }
+        .ace-ops-tag[data-kind="original"] { color: #475569; border-style: dashed; }
         #autocvat-ace-canvas svg {
             width: 100%;
             display: block;
@@ -1667,6 +1711,115 @@
         }
         host.appendChild(table);
     }
+    // ---- Shared (widget + standalone app): one distinct message per business outcome / stage / component.
+    // HTTP 200 never means "scored": only stages.scoring.status 'ok' | 'no_detection' does.
+    const ACE_OUTCOME_VI = {
+        SCORED: 'Đã chấm: có điểm từng box và ước lượng công sửa; xem tuyến đề xuất.',
+        NO_DETECTION: 'Đã chấm: detector chạy thật và không có detection. Không coi là ảnh sạch, nên vẽ tay.',
+        PREDICTION_UNSCORED: 'Có prediction nhưng CHƯA CHẤM ĐƯỢC: box được hiển thị để xem, không được gửi theo Full/Hybrid.',
+        EMPTY_UNSCORED: 'Detector chạy thật, không có detection; chưa chấm được nên không có đánh giá.',
+        PRELABEL_NOT_RUN: 'Chưa tạo pre-label (detector chưa chạy). Đây KHÔNG phải ảnh có 0 detection.',
+        ANNOTATION_UNSCORED: 'Đã nhận annotation nhưng CHƯA CHẤM ĐƯỢC bằng bộ chấm hiện tại; xem lý do.',
+        INPUT_ERROR: 'Đầu vào không hợp lệ.',
+        TECHNICAL_ERROR: 'Lỗi kỹ thuật khi tạo pre-label hoặc chấm; xem chi tiết.',
+        UNKNOWN: 'Trạng thái chưa xác định.',
+    };
+    const ACE_STAGE_VI = {input: 'Kiểm tra đầu vào', prelabel: 'Tạo pre-label', scoring: 'Chấm điểm', routing: 'Định tuyến'};
+    const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
+        unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
+    const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
+        correction: 'Correction estimator', ops_policy: 'Policy vận hành'};
+    const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
+        unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
+    function aceIsScored(res) {
+        const s = res?.stages?.scoring?.status;
+        return s === 'ok' || s === 'no_detection';
+    }
+    function aceOutcomeText(res) {
+        return ACE_OUTCOME_VI[res?.outcome] || ACE_OUTCOME_VI.UNKNOWN;
+    }
+    function aceStageLines(stages) {
+        return Object.keys(ACE_STAGE_VI).filter(k => stages && stages[k]).map(k =>
+            `${ACE_STAGE_VI[k]}: ${ACE_STATUS_VI[stages[k].status] || stages[k].status} — ${stages[k].message}` +
+            (stages[k].fix ? ` → Cách khắc phục: ${stages[k].fix}` : ''));
+    }
+    function acePreflightLines(pf) {
+        if (!pf?.components) return ['Chưa kiểm tra được cấu hình profile.'];
+        return Object.keys(ACE_COMPONENT_VI).filter(k => pf.components[k]).map(k => {
+            const c = pf.components[k];
+            return `${c.status === 'ok' ? '✓' : '✗'} ${ACE_COMPONENT_VI[k]}: ${ACE_COMP_STATUS_VI[c.status] || c.status} — ${c.message}` +
+                (c.status !== 'ok' && c.fix ? ` → ${c.fix}` : '');
+        });
+    }
+    function aceCapabilityText(pf) {
+        const c = pf?.capabilities || {};
+        if (c.route_full_hybrid) return 'Tạo pre-label, chấm và đề xuất Full/Hybrid/Manual được.';
+        if (c.score) return 'Tạo pre-label và chấm được; thiếu policy/estimator nên chỉ cho Manual.';
+        if (c.prelabel) return 'Chỉ tạo được pre-label để xem; chưa chấm được nên chỉ cho Manual.';
+        return 'Chưa tạo được pre-label bằng detector của profile.';
+    }
+    // Draft label of a box on the preview: never only colour, always a word.
+    function aceBoxTag(box, {sent, blocked, raw}) {
+        if (raw) return 'GỐC';
+        if (sent) return 'GỬI';
+        if (blocked) return 'CHƯA CHẤM';
+        return {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'}[box.decision] || 'KHÔNG GỬI';
+    }
+    // Image-pixel box -> % of the displayed image (correct under any CSS scaling / zoom of the container).
+    function aceBoxPercent(xyxy, width, height) {
+        const [x1, y1, x2, y2] = xyxy.map(Number);
+        return {left: 100 * x1 / width, top: 100 * y1 / height, width: 100 * (x2 - x1) / width, height: 100 * (y2 - y1) / height};
+    }
+
+    // ---- Plain-language score / verdict / effort (main screen). Technical names stay in "Chi tiết kỹ thuật".
+    const ACE_SCORE_HELP = 'Điểm cao: bộ chấm đánh giá box có khả năng dùng được hơn. Điểm này chưa phải độ chính xác đã đo.';
+    const ACE_EFFORT_HELP = 'Một box cần đổi lớp và chỉnh vị trí tính là hai đơn vị sửa. Đây là ước lượng, không phải số phút.';
+    const ACE_MODEL_WARNING = 'Đây là đề xuất của mô hình, bạn cần kiểm tra trước khi áp dụng.';
+    const ACE_ROUTE_NAME = {Full: 'Full — dùng toàn bộ', Hybrid: 'Hybrid — dùng một phần', Manual: 'Manual — vẽ lại'};
+    const ACE_VERDICT_VI = {keep: 'Nên giữ', review: 'Cần kiểm tra', exclude: 'Không dùng'};
+    const ACE_REASON_PLAIN = {high_p_tp: 'điểm cao', mid_p_tp: 'điểm ở mức chưa chắc', low_p_tp: 'điểm thấp',
+        no_score: 'chưa có điểm', invalid_geometry: 'toạ độ box không hợp lệ', unsupported_class: 'lớp không thuộc model',
+        'hint:suspected_duplicate': 'nghi trùng với box khác', 'hint:class_conflict': 'nghi sai lớp',
+        'hint:localization_mismatch': 'nghi lệch vị trí'};
+    function aceScore100(p) { return p == null || !Number.isFinite(Number(p)) ? null : Math.round(Number(p) * 100); }
+    function aceScoreText(p) { const s = aceScore100(p); return s == null ? 'Chưa có điểm' : `Điểm đánh giá: ${s}/100`; }
+    function aceVerdict(box, blocked) { return blocked || box?.p_tp == null && box?.decision !== 'exclude' ? 'Chưa có điểm' : (ACE_VERDICT_VI[box?.decision] || ''); }
+    function aceReasonPlain(codes) {
+        const t = (codes || []).map(c => ACE_REASON_PLAIN[c] || null).filter(Boolean);
+        return t.length ? t.join(', ') : '';
+    }
+    function aceRouteBadge(dec) { return dec?.route ? `Đề xuất: ${ACE_ROUTE_NAME[dec.route]}` : 'Chưa có đề xuất tự động'; }
+    // Short "why" (one or two sentences), no codes or thresholds.
+    function aceRouteWhy(dec) {
+        if (!dec) return '';
+        if (!dec.route) return dec.recommendation?.why || 'Chưa chấm được nên chưa có đề xuất. Đây không phải kết luận ảnh kém.';
+        const codes = new Set((dec.reasons || []).map(r => r.code));
+        if (dec.route === 'Full') return 'Phần lớn box có điểm tốt và công sửa dự kiến thấp, kể cả phần vật có thể bị bỏ sót.';
+        if (dec.route === 'Hybrid') {
+            const why = [];
+            if (codes.has('KEEP_FRACTION_LOW') || codes.has('HAS_EXCLUDED_BOX')) why.push('một số box điểm thấp hoặc cần kiểm tra');
+            if (codes.has('ADD_HIGH')) why.push('có thể còn nhiều vật bị bỏ sót');
+            if (codes.has('TOTAL_EFFORT_HIGH')) why.push('công sửa dự kiến khá cao');
+            if (codes.has('SERIOUS_HINT')) why.push('có box nghi trùng, sai lớp hoặc lệch vị trí');
+            return 'Chỉ dùng các box đáng giữ' + (why.length ? ' vì ' + why.join(', ') : '') + '.';
+        }
+        if (codes.has('NO_DETECTION')) return 'Ảnh không có box nào; không coi là ảnh sạch, nên vẽ trên CVAT.';
+        if (codes.has('NO_KEEP_BOX')) return 'Không có box nào đủ điểm để giữ.';
+        if (codes.has('EDIT_NOT_CHEAPER')) return 'Sửa pre-label dự kiến tốn công bằng hoặc hơn vẽ lại.';
+        return 'Vẽ lại sẽ nhanh hơn sửa pre-label.';
+    }
+    // Effort: "Dự kiến … khoảng N box"; a missing component says so, never 0.
+    function aceEffortLines(est) {
+        const v = est?.values || {}, cs = est?.component_status || {};
+        const f = k => (v[k] == null || (cs[k] && cs[k] !== 'available')) ? null : Math.round(Number(v[k]) * 10) / 10;
+        const line = (k, text, unit = 'box') => f(k) == null ? `${text}: chưa ước lượng được` : `${text} khoảng ${f(k)} ${unit}`;
+        const lines = [line('delete_boxes', 'Dự kiến xóa'), line('edited_boxes', 'Dự kiến sửa'), line('add_boxes', 'Dự kiến thêm'),
+            line('total_edit_units', 'Tổng', 'đơn vị sửa')];
+        const detail = [f('relabel_operations') == null ? 'đổi lớp: chưa ước lượng được' : `đổi lớp ~${f('relabel_operations')}`,
+            f('resize_operations') == null ? 'chỉnh vị trí: chưa ước lượng được' : `chỉnh vị trí ~${f('resize_operations')}`,
+            f('both_boxes') == null ? 'cả hai: chưa ước lượng được' : `cả hai ~${f('both_boxes')}`].join(' · ');
+        return {lines, detail, basis: 'Tính trên toàn bộ pre-label gốc; không trừ đi các box bạn loại.'};
+    }
     // =========================================================================
     // ACE: đánh giá từ giao diện → hàng đợi → xem box → review/xóa có kiểm soát → hoàn tác → báo cáo
     // Mọi điểm, gợi ý và tuyến review đều do backend tính (/m31/ace/...). Widget không tự tạo điểm.
@@ -1860,7 +2013,8 @@
         if (!ace.evalId) return;
         const f = currentFilters();
         const params = new URLSearchParams({page: String(ace.page), page_size: String(ace.pageSize), sort: f.sort});
-        for (const k of ['class', 'hint', 'route', 'review']) if (f[k]) params.set(k, f[k]);
+        for (const k of ['class', 'hint', 'review']) if (f[k]) params.set(k, f[k]);
+        if (f.route) params.set('ops', f.route);   // filter by the operational route (Full/Hybrid/Manual/none)
         const evalId = ace.evalId;
         const q = await backendJson(`/m31/ace/evaluations/${evalId}/queue?${params}`);
         if (evalId !== ace.evalId) return;
@@ -1869,14 +2023,16 @@
     function renderQueue(q) {
         element('ace-queue-box').hidden = false;
         const t = q.totals;
-        element('ace-totals').textContent = `${t.images_processed}/${t.images_requested} ảnh đã xử lý · chờ ${t.images_pending} · ` +
-            `đã chấm ${t.by_status.ok} · không có detection ${t.by_status.no_detection} · không chấm được ${t.by_status.unavailable} · ` +
-            `lỗi ${t.by_status.failed} · chưa có prediction ${t.by_status.missing} · ${t.boxes} box (${t.boxes_scored} có điểm) · ` +
-            `review: ${t.review.unreviewed} chưa / ${t.review.in_review} đang / ${t.review.reviewed} đã. ` +
-            'Tổng rủi ro = expected_fp (tổng 1 − p_tp các box, tăng theo số box); chất lượng TB = trung bình điểm box. Hai số khác nhau.';
+        const o = t.ops || {};
+        element('ace-totals').textContent = `${t.images_processed}/${t.images_requested} ảnh đã xử lý` +
+            (t.images_pending ? ` · còn ${t.images_pending} chờ` : '') +
+            ` · đề xuất Full ${o.Full ?? 0} · Hybrid ${o.Hybrid ?? 0} · Manual ${o.Manual ?? 0} · chưa có đề xuất ${o.none ?? 0}` +
+            ` · đã review ${t.review.reviewed}/${t.images_processed}.`;
+        element('ace-totals').title = `Đã chấm ${t.by_status.ok} · không có detection ${t.by_status.no_detection} · không chấm được ${t.by_status.unavailable} · ` +
+            `lỗi ${t.by_status.failed} · chưa có prediction ${t.by_status.missing} · ${t.boxes} box (${t.boxes_scored} có điểm). ${t.ops_note || ''}`;
         const table = el('table');
         const head = el('tr');
-        for (const h of ['Ảnh', 'Frame', 'Mức review', 'Tổng rủi ro', 'Chất lượng TB', 'Box (gợi ý)', 'Trạng thái', 'Review']) head.appendChild(el('th', h));
+        for (const h of ['Ảnh', 'Frame', 'Đề xuất', 'Bản nháp', 'Box', 'Chấm', 'Review']) head.appendChild(el('th', h));
         table.appendChild(head);
         const jobId = state.job?.id || getJobIdFromUrl();
         for (const r of q.rows) {
@@ -1891,14 +2047,13 @@
             thumb.appendChild(el('div', r.image_id));
             tr.appendChild(thumb);
             tr.appendChild(el('td', r.frame ?? '—'));
-            tr.appendChild(el('td', ROUTE_VI[r.route_proxy] || 'Kiểm tra đầy đủ/thủ công'));
-            tr.appendChild(el('td', r.effort_score == null ? 'Chưa có điểm' : fmt(r.effort_score)));
-            tr.appendChild(el('td', r.quality_score == null ? '—' : fmt(r.quality_score, 0) + '/100'));
-            tr.appendChild(el('td', `${r.n_boxes - (r.n_boxes_removed || 0)} (${r.n_review_boxes})` +
-                (r.n_boxes_removed ? ` · ${r.n_boxes_removed} đã xóa/loại` : '')));
-            const st = STATUS_VI[r.status] || r.status;
-            tr.appendChild(el('td', (r.status === 'no_detection' ? 'Không có detection – xem toàn ảnh' : st) +
-                (r.error ? ` · ${r.error.code}` : '') + (r.stale ? ' · đã sửa, điểm cũ' : ''), {title: r.error?.message || ''}));
+            tr.appendChild(el('td', r.ops_route || 'Chưa có đề xuất', {'data-route': r.ops_route || 'none'}));
+            tr.appendChild(el('td', !r.ops_chosen_route ? '—' : `${r.ops_chosen_route}${r.ops_draft_saved ? '' : ' (mặc định)'} · dùng ${r.ops_n_sent}`));
+            tr.appendChild(el('td', `${r.n_boxes - (r.n_boxes_removed || 0)}` + (r.n_boxes_removed ? ` · ${r.n_boxes_removed} đã xóa` : '')));
+            const scored = r.status === 'ok' || r.status === 'no_detection';
+            tr.appendChild(el('td', (r.stale ? 'Đã sửa sau khi chấm' : scored ? (r.status === 'no_detection' ? 'Đã chấm · không có box' : 'Đã chấm') : 'Chưa chấm được') +
+                (r.ops_score_source === 'mismatch' ? ' · box trên Job khác box đã chấm' : ''),
+                {title: (r.error ? `${r.error.code}: ${r.error.message}` : '') + (r.route_proxy ? ` · route_proxy ${r.route_proxy}, expected_fp ${fmt(r.effort_score)}` : '')}));
             tr.appendChild(el('td', REVIEW_VI[r.review_status] || r.review_status));
             tr.addEventListener('click', () => guarded(() => openImage(r.image_id)));
             table.appendChild(tr);
@@ -1948,6 +2103,7 @@
         if (evalId !== ace.evalId) return;
         if (ace.image?.image_id !== imageId) finishReviewTimer(false);
         ace.image = detail; ace.selectedBox = null; if (!keepZoom) ace.zoom = null;
+        aceOpsLoad(detail);
         element('ace-image-box').hidden = false;
         const r = detail.route;
         element('ace-route').textContent = `${r.label}: ${r.why} ${r.validation_note} ${r.note}` +
@@ -2007,15 +2163,21 @@
     }
     function renderImageTitle() {
         const d = ace.image, c = imageCounts();
-        element('ace-image-title').textContent = `Ảnh ${d.image_id} · frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ` +
-            `${REVIEW_VI[d.review_status]} · ${c.current} box S1 còn lại · ${c.added} box mới` + (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') +
-            (c.local ? ` · ${c.local} đã loại cục bộ` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
+        const scored = d.status === 'ok' || d.status === 'no_detection';
+        element('ace-image-title').textContent = `Ảnh ${d.image_id} · ${d.image_stale ? 'đã sửa sau khi chấm (điểm cũ hết hiệu lực)' :
+            scored ? 'đã chấm' : 'chưa chấm được'} · ${c.current} box` + (c.added ? ` · ${c.added} box mới chưa có điểm` : '') +
+            (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
+        element('ace-image-title').title = `frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ${REVIEW_VI[d.review_status]}`;
     }
     function renderBoxes() {
         renderImageTitle();
         const host = element('ace-boxes'); host.replaceChildren();
         const tip = ace.image.tp_event + ' Bộ chấm: CLC chưa hiệu chỉnh thêm (calibration_status uncalibrated); ' +
             'kiểm chứng trên Test độc lập xem trong Báo cáo. Đây là điểm ước lượng, không phải accuracy đã đo.';
+        if (!compareMode() && aceOpsManualHidden()) {
+            host.appendChild(el('p', 'Không dùng pre-label của ảnh này. Bạn sẽ vẽ lại trên CVAT.', {className: 'ace-ops-manual-note'}));
+            return;
+        }
         const list = visibleBoxes();
         if (compareMode()) host.appendChild(el('p', 'Chế độ đối chiếu: hiện mọi prediction ban đầu và điểm trước sửa; không phải trạng thái hiện tại trên CVAT.', {className: 'note'}));
         if (!list.length) host.appendChild(el('p', ace.image.boxes.length ? 'Không có box hiện có cần kiểm tra theo bộ lọc.' :
@@ -2038,10 +2200,17 @@
         card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id); card.dataset.state = st.code;
         card.appendChild(el('strong', `Box #${b.short_id} · ${compareMode() ? (b.class_name_before_edit || b.class_name) : b.class_name}`));
         const line = el('div');
-        line.appendChild(el('span', scoreText(b), {title: tip}));
-        if (!compareMode()) {
-            line.appendChild(el('span', ' · '));
-            line.appendChild(el('span', b.priority.label, {className: `ace-tag ace-lv-${b.priority.level}`, title: b.priority.source || ''}));
+        const opsLine = !compareMode() && !b.p_tp_before_edit && b.cvat?.state !== 'deleted' ? aceOpsBoxLine(b.box_id) : null;
+        const mark = opsLine ? aceOpsMark(b.box_id) : null;
+        if (opsLine) {
+            line.appendChild(el('span', mark.tag, {className: 'ace-ops-tag', 'data-kind': mark.kind}));
+            line.appendChild(el('span', ' · ' + opsLine, {title: ACE_SCORE_HELP}));
+        } else {
+            line.appendChild(el('span', scoreText(b), {title: tip}));
+            if (!compareMode()) {
+                line.appendChild(el('span', ' · '));
+                line.appendChild(el('span', b.priority.label, {className: `ace-tag ace-lv-${b.priority.level}`, title: b.priority.source || ''}));
+            }
         }
         card.appendChild(line);
         appendCorrectionProbability(card, b);
@@ -2052,7 +2221,15 @@
         const bar = el('div');
         bar.appendChild(el('button', 'Phóng to', {onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
         const editable = !compareMode() && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code);
-        if (editable) {
+        if (ace.ops && !compareMode()) {
+            // the draft decides what is used; deleting stored shapes is the separate verified operation
+            if (aceOpsCanToggle(b.box_id) && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code)) {
+                const used = aceOpsSent().has(b.box_id);
+                bar.appendChild(el('button', used ? 'Chọn loại' : 'Giữ', {'data-ops-toggle': b.box_id,
+                    onclick: ev => { ev.stopPropagation?.(); guarded(() => aceOpsToggle(b.box_id)); }}));
+            }
+            if (st.code === 'selected') bar.appendChild(el('button', 'Bỏ chọn xóa', {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
+        } else if (editable) {
             bar.appendChild(el('button', st.code === 'kept' ? 'Bỏ giữ' : 'Giữ', {onclick: ev => { ev.stopPropagation?.(); guarded(() => keepBox(b)); }}));
             if (st.code !== 'kept') bar.appendChild(el('button', st.code === 'selected' ? 'Bỏ chọn xóa' : 'Chọn xóa',
                 {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
@@ -2128,15 +2305,19 @@
         const showScores = element('ace-show-scores').checked;
         const compare = compareMode();
         const stroke = Math.max(2, (ace.image.image_width || 1280) / 450);
-        for (const b of visibleBoxes()) {
+        const hideAll = !compare && aceOpsManualHidden();   // Manual draft: preview has no box
+        for (const b of hideAll ? [] : visibleBoxes()) {
             const [x1, y1, x2, y2] = compare ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
             const active = ace.selectedBox === b.box_id;
             const st = boxState(b);
             const rect = document.createElementNS(ns, 'rect');
             const level = b.priority.level;
             const pending = ['selected', 'deleting', 'delete_failed'].includes(st.code);
-            const color = compare ? '#cbd5e1' : pending ? '#dc2626' : (LEVEL_COLOR[level] || '#94a3b8');
-            const dash = compare ? `${stroke * 2} ${stroke * 2}` : pending ? `${stroke} ${stroke}` :
+            const mark = !compare && !pending && ace.ops ? aceOpsMark(b.box_id) : null;
+            const OPS_STYLE = {keep: ['#16a34a', ''], review: ['#ea580c', `${stroke * 4} ${stroke * 2}`],
+                drop: ['#94a3b8', `${stroke} ${stroke * 2}`], original: ['#64748b', `${stroke * 2} ${stroke}`]};
+            const color = compare ? '#cbd5e1' : pending ? '#dc2626' : mark ? OPS_STYLE[mark.kind][0] : (LEVEL_COLOR[level] || '#94a3b8');
+            const dash = compare ? `${stroke * 2} ${stroke * 2}` : pending ? `${stroke} ${stroke}` : mark ? OPS_STYLE[mark.kind][1] :
                 level === 'check_first' ? `${stroke * 4} ${stroke * 2}` : level === 'unscored' ? `${stroke} ${stroke * 2}` : '';
             for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'none',
                 stroke: color, 'stroke-width': active ? stroke * 2 : stroke, 'stroke-dasharray': dash})) rect.setAttribute(k, v);
@@ -2151,9 +2332,9 @@
             if (active || showScores || compare) {
                 const label = document.createElementNS(ns, 'text');
                 for (const [k, v] of Object.entries({x: x1 + 2, y: Math.max(12, y1 - 4), fill: '#fff', stroke: '#000', 'stroke-width': 0.6,
-                    'font-size': active ? stroke * 7 : stroke * 5, 'pointer-events': 'none'})) label.setAttribute(k, v);
-                label.textContent = compare ? `#${b.short_id} trước sửa` : active ?
-                    `#${b.short_id} ${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}` : `#${b.short_id}`;
+                    'font-size': active ? stroke * 8 : stroke * 6, 'paint-order': 'stroke', 'pointer-events': 'none'})) label.setAttribute(k, v);
+                label.textContent = compare ? `#${b.short_id} trước sửa` :
+                    `#${b.short_id} ${mark ? mark.tag + ' · ' : ''}${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}`;
                 layer.appendChild(label);
             }
         }
@@ -2758,6 +2939,178 @@
             if (st && saved.imageId) await openImage(saved.imageId).catch(() => {});
         }
     }
+    // ---- ACE Review: Full / Hybrid / Manual of the open image. One decision source: detail.ops (server,
+    // m31_core.ace.ops_route on this evaluation's own scores + versioned ops policy). The draft only records the
+    // choice; it never writes to CVAT. Removing stored pre-label shapes is the separate verified delete operation.
+    function aceOpsLoad(detail) {
+        const dec = detail.ops, dr = detail.ops_draft || {};
+        if (!dec) {
+            ace.ops = null; aceOpsRender();
+            if (detail.ops_error) status(detail.ops_error.message, true);
+            return;
+        }
+        ace.ops = {imageId: detail.image_id, dec, saved: dr, route: dr.route ?? null, reason: dr.override_reason || '',
+            selected: new Set(dr.route === 'Hybrid' ? (dr.selected_box_ids || dec.draft.Hybrid) : dec.draft.Hybrid),
+            dirty: false, showOriginal: false, notice: dr.note || ''};
+        aceOpsRender();
+    }
+    function aceOpsBox(boxId) { return ace.ops?.dec.boxes.find(b => b.box_id === boxId) || null; }
+    function aceOpsSent(o = ace.ops) {
+        if (!o || !o.route || o.route === 'Manual') return new Set();
+        if (o.route === 'Full') return new Set(o.dec.draft.Full);
+        const ok = new Set(o.dec.draft.Full);
+        return new Set([...o.selected].filter(id => ok.has(id)));
+    }
+    function aceOpsIsOverride(o = ace.ops) {
+        if (!o || !o.dec.route) return false;   // no recommendation: the user's choice is not an override
+        if (o.route !== o.dec.route) return true;
+        if (o.route !== 'Hybrid') return false;
+        return [...aceOpsSent(o)].sort().join('|') !== [...o.dec.draft.Hybrid].sort().join('|');
+    }
+    const aceOpsManualHidden = () => ace.ops?.route === 'Manual' && !ace.ops.showOriginal;
+    function aceOpsCanToggle(boxId) {
+        const o = ace.ops;
+        return !!o && ['Full', 'Hybrid'].includes(o.route) && o.dec.allowed_routes[o.route] && o.dec.draft.Full.includes(boxId);
+    }
+    // Giữ / Chọn loại: draft only. Leaving one box out of Full makes the draft Hybrid (never "Full" with a part).
+    function aceOpsToggle(boxId) {
+        const o = ace.ops;
+        if (!aceOpsCanToggle(boxId)) throw new Error('Box này không chọn được trong tuyến hiện tại.');
+        if (o.route === 'Full') {
+            o.route = 'Hybrid';
+            o.selected = new Set(o.dec.draft.Full.filter(id => id !== boxId));
+            o.notice = 'Bạn loại một box khỏi Full nên bản nháp chuyển sang Hybrid (chỉ gửi phần đã chọn).';
+        } else {
+            if (o.selected.has(boxId)) o.selected.delete(boxId); else o.selected.add(boxId);
+            o.notice = o.selected.size ? '' : 'Không còn box nào được giữ: nên chuyển bản nháp sang Manual.';
+        }
+        o.dirty = true;
+        aceOpsRender(); renderBoxes(); renderCanvasBoxes();
+    }
+    function aceOpsSetRoute(route) {
+        const o = ace.ops; if (!o) return;
+        o.route = route || null;
+        if (route === 'Hybrid' && !aceOpsSent(o).size) o.selected = new Set(o.dec.draft.Hybrid.length ? o.dec.draft.Hybrid : o.dec.draft.Full);
+        o.showOriginal = false; o.dirty = true; o.notice = '';
+        aceOpsRender(); renderBoxes(); renderCanvasBoxes();
+    }
+    // What the preview draws for one box (word + stroke, never colour only).
+    function aceOpsMark(boxId) {
+        const o = ace.ops, b = aceOpsBox(boxId);
+        if (!o || !b) return null;
+        if (o.route === 'Manual') return {kind: 'original', tag: 'GỐC (không dùng)'};
+        if (!o.route) return {kind: 'original', tag: o.dec.auto_blocked ? 'CHƯA CÓ ĐIỂM' : 'GỐC'};
+        if (aceOpsSent(o).has(boxId)) return {kind: 'keep', tag: 'GIỮ'};
+        if (b.decision === 'review') return {kind: 'review', tag: 'CẦN KIỂM TRA (chưa dùng)'};
+        return {kind: 'drop', tag: 'KHÔNG DÙNG'};
+    }
+    function aceOpsBoxLine(boxId) {
+        const o = ace.ops, b = aceOpsBox(boxId);
+        if (!o || !b) return null;
+        const verdict = aceVerdict(b, o.dec.auto_blocked);
+        const scoreBased = ['high_p_tp', 'mid_p_tp', 'low_p_tp', 'no_score'];
+        const codes = o.dec.auto_blocked || b.p_tp == null ? (b.reason_codes || []).filter(c => !scoreBased.includes(c)) : b.reason_codes;
+        const why = aceReasonPlain(codes);
+        return `${b.class_name} · ${aceScoreText(b.p_tp)}${verdict && verdict !== 'Chưa có điểm' ? ' · ' + verdict : ''}${why ? ' (' + why + ')' : ''}`;
+    }
+    function aceOpsRender() {
+        const box = element('ace-ops'); if (!box) return;
+        const o = ace.ops;
+        box.hidden = !o;
+        if (!o) return;
+        const d = o.dec;
+        const badge = element('ace-ops-badge');
+        badge.textContent = aceRouteBadge(d); badge.dataset.route = d.route || 'none';
+        element('ace-ops-why').textContent = aceRouteWhy(d);
+        element('ace-ops-warning').textContent = d.route ? ACE_MODEL_WARNING : '';
+        const eff = element('ace-ops-effort'); eff.replaceChildren();
+        if (d.auto_blocked) eff.appendChild(el('li', 'Công sửa: chưa ước lượng được vì ảnh chưa có điểm hợp lệ.'));
+        else {
+            const e = aceEffortLines(d.estimates);
+            for (const line of e.lines) eff.appendChild(el('li', line));
+            eff.appendChild(el('li', `${e.basis} ${ACE_EFFORT_HELP}`, {className: 'note', title: e.detail}));
+        }
+        const sent = aceOpsSent(o), n = d.boxes.length;
+        element('ace-ops-counts').textContent = !o.route ? `Chưa chọn tuyến: chưa dùng box nào (${n} box gốc vẫn giữ nguyên).` :
+            o.route === 'Manual' ? `Manual: bản nháp dùng 0 box, không dùng ${n} box pre-label.` :
+            `${ACE_ROUTE_NAME[o.route]}: sẽ dùng ${sent.size} box · không dùng ${n - sent.size} box.` +
+            (aceOpsIsOverride(o) ? ' Đây là thay đổi so với đề xuất: ghi lý do.' : '');
+        element('ace-ops-notice').textContent = o.notice || '';
+        element('ace-ops-manual').hidden = o.route !== 'Manual';
+        element('ace-ops-show-original').textContent = o.showOriginal ? 'Ẩn nhãn gốc' : 'Xem nhãn gốc';
+        const sel = element('ace-ops-route');
+        for (const opt of sel.options) opt.disabled = !!opt.value && !d.allowed_routes[opt.value];
+        sel.value = o.route || '';
+        element('ace-ops-reason').value = o.reason;
+        element('ace-ops-save').disabled = !o.route;
+        element('ace-ops-save').textContent = o.dirty ? 'Lưu bản nháp (chưa lưu)' : 'Lưu bản nháp';
+        const cand = (o.saved.cvat_delete_candidates || []);
+        const prep = element('ace-ops-prepare-delete');
+        prep.disabled = o.dirty || !o.saved.saved || !cand.length;
+        prep.textContent = `Chuẩn bị xóa ${cand.length} pre-label không dùng khỏi CVAT…`;
+        element('ace-ops-effect').textContent = (o.dirty ? 'Lựa chọn chưa lưu. ' : '') + (o.saved.cvat_effect || '');
+        const tech = element('ace-ops-tech'); tech.replaceChildren();
+        const src = d.score_source || {};
+        for (const line of [
+            `Nguồn điểm: ${src.kind || '—'}. ${src.text || ''}`,
+            `Policy vận hành ${d.policy.policy_id} · ${d.policy.label} · trạng thái ${d.policy.validated ? 'đã kiểm chứng' : 'chưa kiểm chứng (thử nghiệm)'}.`,
+            `Bộ chấm: CLC, điểm chưa hiệu chỉnh (calibration_status = ${d.scorer.calibration_status}); confidence detector chỉ xem trong chi tiết box.`,
+            ...d.reasons.map(r => `Lý do [${r.code}]: ${r.text}` + (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '') +
+                (r.detail ? ' — ' + [].concat(r.detail).join('; ') : '')),
+            `Công sửa chi tiết: ${aceEffortLines(d.estimates).detail}. Trạng thái ước lượng: ${d.estimates.status}.`,
+            `route_proxy (mức review theo expected_fp, policy ACE đã khóa): ${d.route_proxy?.value || '—'}. ${d.route_proxy?.note || ''}`,
+            `decision_id ${d.decision_id} · schema ${d.schema_version}.`,
+        ]) tech.appendChild(el('div', line));
+    }
+    async function aceOpsSave() {
+        const o = ace.ops; if (!o) throw new Error('Mở một ảnh trước.');
+        if (!o.route) throw new Error('Chọn tuyến cho bản nháp trước.');
+        if (o.route === 'Hybrid' && !aceOpsSent(o).size) throw new Error('Không còn box nào được giữ: chọn Manual thay cho Hybrid rỗng.');
+        o.reason = element('ace-ops-reason').value.trim();
+        if (aceOpsIsOverride(o) && !o.reason) throw new Error('Bản nháp khác đề xuất: ghi lý do trước khi lưu.');
+        const evalId = ace.evalId, imageId = o.imageId;
+        await backendJson(`/m31/ace/evaluations/${evalId}/images/${encodeURIComponent(imageId)}/ops-draft`, {method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({decision_id: o.dec.decision_id, route: o.route,
+                selected_box_ids: o.route === 'Hybrid' ? [...aceOpsSent(o)] : null, override_reason: o.reason || null})});
+        if (evalId !== ace.evalId || ace.image?.image_id !== imageId) return;
+        await openImage(imageId, {keepZoom: true});
+        status(`Đã lưu bản nháp ${o.route} cho ảnh ${imageId}. Chưa ghi gì lên CVAT.`);
+    }
+    async function aceOpsReset() {
+        const o = ace.ops; if (!o) throw new Error('Mở một ảnh trước.');
+        await backendJson(`/m31/ace/evaluations/${ace.evalId}/images/${encodeURIComponent(o.imageId)}/ops-draft`, {method: 'DELETE'});
+        await openImage(o.imageId, {keepZoom: true});
+        status('Đã khôi phục bản nháp theo đề xuất; annotation gốc không đổi.');
+    }
+    // The only bridge to CVAT: put the saved draft's unused, origin-known pre-label shapes into the existing delete
+    // selection. Nothing is written until "Xem lại & xác nhận xóa" (preview, confirm, GET verify, undo).
+    function aceOpsPrepareDelete() {
+        const o = ace.ops;
+        if (!o?.saved?.saved || o.dirty) throw new Error('Lưu bản nháp trước khi chuẩn bị xóa.');
+        let n = 0;
+        for (const id of o.saved.cvat_delete_candidates || []) {
+            const b = ace.image.boxes.find(x => x.box_id === id);
+            if (!b || ace.selection.has(boxKey(b)) || !['present', 'delete_failed'].includes(boxState(b).code)) continue;
+            toggleDelete(b); n++;
+        }
+        const unknown = (o.saved.cvat_unknown_origin || []).length;
+        status(`Đã đưa ${n} pre-label không dùng vào danh sách xóa (chưa ghi). Kiểm tra rồi bấm “Xem lại & xác nhận xóa”.` +
+            (unknown ? ` ${unknown} box không rõ nguồn gốc trên CVAT nên không đưa vào.` : ''));
+    }
+    element('ace-ops-route').addEventListener('change', () => aceOpsSetRoute(element('ace-ops-route').value));
+    element('ace-ops-reason').addEventListener('input', () => { if (ace.ops) { ace.ops.reason = element('ace-ops-reason').value; } });
+    element('ace-ops-show-original').addEventListener('click', () => {
+        if (!ace.ops) return; ace.ops.showOriginal = !ace.ops.showOriginal; aceOpsRender(); renderBoxes(); renderCanvasBoxes();
+    });
+    aceExclusive('ace-ops-save', aceOpsSave);
+    aceExclusive('ace-ops-reset', aceOpsReset);
+    aceAction('ace-ops-prepare-delete', aceOpsPrepareDelete);
+    aceAction('ace-open-upload', () => {
+        const url = `${CONFIG.serverUrl.replace(/\/$/, '')}/m31/ace/app`;
+        window.open(url, '_blank', 'noopener');
+        status(`Đã mở ACE Review (upload ảnh + annotation) ở ${url}. Không cần Job CVAT cho tới bước xác nhận áp dụng.`);
+    });
     // Correction counts and missed-object proposals. Extra inference requires a separate explicit click.
     const CORRECTION_ADD_KEY = 'autocvat_correction_add_journal_v1';
     const CORRECTION_UNDO_KEY = 'autocvat_correction_add_undo_v1';
@@ -3135,65 +3488,6 @@
         renderLive({...res, frame: f.frame});
     }
     element('ace-live-score').addEventListener('click', () => exclusive(scoreLiveFrame));
-    // ---- Shared (widget + standalone app): one distinct message per business outcome / stage / component.
-    // HTTP 200 never means "scored": only stages.scoring.status 'ok' | 'no_detection' does.
-    const ACE_OUTCOME_VI = {
-        SCORED: 'Đã chấm: có điểm từng box và ước lượng công sửa; xem tuyến đề xuất.',
-        NO_DETECTION: 'Đã chấm: detector chạy thật và không có detection. Không coi là ảnh sạch, nên vẽ tay.',
-        PREDICTION_UNSCORED: 'Có prediction nhưng CHƯA CHẤM ĐƯỢC: box được hiển thị để xem, không được gửi theo Full/Hybrid.',
-        EMPTY_UNSCORED: 'Detector chạy thật, không có detection; chưa chấm được nên không có đánh giá.',
-        PRELABEL_NOT_RUN: 'Chưa tạo pre-label (detector chưa chạy). Đây KHÔNG phải ảnh có 0 detection.',
-        ANNOTATION_UNSCORED: 'Đã nhận annotation nhưng CHƯA CHẤM ĐƯỢC bằng bộ chấm hiện tại; xem lý do.',
-        INPUT_ERROR: 'Đầu vào không hợp lệ.',
-        TECHNICAL_ERROR: 'Lỗi kỹ thuật khi tạo pre-label hoặc chấm; xem chi tiết.',
-        UNKNOWN: 'Trạng thái chưa xác định.',
-    };
-    const ACE_STAGE_VI = {input: 'Kiểm tra đầu vào', prelabel: 'Tạo pre-label', scoring: 'Chấm điểm', routing: 'Định tuyến'};
-    const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
-        unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
-    const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
-        correction: 'Correction estimator', ops_policy: 'Policy vận hành'};
-    const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
-        unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
-    function aceIsScored(res) {
-        const s = res?.stages?.scoring?.status;
-        return s === 'ok' || s === 'no_detection';
-    }
-    function aceOutcomeText(res) {
-        return ACE_OUTCOME_VI[res?.outcome] || ACE_OUTCOME_VI.UNKNOWN;
-    }
-    function aceStageLines(stages) {
-        return Object.keys(ACE_STAGE_VI).filter(k => stages && stages[k]).map(k =>
-            `${ACE_STAGE_VI[k]}: ${ACE_STATUS_VI[stages[k].status] || stages[k].status} — ${stages[k].message}` +
-            (stages[k].fix ? ` → Cách khắc phục: ${stages[k].fix}` : ''));
-    }
-    function acePreflightLines(pf) {
-        if (!pf?.components) return ['Chưa kiểm tra được cấu hình profile.'];
-        return Object.keys(ACE_COMPONENT_VI).filter(k => pf.components[k]).map(k => {
-            const c = pf.components[k];
-            return `${c.status === 'ok' ? '✓' : '✗'} ${ACE_COMPONENT_VI[k]}: ${ACE_COMP_STATUS_VI[c.status] || c.status} — ${c.message}` +
-                (c.status !== 'ok' && c.fix ? ` → ${c.fix}` : '');
-        });
-    }
-    function aceCapabilityText(pf) {
-        const c = pf?.capabilities || {};
-        if (c.route_full_hybrid) return 'Tạo pre-label, chấm và đề xuất Full/Hybrid/Manual được.';
-        if (c.score) return 'Tạo pre-label và chấm được; thiếu policy/estimator nên chỉ cho Manual.';
-        if (c.prelabel) return 'Chỉ tạo được pre-label để xem; chưa chấm được nên chỉ cho Manual.';
-        return 'Chưa tạo được pre-label bằng detector của profile.';
-    }
-    // Draft label of a box on the preview: never only colour, always a word.
-    function aceBoxTag(box, {sent, blocked, raw}) {
-        if (raw) return 'GỐC';
-        if (sent) return 'GỬI';
-        if (blocked) return 'CHƯA CHẤM';
-        return {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'}[box.decision] || 'KHÔNG GỬI';
-    }
-    // Image-pixel box -> % of the displayed image (correct under any CSS scaling / zoom of the container).
-    function aceBoxPercent(xyxy, width, height) {
-        const [x1, y1, x2, y2] = xyxy.map(Number);
-        return {left: 100 * x1 / width, top: 100 * y1 / height, width: 100 * (x2 - x1) / width, height: 100 * (y2 - y1) / height};
-    }
     // ---- Operational routing: A. pre-label + score -> B. suggested route -> C. preview draft -> D. confirm -> CVAT.
     // Full sends every valid box, Hybrid only the selected boxes, Manual sends nothing. Never deletes existing
     // annotations, never completes the job. Every write is journaled before PATCH, verified by GET, logged, undoable.
@@ -3230,6 +3524,7 @@
     }
     function opsIsOverride(cur) {
         const d = cur.decision;
+        if (d.route == null) return false;   // no recommendation: whatever the user picks is their choice, not an override
         if (cur.route !== d.route) return true;
         if (cur.route !== 'Hybrid') return false;
         const a = [...cur.selected].sort().join('|'), b = [...d.draft.Hybrid].sort().join('|');
@@ -3240,8 +3535,8 @@
         const d = cur.decision;
         element('ops-panel').hidden = false;
         element('ops-title').textContent = `B. Tuyến đề xuất · frame ${cur.frame}${cur.imageName ? ' · ' + cur.imageName : ''}`;
-        const badge = element('ops-badge'); badge.dataset.route = d.route;
-        badge.textContent = d.auto_blocked ? 'Chỉ MANUAL (chưa chấm được)' : `Đề xuất: ${OPS_ROUTE_VI[d.route]}`;
+        const badge = element('ops-badge'); badge.dataset.route = d.route || 'none';
+        badge.textContent = d.route == null ? 'Chưa có đề xuất tự động (chưa chấm được)' : `Đề xuất: ${OPS_ROUTE_VI[d.route]}`;
         const stagesHost = element('ops-stages'); stagesHost.replaceChildren();
         stagesHost.appendChild(el('div', aceOutcomeText(cur), {className: 'ops-outcome', 'data-outcome': cur.outcome || ''}));
         for (const line of aceStageLines(cur.stages)) stagesHost.appendChild(el('div', line));
@@ -3338,7 +3633,7 @@
         if (ops.cur?.imageUrl) URL.revokeObjectURL(ops.cur.imageUrl);
         const d = res.decision;
         ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
-            width: res.image_width, height: res.image_height, decision: d, route: d.route,
+            width: res.image_width, height: res.image_height, decision: d, route: d.route || 'Manual',
             selected: new Set(d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
             stages: res.stages, outcome: res.outcome,
             baseDigest: annotationDigest(annotations)};
@@ -3389,7 +3684,7 @@
         const cur = ops.cur;
         if (!cur) throw new Error('Chấm một frame trước (bước A).');
         if (cur.decision.auto_blocked && cur.route !== 'Manual')
-            throw new Error('Pre-label chưa chấm được: chỉ cho phép Manual (không gửi prediction), override không mở được Full/Hybrid.');
+            throw new Error('Pre-label chưa chấm được nên chưa có đề xuất: chỉ chọn được Manual (không gửi prediction); override không mở được Full/Hybrid.');
         const route = cur.route, override = opsIsOverride(cur);
         const reason = element('ops-override-reason').value.trim();
         if (override && !reason) throw new Error('Đây là override (đổi tuyến hoặc chọn lại box): ghi lý do trước khi xác nhận.');
