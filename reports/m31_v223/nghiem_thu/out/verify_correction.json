@@ -1,0 +1,26 @@
+{
+ "n": 500,
+ "rho_total_vs_B_full": 0.8159911940799024,
+ "rho_effort_vs_B_full": 0.7960766172817124,
+ "diff_ci95": [
+  0.00661585960946934,
+  0.03276086330997776
+ ],
+ "rho_add_vs_B_add": 0.5525699576905037,
+ "rho_effort_vs_B_add": 0.5347206709491258,
+ "diff_add_ci95": [
+  -0.0016756332106771937,
+  0.03697033583042312
+ ],
+ "mae_total": 4.087820525856804,
+ "bias_total": -1.3484744666242683,
+ "mae_add": 3.8604775858168443,
+ "mae_total_median_L_19": 8.092,
+ "gt_log_scopes": {
+  "calib": 500,
+  "L": 1250
+ },
+ "gt_log_all_in_scope": true,
+ "gt_log_sha_eq_s3": true,
+ "gt_log_has_test_or_unlabeled": false
+}

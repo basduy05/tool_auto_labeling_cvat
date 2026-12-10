@@ -1,0 +1,9 @@
+{
+ "n_lines": 11500,
+ "n_base": 11500,
+ "records_equal_after_removing_ace": 11500,
+ "ace_schema_valid": 11500,
+ "route_consistent_with_thresholds": 11500,
+ "all_decision_review_and_not_validated": true,
+ "checkpoint_sha256": "765f50fb64a1a32eb98d572a7858b83e071af6920253ac344f3fbec225394117"
+}

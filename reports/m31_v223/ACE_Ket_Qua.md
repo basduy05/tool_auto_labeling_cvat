@@ -1,6 +1,6 @@
 # ACE — Auto-Label Correction Estimator: kết quả
 
-**R = 5 (final) · `test_status: evaluated` · policy `9630a97df923` · lock `8db21524ddac…` · Test 1.000 ảnh (nhóm theo `group_id` của S3)**
+**R = 5 (final) · `test_status: evaluated` · policy `9630a97df923` · lock `240601cb830d…` (chạy lại sau `d960481`) · Test 1.000 ảnh (nhóm theo `group_id` của S3)**
 
 > **Kết luận:** Trên Test giữ riêng, `effort_score` xếp hạng ảnh theo công sửa thật với ρ = 0,769 so với `B_full` (CI 95% bootstrap theo nhóm từ 0,739 đến 0,796), **đạt Q11 và đạt cả mức vững**. Tuy vậy, so với baseline đơn giản là đếm số box, ACE chỉ hơn khoảng +0,045. Điểm này cũng không nhìn thấy phần add, vốn chiếm 56% công sửa.
 
@@ -133,10 +133,11 @@ Hình: `fig_reliability.png`, `fig_effort_vs_bfull.png`, `fig_bfull_by_round.png
 | `scores.jsonl` | `c3b5b17bebfe…` |
 | `class_report_pool.json` | `0fdae332da12…` |
 | `class_report_calib.json` | `d4ba043b5486…` |
-| `ace_lock.json` | `8db21524ddaced9965471f2028705c1d7d9b472af508c5e2494771cd110b068d` |
+| `ace_lock.json` (chạy lại sau `d960481`, `runs/ace_v2/`; code trùng HEAD) | `240601cb830dc08cc5a8cde59b33d0436a6e5c265e9abcdc1238a2f43abf32ed` |
 | GT Test (zip của Hùng) | `02c929ae6ab73cc813336831c879efb0868c2ed8c4dd10dddafa9aa9461f85a0` |
-| `test_eval.json` | `c59c69eaea66966cc4e0cc34a31273a9b42924178eae23157d471c2b210117df` |
-| `test_gt_access.log` | `904c290c28a0…` |
+| `test_eval.json` (`runs/ace_v2/`) | `be061a193decd6e388315e75a4573776273ab17aeaed76916e6b47233717c70c` |
+| `test_gt_access.log` (`runs/ace_v2/`) | `ad998083b81a1b0a885c3aa071164a2531e39e3b27f85ec3e36eefafefeeecd9` |
+| Bản trước `d960481` (`runs/ace/`, chỉ để truy vết) | lock `8db21524ddac…`, test_eval `c59c69eaea66…`, log `904c290c28a0…`. Mọi chỉ số giống bản mới; `test_eval` chỉ khác trường `lock_sha256`. |
 
 Lệnh chạy lại:
 ```

@@ -1,0 +1,69 @@
+{
+ "v1": {
+  "lock_sha256": "8db21524ddaced9965471f2028705c1d7d9b472af508c5e2494771cd110b068d",
+  "locked_at_utc": "2026-12-08T19:22:45+00:00",
+  "git_head": "413512c7972adf82b9fb1bcea0335ce9933a3a13",
+  "git_dirty": true,
+  "files_ok": {
+   "inputs": true,
+   "policy": true,
+   "clc_params": true,
+   "s1": true,
+   "split_manifest": true,
+   "baseline_scores": true,
+   "scores": true,
+   "calib_bfull": true,
+   "pool_report": true
+  },
+  "code_all_eq_HEAD": false,
+  "code_all_eq_worktree": false,
+  "code_mismatch": [
+   "m31_core/ace/common.py",
+   "m31_core/ace/review_hints.py",
+   "tools/ace_class_report.py",
+   "tools/ace_eval.py",
+   "tools/ace_lock.py",
+   "tools/ace_policy.py",
+   "tools/pal_score.py"
+  ],
+  "log_header": "# ace_eval 2026-12-09T02:17:56+00:00 lock=8db21524ddaced9965471f2028705c1d7d9b472af508c5e2494771cd110b068d gt_root=runs/ace_test_gt",
+  "log_lock_matches": true,
+  "log_n": 1000,
+  "log_all_test": true,
+  "log_gt_sha_eq_s3": 1000,
+  "n_test_in_s3": 1000,
+  "test_eval_sha256": "c59c69eaea66966cc4e0cc34a31273a9b42924178eae23157d471c2b210117df",
+  "test_eval_lock_field": "8db21524ddaced9965471f2028705c1d7d9b472af508c5e2494771cd110b068d"
+ },
+ "v2": {
+  "lock_sha256": "240601cb830dc08cc5a8cde59b33d0436a6e5c265e9abcdc1238a2f43abf32ed",
+  "locked_at_utc": "2026-12-09T03:32:39+00:00",
+  "git_head": "99585c83cfee47311ddf1e6e27d0f76717aa1425",
+  "git_dirty": true,
+  "files_ok": {
+   "inputs": true,
+   "policy": true,
+   "clc_params": true,
+   "s1": true,
+   "split_manifest": true,
+   "baseline_scores": true,
+   "scores": true,
+   "scores_meta": true,
+   "baseline_meta": true,
+   "calib_bfull": true,
+   "pool_report": true,
+   "calib_bfull_meta": true
+  },
+  "code_all_eq_HEAD": true,
+  "code_all_eq_worktree": true,
+  "code_mismatch": [],
+  "log_header": "# ace_eval 2026-12-09T03:32:42+00:00 lock=240601cb830dc08cc5a8cde59b33d0436a6e5c265e9abcdc1238a2f43abf32ed gt_root=runs/ace_test_gt",
+  "log_lock_matches": true,
+  "log_n": 1000,
+  "log_all_test": true,
+  "log_gt_sha_eq_s3": 1000,
+  "n_test_in_s3": 1000,
+  "test_eval_sha256": "be061a193decd6e388315e75a4573776273ab17aeaed76916e6b47233717c70c",
+  "test_eval_lock_field": "240601cb830dc08cc5a8cde59b33d0436a6e5c265e9abcdc1238a2f43abf32ed"
+ }
+}
