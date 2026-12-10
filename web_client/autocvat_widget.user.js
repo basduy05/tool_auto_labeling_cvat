@@ -228,7 +228,7 @@
                             <span class="autocvat-pill">FULL / HYBRID / MANUAL</span>
                         </div>
                         <p class="note">Luồng: A. tạo pre-label và chấm → B. xem tuyến đề xuất → C. xem trước bản nháp → D. xác nhận rồi mới ghi CVAT. Chỉ thêm shape mới; không xóa annotation đã có, không đánh dấu Job hoàn thành.</p>
-                        <p id="autocvat-ops-policy" class="autocvat-info-box">Chưa kiểm tra policy vận hành.</p>
+                        <div id="autocvat-ops-policy" class="autocvat-info-box ops-preflight">Chưa kiểm tra cấu hình profile (detector, bộ trích, scorer, estimator, policy).</div>
                         <button id="autocvat-ops-frame" class="primary autocvat-btn-full">A. Tạo pre-label &amp; chấm frame hiện tại (detector của profile)</button>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ops-job">Chấm &amp; định tuyến cả Job</button>
@@ -242,6 +242,7 @@
                             <h3 id="autocvat-ops-title">B. Tuyến đề xuất</h3>
                             <span id="autocvat-ops-badge" class="ops-badge"></span>
                         </div>
+                        <div id="autocvat-ops-stages" class="autocvat-info-box ops-stages" role="status"></div>
                         <p id="autocvat-ops-validation" class="note"></p>
                         <ul id="autocvat-ops-reasons" class="ops-reasons"></ul>
                         <div id="autocvat-ops-metrics" class="autocvat-info-box"></div>
@@ -256,7 +257,7 @@
                         <h3>C. Xem trước bản nháp</h3>
                         <label class="autocvat-check"><input id="autocvat-ops-show-raw" type="checkbox"> Xem prediction gốc (chưa lọc)</label>
                         <div id="autocvat-ops-canvas" class="autocvat-canvas-frame"></div>
-                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ LOẠI khỏi bản nháp</span></p>
+                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ KHÔNG GỬI</span> <span class="ops-key" data-d="raw">━ GỐC / CHƯA CHẤM (chỉ xem)</span></p>
                         <p id="autocvat-ops-counts" class="autocvat-info-box"></p>
                         <div id="autocvat-ops-boxes" class="ops-boxes"></div>
                         <h3>D. Xác nhận</h3>
@@ -994,6 +995,11 @@
         #autocvat-widget-root .ops-list { max-height: 200px; overflow: auto; font-size: 12px; }
         #autocvat-widget-root .ops-list button { display: block; width: 100%; text-align: left; margin: 2px 0; }
         #autocvat-widget-root .ops-key { margin-right: 8px; font-weight: 600; }
+        #autocvat-widget-root .ops-box-row[data-active="true"] { background: #e0f2fe; }
+        #autocvat-widget-root .ops-box-row[data-d="unscored"] { color: #1e3a8a; }
+        #autocvat-widget-root .ops-outcome { font-weight: 700; margin-bottom: 4px; }
+        #autocvat-widget-root .ops-stages div, #autocvat-widget-root .ops-preflight div { font-size: 12px; margin: 1px 0; }
+        #autocvat-ops-canvas rect[data-active="true"] { stroke-width: 6; }
         #autocvat-ops-canvas { position: relative; }
         #autocvat-ops-canvas img { width: 100%; display: block; }
         #autocvat-ops-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -3148,6 +3154,65 @@
         renderLive({...res, frame: f.frame});
     }
     element('ace-live-score').addEventListener('click', () => exclusive(scoreLiveFrame));
+    // ---- Shared (widget + standalone app): one distinct message per business outcome / stage / component.
+    // HTTP 200 never means "scored": only stages.scoring.status 'ok' | 'no_detection' does.
+    const ACE_OUTCOME_VI = {
+        SCORED: 'Đã chấm: có điểm từng box và ước lượng công sửa; xem tuyến đề xuất.',
+        NO_DETECTION: 'Đã chấm: detector chạy thật và không có detection. Không coi là ảnh sạch, nên vẽ tay.',
+        PREDICTION_UNSCORED: 'Có prediction nhưng CHƯA CHẤM ĐƯỢC: box được hiển thị để xem, không được gửi theo Full/Hybrid.',
+        EMPTY_UNSCORED: 'Detector chạy thật, không có detection; chưa chấm được nên không có đánh giá.',
+        PRELABEL_NOT_RUN: 'Chưa tạo pre-label (detector chưa chạy). Đây KHÔNG phải ảnh có 0 detection.',
+        ANNOTATION_UNSCORED: 'Đã nhận annotation nhưng CHƯA CHẤM ĐƯỢC bằng bộ chấm hiện tại; xem lý do.',
+        INPUT_ERROR: 'Đầu vào không hợp lệ.',
+        TECHNICAL_ERROR: 'Lỗi kỹ thuật khi tạo pre-label hoặc chấm; xem chi tiết.',
+        UNKNOWN: 'Trạng thái chưa xác định.',
+    };
+    const ACE_STAGE_VI = {input: 'Kiểm tra đầu vào', prelabel: 'Tạo pre-label', scoring: 'Chấm điểm', routing: 'Định tuyến'};
+    const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
+        unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
+    const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
+        correction: 'Correction estimator', ops_policy: 'Policy vận hành'};
+    const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
+        unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
+    function aceIsScored(res) {
+        const s = res?.stages?.scoring?.status;
+        return s === 'ok' || s === 'no_detection';
+    }
+    function aceOutcomeText(res) {
+        return ACE_OUTCOME_VI[res?.outcome] || ACE_OUTCOME_VI.UNKNOWN;
+    }
+    function aceStageLines(stages) {
+        return Object.keys(ACE_STAGE_VI).filter(k => stages && stages[k]).map(k =>
+            `${ACE_STAGE_VI[k]}: ${ACE_STATUS_VI[stages[k].status] || stages[k].status} — ${stages[k].message}` +
+            (stages[k].fix ? ` → Cách khắc phục: ${stages[k].fix}` : ''));
+    }
+    function acePreflightLines(pf) {
+        if (!pf?.components) return ['Chưa kiểm tra được cấu hình profile.'];
+        return Object.keys(ACE_COMPONENT_VI).filter(k => pf.components[k]).map(k => {
+            const c = pf.components[k];
+            return `${c.status === 'ok' ? '✓' : '✗'} ${ACE_COMPONENT_VI[k]}: ${ACE_COMP_STATUS_VI[c.status] || c.status} — ${c.message}` +
+                (c.status !== 'ok' && c.fix ? ` → ${c.fix}` : '');
+        });
+    }
+    function aceCapabilityText(pf) {
+        const c = pf?.capabilities || {};
+        if (c.route_full_hybrid) return 'Tạo pre-label, chấm và đề xuất Full/Hybrid/Manual được.';
+        if (c.score) return 'Tạo pre-label và chấm được; thiếu policy/estimator nên chỉ cho Manual.';
+        if (c.prelabel) return 'Chỉ tạo được pre-label để xem; chưa chấm được nên chỉ cho Manual.';
+        return 'Chưa tạo được pre-label bằng detector của profile.';
+    }
+    // Draft label of a box on the preview: never only colour, always a word.
+    function aceBoxTag(box, {sent, blocked, raw}) {
+        if (raw) return 'GỐC';
+        if (sent) return 'GỬI';
+        if (blocked) return 'CHƯA CHẤM';
+        return {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'}[box.decision] || 'KHÔNG GỬI';
+    }
+    // Image-pixel box -> % of the displayed image (correct under any CSS scaling / zoom of the container).
+    function aceBoxPercent(xyxy, width, height) {
+        const [x1, y1, x2, y2] = xyxy.map(Number);
+        return {left: 100 * x1 / width, top: 100 * y1 / height, width: 100 * (x2 - x1) / width, height: 100 * (y2 - y1) / height};
+    }
     // ---- Operational routing: A. pre-label + score -> B. suggested route -> C. preview draft -> D. confirm -> CVAT.
     // Full sends every valid box, Hybrid only the selected boxes, Manual sends nothing. Never deletes existing
     // annotations, never completes the job. Every write is journaled before PATCH, verified by GET, logged, undoable.
@@ -3156,7 +3221,7 @@
     const OPS_ROUTE_VI = {Full: 'FULL', Hybrid: 'HYBRID', Manual: 'MANUAL'};
     const OPS_ACTION_VI = {Full: 'Xem trước và đưa toàn bộ pre-label vào CVAT', Hybrid: 'Xem trước và đưa các box đã chọn vào CVAT',
         Manual: 'Không dùng pre-label, chuyển sang vẽ thủ công'};
-    const OPS_DECISION_VI = {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'LOẠI'};
+    const OPS_DECISION_VI = {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'};
     const ops = {cur: null, stop: false};
     EXCLUSIVE_IDS.push('ops-frame', 'ops-job', 'ops-apply', 'ops-recheck', 'ops-undo');
 
@@ -3166,11 +3231,13 @@
     }
     async function opsPolicyInfo() {
         const st = await backendJson(`/m31/ace/ops/status?profile=${encodeURIComponent(profileName())}`);
-        const p = st.policy;
-        element('ops-policy').textContent = p ? `${st.policy_label} · ${p.policy_id} · giữ khi p_tp ≥ ${p.box.keep_min_p_tp}, ` +
-            `loại khi p_tp ≤ ${p.box.drop_max_p_tp}; Full cần ≥ ${Math.round(p.full.min_keep_fraction * 100)}% box đạt ngưỡng giữ, ` +
-            `tổng công sửa ≤ ${p.full.max_total_edit_units}, thêm ≤ ${p.full.max_add_boxes}. ` + (st.errors.length ? 'Lỗi: ' + st.errors.join('; ') : '')
-            : `${st.policy_label}: ${st.errors.join('; ')} → chỉ cho phép Manual.`;
+        const p = st.policy, host = element('ops-policy');
+        host.replaceChildren();
+        host.appendChild(el('div', `Kiểm tra profile ${profileName()}: ${aceCapabilityText(st.preflight)}`));
+        for (const line of acePreflightLines(st.preflight)) host.appendChild(el('div', line));
+        if (p) host.appendChild(el('div', `${st.policy_label} · ${p.policy_id} · giữ khi p_tp ≥ ${p.box.keep_min_p_tp}, ` +
+            `không gửi khi p_tp ≤ ${p.box.drop_max_p_tp}; Full cần ≥ ${Math.round(p.full.min_keep_fraction * 100)}% box đạt ngưỡng giữ, ` +
+            `tổng công sửa ≤ ${p.full.max_total_edit_units}, thêm ≤ ${p.full.max_add_boxes}.`));
         return st;
     }
 
@@ -3193,7 +3260,10 @@
         element('ops-panel').hidden = false;
         element('ops-title').textContent = `B. Tuyến đề xuất · frame ${cur.frame}${cur.imageName ? ' · ' + cur.imageName : ''}`;
         const badge = element('ops-badge'); badge.dataset.route = d.route;
-        badge.textContent = `Đề xuất: ${OPS_ROUTE_VI[d.route]}` + (d.auto_blocked ? ' (chưa chấm được)' : '');
+        badge.textContent = d.auto_blocked ? 'Chỉ MANUAL (chưa chấm được)' : `Đề xuất: ${OPS_ROUTE_VI[d.route]}`;
+        const stagesHost = element('ops-stages'); stagesHost.replaceChildren();
+        stagesHost.appendChild(el('div', aceOutcomeText(cur), {className: 'ops-outcome', 'data-outcome': cur.outcome || ''}));
+        for (const line of aceStageLines(cur.stages)) stagesHost.appendChild(el('div', line));
         element('ops-validation').textContent = `${d.policy.label} (policy ${d.policy.policy_id}). ` +
             `p_tp là điểm CLC (chưa hiệu chỉnh), không phải confidence detector. ${d.route_proxy.value ? 'route_proxy ACE = ' + d.route_proxy.value + ': ' : ''}${d.route_proxy.note}`;
         const ul = element('ops-reasons'); ul.replaceChildren();
@@ -3201,7 +3271,11 @@
             (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '')));
         const im = d.image, e = d.estimates, v = e.values || {}, cs = e.component_status || {};
         const comp = k => v[k] == null ? 'chưa hỗ trợ' : fmt(v[k], 1) + (cs[k] && cs[k] !== 'available' ? ` (${cs[k]})` : '');
-        element('ops-metrics').textContent =
+        if (!aceIsScored(cur)) {
+            // nothing was evaluated: never show 0/0 or effort numbers as if it were a result
+            element('ops-metrics').textContent = `Chưa đánh giá: ${d.boxes.length} box ${d.boxes.length ? 'đang hiển thị chỉ để xem' : ''}; ` +
+                'không có điểm chất lượng, tỷ lệ giữ hay ước lượng công sửa.';
+        } else element('ops-metrics').textContent =
             `Điểm chất lượng ảnh ${fmt(im.quality_score, 1)} · ${im.keep_fraction_label}: ${im.keep_fraction == null ? '—' : Math.round(im.keep_fraction * 100) + '%'} ` +
             `(${im.n_keep}/${im.n_boxes}). ${e.label} [${e.status}]: tổng ${comp('total_edit_units')} · xóa ${comp('delete_boxes')} · ` +
             `đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · thêm ${comp('add_boxes')}` +
@@ -3221,7 +3295,9 @@
         const sendable = new Set(d.draft.Full);
         for (const b of d.boxes) {
             const label = opsLabelFor(b.class_name);
-            const row = el('div', null, {className: 'ops-box-row', 'data-d': b.decision});
+            const row = el('div', null, {className: 'ops-box-row', 'data-d': d.auto_blocked ? 'unscored' : b.decision, 'data-box-id': b.box_id});
+            row.addEventListener('mouseenter', () => opsHighlight(b.box_id));
+            row.addEventListener('click', () => opsHighlight(b.box_id));
             const cb = el('input', null, {type: 'checkbox'});
             cb.checked = chosen.has(b.box_id);
             cb.disabled = cur.route !== 'Hybrid' || !sendable.has(b.box_id) || !label;
@@ -3230,13 +3306,15 @@
                 opsRender();
             });
             row.appendChild(cb);
-            row.appendChild(el('span', `${OPS_DECISION_VI[b.decision]} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · ` +
+            row.appendChild(el('span', `${d.auto_blocked ? 'CHƯA CHẤM' : OPS_DECISION_VI[b.decision]} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · ` +
                 `conf ${fmt(b.conf, 2)} · ${b.reason_vi}${label ? '' : ' · không có nhãn tương ứng trong Job → không gửi được'}`));
             host.appendChild(row);
         }
         const n = chosen.size;
-        element('ops-counts').textContent = `Bản nháp tuyến ${cur.route}: gửi ${n} box · không gửi ${d.boxes.length - n} ` +
-            `(trong đó ${d.image.n_review} box cần xem lại, ${d.image.n_exclude} box bị loại khỏi bản nháp). Annotation đã có trên CVAT được giữ nguyên.`;
+        element('ops-counts').textContent = d.auto_blocked
+            ? `Chưa chấm được: ${d.boxes.length} prediction chỉ để xem, gửi 0 box. Tuyến duy nhất được phép là Manual (vẽ tay); annotation đã có trên CVAT được giữ nguyên.`
+            : `Bản nháp tuyến ${cur.route}: gửi ${n} box · không gửi ${d.boxes.length - n} ` +
+              `(trong đó ${d.image.n_review} box cần xem lại, ${d.image.n_exclude} box không gửi vì điểm thấp/hình học lỗi). Annotation đã có trên CVAT được giữ nguyên.`;
     }
     function opsRenderCanvas() {
         const cur = ops.cur, host = element('ops-canvas');
@@ -3249,22 +3327,31 @@
         for (const b of cur.decision.boxes) {
             if (!Array.isArray(b.xyxy) || b.xyxy.length !== 4) continue;
             const [x1, y1, x2, y2] = b.xyxy, send = chosen.has(b.box_id);
-            const kind = raw ? 'raw' : send ? 'send' : b.decision === 'exclude' ? 'exclude' : 'review';
+            const kind = raw ? 'raw' : send ? 'send' : cur.decision.auto_blocked ? 'raw' : b.decision === 'exclude' ? 'exclude' : 'review';
+            const tag = aceBoxTag(b, {sent: send, blocked: cur.decision.auto_blocked, raw});
             const style = {raw: ['#60a5fa', ''], send: ['#22c55e', ''], review: ['#f59e0b', `${4 * w} ${3 * w}`], exclude: ['#ef4444', `${w} ${2 * w}`]}[kind];
             const r = document.createElementNS(ns, 'rect');
             for (const [k, val] of Object.entries({x: x1, y: y1, width: Math.max(0, x2 - x1), height: Math.max(0, y2 - y1), fill: 'none',
-                stroke: style[0], 'stroke-width': w, 'stroke-dasharray': style[1]})) r.setAttribute(k, val);
+                stroke: style[0], 'stroke-width': w, 'stroke-dasharray': style[1], 'data-box-id': b.box_id})) r.setAttribute(k, val);
+            r.addEventListener?.('click', () => opsHighlight(b.box_id));
             const t = document.createElementNS(ns, 'title');
-            t.textContent = `${raw ? 'prediction gốc' : send ? 'GỬI' : OPS_DECISION_VI[b.decision] + ' (không gửi)'} · ${b.class_name} · p_tp ${fmt(b.p_tp, 2)}`;
+            t.textContent = `${tag} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · conf ${fmt(b.conf, 2)}`;
             r.appendChild(t); svg.appendChild(r);
-            if (!raw) {
+            {
                 const tx = document.createElementNS(ns, 'text');
                 tx.setAttribute('x', x1 + 2); tx.setAttribute('y', Math.max(10 * w, y1 - 2)); tx.setAttribute('fill', style[0]);
-                tx.setAttribute('font-size', 9 * w); tx.textContent = send ? 'GỬI' : OPS_DECISION_VI[b.decision];
+                tx.setAttribute('font-size', 9 * w); tx.textContent = tag;
                 svg.appendChild(tx);
             }
         }
         host.appendChild(svg);
+    }
+    function opsHighlight(boxId) {
+        for (const n of element('ops-canvas').querySelectorAll?.('[data-box-id]') || []) n.setAttribute('data-active', String(n.getAttribute('data-box-id') === boxId));
+        for (const n of element('ops-boxes').querySelectorAll?.('[data-box-id]') || []) {
+            const on = n.getAttribute('data-box-id') === boxId; n.setAttribute('data-active', String(on));
+            if (on) n.scrollIntoView?.({block: 'nearest'});
+        }
     }
     async function opsShow(res, {jobId, blob, annotations}) {
         if (ops.cur?.imageUrl) URL.revokeObjectURL(ops.cur.imageUrl);
@@ -3272,6 +3359,7 @@
         ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
             width: res.image_width, height: res.image_height, decision: d, route: d.route,
             selected: new Set(d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
+            stages: res.stages, outcome: res.outcome,
             baseDigest: annotationDigest(annotations)};
         opsRender();
     }
@@ -3319,6 +3407,8 @@
         if (opsOpen(opsJournal())) throw new Error('Còn thao tác định tuyến chưa xác minh; bấm Kiểm tra thao tác dang dở, không gửi lại.');
         const cur = ops.cur;
         if (!cur) throw new Error('Chấm một frame trước (bước A).');
+        if (cur.decision.auto_blocked && cur.route !== 'Manual')
+            throw new Error('Pre-label chưa chấm được: chỉ cho phép Manual (không gửi prediction), override không mở được Full/Hybrid.');
         const route = cur.route, override = opsIsOverride(cur);
         const reason = element('ops-override-reason').value.trim();
         if (override && !reason) throw new Error('Đây là override (đổi tuyến hoặc chọn lại box): ghi lý do trước khi xác nhận.');
@@ -3443,20 +3533,22 @@
         await gotoFrame(it.frame);
         const annotations = await cvatJson(`/api/jobs/${jobId}/annotations/`);
         await opsShow({frame: snap.frame, image_name: snap.image_name, snapshot_id: snap.snapshot_id, image_width: snap.image_width,
-            image_height: snap.image_height, decision: snap.decision}, {jobId, blob: await frameBlob(jobId, snap.frame), annotations});
+            image_height: snap.image_height, decision: snap.decision, stages: snap.stages, outcome: snap.outcome},
+            {jobId, blob: await frameBlob(jobId, snap.frame), annotations});
         element('ops-op').textContent = 'Mở lại snapshot đã chấm. Nếu annotation đã đổi từ lúc chấm, bản nháp sẽ bị từ chối khi ghi.';
     }
     async function opsRouteJob() {
         const frames = await jobFrames();
         if (!confirm(`Chấm và định tuyến ${frames.length} frame (detector của profile, CPU, từng frame một)? Không ghi gì vào CVAT.`)) return;
         ops.stop = false;
-        let done = 0, failed = 0;
+        let done = 0, failed = 0, unscored = 0;
         for (const f of frames) {
             if (ops.stop) break;
-            element('ops-progress').textContent = `Đang chấm frame ${f.frame} (${done + failed + 1}/${frames.length})…`;
-            try { await opsRouteFrame(f.frame, {quiet: true}); done++; } catch (error) { failed++; element('ops-progress').textContent = `frame ${f.frame}: ${error.message}`; }
+            element('ops-progress').textContent = `Đang xử lý frame ${f.frame} (${done + failed + unscored + 1}/${frames.length})…`;
+            try { const r = await opsRouteFrame(f.frame, {quiet: true}); if (aceIsScored(r)) done++; else unscored++; } catch (error) { failed++; element('ops-progress').textContent = `frame ${f.frame}: ${error.message}`; }
         }
-        element('ops-progress').textContent = `Đã chấm ${done} frame, lỗi ${failed}${ops.stop ? ', đã dừng' : ''}. Mở từng frame trong danh sách để xem trước và xác nhận.`;
+        element('ops-progress').textContent = `Đã chấm ${done} frame · chưa chấm được ${unscored} · lỗi ${failed}${ops.stop ? ' · đã dừng' : ''}. ` +
+            'Mở từng frame trong danh sách để xem trước và xác nhận. Chưa có gì được ghi vào CVAT.';
         await opsSummary();
     }
 
@@ -3471,10 +3563,10 @@
         if (!state.job || String(state.job.id) !== String(getJobIdFromUrl())) await loadJob();
         const frame = getCurrentFrameNumber();
         if (frame == null) throw new Error('Không đọc được frame đang mở.');
-        element('ops-progress').textContent = `Đang chạy detector của profile trên ảnh gốc frame ${frame} (CPU, có thể chậm)…`;
+        element('ops-progress').textContent = `Đang kiểm tra cấu hình rồi chạy detector của profile trên ảnh gốc frame ${frame} (CPU, có thể chậm)…`;
         await opsPolicyInfo();
-        await opsRouteFrame(frame);
-        element('ops-progress').textContent = 'Đã chấm. Kiểm tra tuyến đề xuất và bản nháp trước khi xác nhận.';
+        const res = await opsRouteFrame(frame);
+        element('ops-progress').textContent = `${aceOutcomeText(res)} Chưa có gì được ghi vào CVAT.`;
     }));
     element('ops-job').addEventListener('click', () => exclusive(async () => {
         if (!state.job || String(state.job.id) !== String(getJobIdFromUrl())) await loadJob();
@@ -3519,7 +3611,8 @@
             const option = document.createElement('option'); option.value = ''; option.textContent = 'Chưa cài model BBox';
             select.appendChild(option);
         }
-        status(`Đã kết nối · ${health.device_name || health.device || 'CPU'} · ${models.length} model BBox đã cài.`);
+        status(`Đã kết nối · ${health.device_name || health.device || 'CPU'} · catalog /predict: ${models.length} model đã cài ` +
+            '(khác detector của profile ACE; xem mục kiểm tra profile ở tab Pre-label).');
     }
 
     async function loadJob() {

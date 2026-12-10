@@ -30,7 +30,8 @@
             const option = document.createElement('option'); option.value = ''; option.textContent = 'Chưa cài model BBox';
             select.appendChild(option);
         }
-        status(`Đã kết nối · ${health.device_name || health.device || 'CPU'} · ${models.length} model BBox đã cài.`);
+        status(`Đã kết nối · ${health.device_name || health.device || 'CPU'} · catalog /predict: ${models.length} model đã cài ` +
+            '(khác detector của profile ACE; xem mục kiểm tra profile ở tab Pre-label).');
     }
 
     async function loadJob() {

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoCVAT · Upload, chấm điểm và định tuyến pre-label</title>
+<link rel="stylesheet" href="/m31/ace/app/app.css">
+</head>
+<body>
+<header>
+  <h1>AutoCVAT · Upload → chấm → Full / Hybrid / Manual → xác nhận → CVAT</h1>
+  <p class="note">Mọi bước trước khi xác nhận chạy trên máy chủ AutoCVAT, không cần Job CVAT và không ghi gì lên CVAT. Annotation gốc được giữ nguyên.</p>
+  <div class="row">
+    <label>Profile <select id="profile"></select></label>
+    <button id="btn-preflight" type="button">Kiểm tra cấu hình</button>
+    <span id="server" class="pill">Đang kết nối…</span>
+  </div>
+  <div id="preflight" class="box" role="status"></div>
+</header>
+
+<main>
+<section id="sec-upload" class="card">
+  <h2>1. Upload ảnh và annotation</h2>
+  <p class="note">Chọn ảnh (hoặc một file ZIP chứa ảnh) và tối đa một định dạng annotation: COCO JSON, CVAT XML (for images), YOLO txt + classes.txt, hoặc record m31 (.jsonl). Không có annotation thì dùng detector của profile để tạo pre-label.</p>
+  <div class="row">
+    <input id="files" type="file" multiple accept=".jpg,.jpeg,.png,.bmp,.webp,.zip,.json,.xml,.txt,.jsonl,.names">
+    <label>Tên dataset <input id="ds-name" type="text" maxlength="120"></label>
+    <button id="btn-upload" type="button" class="primary">Upload và kiểm tra</button>
+  </div>
+  <div class="row">
+    <label>Mở dataset đã upload <select id="ds-list"></select></label>
+    <button id="btn-open" type="button">Mở</button>
+  </div>
+  <p id="upload-status" class="note" role="status"></p>
+</section>
+
+<section id="sec-dataset" class="card" hidden>
+  <h2>2. Dataset <span id="ds-title"></span></h2>
+  <div id="validation" class="box"></div>
+  <div class="row">
+    <label>Nguồn box
+      <select id="source">
+        <option value="annotation">Annotation đã upload</option>
+        <option value="detector">Pre-label từ detector của profile</option>
+      </select>
+    </label>
+    <button id="btn-process-all" type="button" class="primary">Xử lý tất cả ảnh theo nguồn này</button>
+    <button id="btn-stop" type="button" class="danger">Dừng</button>
+    <label>Lọc theo tuyến đề xuất
+      <select id="filter"><option value="">Tất cả</option><option>Full</option><option>Hybrid</option><option>Manual</option><option value="__none">Chưa xử lý</option></select>
+    </label>
+  </div>
+  <p id="batch-status" class="note" role="status"></p>
+  <div id="counts" class="box"></div>
+  <div id="image-list" class="list"></div>
+</section>
+
+<section id="sec-image" class="card" hidden>
+  <h2>3. Ảnh <span id="img-title"></span></h2>
+  <div class="split">
+    <div class="viewer">
+      <div class="row">
+        <label><input type="radio" name="view" value="original" checked> Annotation/prediction gốc</label>
+        <label><input type="radio" name="view" value="draft"> Bản nháp sẽ áp dụng</label>
+        <label>Thu phóng <input id="zoom" type="range" min="50" max="300" value="100"></label>
+      </div>
+      <div id="canvas-wrap"><div id="canvas"><img id="img" alt=""><div id="overlay"></div></div></div>
+      <p class="legend"><span class="k send">━ GỬI</span> <span class="k review">┅ XEM LẠI (không gửi)</span> <span class="k exclude">┈ KHÔNG GỬI</span>
+        <span class="k raw">━ GỐC / CHƯA CHẤM (chỉ xem)</span> <span class="k bad">✕ LỖI (không gửi được)</span></p>
+      <p class="note">Không có ứng viên “thêm box” có toạ độ thật; số box cần thêm chỉ là ước lượng, không vẽ thành box.</p>
+    </div>
+    <div class="panel">
+      <div class="row">
+        <button id="btn-process" type="button" class="primary">Xử lý ảnh này</button>
+        <button id="btn-prev" type="button">← Ảnh trước</button>
+        <button id="btn-next" type="button">Ảnh sau →</button>
+      </div>
+      <div id="outcome" class="outcome" role="status"></div>
+      <div id="stages" class="box"></div>
+      <div class="row"><span id="badge" class="badge"></span><span id="policy-label" class="note"></span></div>
+      <ul id="reasons"></ul>
+      <div id="metrics" class="box"></div>
+      <h3>Bản nháp</h3>
+      <div class="row">
+        <label>Tuyến áp dụng <select id="route">
+          <option value="Full">Full: toàn bộ box hợp lệ</option>
+          <option value="Hybrid">Hybrid: chỉ box đã chọn</option>
+          <option value="Manual">Manual: không gửi box</option>
+        </select></label>
+      </div>
+      <label class="block">Lý do override (bắt buộc khi đổi tuyến/chọn lại box) <input id="override-reason" type="text" maxlength="300"></label>
+      <p id="draft-counts" class="box"></p>
+      <div id="boxes" class="boxes"></div>
+      <div class="row">
+        <button id="btn-save-draft" type="button" class="primary">Lưu bản nháp</button>
+        <span id="draft-status" class="note" role="status"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sec-cvat" class="card" hidden>
+  <h2>4. Xác nhận và áp dụng vào CVAT</h2>
+  <p class="note">Chỉ bước này mới ghi lên CVAT. Token chỉ giữ trong trang này, không lưu trên máy chủ. Không bao giờ xóa annotation đã có hay đánh dấu Job hoàn thành.</p>
+  <div class="row">
+    <label>Địa chỉ CVAT <input id="cvat-url" type="url" placeholder="http://localhost:8080"></label>
+    <label>Token CVAT <input id="cvat-token" type="password" autocomplete="off"></label>
+  </div>
+  <div class="row">
+    <label><input type="radio" name="target" value="existing_job" checked> Job có sẵn</label>
+    <label>Job ID <input id="job-id" type="number" min="1"></label>
+    <label><input type="radio" name="target" value="new_task"> Tạo Task mới</label>
+    <label>Tên Task <input id="task-name" type="text"></label>
+    <label>Project ID (tuỳ chọn) <input id="project-id" type="number" min="1"></label>
+  </div>
+  <div class="row">
+    <label>Phạm vi <select id="scope"><option value="all">Tất cả ảnh của dataset</option><option value="filtered">Ảnh đang lọc</option><option value="current">Chỉ ảnh đang mở</option></select></label>
+    <button id="btn-plan" type="button">Lập kế hoạch (chưa ghi)</button>
+  </div>
+  <div id="plan" class="box"></div>
+  <div class="row">
+    <button id="btn-apply" type="button" class="primary" disabled>Xác nhận và ghi vào CVAT</button>
+    <button id="btn-reconcile" type="button">Đối soát (chỉ đọc lại)</button>
+    <button id="btn-undo" type="button">Hoàn tác lần áp dụng này</button>
+  </div>
+  <div id="apply-status" class="box" role="status"></div>
+</section>
+</main>
+<script src="/m31/ace/app/ace-status.js"></script>
+<script src="/m31/ace/app/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+"""Standalone upload -> score -> route -> draft -> confirm -> CVAT app (/m31/ace/app) and its API (/m31/ace/ds/...).
+Logic lives in autocvat.services.{ace_pipeline, ace_dataset, cvat_apply}; this file maps HTTP to it.
+The CVAT token travels in the X-CVAT-Token header of each request and is never stored."""
+from pathlib import Path
+from typing import Any, Dict, List
+
+from autocvat.services import ace_dataset as DS
+from autocvat.services import ace_pipeline as PIPE
+from autocvat.services import ace_review as AR
+from autocvat.services import cvat_apply as CA
+
+APP_FILES = {"index.html": ("web_client/ace_app/index.html", "text/html; charset=utf-8"),
+             "app.js": ("web_client/ace_app/app.js", "application/javascript; charset=utf-8"),
+             "app.css": ("web_client/ace_app/app.css", "text/css; charset=utf-8"),
+             "ace-status.js": ("web_client/src/shared/ace-status.js.part", "application/javascript; charset=utf-8")}
+NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
+
+
+def bind(_autocvat):
+    repo_root = Path(_autocvat.ROOT)
+    app = _autocvat.app
+
+    def fail(err: AR.ReviewError):
+        raise _autocvat.HTTPException(status_code=err.status, detail={"error_code": err.code, "message": err.message})
+
+    async def body_of(request) -> Dict[str, Any]:
+        try:
+            data = await request.json()
+        except Exception:
+            raise _autocvat.HTTPException(status_code=400, detail={"error_code": "BAD_JSON", "message": "JSON không hợp lệ"})
+        if not isinstance(data, dict):
+            raise _autocvat.HTTPException(status_code=400, detail={"error_code": "BAD_JSON", "message": "Cần một object JSON"})
+        return data
+
+    async def call(fn, *args, **kw):
+        try:
+            return await _autocvat.run_in_threadpool(lambda: fn(*args, **kw))
+        except AR.ReviewError as err:
+            fail(err)
+
+    def client(request, body) -> CA.Client:
+        return CA.Client(body.get("cvat_url"), request.headers.get("x-cvat-token"))
+
+    @app.get("/m31/ace/app")
+    @app.get("/m31/ace/app/")
+    def ace_app_index():
+        return ace_app_file("index.html")
+
+    @app.get("/m31/ace/app/{name}")
+    def ace_app_file(name: str):
+        if name not in APP_FILES:
+            raise _autocvat.HTTPException(status_code=404, detail="Không có file này")
+        rel, media = APP_FILES[name]
+        path = repo_root / rel
+        if not path.is_file():
+            raise _autocvat.HTTPException(status_code=404, detail=f"Thiếu {rel}")
+        return _autocvat.FileResponse(str(path), media_type=media, headers=NO_CACHE)
+
+    @app.get("/m31/ace/preflight")
+    async def ace_preflight(profile: str):
+        """Detector / extractor / scorer / correction / ops policy: one status and cause each (no blanket ready)."""
+        return await _autocvat.run_in_threadpool(PIPE.preflight, repo_root, profile)
+
+    @app.post("/m31/ace/ds")
+    async def ace_ds_create(request: _autocvat.Request):
+        """multipart: profile, name, files (images, ZIP, one annotation file). Creates a CVAT-independent dataset."""
+        form = await request.form()
+        files: List = []
+        for f in form.getlist("files"):
+            if hasattr(f, "read"):
+                files.append((f.filename, await f.read()))
+        return await call(DS.create_dataset, repo_root, str(form.get("profile") or ""), files, str(form.get("name") or ""))
+
+    @app.get("/m31/ace/ds")
+    async def ace_ds_list():
+        return {"datasets": await call(DS.list_datasets, repo_root)}
+
+    @app.get("/m31/ace/ds/{dataset_id}")
+    async def ace_ds_get(dataset_id: str, route: str = None, source: str = None):
+        return await call(DS.summary, repo_root, dataset_id, route, source)
+
+    @app.get("/m31/ace/ds/{dataset_id}/image/{image_id}")
+    async def ace_ds_image(dataset_id: str, image_id: str):
+        path = await call(DS.image_file, repo_root, dataset_id, image_id)
+        return _autocvat.FileResponse(str(path), headers=NO_CACHE)
+
+    @app.get("/m31/ace/ds/{dataset_id}/item/{image_id}")
+    async def ace_ds_item(dataset_id: str, image_id: str):
+        return await call(DS.get_item, repo_root, dataset_id, image_id)
+
+    @app.post("/m31/ace/ds/{dataset_id}/item/{image_id}/process")
+    async def ace_ds_process(dataset_id: str, image_id: str, request: _autocvat.Request):
+        """{source: 'annotation' | 'detector'}. Returns stages; HTTP 200 does not mean 'scored'."""
+        body = await body_of(request)
+        return await call(DS.process_item, repo_root, dataset_id, image_id, body.get("source"))
+
+    @app.put("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
+    async def ace_ds_draft(dataset_id: str, image_id: str, request: _autocvat.Request):
+        return await call(DS.save_draft, repo_root, dataset_id, image_id, await body_of(request))
+
+    @app.post("/m31/ace/ds/{dataset_id}/cvat/plan")
+    async def ace_ds_cvat_plan(dataset_id: str, request: _autocvat.Request):
+        """Read-only: target, frame/label mapping, duplicates, counts. Nothing is written."""
+        body = await body_of(request)
+        return await call(lambda: CA.plan(repo_root, dataset_id, body, client(request, body)))
+
+    @app.post("/m31/ace/ds/{dataset_id}/cvat/apply")
+    async def ace_ds_cvat_apply(dataset_id: str, request: _autocvat.Request):
+        """{cvat_url, plan_id, confirm: true}: the only call that writes to CVAT."""
+        body = await body_of(request)
+        return await call(lambda: CA.apply(repo_root, dataset_id, body, client(request, body)))
+
+    @app.post("/m31/ace/ds/{dataset_id}/cvat/reconcile")
+    async def ace_ds_cvat_reconcile(dataset_id: str, request: _autocvat.Request):
+        body = await body_of(request)
+        return await call(lambda: CA.reconcile(repo_root, dataset_id, str(body.get("plan_id")), client(request, body)))
+
+    @app.post("/m31/ace/ds/{dataset_id}/cvat/undo")
+    async def ace_ds_cvat_undo(dataset_id: str, request: _autocvat.Request):
+        body = await body_of(request)
+        return await call(lambda: CA.undo(repo_root, dataset_id, str(body.get("plan_id")), client(request, body)))
+
+    @app.get("/m31/ace/ds/{dataset_id}/cvat/journal/{plan_id}")
+    async def ace_ds_cvat_journal(dataset_id: str, plan_id: str):
+        return await call(CA.journal, repo_root, dataset_id, plan_id)
+
+    return {}

@@ -165,7 +165,7 @@
                             <span class="autocvat-pill">FULL / HYBRID / MANUAL</span>
                         </div>
                         <p class="note">Luồng: A. tạo pre-label và chấm → B. xem tuyến đề xuất → C. xem trước bản nháp → D. xác nhận rồi mới ghi CVAT. Chỉ thêm shape mới; không xóa annotation đã có, không đánh dấu Job hoàn thành.</p>
-                        <p id="autocvat-ops-policy" class="autocvat-info-box">Chưa kiểm tra policy vận hành.</p>
+                        <div id="autocvat-ops-policy" class="autocvat-info-box ops-preflight">Chưa kiểm tra cấu hình profile (detector, bộ trích, scorer, estimator, policy).</div>
                         <button id="autocvat-ops-frame" class="primary autocvat-btn-full">A. Tạo pre-label &amp; chấm frame hiện tại (detector của profile)</button>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ops-job">Chấm &amp; định tuyến cả Job</button>
@@ -179,6 +179,7 @@
                             <h3 id="autocvat-ops-title">B. Tuyến đề xuất</h3>
                             <span id="autocvat-ops-badge" class="ops-badge"></span>
                         </div>
+                        <div id="autocvat-ops-stages" class="autocvat-info-box ops-stages" role="status"></div>
                         <p id="autocvat-ops-validation" class="note"></p>
                         <ul id="autocvat-ops-reasons" class="ops-reasons"></ul>
                         <div id="autocvat-ops-metrics" class="autocvat-info-box"></div>
@@ -193,7 +194,7 @@
                         <h3>C. Xem trước bản nháp</h3>
                         <label class="autocvat-check"><input id="autocvat-ops-show-raw" type="checkbox"> Xem prediction gốc (chưa lọc)</label>
                         <div id="autocvat-ops-canvas" class="autocvat-canvas-frame"></div>
-                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ LOẠI khỏi bản nháp</span></p>
+                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ KHÔNG GỬI</span> <span class="ops-key" data-d="raw">━ GỐC / CHƯA CHẤM (chỉ xem)</span></p>
                         <p id="autocvat-ops-counts" class="autocvat-info-box"></p>
                         <div id="autocvat-ops-boxes" class="ops-boxes"></div>
                         <h3>D. Xác nhận</h3>
@@ -931,6 +932,11 @@
         #autocvat-widget-root .ops-list { max-height: 200px; overflow: auto; font-size: 12px; }
         #autocvat-widget-root .ops-list button { display: block; width: 100%; text-align: left; margin: 2px 0; }
         #autocvat-widget-root .ops-key { margin-right: 8px; font-weight: 600; }
+        #autocvat-widget-root .ops-box-row[data-active="true"] { background: #e0f2fe; }
+        #autocvat-widget-root .ops-box-row[data-d="unscored"] { color: #1e3a8a; }
+        #autocvat-widget-root .ops-outcome { font-weight: 700; margin-bottom: 4px; }
+        #autocvat-widget-root .ops-stages div, #autocvat-widget-root .ops-preflight div { font-size: 12px; margin: 1px 0; }
+        #autocvat-ops-canvas rect[data-active="true"] { stroke-width: 6; }
         #autocvat-ops-canvas { position: relative; }
         #autocvat-ops-canvas img { width: 100%; display: block; }
         #autocvat-ops-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }

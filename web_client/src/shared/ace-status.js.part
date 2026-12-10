@@ -1,0 +1,59 @@
+    // ---- Shared (widget + standalone app): one distinct message per business outcome / stage / component.
+    // HTTP 200 never means "scored": only stages.scoring.status 'ok' | 'no_detection' does.
+    const ACE_OUTCOME_VI = {
+        SCORED: 'Đã chấm: có điểm từng box và ước lượng công sửa; xem tuyến đề xuất.',
+        NO_DETECTION: 'Đã chấm: detector chạy thật và không có detection. Không coi là ảnh sạch, nên vẽ tay.',
+        PREDICTION_UNSCORED: 'Có prediction nhưng CHƯA CHẤM ĐƯỢC: box được hiển thị để xem, không được gửi theo Full/Hybrid.',
+        EMPTY_UNSCORED: 'Detector chạy thật, không có detection; chưa chấm được nên không có đánh giá.',
+        PRELABEL_NOT_RUN: 'Chưa tạo pre-label (detector chưa chạy). Đây KHÔNG phải ảnh có 0 detection.',
+        ANNOTATION_UNSCORED: 'Đã nhận annotation nhưng CHƯA CHẤM ĐƯỢC bằng bộ chấm hiện tại; xem lý do.',
+        INPUT_ERROR: 'Đầu vào không hợp lệ.',
+        TECHNICAL_ERROR: 'Lỗi kỹ thuật khi tạo pre-label hoặc chấm; xem chi tiết.',
+        UNKNOWN: 'Trạng thái chưa xác định.',
+    };
+    const ACE_STAGE_VI = {input: 'Kiểm tra đầu vào', prelabel: 'Tạo pre-label', scoring: 'Chấm điểm', routing: 'Định tuyến'};
+    const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
+        unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
+    const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
+        correction: 'Correction estimator', ops_policy: 'Policy vận hành'};
+    const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
+        unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
+    function aceIsScored(res) {
+        const s = res?.stages?.scoring?.status;
+        return s === 'ok' || s === 'no_detection';
+    }
+    function aceOutcomeText(res) {
+        return ACE_OUTCOME_VI[res?.outcome] || ACE_OUTCOME_VI.UNKNOWN;
+    }
+    function aceStageLines(stages) {
+        return Object.keys(ACE_STAGE_VI).filter(k => stages && stages[k]).map(k =>
+            `${ACE_STAGE_VI[k]}: ${ACE_STATUS_VI[stages[k].status] || stages[k].status} — ${stages[k].message}` +
+            (stages[k].fix ? ` → Cách khắc phục: ${stages[k].fix}` : ''));
+    }
+    function acePreflightLines(pf) {
+        if (!pf?.components) return ['Chưa kiểm tra được cấu hình profile.'];
+        return Object.keys(ACE_COMPONENT_VI).filter(k => pf.components[k]).map(k => {
+            const c = pf.components[k];
+            return `${c.status === 'ok' ? '✓' : '✗'} ${ACE_COMPONENT_VI[k]}: ${ACE_COMP_STATUS_VI[c.status] || c.status} — ${c.message}` +
+                (c.status !== 'ok' && c.fix ? ` → ${c.fix}` : '');
+        });
+    }
+    function aceCapabilityText(pf) {
+        const c = pf?.capabilities || {};
+        if (c.route_full_hybrid) return 'Tạo pre-label, chấm và đề xuất Full/Hybrid/Manual được.';
+        if (c.score) return 'Tạo pre-label và chấm được; thiếu policy/estimator nên chỉ cho Manual.';
+        if (c.prelabel) return 'Chỉ tạo được pre-label để xem; chưa chấm được nên chỉ cho Manual.';
+        return 'Chưa tạo được pre-label bằng detector của profile.';
+    }
+    // Draft label of a box on the preview: never only colour, always a word.
+    function aceBoxTag(box, {sent, blocked, raw}) {
+        if (raw) return 'GỐC';
+        if (sent) return 'GỬI';
+        if (blocked) return 'CHƯA CHẤM';
+        return {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'}[box.decision] || 'KHÔNG GỬI';
+    }
+    // Image-pixel box -> % of the displayed image (correct under any CSS scaling / zoom of the container).
+    function aceBoxPercent(xyxy, width, height) {
+        const [x1, y1, x2, y2] = xyxy.map(Number);
+        return {left: 100 * x1 / width, top: 100 * y1 / height, width: 100 * (x2 - x1) / width, height: 100 * (y2 - y1) / height};
+    }

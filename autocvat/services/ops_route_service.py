@@ -74,6 +74,7 @@ def ops_policy(rt: AR.Runtime) -> Dict[str, Any]:
 
 
 def status(rt: AR.Runtime) -> Dict[str, Any]:
+    from autocvat.services import ace_pipeline as PIPE
     info = ops_policy(rt)
     pol = info.get("policy") or {}
     live = AR.live_info(rt)
@@ -83,6 +84,7 @@ def status(rt: AR.Runtime) -> Dict[str, Any]:
                              "Policy đã kiểm chứng" if pol else "Chưa có policy vận hành"),
             "live": {k: live.get(k) for k in ("status", "reasons", "variant", "weights_sha256")},
             "correction": rt.correction.info.get("status"),
+            "preflight": PIPE.preflight(rt.root, rt.profile.get("name")),
             "route_proxy_note": "route_proxy của ACE (policy đã khóa) là mức review theo expected_fp; tuyến Full/Hybrid/Manual ở đây là policy vận hành riêng."}
 
 
@@ -124,33 +126,40 @@ def _save_snapshot(root: Path, job_id, frame: int, payload: Dict[str, Any]) -> D
 
 
 def route_live_frame(rt: AR.Runtime, body: Mapping[str, Any], *, repo_root: Path, loader=None) -> Dict[str, Any]:
-    """Create the pre-label with the profile's checkpoint (validated extractor), score it, route it, snapshot it."""
+    """Create the pre-label with the profile's checkpoint, score it when the extractor is validated, route it,
+    snapshot it. Each stage reports its own status; the prediction is kept even when scoring is blocked."""
+    from autocvat.services import ace_pipeline as PIPE
+    from autocvat.services import live_prelabel as LP
+    try:
+        reject_ground_truth(body)
+    except GroundTruthForbiddenError as exc:
+        raise AR.ReviewError(400, "GROUND_TRUTH_FORBIDDEN", str(exc)) from exc
     job_id, frame = body.get("job_id"), _frame(body.get("frame"))
-    live = AR.score_live(rt, body, repo_root=repo_root, loader=loader)
-    result = live.get("result") or {"image_id": live.get("image_id"), "status": "unavailable", "score": None,
-                                    "correction": None}
-    decision = _decide_scored(rt, result, live.get("image_width"), live.get("image_height"))
-    if live.get("status") == "unavailable" and live.get("reasons"):
-        decision["reasons"].insert(0, {"code": "SCORER_UNAVAILABLE", "text": OR.REASON_VI["SCORER_UNAVAILABLE"],
-                                       "detail": [r.get("message", r) if isinstance(r, Mapping) else r for r in live["reasons"]]})
-    rec = live.get("record") or {}
+    _job_dir(repo_root, job_id)
+    try:
+        data, image = LP.decode_image(body.get("image_base64"))
+    except LP.LiveError as exc:
+        raise AR.ReviewError(exc.status, exc.code, exc.message) from exc
+    name = body.get("name")
+    image_id = AR.image_id_from_name(name) if isinstance(name, str) and name else "live_" + LP.sha256_bytes(data)[:16]
+    if not re.fullmatch(r"[^\\/\x00]{1,200}", image_id):
+        raise AR.ReviewError(400, "LIVE_BAD_NAME", "Tên ảnh không hợp lệ")
+    res = PIPE.prelabel_and_route(rt, data, image, image_id, loader=loader)
+    decision = res["decision"]
     snap = _save_snapshot(repo_root, job_id, frame, {
-        "source": "profile_detector_live", "image_name": body.get("name"), "image_sha256": live.get("image_sha256"),
-        "image_width": live.get("image_width"), "image_height": live.get("image_height"),
-        "model": {"checkpoint_sha256": rt.manifest.get("weights_sha256"), "detector_id": rt.manifest.get("detector_id"),
-                  "inference_config": rt.manifest.get("inference_config"), "extractor": live.get("extractor")},
+        "source": "profile_detector_live", "image_name": name, "image_sha256": res["image_sha256"],
+        "image_width": res["image_width"], "image_height": res["image_height"],
+        "model": {**res["model"], "extractor": res["extractor"]},
         "scorer": {"estimator_id": rt.model.estimator_id, "clc_params_sha256": rt.clc_sha, "calibration_status": "uncalibrated",
                    "effort_policy_id": rt.policy.get("policy_id"), "correction": rt.correction.info.get("artifact_id")},
         "ops_policy": {"policy_id": decision["policy"]["policy_id"], "sha256": ops_policy(rt).get("policy_sha256"),
                        "status": decision["policy"]["status"]},
-        "prediction": [{"box_id": b["box_id"], "class_name": b["class_name"], "xyxy": b["xyxy"], "conf": b.get("conf"),
-                        "pre_nms_count": b.get("pre_nms_count")} for b in rec.get("boxes", [])],
-        "score": (result.get("score") or {}) and {k: result["score"].get(k) for k in ("quality_score", "expected_fp", "assessment_status")},
+        "prediction": res["prediction"], "score": res["score"], "stages": res["stages"], "outcome": res["outcome"],
         "decision": decision})
-    return {"snapshot_id": snap["snapshot_id"], "frame": frame, "image_name": body.get("name"),
-            "image_width": live.get("image_width"), "image_height": live.get("image_height"),
-            "live_status": live.get("status"), "extractor": live.get("extractor"), "decision": decision,
-            "prediction": snap["prediction"]}
+    return {"snapshot_id": snap["snapshot_id"], "frame": frame, "image_name": name,
+            "image_width": res["image_width"], "image_height": res["image_height"],
+            "stages": res["stages"], "outcome": res["outcome"], "extractor": res["extractor"], "model": res["model"],
+            "decision": decision, "prediction": res["prediction"]}
 
 
 def route_detector_output(rt: AR.Runtime, body: Mapping[str, Any], model_sha: Optional[str], *, repo_root: Path) -> Dict[str, Any]:

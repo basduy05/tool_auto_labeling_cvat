@@ -50,8 +50,11 @@ def _filtered_boxes_for_item(item: BatchAuditItem, *, hybrid_filter: bool) -> Li
     route = item.audit.get("route", "Manual")
     if route == "Manual":
         return []
+    if route == "Full":
+        return list(boxes)
+    # Hybrid: only boxes explicitly kept; "review" boxes are NOT sent by default (and boxes without a decision either)
     decs = {d["box_id"]: d.get("action") for d in item.audit.get("box_decisions", [])}
-    return [b for b in boxes if decs.get(b["box_id"]) != "drop_candidate"]
+    return [b for b in boxes if decs.get(b["box_id"]) == "keep"]
 
 
 def plan_cvat_split(

@@ -75,10 +75,13 @@ function setup({timeoutAfterWrite = false, reject = null, confirmAnswer = true} 
     vm.runInContext(fs.readFileSync('web_client/src/cvat/annotations.js.part', 'utf8'), context);
     const corr = fs.readFileSync('web_client/src/ui/correction.js.part', 'utf8');
     vm.runInContext(corr.slice(corr.indexOf('    function matchesRequestedShape'), corr.indexOf('    async function addProposal')), context);
+    vm.runInContext(fs.readFileSync('web_client/src/shared/ace-status.js.part', 'utf8'), context);
     vm.runInContext(fs.readFileSync('web_client/src/ui/ops-route.js.part', 'utf8') + `
         globalThis.api = {opsShow, opsApply, opsVerify, opsUndo, opsJournal, opsRender, ops};`, context);
-    const show = async (d, frame = 0) => sandbox.api.opsShow({frame, image_name: 'a.jpg', snapshot_id: 'abcdabcdabcdabcd', image_width: 100, image_height: 100,
-        decision: d}, {jobId: 7, blob: {}, annotations: JSON.parse(JSON.stringify(ann))});
+    const scored = {input: {status: 'ok', message: 'ok'}, prelabel: {status: 'ok', message: '4 detection'},
+        scoring: {status: 'ok', message: 'đã chấm'}, routing: {status: 'ok', message: 'ok'}};
+    const show = async (d, frame = 0, extra = {}) => sandbox.api.opsShow({frame, image_name: 'a.jpg', snapshot_id: 'abcdabcdabcdabcd', image_width: 100, image_height: 100,
+        decision: d, stages: scored, outcome: 'SCORED', ...extra}, {jobId: 7, blob: {}, annotations: JSON.parse(JSON.stringify(ann))});
     return {api: sandbox.api, ann, nodes, patches, logs, gotos, show, sandbox, element};
 }
 
@@ -180,6 +183,33 @@ const created = (ui) => ui.ann.shapes.filter(s => s.id >= 100);
     const opts = Object.fromEntries(ui.element('ops-route').options.map(o => [o.value, o.disabled]));
     assert.deepEqual(opts, {Full: true, Hybrid: true, Manual: false});
 
+    // Prediction exists but scorer blocked: boxes kept and shown as CHƯA CHẤM, 0 sent, never "Đã chấm", no 0/0 metrics
+    ui = setup();
+    const blockedStages = {input: {status: 'ok', message: 'ok'}, prelabel: {status: 'ok', message: 'Detector đã chạy: 4 detection.'},
+        scoring: {status: 'blocked', message: 'Có prediction nhưng chưa chấm được: thiếu báo cáo đối chiếu'},
+        routing: {status: 'blocked', message: 'Chỉ cho phép Manual'}};
+    await ui.show(decision({route: 'Manual', blocked: true}), 0, {stages: blockedStages, outcome: 'PREDICTION_UNSCORED'});
+    const stagesText = ui.element('ops-stages').textContent;
+    assert.ok(stagesText.includes('CHƯA CHẤM ĐƯỢC') && !stagesText.includes('Đã chấm'));
+    assert.ok(ui.element('ops-badge').textContent.includes('chưa chấm được'));
+    assert.ok(ui.element('ops-metrics').textContent.startsWith('Chưa đánh giá'), 'no 0/0 or effort shown as a result');
+    assert.ok(!ui.element('ops-metrics').textContent.includes('0/0'));
+    assert.ok(ui.element('ops-boxes').textContent.includes('CHƯA CHẤM'), 'unscored predictions are still listed');
+    assert.equal(ui.element('ops-boxes').children.length, 4);
+    assert.ok(ui.element('ops-counts').textContent.includes('gửi 0 box'));
+    ui.api.ops.cur.route = 'Hybrid';   // even forced through state, writing is refused
+    await assert.rejects(() => ui.api.opsApply(), /chưa chấm được/);
+    assert.equal(ui.patches.length, 0);
+
+    // Detector did not run (guard): distinct message, never "0 detection"
+    ui = setup();
+    const notRun = {input: {status: 'ok', message: 'ok'}, prelabel: {status: 'not_run', message: 'Chưa tạo pre-label: thiếu weights', fix: 'Chép checkpoint'},
+        scoring: {status: 'not_run', message: 'Chưa chấm vì chưa có pre-label.'}, routing: {status: 'blocked', message: 'Chỉ Manual'}};
+    const empty = decision({route: 'Manual', blocked: true}); empty.boxes = []; empty.draft = {Full: [], Hybrid: [], Manual: []};
+    await ui.show(empty, 0, {stages: notRun, outcome: 'PRELABEL_NOT_RUN'});
+    const t = ui.element('ops-stages').textContent;
+    assert.ok(t.includes('Chưa tạo pre-label') && t.includes('KHÔNG phải ảnh có 0 detection') && t.includes('Cách khắc phục'));
+
     // Frames do not mix: the shapes written carry the frame of the shown snapshot
     ui = setup();
     await ui.show(decision(), 0);
@@ -195,5 +225,5 @@ const created = (ui) => ui.ann.shapes.filter(s => s.id >= 100);
     await assert.rejects(() => ui.api.opsApply(), /không có nhãn/);
     assert.equal(ui.patches.length, 0);
 
-    console.log('PASS: Hybrid/Full/Manual drafts, override reason, stale snapshot, duplicate guard, cancel, double click, lost response, CVAT reject, blocked routes, frame isolation, missing label, undo (mock CVAT only)');
+    console.log('PASS: unscored prediction kept but not sendable, detector-not-run message, Hybrid/Full/Manual drafts, override reason, stale snapshot, duplicate guard, cancel, double click, lost response, CVAT reject, blocked routes, frame isolation, missing label, undo (mock CVAT only)');
 })().catch(e => { console.error(e); process.exitCode = 1; });

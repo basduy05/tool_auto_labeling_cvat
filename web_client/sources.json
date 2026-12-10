@@ -12,6 +12,7 @@
     "ui/ace-review.js.part",
     "ui/correction.js.part",
     "ui/live-score.js.part",
+    "shared/ace-status.js.part",
     "ui/ops-route.js.part",
     "ui/controller.js.part"
   ]

@@ -275,7 +275,8 @@ def runtime_for(repo_root: Path, name: str) -> Runtime:
         raise ReviewError(404, "ACE_PROFILE_NOT_FOUND",
                           f"Không có profile '{name}' trong {PROFILES_FILE} (đã có: {sorted(profiles)})")
     profile = profiles[name]
-    paths = [profile.get(k) for k in ("clc_params", "policy", "correction_estimator", "proposal_weights") if profile.get(k)]
+    paths = [profile.get(k) for k in ("clc_params", "policy", "correction_estimator", "proposal_weights", "ops_policy")
+             if profile.get(k)]
     live = profile.get("live_detector") or {}
     paths += [live[k] for k in ("weights", "extractor_validation") if live.get(k)]
     bundle = _profile_path(repo_root, profile.get("bundle_dir"), "bundle_dir")
