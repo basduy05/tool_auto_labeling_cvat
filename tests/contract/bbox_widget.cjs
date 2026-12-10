@@ -122,23 +122,12 @@ const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(reso
     assert.equal(patchCalls.length, 0, 'Stale preview (content changed, version still 0) never writes annotations');
     assert.equal(nodes.get('autocvat-status').dataset.error, 'true');
     annotations.tags.pop();
+    // v2.23 routed flow: an UNSCORED /predict output is never written directly (Manual only via the ops flow).
     await nodes.get('autocvat-apply').click();
-    assert.equal(patchCalls.length, 1);
-    assert.equal(reloads, 1);
-    assert.deepEqual(annotations.shapes[0], original.shapes[0]);
-    assert.deepEqual(annotations.tracks, original.tracks); assert.deepEqual(annotations.tags, original.tags);
-    assert.deepEqual(annotations.shapes[1].attributes, [{spec_id: 10, value: 'pending'}]);
-    // Page reload keeps undo in session storage and installs the widget again.
-    vm.runInContext(code, context); await settle();
-    const createdPoints = annotations.shapes[1].points;
-    annotations.shapes[1].points = [11, 11, 41, 51];
-    await nodes.get('autocvat-undo').click();
-    assert.equal(patchCalls.length, 1, 'An edit of the created box (version still 0) must prevent undo deletion');
-    annotations.shapes[1].points = createdPoints;
-    await nodes.get('autocvat-undo').click();
-    assert.equal(reloads, 2);
+    assert.equal(patchCalls.length, 0, 'Unscored prediction is never written by the legacy apply');
+    assert.equal(nodes.get('autocvat-status').dataset.error, 'true');
+    assert.ok(nodes.get('autocvat-status').textContent.includes('chưa được chấm'));
     assert.deepEqual(annotations.shapes, original.shapes);
-    assert.deepEqual(annotations.tracks, original.tracks); assert.deepEqual(annotations.tags, original.tags);
     assert.ok(proxyCalls >= 3, 'HTTPS pages use the extension transport');
     assert.ok(aceCalls.some(url => url.endsWith('/m31/ace/profiles')), 'ACE section asks the backend for prepared profiles');
     assert.equal(nodes.get('autocvat-ace-profile').children[0].textContent, 'Server chưa có profile ACE');
@@ -148,5 +137,5 @@ const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(reso
     assert.equal(table.children.length, 21);
     assert.equal(table.children[1].children[7].textContent, '—', 'Missing quality is not zero');
     assert.equal(table.children[1].children[1].textContent, 'not_run');
-    console.log('PASS: widget startup, HTTPS proxy, BBox preview, cancel, race guard, confirmed PATCH, original data and persistent undo');
+    console.log('PASS: widget startup, HTTPS proxy, BBox preview, cancel, unsaved/stale guards, unscored prediction never written directly');
 })().catch(error => { console.error(error); process.exitCode = 1; });

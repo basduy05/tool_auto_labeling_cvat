@@ -65,7 +65,7 @@
         host.appendChild(svg);
         element('preview').hidden = false;
         element('preview-info').textContent = `Frame ${preview.frame} · ${preview.shapes.length} BBox · ${preview.model}. Chỉ ghi sau khi xác nhận.`;
-        element('apply').disabled = preview.shapes.length === 0;
+        element('apply').disabled = true;  // unscored prediction: writing goes through the routed flow (Manual only)
     }
 
     async function predict() {
@@ -98,8 +98,8 @@
         status(`Đã chạy detector: ${preview.shapes.length} BBox. Kiểm tra preview trước khi thêm vào CVAT.`);
         const info = element('preview-info');
         const base = info.textContent;
-        scoreDetectorPreview(preview).then(text => { if (state.preview === preview) info.textContent = `${base} ${text}`; })
-            .catch(error => { if (state.preview === preview) info.textContent = `${base} Điểm ACE: Chưa có điểm — ${error.message}`; });
+        info.textContent = `${base} Model tùy chọn chưa chấm được bằng CLC → chỉ đề xuất Manual; xem khung định tuyến ở trên.`;
+        opsFromDetector(preview, blob).catch(error => status('Định tuyến: ' + error.message, true));
     }
 
     function action(id, handler) {
@@ -113,7 +113,7 @@
             finally {
                 state.busy = false;
                 buttons.forEach((button, index) => { button.disabled = previous[index]; });
-                element('apply').disabled = !state.preview?.shapes.length;
+                element('apply').disabled = true;
             }
         });
     }
@@ -126,13 +126,8 @@
     });
     action('predict', predict);
     action('apply', async () => {
-        const preview = state.preview;
-        if (!preview) throw new Error('Chạy detector để tạo preview trước.');
-        if (!confirm(`Thêm ${preview.shapes.length} BBox vào Job ${preview.jobId}, frame ${preview.frame}?\nCác annotation hiện có được giữ. Trang sẽ tải lại sau khi lưu.`)) return;
-        const count = await applyBBoxPreview(preview);
-        state.preview = null;
-        status(`Đã thêm ${count} BBox; đang tải lại CVAT. Có thể hoàn tác trong widget sau khi tải lại.`);
-        window.location.reload();
+        // Legacy direct write of an UNSCORED prediction is disabled: the tool scores before any label is applied.
+        throw new Error('Prediction chưa được chấm: dùng luồng định tuyến (A → D) trong tab này.');
     });
     action('undo', async () => {
         if (!confirm('Hoàn tác lần thêm BBox gần nhất? Chỉ xóa các shape do lần thêm đó tạo ra. Trang sẽ tải lại.')) return;

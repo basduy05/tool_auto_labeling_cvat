@@ -1,0 +1,199 @@
+// Operational routing widget (web_client/src/ui/ops-route.js.part) against an in-memory CVAT.
+// Synthetic decisions only; never contacts a server or a real CVAT.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+class Node {
+    constructor(tag = 'div') { this.tag = tag; this.children = []; this.dataset = {}; this.handlers = {}; this.value = ''; this.checked = false; this.disabled = false; this.hidden = false; this._text = ''; this.options = []; }
+    set textContent(v) { this._text = String(v); this.children = []; }
+    get textContent() { return this._text + this.children.map(c => c.textContent).join(' '); }
+    appendChild(n) { this.children.push(n); return n; }
+    replaceChildren() { this.children = []; this._text = ''; }
+    setAttribute(k, v) { this[k] = String(v); }
+    addEventListener(k, fn) { this.handlers[k] = fn; }
+}
+
+function decision({route = 'Hybrid', blocked = false, frame = 0} = {}) {
+    const b = (id, decisionKind, p, cls = 'car', x = 0) => ({box_id: id, class_name: cls, xyxy: [x, 10, x + 20, 40], conf: .9, p_tp: p,
+        decision: decisionKind, reason_codes: [], reason_vi: '', hints: []});
+    const boxes = [b('k1', 'keep', .95, 'car', 0), b('k2', 'keep', .9, 'truck', 30), b('r1', 'review', .6, 'car', 60), b('x1', 'exclude', .2, 'car', 90)];
+    return {route, auto_blocked: blocked, policy: {policy_id: 'p', label: 'Policy thử nghiệm / chưa kiểm chứng'},
+        route_proxy: {value: 'Hybrid-assisted', note: 'khác tuyến vận hành'}, reasons: [{code: 'HYBRID_OK', text: 'ok'}],
+        image: {quality_score: 80, keep_fraction: .5, keep_fraction_label: 'Tỷ lệ box đạt ngưỡng giữ', n_boxes: 4, n_keep: 2, n_review: 1, n_exclude: 1},
+        estimates: {label: 'Công sửa ước lượng trên pre-label gốc', status: 'available', values: {total_edit_units: 5, add_boxes: 2},
+            component_status: {total_edit_units: 'available', add_boxes: 'available'}, after_filter_note: 'không bịa'},
+        allowed_routes: blocked ? {Full: false, Hybrid: false, Manual: true} : {Full: true, Hybrid: true, Manual: true},
+        draft: {Full: ['k1', 'k2', 'r1', 'x1'], Hybrid: ['k1', 'k2'], Manual: []}, boxes, frame};
+}
+
+function setup({timeoutAfterWrite = false, reject = null, confirmAnswer = true} = {}) {
+    const nodes = new Map(), storage = new Map(), patches = [], logs = [], gotos = [];
+    const element = id => {
+        if (!nodes.has(id)) {
+            const n = new Node();
+            if (id === 'ops-route') n.options = ['Full', 'Hybrid', 'Manual'].map(v => Object.assign(new Node('option'), {value: v}));
+            nodes.set(id, n);
+        }
+        return nodes.get(id);
+    };
+    const ann = {version: 0, shapes: [{id: 5, type: 'rectangle', frame: 0, label_id: 4, points: [200, 200, 220, 220], attributes: []}], tracks: [], tags: []};
+    let busy = false, nextId = 100;
+    const sandbox = {
+        console, JSON, Math, Date, Number, Set, Map, Promise, Object, Array, String, setTimeout,
+        URL: {createObjectURL: () => 'blob:x', revokeObjectURL: () => {}},
+        document: {createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag)},
+        state: {labels: [{id: 4, name: 'car', attributes: []}, {id: 6, name: 'truck', attributes: []}], job: {id: 7}},
+        element, EXCLUSIVE_IDS: [], fmt: (x, n = 2) => x == null ? '—' : Number(x).toFixed(n),
+        el: (tag, text, attrs = {}) => { const n = new Node(tag); if (text != null) n.textContent = text; for (const [k, v] of Object.entries(attrs)) { if (k === 'onclick') n.addEventListener('click', v); else n.setAttribute(k, v); } return n; },
+        guarded: fn => fn(),
+        exclusive: async fn => { if (busy) return 'skipped'; busy = true; try { return await fn(); } finally { busy = false; } },
+        newOpId: () => 'op-' + Math.random(), profileName: () => 'bdd10_round5',
+        getJobIdFromUrl: () => '7', getCurrentFrameNumber: () => 0, assertSavedContext: async () => {},
+        assertNoOpenJournal: () => {}, confirm: () => confirmAnswer, ACE_WRITE_TIMEOUT_MS: 20,
+        sessionStorage: {getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v)},
+        status: () => {}, window: {location: {reload: () => {}}}, loadJob: async () => {},
+        jobFrames: async () => [{frame: 0, name: 'a.jpg'}, {frame: 1, name: 'b.jpg'}],
+        gotoFrame: async f => { gotos.push(f); return true; }, frameBlob: async () => ({}), originalFrameBase64: async () => 'AAAA',
+        backendJson: async (path, options = {}) => {
+            if (path === '/m31/ace/ops/log') { logs.push(JSON.parse(options.body)); return {ok: true}; }
+            throw new Error('unexpected backend ' + path);
+        },
+        cvatJson: async (path, options = {}) => {
+            if (!options.method) return JSON.parse(JSON.stringify(ann));
+            const body = JSON.parse(options.body); patches.push({path, body});
+            if (reject) { const e = new Error('mock rejection'); e.status = reject; throw e; }
+            if (path.includes('action=create')) for (const s of body.shapes) ann.shapes.push({...s, id: nextId++});
+            else { const ids = new Set(body.shapes.map(s => s.id)); ann.shapes = ann.shapes.filter(s => !ids.has(s.id)); }
+            if (timeoutAfterWrite) { const e = new Error('gateway timeout after write'); e.status = 504; throw e; }
+            return {};
+        },
+    };
+    const context = vm.createContext(sandbox);
+    const content = fs.readFileSync('web_client/src/cvat/context.js.part', 'utf8');
+    vm.runInContext(content.slice(content.indexOf('    function cvatWriteWasRejected'), content.indexOf('    async function loadJobContext')), context);
+    vm.runInContext(fs.readFileSync('web_client/src/cvat/annotations.js.part', 'utf8'), context);
+    const corr = fs.readFileSync('web_client/src/ui/correction.js.part', 'utf8');
+    vm.runInContext(corr.slice(corr.indexOf('    function matchesRequestedShape'), corr.indexOf('    async function addProposal')), context);
+    vm.runInContext(fs.readFileSync('web_client/src/ui/ops-route.js.part', 'utf8') + `
+        globalThis.api = {opsShow, opsApply, opsVerify, opsUndo, opsJournal, opsRender, ops};`, context);
+    const show = async (d, frame = 0) => sandbox.api.opsShow({frame, image_name: 'a.jpg', snapshot_id: 'abcdabcdabcdabcd', image_width: 100, image_height: 100,
+        decision: d}, {jobId: 7, blob: {}, annotations: JSON.parse(JSON.stringify(ann))});
+    return {api: sandbox.api, ann, nodes, patches, logs, gotos, show, sandbox, element};
+}
+
+const created = (ui) => ui.ann.shapes.filter(s => s.id >= 100);
+
+(async () => {
+    // Hybrid default: only the kept boxes; the pre-existing annotation stays; intent is logged BEFORE the PATCH
+    let ui = setup();
+    await ui.show(decision());
+    assert.ok(ui.element('ops-apply').textContent.includes('các box đã chọn'));
+    assert.ok(ui.element('ops-counts').textContent.includes('gửi 2 box'));
+    await ui.api.opsApply();
+    assert.equal(ui.patches.length, 1);
+    assert.deepEqual(created(ui).map(s => s.label_id), [4, 6]);
+    assert.ok(ui.ann.shapes.some(s => s.id === 5), 'existing annotation kept');
+    assert.deepEqual(ui.logs.map(l => l.event), ['intent', 'verified']);
+    assert.deepEqual(ui.logs[0].sent_box_ids, ['k1', 'k2']);
+    assert.deepEqual(ui.logs[1].created_shape_ids, created(ui).map(s => s.id));
+    assert.equal(ui.api.opsJournal().phase, 'done');
+    // undo removes only the shapes this apply created
+    await ui.api.opsUndo();
+    assert.equal(created(ui).length, 0); assert.ok(ui.ann.shapes.some(s => s.id === 5));
+    assert.deepEqual(ui.logs.slice(-2).map(l => l.event), ['undo_intent', 'undone']);
+
+    // Manual: zero predictions sent, frame opened for drawing, logged
+    ui = setup();
+    await ui.show(decision({route: 'Manual'}));
+    assert.ok(ui.element('ops-apply').textContent.includes('Không dùng pre-label'));
+    await ui.api.opsApply();
+    assert.equal(ui.patches.length, 0); assert.deepEqual(ui.gotos, [0]);
+    assert.equal(ui.logs[0].event, 'manual'); assert.deepEqual(ui.logs[0].sent_box_ids, []);
+
+    // Override: route change without a reason is refused; with a reason the user's selection is sent and logged
+    ui = setup();
+    await ui.show(decision());
+    ui.api.ops.cur.selected.add('r1'); ui.api.opsRender();
+    assert.ok(ui.element('ops-counts').textContent.includes('gửi 3 box'), 'counts follow the selection');
+    assert.ok(ui.element('ops-apply').textContent.includes('override'));
+    await assert.rejects(() => ui.api.opsApply(), /override/);
+    assert.equal(ui.patches.length, 0);
+    ui.element('ops-override-reason').value = 'r1 đúng, đã xem';
+    await ui.api.opsApply();
+    assert.deepEqual(ui.logs[0].selected_box_ids.sort(), ['k1', 'k2', 'r1']);
+    assert.equal(ui.logs[0].override_reason, 'r1 đúng, đã xem');
+    assert.equal(created(ui).length, 3);
+
+    // Full sends every sendable box of the draft
+    ui = setup();
+    const full = decision({route: 'Full'});
+    await ui.show(full);
+    await ui.api.opsApply();
+    assert.equal(created(ui).length, 4);
+
+    // Stale snapshot: annotation changed after scoring -> refused, nothing written
+    ui = setup();
+    await ui.show(decision());
+    ui.ann.shapes.push({id: 6, type: 'rectangle', frame: 0, label_id: 4, points: [1, 1, 5, 5], attributes: []});
+    await assert.rejects(() => ui.api.opsApply(), /hết hiệu lực/);
+    assert.equal(ui.patches.length, 0); assert.equal(ui.logs.length, 0);
+
+    // Duplicate with an existing box (IoU >= 0.9) -> refused
+    ui = setup();
+    ui.ann.shapes.push({id: 7, type: 'rectangle', frame: 0, label_id: 4, points: [0, 10, 20, 40], attributes: []});
+    await ui.show(decision());
+    await assert.rejects(() => ui.api.opsApply(), /trùng/);
+    assert.equal(ui.patches.length, 0);
+
+    // Cancel at the confirmation dialog -> nothing written, nothing logged
+    ui = setup({confirmAnswer: false});
+    await ui.show(decision());
+    await ui.api.opsApply();
+    assert.equal(ui.patches.length, 0); assert.equal(ui.logs.length, 0);
+
+    // Double click: the second call is skipped while the first runs -> one PATCH
+    ui = setup();
+    await ui.show(decision());
+    await Promise.all([ui.sandbox.exclusive(ui.api.opsApply), ui.sandbox.exclusive(ui.api.opsApply)]);
+    assert.equal(ui.patches.length, 1); assert.equal(created(ui).length, 2);
+
+    // Lost response after the write: phase unknown, no second PATCH; recheck reconciles by reading back
+    ui = setup({timeoutAfterWrite: true});
+    await ui.show(decision());
+    await ui.api.opsApply();
+    assert.equal(ui.api.opsJournal().phase, 'unknown');
+    await assert.rejects(() => ui.api.opsApply(), /chưa xác minh/);
+    await ui.api.opsVerify(ui.api.opsJournal());
+    assert.equal(ui.api.opsJournal().phase, 'done');
+    assert.equal(ui.patches.length, 1, 'reconcile never resends the PATCH');
+
+    // Rejected by CVAT: failed, nothing created
+    ui = setup({reject: 400});
+    await ui.show(decision());
+    await ui.api.opsApply();
+    assert.equal(ui.api.opsJournal().phase, 'failed'); assert.equal(created(ui).length, 0);
+
+    // Unscored prediction: only Manual is selectable
+    ui = setup();
+    await ui.show(decision({route: 'Manual', blocked: true}));
+    const opts = Object.fromEntries(ui.element('ops-route').options.map(o => [o.value, o.disabled]));
+    assert.deepEqual(opts, {Full: true, Hybrid: true, Manual: false});
+
+    // Frames do not mix: the shapes written carry the frame of the shown snapshot
+    ui = setup();
+    await ui.show(decision(), 0);
+    await ui.show(decision(), 1);
+    await ui.api.opsApply();
+    assert.ok(created(ui).every(s => s.frame === 1));
+    assert.ok(ui.logs.every(l => l.frame === 1));
+
+    // A label missing from the Job cannot be sent silently
+    ui = setup();
+    ui.sandbox.state.labels = [{id: 4, name: 'car', attributes: []}];
+    await ui.show(decision({route: 'Full'}));
+    await assert.rejects(() => ui.api.opsApply(), /không có nhãn/);
+    assert.equal(ui.patches.length, 0);
+
+    console.log('PASS: Hybrid/Full/Manual drafts, override reason, stale snapshot, duplicate guard, cancel, double click, lost response, CVAT reject, blocked routes, frame isolation, missing label, undo (mock CVAT only)');
+})().catch(e => { console.error(e); process.exitCode = 1; });

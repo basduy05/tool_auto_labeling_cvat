@@ -205,6 +205,62 @@
                 <div id="autocvat-tab-prelabel" class="autocvat-tab-panel" hidden>
                     <div class="autocvat-card">
                         <div class="autocvat-card-head">
+                            <h3>Pre-label có chấm điểm &amp; định tuyến</h3>
+                            <span class="autocvat-pill">FULL / HYBRID / MANUAL</span>
+                        </div>
+                        <p class="note">Luồng: A. tạo pre-label và chấm → B. xem tuyến đề xuất → C. xem trước bản nháp → D. xác nhận rồi mới ghi CVAT. Chỉ thêm shape mới; không xóa annotation đã có, không đánh dấu Job hoàn thành.</p>
+                        <p id="autocvat-ops-policy" class="autocvat-info-box">Chưa kiểm tra policy vận hành.</p>
+                        <button id="autocvat-ops-frame" class="primary autocvat-btn-full">A. Tạo pre-label &amp; chấm frame hiện tại (detector của profile)</button>
+                        <div class="autocvat-btn-row">
+                            <button id="autocvat-ops-job">Chấm &amp; định tuyến cả Job</button>
+                            <button id="autocvat-ops-stop" class="danger">Dừng</button>
+                        </div>
+                        <p id="autocvat-ops-progress" class="note" role="status"></p>
+                    </div>
+
+                    <div id="autocvat-ops-panel" class="autocvat-card" hidden>
+                        <div class="autocvat-card-head">
+                            <h3 id="autocvat-ops-title">B. Tuyến đề xuất</h3>
+                            <span id="autocvat-ops-badge" class="ops-badge"></span>
+                        </div>
+                        <p id="autocvat-ops-validation" class="note"></p>
+                        <ul id="autocvat-ops-reasons" class="ops-reasons"></ul>
+                        <div id="autocvat-ops-metrics" class="autocvat-info-box"></div>
+                        <div class="autocvat-row">
+                            <label>Tuyến áp dụng <select id="autocvat-ops-route">
+                                <option value="Full">Full: dùng toàn bộ pre-label</option>
+                                <option value="Hybrid">Hybrid: chỉ box đã chọn</option>
+                                <option value="Manual">Manual: không dùng pre-label</option>
+                            </select></label>
+                        </div>
+                        <label>Lý do override (bắt buộc khi đổi tuyến/chọn lại box) <input id="autocvat-ops-override-reason" type="text" maxlength="300"></label>
+                        <h3>C. Xem trước bản nháp</h3>
+                        <label class="autocvat-check"><input id="autocvat-ops-show-raw" type="checkbox"> Xem prediction gốc (chưa lọc)</label>
+                        <div id="autocvat-ops-canvas" class="autocvat-canvas-frame"></div>
+                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ LOẠI khỏi bản nháp</span></p>
+                        <p id="autocvat-ops-counts" class="autocvat-info-box"></p>
+                        <div id="autocvat-ops-boxes" class="ops-boxes"></div>
+                        <h3>D. Xác nhận</h3>
+                        <button id="autocvat-ops-apply" class="primary autocvat-btn-full">Xem trước và đưa toàn bộ pre-label vào CVAT</button>
+                        <p id="autocvat-ops-op" class="note" role="status"></p>
+                        <div class="autocvat-btn-row">
+                            <button id="autocvat-ops-recheck" hidden>Kiểm tra thao tác dang dở</button>
+                            <button id="autocvat-ops-undo">Hoàn tác lần áp dụng gần nhất</button>
+                        </div>
+                    </div>
+
+                    <div class="autocvat-card autocvat-card-compact">
+                        <div class="autocvat-card-head"><h3>Thống kê tuyến trong Job</h3></div>
+                        <div class="autocvat-row">
+                            <button id="autocvat-ops-summary" class="autocvat-btn-fit">Làm mới</button>
+                            <label>Lọc <select id="autocvat-ops-filter"><option value="">Tất cả</option><option value="Full">Full</option><option value="Hybrid">Hybrid</option><option value="Manual">Manual</option></select></label>
+                        </div>
+                        <p id="autocvat-ops-summary-text" class="note"></p>
+                        <div id="autocvat-ops-list" class="ops-list"></div>
+                    </div>
+
+                    <div class="autocvat-card">
+                        <div class="autocvat-card-head">
                             <h3>1. Pre-label BBox</h3>
                             <span class="autocvat-pill">DETECTOR</span>
                         </div>
@@ -221,8 +277,8 @@
                             <label>Confidence <input id="autocvat-conf" type="number" value="0.20" min="0.01" max="1" step="0.01"></label>
                             <label>IoU NMS <input id="autocvat-iou" type="number" value="0.65" min="0.01" max="1" step="0.01"></label>
                         </div>
-                        <button id="autocvat-predict" class="primary autocvat-btn-full">Chạy detector → xem preview</button>
-                        <p class="note">Confidence không phải độ chính xác. Chỉ chạy model được chọn; thiếu weights sẽ báo lỗi.</p>
+                        <button id="autocvat-predict" class="autocvat-btn-full">Chạy detector đã chọn → xem preview</button>
+                        <p class="note">Confidence không phải độ chính xác. Prediction của model tùy chọn chưa chấm được bằng CLC (thiếu pre_nms_count có nguồn gốc), nên chỉ được đề xuất Manual; Full/Hybrid cần dùng nút A ở trên.</p>
                     </div>
 
                     <div id="autocvat-preview" class="autocvat-card" hidden>
@@ -233,7 +289,7 @@
                         <div id="autocvat-preview-image" class="autocvat-canvas-frame"></div>
                         <p id="autocvat-preview-info" class="autocvat-info-box"></p>
                         <div class="autocvat-btn-grid">
-                            <button id="autocvat-apply" class="primary">Xác nhận thêm BBox vào CVAT</button>
+                            <button id="autocvat-apply" class="primary" hidden>Xác nhận thêm BBox vào CVAT</button>
                             <button id="autocvat-download">Tải prediction JSON</button>
                         </div>
                     </div>
@@ -906,6 +962,22 @@
             background-color: #dcfce7;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315803d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
         }
+
+        /* Ops routing (Full / Hybrid / Manual) */
+        #autocvat-widget-root .ops-badge { font-weight: 700; padding: 2px 8px; border: 2px solid #000; border-radius: 4px; }
+        #autocvat-widget-root .ops-badge[data-route="Full"] { background: #dcfce7; }
+        #autocvat-widget-root .ops-badge[data-route="Hybrid"] { background: #fef3c7; }
+        #autocvat-widget-root .ops-badge[data-route="Manual"] { background: #e5e7eb; }
+        #autocvat-widget-root .ops-reasons { margin: 4px 0 4px 16px; padding: 0; font-size: 12px; }
+        #autocvat-widget-root .ops-boxes { max-height: 220px; overflow: auto; font-size: 12px; }
+        #autocvat-widget-root .ops-box-row { display: flex; gap: 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid #e5e7eb; }
+        #autocvat-widget-root .ops-box-row[data-d="exclude"] { color: #6b7280; }
+        #autocvat-widget-root .ops-list { max-height: 200px; overflow: auto; font-size: 12px; }
+        #autocvat-widget-root .ops-list button { display: block; width: 100%; text-align: left; margin: 2px 0; }
+        #autocvat-widget-root .ops-key { margin-right: 8px; font-weight: 600; }
+        #autocvat-ops-canvas { position: relative; }
+        #autocvat-ops-canvas img { width: 100%; display: block; }
+        #autocvat-ops-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
         /* Canvas & Preview */
         #autocvat-widget-root .autocvat-canvas-frame {
@@ -3057,6 +3129,345 @@
         renderLive({...res, frame: f.frame});
     }
     element('ace-live-score').addEventListener('click', () => exclusive(scoreLiveFrame));
+    // ---- Operational routing: A. pre-label + score -> B. suggested route -> C. preview draft -> D. confirm -> CVAT.
+    // Full sends every valid box, Hybrid only the selected boxes, Manual sends nothing. Never deletes existing
+    // annotations, never completes the job. Every write is journaled before PATCH, verified by GET, logged, undoable.
+    const OPS_JOURNAL_KEY = 'autocvat_ops_journal_v1';
+    const OPS_UNDO_KEY = 'autocvat_ops_undo_v1';
+    const OPS_ROUTE_VI = {Full: 'FULL', Hybrid: 'HYBRID', Manual: 'MANUAL'};
+    const OPS_ACTION_VI = {Full: 'Xem trước và đưa toàn bộ pre-label vào CVAT', Hybrid: 'Xem trước và đưa các box đã chọn vào CVAT',
+        Manual: 'Không dùng pre-label, chuyển sang vẽ thủ công'};
+    const OPS_DECISION_VI = {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'LOẠI'};
+    const ops = {cur: null, stop: false};
+    EXCLUSIVE_IDS.push('ops-frame', 'ops-job', 'ops-apply', 'ops-recheck', 'ops-undo');
+
+    function opsLabelFor(className) {
+        const norm = s => String(s || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+        return state.labels.find(l => norm(l.name) === norm(className)) || null;
+    }
+    async function opsPolicyInfo() {
+        const st = await backendJson(`/m31/ace/ops/status?profile=${encodeURIComponent(profileName())}`);
+        const p = st.policy;
+        element('ops-policy').textContent = p ? `${st.policy_label} · ${p.policy_id} · giữ khi p_tp ≥ ${p.box.keep_min_p_tp}, ` +
+            `loại khi p_tp ≤ ${p.box.drop_max_p_tp}; Full cần ≥ ${Math.round(p.full.min_keep_fraction * 100)}% box đạt ngưỡng giữ, ` +
+            `tổng công sửa ≤ ${p.full.max_total_edit_units}, thêm ≤ ${p.full.max_add_boxes}. ` + (st.errors.length ? 'Lỗi: ' + st.errors.join('; ') : '')
+            : `${st.policy_label}: ${st.errors.join('; ')} → chỉ cho phép Manual.`;
+        return st;
+    }
+
+    // ---------- B + C: render
+    function opsSelected(cur) {
+        if (cur.route === 'Manual') return new Set();
+        if (cur.route === 'Full') return new Set(cur.decision.draft.Full);
+        return cur.selected;
+    }
+    function opsIsOverride(cur) {
+        const d = cur.decision;
+        if (cur.route !== d.route) return true;
+        if (cur.route !== 'Hybrid') return false;
+        const a = [...cur.selected].sort().join('|'), b = [...d.draft.Hybrid].sort().join('|');
+        return a !== b;
+    }
+    function opsRender() {
+        const cur = ops.cur; if (!cur) return;
+        const d = cur.decision;
+        element('ops-panel').hidden = false;
+        element('ops-title').textContent = `B. Tuyến đề xuất · frame ${cur.frame}${cur.imageName ? ' · ' + cur.imageName : ''}`;
+        const badge = element('ops-badge'); badge.dataset.route = d.route;
+        badge.textContent = `Đề xuất: ${OPS_ROUTE_VI[d.route]}` + (d.auto_blocked ? ' (chưa chấm được)' : '');
+        element('ops-validation').textContent = `${d.policy.label} (policy ${d.policy.policy_id}). ` +
+            `p_tp là điểm CLC (chưa hiệu chỉnh), không phải confidence detector. ${d.route_proxy.value ? 'route_proxy ACE = ' + d.route_proxy.value + ': ' : ''}${d.route_proxy.note}`;
+        const ul = element('ops-reasons'); ul.replaceChildren();
+        for (const r of d.reasons) ul.appendChild(el('li', r.text + (r.detail ? ' — ' + [].concat(r.detail).join('; ') : '') +
+            (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '')));
+        const im = d.image, e = d.estimates, v = e.values || {}, cs = e.component_status || {};
+        const comp = k => v[k] == null ? 'chưa hỗ trợ' : fmt(v[k], 1) + (cs[k] && cs[k] !== 'available' ? ` (${cs[k]})` : '');
+        element('ops-metrics').textContent =
+            `Điểm chất lượng ảnh ${fmt(im.quality_score, 1)} · ${im.keep_fraction_label}: ${im.keep_fraction == null ? '—' : Math.round(im.keep_fraction * 100) + '%'} ` +
+            `(${im.n_keep}/${im.n_boxes}). ${e.label} [${e.status}]: tổng ${comp('total_edit_units')} · xóa ${comp('delete_boxes')} · ` +
+            `đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · thêm ${comp('add_boxes')}` +
+            (e.redraw_estimate != null ? ` · vẽ lại ước lượng ${fmt(e.redraw_estimate, 1)} (tỷ lệ sửa/vẽ ${fmt(e.edit_to_redraw_ratio, 2)})` : '') +
+            `. ${e.after_filter_note} Điểm trung bình cao không chứng minh không có vật bị bỏ sót.`;
+        const sel = element('ops-route');
+        for (const opt of sel.options) opt.disabled = !d.allowed_routes[opt.value];
+        sel.value = cur.route;
+        opsRenderBoxes(); opsRenderCanvas();
+        const apply = element('ops-apply');
+        apply.textContent = OPS_ACTION_VI[cur.route] + (opsIsOverride(cur) ? ' (override)' : '');
+        apply.disabled = false;
+    }
+    function opsRenderBoxes() {
+        const cur = ops.cur, d = cur.decision, chosen = opsSelected(cur), host = element('ops-boxes');
+        host.replaceChildren();
+        const sendable = new Set(d.draft.Full);
+        for (const b of d.boxes) {
+            const label = opsLabelFor(b.class_name);
+            const row = el('div', null, {className: 'ops-box-row', 'data-d': b.decision});
+            const cb = el('input', null, {type: 'checkbox'});
+            cb.checked = chosen.has(b.box_id);
+            cb.disabled = cur.route !== 'Hybrid' || !sendable.has(b.box_id) || !label;
+            cb.addEventListener('change', () => {
+                if (cb.checked) cur.selected.add(b.box_id); else cur.selected.delete(b.box_id);
+                opsRender();
+            });
+            row.appendChild(cb);
+            row.appendChild(el('span', `${OPS_DECISION_VI[b.decision]} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · ` +
+                `conf ${fmt(b.conf, 2)} · ${b.reason_vi}${label ? '' : ' · không có nhãn tương ứng trong Job → không gửi được'}`));
+            host.appendChild(row);
+        }
+        const n = chosen.size;
+        element('ops-counts').textContent = `Bản nháp tuyến ${cur.route}: gửi ${n} box · không gửi ${d.boxes.length - n} ` +
+            `(trong đó ${d.image.n_review} box cần xem lại, ${d.image.n_exclude} box bị loại khỏi bản nháp). Annotation đã có trên CVAT được giữ nguyên.`;
+    }
+    function opsRenderCanvas() {
+        const cur = ops.cur, host = element('ops-canvas');
+        host.replaceChildren();
+        if (!cur.imageUrl) return;
+        const img = document.createElement('img'); img.src = cur.imageUrl; img.alt = `Frame ${cur.frame}`; host.appendChild(img);
+        const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', `0 0 ${cur.width} ${cur.height}`);
+        const raw = element('ops-show-raw').checked, chosen = opsSelected(cur), w = Math.max(2, cur.width / 450);
+        for (const b of cur.decision.boxes) {
+            if (!Array.isArray(b.xyxy) || b.xyxy.length !== 4) continue;
+            const [x1, y1, x2, y2] = b.xyxy, send = chosen.has(b.box_id);
+            const kind = raw ? 'raw' : send ? 'send' : b.decision === 'exclude' ? 'exclude' : 'review';
+            const style = {raw: ['#60a5fa', ''], send: ['#22c55e', ''], review: ['#f59e0b', `${4 * w} ${3 * w}`], exclude: ['#ef4444', `${w} ${2 * w}`]}[kind];
+            const r = document.createElementNS(ns, 'rect');
+            for (const [k, val] of Object.entries({x: x1, y: y1, width: Math.max(0, x2 - x1), height: Math.max(0, y2 - y1), fill: 'none',
+                stroke: style[0], 'stroke-width': w, 'stroke-dasharray': style[1]})) r.setAttribute(k, val);
+            const t = document.createElementNS(ns, 'title');
+            t.textContent = `${raw ? 'prediction gốc' : send ? 'GỬI' : OPS_DECISION_VI[b.decision] + ' (không gửi)'} · ${b.class_name} · p_tp ${fmt(b.p_tp, 2)}`;
+            r.appendChild(t); svg.appendChild(r);
+            if (!raw) {
+                const tx = document.createElementNS(ns, 'text');
+                tx.setAttribute('x', x1 + 2); tx.setAttribute('y', Math.max(10 * w, y1 - 2)); tx.setAttribute('fill', style[0]);
+                tx.setAttribute('font-size', 9 * w); tx.textContent = send ? 'GỬI' : OPS_DECISION_VI[b.decision];
+                svg.appendChild(tx);
+            }
+        }
+        host.appendChild(svg);
+    }
+    async function opsShow(res, {jobId, blob, annotations}) {
+        if (ops.cur?.imageUrl) URL.revokeObjectURL(ops.cur.imageUrl);
+        const d = res.decision;
+        ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
+            width: res.image_width, height: res.image_height, decision: d, route: d.route,
+            selected: new Set(d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
+            baseDigest: annotationDigest(annotations)};
+        opsRender();
+    }
+
+    // ---------- A: create pre-label + score
+    async function opsRouteFrame(frame, {quiet = false} = {}) {
+        const frames = await jobFrames();
+        const f = frames.find(x => x.frame === frame);
+        if (!f) throw new Error(`Frame ${frame} không thuộc Job hoặc đã bị xóa.`);
+        const jobId = state.job.id;
+        const annotations = await cvatJson(`/api/jobs/${jobId}/annotations/`);
+        const image_base64 = await originalFrameBase64(jobId, f.frame);
+        const res = await backendJson('/m31/ace/ops/frame', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({profile: profileName(), job_id: String(jobId), frame: f.frame, name: f.name, image_base64})});
+        if (String(getJobIdFromUrl()) !== String(jobId)) throw new Error('Job đã thay đổi trong lúc chấm; bỏ kết quả.');
+        if (!quiet) await opsShow(res, {jobId, blob: await frameBlob(jobId, f.frame), annotations});
+        return res;
+    }
+    async function opsFromDetector(preview, blob) {
+        // generic /predict output: not scorable by CLC -> the server returns Manual only (Full/Hybrid blocked)
+        const res = await backendJson('/m31/ace/ops/detector', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({profile: profileName(), job_id: String(preview.jobId), frame: preview.frame,
+                name: `frame_${preview.frame}`, model_name: preview.model, image_width: preview.width, image_height: preview.height,
+                shapes: preview.shapes.map(s => ({points: s.points, label_name: s.label_name, confidence: s.confidence}))})});
+        await opsShow(res, {jobId: preview.jobId, blob, annotations: preview.snapshot});
+    }
+
+    // ---------- D: confirm + write (journaled) / manual
+    function opsJournal() { return JSON.parse(sessionStorage.getItem(OPS_JOURNAL_KEY) || 'null'); }
+    const opsOpen = j => j && !['done', 'failed'].includes(j.phase);
+    function opsSaveJournal(j) {
+        sessionStorage.setItem(OPS_JOURNAL_KEY, JSON.stringify(j));
+        element('ops-op').textContent = `[${j.kind} · ${j.phase}] ${j.message}`;
+        element('ops-recheck').hidden = !opsOpen(j);
+    }
+    async function opsLog(body) {
+        return backendJson('/m31/ace/ops/log', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    }
+    function opsIou(a, b) {
+        const i = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+        return i / Math.max(1e-12, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i);
+    }
+    async function opsApply() {
+        assertNoOpenJournal();
+        if (opsOpen(opsJournal())) throw new Error('Còn thao tác định tuyến chưa xác minh; bấm Kiểm tra thao tác dang dở, không gửi lại.');
+        const cur = ops.cur;
+        if (!cur) throw new Error('Chấm một frame trước (bước A).');
+        const route = cur.route, override = opsIsOverride(cur);
+        const reason = element('ops-override-reason').value.trim();
+        if (override && !reason) throw new Error('Đây là override (đổi tuyến hoặc chọn lại box): ghi lý do trước khi xác nhận.');
+        const chosen = [...opsSelected(cur)];
+        const base = {job_id: cur.jobId, frame: cur.frame, snapshot_id: cur.snapshotId, route,
+            selected_box_ids: route === 'Hybrid' ? chosen : null, override_reason: override ? reason : null};
+        if (route === 'Manual') {
+            if (!confirm(`Không dùng pre-label cho frame ${cur.frame}: không gửi prediction nào vào CVAT, annotation đã có được giữ. Chuyển sang vẽ thủ công?`)) return;
+            await opsLog({...base, event: 'manual', sent_box_ids: [], message: 'Người dùng chọn vẽ thủ công'});
+            await gotoFrame(cur.frame);
+            element('ops-op').textContent = `Đã ghi nhận Manual cho frame ${cur.frame}; không có prediction nào được gửi. Vẽ trực tiếp trên CVAT.`;
+            return;
+        }
+        if (!chosen.length) throw new Error('Tập box gửi rỗng: chọn Manual.');
+        const byId = Object.fromEntries(cur.decision.boxes.map(b => [b.box_id, b]));
+        const missing = chosen.filter(id => !opsLabelFor(byId[id].class_name));
+        if (missing.length) throw new Error(`${missing.length} box không có nhãn tương ứng trong Job; dùng Hybrid và bỏ chọn các box đó.`);
+        if (String(getJobIdFromUrl()) !== cur.jobId) throw new Error('Mở đúng Job của bản nháp.');
+        await assertSavedContext(cur.jobId);
+        const before = await cvatJson(`/api/jobs/${cur.jobId}/annotations/`);
+        if (annotationDigest(before) !== cur.baseDigest) throw new Error('Annotation của Job đã thay đổi từ lúc chấm. Bản nháp hết hiệu lực: chấm lại frame.');
+        const existing = (before.shapes || []).filter(s => s.frame === cur.frame && s.type === 'rectangle' && s.points?.length === 4);
+        const dup = chosen.filter(id => existing.some(s => opsIou(s.points, byId[id].xyxy) >= 0.9));
+        if (dup.length) throw new Error(`${dup.length} box trùng (IoU ≥ 0,9) với annotation đã có; dùng Hybrid và bỏ chọn chúng. Không tự xóa annotation cũ.`);
+        const preds = chosen.map(id => ({type: 'rectangle', label_id: opsLabelFor(byId[id].class_name).id, points: byId[id].xyxy.map(Number)}));
+        const requested = bboxCreatePayload(preds, state.labels, cur.frame, before.version).shapes;
+        if (!confirm(`${OPS_ACTION_VI[route]}${override ? ' (override: ' + reason + ')' : ''}\nJob ${cur.jobId}, frame ${cur.frame}: thêm ${requested.length} box; ` +
+            `không gửi ${cur.decision.boxes.length - requested.length} box. Annotation đã có được giữ nguyên. Có hoàn tác.`)) return;
+        const opId = newOpId();
+        await opsLog({...base, event: 'intent', op_id: opId, sent_box_ids: chosen});   // log before any write
+        const j = {kind: 'apply', phase: 'pending', opId, jobId: cur.jobId, ...base, sent: chosen, requested, beforeIds: (before.shapes || []).map(s => s.id),
+            beforeDigest: annotationDigest(before), message: `Đã lưu ý định; đang thêm ${requested.length} box.`};
+        opsSaveJournal(j);
+        try {
+            await cvatJson(`/api/jobs/${cur.jobId}/annotations/?action=create`, {method: 'PATCH', timeoutMs: ACE_WRITE_TIMEOUT_MS,
+                body: JSON.stringify({version: before.version, shapes: requested})});
+        } catch (error) {
+            j.phase = cvatWriteWasRejected(error) ? 'failed' : 'unknown';
+            j.message = `${error.message}. ${j.phase === 'unknown' ? 'Kết quả chưa rõ; chỉ Kiểm tra lại, không gửi PATCH lần hai.' : 'CVAT từ chối; không có gì được ghi.'}`;
+            opsSaveJournal(j);
+            await opsLog({...base, event: j.phase, op_id: opId, sent_box_ids: chosen, message: j.message}).catch(() => {});
+            return;
+        }
+        j.phase = 'written'; j.message = 'CVAT nhận request; đang đọc lại để xác minh.'; opsSaveJournal(j);
+        await opsVerify(j);
+    }
+    async function opsVerify(j) {
+        if (String(getJobIdFromUrl()) !== String(j.jobId)) throw new Error('Mở đúng Job để đối soát thao tác.');
+        let after;
+        try { after = await cvatJson(`/api/jobs/${j.jobId}/annotations/`); } catch (error) {
+            j.phase = 'unverified'; j.message = 'Chưa đọc lại được CVAT: ' + error.message; opsSaveJournal(j); return;
+        }
+        const old = new Set(j.beforeIds), fresh = (after.shapes || []).filter(s => !old.has(s.id));
+        const left = [...fresh], created = [];
+        for (const want of j.requested) {
+            const k = left.findIndex(s => matchesRequestedShape(s, want));
+            if (k >= 0) created.push(left.splice(k, 1)[0]);
+        }
+        if (created.length !== j.requested.length) {
+            j.phase = 'unknown';
+            j.message = `Đọc lại thấy ${created.length}/${j.requested.length} box khớp bản nháp. Không gửi lại; kiểm tra Job rồi bấm Kiểm tra lại.`;
+            opsSaveJournal(j); return;
+        }
+        const others = annotationDigest(after, new Set(created.map(s => s.id))) === j.beforeDigest;
+        j.created = created; j.afterDigest = annotationDigest(after);
+        await opsLog({job_id: j.job_id, frame: j.frame, snapshot_id: j.snapshot_id, route: j.route, selected_box_ids: j.selected_box_ids,
+            override_reason: j.override_reason, event: 'verified', op_id: j.opId, sent_box_ids: j.sent,
+            created_shape_ids: created.map(s => s.id), verification: {read_back: true, others_unchanged: others}});
+        const stack = JSON.parse(sessionStorage.getItem(OPS_UNDO_KEY) || '[]');
+        if (!stack.some(s => s.opId === j.opId)) stack.push(j);
+        sessionStorage.setItem(OPS_UNDO_KEY, JSON.stringify(stack));
+        j.phase = 'done'; j.message = `Đã thêm ${created.length} shape (ID ${created.map(s => s.id).join(', ')}), đọc lại khớp bản nháp.` +
+            (others ? '' : ' Có thay đổi khác trên Job trong lúc ghi, hãy kiểm tra.'); opsSaveJournal(j);
+        try { await assertSavedContext(j.jobId); window.location.reload(); } catch { status(j.message + ' Lưu rồi tải lại để thấy trên canvas.', true); }
+    }
+    async function opsUndo() {
+        assertNoOpenJournal();
+        if (opsOpen(opsJournal())) throw new Error('Còn thao tác chưa xác minh; kiểm tra trước khi hoàn tác.');
+        const stack = JSON.parse(sessionStorage.getItem(OPS_UNDO_KEY) || '[]'), last = stack[stack.length - 1];
+        if (!last) throw new Error('Chưa có lần áp dụng pre-label để hoàn tác trong tab này.');
+        if (String(getJobIdFromUrl()) !== String(last.jobId)) throw new Error('Mở đúng Job của lần áp dụng.');
+        if (!confirm(`Hoàn tác lần áp dụng ${last.route} ở frame ${last.frame}: chỉ xóa ${last.created.length} shape do lần đó tạo (ID ${last.created.map(s => s.id).join(', ')})?`)) return;
+        await assertSavedContext(last.jobId);
+        const cur = await cvatJson(`/api/jobs/${last.jobId}/annotations/`);
+        const targets = last.created.map(c => (cur.shapes || []).find(s => s.id === c.id));
+        if (targets.some((s, i) => !s || shapeContentKey(s) !== shapeContentKey(last.created[i])))
+            throw new Error('Shape do lần áp dụng tạo ra đã bị sửa hoặc xóa; không hoàn tác tự động.');
+        const log = {job_id: last.job_id, frame: last.frame, snapshot_id: last.snapshot_id, route: last.route, selected_box_ids: last.selected_box_ids,
+            override_reason: last.override_reason, op_id: last.opId, sent_box_ids: last.sent, created_shape_ids: last.created.map(s => s.id)};
+        await opsLog({...log, event: 'undo_intent'});
+        await cvatJson(`/api/jobs/${last.jobId}/annotations/?action=delete`, {method: 'PATCH', timeoutMs: ACE_WRITE_TIMEOUT_MS,
+            body: JSON.stringify({version: cur.version, shapes: targets})});
+        const after = await cvatJson(`/api/jobs/${last.jobId}/annotations/`);
+        const ids = new Set(targets.map(s => s.id));
+        if ((after.shapes || []).some(s => ids.has(s.id))) throw new Error('CVAT trả thành công nhưng shape vẫn còn; kiểm tra Job.');
+        await opsLog({...log, event: 'undone', verification: {read_back: true}});
+        sessionStorage.setItem(OPS_UNDO_KEY, JSON.stringify(stack.slice(0, -1)));
+        element('ops-op').textContent = `Đã hoàn tác: xóa ${ids.size} shape do lần áp dụng tạo; annotation khác giữ nguyên.`;
+    }
+
+    // ---------- dataset level
+    async function opsSummary() {
+        const jobId = state.job?.id || getJobIdFromUrl();
+        if (!jobId) throw new Error('Mở một Job trước.');
+        let n;
+        try { n = (await jobFrames()).length; } catch { n = undefined; }
+        const route = element('ops-filter').value;
+        const q = new URLSearchParams(); if (n != null) q.set('n_frames', n); if (route) q.set('route', route);
+        const s = await backendJson(`/m31/ace/ops/job/${encodeURIComponent(jobId)}?${q}`);
+        element('ops-summary-text').textContent = `Đã định tuyến ${s.n_frames_routed}${s.n_frames_in_job != null ? '/' + s.n_frames_in_job : ''} frame · ` +
+            `Full ${s.counts_by_route.Full} · Hybrid ${s.counts_by_route.Hybrid} · Manual ${s.counts_by_route.Manual} · ` +
+            `chưa chấm được ${s.n_unscored}${s.n_frames_not_routed != null ? ' · chưa xử lý ' + s.n_frames_not_routed : ''}. ${s.note}`;
+        const host = element('ops-list'); host.replaceChildren();
+        for (const it of s.items) {
+            host.appendChild(el('button', `frame ${it.frame} · ${it.route}${it.scored ? '' : ' (chưa chấm)'} · giữ ${it.n_keep}/xem ${it.n_review}/loại ${it.n_exclude}` +
+                ` · công sửa ${fmt(it.total_edit_units, 1)}${it.applied ? ' · đã ' + (it.applied === 'manual' ? 'chọn Manual' : it.applied === 'undone' ? 'hoàn tác' : 'áp dụng ' + it.applied_route) : ''}`,
+                {type: 'button', onclick: () => exclusive(() => opsOpenSnapshot(jobId, it))}));
+        }
+    }
+    async function opsOpenSnapshot(jobId, it) {
+        const snap = await backendJson(`/m31/ace/ops/snapshot/${encodeURIComponent(jobId)}/${it.snapshot_id}`);
+        await gotoFrame(it.frame);
+        const annotations = await cvatJson(`/api/jobs/${jobId}/annotations/`);
+        await opsShow({frame: snap.frame, image_name: snap.image_name, snapshot_id: snap.snapshot_id, image_width: snap.image_width,
+            image_height: snap.image_height, decision: snap.decision}, {jobId, blob: await frameBlob(jobId, snap.frame), annotations});
+        element('ops-op').textContent = 'Mở lại snapshot đã chấm. Nếu annotation đã đổi từ lúc chấm, bản nháp sẽ bị từ chối khi ghi.';
+    }
+    async function opsRouteJob() {
+        const frames = await jobFrames();
+        if (!confirm(`Chấm và định tuyến ${frames.length} frame (detector của profile, CPU, từng frame một)? Không ghi gì vào CVAT.`)) return;
+        ops.stop = false;
+        let done = 0, failed = 0;
+        for (const f of frames) {
+            if (ops.stop) break;
+            element('ops-progress').textContent = `Đang chấm frame ${f.frame} (${done + failed + 1}/${frames.length})…`;
+            try { await opsRouteFrame(f.frame, {quiet: true}); done++; } catch (error) { failed++; element('ops-progress').textContent = `frame ${f.frame}: ${error.message}`; }
+        }
+        element('ops-progress').textContent = `Đã chấm ${done} frame, lỗi ${failed}${ops.stop ? ', đã dừng' : ''}. Mở từng frame trong danh sách để xem trước và xác nhận.`;
+        await opsSummary();
+    }
+
+    element('ops-route').addEventListener('change', () => {
+        if (!ops.cur) return;
+        ops.cur.route = element('ops-route').value;
+        if (ops.cur.route === 'Hybrid' && !ops.cur.selected.size) ops.cur.selected = new Set(ops.cur.decision.draft.Hybrid);
+        opsRender();
+    });
+    element('ops-show-raw').addEventListener('change', () => { if (ops.cur) opsRenderCanvas(); });
+    element('ops-frame').addEventListener('click', () => exclusive(async () => {
+        if (!state.job || String(state.job.id) !== String(getJobIdFromUrl())) await loadJob();
+        const frame = getCurrentFrameNumber();
+        if (frame == null) throw new Error('Không đọc được frame đang mở.');
+        element('ops-progress').textContent = `Đang chạy detector của profile trên ảnh gốc frame ${frame} (CPU, có thể chậm)…`;
+        await opsPolicyInfo();
+        await opsRouteFrame(frame);
+        element('ops-progress').textContent = 'Đã chấm. Kiểm tra tuyến đề xuất và bản nháp trước khi xác nhận.';
+    }));
+    element('ops-job').addEventListener('click', () => exclusive(async () => {
+        if (!state.job || String(state.job.id) !== String(getJobIdFromUrl())) await loadJob();
+        await opsPolicyInfo(); await opsRouteJob();
+    }));
+    element('ops-stop').addEventListener('click', () => { ops.stop = true; });
+    element('ops-apply').addEventListener('click', () => exclusive(opsApply));
+    element('ops-recheck').addEventListener('click', () => exclusive(async () => { const j = opsJournal(); if (opsOpen(j)) await opsVerify(j); }));
+    element('ops-undo').addEventListener('click', () => exclusive(opsUndo));
+    element('ops-summary').addEventListener('click', () => guarded(opsSummary));
+    element('ops-filter').addEventListener('change', () => guarded(opsSummary));
+    { const j = opsJournal(); if (j) { element('ops-op').textContent = `[${j.kind} · ${j.phase}] ${j.message}`; element('ops-recheck').hidden = !opsOpen(j); } }
     async function backendJson(path, options = {}) {
         const response = await smartFetch(CONFIG.serverUrl + path, options);
         const text = await response.text();
@@ -3124,7 +3535,7 @@
         host.appendChild(svg);
         element('preview').hidden = false;
         element('preview-info').textContent = `Frame ${preview.frame} · ${preview.shapes.length} BBox · ${preview.model}. Chỉ ghi sau khi xác nhận.`;
-        element('apply').disabled = preview.shapes.length === 0;
+        element('apply').disabled = true;  // unscored prediction: writing goes through the routed flow (Manual only)
     }
 
     async function predict() {
@@ -3157,8 +3568,8 @@
         status(`Đã chạy detector: ${preview.shapes.length} BBox. Kiểm tra preview trước khi thêm vào CVAT.`);
         const info = element('preview-info');
         const base = info.textContent;
-        scoreDetectorPreview(preview).then(text => { if (state.preview === preview) info.textContent = `${base} ${text}`; })
-            .catch(error => { if (state.preview === preview) info.textContent = `${base} Điểm ACE: Chưa có điểm — ${error.message}`; });
+        info.textContent = `${base} Model tùy chọn chưa chấm được bằng CLC → chỉ đề xuất Manual; xem khung định tuyến ở trên.`;
+        opsFromDetector(preview, blob).catch(error => status('Định tuyến: ' + error.message, true));
     }
 
     function action(id, handler) {
@@ -3172,7 +3583,7 @@
             finally {
                 state.busy = false;
                 buttons.forEach((button, index) => { button.disabled = previous[index]; });
-                element('apply').disabled = !state.preview?.shapes.length;
+                element('apply').disabled = true;
             }
         });
     }
@@ -3185,13 +3596,8 @@
     });
     action('predict', predict);
     action('apply', async () => {
-        const preview = state.preview;
-        if (!preview) throw new Error('Chạy detector để tạo preview trước.');
-        if (!confirm(`Thêm ${preview.shapes.length} BBox vào Job ${preview.jobId}, frame ${preview.frame}?\nCác annotation hiện có được giữ. Trang sẽ tải lại sau khi lưu.`)) return;
-        const count = await applyBBoxPreview(preview);
-        state.preview = null;
-        status(`Đã thêm ${count} BBox; đang tải lại CVAT. Có thể hoàn tác trong widget sau khi tải lại.`);
-        window.location.reload();
+        // Legacy direct write of an UNSCORED prediction is disabled: the tool scores before any label is applied.
+        throw new Error('Prediction chưa được chấm: dùng luồng định tuyến (A → D) trong tab này.');
     });
     action('undo', async () => {
         if (!confirm('Hoàn tác lần thêm BBox gần nhất? Chỉ xóa các shape do lần thêm đó tạo ra. Trang sẽ tải lại.')) return;

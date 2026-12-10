@@ -10,6 +10,7 @@
       "clc_params": "runs/ace/clc_params.json",
       "policy": "runs/ace_v2/effort_policy.json",
       "correction_estimator": "runs/correction_v1/estimator.json",
+      "ops_policy": "runs/ace_ops/ops_policy.json",
       "proposal_weights": "runs/pal_v223_archive/round5/checkpoint/last.pt",
       "live_detector": {
         "weights": "runs/pal_v223_archive/round5/checkpoint/last.pt",

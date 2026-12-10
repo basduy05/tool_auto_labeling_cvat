@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from autocvat.services import ace_review as AR
+from autocvat.services import ops_route_service as OPS
 
 
 def bind(_autocvat):
@@ -147,5 +148,48 @@ def bind(_autocvat):
         """Pre-label + score one new image with the profile's checkpoint. Body: {profile, name, image_base64}."""
         body = await body_of(request)
         return await call(lambda: AR.score_live(AR.runtime_for(repo_root, body.get("profile")), body, repo_root=repo_root))
+
+    # ---- operational routing: pre-label -> score -> Full/Hybrid/Manual -> preview -> confirm (widget writes CVAT)
+    @app.get("/m31/ace/ops/status")
+    async def ace_ops_status(profile: str):
+        """Ops policy (experimental/validated), live scorer and correction estimator availability."""
+        return await call(lambda: OPS.status(AR.runtime_for(repo_root, profile)))
+
+    @app.post("/m31/ace/ops/frame")
+    async def ace_ops_frame(request: _autocvat.Request):
+        """Body {profile, job_id, frame, name, image_base64}: pre-label with the profile checkpoint, score, route, snapshot."""
+        body = await body_of(request)
+        return await call(lambda: OPS.route_live_frame(AR.runtime_for(repo_root, body.get("profile")), body, repo_root=repo_root))
+
+    @app.post("/m31/ace/ops/detector")
+    async def ace_ops_detector(request: _autocvat.Request):
+        """Body {profile, job_id, frame, name, model_name, image_width, image_height, shapes}: /predict output.
+        Not scorable by CLC -> Manual only, Full/Hybrid blocked; snapshot kept for the log."""
+        body = await body_of(request)
+
+        def go():
+            rt = AR.runtime_for(repo_root, body.get("profile"))
+            sha = None
+            if body.get("model_name"):
+                try:
+                    _, sha, _ = _autocvat.resolve_weights(body["model_name"], allow_fallback=False)
+                except Exception:
+                    sha = None
+            return OPS.route_detector_output(rt, body, sha, repo_root=repo_root)
+        return await call(go)
+
+    @app.get("/m31/ace/ops/snapshot/{job_id}/{snapshot_id}")
+    async def ace_ops_snapshot(job_id: str, snapshot_id: str):
+        return await call(OPS.load_snapshot, repo_root, job_id, snapshot_id)
+
+    @app.post("/m31/ace/ops/log")
+    async def ace_ops_log(request: _autocvat.Request):
+        """Append a confirmation/write/verify/undo/manual event; route + box selection re-checked against the snapshot."""
+        return await call(OPS.log_event, repo_root, await body_of(request))
+
+    @app.get("/m31/ace/ops/job/{job_id}")
+    async def ace_ops_job(job_id: str, n_frames: int = None, route: str = None):
+        """Route counts and per-frame list for the frames of this Job that were routed (coverage stated)."""
+        return await call(OPS.job_summary, repo_root, job_id, n_frames, route)
 
     return {"ace_store": store}
