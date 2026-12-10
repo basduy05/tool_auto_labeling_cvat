@@ -198,7 +198,7 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
         it = {"image_id": dr["image_id"], "file_name": dr["file_name"], "route": dr["route"], "status": "ok", "problems": [],
               "boxes": []}
         if dr["status"] != "ok":
-            it.update(status="blocked", problems=["Ảnh chưa được xử lý/định tuyến"])
+            it.update(status="blocked", problems=["Còn box cần duyệt đổi lớp/chỉnh vị trí" if dr["status"] == "pending_repairs" else "Ảnh chưa được xử lý/định tuyến"])
         elif dr["route"] is None:
             it.update(status="blocked", problems=["Chưa có đề xuất tự động và bạn chưa chọn tuyến (chọn Manual nếu không muốn gửi box)"])
         if frames is not None:

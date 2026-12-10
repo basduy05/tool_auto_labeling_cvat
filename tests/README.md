@@ -1,5 +1,9 @@
 # Chạy kiểm tra
 
+P2 BDD → YOLO: `python -m pytest tests/test_bdd_to_yolo.py -q -p no:cacheprovider`. Test dùng ZIP tổng hợp, không tải dữ liệu thật; xem [runbook P2](../docs/runbooks/P2_BDD_to_YOLO.md).
+
+P2 bàn giao/AL/train: `python -m pytest tests/test_p2_al.py -q -p no:cacheprovider`. Chỉ kiểm dữ liệu tổng hợp và lời gọi train mock; không chạy GPU, không sinh mAP thực nghiệm.
+
 `contract/` chứa kiểm tra mới cho API/profile/build và các ca JavaScript mô phỏng bảo toàn annotation. `fixtures/pal_v223/` là 20 ảnh giả lập và S1–S4; không phải số liệu thực nghiệm.
 
 ```powershell

@@ -60,9 +60,11 @@ function setup({reject = null, timeoutAfterWrite = false} = {}) {
     const helpers = content.slice(content.indexOf('    function cvatWriteWasRejected'), content.indexOf('    async function loadJobContext'));
     vm.runInContext(helpers, context);
     vm.runInContext(fs.readFileSync('web_client/src/cvat/annotations.js.part', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('web_client/src/shared/ace-status.js.part', 'utf8'), context);
     vm.runInContext(fs.readFileSync('web_client/src/ui/correction.js.part', 'utf8') + `
         globalThis.api = {addProposal, undoProposal, readProposalOperation, finishProposalOperation,
             assertNoOpenProposalOperation, renderCorrection, renderProposals, correctionFilteredBoxes,
+            previewMissingProposal, renderProposalLayer, getPreview:()=>proposalPreview,
             setFilter: key => { correctionFilter = key; }};
     `, context);
     return {api: sandbox.api, ace, c, ann, nodes, calls, decisions, context};
@@ -80,6 +82,15 @@ function setup({reject = null, timeoutAfterWrite = false} = {}) {
     const sorted = ui.api.correctionFilteredBoxes([{box_id: 'low', correction_probabilities: {delete: .1}},
         {box_id: 'missing'}, {box_id: 'high', correction_probabilities: {delete: .8}}]);
     assert.equal(sorted[0].box_id, 'high'); assert.equal(sorted.length, 2);
+    let fitted;ui.ace.viewport={fit:xy=>{fitted=[...xy];}};
+    ui.ace.selectedBox='existing';ui.api.previewMissingProposal(ui.c);
+    assert.equal(ui.ace.selectedBox,null);assert.deepEqual(fitted,ui.c.xyxy);
+    assert.equal(ui.api.getPreview().candidate_id,ui.c.candidate_id);
+    ui.ace.image.proposals.candidates.push({...ui.c,candidate_id:'other',xyxy:[5,5,15,15]});
+    const layer=new Node('g');ui.api.renderProposalLayer(layer,'svg',2);
+    assert.equal(layer.children.filter(n=>n.tag==='rect').length,1);
+    assert.equal(layer.children[0]['data-candidate-id'],ui.c.candidate_id);
+    assert.equal(ui.calls.length,0,'preview alone must never write CVAT');
 
     await ui.api.addProposal(ui.c, {xyxy: [40, 10, 60, 50], labelId: 4});
     assert.equal(ui.ann.shapes.length, 1);

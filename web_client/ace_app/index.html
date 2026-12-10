@@ -8,20 +8,21 @@
 </head>
 <body>
 <header>
-  <h1>ACE Review · Upload ảnh + annotation → chấm → Full / Hybrid / Manual → xác nhận → CVAT</h1>
+  <h1>Đánh giá nhãn</h1>
   <p class="note">Mọi bước trước khi xác nhận chạy trên máy chủ AutoCVAT, không cần Job CVAT và không ghi gì lên CVAT. Annotation gốc được giữ nguyên.</p>
   <div class="row">
-    <label>Profile <select id="profile"></select></label>
+    <label>Bộ chấm <select id="profile"></select></label>
     <button id="btn-preflight" type="button">Kiểm tra cấu hình</button>
     <span id="server" class="pill">Đang kết nối…</span>
   </div>
-  <div id="preflight" class="box" role="status"></div>
+  <details><summary>Chi tiết bộ chấm</summary><div id="preflight" class="box" role="status"></div></details>
 </header>
 
 <main>
 <section id="sec-upload" class="card">
   <h2>1. Upload ảnh và annotation</h2>
   <p class="note">Chọn ảnh (hoặc một file ZIP chứa ảnh) và tối đa một định dạng annotation: COCO JSON, CVAT XML (for images), YOLO txt + classes.txt, hoặc record m31 (.jsonl). Không có annotation thì dùng detector của profile để tạo pre-label.</p>
+  <p class="note">XML/COCO/YOLO được đánh giá bằng đối chiếu model trên chính ảnh tải lên; giữ nguyên box gốc. Điểm đối chiếu không phải xác suất đúng CLC. Chỉ record có đủ đặc trưng và nguồn gốc tương thích mới dùng CLC.</p>
   <div class="row">
     <input id="files" type="file" multiple accept=".jpg,.jpeg,.png,.bmp,.webp,.zip,.json,.xml,.txt,.jsonl,.names">
     <label>Tên dataset <input id="ds-name" type="text" maxlength="120"></label>

@@ -1,0 +1,5 @@
+# Frozen S4 encoder runtime; reuse Kaggle-provided CUDA torch/torchvision.
+transformers==4.57.3
+numpy
+Pillow>=10
+jsonschema

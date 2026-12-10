@@ -1,0 +1,75 @@
+    // Widget geometry only. No inference, annotation or backend access.
+    function installWidgetWindow({root, dragHandle, handles, viewport = window, storage = localStorage, onResize = () => {}}) {
+        const key='autocvat_widget_geometry_v1', margin=8, listeners=[];
+        const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+        const screen=()=>({width:Math.max(1,viewport.innerWidth || 1280),height:Math.max(1,viewport.innerHeight || 800)});
+        const bounds=()=>root.getBoundingClientRect?.() || {left:18,top:64,width:510,height:600};
+        let current,gesture=null;
+        function fit(rect) {
+            const s=screen(),maxW=Math.max(1,s.width-2*margin),maxH=Math.max(1,s.height-2*margin);
+            const width=clamp(rect.width,Math.min(360,maxW),maxW),height=clamp(rect.height,Math.min(300,maxH),maxH);
+            return {width,height,left:clamp(rect.left,margin,Math.max(margin,s.width-margin-width)),
+                top:clamp(rect.top,margin,Math.max(margin,s.height-margin-height))};
+        }
+        function apply(rect) {
+            current=fit(rect);
+            for(const k of ['left','top','width','height'])root.style[k]=`${current[k]}px`;
+            root.style.right='auto';root.dataset.wide=String(current.width>=900);
+            onResize();
+        }
+        function persist() { try{storage.setItem(key,JSON.stringify(current));}catch{} }
+        function on(node,type,fn,options) { node.addEventListener(type,fn,options);listeners.push([node,type,fn,options]); }
+        function finish(event, cancel=false) {
+            if(!gesture || event && event.pointerId!=null && event.pointerId!==gesture.id)return;
+            const g=gesture;gesture=null;
+            if(cancel)apply(g.start);
+            if(g.node.hasPointerCapture?.(g.id))g.node.releasePointerCapture?.(g.id);
+            root.dataset.resizing='false';persist();
+        }
+        function start(event,node,edge) {
+            if(gesture || event.button!==0 || event.isPrimary===false || root.dataset.collapsed==='true' && edge)return;
+            if(!edge && event.target.closest?.('button'))return;
+            gesture={id:event.pointerId,node,edge,start:{...current},x:event.clientX,y:event.clientY};
+            node.setPointerCapture?.(event.pointerId);node.focus?.({preventScroll:true});
+            if(edge)root.dataset.resizing='true';
+            event.preventDefault();event.stopPropagation();
+        }
+        function change(edge,dx,dy,base) {
+            const s=screen(),minW=Math.min(360,Math.max(1,s.width-2*margin)),minH=Math.min(300,Math.max(1,s.height-2*margin));
+            const r={...base},right=base.left+base.width,bottom=base.top+base.height;
+            if(!edge){r.left+=dx;r.top+=dy;return r;}
+            if(edge.includes('e'))r.width=clamp(base.width+dx,minW,Math.max(minW,s.width-margin-base.left));
+            if(edge.includes('s'))r.height=clamp(base.height+dy,minH,Math.max(minH,s.height-margin-base.top));
+            if(edge.includes('w')){r.left=clamp(base.left+dx,margin,right-minW);r.width=right-r.left;}
+            if(edge.includes('n')){r.top=clamp(base.top+dy,margin,bottom-minH);r.height=bottom-r.top;}
+            return r;
+        }
+        function move(event) {
+            if(!gesture || event.pointerId!==gesture.id)return;
+            apply(change(gesture.edge,event.clientX-gesture.x,event.clientY-gesture.y,gesture.start));
+            event.preventDefault();event.stopPropagation();
+        }
+        function bind(node,edge='') {
+            on(node,'pointerdown',e=>start(e,node,edge));on(node,'pointermove',move);
+            on(node,'pointerup',e=>finish(e));on(node,'pointercancel',e=>finish(e,true));
+            on(node,'lostpointercapture',e=>finish(e));
+            if(edge)on(node,'keydown',e=>{
+                const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];
+                if(!delta || root.dataset.collapsed==='true')return;
+                e.preventDefault();e.stopPropagation();apply(change(edge,...delta,current));persist();
+            });
+        }
+        const b=bounds(),s=screen();
+        let saved;
+        try{saved=JSON.parse(storage.getItem(key)||'null');}catch{}
+        const valid=saved && ['left','top','width','height'].every(k=>Number.isFinite(saved[k]));
+        const initialWidth=root.dataset.wide==='true'?1280:b.width;
+        apply(valid?saved:{left:Math.max(margin,s.width-18-Math.min(initialWidth,s.width-16)),top:64,
+            width:initialWidth,height:Math.min(850,s.height-80)});
+        bind(dragHandle);for(const handle of handles)bind(handle,handle.dataset.edge);
+        on(viewport,'resize',()=>{finish(null);apply(current);persist();});
+        on(viewport,'keydown',e=>{if(e.key==='Escape'&&gesture){e.preventDefault();e.stopPropagation();finish(null,true);}});
+        return {getRect:()=>({...current}),reflow:()=>apply(current),
+            toggleWide:()=>{finish(null);apply({...current,width:root.dataset.wide==='true'?510:1280});persist();},
+            destroy:()=>{finish(null);for(const[n,t,f,o]of listeners)n.removeEventListener?.(t,f,o);}};
+    }

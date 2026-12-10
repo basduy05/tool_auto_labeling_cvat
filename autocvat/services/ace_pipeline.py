@@ -61,12 +61,14 @@ def preflight(repo_root: Path, profile: str) -> Dict[str, Any]:
         rt = AR.runtime_for(repo_root, profile)
     except AR.ReviewError as exc:
         msg = f"Không nạp được profile: {exc.message}"
-        for k in ("detector", "extractor", "scorer", "correction", "ops_policy"):
+        for k in ("detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review"):
             comps[k] = _comp("unknown", msg)
         comps["scorer"] = _comp("unavailable", msg, "Kiểm tra bundle/CLC/policy khai báo trong configs/ace_profiles.json.", code=exc.code)
         return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps,
-                "capabilities": {"prelabel": False, "score": False, "route_full_hybrid": False}}
+                "capabilities": {"prelabel": False, "score": False, "route_full_hybrid": False, "score_uploaded_annotation": False}}
     comps["detector"] = detector_status(rt)
+    from autocvat.services import annotation_review as ANN
+    comps["annotation_review"] = ANN.info(rt)
     live = AR.live_info(rt)
     report = (rt.profile.get("live_detector") or {}).get("extractor_validation")
     ex_reasons = [r for r in live["reasons"] if r["code"] not in ("LIVE_WEIGHTS_MISSING", "LIVE_WEIGHTS_MISMATCH")]
@@ -104,7 +106,8 @@ def preflight(repo_root: Path, profile: str) -> Dict[str, Any]:
                                     "Không dùng Test.")
     ok = lambda k: comps[k]["status"] == "ok"
     caps = {"prelabel": ok("detector"), "score": ok("detector") and ok("extractor") and ok("scorer"),
-            "route_full_hybrid": ok("detector") and ok("extractor") and ok("scorer") and ok("correction") and ok("ops_policy")}
+            "route_full_hybrid": ok("detector") and ok("extractor") and ok("scorer") and ok("correction") and ok("ops_policy"),
+            "score_uploaded_annotation": ok("annotation_review")}
     return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps, "capabilities": caps,
             "note": "Model trong catalog /predict khác weights của profile; chỉ detector của profile dùng được cho chấm ACE."}
 

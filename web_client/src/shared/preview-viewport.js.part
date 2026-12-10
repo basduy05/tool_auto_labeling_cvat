@@ -1,0 +1,85 @@
+    // Image and overlays share one SVG viewBox: zoom/pan cannot desynchronise box coordinates.
+    function previewRegionValid(xy, width, height) {
+        return Array.isArray(xy) && xy.length===4 && xy.every(Number.isFinite) &&
+            0<=xy[0] && xy[0]<xy[2] && xy[2]<=width && 0<=xy[1] && xy[1]<xy[3] && xy[3]<=height;
+    }
+    function previewBoxView(xyxy, width, height) {
+        const [x1,y1,x2,y2] = xyxy.map(Number), aspect = width / height;
+        const w = Math.min(width, Math.max(48, (x2-x1)*2, (y2-y1)*2*aspect));
+        const h = w / aspect;
+        return [Math.max(0,Math.min(width-w,(x1+x2-w)/2)), Math.max(0,Math.min(height-h,(y1+y2-h)/2)), w,h];
+    }
+    function previewViewport(svg, {width, height, initial, onChange = () => {}}) {
+        const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+        let view = [0,0,width,height], drag = null, blockClick = false;
+        const listeners = [];
+        function refresh() {
+            // Keep captions readable when inspecting a very small box at high zoom.
+            const unit=view[2]/(bounds().width || 450);
+            for (const label of svg.querySelectorAll?.('[data-preview-label]') || []) {
+                label.setAttribute('font-size',12*unit);
+                label.setAttribute('x',Math.max(view[0]+3*unit,Math.min(view[0]+view[2]-24*unit,Number(label.getAttribute('data-preview-x'))+3*unit)));
+                label.setAttribute('y',Math.max(view[1]+14*unit,Math.min(view[1]+view[3]-4*unit,Number(label.getAttribute('data-preview-y'))-5*unit)));
+            }
+        }
+        function set(value) {
+            const a = typeof value === 'string' ? value.trim().split(/\s+/).map(Number) : value;
+            if (!Array.isArray(a) || a.length!==4 || !a.every(Number.isFinite) || a[2]<=0 || a[3]<=0) return;
+            const w = clamp(a[2],width/64,width*4), h = w*height/width;
+            view = [clamp(a[0],Math.min(0,width-w),Math.max(0,width-w)),
+                    clamp(a[1],Math.min(0,height-h),Math.max(0,height-h)),w,h];
+            svg.setAttribute('viewBox',view.join(' '));
+            refresh();
+            onChange([...view],Math.round(width/w*100));
+        }
+        function bounds() { return svg.getBoundingClientRect?.() || {left:0,top:0,width,height}; }
+        function anchor(event) {
+            const r=bounds();
+            return [clamp((event.clientX-r.left)/(r.width||1),0,1),clamp((event.clientY-r.top)/(r.height||1),0,1)];
+        }
+        function zoom(factor, point=[.5,.5]) {
+            const w=clamp(view[2]/factor,width/64,width*4), h=w*height/width;
+            set([view[0]+point[0]*(view[2]-w),view[1]+point[1]*(view[3]-h),w,h]);
+        }
+        function on(type, fn, options) { svg.addEventListener(type,fn,options); listeners.push([type,fn,options]); }
+        svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+        svg.setAttribute('tabindex','0'); svg.setAttribute('aria-label','Preview ảnh: lăn chuột để zoom, kéo để di chuyển');
+        if (svg.style) svg.style.aspectRatio = `${width} / ${height}`;
+        on('wheel',event=>{
+            if (!event.deltaY) return;
+            event.preventDefault(); event.stopPropagation();
+            zoom(Math.exp(clamp(-event.deltaY*(event.deltaMode === 1 ? .04 : .002),-1,1)),anchor(event));
+        },{passive:false});
+        on('pointerdown',event=>{
+            if (event.button!==0 || event.isPrimary===false) return;
+            blockClick=false;
+            drag={id:event.pointerId,x:event.clientX,y:event.clientY,view:[...view],moved:false};
+            svg.focus?.({preventScroll:true});
+        });
+        on('pointermove',event=>{
+            if (!drag || event.pointerId!==drag.id) return;
+            const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+            if (!drag.moved && Math.hypot(dx,dy)<4) return;
+            if (!drag.moved) svg.setPointerCapture?.(event.pointerId);
+            drag.moved=true; event.preventDefault(); event.stopPropagation();
+            const r=bounds();
+            set([drag.view[0]-dx/(r.width||1)*drag.view[2],drag.view[1]-dy/(r.height||1)*drag.view[3],drag.view[2],drag.view[3]]);
+        });
+        const finish=event=>{
+            if (!drag || event.pointerId!==drag.id) return;
+            blockClick=drag.moved; drag=null;
+            if (svg.hasPointerCapture?.(event.pointerId)) svg.releasePointerCapture?.(event.pointerId);
+        };
+        on('pointerup',finish); on('pointercancel',finish);
+        on('lostpointercapture',()=>{drag=null;});
+        on('click',event=>{if(blockClick){blockClick=false;event.preventDefault();event.stopImmediatePropagation();}},true);
+        on('keydown',event=>{
+            if (['+','=','-','0'].includes(event.key)) {
+                event.preventDefault();event.stopPropagation();
+                if(event.key==='0')set([0,0,width,height]);else zoom(event.key==='-'?1/1.25:1.25);
+            }
+        });
+        set(initial || view);
+        return {getView:()=>[...view],setView:set,zoom,refresh,fit:xy=>set(previewBoxView(xy,width,height)),
+            reset:()=>set([0,0,width,height]),destroy:()=>{for(const [t,f,o] of listeners)svg.removeEventListener?.(t,f,o);drag=null;}};
+    }

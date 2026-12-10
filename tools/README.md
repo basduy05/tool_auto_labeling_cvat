@@ -1,5 +1,9 @@
 # Công cụ theo nhóm
 
+P2: chuyển BDD 2018 ZIP → YOLO bằng `tools/bdd_to_yolo.py`; xem [hướng dẫn và ảnh kiểm tra](../docs/runbooks/P2_BDD_to_YOLO.md). Công cụ chuẩn bị nhãn, chưa chia tập AL hay chạy train.
+
+P2 train/AL: `tools/pal_al_loop.py` nhận gói P4, chọn tập đầu, prepare/train và chọn vòng tiếp theo bằng Random/Entropy hoặc kết quả PAL gốc của P3. [Lệnh bàn giao/chạy GPU](../docs/runbooks/P2_Train_and_Handoff.md), [yêu cầu gửi Hùng](../docs/runbooks/P4_To_P2_Request.md). Chưa có job AL thực tế.
+
 | Nhóm | Entrypoint |
 | --- | --- |
 | Build extension/widget | `tools/build/extension.py` (triển khai); `tools/propagate_bundle.py` (CLI giữ tương thích) |

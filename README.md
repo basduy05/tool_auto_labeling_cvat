@@ -1,7 +1,7 @@
 # AutoCVAT · PAL / BBox
 
 <!-- autocvat-release:start -->
-**Phiên bản hiện tại** `v2.22.0` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.22.0.zip`
+**Phiên bản hiện tại** `v2.23.0` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.23.0.zip`
 <!-- autocvat-release:end -->
 
 Tool tập trung vào **pre-label BBox → preview → xác nhận ghi CVAT**, kiểm định dữ liệu/chất lượng và đầu ra PAL theo kế hoạch nhóm.

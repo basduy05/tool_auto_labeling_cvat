@@ -1,0 +1,35 @@
+    // Explicit choices: activating an already selected option never reverses it.
+    // Draft exclusion and queued CVAT deletion deliberately use different labels.
+    function boxChoiceControl({boxId, value, mode = 'draft', disabled = false, onKeep, onRemove, onReset}) {
+        const group = document.createElement('div');
+        group.className = 'review-choices'; group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', mode === 'draft' ? 'Chọn box cho bản nháp' : 'Đánh dấu nhãn trên CVAT');
+        for (const [choice, label, callback] of [
+            ['keep', 'Giữ', onKeep], ['remove', mode === 'draft' ? 'Loại khỏi nháp' : 'Chờ xóa', onRemove]]) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'review-choice'; button.textContent = label;
+            button.dataset.choice = choice; button.dataset.reviewBox = boxId;
+            button.setAttribute('aria-pressed', String(value === choice));
+            button.setAttribute('aria-label', `${label} box ${boxId}`);
+            button.disabled = disabled;
+            button.title = choice === 'keep' ? 'Giữ box này' : mode === 'draft' ?
+                'Chỉ loại khỏi bản nháp; không xóa nhãn trên CVAT' : 'Chỉ đưa vào danh sách chờ, chưa xóa trên CVAT';
+            button.addEventListener('click', async event => {
+                event.stopPropagation?.();
+                if (disabled || value === choice) return;
+                await callback?.();
+                // Preserve keyboard focus after the list is rendered again.
+                const next = [...(document.querySelectorAll?.('button[data-review-box]') || [])]
+                    .find(n => n.dataset.reviewBox === boxId && n.dataset.choice === choice);
+                next?.focus?.({preventScroll: true});
+            });
+            group.appendChild(button);
+        }
+        if (onReset && value) {
+            const reset = document.createElement('button'); reset.type = 'button';
+            reset.className = 'review-choice-reset'; reset.textContent = 'Bỏ đánh dấu'; reset.disabled = disabled;
+            reset.addEventListener('click', event => { event.stopPropagation?.(); if (!disabled) return onReset(); });
+            group.appendChild(reset);
+        }
+        return group;
+    }

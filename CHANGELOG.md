@@ -5,6 +5,12 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 ---
 
+
+## [2.23.0] - 2026-12-10
+
+### Cải Tiến / Sửa Lỗi
+- Unified CVAT/XML annotation review, before-filter effort estimates, missing-region preview and resizable extension
+
 ## [Unreleased]
 
 ### Thêm mới

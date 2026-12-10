@@ -45,7 +45,7 @@ function setup() {
         ace, element, CONFIG: {serverUrl: 'http://127.0.0.1:5000/'}, window: {open: (...a) => posts.push({open: a})},
         el: (tag, text, attrs = {}) => { const n = new Node(tag); if (text != null) n.textContent = text; for (const [k, v] of Object.entries(attrs)) { if (k === 'onclick') n.addEventListener('click', v); else n.setAttribute(k, v); } return n; },
         fmt: (x, n = 2) => x == null ? '—' : Number(x).toFixed(n), status: m => statuses.push(m),
-        renderBoxes: () => {}, renderCanvasBoxes: () => {}, guarded: fn => fn(),
+        renderBoxes: () => {}, renderCanvasBoxes: () => {}, guarded: fn => fn(), reviewSourceChanged:()=>true,
         aceAction: (id, fn) => element(id).addEventListener('click', fn), aceExclusive: (id, fn) => element(id).addEventListener('click', fn),
         boxKey: x => `${ace.image.image_id}|${x.box_id}`, boxState: x => ({code: ace.selection.has(`${ace.image.image_id}|${x.box_id}`) ? 'selected' : 'present'}),
         toggleDelete: x => ace.selection.set(`${ace.image.image_id}|${x.box_id}`, {boxId: x.box_id}),
@@ -161,8 +161,9 @@ function setup() {
     // reset goes back to the recommendation via DELETE of the draft only
     await ui.api.aceOpsReset();
     assert.ok(ui.posts.at(-1).path.endsWith('/images/img2/ops-draft') && ui.posts.at(-1).method === 'DELETE');
-    // upload entry opens the ACE Review page on the server
-    ui.element('ace-open-upload').handlers.click();
-    assert.equal(ui.posts.at(-1).open[0], 'http://127.0.0.1:5000/m31/ace/app');
+    // XML upload stays in the extension; it never opens a separate web page.
+    await ui.element('ace-open-upload').handlers.click();
+    assert.equal(ui.element('xml-panel').hidden, false);
+    assert.ok(!ui.posts.some(p => p.open));
     console.log('PASS: ACE Review Full/Hybrid/Manual (policy kept set, Giữ/Chọn loại draft-only, Full→Hybrid on exclusion, Manual 0 box + hidden list + original on demand, no auto delete, no recommendation ≠ Manual, plain-language main screen, effort never 0, image isolation)');
 })().catch(e => { console.error(e); process.exit(1); });

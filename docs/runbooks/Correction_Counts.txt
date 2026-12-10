@@ -148,6 +148,11 @@ Kết quả này độc lập với MAE số đếm add và chỉ là chẩn đo
 Chưa chạy phép kiểm chứng này trên dữ liệu thật; không tuyên bố định vị FN tốt.
 
 6. KIỂM THỬ VÀ GIỚI HẠN
+Máy nhận bàn giao cần cài dependency test riêng (gồm pytest, FastAPI và httpx):
+python -m pip install -r requirements/correction-test.txt
+python -m pytest tests/test_correction_counts.py -q
+requirements/correction.txt chỉ dành cho fit/runtime, không cài pytest.
+
 Python unit tests dùng coefficient cố định: không gọi optimizer/fit thật.
 Test API dùng FastAPI TestClient trong process, proposal detector được mock.
 Node contract tests dùng DOM và CVAT giả lập, không truy cập CVAT thật.

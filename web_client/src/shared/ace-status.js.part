@@ -1,12 +1,15 @@
     // ---- Shared (widget + standalone app): one distinct message per business outcome / stage / component.
     // HTTP 200 never means "scored": only stages.scoring.status 'ok' | 'no_detection' does.
     const ACE_OUTCOME_VI = {
+        ANNOTATION_STALE: 'Điểm cũ: cần chấm lại. Chưa đủ cơ sở để kết luận nhãn đúng.',
         SCORED: 'Đã chấm: có điểm từng box và ước lượng công sửa; xem tuyến đề xuất.',
         NO_DETECTION: 'Đã chấm: detector chạy thật và không có detection. Không coi là ảnh sạch, nên vẽ tay.',
         PREDICTION_UNSCORED: 'Có prediction nhưng CHƯA CHẤM ĐƯỢC: box được hiển thị để xem, không được gửi theo Full/Hybrid.',
         EMPTY_UNSCORED: 'Detector chạy thật, không có detection; chưa chấm được nên không có đánh giá.',
         PRELABEL_NOT_RUN: 'Chưa tạo pre-label (detector chưa chạy). Đây KHÔNG phải ảnh có 0 detection.',
         ANNOTATION_UNSCORED: 'Đã nhận annotation nhưng CHƯA CHẤM ĐƯỢC bằng bộ chấm hiện tại; xem lý do.',
+        ANNOTATION_REVIEWED: 'Đã đối chiếu nhãn tải lên. Khớp model không đồng nghĩa nhãn đúng.',
+        ANNOTATION_REFERENCE_EMPTY: 'Model kiểm tra không có detection để đối chiếu. Chưa có điểm hoặc đề xuất tự động; không kết luận nhãn sai.',
         INPUT_ERROR: 'Đầu vào không hợp lệ.',
         TECHNICAL_ERROR: 'Lỗi kỹ thuật khi tạo pre-label hoặc chấm; xem chi tiết.',
         UNKNOWN: 'Trạng thái chưa xác định.',
@@ -15,7 +18,7 @@
     const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
         unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
     const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
-        correction: 'Correction estimator', ops_policy: 'Policy vận hành'};
+        correction: 'Correction estimator', ops_policy: 'Policy vận hành', annotation_review: 'Đánh giá annotation tải lên'};
     const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
         unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
     function aceIsScored(res) {
@@ -62,15 +65,58 @@
     const ACE_SCORE_HELP = 'Điểm cao: bộ chấm đánh giá box có khả năng dùng được hơn. Điểm này chưa phải độ chính xác đã đo.';
     const ACE_EFFORT_HELP = 'Một box cần đổi lớp và chỉnh vị trí tính là hai đơn vị sửa. Đây là ước lượng, không phải số phút.';
     const ACE_MODEL_WARNING = 'Đây là đề xuất của mô hình, bạn cần kiểm tra trước khi áp dụng.';
+    function renderReviewMetrics(host, {quality, values = {}, components = {}, available = true, reference = false}) {
+        if (!host) return;
+        host.replaceChildren();
+        const items = [
+            ['total', reference ? 'Tổng thao tác gợi ý' : 'Tổng công sửa dự kiến', values.total_edit_units],
+            ['quality', reference ? 'Điểm khớp model TB' : 'Điểm box trung bình', quality],
+            ['delete_boxes', 'Xóa box', values.delete_boxes],
+            ['relabel_operations', 'Đổi lớp', values.relabel_operations],
+            ['resize_operations', 'Chỉnh vị trí', values.resize_operations],
+            ['add_boxes', 'Thêm box', values.add_boxes],
+        ];
+        for (const [key,label,value] of items) {
+            const component = key === 'total' ? 'total_edit_units' : key;
+            const supported = available && Number.isFinite(value) && !['unavailable','missing','not_run','failed','unsupported'].includes(components[component]);
+            const tile = el('div', null, {className:'review-metric', 'data-metric':key});
+            tile.appendChild(el('span',label));
+            tile.appendChild(el('strong', supported ? (key === 'quality' ? `${fmt(value,1)}/100` : `≈ ${fmt(value,1)}`) : '—'));
+            if (!supported) tile.appendChild(el('small','Chưa có ước lượng'));
+            else if (components[component] === 'partial') tile.appendChild(el('small','Phần được hỗ trợ'));
+            host.appendChild(tile);
+        }
+        host.appendChild(el('p', reference ? 'Đối chiếu với model, cần bạn duyệt. Công sửa trên nhãn gốc; không phải số phút.' :
+            'Ước lượng thử nghiệm trên nhãn gốc, không phải số phút. Điểm không phải độ chính xác và chưa đo độ đầy đủ của nhãn.', {className:'review-metrics-note note'}));
+    }
     const ACE_ROUTE_NAME = {Full: 'Full — dùng toàn bộ', Hybrid: 'Hybrid — dùng một phần', Manual: 'Manual — vẽ lại'};
     const ACE_VERDICT_VI = {keep: 'Nên giữ', review: 'Cần kiểm tra', exclude: 'Không dùng'};
     const ACE_REASON_PLAIN = {high_p_tp: 'điểm cao', mid_p_tp: 'điểm ở mức chưa chắc', low_p_tp: 'điểm thấp',
+        high_reference_score: 'khớp tốt với model kiểm tra', mid_reference_score: 'chỉ khớp một phần với model',
+        low_reference_score: 'ít khớp với model, cần duyệt', reference_match: 'cùng lớp, vị trí khớp',
+        reference_class_conflict: 'model kiểm tra đề xuất lớp khác', reference_geometry: 'vị trí khác với model',
+        reference_duplicate: 'có thể trùng với box đã được đối chiếu', reference_unconfirmed: 'model chưa tìm thấy đối chứng',
+        reference_empty: 'model chưa có detection để đối chiếu', unsupported_rotation: 'chưa hỗ trợ box xoay',
+        critic_class_uncovered: 'model kiểm tra chưa bao phủ lớp này',
         no_score: 'chưa có điểm', invalid_geometry: 'toạ độ box không hợp lệ', unsupported_class: 'lớp không thuộc model',
         'hint:suspected_duplicate': 'nghi trùng với box khác', 'hint:class_conflict': 'nghi sai lớp',
         'hint:localization_mismatch': 'nghi lệch vị trí'};
     function aceScore100(p) { return p == null || !Number.isFinite(Number(p)) ? null : Math.round(Number(p) * 100); }
     function aceScoreText(p) { const s = aceScore100(p); return s == null ? 'Chưa có điểm' : `Điểm đánh giá: ${s}/100`; }
-    function aceVerdict(box, blocked) { return blocked || box?.p_tp == null && box?.decision !== 'exclude' ? 'Chưa có điểm' : (ACE_VERDICT_VI[box?.decision] || ''); }
+    function aceBoxScore(box) { return box?.score_kind === 'reference_agreement' ? box.box_score : box?.p_tp; }
+    function aceBoxScoreText(box) {
+        const score = aceScore100(aceBoxScore(box));
+        return score == null ? 'Chưa có điểm' : `${box?.score_kind === 'reference_agreement' ? 'Khớp model' : 'Điểm đánh giá'}: ${score}/100`;
+    }
+    function aceDecisionScoreHelp(dec) {
+        return dec?.scorer?.score_kind === 'reference_agreement' ?
+            'Điểm đối chiếu đo mức khớp lớp/vị trí với model kiểm tra, không phải xác suất đúng hoặc điểm CLC. Model có thể sai hoặc bỏ sót.' : ACE_SCORE_HELP;
+    }
+    function aceVerdict(box, blocked) {
+        if (box?.score_kind === 'reference_agreement') return blocked || aceBoxScore(box) == null ? 'Chưa có điểm' :
+            ({keep:'Có đối chứng',review:'Cần kiểm tra',exclude:'Chưa có đối chứng'}[box.decision] || '');
+        return blocked || aceBoxScore(box) == null && box?.decision !== 'exclude' ? 'Chưa có điểm' : (ACE_VERDICT_VI[box?.decision] || '');
+    }
     function aceReasonPlain(codes) {
         const t = (codes || []).map(c => ACE_REASON_PLAIN[c] || null).filter(Boolean);
         return t.length ? t.join(', ') : '';
@@ -80,6 +126,20 @@
     function aceRouteWhy(dec) {
         if (!dec) return '';
         if (!dec.route) return dec.recommendation?.why || 'Chưa chấm được nên chưa có đề xuất. Đây không phải kết luận ảnh kém.';
+        if (dec.scorer?.score_kind === 'reference_agreement') {
+            const v = dec.estimates?.values || {};
+            if (dec.route === 'Hybrid' && v.relabel_operations > 0 && v.resize_operations === 0 && v.delete_boxes === 0 && v.add_boxes === 0)
+                return 'Giữ tọa độ; kiểm tra và đổi tên lớp. Không cần vẽ lại box chỉ vì tên lớp khác.';
+            if (dec.route === 'Hybrid' && v.resize_operations > 0 && v.relabel_operations === 0)
+                return 'Giữ tên lớp; duyệt chỉnh vị trí các box được gợi ý.';
+            if (dec.route === 'Hybrid' && dec.reasons?.some(r => r.code === 'QUALITY_UNVALIDATED'))
+                return 'Khớp model kiểm tra, chưa xác minh đúng/sai. Duyệt box trước khi chọn Full.';
+            if (dec.route === 'Manual' && v.relabel_operations > 0 && v.resize_operations === 0 && v.delete_boxes === 0 && v.add_boxes === 0)
+                return 'Vị trí box khớp model đối chiếu nhưng tên lớp khác. Hãy kiểm tra tên lớp trước; đề xuất Manual không chứng minh cần vẽ lại tọa độ.';
+            return {Full: 'Annotation khớp tốt với model kiểm tra và ít thao tác đối chiếu. Cần duyệt vì model không phải đáp án đúng.',
+                Hybrid: 'Một phần box khớp với model; nên giữ phần đã chọn và xem lại phần khác hoặc nghi thiếu.',
+                Manual: 'Annotation ít khớp với model hoặc thiếu nhiều theo đối chiếu. Nên kiểm tra đầy đủ trước khi quyết định vẽ lại.'}[dec.route];
+        }
         const codes = new Set((dec.reasons || []).map(r => r.code));
         if (dec.route === 'Full') return 'Phần lớn box có điểm tốt và công sửa dự kiến thấp, kể cả phần vật có thể bị bỏ sót.';
         if (dec.route === 'Hybrid') {
@@ -105,5 +165,9 @@
         const detail = [f('relabel_operations') == null ? 'đổi lớp: chưa ước lượng được' : `đổi lớp ~${f('relabel_operations')}`,
             f('resize_operations') == null ? 'chỉnh vị trí: chưa ước lượng được' : `chỉnh vị trí ~${f('resize_operations')}`,
             f('both_boxes') == null ? 'cả hai: chưa ước lượng được' : `cả hai ~${f('both_boxes')}`].join(' · ');
+        if (est?.estimation_kind === 'reference_edit_proxy') {
+            return {lines: lines.map(s => s.replace('Dự kiến', 'Đối chiếu gợi ý').replace(/^Tổng/, 'Tổng thao tác gợi ý')),
+                detail, basis: 'So annotation gốc với dự đoán kiểm tra, không phải công sửa đã đo hoặc estimator CLC. Model có thể sai/bỏ sót; không trừ các box bạn loại.'};
+        }
         return {lines, detail, basis: 'Tính trên toàn bộ pre-label gốc; không trừ đi các box bạn loại.'};
     }

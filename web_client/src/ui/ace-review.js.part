@@ -62,7 +62,7 @@
         const select = element('ace-profile'); select.replaceChildren();
         for (const p of ace.profiles) {
             const option = document.createElement('option'); option.value = p.name;
-            option.textContent = (p.ready ? '' : '⚠ ') + (p.label || p.name); select.appendChild(option);
+            option.textContent = (p.ready ? '' : '⚠ ') + aceProfileLabel(p); select.appendChild(option);
         }
         if (!ace.profiles.length) {
             const option = document.createElement('option'); option.value = ''; option.textContent = 'Server chưa có profile ACE';
@@ -71,14 +71,17 @@
         const p = ace.profiles.find(x => x.ready) || ace.profiles[0];
         if (p) select.value = p.name;
         renderProfileInfo();
+        if (root.dataset.tab === 'prelabel') await opsRefreshProfile();
         await aceLoadEvalList();
     }
     function renderProfileInfo() {
         const p = ace.profiles.find(x => x.name === element('ace-profile').value);
-        element('ace-profile-info').textContent = !p ? 'Không có profile: tạo configs/ace_profiles.json trên server.' :
-            p.ready ? `Round ${p.round_id} · checkpoint ${String(p.checkpoint_sha256).slice(0, 12)} · policy ${p.policy_id} · ` +
-                `S1 có ${p.n_images_s1} ảnh · effort ${p.effort_validated ? 'đã' : 'chưa'} kiểm chứng là dự đoán công sửa.` :
-                `Không dùng được: [${p.error?.code}] ${p.error?.message}`;
+        element('ace-profile-info').textContent = !p ? 'Chưa có bộ chấm.' : p.ready ? 'Sẵn sàng · gợi ý cần bạn kiểm tra.' :
+            `Chưa sẵn sàng: ${p.error?.message || 'Kiểm tra kết nối server.'}`;
+        element('ace-profile-tech').textContent = p ? JSON.stringify(p) : '';
+    }
+    function aceProfileLabel(p) {
+        return (p.label || p.name).replace(/\s*·\s*(checkpoint|policy)\b.*$/i, '').replace(/\bround\s*(\d+)/ig, 'vòng $1');
     }
     async function aceLoadEvalList() {
         const data = await backendJson('/m31/ace/evaluations');
@@ -101,8 +104,8 @@
         const deleted = new Set(meta.deleted_frames || []);
         const start = job.start_frame, stop = job.stop_frame;
         let list;
-        if (frames.length === stop - start + 1) list = frames.map((f, i) => ({frame: start + i, name: f.name}));
-        else if (frames.length > stop) list = frames.slice(start, stop + 1).map((f, i) => ({frame: start + i, name: f.name}));
+        if (frames.length === stop - start + 1) list = frames.map((f, i) => ({frame: start + i, name: f.name, width: f.width, height: f.height}));
+        else if (frames.length > stop) list = frames.slice(start, stop + 1).map((f, i) => ({frame: start + i, name: f.name, width: f.width, height: f.height}));
         else throw new Error('Không ánh xạ được danh sách frame của Job sang tên ảnh; không đánh giá để tránh gán nhầm ảnh.');
         if (list.some(f => !f.name)) throw new Error('CVAT không trả tên ảnh cho mọi frame.');
         ace.frameMeta = {jobId: job.id, list};
@@ -134,6 +137,7 @@
     function resetEvalView() {
         // Kết quả cũ không được hiển thị như thể thuộc lần đánh giá mới.
         stopPolling();
+        ace.viewport?.destroy(); ace.viewport=null;
         ace.evalId = null; ace.status = null; ace.queue = null; ace.image = null; ace.selectedBox = null; ace.zoom = null;
         ace.selection.clear(); ace.page = 1; ace.needBaseline = false; ace.deleting.clear(); ace.failedDelete.clear();
         element('ace-queue').replaceChildren(); element('ace-boxes').replaceChildren(); element('ace-canvas').replaceChildren();
@@ -280,7 +284,10 @@
         const detail = await backendJson(`/m31/ace/evaluations/${evalId}/images/${encodeURIComponent(imageId)}`);
         if (evalId !== ace.evalId) return;
         if (ace.image?.image_id !== imageId) finishReviewTimer(false);
-        ace.image = detail; ace.selectedBox = null; if (!keepZoom) ace.zoom = null;
+        if (!keepZoom || ace.image?.image_id !== imageId) { ace.selectedBox=null; ace.zoom=null; }
+        else if (!detail.boxes.some(b=>b.box_id===ace.selectedBox)) ace.selectedBox=null;
+        ace.image = detail;
+        if (!compareMode() && detail.boxes.some(b=>b.box_id===ace.selectedBox && isRemoved(b))) ace.selectedBox=null;
         aceOpsLoad(detail);
         element('ace-image-box').hidden = false;
         const r = detail.route;
@@ -374,7 +381,7 @@
     }
     function boxCard(b, tip) {
         const st = boxState(b);
-        const card = el('div', null, {className: 'ace-box'});
+        const card = el('div', null, {className: 'ace-box review-box-card'});
         card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id); card.dataset.state = st.code;
         card.appendChild(el('strong', `Box #${b.short_id} · ${compareMode() ? (b.class_name_before_edit || b.class_name) : b.class_name}`));
         const line = el('div');
@@ -396,21 +403,24 @@
         if (hints.length) card.appendChild(el('div', (b.hints.length ? 'Gợi ý: ' : 'Gợi ý trước khi sửa: ') + hints.map(h => h.label).join(' · ')));
         if (st.label) card.appendChild(el('div', `Trạng thái: ${st.label}`, {className: 'ace-state'}));
         else if (b.cvat?.state && b.cvat.state !== 'mapped') card.appendChild(el('div', `CVAT: ${cvatStateText(b.cvat)}`, {className: 'note'}));
-        const bar = el('div');
-        bar.appendChild(el('button', 'Phóng to', {onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
+        const bar = el('div', null, {className:'review-box-tools'});
+        bar.appendChild(el('button', 'Xem box', {title:'Phóng to box trên ảnh', onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
         const editable = !compareMode() && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code);
         if (ace.ops && !compareMode()) {
             // the draft decides what is used; deleting stored shapes is the separate verified operation
             if (aceOpsCanToggle(b.box_id) && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code)) {
                 const used = aceOpsSent().has(b.box_id);
-                bar.appendChild(el('button', used ? 'Chọn loại' : 'Giữ', {'data-ops-toggle': b.box_id,
-                    onclick: ev => { ev.stopPropagation?.(); guarded(() => aceOpsToggle(b.box_id)); }}));
+                card.dataset.selection = used ? 'keep':'remove';
+                card.appendChild(boxChoiceControl({boxId:b.box_id,value:used ? 'keep':'remove',
+                    onKeep:()=>guarded(()=>{ if (!aceOpsSent().has(b.box_id)) aceOpsToggle(b.box_id); }),
+                    onRemove:()=>guarded(()=>{ if (aceOpsSent().has(b.box_id)) aceOpsToggle(b.box_id); })}));
             }
             if (st.code === 'selected') bar.appendChild(el('button', 'Bỏ chọn xóa', {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
         } else if (editable) {
-            bar.appendChild(el('button', st.code === 'kept' ? 'Bỏ giữ' : 'Giữ', {onclick: ev => { ev.stopPropagation?.(); guarded(() => keepBox(b)); }}));
-            if (st.code !== 'kept') bar.appendChild(el('button', st.code === 'selected' ? 'Bỏ chọn xóa' : 'Chọn xóa',
-                {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
+            card.dataset.selection = st.code === 'kept' ? 'keep' : st.code === 'selected' ? 'pending' : 'none';
+            card.appendChild(boxChoiceControl({boxId:b.box_id,mode:'cvat',value:st.code==='kept'?'keep':st.code==='selected'?'remove':null,
+                disabled:!!ace.choiceBusy,onKeep:()=>guarded(()=>chooseBoxAction(b,'keep')),
+                onRemove:()=>guarded(()=>chooseBoxAction(b,'remove')),onReset:()=>guarded(()=>chooseBoxAction(b,null))}));
         }
         bar.appendChild(el('button', 'Chi tiết', {onclick: ev => { ev.stopPropagation?.(); selectBox(b.box_id); showDetail(b); }}));
         card.appendChild(bar);
@@ -437,8 +447,12 @@
         host.appendChild(el('div', `CVAT: ${cvatStateText(b.cvat || {state: 'not_synced'})}`));
     }
     function selectBox(boxId, {fromCvat = false} = {}) {
-        ace.selectedBox = boxId;
         const b = ace.image?.boxes.find(x => x.box_id === boxId);
+        if (!b) return;
+        if(typeof proposalPreview !== 'undefined')proposalPreview=null;
+        const changed = ace.selectedBox !== boxId;
+        ace.selectedBox = boxId;
+        if (changed) ace.viewport?.fit(compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy);
         for (const card of element('ace-boxes').children) {
             if (card.dataset) card.dataset.active = String(card.dataset.box === boxId);
             if (card.dataset?.box === boxId) card.scrollIntoView?.({block: 'nearest'});
@@ -454,6 +468,8 @@
 
     // ---- widget canvas: image + boxes, two-way linked with the list
     async function renderCanvas() {
+        ace.viewport?.destroy(); ace.viewport=null;
+        const request=(ace.previewRequest || 0)+1; ace.previewRequest=request;
         const host = element('ace-canvas'); host.replaceChildren();
         const d = ace.image;
         const jobId = ace.status?.cvat?.job_id;
@@ -461,19 +477,22 @@
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns, 'svg');
         const w = d.image_width || 1280, h = d.image_height || 720;
-        svg.setAttribute('viewBox', ace.zoom || `0 0 ${w} ${h}`);
         svg.setAttribute('id', 'autocvat-ace-svg');
         if (jobId && d.frame != null && String(jobId) === String(getJobIdFromUrl())) {
             try {
-                ace.imageUrl = URL.createObjectURL(await frameBlob(jobId, d.frame));
+                const blob = await frameBlob(jobId, d.frame);
+                if (ace.image !== d || ace.previewRequest !== request) return;
+                ace.imageUrl = URL.createObjectURL(blob);
                 const img = document.createElementNS(ns, 'image');
                 for (const [k, v] of Object.entries({href: ace.imageUrl, x: 0, y: 0, width: w, height: h})) img.setAttribute(k, v);
                 svg.appendChild(img);
-            } catch (error) { host.appendChild(el('p', 'Không tải được ảnh frame: ' + error.message, {className: 'note'})); }
+            } catch (error) { if (ace.image !== d || ace.previewRequest !== request) return; host.appendChild(el('p', 'Không tải được ảnh frame: ' + error.message, {className: 'note'})); }
         } else host.appendChild(el('p', 'Mở đúng Job CVAT của lần đánh giá để xem ảnh; vẫn hiện vị trí box.', {className: 'note'}));
         const layer = document.createElementNS(ns, 'g'); layer.setAttribute('id', 'autocvat-ace-layer');
         svg.appendChild(layer); host.appendChild(svg);
         ace.svgLayer = layer;
+        ace.viewport=previewViewport(svg,{width:w,height:h,initial:ace.zoom,
+            onChange:(view,percent)=>{ace.zoom=view; element('ace-preview-scale').textContent=`${percent}%`;}});
         renderCanvasBoxes();
     }
     function renderCanvasBoxes() {
@@ -484,7 +503,12 @@
         const compare = compareMode();
         const stroke = Math.max(2, (ace.image.image_width || 1280) / 450);
         const hideAll = !compare && aceOpsManualHidden();   // Manual draft: preview has no box
-        for (const b of hideAll ? [] : visibleBoxes()) {
+        const candidate=!compare && typeof proposalPreview !== 'undefined' ? proposalPreview : null;
+        const focused=!hideAll && !candidate && ace.image.boxes.find(b=>b.box_id===ace.selectedBox);
+        element('ace-preview-fit').disabled=!focused&&!candidate;
+        element('ace-preview-focus').textContent=candidate ? `Vùng nghi thiếu: ${candidate.class_name} · chưa phải nhãn CVAT` :
+            focused ? `Đang xem riêng: #${focused.short_id} · ${focused.class_name}` : 'Toàn bộ box · lăn để zoom, kéo để di chuyển';
+        for (const b of candidate ? [] : focused ? [focused] : hideAll ? [] : visibleBoxes()) {
             const [x1, y1, x2, y2] = compare ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
             const active = ace.selectedBox === b.box_id;
             const st = boxState(b);
@@ -497,8 +521,8 @@
             const color = compare ? '#cbd5e1' : pending ? '#dc2626' : mark ? OPS_STYLE[mark.kind][0] : (LEVEL_COLOR[level] || '#94a3b8');
             const dash = compare ? `${stroke * 2} ${stroke * 2}` : pending ? `${stroke} ${stroke}` : mark ? OPS_STYLE[mark.kind][1] :
                 level === 'check_first' ? `${stroke * 4} ${stroke * 2}` : level === 'unscored' ? `${stroke} ${stroke * 2}` : '';
-            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'none',
-                stroke: color, 'stroke-width': active ? stroke * 2 : stroke, 'stroke-dasharray': dash})) rect.setAttribute(k, v);
+            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'transparent',
+                stroke: color, 'stroke-width': active ? 3 : 2, 'vector-effect':'non-scaling-stroke', 'stroke-dasharray': dash})) rect.setAttribute(k, v);
             rect.setAttribute('data-box', b.box_id); rect.setAttribute('data-state', compare ? 'before_edit' : st.code);
             if (!compare && b.rotation) rect.setAttribute('transform', `rotate(${b.rotation} ${(x1+x2)/2} ${(y1+y2)/2})`);
             const title = document.createElementNS(ns, 'title');
@@ -513,18 +537,26 @@
                     'font-size': active ? stroke * 8 : stroke * 6, 'paint-order': 'stroke', 'pointer-events': 'none'})) label.setAttribute(k, v);
                 label.textContent = compare ? `#${b.short_id} trước sửa` :
                     `#${b.short_id} ${mark ? mark.tag + ' · ' : ''}${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}`;
+                label.setAttribute('data-preview-label',''); label.setAttribute('data-preview-x',x1); label.setAttribute('data-preview-y',y1);
                 layer.appendChild(label);
             }
         }
-        renderProposalLayer(layer, ns, stroke);
-        renderAddedShapeLayer(layer, ns, stroke);
+        if (candidate) renderProposalLayer(layer,ns,stroke);
+        else if (!focused) {
+            renderProposalLayer(layer, ns, stroke);
+            renderAddedShapeLayer(layer, ns, stroke);
+        }
+        ace.viewport?.refresh();
     }
     function zoomTo(b) {
         selectBox(b.box_id);
-        const [x1, y1, x2, y2] = compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
-        const pw = Math.max(40, (x2 - x1) * 0.6), ph = Math.max(40, (y2 - y1) * 0.6);
-        ace.zoom = `${x1 - pw} ${y1 - ph} ${x2 - x1 + 2 * pw} ${y2 - y1 + 2 * ph}`;
-        root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox', ace.zoom);
+        ace.viewport?.fit(compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy);
+    }
+    function acePreviewReset() {
+        ace.selectedBox=null;
+        if(typeof proposalPreview !== 'undefined')proposalPreview=null;
+        for (const card of element('ace-boxes').children) if(card.dataset) card.dataset.active='false';
+        ace.viewport?.reset(); renderCanvasBoxes();
     }
 
     // ---- review state, recorded time (not a predicted correction time)
@@ -573,6 +605,22 @@
             body: JSON.stringify({image_id: ace.image.image_id, box_decisions: {[b.box_id]: decision}})});
         await openImage(ace.image.image_id, {keepZoom: true});
         selectBox(b.box_id);
+    }
+    async function chooseBoxAction(b, choice) {
+        if (ace.choiceBusy) return;
+        if (ace.busy) throw new Error('Đang xử lý thao tác khác.');
+        const imageId = ace.image.image_id, evalId = ace.evalId;
+        ace.choiceBusy = b.box_id; renderBoxes();
+        try {
+            const st = boxState(b).code;
+            if (choice === 'keep') { if (st !== 'kept') await keepBox(b); return; }
+            if (st === 'kept') await keepBox(b);
+            if (ace.evalId !== evalId || ace.image.image_id !== imageId)
+                throw new Error('Ảnh đã đổi. Chọn lại box trên ảnh hiện tại.');
+            const current = ace.image.boxes.find(x => x.box_id === b.box_id);
+            if (!current) throw new Error('Box đã thay đổi; tải lại ảnh.');
+            if (choice === 'remove' ? !ace.selection.has(boxKey(current)) : ace.selection.has(boxKey(current))) toggleDelete(current);
+        } finally { ace.choiceBusy = null; if (ace.image) renderBoxes(); }
     }
     async function nextImage() {
         await refreshQueue();
@@ -659,7 +707,10 @@
         const {onCvat, local, blocked} = splitSelection(items);
         const frames = [...new Set(items.map(i => i.frame))].sort((a, b) => a - b);
         const conflict = items.filter(i => i.hints.some(t => ['class_conflict', 'localization_mismatch'].includes(t)));
-        element('ace-selection').textContent = `${items.length} box đã chọn trên ${frames.length} frame (${frames.join(', ')}). ` +
+        element('ace-selection').textContent = `${items.length} box chờ xóa · ${onCvat.length} trên CVAT · ${local.length} cục bộ. Chưa có nhãn nào bị xóa.` +
+            (blocked.length ? ` ${blocked.length} box cần đồng bộ lại.` : '') + (conflict.length ? ' Có box được gợi ý đổi lớp/chỉnh vị trí; kiểm tra trước khi xóa.' : '');
+        element('ace-delete').textContent = `Xác nhận xóa (${items.length})`;
+        element('ace-selection-detail').textContent = `${items.length} box đã chọn trên ${frames.length} frame (${frames.join(', ')}). ` +
             `${onCvat.length} box sẽ xóa annotation đã lưu trên CVAT (Job ${ace.status?.cvat?.job_id ?? '—'}); ` +
             `${local.length} box chỉ là prediction cục bộ (không có shape CVAT) → chỉ đánh dấu loại, không ghi CVAT.` +
             (blocked.length ? ` ${blocked.length} box không xóa được (${blocked.map(i => `#${i.shortId}: ${cvatStateText(i.cvat || {state: 'not_synced'})}`).join(', ')}): bỏ chọn hoặc đồng bộ lại.` : '') +
@@ -1065,20 +1116,25 @@
     }
     function aceAction(id, fn) { element(id).addEventListener('click', () => guarded(fn)); }
     function aceExclusive(id, fn) { element(id).addEventListener('click', () => exclusive(fn)); }
-    aceExclusive('ace-eval-job', () => aceEvaluate('dataset'));
-    aceExclusive('ace-eval-frame', () => aceEvaluate('image'));
+    aceExclusive('ace-eval-job', () => reviewStart('dataset'));
+    aceExclusive('ace-eval-frame', () => reviewStart('image'));
+    aceExclusive('ace-legacy-job', () => aceEvaluate('dataset'));
+    aceExclusive('ace-legacy-frame', () => aceEvaluate('image'));
     aceAction('ace-open', () => openEval(element('ace-evals').value));
     aceAction('ace-resume', async () => { if (!ace.evalId) throw new Error('Mở một lần đánh giá trước.');
         await backendJson(`/m31/ace/evaluations/${ace.evalId}/resume`, {method: 'POST'}); startPolling(); });
     aceAction('ace-stop', async () => { if (!ace.evalId) throw new Error('Mở một lần đánh giá trước.');
         renderStatus(await backendJson(`/m31/ace/evaluations/${ace.evalId}/stop`, {method: 'POST'})); });
-    aceAction('wide', () => { root.dataset.wide = String(root.dataset.wide !== 'true'); });
+    aceAction('wide', () => widgetWindow.toggleWide());
     aceAction('ace-prev-page', async () => { if (ace.page > 1) { ace.page--; await refreshQueue(); saveSession(); } });
     aceAction('ace-next-page', async () => { if (ace.queue && ace.page * ace.queue.page_size < ace.queue.n_filtered) { ace.page++; await refreshQueue(); saveSession(); } });
     aceAction('ace-next-image', nextImage);
     aceAction('ace-next-box', nextBox);
-    aceAction('ace-zoom-reset', () => { ace.zoom = null; root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox',
-        `0 0 ${ace.image?.image_width || 1280} ${ace.image?.image_height || 720}`); });
+    aceAction('ace-zoom-reset', acePreviewReset);
+    aceAction('ace-preview-in', () => ace.viewport?.zoom(1.25));
+    aceAction('ace-preview-out', () => ace.viewport?.zoom(1/1.25));
+    aceAction('ace-preview-fit', () => { const b=ace.image?.boxes.find(b=>b.box_id===ace.selectedBox); if(b) zoomTo(b);
+        else if(typeof proposalPreview !== 'undefined' && proposalPreview)ace.viewport?.fit(proposalPreview.xyxy); });
     aceExclusive('ace-start-review', startReview);
     aceExclusive('ace-confirm-review', confirmReview);
     aceExclusive('ace-sync', async () => { await syncCvat('refresh', null); await refreshQueue(); status('Đã đồng bộ lại toàn bộ frame của lần đánh giá với CVAT.'); });

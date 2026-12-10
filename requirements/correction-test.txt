@@ -1,0 +1,5 @@
+# Offline fitting + synthetic unit/API tests. No detector/model download required.
+-r correction.txt
+pytest>=8
+fastapi>=0.115
+httpx>=0.27

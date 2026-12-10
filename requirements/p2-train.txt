@@ -1,0 +1,5 @@
+# Use one frozen version for Random, Entropy and PAL, not different per machine.
+-r p2-data.txt
+jsonschema
+numpy
+ultralytics==8.4.208

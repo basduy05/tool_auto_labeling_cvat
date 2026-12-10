@@ -24,6 +24,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from autocvat.services import ace_pipeline as PIPE
 from autocvat.services import ace_review as AR
 from autocvat.services import live_prelabel as LP
+from autocvat.services.annotation_draft import pending as pending_repairs
 from m31_core.ace import ops_route as OR
 from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.zip_ingest import _normalize_class_name, extract_zip_safely
@@ -122,7 +123,11 @@ def _parse_cvat_xml(text: str) -> Tuple[Dict[str, List[dict]], List[str]]:
                 if (attr.get("name") or "").lower() in ("confidence", "conf", "score"):
                     conf = _num((attr.text or "").strip())
             xyxy = [_num(b.get(k)) for k in ("xtl", "ytl", "xbr", "ybr")]
-            boxes.append({"label": b.get("label") or "", "xyxy": None if None in xyxy else xyxy, "confidence": conf})
+            rotation = _num(b.get("rotation", "0"))
+            if rotation is None:
+                raise ValueError("Rotation box không hợp lệ")
+            boxes.append({"label": b.get("label") or "", "xyxy": None if None in xyxy else xyxy,
+                          "confidence": conf, "rotation": rotation})
         n_other = sum(1 for c in im if c.tag in ("polygon", "polyline", "points", "mask", "ellipse", "cuboid"))
         if n_other:
             issues.append(f"{name}: bỏ qua {n_other} shape không phải box")
@@ -327,12 +332,15 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
                 report["unmatched_annotation_entries"].append(name_)
                 continue
             annotations[iid] = {"boxes": [{"box_id": f"{iid}:ann:{k:04d}", "label_raw": b["label"], "xyxy": b["xyxy"],
-                                           "confidence": b["confidence"], "pre_nms_count": None} for k, b in enumerate(raw)]}
+                                           "confidence": b["confidence"], "pre_nms_count": None,
+                                           "rotation": b.get("rotation", 0)} for k, b in enumerate(raw)]}
     n_boxes = n_invalid = n_unknown = n_no_conf = 0
     for iid, ann in annotations.items():
         W, H = images[iid]["width"], images[iid]["height"]
         for b in ann["boxes"]:
             b["issues"] = []
+            if b.get("rotation", 0):
+                b["issues"].append("unsupported_rotation")
             canon = _normalize_class_name(b.get("label_raw") or "")
             b["class_name"] = canon if canon in classes else None
             if b["class_name"] is None:
@@ -451,6 +459,14 @@ def _annotation_unscored(rt: AR.Runtime, image: Mapping[str, Any], ann: Optional
 def _read_result(p: Path) -> Dict[str, Any]:
     r = _read(p)
     r["decision"] = OR.normalize_decision(r["decision"])
+    if r.get('scorer', {}).get('score_kind') == 'reference_agreement' and r['decision'].get('repair_review_version', 0) < 3:
+        r['outcome']='ANNOTATION_STALE'
+        r['result_id']='stale:'+r['result_id']
+        r['stages']['scoring']={'status':'stale','message':'Điểm đối chiếu cũ chưa tách model kiểm tra. Bấm chấm lại; không dùng để kết luận nhãn đúng.'}
+        r['decision'].update(route=None,auto_blocked=True, allowed_routes={'Full':False,'Hybrid':False,'Manual':True},
+            recommendation={'status':'none','why':'Cần chấm lại với model kiểm tra và quy tắc mới.'})
+        for b in r['decision'].get('boxes',[]):
+            b.update(box_score=None,p_tp=None,score_stale=True)
     return r
 
 
@@ -481,7 +497,16 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                        f"{str(rt.manifest.get('weights_sha256'))[:12]} mà CLC cần"]
                 if missing_conf:
                     why.append(f"{missing_conf}/{len(ann['boxes'])} box thiếu confidence")
-            res = _annotation_unscored(rt, image, ann, why)
+            res = None
+            if ann is not None:
+                from autocvat.services import annotation_review as ANN
+                try:
+                    res = ANN.process(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
+                                      cache_path=d / "reference_cache" / (image_id + ".json"), loader=loader)
+                except (ValueError, OSError, RuntimeError, LP.LiveError) as exc:
+                    why = why + ["Không đối chiếu được annotation: " + str(exc)]
+            if res is None:
+                res = _annotation_unscored(rt, image, ann, why)
     else:
         import cv2
         import numpy as np
@@ -493,8 +518,11 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         res.pop("record", None)
     body = {"schema_version": "m31.ace.dataset_item.v1", "dataset_id": dataset_id, "image_id": image_id, "source": source,
             "created_at": _now(), "profile": ds["profile"],
-            "scorer": {"estimator_id": rt.model.estimator_id, "clc_params_sha256": rt.clc_sha, "calibration_status": "uncalibrated"},
+            "scorer": res.get("scorer") or {"estimator_id": rt.model.estimator_id, "clc_params_sha256": rt.clc_sha, "calibration_status": "uncalibrated"},
             **{k: v for k, v in res.items() if k != "record"}}
+    if source == 'annotation':
+        from autocvat.services.annotation_baseline import before_tool
+        body['before_tool'] = before_tool(body)
     body["result_id"] = _sha(json.dumps(body, sort_keys=True, default=str).encode())[:16]
     _write(path, body)
     return {**body, "draft": _draft_state(d, image_id, source, body)}
@@ -537,17 +565,22 @@ def _draft_boxes(dec: Mapping[str, Any], dr: Mapping[str, Any]) -> Dict[str, Any
     if dr["route"] is None:   # no recommendation and the user has not chosen yet: nothing is sent
         return {"sent_boxes": [], "n_sent": 0, "n_not_sent": len(dec["boxes"])}
     sel = dr.get("selected_box_ids") if dr["route"] == "Hybrid" else None
-    sent = OR.draft_for(dec, dr["route"], sel)
+    sent = OR.draft_for(dec, dr["route"], sel, allow_empty_original=bool(dr.get('added_boxes')))
     edits = dr.get("edits") or {}
     by_id = {b["box_id"]: b for b in dec["boxes"]}
     boxes = []
     for bid in sent:
         b = by_id[bid]
         e = edits.get(bid) or {}
+        value = b.get("box_score") if b.get("score_kind") == "reference_agreement" else b.get("p_tp")
         boxes.append({"box_id": bid, "class_name": e.get("class_name", b["class_name"]), "xyxy": e.get("xyxy", b["xyxy"]),
-                      "edited": bool(e), "score_before_edit": b.get("p_tp"),
-                      "score_valid": not e and b.get("p_tp") is not None})
-    return {"sent_boxes": boxes, "n_sent": len(boxes), "n_not_sent": len(dec["boxes"]) - len(boxes)}
+                      "edited": bool(e), "score_before_edit": value, "score_kind": b.get("score_kind", "p_tp_clc"),
+                      "score_valid": not e and value is not None})
+    original_count = len(boxes)
+    boxes += dr.get("added_boxes", []) if dr["route"] != "Manual" else []
+    waiting = pending_repairs(dec, sent, edits, dr.get("reviewed_original_ids", []))
+    return {"sent_boxes": boxes, "n_sent": len(boxes), "n_not_sent": len(dec["boxes"]) - original_count,
+            "pending_edit_box_ids": waiting, "n_added": len(boxes) - original_count}
 
 
 def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, Any]) -> Dict[str, Any]:
@@ -563,7 +596,8 @@ def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, An
     route = body.get("route")
     sel = body.get("selected_box_ids")
     try:
-        sent = OR.draft_for(dec, route, sel if route == "Hybrid" else None)
+        sent = OR.draft_for(dec, route, sel if route == "Hybrid" else None,
+                            allow_empty_original=bool(body.get('added_candidate_ids')))
     except OR.OpsPolicyError as exc:
         raise _err(409, "DS_ROUTE_REJECTED", str(exc)) from exc
     classes = set((AR.runtime_for(root, ds["profile"]).manifest.get("class_names")) or [])
@@ -592,12 +626,32 @@ def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, An
         override = route != dec["route"] or (route == "Hybrid" and sel is not None and set(sel) != set(dec["draft"]["Hybrid"]))
         need_reason = override
     reason = str(body.get("override_reason") or "").strip()
+    reviewed = body.get("reviewed_original_ids") or []
+    if not isinstance(reviewed, list) or any(bid not in sent for bid in reviewed):
+        raise _err(400, "DS_REVIEW_NOT_SENT", "Chỉ xác nhận giữ nguyên box nằm trong bản nháp.")
+    if reviewed and not reason:
+        raise _err(400, "DS_REVIEW_REASON", "Giữ nguyên box trái gợi ý cần ghi lý do đã kiểm tra.")
+    added_ids = body.get("added_candidate_ids") or []
+    candidates = {b["candidate_id"]: b for b in res.get("missing_candidates", [])}
+    if not isinstance(added_ids, list) or len(set(added_ids)) != len(added_ids) or any(bid not in candidates for bid in added_ids):
+        raise _err(400, "DS_BAD_CANDIDATE", "Ứng viên thêm không thuộc lượt chấm này.")
+    if route == "Manual" and added_ids:
+        raise _err(400, "DS_MANUAL_ADD", "Manual gửi 0 box; không nhận ứng viên thêm.")
+    added_boxes = []
+    for bid in added_ids:
+        b = candidates[bid]
+        if b["class_name"] not in classes or not OR.valid_geometry(b["xyxy"], image["width"], image["height"]):
+            raise _err(400, "DS_BAD_CANDIDATE", "Ứng viên thêm có lớp/hình học không hợp lệ.")
+        added_boxes.append({"box_id": bid, "class_name": b["class_name"], "xyxy": b["xyxy"], "added": True,
+                            "score_valid": False, "score_before_edit": None, "source": "user_approved_reference_candidate"})
     if need_reason and not reason:
         raise _err(400, "DS_OVERRIDE_REASON", "Đổi tuyến/chọn lại box (hoặc gửi box chưa có điểm) cần ghi lý do")
     dr = {"result_id": res["result_id"], "route": route, "selected_box_ids": sent if route == "Hybrid" else None,
           "override": override, "override_reason": reason or None, "edits": edits, "updated_at": _now(),
+          "reviewed_original_ids": list(dict.fromkeys(reviewed)), "added_candidate_ids": added_ids, "added_boxes": added_boxes,
           "user_choice_without_recommendation": dec["route"] is None,
           "suggested_route": dec["route"]}
+    dr["draft_digest"] = _sha(json.dumps(dr, sort_keys=True, ensure_ascii=False).encode())
     _write(_draft_path(d, image_id, source), dr)
     return {**dr, "saved": True, **_draft_boxes(dec, dr)}
 
@@ -665,6 +719,10 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
             continue
         r = _read_result(p)
         dr = _draft_state(d, iid, source, r)
+        if dr.get("pending_edit_box_ids"):
+            out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "pending_repairs",
+                        "route": dr["route"], "boxes": [], "pending_edit_box_ids": dr["pending_edit_box_ids"]})
+            continue
         out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "ok", "route": dr["route"],
                     "suggested_route": r["decision"]["route"], "override": dr.get("override", False),
                     "override_reason": dr.get("override_reason"), "draft_saved": dr["saved"], "result_id": r["result_id"],

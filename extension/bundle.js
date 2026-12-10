@@ -1,10 +1,10 @@
-/** AutoCVAT v2.22.0 — BBox and PAL assessment review. */
+/** AutoCVAT v2.23.0 — BBox and PAL assessment review. */
 (function () {
     'use strict';
     window.__AUTOCVAT_CLEANUP__?.();
     document.getElementById('autocvat-widget-root')?.remove();
     document.getElementById('autocvat-styles')?.remove();
-    const APP_VERSION = '2.22.0';
+    const APP_VERSION = '2.23.0';
     const CONFIG = {serverUrl: localStorage.getItem('autocvat_server_url') || 'http://127.0.0.1:5000'};
     const state = {labels: [], job: null, preview: null, imageUrl: null, busy: false};
     const UNDO_KEY = 'autocvat_bbox_undo_v1';
@@ -55,6 +55,8 @@
     };
     const root = document.createElement('section');
     root.id = 'autocvat-widget-root';
+    root.dataset.wide = 'true';
+    root.dataset.tab = 'ace';
     root.innerHTML = `
         <header id="autocvat-drag-handle" class="autocvat-header">
             <div class="autocvat-title">
@@ -86,18 +88,52 @@
                 <div id="autocvat-tab-ace" class="autocvat-tab-panel">
                     <div class="autocvat-card">
                         <div class="autocvat-card-head">
-                            <h3>2. Đánh giá pre-label &amp; review (ACE)</h3>
+                            <h3>Đánh giá nhãn</h3>
                             <span class="autocvat-pill">PAL / ACE</span>
                         </div>
-                        <p class="note">Backend chấm bằng pipeline PAL/ACE đã khóa (S1 + CLC + policy của profile). Thiếu hoặc lệch checkpoint/policy/class mapping thì báo lỗi, không tự đổi tham số. Mọi ảnh vẫn cần người review; không tự xóa.</p>
-                        <label>Bộ chấm (profile) <select id="autocvat-ace-profile"><option value="">Chờ kết nối server</option></select></label>
+                        <p class="note">Chọn nguồn nhãn → chấm điểm và công sửa → xem ảnh, duyệt từng box.</p>
+                        <label>1. Nhãn cần đánh giá <select id="autocvat-review-source">
+                            <option value="cvat">Nhãn đang có trên CVAT</option>
+                            <option value="xml">Tải annotation XML lên</option>
+                        </select></label>
+                        <p id="autocvat-review-source-help" class="note">Ảnh và nhãn lấy từ Job CVAT đang mở.</p>
+                        <label id="autocvat-review-upload" hidden>Chọn annotation XML <input id="autocvat-xml-file" type="file" accept=".xml"></label>
+                        <details class="autocvat-subcard"><summary>Bộ chấm &amp; cấu hình</summary>
+                        <label>Bộ chấm <select id="autocvat-ace-profile"><option value="">Chờ kết nối</option></select></label>
                         <p id="autocvat-ace-profile-info" class="note"></p>
+                        <details><summary>Chi tiết kỹ thuật</summary><p id="autocvat-ace-profile-tech" class="note"></p><p id="autocvat-ace-provenance" class="note"></p></details>
+                        </details>
                         <div class="autocvat-btn-grid">
-                            <button id="autocvat-ace-eval-job" class="primary">Đánh giá dataset (cả Job)</button>
-                            <button id="autocvat-ace-eval-frame">Đánh giá ảnh hiện tại</button>
+                            <button id="autocvat-ace-eval-job" class="primary">2. Chấm cả Job</button>
+                            <button id="autocvat-ace-eval-frame">Chấm ảnh đang mở</button>
                         </div>
-                        <button id="autocvat-ace-open-upload" title="Mở ACE Review trên server: upload ảnh + annotation, chấm, chọn Full/Hybrid/Manual, rồi mới xác nhận áp dụng vào CVAT">Upload ảnh + annotation (không cần Job)</button>
-                        <button id="autocvat-ace-live-score" title="Ảnh không có trong S1: server chạy checkpoint của profile và bộ trích pre_nms_count đã đối chiếu">Chấm ảnh mới (chạy detector của profile)</button>
+                        <button id="autocvat-xml-stop" type="button">Dừng chấm</button>
+                        <div id="autocvat-xml-panel" class="autocvat-subcard" hidden>
+                            <h3>3. Xem kết quả &amp; duyệt nhãn</h3>
+                            <p id="autocvat-review-results-help" class="note">Công sửa được tính trên nhãn gốc, trước khi chọn giữ hoặc loại box.</p>
+                            <details class="autocvat-subcard"><summary>Tác vụ phiên</summary>
+                            <div class="autocvat-btn-row">
+                                <button id="autocvat-xml-upload" type="button">Nạp XML</button>
+                                <button id="autocvat-xml-all" type="button">Chấm tất cả</button>
+                            </div>
+                            </details>
+                            <p id="autocvat-xml-status" class="note" role="status" aria-live="polite"></p>
+                            <div id="autocvat-review-dataset-summary"></div>
+                            <details class="autocvat-subcard"><summary>Danh sách ảnh</summary><div id="autocvat-xml-list" class="autocvat-scroll"></div></details>
+                            <div class="autocvat-btn-row">
+                                <button id="autocvat-review-prev" type="button">← Ảnh trước</button>
+                                <span id="autocvat-review-position" class="note"></span>
+                                <button id="autocvat-review-next" type="button">Ảnh sau →</button>
+                            </div>
+                            <div id="autocvat-xml-preview"></div>
+                        </div>
+                        <details class="autocvat-subcard"><summary>PAL/CLC · tác vụ cũ</summary>
+                        <button id="autocvat-ace-open-upload">Mở phiên XML đã lưu</button>
+                        <div class="autocvat-btn-row">
+                            <button id="autocvat-ace-legacy-job">Chấm prediction PAL cả Job</button>
+                            <button id="autocvat-ace-legacy-frame">Chấm prediction PAL ảnh này</button>
+                        </div>
+                        <button id="autocvat-ace-live-score" title="Tạo và chấm nhãn bằng model của bộ chấm">Chấm ảnh mới</button>
                         <div id="autocvat-ace-live" class="ace-box" hidden aria-live="polite"></div>
                         <div class="autocvat-row autocvat-row-compact">
                             <label>Lần đánh giá đã lưu <select id="autocvat-ace-evals"><option value="">—</option></select></label>
@@ -110,10 +146,11 @@
                         <label class="autocvat-file-label">Nhập scores.jsonl ACE đã có <input id="autocvat-ace-import" type="file" accept=".jsonl"></label>
                         <div class="autocvat-progress-strip">
                             <p id="autocvat-ace-progress" role="status">Chưa chọn lần đánh giá.</p>
-                            <p id="autocvat-ace-provenance" class="note"></p>
                         </div>
+                        </details>
                     </div>
-
+                    <details id="autocvat-review-legacy-results" class="autocvat-subcard"><summary>Kết quả PAL/CLC đã lưu</summary>
+                    <p class="note">Lịch sử chấm prediction PAL trước đây. Chấm nhãn CVAT/XML bằng phần chính bên trên.</p>
                     <div id="autocvat-ace-queue-box" class="autocvat-card" hidden>
                         <div class="autocvat-card-head">
                             <h3>Hàng đợi review</h3>
@@ -145,11 +182,31 @@
                         <div class="autocvat-card-head">
                             <h3 id="autocvat-ace-image-title"></h3>
                         </div>
+                        <div class="review-workspace">
+                            <section class="review-preview" aria-label="Preview ảnh và box">
+                        <div class="autocvat-row autocvat-check autocvat-toolbar">
+                            <label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm</label>
+                            <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần xem</label>
+                            <label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label>
+                            <button id="autocvat-ace-zoom-reset" class="autocvat-btn-fit">Toàn ảnh</button>
+                        </div>
+                        <div class="preview-toolbar" role="toolbar" aria-label="Thu phóng preview ACE">
+                            <button id="autocvat-ace-preview-out" type="button" aria-label="Thu nhỏ preview">−</button>
+                            <span id="autocvat-ace-preview-scale">100%</span>
+                            <button id="autocvat-ace-preview-in" type="button" aria-label="Phóng to preview">+</button>
+                            <button id="autocvat-ace-preview-fit" type="button">Vừa box</button>
+                            <span id="autocvat-ace-preview-focus" class="note">Toàn bộ box</span>
+                        </div>
+                        <div id="autocvat-ace-canvas" class="autocvat-canvas-frame"></div>
+                        <p id="autocvat-ace-legend" class="note autocvat-legend"></p>
+                            </section>
+                            <section class="review-sidebar" aria-label="Đánh giá nhãn và công sửa">
+                                <h3>Công sửa nếu dùng nguyên nhãn ảnh này</h3>
+                                <div id="autocvat-ace-review-summary" class="review-metrics" aria-live="polite"></div>
                         <div id="autocvat-ace-ops" class="ace-ops" hidden>
                             <div class="ace-ops-head"><span id="autocvat-ace-ops-badge" class="ace-ops-badge"></span></div>
                             <p id="autocvat-ace-ops-why" class="ace-ops-why"></p>
                             <p id="autocvat-ace-ops-warning" class="note"></p>
-                            <ul id="autocvat-ace-ops-effort" class="ace-ops-effort"></ul>
                             <p id="autocvat-ace-ops-counts" class="ace-ops-counts" aria-live="polite"></p>
                             <p id="autocvat-ace-ops-notice" class="ace-ops-notice" aria-live="polite"></p>
                             <p id="autocvat-ace-ops-manual" class="ace-ops-manual-note" hidden>Không dùng pre-label của ảnh này. Bạn sẽ vẽ lại trên CVAT.
@@ -168,30 +225,13 @@
                                 <summary>Chi tiết kỹ thuật</summary>
                                 <div class="autocvat-subcard-body note">
                                     <div id="autocvat-ace-ops-tech"></div>
+                                    <ul id="autocvat-ace-ops-effort" class="ace-ops-effort"></ul>
                                     <p id="autocvat-ace-route" class="autocvat-route-banner"></p>
                                 </div>
                             </details>
                         </div>
-                        <div class="autocvat-row autocvat-check autocvat-toolbar">
-                            <label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm</label>
-                            <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần xem</label>
-                            <label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label>
-                            <button id="autocvat-ace-zoom-reset" class="autocvat-btn-fit">Toàn ảnh</button>
-                        </div>
-                        <div id="autocvat-ace-canvas" class="autocvat-canvas-frame"></div>
-                        <p id="autocvat-ace-legend" class="note autocvat-legend"></p>
-                        <div id="autocvat-ace-boxes" class="autocvat-scroll"></div>
-                        <div id="autocvat-ace-box-detail" class="note autocvat-detail-box"></div>
-                        <div class="autocvat-btn-row">
-                            <button id="autocvat-ace-start-review">Bắt đầu review ảnh</button>
-                            <button id="autocvat-ace-confirm-review" class="primary">Xác nhận đã review ảnh</button>
-                            <button id="autocvat-ace-sync">Đồng bộ lại với CVAT</button>
-                        </div>
-                        <p id="autocvat-ace-observed" class="note"></p>
-
-                        <details class="autocvat-subcard" open>
-                            <summary>Công sửa dự kiến &amp; vùng nghi thiếu box</summary>
-                            <div class="autocvat-subcard-body">
+                                <details class="autocvat-subcard"><summary>Chi tiết công sửa &amp; vật nghi thiếu</summary>
+                                    <div class="autocvat-subcard-body">
                                 <div id="autocvat-correction-counts" class="ace-box" aria-live="polite"></div>
                                 <div id="autocvat-correction-reference" class="note"></div>
                                 <div id="autocvat-correction-observed" class="note"></div>
@@ -203,19 +243,32 @@
                                     <button id="autocvat-correction-add-recheck">Kiểm tra thao tác thêm/hoàn tác dang dở</button>
                                     <button id="autocvat-correction-add-undo">Hoàn tác lần thêm ứng viên gần nhất</button>
                                 </div>
-                            </div>
-                        </details>
+                                    </div>
+                                </details>
+                                <h3>Chọn box</h3>
+                        <div id="autocvat-ace-boxes" class="autocvat-scroll"></div>
+                        <div id="autocvat-ace-box-detail" class="note autocvat-detail-box"></div>
+                        <div class="autocvat-btn-row">
+                            <button id="autocvat-ace-start-review">Bắt đầu review ảnh</button>
+                            <button id="autocvat-ace-confirm-review" class="primary">Xác nhận đã review ảnh</button>
+                            <button id="autocvat-ace-sync">Đồng bộ lại với CVAT</button>
+                        </div>
+                        <p id="autocvat-ace-observed" class="note"></p>
+
+                            </section>
+                        </div>
                     </div>
 
                     <div id="autocvat-ace-delete-box" class="autocvat-card autocvat-card-danger" hidden>
                         <div class="autocvat-card-head">
-                            <h3>Box đã chọn để xóa</h3>
-                            <span class="autocvat-pill autocvat-pill-danger">DELETE</span>
+                            <h3>Chờ xác nhận xóa</h3>
+                            <span class="autocvat-pill autocvat-pill-danger">CHƯA XÓA</span>
                         </div>
                         <p id="autocvat-ace-selection" class="note"></p>
+                        <details><summary>Xem danh sách</summary><p id="autocvat-ace-selection-detail" class="note"></p></details>
                         <div class="autocvat-btn-row">
-                            <button id="autocvat-ace-delete" class="danger">Xem lại &amp; xác nhận xóa</button>
-                            <button id="autocvat-ace-clear-selection">Bỏ chọn tất cả</button>
+                            <button id="autocvat-ace-delete" class="danger">Xác nhận xóa</button>
+                            <button id="autocvat-ace-clear-selection">Hủy chọn</button>
                         </div>
                     </div>
 
@@ -226,6 +279,7 @@
                         </div>
                         <p id="autocvat-ace-op-status" class="ace-op" role="status" aria-live="polite"></p>
                     </div>
+                    </details>
                 </div>
 
                 <!-- TAB: PRE-LABEL BBOX (MỤC 1) -->
@@ -236,8 +290,15 @@
                             <span class="autocvat-pill">FULL / HYBRID / MANUAL</span>
                         </div>
                         <p class="note">Luồng: A. tạo pre-label và chấm → B. xem tuyến đề xuất → C. xem trước bản nháp → D. xác nhận rồi mới ghi CVAT. Chỉ thêm shape mới; không xóa annotation đã có, không đánh dấu Job hoàn thành.</p>
-                        <div id="autocvat-ops-policy" class="autocvat-info-box ops-preflight">Chưa kiểm tra cấu hình profile (detector, bộ trích, scorer, estimator, policy).</div>
-                        <button id="autocvat-ops-frame" class="primary autocvat-btn-full">A. Tạo pre-label &amp; chấm frame hiện tại (detector của profile)</button>
+                        <div class="prelabel-action-head">
+                            <p id="autocvat-ops-model-status" class="model-status" role="status" aria-live="polite">Model tạo nhãn: đang kiểm tra…</p>
+                            <button id="autocvat-ops-check" type="button">Kiểm tra lại</button>
+                        </div>
+                        <p id="autocvat-ops-capability" class="note" role="status"></p>
+                        <details class="autocvat-subcard"><summary>Chi tiết cấu hình</summary>
+                            <div id="autocvat-ops-policy" class="autocvat-subcard-body ops-preflight"></div>
+                        </details>
+                        <button id="autocvat-ops-frame" class="primary autocvat-btn-full">Tạo pre-label &amp; chấm ảnh</button>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ops-job">Chấm &amp; định tuyến cả Job</button>
                             <button id="autocvat-ops-stop" class="danger">Dừng</button>
@@ -250,10 +311,32 @@
                             <h3 id="autocvat-ops-title">B. Tuyến đề xuất</h3>
                             <span id="autocvat-ops-badge" class="ops-badge"></span>
                         </div>
-                        <div id="autocvat-ops-stages" class="autocvat-info-box ops-stages" role="status"></div>
+                        <div class="review-workspace">
+                            <section class="review-preview" aria-label="Preview ảnh và box">
+                        <h3>Bản nháp</h3>
+                        <label class="autocvat-check"><input id="autocvat-ops-show-raw" type="checkbox"> Xem nhãn gốc</label>
+                        <div class="preview-toolbar" role="toolbar" aria-label="Thu phóng preview nhãn">
+                            <button id="autocvat-ops-preview-out" type="button" aria-label="Thu nhỏ preview">−</button>
+                            <span id="autocvat-ops-preview-scale">100%</span>
+                            <button id="autocvat-ops-preview-in" type="button" aria-label="Phóng to preview">+</button>
+                            <button id="autocvat-ops-preview-fit" type="button">Vừa box</button>
+                            <button id="autocvat-ops-preview-reset" type="button">Toàn ảnh</button>
+                        </div>
+                        <p id="autocvat-ops-preview-focus" class="note">Chọn box để xem riêng · lăn để zoom, kéo để di chuyển</p>
+                        <div id="autocvat-ops-canvas" class="autocvat-canvas-frame"></div>
+                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ KHÔNG GỬI</span> <span class="ops-key" data-d="raw">━ GỐC / CHƯA CHẤM (chỉ xem)</span></p>
+                            </section>
+                            <section class="review-sidebar" aria-label="Đánh giá nhãn và chọn box">
+                                <h3>Công sửa nếu dùng nguyên nhãn ảnh này</h3>
+                                <div id="autocvat-ops-scorecards" class="review-metrics" aria-live="polite"></div>
+                        <details><summary>Chi tiết kỹ thuật</summary>
+                            <div id="autocvat-ops-stages" class="autocvat-info-box ops-stages" role="status"></div>
+                            <ul id="autocvat-ops-reasons" class="ops-reasons"></ul>
+                            <p id="autocvat-ops-tech-metrics" class="note"></p>
+                        </details>
+                        <p id="autocvat-ops-why" class="note"></p>
                         <p id="autocvat-ops-validation" class="note"></p>
-                        <ul id="autocvat-ops-reasons" class="ops-reasons"></ul>
-                        <div id="autocvat-ops-metrics" class="autocvat-info-box"></div>
+                        <details><summary>Chi tiết đánh giá</summary><div id="autocvat-ops-metrics" class="note"></div></details>
                         <div class="autocvat-row">
                             <label>Tuyến áp dụng <select id="autocvat-ops-route">
                                 <option value="Full">Full: dùng toàn bộ pre-label</option>
@@ -261,19 +344,23 @@
                                 <option value="Manual">Manual: không dùng pre-label</option>
                             </select></label>
                         </div>
-                        <label>Lý do override (bắt buộc khi đổi tuyến/chọn lại box) <input id="autocvat-ops-override-reason" type="text" maxlength="300"></label>
-                        <h3>C. Xem trước bản nháp</h3>
-                        <label class="autocvat-check"><input id="autocvat-ops-show-raw" type="checkbox"> Xem prediction gốc (chưa lọc)</label>
-                        <div id="autocvat-ops-canvas" class="autocvat-canvas-frame"></div>
-                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ KHÔNG GỬI</span> <span class="ops-key" data-d="raw">━ GỐC / CHƯA CHẤM (chỉ xem)</span></p>
                         <p id="autocvat-ops-counts" class="autocvat-info-box"></p>
                         <div id="autocvat-ops-boxes" class="ops-boxes"></div>
-                        <h3>D. Xác nhận</h3>
+                        <button id="autocvat-xml-accept-repairs" type="button" hidden>Duyệt các gợi ý sửa…</button>
+                        <div id="autocvat-ops-missing" class="ops-boxes"></div>
+                        <h3>Áp dụng vào CVAT</h3>
+                        <label id="autocvat-ops-reason-wrap" class="ops-reason" hidden>Lý do chọn khác đề xuất
+                            <input id="autocvat-ops-override-reason" type="text" maxlength="300" placeholder="Ví dụ: đã kiểm tra và giữ thêm 2 box" aria-describedby="autocvat-ops-reason-help">
+                            <span id="autocvat-ops-reason-help" class="note">Cần ghi lý do khi đổi tuyến hoặc chọn lại box.</span>
+                        </label>
+                        <button id="autocvat-xml-save" type="button" hidden>Lưu nháp</button>
                         <button id="autocvat-ops-apply" class="primary autocvat-btn-full">Xem trước và đưa toàn bộ pre-label vào CVAT</button>
-                        <p id="autocvat-ops-op" class="note" role="status"></p>
+                        <p id="autocvat-ops-op" class="note" role="status" aria-live="polite"></p>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ops-recheck" hidden>Kiểm tra thao tác dang dở</button>
                             <button id="autocvat-ops-undo">Hoàn tác lần áp dụng gần nhất</button>
+                        </div>
+                            </section>
                         </div>
                     </div>
 
@@ -287,16 +374,18 @@
                         <div id="autocvat-ops-list" class="ops-list"></div>
                     </div>
 
-                    <div class="autocvat-card">
+                    <details id="autocvat-predict-advanced" class="autocvat-card autocvat-subcard">
+                        <summary>Nâng cao · detector tùy chọn (/predict)</summary>
+                        <div class="autocvat-subcard-body">
                         <div class="autocvat-card-head">
-                            <h3>1. Pre-label BBox</h3>
+                            <h3>Thử model khác</h3>
                             <span class="autocvat-pill">DETECTOR</span>
                         </div>
                         <div class="autocvat-info-box">
                             <p id="autocvat-job-info">Mở một Job CVAT, sau đó bấm Nạp Job.</p>
                         </div>
                         <button id="autocvat-load-job">Nạp Job / nhãn</button>
-                        <label>Model đã cài <select id="autocvat-model"><option value="">Chờ kết nối server</option></select></label>
+                        <label>Model tùy chọn đã cài <select id="autocvat-model"><option value="">Chờ kết nối server</option></select></label>
                         <div class="autocvat-row">
                             <label>Frame <input id="autocvat-frame" type="number" min="0" step="1"></label>
                             <button id="autocvat-current-frame" class="autocvat-btn-fit">Lấy frame hiện tại</button>
@@ -306,8 +395,9 @@
                             <label>IoU NMS <input id="autocvat-iou" type="number" value="0.65" min="0.01" max="1" step="0.01"></label>
                         </div>
                         <button id="autocvat-predict" class="autocvat-btn-full">Chạy detector đã chọn → xem preview</button>
-                        <p class="note">Confidence không phải độ chính xác. Prediction của model tùy chọn chưa chấm được bằng CLC (thiếu pre_nms_count có nguồn gốc), nên chỉ được đề xuất Manual; Full/Hybrid cần dùng nút A ở trên.</p>
-                    </div>
+                        <p class="note">Model tùy chọn chỉ tạo prediction để xem. Muốn chấm và chọn Full/Hybrid, dùng nút Tạo pre-label &amp; chấm ảnh ở trên.</p>
+                        </div>
+                    </details>
 
                     <div id="autocvat-preview" class="autocvat-card" hidden>
                         <div class="autocvat-card-head">
@@ -388,7 +478,15 @@
                 <span>TEAM A-005 • CRACK THE EGG</span>
                 <span class="autocvat-footer-tag">PAL / ACE REVIEW</span>
             </footer>
-        </div>`;
+        </div>
+        <button type="button" id="autocvat-resize-n" class="widget-resize-handle" data-edge="n" aria-label="Kéo cạnh trên để đổi chiều cao" title="Kéo để đổi chiều cao"></button>
+        <button type="button" id="autocvat-resize-s" class="widget-resize-handle" data-edge="s" aria-label="Kéo cạnh dưới để đổi chiều cao" title="Kéo để đổi chiều cao"></button>
+        <button type="button" id="autocvat-resize-e" class="widget-resize-handle" data-edge="e" aria-label="Kéo cạnh phải để đổi chiều rộng" title="Kéo để đổi chiều rộng"></button>
+        <button type="button" id="autocvat-resize-w" class="widget-resize-handle" data-edge="w" aria-label="Kéo cạnh trái để đổi chiều rộng" title="Kéo để đổi chiều rộng"></button>
+        <button type="button" id="autocvat-resize-nw" class="widget-resize-handle" data-edge="nw" aria-label="Kéo góc trên trái để đổi kích thước" title="Kéo để đổi kích thước"></button>
+        <button type="button" id="autocvat-resize-ne" class="widget-resize-handle" data-edge="ne" aria-label="Kéo góc trên phải để đổi kích thước" title="Kéo để đổi kích thước"></button>
+        <button type="button" id="autocvat-resize-sw" class="widget-resize-handle" data-edge="sw" aria-label="Kéo góc dưới trái để đổi kích thước" title="Kéo để đổi kích thước"></button>
+        <button type="button" id="autocvat-resize-se" class="widget-resize-handle" data-edge="se" aria-label="Kéo góc dưới phải để đổi kích thước" title="Kéo để đổi kích thước"></button>`;
 
     const styles = document.createElement('style');
     styles.id = 'autocvat-styles';
@@ -399,10 +497,13 @@
         }
         #autocvat-widget-root {
             position: fixed;
+            display:flex;
+            flex-direction:column;
             right: 18px;
             top: 64px;
             width: 510px;
-            max-width: calc(100vw - 24px);
+            max-width: calc(100vw - 16px);
+            max-height:calc(100vh - 16px);
             z-index: 2147483000;
             background-color: #fafaf9;
             background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
@@ -419,16 +520,32 @@
             overflow: hidden;
         }
         #autocvat-widget-root[data-wide="true"] {
-            width: 780px;
+            width: 1280px;
         }
         #autocvat-widget-root[data-collapsed="true"] {
-            width: fit-content;
+            width: fit-content !important;
+            height:auto !important;
             min-width: 240px;
             box-shadow: 4px 4px 0px #000000;
         }
         #autocvat-widget-root[data-collapsed="true"] .autocvat-header {
             border-bottom: none;
         }
+        #autocvat-widget-root > #autocvat-body { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+        #autocvat-widget-root .autocvat-header, #autocvat-widget-root .autocvat-tabs, #autocvat-widget-root .autocvat-footer { flex-shrink:0; }
+        #autocvat-widget-root[data-resizing="true"] { user-select:none; }
+        #autocvat-widget-root button.widget-resize-handle { position:absolute; z-index:5; border:0; border-radius:0; padding:0; margin:0; min-width:0; min-height:0; background:transparent; box-shadow:none !important; transform:none !important; touch-action:none; }
+        #autocvat-widget-root button.widget-resize-handle:hover { background:#fbbf2466; transform:none; box-shadow:none; }
+        #autocvat-widget-root button.widget-resize-handle:focus-visible { outline:2px solid #2563eb; outline-offset:-2px; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="n"] { top:0; left:16px; right:16px; height:6px; cursor:ns-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="s"] { bottom:0; left:16px; right:16px; height:6px; cursor:ns-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="w"] { left:0; top:16px; bottom:16px; width:6px; cursor:ew-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="e"] { right:0; top:16px; bottom:16px; width:6px; cursor:ew-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="nw"] { top:0; left:0; width:16px; height:16px; cursor:nwse-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="ne"] { top:0; right:0; width:16px; height:16px; cursor:nesw-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="sw"] { bottom:0; left:0; width:16px; height:16px; cursor:nesw-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="se"] { bottom:0; right:0; width:16px; height:16px; cursor:nwse-resize; background:repeating-linear-gradient(135deg,transparent 0 3px,#64748b 3px 5px); }
+        #autocvat-widget-root[data-collapsed="true"] .widget-resize-handle { display:none; }
         #autocvat-widget-root * {
             box-sizing: border-box;
             font-family: var(--autocvat-font-body);
@@ -593,7 +710,8 @@
         /* Body & Status Banner */
         #autocvat-widget-root .autocvat-body-inner {
             padding: 11px;
-            max-height: calc(100vh - 185px);
+            flex:1 1 auto;
+            min-height:0;
             overflow-y: auto;
         }
         #autocvat-widget-root .autocvat-motto-banner {
@@ -998,19 +1116,93 @@
         #autocvat-widget-root .ops-badge[data-route="Manual"] { background: #e5e7eb; }
         #autocvat-widget-root .ops-reasons { margin: 4px 0 4px 16px; padding: 0; font-size: 12px; }
         #autocvat-widget-root .ops-boxes { max-height: 220px; overflow: auto; font-size: 12px; }
-        #autocvat-widget-root .ops-box-row { display: flex; gap: 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid #e5e7eb; }
+        #autocvat-widget-root .ops-box-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid #e5e7eb; }
         #autocvat-widget-root .ops-box-row[data-d="exclude"] { color: #6b7280; }
         #autocvat-widget-root .ops-list { max-height: 200px; overflow: auto; font-size: 12px; }
         #autocvat-widget-root .ops-list button { display: block; width: 100%; text-align: left; margin: 2px 0; }
         #autocvat-widget-root .ops-key { margin-right: 8px; font-weight: 600; }
         #autocvat-widget-root .ops-box-row[data-active="true"] { background: #e0f2fe; }
         #autocvat-widget-root .ops-box-row[data-d="unscored"] { color: #1e3a8a; }
+        /* Clear choices, scoped to the widget so CVAT controls stay untouched. */
+        #autocvat-widget-root .review-box-card { display:block; margin:8px 0; padding:12px; border:1px solid #dbe2ea; border-left:3px solid #cbd5e1; border-radius:10px; background:#fff; color:#172033; box-shadow:0 2px 6px #0f172a08; min-width:0; }
+        #autocvat-widget-root .review-box-card[data-selection="keep"] { border-left-color:#16a34a; }
+        #autocvat-widget-root .review-box-card[data-selection="review"] { border-left-color:#f59e0b; background:#fffcf5; }
+        #autocvat-widget-root .review-box-card[data-selection="remove"] { border-left-color:#94a3b8; background:#f8fafc; }
+        #autocvat-widget-root .review-box-card[data-selection="pending"] { border-left-color:#dc2626; background:#fff7f7; }
+        #autocvat-widget-root .review-box-card[data-active="true"] { outline:2px solid #93c5fd; outline-offset:1px; }
+        #autocvat-widget-root .review-box-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+        #autocvat-widget-root .review-box-head strong { font-size:13px; }
+        #autocvat-widget-root #autocvat-ops-boxes,
+        #autocvat-widget-root #autocvat-ace-boxes { max-height:420px; overflow:auto; overscroll-behavior:contain; padding:2px 4px; scrollbar-gutter:stable; }
+        #autocvat-widget-root .review-score { font-size:11px; font-weight:700; border-radius:20px; padding:3px 8px; background:#eef2ff; color:#3730a3; }
+        #autocvat-widget-root .review-selection-label { font-size:11px; color:#64748b; margin:4px 0 8px; }
+        #autocvat-widget-root .review-choices { display:flex; flex-wrap:wrap; gap:4px; padding:4px; margin:8px 0; border-radius:9px; background:#eef2f6; }
+        #autocvat-widget-root .review-choices .review-choice { flex:1 1 100px; min-width:0; min-height:36px; margin:0; padding:6px 8px; border:1px solid transparent; border-radius:6px; background:transparent; box-shadow:none; color:#64748b; font-size:12px; line-height:1.35; font-weight:650; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="keep"] { background:#fff; border-color:#86efac; color:#15803d; box-shadow:0 1px 3px #0f172a0d; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="keep"]::before { content:'✓ '; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="remove"] { background:#fff; border-color:#fca5a5; color:#b91c1c; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="remove"]::before { content:'− '; }
+        #autocvat-widget-root .review-choice:hover:not(:disabled) { background:#fff; }
+        #autocvat-widget-root .review-choices .review-choice:focus-visible { outline:2px solid #2563eb; outline-offset:2px; box-shadow:none; }
+        #autocvat-widget-root .review-choices .review-choice:active { transform:none; box-shadow:none; }
+        #autocvat-widget-root .review-choices .review-choice-reset { flex-basis:100%; font-size:11px; border:0; box-shadow:none; margin:0; padding:3px; background:transparent; color:#64748b; }
+        #autocvat-widget-root .review-box-tools { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+        #autocvat-widget-root .review-box-tools button { border:1px solid #dbe2ea; box-shadow:none; font-size:11px; padding:5px 8px; border-radius:6px; margin:0; }
+        #autocvat-widget-root .review-box-card > .note { margin:5px 0; line-height:1.45; }
+        #autocvat-widget-root .ops-box-row input[type="checkbox"] { width:17px; min-width:17px; max-width:17px; height:17px; flex:0 0 17px; margin:0; padding:0; box-shadow:none; accent-color:#16a34a; }
+        #autocvat-widget-root #autocvat-ops-missing .ops-box-row { flex-wrap:nowrap; align-items:flex-start; gap:9px; padding:10px 8px; border-radius:7px; background:#fffaf0; margin:5px 0; }
+        #autocvat-widget-root #autocvat-ops-missing { max-height:44vh; }
+        #autocvat-widget-root .missing-candidate { background:#f0fdfa; border:1px solid #99f6e4; padding:12px; border-radius:9px; margin:8px 0; }
+        #autocvat-widget-root .missing-candidate[data-active="true"] { border-color:#0d9488; box-shadow:0 0 0 1px #0d9488; }
+        #autocvat-widget-root .review-repair-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+        #autocvat-widget-root .review-repair-actions button { flex:1 1 120px; border:1px solid #cbd5e1; background:#fff; box-shadow:none; margin:0; padding:7px 8px; border-radius:6px; font-size:11px; }
+        #autocvat-widget-root .ops-reason { display:block; padding:9px; margin:8px 0; background:#fffbeb; border:1px solid #fcd34d; border-radius:7px; }
+        #autocvat-widget-root .ops-reason[hidden] { display:none; }
+        #autocvat-widget-root .ops-reason input[aria-invalid="true"] { border-color:#dc2626; box-shadow:0 0 0 1px #dc2626; }
+        #autocvat-widget-root #autocvat-ops-op:not(:empty) { padding:9px; border-radius:7px; background:#eff6ff; border:1px solid #bfdbfe; }
+        #autocvat-widget-root #autocvat-ops-op[data-error="true"] { background:#fff1f2; border-color:#fda4af; color:#b91c1c; font-weight:700; }
         #autocvat-widget-root .ops-outcome { font-weight: 700; margin-bottom: 4px; }
         #autocvat-widget-root .ops-stages div, #autocvat-widget-root .ops-preflight div { font-size: 12px; margin: 1px 0; }
         #autocvat-ops-canvas rect[data-active="true"] { stroke-width: 6; }
         #autocvat-ops-canvas { position: relative; }
         #autocvat-ops-canvas img { width: 100%; display: block; }
-        #autocvat-ops-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        #autocvat-ops-canvas svg { position:static; width:100%; height:auto; display:block; }
+        #autocvat-widget-root #autocvat-ops-canvas svg,
+        #autocvat-widget-root #autocvat-ace-canvas svg { touch-action:none; user-select:none; cursor:grab; }
+        #autocvat-widget-root #autocvat-ops-canvas svg:active,
+        #autocvat-widget-root #autocvat-ace-canvas svg:active { cursor:grabbing; }
+        #autocvat-widget-root .preview-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0; }
+        #autocvat-widget-root .preview-toolbar button { min-height:30px; padding:4px 9px; margin:0; border:1px solid #cbd5e1; border-radius:6px; box-shadow:none; font-size:12px; }
+        #autocvat-widget-root .preview-toolbar span { font-size:11px; min-width:38px; text-align:center; }
+        #autocvat-widget-root .prelabel-action-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0; }
+        #autocvat-widget-root .prelabel-action-head button { flex:0 0 auto; margin:0; padding:6px 10px; font-size:11px; box-shadow:none; }
+        #autocvat-widget-root .model-status { margin:0; padding:9px 12px; border-radius:8px; background:#eff6ff; color:#1e40af; font-size:13px; }
+        #autocvat-widget-root .model-status[data-state="ready"] { background:#ecfdf5; color:#166534; }
+        #autocvat-widget-root .model-status[data-state="error"] { background:#fff1f2; color:#9f1239; }
+        #autocvat-widget-root .review-workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
+        #autocvat-widget-root[data-wide="true"] .review-workspace { grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr); }
+        #autocvat-widget-root .review-preview, #autocvat-widget-root .review-sidebar { min-width:0; }
+        #autocvat-widget-root[data-wide="true"] .review-preview { position:sticky; top:0; }
+        #autocvat-widget-root .review-sidebar { padding:14px; background:#fff; border:1px solid #cbd5e1; border-radius:10px; }
+        #autocvat-widget-root .review-sidebar > h3 { font-size:15px; margin:0 0 10px; }
+        #autocvat-widget-root .review-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:8px 0 12px; }
+        #autocvat-widget-root .review-metric { padding:10px 12px; border:1px solid #dbe3ed; background:#f8fafc; border-radius:9px; min-width:0; }
+        #autocvat-widget-root .review-metric span, #autocvat-widget-root .review-metric small { display:block; color:#475569; font-size:11px; }
+        #autocvat-widget-root .review-metric strong { display:block; font-size:22px; line-height:1.4; color:#0f172a; font-variant-numeric:tabular-nums; }
+        #autocvat-widget-root .review-metric[data-metric="total"] { background:#fff7ed; border-color:#fdba74; }
+        #autocvat-widget-root .review-metric[data-metric="total"] strong { color:#9a3412; }
+        #autocvat-widget-root .review-metrics-note { grid-column:1/-1; margin:0; font-weight:500; }
+        #autocvat-widget-root[data-wide="true"] #autocvat-review-dataset-summary .review-metrics { grid-template-columns:repeat(6,minmax(0,1fr)); }
+        #autocvat-widget-root .review-sidebar .review-box-card { padding:12px; border-radius:9px; margin:8px 0; }
+        #autocvat-widget-root .review-sidebar .review-score { font-size:14px; }
+        #autocvat-widget-root .review-sidebar .review-choices button { min-height:38px; }
+        #autocvat-widget-root .review-sidebar #autocvat-ace-boxes,
+        #autocvat-widget-root .review-sidebar #autocvat-ops-boxes { max-height:52vh; }
+        @media (max-width:900px) {
+            #autocvat-widget-root[data-wide="true"] #autocvat-review-dataset-summary .review-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            #autocvat-widget-root[data-wide="true"] .review-workspace { grid-template-columns:minmax(0,1fr); }
+            #autocvat-widget-root[data-wide="true"] .review-preview { position:static; }
+        }
 
         /* Canvas & Preview */
         #autocvat-widget-root .autocvat-canvas-frame {
@@ -1053,6 +1245,7 @@
         .ace-ops-tag[data-kind="original"] { color: #475569; border-style: dashed; }
         #autocvat-ace-canvas svg {
             width: 100%;
+            height: auto;
             display: block;
             background: #0f172a;
         }
@@ -1156,6 +1349,10 @@
             border-style: dashed;
             background: #fef2f2;
         }
+        #autocvat-widget-root .ace-box.review-box-card { border:1px solid #dbe2ea; border-left-width:3px; border-radius:10px; box-shadow:0 2px 6px #0f172a08; padding:12px; }
+        #autocvat-widget-root .ace-box.review-box-card[data-active="true"] { background:#fff; border-color:#93c5fd; box-shadow:0 0 0 1px #93c5fd; }
+        #autocvat-widget-root .ace-box.review-box-card[data-state="selected"] { background:#fff7f7; border-left-color:#dc2626; }
+        #autocvat-widget-root .ace-box.review-box-card[data-selection="keep"] { border-left-color:#16a34a; }
         #autocvat-widget-root .ace-state {
             font-weight: 800;
             color: #991b1b;
@@ -1229,6 +1426,7 @@
         /* Footer */
         #autocvat-widget-root .autocvat-footer {
             padding: 6px 11px;
+            padding-right:26px;
             background: #e2e8f0;
             border-top: 2px solid #000000;
             font-size: 9.5px;
@@ -1264,8 +1462,10 @@
         }
     }
     const TAB_NAMES = ['ace', 'prelabel', 'report', 's2', 'config'];
+    const tabHooks = {};
     function switchTab(name) {
         if (!TAB_NAMES.includes(name)) return;
+        root.dataset.tab = name;
         for (const tab of TAB_NAMES) {
             const panel = element('tab-' + tab);
             const btn = element('tab-btn-' + tab);
@@ -1273,6 +1473,7 @@
             if (btn) btn.dataset.active = String(tab === name);
         }
         try { localStorage.setItem('autocvat_active_tab_v1', name); } catch {}
+        tabHooks[name]?.();
     }
     for (const tab of TAB_NAMES) {
         const btn = element('tab-btn-' + tab);
@@ -1283,6 +1484,81 @@
         if (savedTab && TAB_NAMES.includes(savedTab)) switchTab(savedTab);
     } catch {}
     element('server').value = CONFIG.serverUrl;
+    // Widget geometry only. No inference, annotation or backend access.
+    function installWidgetWindow({root, dragHandle, handles, viewport = window, storage = localStorage, onResize = () => {}}) {
+        const key='autocvat_widget_geometry_v1', margin=8, listeners=[];
+        const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+        const screen=()=>({width:Math.max(1,viewport.innerWidth || 1280),height:Math.max(1,viewport.innerHeight || 800)});
+        const bounds=()=>root.getBoundingClientRect?.() || {left:18,top:64,width:510,height:600};
+        let current,gesture=null;
+        function fit(rect) {
+            const s=screen(),maxW=Math.max(1,s.width-2*margin),maxH=Math.max(1,s.height-2*margin);
+            const width=clamp(rect.width,Math.min(360,maxW),maxW),height=clamp(rect.height,Math.min(300,maxH),maxH);
+            return {width,height,left:clamp(rect.left,margin,Math.max(margin,s.width-margin-width)),
+                top:clamp(rect.top,margin,Math.max(margin,s.height-margin-height))};
+        }
+        function apply(rect) {
+            current=fit(rect);
+            for(const k of ['left','top','width','height'])root.style[k]=`${current[k]}px`;
+            root.style.right='auto';root.dataset.wide=String(current.width>=900);
+            onResize();
+        }
+        function persist() { try{storage.setItem(key,JSON.stringify(current));}catch{} }
+        function on(node,type,fn,options) { node.addEventListener(type,fn,options);listeners.push([node,type,fn,options]); }
+        function finish(event, cancel=false) {
+            if(!gesture || event && event.pointerId!=null && event.pointerId!==gesture.id)return;
+            const g=gesture;gesture=null;
+            if(cancel)apply(g.start);
+            if(g.node.hasPointerCapture?.(g.id))g.node.releasePointerCapture?.(g.id);
+            root.dataset.resizing='false';persist();
+        }
+        function start(event,node,edge) {
+            if(gesture || event.button!==0 || event.isPrimary===false || root.dataset.collapsed==='true' && edge)return;
+            if(!edge && event.target.closest?.('button'))return;
+            gesture={id:event.pointerId,node,edge,start:{...current},x:event.clientX,y:event.clientY};
+            node.setPointerCapture?.(event.pointerId);node.focus?.({preventScroll:true});
+            if(edge)root.dataset.resizing='true';
+            event.preventDefault();event.stopPropagation();
+        }
+        function change(edge,dx,dy,base) {
+            const s=screen(),minW=Math.min(360,Math.max(1,s.width-2*margin)),minH=Math.min(300,Math.max(1,s.height-2*margin));
+            const r={...base},right=base.left+base.width,bottom=base.top+base.height;
+            if(!edge){r.left+=dx;r.top+=dy;return r;}
+            if(edge.includes('e'))r.width=clamp(base.width+dx,minW,Math.max(minW,s.width-margin-base.left));
+            if(edge.includes('s'))r.height=clamp(base.height+dy,minH,Math.max(minH,s.height-margin-base.top));
+            if(edge.includes('w')){r.left=clamp(base.left+dx,margin,right-minW);r.width=right-r.left;}
+            if(edge.includes('n')){r.top=clamp(base.top+dy,margin,bottom-minH);r.height=bottom-r.top;}
+            return r;
+        }
+        function move(event) {
+            if(!gesture || event.pointerId!==gesture.id)return;
+            apply(change(gesture.edge,event.clientX-gesture.x,event.clientY-gesture.y,gesture.start));
+            event.preventDefault();event.stopPropagation();
+        }
+        function bind(node,edge='') {
+            on(node,'pointerdown',e=>start(e,node,edge));on(node,'pointermove',move);
+            on(node,'pointerup',e=>finish(e));on(node,'pointercancel',e=>finish(e,true));
+            on(node,'lostpointercapture',e=>finish(e));
+            if(edge)on(node,'keydown',e=>{
+                const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];
+                if(!delta || root.dataset.collapsed==='true')return;
+                e.preventDefault();e.stopPropagation();apply(change(edge,...delta,current));persist();
+            });
+        }
+        const b=bounds(),s=screen();
+        let saved;
+        try{saved=JSON.parse(storage.getItem(key)||'null');}catch{}
+        const valid=saved && ['left','top','width','height'].every(k=>Number.isFinite(saved[k]));
+        const initialWidth=root.dataset.wide==='true'?1280:b.width;
+        apply(valid?saved:{left:Math.max(margin,s.width-18-Math.min(initialWidth,s.width-16)),top:64,
+            width:initialWidth,height:Math.min(850,s.height-80)});
+        bind(dragHandle);for(const handle of handles)bind(handle,handle.dataset.edge);
+        on(viewport,'resize',()=>{finish(null);apply(current);persist();});
+        on(viewport,'keydown',e=>{if(e.key==='Escape'&&gesture){e.preventDefault();e.stopPropagation();finish(null,true);}});
+        return {getRect:()=>({...current}),reflow:()=>apply(current),
+            toggleWide:()=>{finish(null);apply({...current,width:root.dataset.wide==='true'?510:1280});persist();},
+            destroy:()=>{finish(null);for(const[n,t,f,o]of listeners)n.removeEventListener?.(t,f,o);}};
+    }
     function getJobIdFromUrl() {
         return (window.location.pathname.match(/\/jobs\/(\d+)/) || [])[1] || null;
     }
@@ -1714,12 +1990,15 @@
     // ---- Shared (widget + standalone app): one distinct message per business outcome / stage / component.
     // HTTP 200 never means "scored": only stages.scoring.status 'ok' | 'no_detection' does.
     const ACE_OUTCOME_VI = {
+        ANNOTATION_STALE: 'Điểm cũ: cần chấm lại. Chưa đủ cơ sở để kết luận nhãn đúng.',
         SCORED: 'Đã chấm: có điểm từng box và ước lượng công sửa; xem tuyến đề xuất.',
         NO_DETECTION: 'Đã chấm: detector chạy thật và không có detection. Không coi là ảnh sạch, nên vẽ tay.',
         PREDICTION_UNSCORED: 'Có prediction nhưng CHƯA CHẤM ĐƯỢC: box được hiển thị để xem, không được gửi theo Full/Hybrid.',
         EMPTY_UNSCORED: 'Detector chạy thật, không có detection; chưa chấm được nên không có đánh giá.',
         PRELABEL_NOT_RUN: 'Chưa tạo pre-label (detector chưa chạy). Đây KHÔNG phải ảnh có 0 detection.',
         ANNOTATION_UNSCORED: 'Đã nhận annotation nhưng CHƯA CHẤM ĐƯỢC bằng bộ chấm hiện tại; xem lý do.',
+        ANNOTATION_REVIEWED: 'Đã đối chiếu nhãn tải lên. Khớp model không đồng nghĩa nhãn đúng.',
+        ANNOTATION_REFERENCE_EMPTY: 'Model kiểm tra không có detection để đối chiếu. Chưa có điểm hoặc đề xuất tự động; không kết luận nhãn sai.',
         INPUT_ERROR: 'Đầu vào không hợp lệ.',
         TECHNICAL_ERROR: 'Lỗi kỹ thuật khi tạo pre-label hoặc chấm; xem chi tiết.',
         UNKNOWN: 'Trạng thái chưa xác định.',
@@ -1728,7 +2007,7 @@
     const ACE_STATUS_VI = {ok: 'xong', not_run: 'chưa chạy', no_detection: 'không có detection', blocked: 'bị chặn',
         unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
     const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
-        correction: 'Correction estimator', ops_policy: 'Policy vận hành'};
+        correction: 'Correction estimator', ops_policy: 'Policy vận hành', annotation_review: 'Đánh giá annotation tải lên'};
     const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
         unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
     function aceIsScored(res) {
@@ -1775,15 +2054,58 @@
     const ACE_SCORE_HELP = 'Điểm cao: bộ chấm đánh giá box có khả năng dùng được hơn. Điểm này chưa phải độ chính xác đã đo.';
     const ACE_EFFORT_HELP = 'Một box cần đổi lớp và chỉnh vị trí tính là hai đơn vị sửa. Đây là ước lượng, không phải số phút.';
     const ACE_MODEL_WARNING = 'Đây là đề xuất của mô hình, bạn cần kiểm tra trước khi áp dụng.';
+    function renderReviewMetrics(host, {quality, values = {}, components = {}, available = true, reference = false}) {
+        if (!host) return;
+        host.replaceChildren();
+        const items = [
+            ['total', reference ? 'Tổng thao tác gợi ý' : 'Tổng công sửa dự kiến', values.total_edit_units],
+            ['quality', reference ? 'Điểm khớp model TB' : 'Điểm box trung bình', quality],
+            ['delete_boxes', 'Xóa box', values.delete_boxes],
+            ['relabel_operations', 'Đổi lớp', values.relabel_operations],
+            ['resize_operations', 'Chỉnh vị trí', values.resize_operations],
+            ['add_boxes', 'Thêm box', values.add_boxes],
+        ];
+        for (const [key,label,value] of items) {
+            const component = key === 'total' ? 'total_edit_units' : key;
+            const supported = available && Number.isFinite(value) && !['unavailable','missing','not_run','failed','unsupported'].includes(components[component]);
+            const tile = el('div', null, {className:'review-metric', 'data-metric':key});
+            tile.appendChild(el('span',label));
+            tile.appendChild(el('strong', supported ? (key === 'quality' ? `${fmt(value,1)}/100` : `≈ ${fmt(value,1)}`) : '—'));
+            if (!supported) tile.appendChild(el('small','Chưa có ước lượng'));
+            else if (components[component] === 'partial') tile.appendChild(el('small','Phần được hỗ trợ'));
+            host.appendChild(tile);
+        }
+        host.appendChild(el('p', reference ? 'Đối chiếu với model, cần bạn duyệt. Công sửa trên nhãn gốc; không phải số phút.' :
+            'Ước lượng thử nghiệm trên nhãn gốc, không phải số phút. Điểm không phải độ chính xác và chưa đo độ đầy đủ của nhãn.', {className:'review-metrics-note note'}));
+    }
     const ACE_ROUTE_NAME = {Full: 'Full — dùng toàn bộ', Hybrid: 'Hybrid — dùng một phần', Manual: 'Manual — vẽ lại'};
     const ACE_VERDICT_VI = {keep: 'Nên giữ', review: 'Cần kiểm tra', exclude: 'Không dùng'};
     const ACE_REASON_PLAIN = {high_p_tp: 'điểm cao', mid_p_tp: 'điểm ở mức chưa chắc', low_p_tp: 'điểm thấp',
+        high_reference_score: 'khớp tốt với model kiểm tra', mid_reference_score: 'chỉ khớp một phần với model',
+        low_reference_score: 'ít khớp với model, cần duyệt', reference_match: 'cùng lớp, vị trí khớp',
+        reference_class_conflict: 'model kiểm tra đề xuất lớp khác', reference_geometry: 'vị trí khác với model',
+        reference_duplicate: 'có thể trùng với box đã được đối chiếu', reference_unconfirmed: 'model chưa tìm thấy đối chứng',
+        reference_empty: 'model chưa có detection để đối chiếu', unsupported_rotation: 'chưa hỗ trợ box xoay',
+        critic_class_uncovered: 'model kiểm tra chưa bao phủ lớp này',
         no_score: 'chưa có điểm', invalid_geometry: 'toạ độ box không hợp lệ', unsupported_class: 'lớp không thuộc model',
         'hint:suspected_duplicate': 'nghi trùng với box khác', 'hint:class_conflict': 'nghi sai lớp',
         'hint:localization_mismatch': 'nghi lệch vị trí'};
     function aceScore100(p) { return p == null || !Number.isFinite(Number(p)) ? null : Math.round(Number(p) * 100); }
     function aceScoreText(p) { const s = aceScore100(p); return s == null ? 'Chưa có điểm' : `Điểm đánh giá: ${s}/100`; }
-    function aceVerdict(box, blocked) { return blocked || box?.p_tp == null && box?.decision !== 'exclude' ? 'Chưa có điểm' : (ACE_VERDICT_VI[box?.decision] || ''); }
+    function aceBoxScore(box) { return box?.score_kind === 'reference_agreement' ? box.box_score : box?.p_tp; }
+    function aceBoxScoreText(box) {
+        const score = aceScore100(aceBoxScore(box));
+        return score == null ? 'Chưa có điểm' : `${box?.score_kind === 'reference_agreement' ? 'Khớp model' : 'Điểm đánh giá'}: ${score}/100`;
+    }
+    function aceDecisionScoreHelp(dec) {
+        return dec?.scorer?.score_kind === 'reference_agreement' ?
+            'Điểm đối chiếu đo mức khớp lớp/vị trí với model kiểm tra, không phải xác suất đúng hoặc điểm CLC. Model có thể sai hoặc bỏ sót.' : ACE_SCORE_HELP;
+    }
+    function aceVerdict(box, blocked) {
+        if (box?.score_kind === 'reference_agreement') return blocked || aceBoxScore(box) == null ? 'Chưa có điểm' :
+            ({keep:'Có đối chứng',review:'Cần kiểm tra',exclude:'Chưa có đối chứng'}[box.decision] || '');
+        return blocked || aceBoxScore(box) == null && box?.decision !== 'exclude' ? 'Chưa có điểm' : (ACE_VERDICT_VI[box?.decision] || '');
+    }
     function aceReasonPlain(codes) {
         const t = (codes || []).map(c => ACE_REASON_PLAIN[c] || null).filter(Boolean);
         return t.length ? t.join(', ') : '';
@@ -1793,6 +2115,20 @@
     function aceRouteWhy(dec) {
         if (!dec) return '';
         if (!dec.route) return dec.recommendation?.why || 'Chưa chấm được nên chưa có đề xuất. Đây không phải kết luận ảnh kém.';
+        if (dec.scorer?.score_kind === 'reference_agreement') {
+            const v = dec.estimates?.values || {};
+            if (dec.route === 'Hybrid' && v.relabel_operations > 0 && v.resize_operations === 0 && v.delete_boxes === 0 && v.add_boxes === 0)
+                return 'Giữ tọa độ; kiểm tra và đổi tên lớp. Không cần vẽ lại box chỉ vì tên lớp khác.';
+            if (dec.route === 'Hybrid' && v.resize_operations > 0 && v.relabel_operations === 0)
+                return 'Giữ tên lớp; duyệt chỉnh vị trí các box được gợi ý.';
+            if (dec.route === 'Hybrid' && dec.reasons?.some(r => r.code === 'QUALITY_UNVALIDATED'))
+                return 'Khớp model kiểm tra, chưa xác minh đúng/sai. Duyệt box trước khi chọn Full.';
+            if (dec.route === 'Manual' && v.relabel_operations > 0 && v.resize_operations === 0 && v.delete_boxes === 0 && v.add_boxes === 0)
+                return 'Vị trí box khớp model đối chiếu nhưng tên lớp khác. Hãy kiểm tra tên lớp trước; đề xuất Manual không chứng minh cần vẽ lại tọa độ.';
+            return {Full: 'Annotation khớp tốt với model kiểm tra và ít thao tác đối chiếu. Cần duyệt vì model không phải đáp án đúng.',
+                Hybrid: 'Một phần box khớp với model; nên giữ phần đã chọn và xem lại phần khác hoặc nghi thiếu.',
+                Manual: 'Annotation ít khớp với model hoặc thiếu nhiều theo đối chiếu. Nên kiểm tra đầy đủ trước khi quyết định vẽ lại.'}[dec.route];
+        }
         const codes = new Set((dec.reasons || []).map(r => r.code));
         if (dec.route === 'Full') return 'Phần lớn box có điểm tốt và công sửa dự kiến thấp, kể cả phần vật có thể bị bỏ sót.';
         if (dec.route === 'Hybrid') {
@@ -1818,7 +2154,131 @@
         const detail = [f('relabel_operations') == null ? 'đổi lớp: chưa ước lượng được' : `đổi lớp ~${f('relabel_operations')}`,
             f('resize_operations') == null ? 'chỉnh vị trí: chưa ước lượng được' : `chỉnh vị trí ~${f('resize_operations')}`,
             f('both_boxes') == null ? 'cả hai: chưa ước lượng được' : `cả hai ~${f('both_boxes')}`].join(' · ');
+        if (est?.estimation_kind === 'reference_edit_proxy') {
+            return {lines: lines.map(s => s.replace('Dự kiến', 'Đối chiếu gợi ý').replace(/^Tổng/, 'Tổng thao tác gợi ý')),
+                detail, basis: 'So annotation gốc với dự đoán kiểm tra, không phải công sửa đã đo hoặc estimator CLC. Model có thể sai/bỏ sót; không trừ các box bạn loại.'};
+        }
         return {lines, detail, basis: 'Tính trên toàn bộ pre-label gốc; không trừ đi các box bạn loại.'};
+    }
+    // Explicit choices: activating an already selected option never reverses it.
+    // Draft exclusion and queued CVAT deletion deliberately use different labels.
+    function boxChoiceControl({boxId, value, mode = 'draft', disabled = false, onKeep, onRemove, onReset}) {
+        const group = document.createElement('div');
+        group.className = 'review-choices'; group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', mode === 'draft' ? 'Chọn box cho bản nháp' : 'Đánh dấu nhãn trên CVAT');
+        for (const [choice, label, callback] of [
+            ['keep', 'Giữ', onKeep], ['remove', mode === 'draft' ? 'Loại khỏi nháp' : 'Chờ xóa', onRemove]]) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'review-choice'; button.textContent = label;
+            button.dataset.choice = choice; button.dataset.reviewBox = boxId;
+            button.setAttribute('aria-pressed', String(value === choice));
+            button.setAttribute('aria-label', `${label} box ${boxId}`);
+            button.disabled = disabled;
+            button.title = choice === 'keep' ? 'Giữ box này' : mode === 'draft' ?
+                'Chỉ loại khỏi bản nháp; không xóa nhãn trên CVAT' : 'Chỉ đưa vào danh sách chờ, chưa xóa trên CVAT';
+            button.addEventListener('click', async event => {
+                event.stopPropagation?.();
+                if (disabled || value === choice) return;
+                await callback?.();
+                // Preserve keyboard focus after the list is rendered again.
+                const next = [...(document.querySelectorAll?.('button[data-review-box]') || [])]
+                    .find(n => n.dataset.reviewBox === boxId && n.dataset.choice === choice);
+                next?.focus?.({preventScroll: true});
+            });
+            group.appendChild(button);
+        }
+        if (onReset && value) {
+            const reset = document.createElement('button'); reset.type = 'button';
+            reset.className = 'review-choice-reset'; reset.textContent = 'Bỏ đánh dấu'; reset.disabled = disabled;
+            reset.addEventListener('click', event => { event.stopPropagation?.(); if (!disabled) return onReset(); });
+            group.appendChild(reset);
+        }
+        return group;
+    }
+    // Image and overlays share one SVG viewBox: zoom/pan cannot desynchronise box coordinates.
+    function previewRegionValid(xy, width, height) {
+        return Array.isArray(xy) && xy.length===4 && xy.every(Number.isFinite) &&
+            0<=xy[0] && xy[0]<xy[2] && xy[2]<=width && 0<=xy[1] && xy[1]<xy[3] && xy[3]<=height;
+    }
+    function previewBoxView(xyxy, width, height) {
+        const [x1,y1,x2,y2] = xyxy.map(Number), aspect = width / height;
+        const w = Math.min(width, Math.max(48, (x2-x1)*2, (y2-y1)*2*aspect));
+        const h = w / aspect;
+        return [Math.max(0,Math.min(width-w,(x1+x2-w)/2)), Math.max(0,Math.min(height-h,(y1+y2-h)/2)), w,h];
+    }
+    function previewViewport(svg, {width, height, initial, onChange = () => {}}) {
+        const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+        let view = [0,0,width,height], drag = null, blockClick = false;
+        const listeners = [];
+        function refresh() {
+            // Keep captions readable when inspecting a very small box at high zoom.
+            const unit=view[2]/(bounds().width || 450);
+            for (const label of svg.querySelectorAll?.('[data-preview-label]') || []) {
+                label.setAttribute('font-size',12*unit);
+                label.setAttribute('x',Math.max(view[0]+3*unit,Math.min(view[0]+view[2]-24*unit,Number(label.getAttribute('data-preview-x'))+3*unit)));
+                label.setAttribute('y',Math.max(view[1]+14*unit,Math.min(view[1]+view[3]-4*unit,Number(label.getAttribute('data-preview-y'))-5*unit)));
+            }
+        }
+        function set(value) {
+            const a = typeof value === 'string' ? value.trim().split(/\s+/).map(Number) : value;
+            if (!Array.isArray(a) || a.length!==4 || !a.every(Number.isFinite) || a[2]<=0 || a[3]<=0) return;
+            const w = clamp(a[2],width/64,width*4), h = w*height/width;
+            view = [clamp(a[0],Math.min(0,width-w),Math.max(0,width-w)),
+                    clamp(a[1],Math.min(0,height-h),Math.max(0,height-h)),w,h];
+            svg.setAttribute('viewBox',view.join(' '));
+            refresh();
+            onChange([...view],Math.round(width/w*100));
+        }
+        function bounds() { return svg.getBoundingClientRect?.() || {left:0,top:0,width,height}; }
+        function anchor(event) {
+            const r=bounds();
+            return [clamp((event.clientX-r.left)/(r.width||1),0,1),clamp((event.clientY-r.top)/(r.height||1),0,1)];
+        }
+        function zoom(factor, point=[.5,.5]) {
+            const w=clamp(view[2]/factor,width/64,width*4), h=w*height/width;
+            set([view[0]+point[0]*(view[2]-w),view[1]+point[1]*(view[3]-h),w,h]);
+        }
+        function on(type, fn, options) { svg.addEventListener(type,fn,options); listeners.push([type,fn,options]); }
+        svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+        svg.setAttribute('tabindex','0'); svg.setAttribute('aria-label','Preview ảnh: lăn chuột để zoom, kéo để di chuyển');
+        if (svg.style) svg.style.aspectRatio = `${width} / ${height}`;
+        on('wheel',event=>{
+            if (!event.deltaY) return;
+            event.preventDefault(); event.stopPropagation();
+            zoom(Math.exp(clamp(-event.deltaY*(event.deltaMode === 1 ? .04 : .002),-1,1)),anchor(event));
+        },{passive:false});
+        on('pointerdown',event=>{
+            if (event.button!==0 || event.isPrimary===false) return;
+            blockClick=false;
+            drag={id:event.pointerId,x:event.clientX,y:event.clientY,view:[...view],moved:false};
+            svg.focus?.({preventScroll:true});
+        });
+        on('pointermove',event=>{
+            if (!drag || event.pointerId!==drag.id) return;
+            const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+            if (!drag.moved && Math.hypot(dx,dy)<4) return;
+            if (!drag.moved) svg.setPointerCapture?.(event.pointerId);
+            drag.moved=true; event.preventDefault(); event.stopPropagation();
+            const r=bounds();
+            set([drag.view[0]-dx/(r.width||1)*drag.view[2],drag.view[1]-dy/(r.height||1)*drag.view[3],drag.view[2],drag.view[3]]);
+        });
+        const finish=event=>{
+            if (!drag || event.pointerId!==drag.id) return;
+            blockClick=drag.moved; drag=null;
+            if (svg.hasPointerCapture?.(event.pointerId)) svg.releasePointerCapture?.(event.pointerId);
+        };
+        on('pointerup',finish); on('pointercancel',finish);
+        on('lostpointercapture',()=>{drag=null;});
+        on('click',event=>{if(blockClick){blockClick=false;event.preventDefault();event.stopImmediatePropagation();}},true);
+        on('keydown',event=>{
+            if (['+','=','-','0'].includes(event.key)) {
+                event.preventDefault();event.stopPropagation();
+                if(event.key==='0')set([0,0,width,height]);else zoom(event.key==='-'?1/1.25:1.25);
+            }
+        });
+        set(initial || view);
+        return {getView:()=>[...view],setView:set,zoom,refresh,fit:xy=>set(previewBoxView(xy,width,height)),
+            reset:()=>set([0,0,width,height]),destroy:()=>{for(const [t,f,o] of listeners)svg.removeEventListener?.(t,f,o);drag=null;}};
     }
     // =========================================================================
     // ACE: đánh giá từ giao diện → hàng đợi → xem box → review/xóa có kiểm soát → hoàn tác → báo cáo
@@ -1884,7 +2344,7 @@
         const select = element('ace-profile'); select.replaceChildren();
         for (const p of ace.profiles) {
             const option = document.createElement('option'); option.value = p.name;
-            option.textContent = (p.ready ? '' : '⚠ ') + (p.label || p.name); select.appendChild(option);
+            option.textContent = (p.ready ? '' : '⚠ ') + aceProfileLabel(p); select.appendChild(option);
         }
         if (!ace.profiles.length) {
             const option = document.createElement('option'); option.value = ''; option.textContent = 'Server chưa có profile ACE';
@@ -1893,14 +2353,17 @@
         const p = ace.profiles.find(x => x.ready) || ace.profiles[0];
         if (p) select.value = p.name;
         renderProfileInfo();
+        if (root.dataset.tab === 'prelabel') await opsRefreshProfile();
         await aceLoadEvalList();
     }
     function renderProfileInfo() {
         const p = ace.profiles.find(x => x.name === element('ace-profile').value);
-        element('ace-profile-info').textContent = !p ? 'Không có profile: tạo configs/ace_profiles.json trên server.' :
-            p.ready ? `Round ${p.round_id} · checkpoint ${String(p.checkpoint_sha256).slice(0, 12)} · policy ${p.policy_id} · ` +
-                `S1 có ${p.n_images_s1} ảnh · effort ${p.effort_validated ? 'đã' : 'chưa'} kiểm chứng là dự đoán công sửa.` :
-                `Không dùng được: [${p.error?.code}] ${p.error?.message}`;
+        element('ace-profile-info').textContent = !p ? 'Chưa có bộ chấm.' : p.ready ? 'Sẵn sàng · gợi ý cần bạn kiểm tra.' :
+            `Chưa sẵn sàng: ${p.error?.message || 'Kiểm tra kết nối server.'}`;
+        element('ace-profile-tech').textContent = p ? JSON.stringify(p) : '';
+    }
+    function aceProfileLabel(p) {
+        return (p.label || p.name).replace(/\s*·\s*(checkpoint|policy)\b.*$/i, '').replace(/\bround\s*(\d+)/ig, 'vòng $1');
     }
     async function aceLoadEvalList() {
         const data = await backendJson('/m31/ace/evaluations');
@@ -1923,8 +2386,8 @@
         const deleted = new Set(meta.deleted_frames || []);
         const start = job.start_frame, stop = job.stop_frame;
         let list;
-        if (frames.length === stop - start + 1) list = frames.map((f, i) => ({frame: start + i, name: f.name}));
-        else if (frames.length > stop) list = frames.slice(start, stop + 1).map((f, i) => ({frame: start + i, name: f.name}));
+        if (frames.length === stop - start + 1) list = frames.map((f, i) => ({frame: start + i, name: f.name, width: f.width, height: f.height}));
+        else if (frames.length > stop) list = frames.slice(start, stop + 1).map((f, i) => ({frame: start + i, name: f.name, width: f.width, height: f.height}));
         else throw new Error('Không ánh xạ được danh sách frame của Job sang tên ảnh; không đánh giá để tránh gán nhầm ảnh.');
         if (list.some(f => !f.name)) throw new Error('CVAT không trả tên ảnh cho mọi frame.');
         ace.frameMeta = {jobId: job.id, list};
@@ -1956,6 +2419,7 @@
     function resetEvalView() {
         // Kết quả cũ không được hiển thị như thể thuộc lần đánh giá mới.
         stopPolling();
+        ace.viewport?.destroy(); ace.viewport=null;
         ace.evalId = null; ace.status = null; ace.queue = null; ace.image = null; ace.selectedBox = null; ace.zoom = null;
         ace.selection.clear(); ace.page = 1; ace.needBaseline = false; ace.deleting.clear(); ace.failedDelete.clear();
         element('ace-queue').replaceChildren(); element('ace-boxes').replaceChildren(); element('ace-canvas').replaceChildren();
@@ -2102,7 +2566,10 @@
         const detail = await backendJson(`/m31/ace/evaluations/${evalId}/images/${encodeURIComponent(imageId)}`);
         if (evalId !== ace.evalId) return;
         if (ace.image?.image_id !== imageId) finishReviewTimer(false);
-        ace.image = detail; ace.selectedBox = null; if (!keepZoom) ace.zoom = null;
+        if (!keepZoom || ace.image?.image_id !== imageId) { ace.selectedBox=null; ace.zoom=null; }
+        else if (!detail.boxes.some(b=>b.box_id===ace.selectedBox)) ace.selectedBox=null;
+        ace.image = detail;
+        if (!compareMode() && detail.boxes.some(b=>b.box_id===ace.selectedBox && isRemoved(b))) ace.selectedBox=null;
         aceOpsLoad(detail);
         element('ace-image-box').hidden = false;
         const r = detail.route;
@@ -2196,7 +2663,7 @@
     }
     function boxCard(b, tip) {
         const st = boxState(b);
-        const card = el('div', null, {className: 'ace-box'});
+        const card = el('div', null, {className: 'ace-box review-box-card'});
         card.dataset.box = b.box_id; card.dataset.active = String(ace.selectedBox === b.box_id); card.dataset.state = st.code;
         card.appendChild(el('strong', `Box #${b.short_id} · ${compareMode() ? (b.class_name_before_edit || b.class_name) : b.class_name}`));
         const line = el('div');
@@ -2218,21 +2685,24 @@
         if (hints.length) card.appendChild(el('div', (b.hints.length ? 'Gợi ý: ' : 'Gợi ý trước khi sửa: ') + hints.map(h => h.label).join(' · ')));
         if (st.label) card.appendChild(el('div', `Trạng thái: ${st.label}`, {className: 'ace-state'}));
         else if (b.cvat?.state && b.cvat.state !== 'mapped') card.appendChild(el('div', `CVAT: ${cvatStateText(b.cvat)}`, {className: 'note'}));
-        const bar = el('div');
-        bar.appendChild(el('button', 'Phóng to', {onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
+        const bar = el('div', null, {className:'review-box-tools'});
+        bar.appendChild(el('button', 'Xem box', {title:'Phóng to box trên ảnh', onclick: ev => { ev.stopPropagation?.(); zoomTo(b); }}));
         const editable = !compareMode() && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code);
         if (ace.ops && !compareMode()) {
             // the draft decides what is used; deleting stored shapes is the separate verified operation
             if (aceOpsCanToggle(b.box_id) && ['present', 'kept', 'selected', 'delete_failed'].includes(st.code)) {
                 const used = aceOpsSent().has(b.box_id);
-                bar.appendChild(el('button', used ? 'Chọn loại' : 'Giữ', {'data-ops-toggle': b.box_id,
-                    onclick: ev => { ev.stopPropagation?.(); guarded(() => aceOpsToggle(b.box_id)); }}));
+                card.dataset.selection = used ? 'keep':'remove';
+                card.appendChild(boxChoiceControl({boxId:b.box_id,value:used ? 'keep':'remove',
+                    onKeep:()=>guarded(()=>{ if (!aceOpsSent().has(b.box_id)) aceOpsToggle(b.box_id); }),
+                    onRemove:()=>guarded(()=>{ if (aceOpsSent().has(b.box_id)) aceOpsToggle(b.box_id); })}));
             }
             if (st.code === 'selected') bar.appendChild(el('button', 'Bỏ chọn xóa', {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
         } else if (editable) {
-            bar.appendChild(el('button', st.code === 'kept' ? 'Bỏ giữ' : 'Giữ', {onclick: ev => { ev.stopPropagation?.(); guarded(() => keepBox(b)); }}));
-            if (st.code !== 'kept') bar.appendChild(el('button', st.code === 'selected' ? 'Bỏ chọn xóa' : 'Chọn xóa',
-                {onclick: ev => { ev.stopPropagation?.(); guarded(() => toggleDelete(b)); }}));
+            card.dataset.selection = st.code === 'kept' ? 'keep' : st.code === 'selected' ? 'pending' : 'none';
+            card.appendChild(boxChoiceControl({boxId:b.box_id,mode:'cvat',value:st.code==='kept'?'keep':st.code==='selected'?'remove':null,
+                disabled:!!ace.choiceBusy,onKeep:()=>guarded(()=>chooseBoxAction(b,'keep')),
+                onRemove:()=>guarded(()=>chooseBoxAction(b,'remove')),onReset:()=>guarded(()=>chooseBoxAction(b,null))}));
         }
         bar.appendChild(el('button', 'Chi tiết', {onclick: ev => { ev.stopPropagation?.(); selectBox(b.box_id); showDetail(b); }}));
         card.appendChild(bar);
@@ -2259,8 +2729,12 @@
         host.appendChild(el('div', `CVAT: ${cvatStateText(b.cvat || {state: 'not_synced'})}`));
     }
     function selectBox(boxId, {fromCvat = false} = {}) {
-        ace.selectedBox = boxId;
         const b = ace.image?.boxes.find(x => x.box_id === boxId);
+        if (!b) return;
+        if(typeof proposalPreview !== 'undefined')proposalPreview=null;
+        const changed = ace.selectedBox !== boxId;
+        ace.selectedBox = boxId;
+        if (changed) ace.viewport?.fit(compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy);
         for (const card of element('ace-boxes').children) {
             if (card.dataset) card.dataset.active = String(card.dataset.box === boxId);
             if (card.dataset?.box === boxId) card.scrollIntoView?.({block: 'nearest'});
@@ -2276,6 +2750,8 @@
 
     // ---- widget canvas: image + boxes, two-way linked with the list
     async function renderCanvas() {
+        ace.viewport?.destroy(); ace.viewport=null;
+        const request=(ace.previewRequest || 0)+1; ace.previewRequest=request;
         const host = element('ace-canvas'); host.replaceChildren();
         const d = ace.image;
         const jobId = ace.status?.cvat?.job_id;
@@ -2283,19 +2759,22 @@
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns, 'svg');
         const w = d.image_width || 1280, h = d.image_height || 720;
-        svg.setAttribute('viewBox', ace.zoom || `0 0 ${w} ${h}`);
         svg.setAttribute('id', 'autocvat-ace-svg');
         if (jobId && d.frame != null && String(jobId) === String(getJobIdFromUrl())) {
             try {
-                ace.imageUrl = URL.createObjectURL(await frameBlob(jobId, d.frame));
+                const blob = await frameBlob(jobId, d.frame);
+                if (ace.image !== d || ace.previewRequest !== request) return;
+                ace.imageUrl = URL.createObjectURL(blob);
                 const img = document.createElementNS(ns, 'image');
                 for (const [k, v] of Object.entries({href: ace.imageUrl, x: 0, y: 0, width: w, height: h})) img.setAttribute(k, v);
                 svg.appendChild(img);
-            } catch (error) { host.appendChild(el('p', 'Không tải được ảnh frame: ' + error.message, {className: 'note'})); }
+            } catch (error) { if (ace.image !== d || ace.previewRequest !== request) return; host.appendChild(el('p', 'Không tải được ảnh frame: ' + error.message, {className: 'note'})); }
         } else host.appendChild(el('p', 'Mở đúng Job CVAT của lần đánh giá để xem ảnh; vẫn hiện vị trí box.', {className: 'note'}));
         const layer = document.createElementNS(ns, 'g'); layer.setAttribute('id', 'autocvat-ace-layer');
         svg.appendChild(layer); host.appendChild(svg);
         ace.svgLayer = layer;
+        ace.viewport=previewViewport(svg,{width:w,height:h,initial:ace.zoom,
+            onChange:(view,percent)=>{ace.zoom=view; element('ace-preview-scale').textContent=`${percent}%`;}});
         renderCanvasBoxes();
     }
     function renderCanvasBoxes() {
@@ -2306,7 +2785,12 @@
         const compare = compareMode();
         const stroke = Math.max(2, (ace.image.image_width || 1280) / 450);
         const hideAll = !compare && aceOpsManualHidden();   // Manual draft: preview has no box
-        for (const b of hideAll ? [] : visibleBoxes()) {
+        const candidate=!compare && typeof proposalPreview !== 'undefined' ? proposalPreview : null;
+        const focused=!hideAll && !candidate && ace.image.boxes.find(b=>b.box_id===ace.selectedBox);
+        element('ace-preview-fit').disabled=!focused&&!candidate;
+        element('ace-preview-focus').textContent=candidate ? `Vùng nghi thiếu: ${candidate.class_name} · chưa phải nhãn CVAT` :
+            focused ? `Đang xem riêng: #${focused.short_id} · ${focused.class_name}` : 'Toàn bộ box · lăn để zoom, kéo để di chuyển';
+        for (const b of candidate ? [] : focused ? [focused] : hideAll ? [] : visibleBoxes()) {
             const [x1, y1, x2, y2] = compare ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
             const active = ace.selectedBox === b.box_id;
             const st = boxState(b);
@@ -2319,8 +2803,8 @@
             const color = compare ? '#cbd5e1' : pending ? '#dc2626' : mark ? OPS_STYLE[mark.kind][0] : (LEVEL_COLOR[level] || '#94a3b8');
             const dash = compare ? `${stroke * 2} ${stroke * 2}` : pending ? `${stroke} ${stroke}` : mark ? OPS_STYLE[mark.kind][1] :
                 level === 'check_first' ? `${stroke * 4} ${stroke * 2}` : level === 'unscored' ? `${stroke} ${stroke * 2}` : '';
-            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'none',
-                stroke: color, 'stroke-width': active ? stroke * 2 : stroke, 'stroke-dasharray': dash})) rect.setAttribute(k, v);
+            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: active ? '#ffffff22' : 'transparent',
+                stroke: color, 'stroke-width': active ? 3 : 2, 'vector-effect':'non-scaling-stroke', 'stroke-dasharray': dash})) rect.setAttribute(k, v);
             rect.setAttribute('data-box', b.box_id); rect.setAttribute('data-state', compare ? 'before_edit' : st.code);
             if (!compare && b.rotation) rect.setAttribute('transform', `rotate(${b.rotation} ${(x1+x2)/2} ${(y1+y2)/2})`);
             const title = document.createElementNS(ns, 'title');
@@ -2335,18 +2819,26 @@
                     'font-size': active ? stroke * 8 : stroke * 6, 'paint-order': 'stroke', 'pointer-events': 'none'})) label.setAttribute(k, v);
                 label.textContent = compare ? `#${b.short_id} trước sửa` :
                     `#${b.short_id} ${mark ? mark.tag + ' · ' : ''}${b.class_name} · ${b.score_100 == null ? 'chưa có điểm' : b.score_100 + '/100'}`;
+                label.setAttribute('data-preview-label',''); label.setAttribute('data-preview-x',x1); label.setAttribute('data-preview-y',y1);
                 layer.appendChild(label);
             }
         }
-        renderProposalLayer(layer, ns, stroke);
-        renderAddedShapeLayer(layer, ns, stroke);
+        if (candidate) renderProposalLayer(layer,ns,stroke);
+        else if (!focused) {
+            renderProposalLayer(layer, ns, stroke);
+            renderAddedShapeLayer(layer, ns, stroke);
+        }
+        ace.viewport?.refresh();
     }
     function zoomTo(b) {
         selectBox(b.box_id);
-        const [x1, y1, x2, y2] = compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy;
-        const pw = Math.max(40, (x2 - x1) * 0.6), ph = Math.max(40, (y2 - y1) * 0.6);
-        ace.zoom = `${x1 - pw} ${y1 - ph} ${x2 - x1 + 2 * pw} ${y2 - y1 + 2 * ph}`;
-        root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox', ace.zoom);
+        ace.viewport?.fit(compareMode() ? (b.xyxy_before_edit || b.xyxy) : b.xyxy);
+    }
+    function acePreviewReset() {
+        ace.selectedBox=null;
+        if(typeof proposalPreview !== 'undefined')proposalPreview=null;
+        for (const card of element('ace-boxes').children) if(card.dataset) card.dataset.active='false';
+        ace.viewport?.reset(); renderCanvasBoxes();
     }
 
     // ---- review state, recorded time (not a predicted correction time)
@@ -2395,6 +2887,22 @@
             body: JSON.stringify({image_id: ace.image.image_id, box_decisions: {[b.box_id]: decision}})});
         await openImage(ace.image.image_id, {keepZoom: true});
         selectBox(b.box_id);
+    }
+    async function chooseBoxAction(b, choice) {
+        if (ace.choiceBusy) return;
+        if (ace.busy) throw new Error('Đang xử lý thao tác khác.');
+        const imageId = ace.image.image_id, evalId = ace.evalId;
+        ace.choiceBusy = b.box_id; renderBoxes();
+        try {
+            const st = boxState(b).code;
+            if (choice === 'keep') { if (st !== 'kept') await keepBox(b); return; }
+            if (st === 'kept') await keepBox(b);
+            if (ace.evalId !== evalId || ace.image.image_id !== imageId)
+                throw new Error('Ảnh đã đổi. Chọn lại box trên ảnh hiện tại.');
+            const current = ace.image.boxes.find(x => x.box_id === b.box_id);
+            if (!current) throw new Error('Box đã thay đổi; tải lại ảnh.');
+            if (choice === 'remove' ? !ace.selection.has(boxKey(current)) : ace.selection.has(boxKey(current))) toggleDelete(current);
+        } finally { ace.choiceBusy = null; if (ace.image) renderBoxes(); }
     }
     async function nextImage() {
         await refreshQueue();
@@ -2481,7 +2989,10 @@
         const {onCvat, local, blocked} = splitSelection(items);
         const frames = [...new Set(items.map(i => i.frame))].sort((a, b) => a - b);
         const conflict = items.filter(i => i.hints.some(t => ['class_conflict', 'localization_mismatch'].includes(t)));
-        element('ace-selection').textContent = `${items.length} box đã chọn trên ${frames.length} frame (${frames.join(', ')}). ` +
+        element('ace-selection').textContent = `${items.length} box chờ xóa · ${onCvat.length} trên CVAT · ${local.length} cục bộ. Chưa có nhãn nào bị xóa.` +
+            (blocked.length ? ` ${blocked.length} box cần đồng bộ lại.` : '') + (conflict.length ? ' Có box được gợi ý đổi lớp/chỉnh vị trí; kiểm tra trước khi xóa.' : '');
+        element('ace-delete').textContent = `Xác nhận xóa (${items.length})`;
+        element('ace-selection-detail').textContent = `${items.length} box đã chọn trên ${frames.length} frame (${frames.join(', ')}). ` +
             `${onCvat.length} box sẽ xóa annotation đã lưu trên CVAT (Job ${ace.status?.cvat?.job_id ?? '—'}); ` +
             `${local.length} box chỉ là prediction cục bộ (không có shape CVAT) → chỉ đánh dấu loại, không ghi CVAT.` +
             (blocked.length ? ` ${blocked.length} box không xóa được (${blocked.map(i => `#${i.shortId}: ${cvatStateText(i.cvat || {state: 'not_synced'})}`).join(', ')}): bỏ chọn hoặc đồng bộ lại.` : '') +
@@ -2887,20 +3398,25 @@
     }
     function aceAction(id, fn) { element(id).addEventListener('click', () => guarded(fn)); }
     function aceExclusive(id, fn) { element(id).addEventListener('click', () => exclusive(fn)); }
-    aceExclusive('ace-eval-job', () => aceEvaluate('dataset'));
-    aceExclusive('ace-eval-frame', () => aceEvaluate('image'));
+    aceExclusive('ace-eval-job', () => reviewStart('dataset'));
+    aceExclusive('ace-eval-frame', () => reviewStart('image'));
+    aceExclusive('ace-legacy-job', () => aceEvaluate('dataset'));
+    aceExclusive('ace-legacy-frame', () => aceEvaluate('image'));
     aceAction('ace-open', () => openEval(element('ace-evals').value));
     aceAction('ace-resume', async () => { if (!ace.evalId) throw new Error('Mở một lần đánh giá trước.');
         await backendJson(`/m31/ace/evaluations/${ace.evalId}/resume`, {method: 'POST'}); startPolling(); });
     aceAction('ace-stop', async () => { if (!ace.evalId) throw new Error('Mở một lần đánh giá trước.');
         renderStatus(await backendJson(`/m31/ace/evaluations/${ace.evalId}/stop`, {method: 'POST'})); });
-    aceAction('wide', () => { root.dataset.wide = String(root.dataset.wide !== 'true'); });
+    aceAction('wide', () => widgetWindow.toggleWide());
     aceAction('ace-prev-page', async () => { if (ace.page > 1) { ace.page--; await refreshQueue(); saveSession(); } });
     aceAction('ace-next-page', async () => { if (ace.queue && ace.page * ace.queue.page_size < ace.queue.n_filtered) { ace.page++; await refreshQueue(); saveSession(); } });
     aceAction('ace-next-image', nextImage);
     aceAction('ace-next-box', nextBox);
-    aceAction('ace-zoom-reset', () => { ace.zoom = null; root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox',
-        `0 0 ${ace.image?.image_width || 1280} ${ace.image?.image_height || 720}`); });
+    aceAction('ace-zoom-reset', acePreviewReset);
+    aceAction('ace-preview-in', () => ace.viewport?.zoom(1.25));
+    aceAction('ace-preview-out', () => ace.viewport?.zoom(1/1.25));
+    aceAction('ace-preview-fit', () => { const b=ace.image?.boxes.find(b=>b.box_id===ace.selectedBox); if(b) zoomTo(b);
+        else if(typeof proposalPreview !== 'undefined' && proposalPreview)ace.viewport?.fit(proposalPreview.xyxy); });
     aceExclusive('ace-start-review', startReview);
     aceExclusive('ace-confirm-review', confirmReview);
     aceExclusive('ace-sync', async () => { await syncCvat('refresh', null); await refreshQueue(); status('Đã đồng bộ lại toàn bộ frame của lần đánh giá với CVAT.'); });
@@ -3019,6 +3535,8 @@
         box.hidden = !o;
         if (!o) return;
         const d = o.dec;
+        renderReviewMetrics(element('ace-review-summary'), {quality:d.image?.quality_score,
+            values:d.estimates?.values,components:d.estimates?.component_status,available:!d.auto_blocked});
         const badge = element('ace-ops-badge');
         badge.textContent = aceRouteBadge(d); badge.dataset.route = d.route || 'none';
         element('ace-ops-why').textContent = aceRouteWhy(d);
@@ -3106,10 +3624,12 @@
     aceExclusive('ace-ops-save', aceOpsSave);
     aceExclusive('ace-ops-reset', aceOpsReset);
     aceAction('ace-ops-prepare-delete', aceOpsPrepareDelete);
-    aceAction('ace-open-upload', () => {
-        const url = `${CONFIG.serverUrl.replace(/\/$/, '')}/m31/ace/app`;
-        window.open(url, '_blank', 'noopener');
-        status(`Đã mở ACE Review (upload ảnh + annotation) ở ${url}. Không cần Job CVAT cho tới bước xác nhận áp dụng.`);
+    aceExclusive('ace-open-upload', async () => {
+        element('review-source').value='xml'; if (!reviewSourceChanged()) return;
+        element('xml-panel').hidden = false;
+        element('xml-panel').scrollIntoView?.({block: 'nearest'});
+        status('Chọn XML trong khung Chấm annotation XML. Dùng ảnh của Job, chưa nhập nhãn vào CVAT.');
+        if (typeof xmlResume === 'function') await xmlResume();
     });
     // Correction counts and missed-object proposals. Extra inference requires a separate explicit click.
     const CORRECTION_ADD_KEY = 'autocvat_correction_add_journal_v1';
@@ -3127,6 +3647,8 @@
         const panel = element('correction-counts'); panel.replaceChildren();
         panel.appendChild(el('strong', 'A. Công sửa dự kiến — không dùng GT'));
         const current = detail.correction?.current;
+        if (!ace.ops) renderReviewMetrics(element('ace-review-summary'), {quality:detail.quality_score,
+            values:current?.estimates,components:current?.component_status,available:!!current?.estimates && !detail.correction?.stale});
         panel.appendChild(el('p', current?.reason || 'Phiên cũ chưa có correction estimator; tạo lần đánh giá mới.', {className: 'note'}));
         const table = el('table');
         for (const key of Object.keys(CORRECTION_LABELS)) {
@@ -3244,12 +3766,7 @@
                       0 <= xyxy[1] && xyxy[1] < xyxy[3] && xyxy[3] <= ace.image.image_height)) throw new Error('Tọa độ phải nằm trong ảnh và có diện tích dương.');
                 return {xyxy, labelId: Number(label.value)};
             };
-            card.appendChild(el('button', 'Xem gần / xem trước tọa độ', {onclick: () => guarded(() => {
-                const v = read(); proposalPreview = {...c, xyxy: v.xyxy};
-                const [x1, y1, x2, y2] = v.xyxy, px = Math.max(40, (x2 - x1) * 0.5), py = Math.max(40, (y2 - y1) * 0.5);
-                ace.zoom = `${x1 - px} ${y1 - py} ${x2 - x1 + 2 * px} ${y2 - y1 + 2 * py}`;
-                root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox', ace.zoom); renderCanvasBoxes();
-            })}));
+            card.appendChild(el('button', 'Xem vùng nghi thiếu', {onclick: () => guarded(() => previewMissingProposal(c,read().xyxy))}));
             card.appendChild(el('button', 'Bỏ qua', {onclick: () => exclusive(async () => {
                 assertNoOpenJournal();
                 await markProposal({evalId: ace.evalId, imageId: ace.image.image_id, candidateId: c.candidate_id}, 'ignored');
@@ -3259,17 +3776,30 @@
             host.appendChild(card);
         }
     }
+    function previewMissingProposal(candidate, xyxy=candidate.xyxy) {
+        correctionFilter=null;ace.selectedBox=null;proposalPreview={...candidate,xyxy:[...xyxy]};
+        ace.viewport?.fit(xyxy);renderCanvasBoxes();
+        element('ace-canvas').scrollIntoView?.({block:'nearest'});
+    }
     function renderProposalLayer(layer, ns, stroke) {
         if (compareMode() || (correctionFilter && correctionFilter !== 'add_boxes')) return;
         for (const original of ace.image?.proposals?.candidates || []) {
             if (!['pending', 'undone'].includes(original.state)) continue;
+            if(proposalPreview && proposalPreview.candidate_id!==original.candidate_id)continue;
             const c = proposalPreview?.candidate_id === original.candidate_id ? proposalPreview : original;
             const [x1, y1, x2, y2] = c.xyxy;
             const rect = document.createElementNS(ns, 'rect');
-            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: 'none',
-                stroke: '#0891b2', 'stroke-width': stroke, 'stroke-dasharray': `${stroke * 2} ${stroke * 3}`})) rect.setAttribute(k, v);
+            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: 'transparent',
+                stroke: '#0891b2', 'stroke-width': 2, 'vector-effect':'non-scaling-stroke', 'stroke-dasharray': `${stroke * 2} ${stroke * 3}`,
+                'data-candidate-id':c.candidate_id})) rect.setAttribute(k, v);
+            rect.addEventListener('click',()=>previewMissingProposal(c));
             const title = document.createElementNS(ns, 'title'); title.textContent = `Ứng viên thêm ${c.candidate_id}: chưa xác nhận, không phải annotation`; rect.appendChild(title);
             layer.appendChild(rect);
+            if(proposalPreview){
+                const label=document.createElementNS(ns,'text');
+                for(const [k,v]of Object.entries({'data-preview-label':'','data-preview-x':x1,'data-preview-y':y1,fill:'#0891b2','pointer-events':'none'}))label.setAttribute(k,v);
+                label.textContent=`NGHI THIẾU · ${c.class_name} · chưa xác nhận`;layer.appendChild(label);
+            }
         }
     }
 
@@ -3494,10 +4024,10 @@
     const OPS_JOURNAL_KEY = 'autocvat_ops_journal_v1';
     const OPS_UNDO_KEY = 'autocvat_ops_undo_v1';
     const OPS_ROUTE_VI = {Full: 'FULL', Hybrid: 'HYBRID', Manual: 'MANUAL'};
-    const OPS_ACTION_VI = {Full: 'Xem trước và đưa toàn bộ pre-label vào CVAT', Hybrid: 'Xem trước và đưa các box đã chọn vào CVAT',
-        Manual: 'Không dùng pre-label, chuyển sang vẽ thủ công'};
+    const OPS_ACTION_VI = {Full: 'Áp dụng Full', Hybrid: 'Áp dụng Hybrid', Manual: 'Vẽ thủ công'};
     const OPS_DECISION_VI = {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'};
     const ops = {cur: null, stop: false};
+    const opsPreviewHome = element('ops-panel').parentNode;
     EXCLUSIVE_IDS.push('ops-frame', 'ops-job', 'ops-apply', 'ops-recheck', 'ops-undo');
 
     function opsLabelFor(className) {
@@ -3505,7 +4035,29 @@
         return state.labels.find(l => norm(l.name) === norm(className)) || null;
     }
     async function opsPolicyInfo() {
-        const st = await backendJson(`/m31/ace/ops/status?profile=${encodeURIComponent(profileName())}`);
+        const request=(ops.profileRequest || 0)+1;
+        ops.profileRequest=request;
+        const badge=element('ops-model-status'); badge.textContent='Model tạo nhãn: đang kiểm tra…'; badge.dataset.state='checking';
+        element('ops-capability').textContent='Đang đọc cấu hình; chưa chạy detector.';
+        let st,profile;
+        try {
+            profile=profileName();
+            if (!profile) throw new Error('Chưa chọn bộ chấm.');
+            st=await backendJson(`/m31/ace/ops/status?profile=${encodeURIComponent(profile)}`);
+        } catch(error) {
+            if (request===ops.profileRequest) {
+                badge.textContent='Model tạo nhãn: chưa kiểm tra được'; badge.dataset.state='error';
+                element('ops-capability').textContent=error.message || String(error);
+                element('ops-policy').replaceChildren();
+            }
+            throw error;
+        }
+        if (request!==ops.profileRequest) return st;
+        const det=st.preflight?.components?.detector;
+        const model=Number.isInteger(det?.round_id) ? `PAL vòng ${det.round_id}` : 'detector của bộ chấm';
+        badge.textContent=`Model tạo nhãn: ${model} — ${det?.status==='ok' ? 'Sẵn sàng' : 'Chưa sẵn sàng'}`;
+        badge.dataset.state=det?.status==='ok' ? 'ready' : 'error';
+        element('ops-capability').textContent=aceCapabilityText(st.preflight);
         const p = st.policy, host = element('ops-policy');
         host.replaceChildren();
         host.appendChild(el('div', `Kiểm tra profile ${profileName()}: ${aceCapabilityText(st.preflight)}`));
@@ -3515,6 +4067,10 @@
             `tổng công sửa ≤ ${p.full.max_total_edit_units}, thêm ≤ ${p.full.max_add_boxes}.`));
         return st;
     }
+    function opsRefreshProfile() { return opsPolicyInfo().catch(() => null); }
+    tabHooks.prelabel=opsRefreshProfile;
+    element('ops-check').addEventListener('click', opsRefreshProfile);
+    element('ace-profile').addEventListener('change', opsRefreshProfile);
 
     // ---------- B + C: render
     function opsSelected(cur) {
@@ -3530,60 +4086,98 @@
         const a = [...cur.selected].sort().join('|'), b = [...d.draft.Hybrid].sort().join('|');
         return a !== b;
     }
+    function opsFeedback(message, error = false) {
+        const host = element('ops-op'); host.textContent = message;
+        host.dataset.error = String(error); host.setAttribute('role', error ? 'alert' : 'status');
+    }
+    function opsReasonNeeded() {
+        const required = !!ops.cur && (opsIsOverride(ops.cur) || (ops.cur.xmlSessionId && ops.cur.reviewedOriginal?.size > 0));
+        element('ops-reason-wrap').hidden = !required && !element('ops-override-reason').value.trim();
+        element('ops-override-reason').required = required;
+        return required;
+    }
     function opsRender() {
         const cur = ops.cur; if (!cur) return;
         const d = cur.decision;
         element('ops-panel').hidden = false;
-        element('ops-title').textContent = `B. Tuyến đề xuất · frame ${cur.frame}${cur.imageName ? ' · ' + cur.imageName : ''}`;
+        element('ops-title').textContent = cur.imageName || `Ảnh ${cur.frame}`;
         const badge = element('ops-badge'); badge.dataset.route = d.route || 'none';
         badge.textContent = d.route == null ? 'Chưa có đề xuất tự động (chưa chấm được)' : `Đề xuất: ${OPS_ROUTE_VI[d.route]}`;
         const stagesHost = element('ops-stages'); stagesHost.replaceChildren();
         stagesHost.appendChild(el('div', aceOutcomeText(cur), {className: 'ops-outcome', 'data-outcome': cur.outcome || ''}));
         for (const line of aceStageLines(cur.stages)) stagesHost.appendChild(el('div', line));
-        element('ops-validation').textContent = `${d.policy.label} (policy ${d.policy.policy_id}). ` +
-            `p_tp là điểm CLC (chưa hiệu chỉnh), không phải confidence detector. ${d.route_proxy.value ? 'route_proxy ACE = ' + d.route_proxy.value + ': ' : ''}${d.route_proxy.note}`;
+        element('ops-validation').textContent = cur.xmlSessionId ? 'Điểm đối chiếu với model, không phải độ chính xác.' : ACE_MODEL_WARNING;
+        element('ops-why').textContent = aceRouteWhy(d);
         const ul = element('ops-reasons'); ul.replaceChildren();
         for (const r of d.reasons) ul.appendChild(el('li', r.text + (r.detail ? ' — ' + [].concat(r.detail).join('; ') : '') +
             (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '')));
         const im = d.image, e = d.estimates, v = e.values || {}, cs = e.component_status || {};
-        const comp = k => v[k] == null ? 'chưa hỗ trợ' : fmt(v[k], 1) + (cs[k] && cs[k] !== 'available' ? ` (${cs[k]})` : '');
+        renderReviewMetrics(element('ops-scorecards'), {quality:im.quality_score,values:v,components:cs,
+            available:aceIsScored(cur) && !d.auto_blocked,reference:!!cur.xmlSessionId});
+        const comp = k => v[k] == null ? '—' : fmt(v[k], 1);
         if (!aceIsScored(cur)) {
             // nothing was evaluated: never show 0/0 or effort numbers as if it were a result
             element('ops-metrics').textContent = `Chưa đánh giá: ${d.boxes.length} box ${d.boxes.length ? 'đang hiển thị chỉ để xem' : ''}; ` +
                 'không có điểm chất lượng, tỷ lệ giữ hay ước lượng công sửa.';
-        } else element('ops-metrics').textContent =
+        } else element('ops-tech-metrics').textContent =
             `Điểm chất lượng ảnh ${fmt(im.quality_score, 1)} · ${im.keep_fraction_label}: ${im.keep_fraction == null ? '—' : Math.round(im.keep_fraction * 100) + '%'} ` +
             `(${im.n_keep}/${im.n_boxes}). ${e.label} [${e.status}]: tổng ${comp('total_edit_units')} · xóa ${comp('delete_boxes')} · ` +
             `đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · thêm ${comp('add_boxes')}` +
             (e.redraw_estimate != null ? ` · vẽ lại ước lượng ${fmt(e.redraw_estimate, 1)} (tỷ lệ sửa/vẽ ${fmt(e.edit_to_redraw_ratio, 2)})` : '') +
             `. ${e.after_filter_note} Điểm trung bình cao không chứng minh không có vật bị bỏ sót.`;
+        if (aceIsScored(cur)) element('ops-metrics').textContent =
+            `Khớp model TB: ${fmt(im.quality_score, 1)}/100` + (im.n_scored != null ? ` (${im.n_scored}/${im.n_boxes} box có điểm)` : '') +
+            (im.n_reusable != null ? ` · Tọa độ dùng lại: ${im.n_reusable}/${im.n_boxes}` : '') +
+            ` · Cần xem: đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · nghi thừa ${comp('delete_boxes')} · nghi thiếu ${comp('add_boxes')}.`;
         const sel = element('ops-route');
-        for (const opt of sel.options) opt.disabled = !d.allowed_routes[opt.value];
+        for (const opt of sel.options) opt.disabled = !d.allowed_routes[opt.value] || (d.auto_blocked && opt.value !== 'Manual');
         sel.value = cur.route;
         opsRenderBoxes(); opsRenderCanvas();
+        element('xml-save').hidden = !cur.xmlSessionId;
         const apply = element('ops-apply');
-        apply.textContent = OPS_ACTION_VI[cur.route] + (opsIsOverride(cur) ? ' (override)' : '');
+        apply.textContent = OPS_ACTION_VI[cur.route] + (opsIsOverride(cur) ? ' (đã chọn lại)' : '');
+        if (cur.annotationSource === 'cvat') apply.textContent='Lưu lựa chọn review';
         apply.disabled = false;
+        if (typeof xmlRenderRepairs === 'function') xmlRenderRepairs();
+        opsReasonNeeded();
+        const key = JSON.stringify([cur.route, [...opsSelected(cur)].sort(), cur.edits, [...(cur.addedIds || [])].sort()]);
+        if (cur.uiDraftKey && cur.uiDraftKey !== key) opsFeedback('Bản nháp đã thay đổi; chưa áp dụng thay đổi này vào CVAT.');
+        cur.uiDraftKey = key;
     }
     function opsRenderBoxes() {
         const cur = ops.cur, d = cur.decision, chosen = opsSelected(cur), host = element('ops-boxes');
         host.replaceChildren();
+        if (cur.xmlSessionId && cur.route === 'Manual' && !element('ops-show-raw').checked) {
+            element('ops-counts').textContent = 'Manual: gửi 0 box XML. Bật Xem prediction gốc để đối chiếu. Không xóa annotation đã có trên CVAT.';
+            return;
+        }
         const sendable = new Set(d.draft.Full);
-        for (const b of d.boxes) {
-            const label = opsLabelFor(b.class_name);
-            const row = el('div', null, {className: 'ops-box-row', 'data-d': d.auto_blocked ? 'unscored' : b.decision, 'data-box-id': b.box_id});
-            row.addEventListener('mouseenter', () => opsHighlight(b.box_id));
-            row.addEventListener('click', () => opsHighlight(b.box_id));
-            const cb = el('input', null, {type: 'checkbox'});
-            cb.checked = chosen.has(b.box_id);
-            cb.disabled = cur.route !== 'Hybrid' || !sendable.has(b.box_id) || !label;
-            cb.addEventListener('change', () => {
-                if (cb.checked) cur.selected.add(b.box_id); else cur.selected.delete(b.box_id);
-                opsRender();
-            });
-            row.appendChild(cb);
-            row.appendChild(el('span', `${d.auto_blocked ? 'CHƯA CHẤM' : OPS_DECISION_VI[b.decision]} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · ` +
-                `conf ${fmt(b.conf, 2)} · ${b.reason_vi}${label ? '' : ' · không có nhãn tương ứng trong Job → không gửi được'}`));
+        const pendingRepairs = new Set(cur.xmlSessionId && typeof xmlPending === 'function' ? xmlPending(cur).map(b => b.box_id) : []);
+        for (const [index, b] of d.boxes.entries()) {
+            const shown = cur.xmlSessionId && cur.route !== 'Manual' ? {...b, ...(cur.edits?.[b.box_id] || {})} : b;
+            const label = opsLabelFor(shown.class_name);
+            const used = chosen.has(b.box_id);
+            const pendingRepair = pendingRepairs.has(b.box_id);
+            const row = el('div', null, {className: 'ops-box-row review-box-card', 'data-d': d.auto_blocked ? 'unscored' : b.decision,
+                'data-box-id': b.box_id, 'data-selection': pendingRepair ? 'review' : used ? 'keep' : 'remove',
+                'data-active':String(cur.highlightedBox===b.box_id)});
+            row.addEventListener('mouseenter', () => opsHighlight(b.box_id, {scroll:false}));
+            row.addEventListener('click', () => opsFocusBox(b.box_id));
+            const head = el('div', null, {className:'review-box-head'});
+            head.appendChild(el('strong', `#${index + 1} · ${shown.class_name}`));
+            head.appendChild(el('span', d.auto_blocked ? 'Chưa có điểm' : aceBoxScoreText(b), {className:'review-score'}));
+            row.appendChild(head);
+            row.appendChild(el('div', pendingRepair ? 'Giữ tọa độ · chờ duyệt sửa' : used ? 'Trong bản nháp' : 'Ngoài bản nháp', {className:'review-selection-label'}));
+            const canChoose = ['Full','Hybrid'].includes(cur.route) && !d.auto_blocked && sendable.has(b.box_id) && !!label;
+            row.appendChild(boxChoiceControl({boxId:b.box_id, value:used ? 'keep':'remove', disabled:!canChoose,
+                onKeep:()=> { cur.selected.add(b.box_id); opsRender(); },
+                onRemove:()=> {
+                    if (cur.route === 'Full') { cur.selected = new Set(d.draft.Full); cur.route = 'Hybrid'; }
+                    cur.selected.delete(b.box_id); opsRender();
+                }}));
+            if (!label) row.appendChild(el('div','Thiếu nhãn tương ứng trong Job.',{className:'note'}));
+            if (!cur.xmlSessionId) row.appendChild(el('div', aceReasonPlain(b.reason_codes), {className:'note'}));
+            if (cur.xmlSessionId && typeof xmlRepairRow === 'function') xmlRepairRow(row, b);
             host.appendChild(row);
         }
         const n = chosen.size;
@@ -3594,50 +4188,105 @@
     }
     function opsRenderCanvas() {
         const cur = ops.cur, host = element('ops-canvas');
+        cur.viewport?.destroy(); cur.viewport = null;
         host.replaceChildren();
         if (!cur.imageUrl) return;
-        const img = document.createElement('img'); img.src = cur.imageUrl; img.alt = `Frame ${cur.frame}`; host.appendChild(img);
         const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('viewBox', `0 0 ${cur.width} ${cur.height}`);
+        const img = document.createElementNS(ns, 'image');
+        for (const [k,v] of Object.entries({href:cur.imageUrl,x:0,y:0,width:cur.width,height:cur.height})) img.setAttribute(k,v);
+        svg.appendChild(img);
         const raw = element('ops-show-raw').checked, chosen = opsSelected(cur), w = Math.max(2, cur.width / 450);
-        for (const b of cur.decision.boxes) {
+        const proposalFocus=(cur.candidates || []).find(c=>c.candidate_id===cur.focusedBoxId);
+        const displayBoxes = cur.decision.boxes.map(b => cur.xmlSessionId && !raw ? {...b, ...(cur.edits?.[b.box_id] || {})} : b);
+        if (cur.xmlSessionId && (proposalFocus || cur.route !== 'Manual' && !raw))
+            displayBoxes.push(...(cur.candidates || []).filter(b=>!cur.skippedCandidates?.has(b.candidate_id)||b.candidate_id===cur.focusedBoxId||cur.addedIds?.has(b.candidate_id)).map(b => ({...b, box_id: b.candidate_id, proposal: true,
+                decision: 'review', class_name: b.class_name})));
+        for (const b of displayBoxes) {
+            if (cur.route === 'Manual' && !raw && !proposalFocus) continue;
+            if (cur.focusedBoxId && b.box_id !== cur.focusedBoxId) continue;
             if (!Array.isArray(b.xyxy) || b.xyxy.length !== 4) continue;
-            const [x1, y1, x2, y2] = b.xyxy, send = chosen.has(b.box_id);
-            const kind = raw ? 'raw' : send ? 'send' : cur.decision.auto_blocked ? 'raw' : b.decision === 'exclude' ? 'exclude' : 'review';
-            const tag = aceBoxTag(b, {sent: send, blocked: cur.decision.auto_blocked, raw});
+            if (b.proposal && !previewRegionValid(b.xyxy,cur.width,cur.height))continue;
+            const [x1, y1, x2, y2] = b.xyxy, send = chosen.has(b.box_id) || !!(b.proposal && cur.addedIds?.has(b.box_id));
+            const kind = raw && !b.proposal ? 'raw' : send ? 'send' : cur.decision.auto_blocked ? 'raw' : b.decision === 'exclude' ? 'exclude' : 'review';
+            const tag = b.proposal ? (send ? 'THÊM VÀO NHÁP' : cur.skippedCandidates?.has(b.box_id) ? 'ĐÃ BỎ QUA' : 'NGHI THIẾU · chưa xác nhận') :
+                cur.edits?.[b.box_id] && !raw ? 'ĐÃ SỬA NHÁP · chưa chấm lại' : aceBoxTag(b, {sent: send, blocked: cur.decision.auto_blocked, raw});
             const style = {raw: ['#60a5fa', ''], send: ['#22c55e', ''], review: ['#f59e0b', `${4 * w} ${3 * w}`], exclude: ['#ef4444', `${w} ${2 * w}`]}[kind];
             const r = document.createElementNS(ns, 'rect');
-            for (const [k, val] of Object.entries({x: x1, y: y1, width: Math.max(0, x2 - x1), height: Math.max(0, y2 - y1), fill: 'none',
-                stroke: style[0], 'stroke-width': w, 'stroke-dasharray': style[1], 'data-box-id': b.box_id})) r.setAttribute(k, val);
-            r.addEventListener?.('click', () => opsHighlight(b.box_id));
+            for (const [k, val] of Object.entries({x: x1, y: y1, width: Math.max(0, x2 - x1), height: Math.max(0, y2 - y1), fill: 'transparent',
+                stroke: style[0], 'stroke-width': 2, 'vector-effect':'non-scaling-stroke', 'stroke-dasharray': style[1], 'data-box-id': b.box_id})) r.setAttribute(k, val);
+            r.addEventListener?.('click', () => opsFocusBox(b.box_id));
             const t = document.createElementNS(ns, 'title');
-            t.textContent = `${tag} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · conf ${fmt(b.conf, 2)}`;
+            t.textContent = `${tag} · ${b.class_name} · ${cur.decision.auto_blocked ? 'Chưa có điểm' : aceBoxScoreText(b)}`;
             r.appendChild(t); svg.appendChild(r);
             {
                 const tx = document.createElementNS(ns, 'text');
                 tx.setAttribute('x', x1 + 2); tx.setAttribute('y', Math.max(10 * w, y1 - 2)); tx.setAttribute('fill', style[0]);
-                tx.setAttribute('font-size', 9 * w); tx.textContent = tag;
+                tx.setAttribute('font-size', 9 * w); tx.textContent = `${b.class_name} · ${cur.decision.auto_blocked ? 'chưa có điểm' : aceBoxScore100Label(b)} · ${tag}`;
+                tx.setAttribute('pointer-events', 'none');
+                tx.setAttribute('data-preview-label',''); tx.setAttribute('data-preview-x',x1); tx.setAttribute('data-preview-y',y1);
                 svg.appendChild(tx);
             }
         }
         host.appendChild(svg);
+        cur.viewport = previewViewport(svg, {width:cur.width,height:cur.height,initial:cur.previewView,
+            onChange:(view,percent)=> { cur.previewView=view; element('ops-preview-scale').textContent=`${percent}%`; }});
+        const focused = (cur.route !== 'Manual' || raw || proposalFocus) && displayBoxes.find(b => b.box_id === cur.focusedBoxId);
+        element('ops-preview-fit').disabled = !focused;
+        element('ops-preview-focus').textContent = focused ? `${focused.proposal ? 'Vùng nghi thiếu · chưa phải nhãn CVAT' : 'Đang xem riêng'}: ${focused.class_name} · lăn để zoom, kéo để di chuyển` :
+            'Chọn box để xem riêng · lăn để zoom, kéo để di chuyển';
     }
-    function opsHighlight(boxId) {
+    function opsFocusBox(boxId) {
+        const cur=ops.cur; if (!cur) return;
+        const b=cur.decision.boxes.find(b=>b.box_id===boxId) || (cur.candidates || []).find(b=>b.candidate_id===boxId);
+        if (!b) return;
+        const xy=cur.xmlSessionId && !element('ops-show-raw').checked ? cur.edits?.[boxId]?.xyxy || b.xyxy : b.xyxy;
+        if(!Array.isArray(xy)||xy.length!==4||!xy.every(Number.isFinite)||(b.candidate_id&&!previewRegionValid(xy,cur.width,cur.height)))return;
+        if (cur.focusedBoxId !== boxId) cur.previewView=previewBoxView(xy,cur.width,cur.height);
+        cur.focusedBoxId=boxId;
+        opsRenderCanvas(); opsHighlight(boxId);
+    }
+    function opsPreviewReset() {
+        if (!ops.cur) return;
+        ops.cur.focusedBoxId=null; ops.cur.previewView=null;
+        opsRenderCanvas();opsHighlight(null,{scroll:false});
+    }
+    function opsHighlight(boxId, {scroll = true} = {}) {
+        if (ops.cur) ops.cur.highlightedBox = boxId;
         for (const n of element('ops-canvas').querySelectorAll?.('[data-box-id]') || []) n.setAttribute('data-active', String(n.getAttribute('data-box-id') === boxId));
         for (const n of element('ops-boxes').querySelectorAll?.('[data-box-id]') || []) {
             const on = n.getAttribute('data-box-id') === boxId; n.setAttribute('data-active', String(on));
-            if (on) n.scrollIntoView?.({block: 'nearest'});
+            if (on && scroll) n.scrollIntoView?.({block: 'nearest'});
+        }
+        for(const n of element('ops-missing').querySelectorAll?.('[data-candidate-id]') || []){
+            const on=n.getAttribute('data-candidate-id')===boxId;n.setAttribute('data-active',String(on));
+            if(on&&scroll)n.scrollIntoView?.({block:'nearest'});
         }
     }
     async function opsShow(res, {jobId, blob, annotations}) {
+        if (ops.cur?.xmlSessionId && !res.xml_session_id && typeof xmlCheckLeaving === 'function' && !xmlCheckLeaving())
+            throw new Error('Đã giữ bản nháp XML đang mở. Lưu bản nháp trước khi chuyển nguồn box.');
+        ops.cur?.viewport?.destroy();
         if (ops.cur?.imageUrl) URL.revokeObjectURL(ops.cur.imageUrl);
         const d = res.decision;
+        const dr = res.draft?.saved ? res.draft : null;
         ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
-            width: res.image_width, height: res.image_height, decision: d, route: d.route || 'Manual',
-            selected: new Set(d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
+            xmlSessionId: res.xml_session_id || null, profile: res.profile,
+            annotationSource:res.annotation_source || (res.xml_session_id ? 'xml' : 'detector'),
+            edits: dr?.edits || {}, reviewedOriginal: new Set(dr?.reviewed_original_ids || []),
+            addedIds: new Set(dr?.added_candidate_ids || []), candidates: res.missing_candidates || [],
+            width: res.image_width, height: res.image_height, decision: d, route: dr?.route || d.route || 'Manual',
+            selected: new Set(dr?.selected_box_ids || d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
             stages: res.stages, outcome: res.outcome,
             baseDigest: annotationDigest(annotations)};
+        element('ops-override-reason').value = dr?.override_reason || '';
+        element('ops-show-raw').checked = false;
+        const mount = res.xml_session_id ? element('xml-preview') : opsPreviewHome;
+        mount?.appendChild(element('ops-panel'));
         opsRender();
+    }
+    function aceBoxScore100Label(b) {
+        const v = aceScore100(aceBoxScore(b));
+        return v == null ? 'chưa có điểm' : `${v}/100`;
     }
 
     // ---------- A: create pre-label + score
@@ -3668,7 +4317,7 @@
     const opsOpen = j => j && !['done', 'failed'].includes(j.phase);
     function opsSaveJournal(j) {
         sessionStorage.setItem(OPS_JOURNAL_KEY, JSON.stringify(j));
-        element('ops-op').textContent = `[${j.kind} · ${j.phase}] ${j.message}`;
+        opsFeedback(`[${j.kind} · ${j.phase}] ${j.message}`, ['unknown','failed','unverified'].includes(j.phase));
         element('ops-recheck').hidden = !opsOpen(j);
     }
     async function opsLog(body) {
@@ -3678,44 +4327,121 @@
         const i = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
         return i / Math.max(1e-12, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i);
     }
+    function opsVerifiedHistory() {
+        const stack = JSON.parse(sessionStorage.getItem(OPS_UNDO_KEY) || '[]');
+        const current = opsJournal();
+        if (current?.phase === 'done' && current.kind === 'apply' && !stack.some(j => j.opId === current.opId)) stack.push(current);
+        return stack;
+    }
+    function opsBaseMatches(cur, before, history) {
+        if (annotationDigest(before) === cur.baseDigest) return true;
+        // Reconstruct only verified writes, checking the whole Job at every link.
+        // Unknown edits, modified shapes, missing responses, and other users' writes stay blocked.
+        let working = before;
+        for (const j of [...history].reverse()) {
+            if (String(j.jobId) !== cur.jobId || !j.created?.length || annotationDigest(working) !== j.afterDigest) continue;
+            if (j.created.some(c => {
+                const now = (working.shapes || []).find(s => s.id === c.id);
+                return !now || shapeContentKey(now) !== shapeContentKey(c);
+            })) return false;
+            const ids = new Set(j.created.map(c => c.id));
+            working = {...working, shapes:(working.shapes || []).filter(s => !ids.has(s.id))};
+            if (annotationDigest(working) !== j.beforeDigest) return false;
+            if (annotationDigest(working) === cur.baseDigest) return true;
+        }
+        return false;
+    }
+    function opsSplitExisting(cur, boxes, before, history) {
+        const known = new Map();
+        for (const j of history) {
+            if (String(j.jobId) !== cur.jobId || j.frame !== cur.frame || j.snapshot_id !== cur.snapshotId) continue;
+            const ids = j.requested_box_ids || (j.sent?.length === j.requested?.length ? j.sent : []);
+            if (ids.length !== j.created?.length) continue;
+            ids.forEach((id, i) => known.set(id, j.created[i]));
+        }
+        const fresh = [], present = [];
+        for (const b of boxes) {
+            const old = known.get(b.box_id);
+            if (!old) { fresh.push(b); continue; }
+            const now = (before.shapes || []).find(s => s.id === old.id);
+            if (!now || shapeContentKey(now) !== shapeContentKey(old))
+                throw new Error('Box đã áp dụng trước bị sửa hoặc xóa. Chấm lại frame trước khi áp dụng tiếp.');
+            if (!matchesRequestedShape(now, {type:'rectangle',frame:cur.frame,label_id:opsLabelFor(b.class_name)?.id,points:b.xyxy}))
+                throw new Error('Bản nháp thay đổi box đã có trên CVAT. Sửa box đó trực tiếp trong CVAT hoặc chấm lại.');
+            present.push(b);
+        }
+        return {fresh, present};
+    }
     async function opsApply() {
         assertNoOpenJournal();
         if (opsOpen(opsJournal())) throw new Error('Còn thao tác định tuyến chưa xác minh; bấm Kiểm tra thao tác dang dở, không gửi lại.');
         const cur = ops.cur;
         if (!cur) throw new Error('Chấm một frame trước (bước A).');
+        if (cur.annotationSource === 'cvat') {
+            if (String(getJobIdFromUrl()) !== cur.jobId) throw new Error('Mở đúng Job đã chấm.');
+            await assertSavedContext(cur.jobId);
+            const current=await cvatJson(`/api/jobs/${cur.jobId}/annotations/`);
+            if (annotationDigest(current)!==cur.baseDigest) throw new Error('Annotation đã đổi. Chấm lại trước khi lưu lựa chọn review.');
+            await xmlSaveCurrentDraft(); await gotoFrame(cur.frame);
+            opsFeedback('Đã lưu lựa chọn review. Nhãn đã có trên CVAT; chưa xóa, thêm hoặc sửa box. Sửa trực tiếp trên CVAT rồi chấm lại.');
+            return;
+        }
         if (cur.decision.auto_blocked && cur.route !== 'Manual')
             throw new Error('Pre-label chưa chấm được nên chưa có đề xuất: chỉ chọn được Manual (không gửi prediction); override không mở được Full/Hybrid.');
         const route = cur.route, override = opsIsOverride(cur);
         const reason = element('ops-override-reason').value.trim();
-        if (override && !reason) throw new Error('Đây là override (đổi tuyến hoặc chọn lại box): ghi lý do trước khi xác nhận.');
+        if (override && !reason) {
+            const message = 'Bạn đã chọn khác đề xuất. Nhập lý do ở ô ngay trên nút Áp dụng rồi bấm lại.';
+            opsReasonNeeded(); element('ops-override-reason').setAttribute('aria-invalid','true');
+            element('ops-override-reason').focus?.({preventScroll:false});
+            opsFeedback(message, true); throw new Error(message);
+        }
+        element('ops-override-reason').setAttribute('aria-invalid','false');
         const chosen = [...opsSelected(cur)];
         const base = {job_id: cur.jobId, frame: cur.frame, snapshot_id: cur.snapshotId, route,
-            selected_box_ids: route === 'Hybrid' ? chosen : null, override_reason: override ? reason : null};
+            selected_box_ids: route === 'Hybrid' ? chosen : null, override_reason: reason || null};
+        // Context checks apply to Manual too: it must never log/draw in a different Job.
+        if (String(getJobIdFromUrl()) !== cur.jobId) throw new Error('Mở đúng Job của bản nháp.');
+        let prepared = null;
+        if (cur.xmlSessionId) {
+            if (profileName() !== cur.profile) throw new Error('Profile đã đổi; mở lại ảnh XML bằng đúng profile.');
+            prepared = await xmlSaveCurrentDraft();
+            base.draft_digest = prepared.draft_digest;
+            if (prepared.pending_edit_box_ids?.length) throw new Error(`Còn ${prepared.pending_edit_box_ids.length} box cần duyệt đổi lớp/chỉnh vị trí. Chấp nhận gợi ý hoặc Giữ nguyên sau khi kiểm tra.`);
+        }
         if (route === 'Manual') {
-            if (!confirm(`Không dùng pre-label cho frame ${cur.frame}: không gửi prediction nào vào CVAT, annotation đã có được giữ. Chuyển sang vẽ thủ công?`)) return;
+            if (!confirm(`Không dùng pre-label cho frame ${cur.frame}: không gửi prediction nào vào CVAT, annotation đã có được giữ. Chuyển sang vẽ thủ công?`)) { opsFeedback('Đã hủy; chưa ghi thêm nhãn vào CVAT.'); return; }
             await opsLog({...base, event: 'manual', sent_box_ids: [], message: 'Người dùng chọn vẽ thủ công'});
             await gotoFrame(cur.frame);
             element('ops-op').textContent = `Đã ghi nhận Manual cho frame ${cur.frame}; không có prediction nào được gửi. Vẽ trực tiếp trên CVAT.`;
             return;
         }
-        if (!chosen.length) throw new Error('Tập box gửi rỗng: chọn Manual.');
-        const byId = Object.fromEntries(cur.decision.boxes.map(b => [b.box_id, b]));
-        const missing = chosen.filter(id => !opsLabelFor(byId[id].class_name));
+        if (!chosen.length && !prepared?.sent_boxes?.length) throw new Error('Tập box gửi rỗng: chọn Manual.');
+        const sendBoxes = prepared?.sent_boxes || chosen.map(id => cur.decision.boxes.find(b => b.box_id === id));
+        const missing = sendBoxes.filter(b => !opsLabelFor(b.class_name));
         if (missing.length) throw new Error(`${missing.length} box không có nhãn tương ứng trong Job; dùng Hybrid và bỏ chọn các box đó.`);
         if (String(getJobIdFromUrl()) !== cur.jobId) throw new Error('Mở đúng Job của bản nháp.');
         await assertSavedContext(cur.jobId);
         const before = await cvatJson(`/api/jobs/${cur.jobId}/annotations/`);
-        if (annotationDigest(before) !== cur.baseDigest) throw new Error('Annotation của Job đã thay đổi từ lúc chấm. Bản nháp hết hiệu lực: chấm lại frame.');
+        const history = opsVerifiedHistory();
+        if (!opsBaseMatches(cur, before, history)) throw new Error('Annotation của Job đã thay đổi từ lúc chấm. Bản nháp hết hiệu lực: chấm lại frame.');
+        const {fresh, present} = opsSplitExisting(cur, sendBoxes, before, history);
+        if (!fresh.length) {
+            opsFeedback(`${present.length} box đã có trên CVAT và khớp bản nháp; không thêm trùng. Box đã có bị bỏ khỏi nháp vẫn giữ trên CVAT cho tới khi bạn xác nhận xóa riêng.`);
+            return;
+        }
         const existing = (before.shapes || []).filter(s => s.frame === cur.frame && s.type === 'rectangle' && s.points?.length === 4);
-        const dup = chosen.filter(id => existing.some(s => opsIou(s.points, byId[id].xyxy) >= 0.9));
+        const dup = fresh.filter(b => existing.some(s => opsIou(s.points, b.xyxy) >= 0.9));
         if (dup.length) throw new Error(`${dup.length} box trùng (IoU ≥ 0,9) với annotation đã có; dùng Hybrid và bỏ chọn chúng. Không tự xóa annotation cũ.`);
-        const preds = chosen.map(id => ({type: 'rectangle', label_id: opsLabelFor(byId[id].class_name).id, points: byId[id].xyxy.map(Number)}));
+        const preds = fresh.map(b => ({type: 'rectangle', label_id: opsLabelFor(b.class_name).id, points: b.xyxy.map(Number)}));
         const requested = bboxCreatePayload(preds, state.labels, cur.frame, before.version).shapes;
         if (!confirm(`${OPS_ACTION_VI[route]}${override ? ' (override: ' + reason + ')' : ''}\nJob ${cur.jobId}, frame ${cur.frame}: thêm ${requested.length} box; ` +
-            `không gửi ${cur.decision.boxes.length - requested.length} box. Annotation đã có được giữ nguyên. Có hoàn tác.`)) return;
+            `giữ nguyên ${present.length} box đã áp dụng; không gửi ${cur.decision.boxes.length - chosen.length} box gốc. Annotation đã có được giữ nguyên. Có hoàn tác.`)) { opsFeedback('Đã hủy; chưa ghi thêm nhãn vào CVAT.'); return; }
         const opId = newOpId();
-        await opsLog({...base, event: 'intent', op_id: opId, sent_box_ids: chosen});   // log before any write
+        await opsLog({...base, event: 'intent', op_id: opId, sent_box_ids: chosen,
+            message:`Thêm ${fresh.length} box mới; giữ nguyên ${present.length} box đã áp dụng.`});   // log before any write
         const j = {kind: 'apply', phase: 'pending', opId, jobId: cur.jobId, ...base, sent: chosen, requested, beforeIds: (before.shapes || []).map(s => s.id),
+            requested_box_ids:fresh.map(b=>b.box_id), alreadyPresent:present.length,
             beforeDigest: annotationDigest(before), message: `Đã lưu ý định; đang thêm ${requested.length} box.`};
         opsSaveJournal(j);
         try {
@@ -3750,6 +4476,7 @@
         }
         const others = annotationDigest(after, new Set(created.map(s => s.id))) === j.beforeDigest;
         j.created = created; j.afterDigest = annotationDigest(after);
+        if (ops.cur?.snapshotId === j.snapshot_id && ops.cur.jobId === j.jobId) ops.cur.baseDigest = j.afterDigest;
         await opsLog({job_id: j.job_id, frame: j.frame, snapshot_id: j.snapshot_id, route: j.route, selected_box_ids: j.selected_box_ids,
             override_reason: j.override_reason, event: 'verified', op_id: j.opId, sent_box_ids: j.sent,
             created_shape_ids: created.map(s => s.id), verification: {read_back: true, others_unchanged: others}});
@@ -3757,6 +4484,7 @@
         if (!stack.some(s => s.opId === j.opId)) stack.push(j);
         sessionStorage.setItem(OPS_UNDO_KEY, JSON.stringify(stack));
         j.phase = 'done'; j.message = `Đã thêm ${created.length} shape (ID ${created.map(s => s.id).join(', ')}), đọc lại khớp bản nháp.` +
+            (j.alreadyPresent ? ` Giữ nguyên ${j.alreadyPresent} box đã áp dụng trước.` : '') +
             (others ? '' : ' Có thay đổi khác trên Job trong lúc ghi, hãy kiểm tra.'); opsSaveJournal(j);
         try { await assertSavedContext(j.jobId); window.location.reload(); } catch { status(j.message + ' Lưu rồi tải lại để thấy trên canvas.', true); }
     }
@@ -3782,7 +4510,8 @@
         if ((after.shapes || []).some(s => ids.has(s.id))) throw new Error('CVAT trả thành công nhưng shape vẫn còn; kiểm tra Job.');
         await opsLog({...log, event: 'undone', verification: {read_back: true}});
         sessionStorage.setItem(OPS_UNDO_KEY, JSON.stringify(stack.slice(0, -1)));
-        element('ops-op').textContent = `Đã hoàn tác: xóa ${ids.size} shape do lần áp dụng tạo; annotation khác giữ nguyên.`;
+        if (ops.cur?.snapshotId === last.snapshot_id && ops.cur.jobId === last.jobId) ops.cur.baseDigest = annotationDigest(after);
+        opsSaveJournal({...last,kind:'undo',phase:'done',message:`Đã hoàn tác: xóa ${ids.size} shape do lần áp dụng tạo; annotation khác giữ nguyên.`});
     }
 
     // ---------- dataset level
@@ -3834,7 +4563,7 @@
         if (ops.cur.route === 'Hybrid' && !ops.cur.selected.size) ops.cur.selected = new Set(ops.cur.decision.draft.Hybrid);
         opsRender();
     });
-    element('ops-show-raw').addEventListener('change', () => { if (ops.cur) opsRenderCanvas(); });
+    element('ops-show-raw').addEventListener('change', () => { if (ops.cur) { opsRenderBoxes(); opsRenderCanvas(); } });
     element('ops-frame').addEventListener('click', () => exclusive(async () => {
         if (!state.job || String(state.job.id) !== String(getJobIdFromUrl())) await loadJob();
         const frame = getCurrentFrameNumber();
@@ -3849,12 +4578,348 @@
         await opsPolicyInfo(); await opsRouteJob();
     }));
     element('ops-stop').addEventListener('click', () => { ops.stop = true; });
-    element('ops-apply').addEventListener('click', () => exclusive(opsApply));
+    function opsRunApply() {
+        return exclusive(async () => {
+            opsFeedback('Đang kiểm tra bản nháp và nhãn CVAT…');
+            try { await opsApply(); } catch (error) {
+                opsFeedback(error.message || String(error), true);
+                if (/lý do/i.test(error.message || '')) {
+                    element('ops-reason-wrap').hidden=false;
+                    element('ops-override-reason').setAttribute('aria-invalid','true');
+                    element('ops-override-reason').focus?.({preventScroll:false});
+                }
+                throw error;
+            }
+        });
+    }
+    element('ops-override-reason').addEventListener('input', () => {
+        if (element('ops-override-reason').value.trim()) {
+            element('ops-override-reason').setAttribute('aria-invalid','false');
+            if (element('ops-op').dataset.error === 'true' && /lý do/i.test(element('ops-op').textContent))
+                opsFeedback('Đã nhập lý do. Bấm Áp dụng để kiểm tra và xác nhận.');
+        }
+    });
+    element('ops-preview-in').addEventListener('click', () => ops.cur?.viewport?.zoom(1.25));
+    element('ops-preview-out').addEventListener('click', () => ops.cur?.viewport?.zoom(1/1.25));
+    element('ops-preview-fit').addEventListener('click', () => {
+        if (!ops.cur?.focusedBoxId) return;
+        const id=ops.cur.focusedBoxId; ops.cur.focusedBoxId=null; opsFocusBox(id);
+    });
+    element('ops-preview-reset').addEventListener('click', opsPreviewReset);
+    element('ops-apply').addEventListener('click', opsRunApply);
     element('ops-recheck').addEventListener('click', () => exclusive(async () => { const j = opsJournal(); if (opsOpen(j)) await opsVerify(j); }));
     element('ops-undo').addEventListener('click', () => exclusive(opsUndo));
     element('ops-summary').addEventListener('click', () => guarded(opsSummary));
     element('ops-filter').addEventListener('change', () => guarded(opsSummary));
     { const j = opsJournal(); if (j) { element('ops-op').textContent = `[${j.kind} · ${j.phase}] ${j.message}`; element('ops-recheck').hidden = !opsOpen(j); } }
+    // XML lives outside CVAT until the existing confirmed, journaled opsApply write.
+    // JSON transport also works through the HTTPS extension bridge (no multipart loss).
+    const xmlReview = {session: null, stop: false, errors:new Map()};
+    EXCLUSIVE_IDS.push('xml-upload', 'xml-all', 'xml-save', 'ace-open-upload');
+    const xmlStorageKey = job => `autocvat_xml_review_${job}`;
+    function reviewSourceChanged() {
+        if (!xmlCheckLeaving()) { element('review-source').value=xmlReview.session?.annotation_source || 'xml'; return false; }
+        const source=element('review-source').value;
+        element('review-upload').hidden=source!=='xml';
+        element('ace-eval-job').textContent=source==='xml' ? '2. Chấm tất cả ảnh trong XML' : '2. Chấm cả Job';
+        element('review-source-help').textContent=source==='xml' ? 'Ảnh lấy từ CVAT; nhãn lấy đúng từ XML bạn tải lên. Chưa nhập nhãn vào CVAT.' :
+            'Ảnh và nhãn lấy từ Job CVAT đang mở. Hãy Save trên CVAT trước khi chấm.';
+        if (ops.cur?.xmlSessionId) { ops.cur.viewport?.destroy(); if(ops.cur.imageUrl)URL.revokeObjectURL(ops.cur.imageUrl); ops.cur=null; element('ops-panel').hidden=true; }
+        xmlReview.session=null; xmlReview.file=null; xmlReview.errors.clear();
+        element('xml-panel').hidden=true;
+        element('review-dataset-summary').replaceChildren(); element('xml-list').replaceChildren();
+        return true;
+    }
+    async function reviewStart(scope) {
+        try {
+            if (!xmlCheckLeaving()) return;
+            const source=element('review-source').value || 'cvat';
+            const frames=await jobFrames(), job=String(state.job.id), profile=profileName();
+            if (source==='cvat') {
+                await assertSavedContext(job);
+                const annotations=await cvatJson(`/api/jobs/${job}/annotations/`);
+                const selected=scope==='image' ? frames.filter(f=>f.frame===getCurrentFrameNumber()) : frames;
+                if (!selected.length) throw new Error('Không tìm thấy ảnh đang mở trong Job.');
+                element('xml-panel').hidden=false; xmlMessage('Đang lấy đúng nhãn hiện tại trên CVAT…');
+                const s=await backendJson('/m31/ace/review/cvat',{method:'POST',headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({profile,job_id:job,frames:selected,labels:state.labels,annotations,annotation_digest:annotationDigest(annotations)})});
+                if (String(getJobIdFromUrl())!==job || profileName()!==profile) throw new Error('Job/bộ chấm đã đổi. Chấm lại.');
+                xmlReview.session=s;
+                xmlReview.errors.clear();
+            } else {
+                const file=element('xml-file').files?.[0];
+                if (!xmlReview.session || xmlReview.session.annotation_source==='cvat' || file!==xmlReview.file) await xmlUpload();
+            }
+            element('xml-panel').hidden=false;
+            if (scope==='image') {
+                const f=xmlReview.session.frames.find(f=>f.frame===getCurrentFrameNumber());
+                if (!f) throw new Error('Annotation không có ảnh hiện tại. Chọn ảnh có trong file hoặc chấm cả Job.');
+                await xmlOpenFrame(f);
+            } else {
+                await xmlProcessAll();
+                if (!xmlReview.stop) {
+                    const f=xmlReview.session.frames.find(f=>f.processed);
+                    if(f)await xmlOpenFrame(f);
+                }
+            }
+        } catch(error) { element('xml-panel').hidden=false; xmlMessage(error.message); throw error; }
+    }
+    async function xmlRefreshSummary() {
+        const s=xmlReview.session; if(!s)return;
+        const fresh=await backendJson(`/m31/ace/xml/${s.session_id}?job_id=${encodeURIComponent(s.job_id)}`);
+        if (xmlReview.session!==s) return;
+        fresh.frames.forEach(f=>{f.error=xmlReview.errors.get(f.frame);});
+        xmlReview.session=fresh; xmlRenderList();
+    }
+    function reviewRenderSummary() {
+        const host=element('review-dataset-summary');host.replaceChildren();
+        const s=xmlReview.session,b=s?.before_tool;if(!b)return;
+        host.appendChild(el('h3','Toàn bộ nhãn đầu vào — trước khi lọc'));
+        host.appendChild(el('p',`Đã xử lý ${b.n_processed}/${b.n_images} ảnh · ${b.n_scored_boxes}/${b.n_boxes_processed} box có điểm.`,{className:'note'}));
+        if(s.n_job_frames>s.frames.length)host.appendChild(el('p',`Nguồn nhãn có ${s.frames.length}/${s.n_job_frames} ảnh của Job; ảnh ngoài nguồn này chưa được đánh giá.`,{className:'note'}));
+        const metrics=el('div',null,{className:'review-metrics'}),values={},components={};
+        for(const [k,v] of Object.entries(b.metrics||{})){values[k]=v.value;components[k]=v.status;}
+        renderReviewMetrics(metrics,{quality:b.quality_score,values,components,reference:true});host.appendChild(metrics);
+        host.appendChild(el('p',b.note,{className:'note'}));
+        element('review-results-help').textContent=s.annotation_source==='cvat' ?
+            'Chấm nhãn đang có trên CVAT. Lưu lựa chọn review không ghi thêm nhãn; sửa trên CVAT rồi chấm lại.' :
+            'Chấm nhãn XML trước khi nhập. Chỉ ghi nhãn khi bạn xem bản nháp và xác nhận áp dụng.';
+    }
+    const XML_ACTION_VI = {keep:'Giữ box', relabel:'Giữ tọa độ, đổi lớp', resize:'Giữ lớp, chỉnh vị trí',
+        relabel_resize:'Đổi lớp và chỉnh vị trí', review_duplicate:'Nghi trùng — nên loại khỏi bản nháp',
+        review_delete:'Chưa có đối chứng — kiểm tra trước khi loại', unsupported:'Chưa hỗ trợ lớp/hình học', unknown:'Chưa đủ dữ liệu'};
+    function xmlPending(cur = ops.cur) {
+        const sent = opsSelected(cur);
+        return cur.decision.boxes.filter(b => {
+            if (!sent.has(b.box_id) || !b.requires_edit_review || cur.reviewedOriginal?.has(b.box_id)) return false;
+            const e = cur.edits?.[b.box_id] || {}, a = b.suggested_action;
+            return ((a === 'relabel' || a === 'relabel_resize') && (!e.class_name || e.class_name === b.class_name)) ||
+                ((a === 'resize' || a === 'relabel_resize') && (!e.xyxy || JSON.stringify(e.xyxy) === JSON.stringify(b.xyxy)));
+        });
+    }
+    function xmlAcceptBox(b) {
+        const cur = ops.cur;
+        if (cur.route === 'Manual') throw new Error('Chọn Hybrid trước khi sửa bản nháp.');
+        cur.edits[b.box_id] = structuredClone(b.suggested_edit);
+        cur.reviewedOriginal.delete(b.box_id); cur.selected.add(b.box_id);
+        if (cur.route === 'Full') cur.route = 'Hybrid';
+        opsRender();
+    }
+    function xmlRepairRow(row, b) {
+        const cur = ops.cur;
+        if (b.geometry_score != null) row.appendChild(el('div', `Vị trí khớp: ${Math.round(100*b.geometry_score)}/100`, {className:'note'}));
+        row.appendChild(el('div', XML_ACTION_VI[b.suggested_action] || '', {className:'note'}));
+        if (cur.edits?.[b.box_id]) row.appendChild(el('div', `Đã sửa bản nháp: ${b.class_name} → ${cur.edits[b.box_id].class_name}. Điểm bên trên là trước sửa, chưa chấm lại.`, {className:'note'}));
+        else if (cur.reviewedOriginal?.has(b.box_id)) row.appendChild(el('div', 'Bạn đã kiểm tra và giữ nguyên nhãn/tọa độ.', {className:'note'}));
+        if (!b.requires_edit_review || cur.route === 'Manual') return;
+        if (!opsSelected(cur).has(b.box_id)) return; // do not silently re-add an excluded box via its repair action
+        const action = b.suggested_action === 'relabel' ? `Đổi thành ${b.suggested_edit.class_name}` :
+            b.suggested_action === 'resize' ? 'Chỉnh vị trí' : 'Đổi lớp + vị trí';
+        const actions = el('div', null, {className:'review-repair-actions'});
+        actions.appendChild(el('button', action, {type:'button', onclick:event => { event.stopPropagation?.(); xmlAcceptBox(b); }}));
+        actions.appendChild(el('button', 'Giữ nhãn gốc', {type:'button', title:'Tôi đã kiểm tra, giữ nhãn và tọa độ gốc', onclick:event => {
+            event.stopPropagation?.();
+            delete cur.edits[b.box_id]; cur.reviewedOriginal.add(b.box_id); cur.selected.add(b.box_id);
+            if (cur.route === 'Full') cur.route = 'Hybrid';
+            if (!element('ops-override-reason').value.trim()) element('ops-override-reason').value = 'Đã kiểm tra các box chọn giữ nguyên; không dùng gợi ý của model.';
+            opsRender();
+        }}));
+        row.appendChild(actions);
+    }
+    function xmlRenderRepairs() {
+        const cur = ops.cur, host = element('ops-missing'); host.replaceChildren();
+        element('xml-accept-repairs').hidden = !cur?.xmlSessionId || cur.route === 'Manual' || !xmlPending(cur).length;
+        if (!cur?.xmlSessionId) return;
+        const waiting = xmlPending(cur).length;
+        const sent = opsSelected(cur).size;
+        if (cur.route !== 'Manual') element('ops-counts').textContent = `Bản nháp: ${sent} box gốc + ${cur.addedIds.size} box thêm đã chọn; ` +
+            `không dùng ${cur.decision.boxes.length - sent} box gốc. ${waiting ? `Còn ${waiting} box cần duyệt đổi lớp/chỉnh vị trí trước khi ghi.` : 'Chưa ghi CVAT.'}`;
+        element('ops-apply').disabled = waiting > 0 && cur.annotationSource !== 'cvat';
+        if (cur.candidates.length) {
+            host.appendChild(el('h3', `Vùng nghi thiếu (${cur.candidates.length})`));
+            host.appendChild(el('p','Bấm Xem vùng để kiểm tra. Gợi ý của model có thể sai; chưa phải nhãn đã gán.',{className:'note'}));
+        } else if ((cur.decision.estimates.values?.add_boxes || 0)>0) host.appendChild(el('p','Có ước lượng vật bị bỏ sót nhưng chưa có tọa độ cụ thể để preview.',{className:'note'}));
+        for (const [index,c] of cur.candidates.entries()) {
+            const valid=previewRegionValid(c.xyxy,cur.width,cur.height), selected=cur.addedIds.has(c.candidate_id);
+            const skipped=cur.skippedCandidates?.has(c.candidate_id);
+            const row = el('div', null, {className:'missing-candidate review-box-card', 'data-candidate-id':c.candidate_id,
+                'data-active':String(cur.focusedBoxId===c.candidate_id),'data-selection':selected?'keep':skipped?'remove':'review'});
+            const head=el('div',null,{className:'review-box-head'});
+            head.appendChild(el('strong',`#${index+1} · ${c.class_name}`));
+            head.appendChild(el('span',selected?'Đã chọn thêm':skipped?'Đã bỏ qua':'Gợi ý nghi thiếu',{className:'review-selection-label'}));row.appendChild(head);
+            const tools=el('div',null,{className:'review-box-tools'});
+            const previewButton=el('button','Xem vùng',{type:'button',onclick:()=>{
+                if(!valid)return;opsFocusBox(c.candidate_id);element('ops-canvas').scrollIntoView?.({block:'nearest'});xmlRenderRepairs();
+            }});previewButton.disabled=!valid;tools.appendChild(previewButton);row.appendChild(tools);
+            const actions=el('div',null,{className:'review-choices',role:'group','aria-label':`Duyệt vùng nghi thiếu ${index+1}`});
+            const canAdd=valid && !!opsLabelFor(c.class_name) && !cur.decision.auto_blocked && cur.decision.allowed_routes.Hybrid;
+            const addButton=el('button',cur.route==='Manual'?'Thêm vào nháp Hybrid':'Thêm vào bản nháp',{type:'button',className:'review-choice',
+                'data-choice':'keep','aria-pressed':String(selected),onclick:()=>{if(canAdd)xmlChooseCandidate(c.candidate_id,true);}});
+            addButton.disabled=!canAdd;actions.appendChild(addButton);
+            actions.appendChild(el('button','Bỏ qua',{type:'button',className:'review-choice','data-choice':'remove',
+                'aria-pressed':String(!!skipped),onclick:()=>xmlChooseCandidate(c.candidate_id,false)}));row.appendChild(actions);
+            if(!valid)row.appendChild(el('p','Chưa có vùng hợp lệ để xem hoặc thêm. Không tạo box từ số đếm.',{className:'note'}));
+            else if(!canAdd)row.appendChild(el('p','Chưa đủ điều kiện thêm: kiểm tra lớp của Job hoặc trạng thái bộ chấm.',{className:'note'}));
+            if(cur.annotationSource==='cvat')row.appendChild(el('p','Chỉ lưu lựa chọn review; vẽ box mới trực tiếp trên CVAT.',{className:'note'}));
+            host.appendChild(row);
+        }
+    }
+    function xmlChooseCandidate(id, include) {
+        const cur=ops.cur,c=cur?.candidates.find(c=>c.candidate_id===id);if(!c)return;
+        cur.skippedCandidates ||= new Set();
+        if(include){
+            if(!previewRegionValid(c.xyxy,cur.width,cur.height)||!opsLabelFor(c.class_name)||cur.decision.auto_blocked||!cur.decision.allowed_routes.Hybrid)return;
+            if(cur.route==='Full')cur.selected=new Set(cur.decision.draft.Full);
+            if(cur.route==='Manual')cur.selected=new Set();
+            cur.route='Hybrid';cur.addedIds.add(id);cur.skippedCandidates.delete(id);
+        } else {cur.addedIds.delete(id);cur.skippedCandidates.add(id);}
+        opsRender();
+    }
+    function xmlMessage(text) { element('xml-status').textContent = text; }
+    function xmlStamp(cur = ops.cur) {
+        return JSON.stringify([cur?.snapshotId, cur?.route, [...(cur ? opsSelected(cur) : [])].sort(), cur?.edits,
+            [...(cur?.reviewedOriginal || [])].sort(), [...(cur?.addedIds || [])].sort(), element('ops-override-reason').value.trim()]);
+    }
+    function xmlCheckLeaving() {
+        if (ops.cur?.xmlSessionId && ops.cur.savedStamp !== xmlStamp() &&
+            !confirm('Bản nháp XML chưa lưu. Bỏ thay đổi này để mở ảnh/phiên khác?')) return false;
+        return true;
+    }
+    function xmlAssertContext(session = xmlReview.session) {
+        if (!session) throw new Error('Chọn XML và bấm Đọc XML trước.');
+        if (String(getJobIdFromUrl()) !== session.job_id) throw new Error('Job đã đổi. Mở lại XML cho đúng Job.');
+        if (profileName() !== session.profile) throw new Error('Bộ chấm đã đổi. Chọn đúng profile của phiên XML hoặc đọc lại XML.');
+    }
+    function xmlRenderList() {
+        const s = xmlReview.session, host = element('xml-list'); host.replaceChildren();
+        if (!s) return;
+        reviewRenderSummary();
+        const done = s.frames.filter(f => f.processed).length;
+        host.appendChild(el('p', `${s.filename} · ${s.frames.length} ảnh · đã chấm ${done}`, {className: 'note', title:s.note}));
+        for (const f of s.frames) {
+            const text = `${f.name} · ${f.n_boxes} box · ` +
+                (f.processed ? `điểm ${f.before_tool?.quality_score == null ? '—' : fmt(f.before_tool.quality_score,1)+'/100'} · công sửa ${f.before_tool?.metrics?.total_edit_units?.value == null ? '—' : '≈ '+fmt(f.before_tool.metrics.total_edit_units.value,1)} · ${f.route || 'chưa có tuyến'}${f.draft?.saved ? ' · đã lưu ' + f.draft.route : ''}` : 'chưa chấm');
+            host.appendChild(el('button', text, {type: 'button', onclick: () => exclusive(async () => {
+                try { if (xmlCheckLeaving()) await xmlOpenFrame(f); }
+                catch (error) { xmlMessage(error.message); throw error; }
+            })}));
+            if (f.error)host.appendChild(el('p',f.error,{className:'note'}));
+        }
+    }
+    async function xmlResume() {
+        const job = getJobIdFromUrl();
+        if (!job) { xmlMessage('Mở Job CVAT chỉ chứa ảnh, chưa nhập XML bằng Menu CVAT.'); return; }
+        const sid = localStorage.getItem(xmlStorageKey(job));
+        if (!sid) { xmlMessage('Chọn CVAT for images XML rồi bấm Đọc XML và kiểm tra ảnh.'); return; }
+        try {
+            const s = await backendJson(`/m31/ace/xml/${encodeURIComponent(sid)}?job_id=${encodeURIComponent(job)}`);
+            if (String(getJobIdFromUrl()) !== String(job)) return;
+            xmlReview.session = s; xmlRenderList();
+            xmlMessage('Đã mở lại phiên XML. Chọn ảnh để xem điểm/bản nháp đã lưu; chưa ghi CVAT.');
+        } catch (error) { xmlMessage('Không mở lại được phiên XML: ' + error.message + '. Bạn có thể chọn lại XML.'); }
+    }
+    async function xmlUpload() {
+        if (!xmlCheckLeaving()) return;
+        const file = element('xml-file').files?.[0];
+        if (!file || !file.name.toLowerCase().endsWith('.xml')) throw new Error('Chọn file .xml CVAT for images.');
+        if (file.size > 20 * 1024 * 1024) throw new Error('XML tối đa 20 MB.');
+        const profile = profileName(), frames = await jobFrames(), job = String(state.job.id);
+        xmlMessage('Đang kiểm tra tên ảnh và kích thước XML với Job…');
+        const s = await backendJson('/m31/ace/xml', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({profile, job_id: job, frames, filename: file.name, xml_text: await file.text()})});
+        if (String(getJobIdFromUrl()) !== job || profileName() !== profile) throw new Error('Job/profile đã đổi, mở lại phiên XML.');
+        xmlReview.session = s; localStorage.setItem(xmlStorageKey(job), s.session_id);
+        xmlReview.file=file; element('xml-panel').hidden=false;
+        xmlReview.errors.clear();
+        if (ops.cur?.xmlSessionId) { element('ops-panel').hidden = true; ops.cur = null; }
+        xmlRenderList(); xmlMessage(`Đã nhận ${s.frames.length} ảnh XML khớp Job. Chọn một ảnh hoặc bấm Chấm các ảnh trong XML. Chưa ghi nhãn vào CVAT.`);
+    }
+    async function xmlProcess(f) {
+        const s = xmlReview.session; xmlAssertContext(s);
+        // Refresh metadata so a renamed/replaced Job cannot silently inherit the XML mapping.
+        const current = (await jobFrames()).find(v => v.frame === f.frame);
+        if (!current || current.name !== f.name) throw new Error('Tên ảnh/frame Job đã đổi; đọc lại XML.');
+        const image_base64 = await originalFrameBase64(s.job_id, f.frame);
+        const annotations=s.annotation_source==='cvat' ? await cvatJson(`/api/jobs/${s.job_id}/annotations/`) : null;
+        if (annotations) await assertSavedContext(s.job_id);
+        xmlAssertContext(s);
+        const res = await backendJson(`/m31/ace/xml/${s.session_id}/frame`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({job_id: s.job_id, frame: f.frame, name: f.name, image_base64,
+                ...(annotations ? {annotation_digest:annotationDigest(annotations)} : {})})});
+        xmlAssertContext(s);
+        Object.assign(f, {processed: true, route: res.decision.route, outcome: res.outcome, draft: res.draft,before_tool:res.before_tool});
+        return {res, image_base64};
+    }
+    async function xmlOpenFrame(f) {
+        xmlMessage(`Đang chấm nhãn của ${f.name}; lượt đầu chạy model trên CPU…`);
+        const {res, image_base64} = await xmlProcess(f);
+        await gotoFrame(f.frame); xmlAssertContext();
+        const annotations = await cvatJson(`/api/jobs/${xmlReview.session.job_id}/annotations/`);
+        xmlAssertContext();
+        const bin = atob(image_base64), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        await opsShow(res, {jobId: xmlReview.session.job_id, blob: new Blob([bytes]), annotations});
+        ops.cur.savedStamp = xmlStamp();
+        await xmlRefreshSummary();
+        const index=xmlReview.session.frames.findIndex(v=>v.frame===f.frame);
+        element('review-position').textContent=`Ảnh ${index+1}/${xmlReview.session.frames.length}`;
+        element('review-prev').disabled=index<=0; element('review-next').disabled=index>=xmlReview.session.frames.length-1;
+        xmlMessage(`${aceOutcomeText(res)} Chọn tuyến, xem bản nháp rồi xác nhận. Chưa ghi nhãn vào CVAT.`);
+        element('ops-panel').scrollIntoView?.({block: 'nearest'});
+    }
+    async function xmlProcessAll() {
+        xmlAssertContext();
+        if (!xmlCheckLeaving()) return;
+        xmlReview.stop = false;
+        let failed = 0;
+        for (const f of xmlReview.session.frames) {
+            if (xmlReview.stop) break;
+            if (f.processed) continue;
+            xmlMessage(`Đang chấm ${f.name} (frame ${f.frame}). Không ghi CVAT…`);
+            try { await xmlProcess(f); }
+            catch (error) { failed++; f.error = error.message; xmlReview.errors.set(f.frame,error.message); }
+            xmlRenderList();
+        }
+        await xmlRefreshSummary();
+        xmlMessage(`Đã xử lý ${xmlReview.session.frames.filter(f => f.processed).length}/${xmlReview.session.frames.length} ảnh; lỗi ${failed}. ` +
+            `${xmlReview.stop ? 'Đã dừng. ' : ''}Chọn ảnh để xem điểm và tuyến. Chưa ghi CVAT.`);
+        for (const f of xmlReview.session.frames.filter(f => f.error))
+            element('xml-list').appendChild(el('p', `${f.name}: ${f.error}`, {className: 'note'}));
+    }
+    async function xmlSaveCurrentDraft() {
+        const cur = ops.cur;
+        if (!cur?.xmlSessionId) throw new Error('Mở ảnh XML trước.');
+        xmlAssertContext();
+        if (cur.xmlSessionId !== xmlReview.session.session_id) throw new Error('Bản nháp thuộc phiên XML khác.');
+        if (cur.route === 'Hybrid' && !opsSelected(cur).size && !cur.addedIds.size) throw new Error('Hybrid rỗng: chọn box để giữ hoặc chuyển sang Manual.');
+        const reason = element('ops-override-reason').value.trim();
+        const draft = await backendJson(`/m31/ace/xml/${cur.xmlSessionId}/draft`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({job_id: cur.jobId, snapshot_id: cur.snapshotId, route: cur.route,
+                selected_box_ids: cur.route === 'Hybrid' ? [...opsSelected(cur)] : null, override_reason: reason || null,
+                edits: Object.fromEntries(Object.entries(cur.edits || {}).filter(([id]) => opsSelected(cur).has(id))),
+                reviewed_original_ids: [...(cur.reviewedOriginal || [])].filter(id => opsSelected(cur).has(id)),
+                added_candidate_ids: cur.route === 'Manual' ? [] : [...(cur.addedIds || [])]})});
+        cur.savedStamp = xmlStamp(cur);
+        const f = xmlReview.session.frames.find(f => f.frame === cur.frame); if (f) f.draft = draft;
+        xmlRenderList(); xmlMessage(draft.pending_edit_box_ids?.length ? `Đã lưu nháp · còn ${draft.pending_edit_box_ids.length} box chờ duyệt.` : 'Đã lưu nháp · chưa ghi CVAT.');
+        return draft;
+    }
+    for (const [id, fn] of [['xml-upload', xmlUpload], ['xml-all', xmlProcessAll], ['xml-save', xmlSaveCurrentDraft]])
+        element(id).addEventListener('click', () => exclusive(async () => {
+            try { await fn(); } catch (error) { xmlMessage(error.message); throw error; }
+        }));
+    element('review-source').value='cvat';
+    element('review-source').addEventListener('change', reviewSourceChanged);
+    for(const [id,delta]of [['review-prev',-1],['review-next',1]])element(id).addEventListener('click',()=>exclusive(async()=>{
+        const s=xmlReview.session;if(!s||!xmlCheckLeaving())return;
+        const i=s.frames.findIndex(f=>f.frame===ops.cur?.frame),f=s.frames[i+delta];
+        if(f)await xmlOpenFrame(f);
+    }));
+    element('xml-stop').addEventListener('click', () => { xmlReview.stop = true; xmlMessage('Sẽ dừng sau ảnh đang xử lý; chưa ghi CVAT.'); });
+    element('xml-accept-repairs').addEventListener('click', () => {
+        const pending = xmlPending();
+        if (!confirm(`Dùng ${pending.length} gợi ý đổi lớp/chỉnh vị trí vào bản nháp? Model có thể sai. Chưa ghi CVAT.`)) return;
+        for (const b of pending) xmlAcceptBox(b);
+    });
     async function backendJson(path, options = {}) {
         const response = await smartFetch(CONFIG.serverUrl + path, options);
         const text = await response.text();
@@ -3975,7 +5040,7 @@
             }
         });
     }
-    action('connect', connect);
+    action('connect', async () => { await connect(); await aceLoadProfiles(); });
     action('load-job', loadJob);
     action('current-frame', () => {
         const frame = getCurrentFrameNumber();
@@ -4022,19 +5087,9 @@
     window.addEventListener('message', popupMessage);
     disposers.push(() => window.removeEventListener('message', popupMessage));
 
-    const dragHandle = element('drag-handle');
-    const move = event => {
-        if (!dragHandle.hasPointerCapture(event.pointerId)) return;
-        root.style.left = Math.max(0, Math.min(window.innerWidth - root.offsetWidth, event.clientX - state.dragX)) + 'px';
-        root.style.top = Math.max(0, Math.min(window.innerHeight - 40, event.clientY - state.dragY)) + 'px';
-        root.style.right = 'auto';
-    };
-    dragHandle.addEventListener('pointerdown', event => {
-        if (event.target.closest('button')) return;
-        const bounds = root.getBoundingClientRect(); state.dragX = event.clientX - bounds.left; state.dragY = event.clientY - bounds.top;
-        dragHandle.setPointerCapture(event.pointerId);
-    });
-    dragHandle.addEventListener('pointermove', move);
+    const widgetWindow=installWidgetWindow({root,dragHandle:element('drag-handle'),handles:root.querySelectorAll('.widget-resize-handle'),
+        onResize:()=>{ace.viewport?.refresh();ops.cur?.viewport?.refresh();}});
+    disposers.push(()=>widgetWindow.destroy());
     window.__AUTOCVAT_CLEANUP__ = () => {
         disposers.forEach(dispose => dispose());
         if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);

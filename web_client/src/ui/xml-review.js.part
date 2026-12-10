@@ -1,0 +1,308 @@
+    // XML lives outside CVAT until the existing confirmed, journaled opsApply write.
+    // JSON transport also works through the HTTPS extension bridge (no multipart loss).
+    const xmlReview = {session: null, stop: false, errors:new Map()};
+    EXCLUSIVE_IDS.push('xml-upload', 'xml-all', 'xml-save', 'ace-open-upload');
+    const xmlStorageKey = job => `autocvat_xml_review_${job}`;
+    function reviewSourceChanged() {
+        if (!xmlCheckLeaving()) { element('review-source').value=xmlReview.session?.annotation_source || 'xml'; return false; }
+        const source=element('review-source').value;
+        element('review-upload').hidden=source!=='xml';
+        element('ace-eval-job').textContent=source==='xml' ? '2. Chấm tất cả ảnh trong XML' : '2. Chấm cả Job';
+        element('review-source-help').textContent=source==='xml' ? 'Ảnh lấy từ CVAT; nhãn lấy đúng từ XML bạn tải lên. Chưa nhập nhãn vào CVAT.' :
+            'Ảnh và nhãn lấy từ Job CVAT đang mở. Hãy Save trên CVAT trước khi chấm.';
+        if (ops.cur?.xmlSessionId) { ops.cur.viewport?.destroy(); if(ops.cur.imageUrl)URL.revokeObjectURL(ops.cur.imageUrl); ops.cur=null; element('ops-panel').hidden=true; }
+        xmlReview.session=null; xmlReview.file=null; xmlReview.errors.clear();
+        element('xml-panel').hidden=true;
+        element('review-dataset-summary').replaceChildren(); element('xml-list').replaceChildren();
+        return true;
+    }
+    async function reviewStart(scope) {
+        try {
+            if (!xmlCheckLeaving()) return;
+            const source=element('review-source').value || 'cvat';
+            const frames=await jobFrames(), job=String(state.job.id), profile=profileName();
+            if (source==='cvat') {
+                await assertSavedContext(job);
+                const annotations=await cvatJson(`/api/jobs/${job}/annotations/`);
+                const selected=scope==='image' ? frames.filter(f=>f.frame===getCurrentFrameNumber()) : frames;
+                if (!selected.length) throw new Error('Không tìm thấy ảnh đang mở trong Job.');
+                element('xml-panel').hidden=false; xmlMessage('Đang lấy đúng nhãn hiện tại trên CVAT…');
+                const s=await backendJson('/m31/ace/review/cvat',{method:'POST',headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({profile,job_id:job,frames:selected,labels:state.labels,annotations,annotation_digest:annotationDigest(annotations)})});
+                if (String(getJobIdFromUrl())!==job || profileName()!==profile) throw new Error('Job/bộ chấm đã đổi. Chấm lại.');
+                xmlReview.session=s;
+                xmlReview.errors.clear();
+            } else {
+                const file=element('xml-file').files?.[0];
+                if (!xmlReview.session || xmlReview.session.annotation_source==='cvat' || file!==xmlReview.file) await xmlUpload();
+            }
+            element('xml-panel').hidden=false;
+            if (scope==='image') {
+                const f=xmlReview.session.frames.find(f=>f.frame===getCurrentFrameNumber());
+                if (!f) throw new Error('Annotation không có ảnh hiện tại. Chọn ảnh có trong file hoặc chấm cả Job.');
+                await xmlOpenFrame(f);
+            } else {
+                await xmlProcessAll();
+                if (!xmlReview.stop) {
+                    const f=xmlReview.session.frames.find(f=>f.processed);
+                    if(f)await xmlOpenFrame(f);
+                }
+            }
+        } catch(error) { element('xml-panel').hidden=false; xmlMessage(error.message); throw error; }
+    }
+    async function xmlRefreshSummary() {
+        const s=xmlReview.session; if(!s)return;
+        const fresh=await backendJson(`/m31/ace/xml/${s.session_id}?job_id=${encodeURIComponent(s.job_id)}`);
+        if (xmlReview.session!==s) return;
+        fresh.frames.forEach(f=>{f.error=xmlReview.errors.get(f.frame);});
+        xmlReview.session=fresh; xmlRenderList();
+    }
+    function reviewRenderSummary() {
+        const host=element('review-dataset-summary');host.replaceChildren();
+        const s=xmlReview.session,b=s?.before_tool;if(!b)return;
+        host.appendChild(el('h3','Toàn bộ nhãn đầu vào — trước khi lọc'));
+        host.appendChild(el('p',`Đã xử lý ${b.n_processed}/${b.n_images} ảnh · ${b.n_scored_boxes}/${b.n_boxes_processed} box có điểm.`,{className:'note'}));
+        if(s.n_job_frames>s.frames.length)host.appendChild(el('p',`Nguồn nhãn có ${s.frames.length}/${s.n_job_frames} ảnh của Job; ảnh ngoài nguồn này chưa được đánh giá.`,{className:'note'}));
+        const metrics=el('div',null,{className:'review-metrics'}),values={},components={};
+        for(const [k,v] of Object.entries(b.metrics||{})){values[k]=v.value;components[k]=v.status;}
+        renderReviewMetrics(metrics,{quality:b.quality_score,values,components,reference:true});host.appendChild(metrics);
+        host.appendChild(el('p',b.note,{className:'note'}));
+        element('review-results-help').textContent=s.annotation_source==='cvat' ?
+            'Chấm nhãn đang có trên CVAT. Lưu lựa chọn review không ghi thêm nhãn; sửa trên CVAT rồi chấm lại.' :
+            'Chấm nhãn XML trước khi nhập. Chỉ ghi nhãn khi bạn xem bản nháp và xác nhận áp dụng.';
+    }
+    const XML_ACTION_VI = {keep:'Giữ box', relabel:'Giữ tọa độ, đổi lớp', resize:'Giữ lớp, chỉnh vị trí',
+        relabel_resize:'Đổi lớp và chỉnh vị trí', review_duplicate:'Nghi trùng — nên loại khỏi bản nháp',
+        review_delete:'Chưa có đối chứng — kiểm tra trước khi loại', unsupported:'Chưa hỗ trợ lớp/hình học', unknown:'Chưa đủ dữ liệu'};
+    function xmlPending(cur = ops.cur) {
+        const sent = opsSelected(cur);
+        return cur.decision.boxes.filter(b => {
+            if (!sent.has(b.box_id) || !b.requires_edit_review || cur.reviewedOriginal?.has(b.box_id)) return false;
+            const e = cur.edits?.[b.box_id] || {}, a = b.suggested_action;
+            return ((a === 'relabel' || a === 'relabel_resize') && (!e.class_name || e.class_name === b.class_name)) ||
+                ((a === 'resize' || a === 'relabel_resize') && (!e.xyxy || JSON.stringify(e.xyxy) === JSON.stringify(b.xyxy)));
+        });
+    }
+    function xmlAcceptBox(b) {
+        const cur = ops.cur;
+        if (cur.route === 'Manual') throw new Error('Chọn Hybrid trước khi sửa bản nháp.');
+        cur.edits[b.box_id] = structuredClone(b.suggested_edit);
+        cur.reviewedOriginal.delete(b.box_id); cur.selected.add(b.box_id);
+        if (cur.route === 'Full') cur.route = 'Hybrid';
+        opsRender();
+    }
+    function xmlRepairRow(row, b) {
+        const cur = ops.cur;
+        if (b.geometry_score != null) row.appendChild(el('div', `Vị trí khớp: ${Math.round(100*b.geometry_score)}/100`, {className:'note'}));
+        row.appendChild(el('div', XML_ACTION_VI[b.suggested_action] || '', {className:'note'}));
+        if (cur.edits?.[b.box_id]) row.appendChild(el('div', `Đã sửa bản nháp: ${b.class_name} → ${cur.edits[b.box_id].class_name}. Điểm bên trên là trước sửa, chưa chấm lại.`, {className:'note'}));
+        else if (cur.reviewedOriginal?.has(b.box_id)) row.appendChild(el('div', 'Bạn đã kiểm tra và giữ nguyên nhãn/tọa độ.', {className:'note'}));
+        if (!b.requires_edit_review || cur.route === 'Manual') return;
+        if (!opsSelected(cur).has(b.box_id)) return; // do not silently re-add an excluded box via its repair action
+        const action = b.suggested_action === 'relabel' ? `Đổi thành ${b.suggested_edit.class_name}` :
+            b.suggested_action === 'resize' ? 'Chỉnh vị trí' : 'Đổi lớp + vị trí';
+        const actions = el('div', null, {className:'review-repair-actions'});
+        actions.appendChild(el('button', action, {type:'button', onclick:event => { event.stopPropagation?.(); xmlAcceptBox(b); }}));
+        actions.appendChild(el('button', 'Giữ nhãn gốc', {type:'button', title:'Tôi đã kiểm tra, giữ nhãn và tọa độ gốc', onclick:event => {
+            event.stopPropagation?.();
+            delete cur.edits[b.box_id]; cur.reviewedOriginal.add(b.box_id); cur.selected.add(b.box_id);
+            if (cur.route === 'Full') cur.route = 'Hybrid';
+            if (!element('ops-override-reason').value.trim()) element('ops-override-reason').value = 'Đã kiểm tra các box chọn giữ nguyên; không dùng gợi ý của model.';
+            opsRender();
+        }}));
+        row.appendChild(actions);
+    }
+    function xmlRenderRepairs() {
+        const cur = ops.cur, host = element('ops-missing'); host.replaceChildren();
+        element('xml-accept-repairs').hidden = !cur?.xmlSessionId || cur.route === 'Manual' || !xmlPending(cur).length;
+        if (!cur?.xmlSessionId) return;
+        const waiting = xmlPending(cur).length;
+        const sent = opsSelected(cur).size;
+        if (cur.route !== 'Manual') element('ops-counts').textContent = `Bản nháp: ${sent} box gốc + ${cur.addedIds.size} box thêm đã chọn; ` +
+            `không dùng ${cur.decision.boxes.length - sent} box gốc. ${waiting ? `Còn ${waiting} box cần duyệt đổi lớp/chỉnh vị trí trước khi ghi.` : 'Chưa ghi CVAT.'}`;
+        element('ops-apply').disabled = waiting > 0 && cur.annotationSource !== 'cvat';
+        if (cur.candidates.length) {
+            host.appendChild(el('h3', `Vùng nghi thiếu (${cur.candidates.length})`));
+            host.appendChild(el('p','Bấm Xem vùng để kiểm tra. Gợi ý của model có thể sai; chưa phải nhãn đã gán.',{className:'note'}));
+        } else if ((cur.decision.estimates.values?.add_boxes || 0)>0) host.appendChild(el('p','Có ước lượng vật bị bỏ sót nhưng chưa có tọa độ cụ thể để preview.',{className:'note'}));
+        for (const [index,c] of cur.candidates.entries()) {
+            const valid=previewRegionValid(c.xyxy,cur.width,cur.height), selected=cur.addedIds.has(c.candidate_id);
+            const skipped=cur.skippedCandidates?.has(c.candidate_id);
+            const row = el('div', null, {className:'missing-candidate review-box-card', 'data-candidate-id':c.candidate_id,
+                'data-active':String(cur.focusedBoxId===c.candidate_id),'data-selection':selected?'keep':skipped?'remove':'review'});
+            const head=el('div',null,{className:'review-box-head'});
+            head.appendChild(el('strong',`#${index+1} · ${c.class_name}`));
+            head.appendChild(el('span',selected?'Đã chọn thêm':skipped?'Đã bỏ qua':'Gợi ý nghi thiếu',{className:'review-selection-label'}));row.appendChild(head);
+            const tools=el('div',null,{className:'review-box-tools'});
+            const previewButton=el('button','Xem vùng',{type:'button',onclick:()=>{
+                if(!valid)return;opsFocusBox(c.candidate_id);element('ops-canvas').scrollIntoView?.({block:'nearest'});xmlRenderRepairs();
+            }});previewButton.disabled=!valid;tools.appendChild(previewButton);row.appendChild(tools);
+            const actions=el('div',null,{className:'review-choices',role:'group','aria-label':`Duyệt vùng nghi thiếu ${index+1}`});
+            const canAdd=valid && !!opsLabelFor(c.class_name) && !cur.decision.auto_blocked && cur.decision.allowed_routes.Hybrid;
+            const addButton=el('button',cur.route==='Manual'?'Thêm vào nháp Hybrid':'Thêm vào bản nháp',{type:'button',className:'review-choice',
+                'data-choice':'keep','aria-pressed':String(selected),onclick:()=>{if(canAdd)xmlChooseCandidate(c.candidate_id,true);}});
+            addButton.disabled=!canAdd;actions.appendChild(addButton);
+            actions.appendChild(el('button','Bỏ qua',{type:'button',className:'review-choice','data-choice':'remove',
+                'aria-pressed':String(!!skipped),onclick:()=>xmlChooseCandidate(c.candidate_id,false)}));row.appendChild(actions);
+            if(!valid)row.appendChild(el('p','Chưa có vùng hợp lệ để xem hoặc thêm. Không tạo box từ số đếm.',{className:'note'}));
+            else if(!canAdd)row.appendChild(el('p','Chưa đủ điều kiện thêm: kiểm tra lớp của Job hoặc trạng thái bộ chấm.',{className:'note'}));
+            if(cur.annotationSource==='cvat')row.appendChild(el('p','Chỉ lưu lựa chọn review; vẽ box mới trực tiếp trên CVAT.',{className:'note'}));
+            host.appendChild(row);
+        }
+    }
+    function xmlChooseCandidate(id, include) {
+        const cur=ops.cur,c=cur?.candidates.find(c=>c.candidate_id===id);if(!c)return;
+        cur.skippedCandidates ||= new Set();
+        if(include){
+            if(!previewRegionValid(c.xyxy,cur.width,cur.height)||!opsLabelFor(c.class_name)||cur.decision.auto_blocked||!cur.decision.allowed_routes.Hybrid)return;
+            if(cur.route==='Full')cur.selected=new Set(cur.decision.draft.Full);
+            if(cur.route==='Manual')cur.selected=new Set();
+            cur.route='Hybrid';cur.addedIds.add(id);cur.skippedCandidates.delete(id);
+        } else {cur.addedIds.delete(id);cur.skippedCandidates.add(id);}
+        opsRender();
+    }
+    function xmlMessage(text) { element('xml-status').textContent = text; }
+    function xmlStamp(cur = ops.cur) {
+        return JSON.stringify([cur?.snapshotId, cur?.route, [...(cur ? opsSelected(cur) : [])].sort(), cur?.edits,
+            [...(cur?.reviewedOriginal || [])].sort(), [...(cur?.addedIds || [])].sort(), element('ops-override-reason').value.trim()]);
+    }
+    function xmlCheckLeaving() {
+        if (ops.cur?.xmlSessionId && ops.cur.savedStamp !== xmlStamp() &&
+            !confirm('Bản nháp XML chưa lưu. Bỏ thay đổi này để mở ảnh/phiên khác?')) return false;
+        return true;
+    }
+    function xmlAssertContext(session = xmlReview.session) {
+        if (!session) throw new Error('Chọn XML và bấm Đọc XML trước.');
+        if (String(getJobIdFromUrl()) !== session.job_id) throw new Error('Job đã đổi. Mở lại XML cho đúng Job.');
+        if (profileName() !== session.profile) throw new Error('Bộ chấm đã đổi. Chọn đúng profile của phiên XML hoặc đọc lại XML.');
+    }
+    function xmlRenderList() {
+        const s = xmlReview.session, host = element('xml-list'); host.replaceChildren();
+        if (!s) return;
+        reviewRenderSummary();
+        const done = s.frames.filter(f => f.processed).length;
+        host.appendChild(el('p', `${s.filename} · ${s.frames.length} ảnh · đã chấm ${done}`, {className: 'note', title:s.note}));
+        for (const f of s.frames) {
+            const text = `${f.name} · ${f.n_boxes} box · ` +
+                (f.processed ? `điểm ${f.before_tool?.quality_score == null ? '—' : fmt(f.before_tool.quality_score,1)+'/100'} · công sửa ${f.before_tool?.metrics?.total_edit_units?.value == null ? '—' : '≈ '+fmt(f.before_tool.metrics.total_edit_units.value,1)} · ${f.route || 'chưa có tuyến'}${f.draft?.saved ? ' · đã lưu ' + f.draft.route : ''}` : 'chưa chấm');
+            host.appendChild(el('button', text, {type: 'button', onclick: () => exclusive(async () => {
+                try { if (xmlCheckLeaving()) await xmlOpenFrame(f); }
+                catch (error) { xmlMessage(error.message); throw error; }
+            })}));
+            if (f.error)host.appendChild(el('p',f.error,{className:'note'}));
+        }
+    }
+    async function xmlResume() {
+        const job = getJobIdFromUrl();
+        if (!job) { xmlMessage('Mở Job CVAT chỉ chứa ảnh, chưa nhập XML bằng Menu CVAT.'); return; }
+        const sid = localStorage.getItem(xmlStorageKey(job));
+        if (!sid) { xmlMessage('Chọn CVAT for images XML rồi bấm Đọc XML và kiểm tra ảnh.'); return; }
+        try {
+            const s = await backendJson(`/m31/ace/xml/${encodeURIComponent(sid)}?job_id=${encodeURIComponent(job)}`);
+            if (String(getJobIdFromUrl()) !== String(job)) return;
+            xmlReview.session = s; xmlRenderList();
+            xmlMessage('Đã mở lại phiên XML. Chọn ảnh để xem điểm/bản nháp đã lưu; chưa ghi CVAT.');
+        } catch (error) { xmlMessage('Không mở lại được phiên XML: ' + error.message + '. Bạn có thể chọn lại XML.'); }
+    }
+    async function xmlUpload() {
+        if (!xmlCheckLeaving()) return;
+        const file = element('xml-file').files?.[0];
+        if (!file || !file.name.toLowerCase().endsWith('.xml')) throw new Error('Chọn file .xml CVAT for images.');
+        if (file.size > 20 * 1024 * 1024) throw new Error('XML tối đa 20 MB.');
+        const profile = profileName(), frames = await jobFrames(), job = String(state.job.id);
+        xmlMessage('Đang kiểm tra tên ảnh và kích thước XML với Job…');
+        const s = await backendJson('/m31/ace/xml', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({profile, job_id: job, frames, filename: file.name, xml_text: await file.text()})});
+        if (String(getJobIdFromUrl()) !== job || profileName() !== profile) throw new Error('Job/profile đã đổi, mở lại phiên XML.');
+        xmlReview.session = s; localStorage.setItem(xmlStorageKey(job), s.session_id);
+        xmlReview.file=file; element('xml-panel').hidden=false;
+        xmlReview.errors.clear();
+        if (ops.cur?.xmlSessionId) { element('ops-panel').hidden = true; ops.cur = null; }
+        xmlRenderList(); xmlMessage(`Đã nhận ${s.frames.length} ảnh XML khớp Job. Chọn một ảnh hoặc bấm Chấm các ảnh trong XML. Chưa ghi nhãn vào CVAT.`);
+    }
+    async function xmlProcess(f) {
+        const s = xmlReview.session; xmlAssertContext(s);
+        // Refresh metadata so a renamed/replaced Job cannot silently inherit the XML mapping.
+        const current = (await jobFrames()).find(v => v.frame === f.frame);
+        if (!current || current.name !== f.name) throw new Error('Tên ảnh/frame Job đã đổi; đọc lại XML.');
+        const image_base64 = await originalFrameBase64(s.job_id, f.frame);
+        const annotations=s.annotation_source==='cvat' ? await cvatJson(`/api/jobs/${s.job_id}/annotations/`) : null;
+        if (annotations) await assertSavedContext(s.job_id);
+        xmlAssertContext(s);
+        const res = await backendJson(`/m31/ace/xml/${s.session_id}/frame`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({job_id: s.job_id, frame: f.frame, name: f.name, image_base64,
+                ...(annotations ? {annotation_digest:annotationDigest(annotations)} : {})})});
+        xmlAssertContext(s);
+        Object.assign(f, {processed: true, route: res.decision.route, outcome: res.outcome, draft: res.draft,before_tool:res.before_tool});
+        return {res, image_base64};
+    }
+    async function xmlOpenFrame(f) {
+        xmlMessage(`Đang chấm nhãn của ${f.name}; lượt đầu chạy model trên CPU…`);
+        const {res, image_base64} = await xmlProcess(f);
+        await gotoFrame(f.frame); xmlAssertContext();
+        const annotations = await cvatJson(`/api/jobs/${xmlReview.session.job_id}/annotations/`);
+        xmlAssertContext();
+        const bin = atob(image_base64), bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        await opsShow(res, {jobId: xmlReview.session.job_id, blob: new Blob([bytes]), annotations});
+        ops.cur.savedStamp = xmlStamp();
+        await xmlRefreshSummary();
+        const index=xmlReview.session.frames.findIndex(v=>v.frame===f.frame);
+        element('review-position').textContent=`Ảnh ${index+1}/${xmlReview.session.frames.length}`;
+        element('review-prev').disabled=index<=0; element('review-next').disabled=index>=xmlReview.session.frames.length-1;
+        xmlMessage(`${aceOutcomeText(res)} Chọn tuyến, xem bản nháp rồi xác nhận. Chưa ghi nhãn vào CVAT.`);
+        element('ops-panel').scrollIntoView?.({block: 'nearest'});
+    }
+    async function xmlProcessAll() {
+        xmlAssertContext();
+        if (!xmlCheckLeaving()) return;
+        xmlReview.stop = false;
+        let failed = 0;
+        for (const f of xmlReview.session.frames) {
+            if (xmlReview.stop) break;
+            if (f.processed) continue;
+            xmlMessage(`Đang chấm ${f.name} (frame ${f.frame}). Không ghi CVAT…`);
+            try { await xmlProcess(f); }
+            catch (error) { failed++; f.error = error.message; xmlReview.errors.set(f.frame,error.message); }
+            xmlRenderList();
+        }
+        await xmlRefreshSummary();
+        xmlMessage(`Đã xử lý ${xmlReview.session.frames.filter(f => f.processed).length}/${xmlReview.session.frames.length} ảnh; lỗi ${failed}. ` +
+            `${xmlReview.stop ? 'Đã dừng. ' : ''}Chọn ảnh để xem điểm và tuyến. Chưa ghi CVAT.`);
+        for (const f of xmlReview.session.frames.filter(f => f.error))
+            element('xml-list').appendChild(el('p', `${f.name}: ${f.error}`, {className: 'note'}));
+    }
+    async function xmlSaveCurrentDraft() {
+        const cur = ops.cur;
+        if (!cur?.xmlSessionId) throw new Error('Mở ảnh XML trước.');
+        xmlAssertContext();
+        if (cur.xmlSessionId !== xmlReview.session.session_id) throw new Error('Bản nháp thuộc phiên XML khác.');
+        if (cur.route === 'Hybrid' && !opsSelected(cur).size && !cur.addedIds.size) throw new Error('Hybrid rỗng: chọn box để giữ hoặc chuyển sang Manual.');
+        const reason = element('ops-override-reason').value.trim();
+        const draft = await backendJson(`/m31/ace/xml/${cur.xmlSessionId}/draft`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({job_id: cur.jobId, snapshot_id: cur.snapshotId, route: cur.route,
+                selected_box_ids: cur.route === 'Hybrid' ? [...opsSelected(cur)] : null, override_reason: reason || null,
+                edits: Object.fromEntries(Object.entries(cur.edits || {}).filter(([id]) => opsSelected(cur).has(id))),
+                reviewed_original_ids: [...(cur.reviewedOriginal || [])].filter(id => opsSelected(cur).has(id)),
+                added_candidate_ids: cur.route === 'Manual' ? [] : [...(cur.addedIds || [])]})});
+        cur.savedStamp = xmlStamp(cur);
+        const f = xmlReview.session.frames.find(f => f.frame === cur.frame); if (f) f.draft = draft;
+        xmlRenderList(); xmlMessage(draft.pending_edit_box_ids?.length ? `Đã lưu nháp · còn ${draft.pending_edit_box_ids.length} box chờ duyệt.` : 'Đã lưu nháp · chưa ghi CVAT.');
+        return draft;
+    }
+    for (const [id, fn] of [['xml-upload', xmlUpload], ['xml-all', xmlProcessAll], ['xml-save', xmlSaveCurrentDraft]])
+        element(id).addEventListener('click', () => exclusive(async () => {
+            try { await fn(); } catch (error) { xmlMessage(error.message); throw error; }
+        }));
+    element('review-source').value='cvat';
+    element('review-source').addEventListener('change', reviewSourceChanged);
+    for(const [id,delta]of [['review-prev',-1],['review-next',1]])element(id).addEventListener('click',()=>exclusive(async()=>{
+        const s=xmlReview.session;if(!s||!xmlCheckLeaving())return;
+        const i=s.frames.findIndex(f=>f.frame===ops.cur?.frame),f=s.frames[i+delta];
+        if(f)await xmlOpenFrame(f);
+    }));
+    element('xml-stop').addEventListener('click', () => { xmlReview.stop = true; xmlMessage('Sẽ dừng sau ảnh đang xử lý; chưa ghi CVAT.'); });
+    element('xml-accept-repairs').addEventListener('click', () => {
+        const pending = xmlPending();
+        if (!confirm(`Dùng ${pending.length} gợi ý đổi lớp/chỉnh vị trí vào bản nháp? Model có thể sai. Chưa ghi CVAT.`)) return;
+        for (const b of pending) xmlAcceptBox(b);
+    });

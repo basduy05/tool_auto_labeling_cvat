@@ -1,0 +1,149 @@
+CHẤM ANNOTATION UPLOAD VÀ CHẤM ẢNH MỚI — 10/12/2026, QUY TẮC V3
+
+CẬP NHẬT LUỒNG CHUNG: xem docs/runbooks/ACE_Annotation_Common_Flow.md.
+ACE Review chọn nguồn CVAT/XML rồi dùng chung bộ chấm annotation và kết quả.
+Tổng công sửa trước lọc không đổi khi chọn giữ/loại. PAL/CLC cũ ở mục riêng.
+
+CẬP NHẬT ƯU TIÊN V3 (thay các mô tả đối chiếu cùng model ở bên dưới):
+- XML dùng model kiểm tra YOLOv8m COCO khác checkpoint PAL5, khóa bằng SHA-256.
+- Không có/khác hash/trùng model nguồn: báo lỗi, không fallback về model nguồn.
+- Điểm khớp model không xác minh nhãn đúng. Không tự đề xuất Full từ sự đồng thuận
+  chưa kiểm chứng; người dùng có thể chọn Full có lý do sau khi duyệt.
+- Lớp critic không bao phủ (rider/traffic sign tổng quát) -> Chưa có điểm, không
+  kết luận sai và không bịa số công sửa cho phần chưa bao phủ.
+- Box còn tọa độ dùng được nhưng sai lớp/lệch vị trí -> Hybrid, duyệt sửa riêng.
+- Điểm của box đã sửa là điểm trước sửa; chưa có bước tự chấm lại hợp lệ.
+- Gợi ý thêm chỉ vào bản nháp khi người dùng chọn. Không tự thêm/xóa nhãn CVAT.
+- Điểm đối chiếu phiên cũ bị đánh dấu cần chấm lại, không giữ verdict Full cũ.
+- Nút mới: Chấm XML -> Nạp XML -> Chấm tất cả -> Lưu nháp -> Áp dụng Hybrid/Full.
+- Bộ test và hướng dẫn mới: data/local/ACE_XML_Test_v3_20261210/HUONG_DAN_TEST.txt.
+
+Các mục sau giữ để tra cứu lịch sử triển khai; ưu tiên quy tắc V3 ở trên.
+
+HYBRID KHI CHỌN THÊM BOX:
+- Lý do chọn khác đề xuất nằm ngay trên nút Áp dụng; bỏ trống sẽ hiện lỗi tại đó.
+- Nút ghi "đã chọn lại" tương ứng với override trong nhật ký kỹ thuật.
+- Nếu đã áp dụng rồi chọn giữ thêm, chỉ thêm box mới khi xác minh được snapshot,
+  shape và nhật ký của chính lần ghi trước trong tab. Không gửi lại box đã có.
+- Box đã có bị bỏ khỏi nháp vẫn giữ trên CVAT; muốn xóa phải xác nhận thao tác riêng.
+- Không nhận diện được nguồn gốc, nhãn đã thay đổi hay lần ghi chưa rõ kết quả:
+  dừng và báo ngay cạnh nút. Không bỏ kiểm tra trùng/xung đột để ép gửi.
+
+Mở http://127.0.0.1:5000/m31/ace/app sau khi khởi động backend.
+Widget CVAT: Reload extension rồi F5; source đã được build lại. Chấm XML trực tiếp
+trong extension theo mục 6; không cần mở trang web ACE riêng.
+
+1. HAI LOẠI ĐIỂM, KHÔNG ĐƯỢC ĐÁNH ĐỒNG
+
+A. Annotation XML/COCO/YOLO không có đặc trưng detector:
+- Chọn "Annotation đã upload", bấm Xử lý.
+- Tool chạy detector của profile trên ảnh làm đối chứng; không thay annotation.
+- Điểm đối chiếu /100 là IoU của cặp box cùng lớp ghép 1-1.
+- Khác lớp hoặc không có cặp đối chiếu: điểm thấp, cần duyệt.
+- Box trùng không được nhận hai điểm cao từ cùng một box đối chứng.
+- p_tp vẫn null; không dùng confidence hoặc count mặc định, không mượn điểm CLC.
+- Điểm là mức đồng thuận với model, không phải xác suất đúng hay độ chính xác.
+- Model có thể sai, bỏ sót, hoặc lặp lại lỗi nếu nhãn gốc do cùng model tạo.
+- Các thao tác sửa/thêm/xóa chỉ là gợi ý từ đối chiếu, không phải B_full đo bằng GT,
+  không phải kết quả correction estimator đã học, không có khoảng tin cậy hay số phút.
+- Nếu model không có detection đối chứng, để chưa có điểm/đề xuất; không kết luận nhãn sai.
+- Các lớp ngoài BDD10, box lỗi/ngoài ảnh hoặc box xoay không được âm thầm chấm/gửi.
+- Hỗ trợ box 2D; không tuyên bố chấm được polygon/mask/track/cuboid bằng phương pháp này.
+
+B. Record m31 có đủ đặc trưng và nguồn gốc tương thích, hoặc prediction live của profile:
+- Dùng CLC + correction estimator hiện có, giữ nguyên định nghĩa p_tp/count.
+- Chấm live cần báo cáo extractor đạt; không được bỏ guard hoặc giả lập báo cáo.
+- CLC vẫn chưa hiệu chỉnh; correction estimator chỉ có bằng chứng phát triển Calib.
+
+2. POLICY ANNOTATION RIÊNG
+
+configs/annotation_review_v1.json là policy đối chiếu thử nghiệm.
+Không dùng ngưỡng CLC cho IoU; không sửa policy PAL5/CLC đã khóa.
+Mặc định: ghép IoU >= .5, gợi ý chỉnh vị trí nếu IoU < .75, giữ nếu điểm >= .8,
+loại khỏi bản nháp nếu điểm <= .3. Đây là mặc định kỹ thuật công khai,
+không phải ngưỡng học/kiểm chứng trên GT. Không dùng Test để tune.
+Full yêu cầu mọi box đạt ngưỡng giữ, không có vùng nghi thiếu, công đối chiếu thấp.
+Hybrid giữ tập đã chọn; Manual gửi 0 box. Trường hợp hòa vốn sửa/vẽ lại có thể Manual.
+Tuyến là đề xuất thử nghiệm, không tự chấp nhận nhãn hoặc xóa annotation trên CVAT.
+Đổi tuyến/box phải có lý do khi khác đề xuất; khôi phục vẫn giữ annotation gốc.
+
+3. CÁCH DEMO XML
+
+1) Chọn profile bdd10_round5.
+2) Upload cùng lúc:
+   data/local/ace_demo_pack_20261210/demo_pool10_images.zip
+   data/local/ace_demo_pack_20261210/demo_pool10_prelabels.xml
+3) Nguồn box: Annotation đã upload.
+4) Bấm Xử lý ảnh hoặc Xử lý tất cả ảnh.
+5) Xem điểm đối chiếu, lý do và Full/Hybrid/Manual.
+6) Ở bản nháp, dùng Giữ/Chọn loại. Manual ẩn box bản nháp, vẫn xem được nhãn gốc.
+7) Lưu và tải lại để xác nhận bản nháp còn. Khôi phục đề xuất nếu cần.
+8) Chỉ nhập đích CVAT và xác nhận ở bước cuối; trước đó chưa có gì được ghi CVAT.
+
+Dataset cũ đã xử lý trước thay đổi không tự có kết quả mới. Mở lại dataset,
+bấm Xử lý nguồn annotation để tạo kết quả mới và làm bản nháp cũ stale đúng cách.
+Lượt đối chiếu đầu tiên chạy CPU; các lượt sau dùng cache detector theo hash ảnh,
+checkpoint, mapping, cấu hình và phiên bản code inference. Thay các đầu vào đó sẽ
+làm cache hết hiệu lực. Annotation và kết quả chấm là hai dữ liệu riêng.
+
+4. EXTRACTOR ẢNH MỚI
+
+Đã chạy đối chiếu trên 45 ảnh Calib đúng hash, không đọc GT:
+all_overlaps: box recall=1, precision=1, count_exact=1;
+p_tp abs diff p95=0.0000014202446889238773.
+Đây là phép kiểm tương thích với S1, không phải phép đo độ chính xác phát hiện.
+Artifact local: runs/ace_live/prenms_validation_round5.json.
+File nằm trong runs/ nên không đưa vào Git. Máy clone khác phải kiểm tra lại
+với checkpoint/CLC/S1 và ảnh phù hợp, không sao chép trạng thái đạt bằng tay.
+
+Kiểm tra:
+http://127.0.0.1:5000/m31/ace/preflight?profile=bdd10_round5
+capabilities.score và route_full_hybrid chỉ true khi đủ artifact live tương thích.
+capabilities.score_uploaded_annotation báo khả năng đối chiếu annotation riêng.
+
+5. GIỚI HẠN VÀ NGHIỆM THU
+
+Không có phương pháp không-GT nào bảo đảm chấm đúng mọi annotation bất kỳ.
+Muốn xác suất đúng hoặc sai số công sửa đáng tin cậy cho nhãn ngoài,
+cần dữ liệu annotation tương ứng và protocol kiểm chứng độc lập.
+Chế độ đối chiếu hiện tại đáp ứng xem điểm/gợi ý từ ảnh và box tải lên,
+không được trình bày như mô hình đã được kiểm chứng cho mọi miền dữ liệu.
+
+Unit/Node tests dùng detector giả. Chạy API với detector thật và ghi CVAT là
+các bước khác nhau; chỉ ghi CVAT trên Job demo đã được người dùng xác nhận.
+Không tự fit/train, không đọc GT runtime, không tự commit/push hoặc ghi CVAT.
+
+6. DEMO XML NGAY TRONG EXTENSION CVAT
+
+1) Tạo Task demo chỉ chứa ảnh (demo_pool10_images.zip). Khai báo đủ BDD10 labels
+   bằng labels_cvat_raw.json trong gói demo. Chưa import XML bằng Menu CVAT.
+2) Reload extension ở chrome://extensions, F5 Job; Server http://127.0.0.1:5000.
+3) ACE Review -> profile bdd10_round5 -> Chấm XML tải lên (trong extension).
+4) Chọn demo_pool10_prelabels.xml -> 1. Đọc XML và kiểm tra ảnh.
+   Mapping theo tên ảnh (đường dẫn chính xác, hoặc basename duy nhất), không theo
+   id/thứ tự XML. Sai kích thước, tên thiếu/trùng, XML video/shape khác box: báo lỗi.
+5) Bấm một ảnh để chấm/xem; hoặc 2. Chấm các ảnh trong XML rồi chọn ảnh.
+   Ảnh gốc lấy từ Job, XML ở backend được giữ nguyên, chưa ghi annotation CVAT.
+   Box hiện tên lớp và điểm đối chiếu /100. Box điểm thấp có lý do, nghi sai lớp
+   có tên lớp model đối chiếu đề xuất. Model chỉ là đối chứng, không phải GT.
+6) Chọn Full/Hybrid/Manual, xem bản nháp trên ảnh. Hybrid tick các box muốn dùng.
+   Manual gửi 0 box; bật Xem prediction gốc để xem lại nhãn XML. Đổi tuyến hoặc
+   chọn khác đề xuất cần lý do. Lưu bản nháp XML (chưa ghi CVAT).
+7) Bấm nút xác nhận ở D. Xác nhận. Đọc đúng Job/frame/số box rồi đồng ý.
+   Mỗi frame áp dụng riêng; không có nút tự ghi cả Job. Full/Hybrid chỉ thêm box,
+   Manual không xóa box đã có. Box có lớp ngoài model/hình học lỗi không được gửi.
+8) Extension PATCH một lần, GET kiểm lại shape, ghi nhật ký; chỉ sau đó reload
+   canvas. Nếu trạng thái chưa rõ: Kiểm tra thao tác dang dở, không gửi lại.
+   Hoàn tác chỉ nhắm các shape do lần áp dụng tạo và chưa bị sửa.
+9) Sau F5: mở lại Chấm XML tải lên; phiên và bản nháp được khôi phục theo Job.
+   Muốn đổi XML/profile hoặc chấm mới sau thay đổi cấu hình: đọc lại XML tạo phiên mới.
+
+Giới hạn: CVAT for images XML, box 2D; gửi tên lớp và tọa độ. Thuộc tính, occluded,
+z-order XML chưa được gửi sang CVAT trong luồng này (có thông báo ở màn hình).
+XML có lớp ngoài model/box xoay/toạ độ lỗi không được âm thầm sửa hay gửi.
+Chưa chấm được thì không có đề xuất tự động, không được ghi Full/Hybrid.
+
+Lưu ý bộ thử sai lớp: Synthetic annotation sensitivity — wrong_class là bộ kiểm
+tra đã cố ý gán mọi box thành train (tàu hỏa). Đúng vị trí nhưng sai tên lớp vẫn
+điểm thấp; 30 thao tác đổi lớp không chứng minh phải vẽ lại 30 tọa độ. Dùng bộ
+XML gốc để demo thật, không lấy bộ lỗi giả làm thước đo chất lượng model.

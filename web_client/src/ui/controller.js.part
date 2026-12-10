@@ -118,7 +118,7 @@
             }
         });
     }
-    action('connect', connect);
+    action('connect', async () => { await connect(); await aceLoadProfiles(); });
     action('load-job', loadJob);
     action('current-frame', () => {
         const frame = getCurrentFrameNumber();
@@ -165,19 +165,9 @@
     window.addEventListener('message', popupMessage);
     disposers.push(() => window.removeEventListener('message', popupMessage));
 
-    const dragHandle = element('drag-handle');
-    const move = event => {
-        if (!dragHandle.hasPointerCapture(event.pointerId)) return;
-        root.style.left = Math.max(0, Math.min(window.innerWidth - root.offsetWidth, event.clientX - state.dragX)) + 'px';
-        root.style.top = Math.max(0, Math.min(window.innerHeight - 40, event.clientY - state.dragY)) + 'px';
-        root.style.right = 'auto';
-    };
-    dragHandle.addEventListener('pointerdown', event => {
-        if (event.target.closest('button')) return;
-        const bounds = root.getBoundingClientRect(); state.dragX = event.clientX - bounds.left; state.dragY = event.clientY - bounds.top;
-        dragHandle.setPointerCapture(event.pointerId);
-    });
-    dragHandle.addEventListener('pointermove', move);
+    const widgetWindow=installWidgetWindow({root,dragHandle:element('drag-handle'),handles:root.querySelectorAll('.widget-resize-handle'),
+        onResize:()=>{ace.viewport?.refresh();ops.cur?.viewport?.refresh();}});
+    disposers.push(()=>widgetWindow.destroy());
     window.__AUTOCVAT_CLEANUP__ = () => {
         disposers.forEach(dispose => dispose());
         if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);

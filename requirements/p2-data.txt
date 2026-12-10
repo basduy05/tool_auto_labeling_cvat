@@ -1,0 +1,2 @@
+# BDD ZIP preparation and saved-label visual review; no GPU/runtime installation.
+Pillow>=10

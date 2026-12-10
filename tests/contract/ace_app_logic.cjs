@@ -75,7 +75,7 @@ assert.ok(ovb.length === 2 && ovb.every(o => o.tag.startsWith('CHƯA CÓ ĐIỂM
 const item = {annotation_original: {boxes: [{box_id: 'a0', xyxy: [1, 2, 3, 4], label_raw: 'car', confidence: null, issues: []},
     {box_id: 'a1', xyxy: [5, 5, 2, 9], label_raw: 'unicorn', issues: ['unsupported_class', 'invalid_geometry']}]}};
 const ovo = L.overlayItems(item, 'annotation', 'original', null, null);
-same(ovo.map(o => o.tag), ['GỐC', 'LỖI: unsupported_class, invalid_geometry']);
+same(ovo.map(o => o.tag), ['GỐC · car', 'LỖI: unsupported_class, invalid_geometry · unicorn']);
 same(ovo[0].xyxy, [1, 2, 3, 4]);
 
 // overlay coordinates are percentages of the original image size (zoom/resize safe)
@@ -116,4 +116,18 @@ const pf = {components: {detector: {status: 'ok', message: 'ok'}, extractor: {st
     ops_policy: {status: 'missing', message: 'Thiếu file', fix: 'chạy ace_ops_policy'}}, capabilities: {prelabel: true, score: false, route_full_hybrid: false}};
 const lines = S.acePreflightLines(pf);
 assert.ok(lines[1].startsWith('✗') && lines[1].includes('chạy prenms_validate'));
-console.log('PASS: standalone ACE Review logic (selection, Full→Hybrid on exclusion, Manual empty preview + original on demand, no recommendation ≠ Manual, reasons, score/100, effort never 0, overlay coords, distinct outcomes, preflight)');
+// Reference IoU is displayed as such, never as a CLC probability or confidence.
+const refBox = {...box('a0', 'keep', null, [1, 2, 3, 4]), box_score: .92,
+    score_kind: 'reference_agreement', reason_codes: ['high_reference_score', 'reference_match']};
+const refDec = dec({scorer: {score_kind: 'reference_agreement'}, boxes: [refBox],
+    draft: {Full: ['a0'], Hybrid: ['a0'], Manual: []}});
+assert.ok(L.boxLine(refDec, refBox).includes('Khớp model: 92/100'));
+assert.ok(!L.boxLine(refDec, refBox).includes('Chưa có điểm'));
+const refOverlay = L.overlayItems(item, 'annotation', 'original', {decision: refDec}, null);
+assert.ok(refOverlay[0].tag.includes('92/100'));
+same(refOverlay[0].xyxy, item.annotation_original.boxes[0].xyxy);
+const proxyEffort = S.aceEffortLines({...dec().estimates, estimation_kind: 'reference_edit_proxy'});
+assert.ok(proxyEffort.lines[0].startsWith('Đối chiếu gợi ý'));
+assert.ok(proxyEffort.basis.includes('không phải công sửa đã đo'));
+assert.ok(S.aceOutcomeText({outcome: 'ANNOTATION_REVIEWED'}).includes('không đồng nghĩa nhãn đúng'));
+console.log('PASS: standalone ACE Review logic including reference-agreement scores, original geometry, proxy effort and existing CLC compatibility');

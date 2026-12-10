@@ -9,6 +9,8 @@ class Element {
     set innerHTML(html) {
         for (const match of html.matchAll(/<([\w-]+)\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
             const element = new Element(match[1]); element.id = match[2];
+            element.className=match[0].match(/\bclass="([^"]*)"/)?.[1] || '';
+            const edge=match[0].match(/\bdata-edge="([^"]*)"/);if(edge)element.dataset.edge=edge[1];
             const value = match[0].match(/\bvalue="([^"]*)"/); if (value) element.value = value[1];
             element.hidden = /\bhidden\b/.test(match[0]); nodes.set(element.id, element); this.children.push(element);
         }
@@ -19,10 +21,16 @@ class Element {
     appendChild(child) { this.children.push(child); if (child.id) nodes.set(child.id, child); return child; }
     replaceChildren(...children) { this.children = children; this._value = ''; }
     querySelector(selector) { return nodes.get(selector.slice(1)) || null; }
-    querySelectorAll(selector) { return [...nodes.values()].filter(node => node.tagName === selector); }
+    querySelectorAll(selector) { return [...nodes.values()].filter(node => selector.startsWith('.') ? node.className?.split(/\s+/).includes(selector.slice(1)) : node.tagName === selector); }
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
     async fire(type, event = {}) { for (const fn of this.listeners[type] || []) await fn({target: this, ...event}); }
     setAttribute(key, value) { this[key] = String(value); }
+    getBoundingClientRect(){return {left:parseFloat(this.style.left)||18,top:parseFloat(this.style.top)||64,
+        width:parseFloat(this.style.width)||510,height:parseFloat(this.style.height)||600};}
+    setPointerCapture(id){this.pointer=id;}
+    hasPointerCapture(id){return this.pointer===id;}
+    releasePointerCapture(){this.pointer=null;}
+    focus(){}
     remove() { if (nodes.get(this.id) === this) nodes.delete(this.id); }
     click() { return this.fire('click'); }
 }
@@ -38,9 +46,11 @@ const original = {version: 0, shapes: [{id: 20, type: 'rectangle', frame: 0, lab
 let annotations = clone(original);
 let confirmResult = true, reloads = 0, patchCalls = [], proxyCalls = 0;
 const aceCalls = [];
+let mockProfiles=[];
 const windowListeners = [];
 const window = {location: {pathname: '/tasks/1/jobs/2', protocol: 'https:', href: 'https://cvat.example/tasks/1/jobs/2',
     origin: 'https://cvat.example', reload: () => { reloads++; }},
+    innerWidth:1800,innerHeight:1000,
     cvat: {job: {id: 2, annotations: {hasUnsavedChanges: () => false}}},
     addEventListener: (type, fn) => { if (type === 'message') windowListeners.push(fn); },
     removeEventListener: (type, fn) => { const index = windowListeners.indexOf(fn); if (index >= 0) windowListeners.splice(index, 1); }};
@@ -84,9 +94,10 @@ window.postMessage = message => {
     proxyCalls++;
     const ace = message.url.includes('/m31/ace/');
     if (ace) aceCalls.push(message.url);
-    const data = message.url.endsWith('/health') ? health : message.url.endsWith('/m31/ace/profiles') ? {profiles: []} :
-        message.url.endsWith('/m31/ace/evaluations') ? {evaluations: []} : prediction;
-    if (ace) assert.ok(/\/m31\/ace\/(profiles|evaluations)$/.test(message.url), 'ACE startup only lists profiles and evaluations');
+    const data = message.url.endsWith('/health') ? health : message.url.endsWith('/m31/ace/profiles') ? {profiles: mockProfiles} :
+        message.url.endsWith('/m31/ace/evaluations') ? {evaluations: []} : message.url.includes('/m31/ace/ops/status?') ?
+        {preflight:{components:{detector:{status:'ok',round_id:5}},capabilities:{prelabel:true,score:true,route_full_hybrid:true}}} : prediction;
+    if (ace) assert.ok(/\/m31\/ace\/(profiles|evaluations)$/.test(message.url) || message.url.includes('/m31/ace/ops/status?'), 'Passive startup/tab checks only read configuration');
     else if (message.url.endsWith('/predict')) {
         const body = JSON.parse(message.options.body);
         assert.equal(body.task, 'detect'); assert.equal(body.model_name, 'fake_bbox.pt');
@@ -137,5 +148,25 @@ const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(reso
     assert.equal(table.children.length, 21);
     assert.equal(table.children[1].children[7].textContent, '—', 'Missing quality is not zero');
     assert.equal(table.children[1].children[1].textContent, 'not_run');
+    // Restoring the Pre-label tab must wait for profiles, then check readiness without inference.
+    mockProfiles=[{name:'bdd10_round5',label:'BDD10 round 5',ready:true}];
+    context.localStorage.setItem('autocvat_active_tab_v1','prelabel');
+    vm.runInContext(code,context);await settle();
+    assert.equal(nodes.get('autocvat-widget-root').dataset.wide,'true');
+    assert.equal(nodes.get('autocvat-widget-root').dataset.tab,'prelabel');
+    assert.equal(nodes.get('autocvat-ops-model-status').textContent,'Model tạo nhãn: PAL vòng 5 — Sẵn sàng');
+    const before=aceCalls.filter(u=>u.includes('/ops/status?')).length;
+    await nodes.get('autocvat-tab-btn-prelabel').click();await settle();
+    assert.equal(aceCalls.filter(u=>u.includes('/ops/status?')).length,before+1);
+    assert.equal(patchCalls.length,0);
+    // The built extension wires the edge controls and the existing width preset to the same geometry.
+    const grip=nodes.get('autocvat-resize-sw'),widget=nodes.get('autocvat-widget-root');
+    const startWidth=parseFloat(widget.style.width),startHeight=parseFloat(widget.style.height);
+    const gesture={pointerId:8,button:0,clientX:1000,clientY:700,preventDefault(){},stopPropagation(){}};
+    await grip.fire('pointerdown',gesture);await grip.fire('pointermove',{...gesture,clientX:900,clientY:740});await grip.fire('pointerup',gesture);
+    assert.equal(parseFloat(widget.style.width),startWidth+100);assert.equal(parseFloat(widget.style.height),startHeight+40);
+    await nodes.get('autocvat-wide').click();assert.equal(widget.style.width,'510px');
+    await nodes.get('autocvat-wide').click();assert.equal(widget.style.width,'1280px');
+    assert.equal(patchCalls.length,0);
     console.log('PASS: widget startup, HTTPS proxy, BBox preview, cancel, unsaved/stale guards, unscored prediction never written directly');
 })().catch(error => { console.error(error); process.exitCode = 1; });

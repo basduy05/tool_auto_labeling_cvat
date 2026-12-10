@@ -1,0 +1,48 @@
+"""Before-filter annotation estimates; never infer savings from discarded boxes."""
+import math
+
+KEYS = ('delete_boxes', 'relabel_operations', 'resize_operations', 'add_boxes', 'total_edit_units')
+
+
+def finite(value):
+    return isinstance(value, (float, int)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def before_tool(result):
+    decision = result.get('decision') or {}
+    estimates = decision.get('estimates') or {}
+    valid = result.get('stages', {}).get('scoring', {}).get('status') == 'ok' and not decision.get('auto_blocked')
+    values, states = estimates.get('values') or {}, estimates.get('component_status') or {}
+    metrics = {}
+    for key in KEYS:
+        value = values.get(key)
+        status = states.get(key, estimates.get('status', 'unavailable'))
+        supported = valid and status in ('available', 'partial') and finite(value)
+        metrics[key] = {'value': value if supported else None, 'status': status if supported else 'unavailable'}
+    boxes = decision.get('boxes') or []
+    scores = [b.get('box_score') for b in boxes if finite(b.get('box_score'))] if valid else []
+    return {'schema_version': 'm31.annotation.before_filter.v1', 'scope': 'original_annotation_before_filter',
+            'n_boxes': len(boxes), 'n_scored_boxes': len(scores),
+            'quality_score': 100 * sum(scores) / len(scores) if scores else None,
+            'metrics': metrics, 'score_kind': decision.get('scorer', {}).get('score_kind'),
+            'validated': False, 'unit': 'edit_unit',
+            'note': 'Nếu dùng nguyên nhãn đầu vào: thao tác gợi ý theo model, không phải công sửa đã đo hay số phút. '
+                    'Không tính lại sau khi lọc; chưa có phép đo công tiết kiệm.'}
+
+
+def summarize(results, n_images):
+    rows = [before_tool(r) for r in results]
+    counts = {key: sum(row['metrics'][key]['value'] is not None for row in rows) for key in KEYS}
+    metrics = {}
+    for key in KEYS:
+        measured = [row['metrics'][key] for row in rows if row['metrics'][key]['value'] is not None]
+        complete = len(measured) == n_images and all(v['status'] == 'available' for v in measured)
+        metrics[key] = {'value': sum(v['value'] for v in measured) if measured else None,
+                        'measured_images': counts[key], 'total_images': n_images,
+                        'status': 'available' if complete else 'partial' if measured else 'unavailable'}
+    n_scored = sum(row['n_scored_boxes'] for row in rows)
+    quality = sum((row['quality_score'] or 0) * row['n_scored_boxes'] for row in rows) / n_scored if n_scored else None
+    return {'scope': 'original_annotation_before_filter', 'n_images': n_images, 'n_processed': len(rows),
+            'n_boxes_processed': sum(row['n_boxes'] for row in rows), 'n_scored_boxes': n_scored,
+            'quality_score': quality, 'metrics': metrics, 'validated': False,
+            'note': 'Chỉ cộng ảnh/phần đã chấm được; không ngoại suy phần thiếu, không coi chưa chấm là 0.'}

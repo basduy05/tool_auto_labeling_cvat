@@ -14,6 +14,8 @@
         const panel = element('correction-counts'); panel.replaceChildren();
         panel.appendChild(el('strong', 'A. Công sửa dự kiến — không dùng GT'));
         const current = detail.correction?.current;
+        if (!ace.ops) renderReviewMetrics(element('ace-review-summary'), {quality:detail.quality_score,
+            values:current?.estimates,components:current?.component_status,available:!!current?.estimates && !detail.correction?.stale});
         panel.appendChild(el('p', current?.reason || 'Phiên cũ chưa có correction estimator; tạo lần đánh giá mới.', {className: 'note'}));
         const table = el('table');
         for (const key of Object.keys(CORRECTION_LABELS)) {
@@ -131,12 +133,7 @@
                       0 <= xyxy[1] && xyxy[1] < xyxy[3] && xyxy[3] <= ace.image.image_height)) throw new Error('Tọa độ phải nằm trong ảnh và có diện tích dương.');
                 return {xyxy, labelId: Number(label.value)};
             };
-            card.appendChild(el('button', 'Xem gần / xem trước tọa độ', {onclick: () => guarded(() => {
-                const v = read(); proposalPreview = {...c, xyxy: v.xyxy};
-                const [x1, y1, x2, y2] = v.xyxy, px = Math.max(40, (x2 - x1) * 0.5), py = Math.max(40, (y2 - y1) * 0.5);
-                ace.zoom = `${x1 - px} ${y1 - py} ${x2 - x1 + 2 * px} ${y2 - y1 + 2 * py}`;
-                root.querySelector('#autocvat-ace-svg')?.setAttribute('viewBox', ace.zoom); renderCanvasBoxes();
-            })}));
+            card.appendChild(el('button', 'Xem vùng nghi thiếu', {onclick: () => guarded(() => previewMissingProposal(c,read().xyxy))}));
             card.appendChild(el('button', 'Bỏ qua', {onclick: () => exclusive(async () => {
                 assertNoOpenJournal();
                 await markProposal({evalId: ace.evalId, imageId: ace.image.image_id, candidateId: c.candidate_id}, 'ignored');
@@ -146,17 +143,30 @@
             host.appendChild(card);
         }
     }
+    function previewMissingProposal(candidate, xyxy=candidate.xyxy) {
+        correctionFilter=null;ace.selectedBox=null;proposalPreview={...candidate,xyxy:[...xyxy]};
+        ace.viewport?.fit(xyxy);renderCanvasBoxes();
+        element('ace-canvas').scrollIntoView?.({block:'nearest'});
+    }
     function renderProposalLayer(layer, ns, stroke) {
         if (compareMode() || (correctionFilter && correctionFilter !== 'add_boxes')) return;
         for (const original of ace.image?.proposals?.candidates || []) {
             if (!['pending', 'undone'].includes(original.state)) continue;
+            if(proposalPreview && proposalPreview.candidate_id!==original.candidate_id)continue;
             const c = proposalPreview?.candidate_id === original.candidate_id ? proposalPreview : original;
             const [x1, y1, x2, y2] = c.xyxy;
             const rect = document.createElementNS(ns, 'rect');
-            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: 'none',
-                stroke: '#0891b2', 'stroke-width': stroke, 'stroke-dasharray': `${stroke * 2} ${stroke * 3}`})) rect.setAttribute(k, v);
+            for (const [k, v] of Object.entries({x: x1, y: y1, width: x2 - x1, height: y2 - y1, fill: 'transparent',
+                stroke: '#0891b2', 'stroke-width': 2, 'vector-effect':'non-scaling-stroke', 'stroke-dasharray': `${stroke * 2} ${stroke * 3}`,
+                'data-candidate-id':c.candidate_id})) rect.setAttribute(k, v);
+            rect.addEventListener('click',()=>previewMissingProposal(c));
             const title = document.createElementNS(ns, 'title'); title.textContent = `Ứng viên thêm ${c.candidate_id}: chưa xác nhận, không phải annotation`; rect.appendChild(title);
             layer.appendChild(rect);
+            if(proposalPreview){
+                const label=document.createElementNS(ns,'text');
+                for(const [k,v]of Object.entries({'data-preview-label':'','data-preview-x':x1,'data-preview-y':y1,fill:'#0891b2','pointer-events':'none'}))label.setAttribute(k,v);
+                label.textContent=`NGHI THIẾU · ${c.class_name} · chưa xác nhận`;layer.appendChild(label);
+            }
         }
     }
 

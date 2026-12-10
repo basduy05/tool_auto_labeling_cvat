@@ -5,16 +5,20 @@
     "bootstrap.js.part",
     "ui/fonts.js.part",
     "ui/layout.js.part",
+    "ui/widget-window.js.part",
     "cvat/context.js.part",
     "api/transport.js.part",
     "cvat/annotations.js.part",
     "api/pal-results.js.part",
     "shared/ace-status.js.part",
+    "shared/box-choice.js.part",
+    "shared/preview-viewport.js.part",
     "ui/ace-review.js.part",
     "ui/ace-ops.js.part",
     "ui/correction.js.part",
     "ui/live-score.js.part",
     "ui/ops-route.js.part",
+    "ui/xml-review.js.part",
     "ui/controller.js.part"
   ]
 }

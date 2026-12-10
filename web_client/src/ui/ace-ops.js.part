@@ -78,6 +78,8 @@
         box.hidden = !o;
         if (!o) return;
         const d = o.dec;
+        renderReviewMetrics(element('ace-review-summary'), {quality:d.image?.quality_score,
+            values:d.estimates?.values,components:d.estimates?.component_status,available:!d.auto_blocked});
         const badge = element('ace-ops-badge');
         badge.textContent = aceRouteBadge(d); badge.dataset.route = d.route || 'none';
         element('ace-ops-why').textContent = aceRouteWhy(d);
@@ -165,8 +167,10 @@
     aceExclusive('ace-ops-save', aceOpsSave);
     aceExclusive('ace-ops-reset', aceOpsReset);
     aceAction('ace-ops-prepare-delete', aceOpsPrepareDelete);
-    aceAction('ace-open-upload', () => {
-        const url = `${CONFIG.serverUrl.replace(/\/$/, '')}/m31/ace/app`;
-        window.open(url, '_blank', 'noopener');
-        status(`Đã mở ACE Review (upload ảnh + annotation) ở ${url}. Không cần Job CVAT cho tới bước xác nhận áp dụng.`);
+    aceExclusive('ace-open-upload', async () => {
+        element('review-source').value='xml'; if (!reviewSourceChanged()) return;
+        element('xml-panel').hidden = false;
+        element('xml-panel').scrollIntoView?.({block: 'nearest'});
+        status('Chọn XML trong khung Chấm annotation XML. Dùng ảnh của Job, chưa nhập nhãn vào CVAT.');
+        if (typeof xmlResume === 'function') await xmlResume();
     });

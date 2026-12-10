@@ -1,0 +1,18 @@
+{
+  "schema_version": "m31.annotation.reference_policy.v1",
+  "version": "2",
+  "status": "experimental_unvalidated",
+  "validated": false,
+  "score_kind": "reference_agreement",
+  "pair_iou": 0.5,
+  "keep_geometry_iou": 0.75,
+  "keep_min_score": 0.8,
+  "drop_max_score": 0.3,
+  "full_min_keep_fraction": 1.0,
+  "full_max_add_boxes": 0,
+  "full_max_edit_ratio": 0.25,
+  "manual_edit_to_redraw_ratio": 1.0,
+  "hybrid_min_reusable_fraction": 0.5,
+  "routing_rule": "reusable_geometry_v2",
+  "provenance": "Engineering defaults for comparison to a reference detector, not CLC probabilities or thresholds learned from GT. No independent accuracy claim."
+}

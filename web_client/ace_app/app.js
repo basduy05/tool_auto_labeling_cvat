@@ -52,20 +52,23 @@
             return {kind: 'exclude', tag: 'KHÔNG DÙNG'};
         },
         boxLine(dec, b) {
-            const scoreBased = ['high_p_tp', 'mid_p_tp', 'low_p_tp', 'no_score'];
-            const codes = dec.auto_blocked || b.p_tp == null ? (b.reason_codes || []).filter(c => !scoreBased.includes(c)) : b.reason_codes;
+            const scoreBased = ['high_p_tp', 'mid_p_tp', 'low_p_tp', 'high_reference_score', 'mid_reference_score', 'low_reference_score', 'no_score'];
+            const codes = dec.auto_blocked || aceBoxScore(b) == null ? (b.reason_codes || []).filter(c => !scoreBased.includes(c)) : b.reason_codes;
             const verdict = aceVerdict(b, dec.auto_blocked), why = aceReasonPlain(codes);
-            return `${b.class_name} · ${aceScoreText(b.p_tp)}${verdict && verdict !== 'Chưa có điểm' ? ' · ' + verdict : ''}${why ? ' (' + why + ')' : ''}`;
+            return `${b.class_name} · ${aceBoxScoreText(b)}${verdict && verdict !== 'Chưa có điểm' ? ' · ' + verdict : ''}${why ? ' (' + why + ')' : ''}`;
         },
         overlayItems(item, source, mode, result, draft) {
             const out = [];
             if (mode === 'original') {
                 if (source === 'annotation') {
+                    const assessed = new Map((result?.decision?.boxes || []).map(b => [b.box_id, b]));
                     for (const b of item.annotation_original?.boxes || []) {
                         const bad = (b.issues || []).length > 0;
                         if (!Array.isArray(b.xyxy)) continue;
+                        const judged = assessed.get(b.box_id), score = aceScore100(aceBoxScore(judged));
                         out.push({box_id: b.box_id, xyxy: b.xyxy, kind: bad ? 'bad' : 'raw',
-                            tag: bad ? 'LỖI: ' + b.issues.join(', ') : 'GỐC', title: `${b.label_raw} · confidence ${b.confidence ?? 'không có'}`});
+                            tag: (bad ? 'LỖI: ' + b.issues.join(', ') : 'GỐC') + ` · ${b.label_raw}` + (score == null ? '' : ` · ${judged?.score_kind === 'reference_agreement' ? 'khớp ' : ''}${score}/100`),
+                            title: judged ? logic.boxLine(result.decision, judged) : `${b.label_raw} · chưa có điểm`});
                     }
                 } else {
                     for (const b of result?.prediction || []) out.push({box_id: b.box_id, xyxy: b.xyxy, kind: 'raw', tag: 'GỐC',
@@ -82,7 +85,7 @@
                 const xyxy = (sent.has(b.box_id) && e?.xyxy) || b.xyxy;
                 if (!Array.isArray(xyxy) || xyxy.length !== 4) continue;
                 const m = logic.mark(dec, draft, b);
-                const s100 = aceScore100(b.p_tp);
+                const s100 = aceScore100(aceBoxScore(b));
                 out.push({box_id: b.box_id, xyxy, kind: m.kind,
                     tag: `${m.tag}${sent.has(b.box_id) && e ? ' (đã sửa)' : ''} · ${e?.class_name || b.class_name} · ${s100 == null ? 'chưa có điểm' : s100 + '/100'}`,
                     title: logic.boxLine(dec, b) + (sent.has(b.box_id) && e ? ' · điểm là điểm trước sửa, không còn hợp lệ' : '')});
@@ -109,7 +112,8 @@
         metricsText(result) {
             if (!aceIsScored(result)) return 'Chưa đánh giá: chưa có điểm và chưa ước lượng được công sửa.';
             const im = result.decision.image;
-            return `${im.n_keep}/${im.n_boxes} box nên giữ (${im.keep_fraction == null ? '—' : Math.round(im.keep_fraction * 100) + '%'}). ${ACE_SCORE_HELP}`;
+            const label = result.decision.scorer?.score_kind === 'reference_agreement' ? 'box có đối chứng mạnh' : 'box nên giữ';
+            return `${im.n_keep}/${im.n_boxes} ${label}. ${aceDecisionScoreHelp(result.decision)}`;
         },
         draftFromServer(result) {
             const dec = result.decision, dr = result.draft || {};
@@ -253,7 +257,7 @@
                 onclick: () => openImage(it.image_id).catch(report)}));
         }
     }
-    const ACE_OUTCOME_SHORT = {SCORED: 'đã chấm', NO_DETECTION: 'đã chấm, 0 detection', PREDICTION_UNSCORED: 'có prediction, chưa chấm',
+    const ACE_OUTCOME_SHORT = {SCORED: 'đã chấm', ANNOTATION_REVIEWED: 'đã đối chiếu annotation', ANNOTATION_REFERENCE_EMPTY: 'chưa có đối chứng', NO_DETECTION: 'đã chấm, 0 detection', PREDICTION_UNSCORED: 'có prediction, chưa chấm',
         ANNOTATION_UNSCORED: 'annotation chưa chấm được', EMPTY_UNSCORED: 'chưa chấm, 0 detection', PRELABEL_NOT_RUN: 'chưa tạo pre-label',
         TECHNICAL_ERROR: 'lỗi kỹ thuật', INPUT_ERROR: 'đầu vào lỗi'};
     async function reloadSummary() {
@@ -345,7 +349,7 @@
             head.appendChild(el('span', m.tag, {class: 'tag', 'data-kind': m.kind}));
             head.appendChild(el('span', ' ' + logic.boxLine(d, b) +
                 (e ? ` · ĐÃ SỬA (${e.class_name || b.class_name}${e.xyxy ? ', toạ độ mới' : ''}; điểm cũ không còn hợp lệ)` : ''),
-                {title: `${ACE_SCORE_HELP} Confidence detector: ${b.conf == null ? 'không có' : Number(b.conf).toFixed(2)} (không phải điểm đánh giá).`}));
+                {title: `${aceDecisionScoreHelp(d)} Confidence nguồn annotation/detector: ${b.conf == null ? 'không có' : Number(b.conf).toFixed(2)} (không phải điểm đánh giá).`}));
             row.appendChild(head);
             const canToggle = ['Full', 'Hybrid'].includes(dr.route) && d.allowed_routes[dr.route] && d.draft.Full.includes(b.box_id);
             if (canToggle) {

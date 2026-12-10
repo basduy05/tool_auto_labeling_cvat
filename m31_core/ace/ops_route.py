@@ -79,7 +79,11 @@ def verify_policy(policy: Mapping[str, Any]) -> None:
     if policy.get("validated") is not False and policy.get("status") != "validated_independent":
         raise OpsPolicyError("Policy chưa kiểm chứng phải khai báo validated=false")
     box, full, manual = policy.get("box", {}), policy.get("full", {}), policy.get("manual", {})
-    k, d = box.get("keep_min_p_tp"), box.get("drop_max_p_tp")
+    kind = policy.get("score_kind", "p_tp_clc")
+    if kind not in ("p_tp_clc", "reference_agreement"):
+        raise OpsPolicyError("Loại điểm policy không hỗ trợ")
+    k, d = ((box.get("keep_min_score"), box.get("drop_max_score")) if kind == "reference_agreement" else
+            (box.get("keep_min_p_tp"), box.get("drop_max_p_tp")))
     if not (_num(k) and _num(d) and 0 <= d < k <= 1):
         raise OpsPolicyError("Cần 0 ≤ drop_max_p_tp < keep_min_p_tp ≤ 1")
     if not set(box.get("review_hint_types", [])) <= set(SERIOUS_HINTS):
@@ -125,27 +129,37 @@ def valid_geometry(xyxy: Any, width: Optional[int], height: Optional[int]) -> bo
 def box_decision(box: Mapping[str, Any], policy: Mapping[str, Any], *, supported: bool,
                  width: Optional[int], height: Optional[int]) -> Dict[str, Any]:
     bp = policy["box"]
-    p = box.get("p_tp")
+    kind = policy.get("score_kind", "p_tp_clc")
+    p = box.get("box_score") if kind == "reference_agreement" else box.get("p_tp")
+    keep = bp["keep_min_score"] if kind == "reference_agreement" else bp["keep_min_p_tp"]
+    drop = bp["drop_max_score"] if kind == "reference_agreement" else bp["drop_max_p_tp"]
     hints = [h["type"] for h in box.get("review_hints") or [] if isinstance(h, Mapping) and "type" in h]
     serious = [h for h in hints if h in bp.get("review_hint_types", SERIOUS_HINTS)]
     reasons: List[str] = []
-    if not valid_geometry(box.get("xyxy"), width, height):
+    if not valid_geometry(box.get("xyxy"), width, height) or "invalid_geometry" in box.get("assessment_reasons", []):
         decision, reasons = "exclude", ["invalid_geometry"]
+    elif box.get("rotation", 0):
+        decision, reasons = "exclude", ["unsupported_rotation"]
     elif not supported:
         decision, reasons = "exclude", ["unsupported_class"]
-    elif not _num(p):
+    elif not _num(p) or not 0 <= p <= 1:
         decision, reasons = "review", ["no_score"]
-    elif p <= bp["drop_max_p_tp"]:
+    elif p <= drop:
         decision, reasons = "exclude", ["low_p_tp"]
     elif serious:
         decision, reasons = "review", ["hint:" + h for h in serious]
-    elif p >= bp["keep_min_p_tp"]:
+    elif p >= keep:
         decision, reasons = "keep", ["high_p_tp"]
     else:
         decision, reasons = "review", ["mid_p_tp"]
+    if kind == "reference_agreement":
+        reasons = [{"high_p_tp": "high_reference_score", "mid_p_tp": "mid_reference_score",
+                    "low_p_tp": "low_reference_score"}.get(r, r) for r in reasons]
     return {"box_id": box.get("box_id"), "class_name": box.get("class_name"), "xyxy": list(box.get("xyxy") or []),
-            "conf": box.get("conf"), "p_tp": p if _num(p) else None, "score_kind": "p_tp_clc",
-            "calibration_status": "uncalibrated", "hints": hints, "decision": decision, "reason_codes": reasons,
+            "conf": box.get("conf"), "p_tp": p if kind == "p_tp_clc" and _num(p) else None,
+            "box_score": p if _num(p) and 0 <= p <= 1 else None, "score_kind": kind,
+            "calibration_status": "uncalibrated" if kind == "p_tp_clc" else "not_applicable",
+            "hints": hints, "decision": decision, "reason_codes": reasons,
             "reason_vi": "; ".join(BOX_REASON_VI.get(r, r.replace("hint:", "Gợi ý: ")) for r in reasons)}
 
 
@@ -184,7 +198,9 @@ def decide(*, image_id: str, score_status: str, score_row: Optional[Mapping[str,
     ratio = total / redraw if (total_ok and redraw and redraw > 0) else None
     full_p, man_p = policy["full"], policy["manual"]
     reasons: List[Dict[str, Any]] = []
-    scored = score_status in ("ok", "no_detection") and score_row is not None and not binding_errors
+    score_kind = policy.get("score_kind", "p_tp_clc")
+    scored = (score_status in ("ok", "no_detection") and score_row is not None and not binding_errors and
+              score_row.get("score_kind", "p_tp_clc") == score_kind)
     blocked = False
     if not scored:
         route, blocked = None, True
@@ -214,7 +230,7 @@ def decide(*, image_id: str, score_status: str, score_row: Optional[Mapping[str,
             reasons.append(_reason("FULL_WITH_REVIEW_BOXES", n=count["review"]) if count["review"] else _reason("FULL_OK"))
     if not policy.get("validated", False) and not blocked:
         reasons.append(_reason("POLICY_EXPERIMENTAL"))
-    sendable = [b["box_id"] for b in boxes if "invalid_geometry" not in b["reason_codes"]
+    sendable = [b["box_id"] for b in boxes if "invalid_geometry" not in b["reason_codes"] and "unsupported_rotation" not in b["reason_codes"]
                 and "unsupported_class" not in b["reason_codes"]]
     draft = {"Full": sendable, "Hybrid": [b["box_id"] for b in boxes if b["decision"] == "keep"], "Manual": []}
     send_ok = bool(sendable) and (not blocked or allow_unscored_send)
@@ -223,8 +239,10 @@ def decide(*, image_id: str, score_status: str, score_row: Optional[Mapping[str,
         "schema_version": OUTPUT_SCHEMA, "image_id": image_id,
         "policy": {"policy_id": policy["policy_id"], "status": policy.get("status"), "validated": bool(policy.get("validated", False)),
                    "label": "Policy thử nghiệm / chưa kiểm chứng" if not policy.get("validated", False) else "Policy đã kiểm chứng"},
-        "scorer": {"status": score_status, "score_kind": "p_tp_clc", "calibration_status": "uncalibrated",
-                   "note": "p_tp từ CLC (chưa hiệu chỉnh), không phải confidence detector"},
+        "scorer": {"status": score_status, "score_kind": score_kind,
+                   "calibration_status": "uncalibrated" if score_kind == "p_tp_clc" else "not_applicable",
+                   "note": ("p_tp từ CLC (chưa hiệu chỉnh), không phải confidence detector" if score_kind == "p_tp_clc" else
+                            "Điểm đối chiếu: IoU cùng lớp, ghép 1-1 với model kiểm tra; không phải p_tp hay xác suất đúng")},
         "image": {"quality_score": (score_row or {}).get("quality_score"),
                   "keep_fraction": keep_fraction,
                   "keep_fraction_label": "Tỷ lệ box đạt ngưỡng giữ (không phải tỷ lệ đúng thực tế)",
@@ -259,8 +277,10 @@ def normalize_decision(decision: Dict[str, Any]) -> Dict[str, Any]:
     return decision
 
 
-def draft_for(decision: Mapping[str, Any], route: str, selected: Optional[Sequence[str]] = None) -> List[str]:
+def draft_for(decision: Mapping[str, Any], route: str, selected: Optional[Sequence[str]] = None, *, allow_empty_original: bool = False) -> List[str]:
     """Box ids that a confirmed route sends. Hybrid may take a user selection, limited to sendable boxes."""
+    # Candidate-aware callers may keep zero ORIGINAL boxes, but must separately validate
+    # a nonempty, explicitly approved candidate draft. Ordinary routes remain strict.
     if route not in ROUTES:
         raise OpsPolicyError("Tuyến không hợp lệ")
     if not decision["allowed_routes"].get(route):
@@ -274,6 +294,6 @@ def draft_for(decision: Mapping[str, Any], route: str, selected: Optional[Sequen
     bad = [i for i in chosen if i not in sendable]
     if bad:
         raise OpsPolicyError(f"Box không được phép gửi: {bad[:3]}")
-    if not chosen:
+    if not chosen and not allow_empty_original:
         raise OpsPolicyError("Tập box giữ rỗng: chuyển sang Manual")
     return list(dict.fromkeys(chosen))

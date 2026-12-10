@@ -10,6 +10,19 @@
       "clc_params": "runs/ace/clc_params.json",
       "policy": "runs/ace_v2/effort_policy.json",
       "correction_estimator": "runs/correction_v1/estimator.json",
+      "annotation_review": {
+        "enabled": true,
+        "policy": "configs/annotation_review_v1.json",
+        "reference_detector": {
+          "name": "YOLOv8m COCO",
+          "weights": "runs/ace_reference/yolov8m.pt",
+          "sha256": "5d4a90cdc7a21786cc59cd19778e9eafff836df9e2da32524737c7ee6efe4fe5",
+          "imgsz": 960,
+          "conf": 0.15,
+          "iou": 0.5,
+          "source_model": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8m.pt"
+        }
+      },
       "ops_policy": "runs/ace_ops/ops_policy.json",
       "proposal_weights": "runs/pal_v223_archive/round5/checkpoint/last.pt",
       "live_detector": {

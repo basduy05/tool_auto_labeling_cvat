@@ -1,10 +1,10 @@
-/** AutoCVAT v2.22.0 — BBox and PAL assessment review. */
+/** AutoCVAT v2.23.0 — BBox and PAL assessment review. */
 (function () {
     'use strict';
     window.__AUTOCVAT_CLEANUP__?.();
     document.getElementById('autocvat-widget-root')?.remove();
     document.getElementById('autocvat-styles')?.remove();
-    const APP_VERSION = '2.22.0';
+    const APP_VERSION = '2.23.0';
     const CONFIG = {serverUrl: localStorage.getItem('autocvat_server_url') || 'http://127.0.0.1:5000'};
     const state = {labels: [], job: null, preview: null, imageUrl: null, busy: false};
     const UNDO_KEY = 'autocvat_bbox_undo_v1';

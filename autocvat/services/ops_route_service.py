@@ -201,6 +201,12 @@ def load_snapshot(root: Path, job_id, snapshot_id: str) -> Dict[str, Any]:
         raise AR.ReviewError(404, "OPS_SNAPSHOT_NOT_FOUND", "Không có snapshot định tuyến này cho Job")
     snap = AR._read_json(p)
     snap["decision"] = OR.normalize_decision(snap["decision"])   # old sessions stay readable, shown as no recommendation
+    if snap.get('source') == 'uploaded_xml' and snap['decision'].get('repair_review_version',0)<3:
+        snap['decision'].update(route=None,auto_blocked=True,allowed_routes={'Full':False,'Hybrid':False,'Manual':True},
+            recommendation={'status':'none','why':'Điểm đối chiếu cũ cần chấm lại bằng model kiểm tra khác.'})
+        snap['outcome']='ANNOTATION_STALE'
+        for b in snap['decision'].get('boxes',[]):
+            b.update(box_score=None,p_tp=None,score_stale=True)
     return snap
 
 
@@ -210,19 +216,36 @@ def log_event(root: Path, body: Mapping[str, Any]) -> Dict[str, Any]:
     job_id = body.get("job_id")
     snap = load_snapshot(root, job_id, body.get("snapshot_id"))
     event = body.get("event")
+    if snap.get('annotation_source') == 'cvat':
+        raise AR.ReviewError(409, 'OPS_EXISTING_ANNOTATIONS', 'Nhãn đã có trên CVAT. Phiên này lưu lựa chọn review, không ghi thêm hoặc xóa nhãn.')
     if event not in LOG_EVENTS:
         raise AR.ReviewError(400, "OPS_BAD_EVENT", f"event phải thuộc {LOG_EVENTS}")
     if body.get("frame") != snap["frame"]:
         raise AR.ReviewError(409, "OPS_FRAME_MISMATCH", "Frame của thao tác khác frame của snapshot")
     d = OR.normalize_decision(snap["decision"])
     route = body.get("route")
+    if snap.get("source") == "uploaded_xml" and d.get("auto_blocked") and route != "Manual":
+        raise AR.ReviewError(409, "OPS_XML_UNSCORED", "XML chưa được chấm: không gửi Full/Hybrid.")
     selected = body.get("selected_box_ids")
+    xml_draft = None
+    if snap.get('source') == 'uploaded_xml':
+        from autocvat.services import ace_dataset as DS
+        xml_draft = DS.get_item(root, snap['dataset_id'], snap['image_id'])['results']['annotation']['draft']
+    candidate_only = bool(xml_draft and xml_draft.get('saved') and xml_draft.get('n_added') and
+                          xml_draft.get('draft_digest') == body.get('draft_digest'))
     try:
-        sent = OR.draft_for(d, route, selected if route == "Hybrid" else None)
+        sent = OR.draft_for(d, route, selected if route == "Hybrid" else None, allow_empty_original=candidate_only)
     except OR.OpsPolicyError as exc:
         raise AR.ReviewError(409, "OPS_ROUTE_REJECTED", str(exc)) from exc
     if event in ("intent", "written", "verified") and route != "Manual" and set(sent) != set(body.get("sent_box_ids") or []):
         raise AR.ReviewError(409, "OPS_DRAFT_MISMATCH", "Danh sách box gửi không khớp bản nháp của tuyến đã chọn")
+    if snap.get("source") == "uploaded_xml" and event in ("intent", "manual"):
+        if (not xml_draft["saved"] or xml_draft.get("result_id") != snap["result_id"] or
+                xml_draft["route"] != route or xml_draft.get("draft_digest") != body.get("draft_digest") or
+                (route == "Hybrid" and set(xml_draft["selected_box_ids"]) != set(sent))):
+            raise AR.ReviewError(409, "OPS_XML_DRAFT_CHANGED", "Bản nháp XML chưa lưu hoặc đã đổi; lưu lại trước khi xác nhận.")
+        if xml_draft.get("pending_edit_box_ids"):
+            raise AR.ReviewError(409, "OPS_XML_REPAIR_PENDING", "Còn box cần duyệt đổi lớp/chỉnh vị trí. Chưa được ghi CVAT.")
     # an old snapshot (before m31.ace.ops_route route=None) may say Manual for an unscored frame: auto_blocked tells
     suggested = None if d.get("auto_blocked") else d["route"]
     override = suggested is not None and (route != suggested or (route == "Hybrid" and selected is not None
@@ -232,6 +255,11 @@ def log_event(root: Path, body: Mapping[str, Any]) -> Dict[str, Any]:
     sent_set = set(sent)
     row = {"schema_version": LOG_SCHEMA, "at": _now(), "event": event, "op_id": body.get("op_id"),
            "job_id": str(job_id), "frame": snap["frame"], "snapshot_id": snap["snapshot_id"], "image_name": snap.get("image_name"),
+           "source": snap.get("source"), "xml_sha256": snap.get("xml_sha256"),
+           "draft_digest": body.get("draft_digest"),
+           "accepted_edits": (xml_draft or {}).get("edits"),
+           "reviewed_original_ids": (xml_draft or {}).get("reviewed_original_ids"),
+           "added_candidate_ids": (xml_draft or {}).get("added_candidate_ids"),
            "model": snap.get("model"), "scorer": snap.get("scorer"), "ops_policy": snap.get("ops_policy"),
            "suggested_route": suggested, "chosen_route": route, "override": override,
            "override_reason": body.get("override_reason"),

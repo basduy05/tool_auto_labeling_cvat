@@ -132,3 +132,4 @@ dist/kaggle_p3_kernel/
 
 # Repository runbook, not local runtime output.
 !docs/runbooks/Correction_Counts.txt
+!docs/runbooks/Annotation_Upload_Review.txt

@@ -12,6 +12,7 @@ class Node {
     replaceChildren() { this.children = []; this._text = ''; }
     setAttribute(k, v) { this[k] = String(v); }
     addEventListener(k, fn) { this.handlers[k] = fn; }
+    focus() { this.focused = true; }
 }
 
 function decision({route = 'Hybrid', blocked = false, frame = 0} = {}) {
@@ -44,7 +45,7 @@ function setup({timeoutAfterWrite = false, reject = null, confirmAnswer = true} 
         URL: {createObjectURL: () => 'blob:x', revokeObjectURL: () => {}},
         document: {createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag)},
         state: {labels: [{id: 4, name: 'car', attributes: []}, {id: 6, name: 'truck', attributes: []}], job: {id: 7}},
-        element, EXCLUSIVE_IDS: [], fmt: (x, n = 2) => x == null ? '—' : Number(x).toFixed(n),
+        element, tabHooks:{}, EXCLUSIVE_IDS: [], fmt: (x, n = 2) => x == null ? '—' : Number(x).toFixed(n),
         el: (tag, text, attrs = {}) => { const n = new Node(tag); if (text != null) n.textContent = text; for (const [k, v] of Object.entries(attrs)) { if (k === 'onclick') n.addEventListener('click', v); else n.setAttribute(k, v); } return n; },
         guarded: fn => fn(),
         exclusive: async fn => { if (busy) return 'skipped'; busy = true; try { return await fn(); } finally { busy = false; } },
@@ -76,22 +77,25 @@ function setup({timeoutAfterWrite = false, reject = null, confirmAnswer = true} 
     const corr = fs.readFileSync('web_client/src/ui/correction.js.part', 'utf8');
     vm.runInContext(corr.slice(corr.indexOf('    function matchesRequestedShape'), corr.indexOf('    async function addProposal')), context);
     vm.runInContext(fs.readFileSync('web_client/src/shared/ace-status.js.part', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('web_client/src/shared/box-choice.js.part', 'utf8'), context);
+    vm.runInContext(fs.readFileSync('web_client/src/shared/preview-viewport.js.part', 'utf8'), context);
     vm.runInContext(fs.readFileSync('web_client/src/ui/ops-route.js.part', 'utf8') + `
-        globalThis.api = {opsShow, opsApply, opsVerify, opsUndo, opsJournal, opsRender, ops};`, context);
+        globalThis.api = {opsShow, opsApply, opsVerify, opsUndo, opsJournal, opsRender, opsFocusBox, opsPreviewReset, opsPolicyInfo, opsRefreshProfile, ops};`, context);
     const scored = {input: {status: 'ok', message: 'ok'}, prelabel: {status: 'ok', message: '4 detection'},
         scoring: {status: 'ok', message: 'đã chấm'}, routing: {status: 'ok', message: 'ok'}};
     const show = async (d, frame = 0, extra = {}) => sandbox.api.opsShow({frame, image_name: 'a.jpg', snapshot_id: 'abcdabcdabcdabcd', image_width: 100, image_height: 100,
         decision: d, stages: scored, outcome: 'SCORED', ...extra}, {jobId: 7, blob: {}, annotations: JSON.parse(JSON.stringify(ann))});
-    return {api: sandbox.api, ann, nodes, patches, logs, gotos, show, sandbox, element};
+    return {api: sandbox.api, ann, nodes, patches, logs, gotos, show, sandbox, element, context};
 }
 
 const created = (ui) => ui.ann.shapes.filter(s => s.id >= 100);
 
-(async () => {
+module.exports = {setup, decision};
+if (require.main === module) (async () => {
     // Hybrid default: only the kept boxes; the pre-existing annotation stays; intent is logged BEFORE the PATCH
     let ui = setup();
     await ui.show(decision());
-    assert.ok(ui.element('ops-apply').textContent.includes('các box đã chọn'));
+    assert.equal(ui.element('ops-apply').textContent, 'Áp dụng Hybrid');
     assert.ok(ui.element('ops-counts').textContent.includes('gửi 2 box'));
     await ui.api.opsApply();
     assert.equal(ui.patches.length, 1);
@@ -109,7 +113,7 @@ const created = (ui) => ui.ann.shapes.filter(s => s.id >= 100);
     // Manual: zero predictions sent, frame opened for drawing, logged
     ui = setup();
     await ui.show(decision({route: 'Manual'}));
-    assert.ok(ui.element('ops-apply').textContent.includes('Không dùng pre-label'));
+    assert.equal(ui.element('ops-apply').textContent, 'Vẽ thủ công');
     await ui.api.opsApply();
     assert.equal(ui.patches.length, 0); assert.deepEqual(ui.gotos, [0]);
     assert.equal(ui.logs[0].event, 'manual'); assert.deepEqual(ui.logs[0].sent_box_ids, []);
@@ -119,14 +123,68 @@ const created = (ui) => ui.ann.shapes.filter(s => s.id >= 100);
     await ui.show(decision());
     ui.api.ops.cur.selected.add('r1'); ui.api.opsRender();
     assert.ok(ui.element('ops-counts').textContent.includes('gửi 3 box'), 'counts follow the selection');
-    assert.ok(ui.element('ops-apply').textContent.includes('override'));
-    await assert.rejects(() => ui.api.opsApply(), /override/);
+    assert.ok(ui.element('ops-apply').textContent.includes('đã chọn lại'));
+    await assert.rejects(() => ui.api.opsApply(), /lý do/);
+    assert.equal(ui.element('ops-reason-wrap').hidden,false);
+    assert.ok(ui.element('ops-op').textContent.includes('Nhập lý do'));
+    assert.equal(ui.element('ops-op').dataset.error,'true');
     assert.equal(ui.patches.length, 0);
     ui.element('ops-override-reason').value = 'r1 đúng, đã xem';
     await ui.api.opsApply();
     assert.deepEqual(ui.logs[0].selected_box_ids.sort(), ['k1', 'k2', 'r1']);
     assert.equal(ui.logs[0].override_reason, 'r1 đúng, đã xem');
     assert.equal(created(ui).length, 3);
+
+    // The actual button shows validation beside itself, not only in a hidden ACE tab.
+    ui=setup();await ui.show(decision());
+    ui.element('ops-op').textContent='[apply · done] kết quả lần trước';
+    ui.api.ops.cur.selected.add('r1');ui.api.opsRender();
+    assert.ok(ui.element('ops-op').textContent.includes('Bản nháp đã thay đổi'));
+    await assert.rejects(()=>ui.element('ops-apply').handlers.click(),/lý do/);
+    assert.equal(ui.element('ops-override-reason').focused,true);
+    assert.equal(ui.element('ops-override-reason')['aria-invalid'],'true');
+    assert.ok(ui.element('ops-op').textContent.includes('Nhập lý do'));
+    assert.equal(ui.patches.length,0);
+    ui.element('ops-override-reason').value='Đã xem box bổ sung';
+    ui.element('ops-override-reason').handlers.input();
+    assert.equal(ui.element('ops-op').dataset.error,'false');
+    await ui.element('ops-apply').handlers.click();assert.equal(created(ui).length,3);
+
+    // Apply Hybrid, then keep another box: append only that box, not the earlier ones.
+    ui=setup();await ui.show(decision());
+    await ui.api.opsApply();const firstIds=created(ui).map(s=>s.id);
+    ui.api.ops.cur.selected.add('r1');ui.element('ops-override-reason').value='Giữ thêm box đã kiểm tra';ui.api.opsRender();
+    await ui.element('ops-apply').handlers.click();
+    assert.equal(ui.patches.length,2);assert.equal(ui.patches[1].body.shapes.length,1);
+    assert.deepEqual(created(ui).slice(0,2).map(s=>s.id),firstIds);
+    assert.equal(created(ui).length,3);assert.ok(ui.element('ops-op').textContent.includes('Giữ nguyên 2 box'));
+    assert.deepEqual(ui.logs.filter(l=>l.event==='intent').at(-1).sent_box_ids,['k1','k2','r1']);
+    await ui.api.opsApply();assert.equal(ui.patches.length,2);
+    assert.ok(ui.element('ops-op').textContent.includes('không thêm trùng'));
+    await ui.api.opsUndo();assert.deepEqual(created(ui).map(s=>s.id),firstIds,'undo only the addition');
+    await ui.api.opsApply();assert.equal(created(ui).length,3,'can reapply after undo without stale phantom history');
+
+    // Old bundles left the pre-write digest and no explicit requested_box_ids mapping.
+    ui=setup();await ui.show(decision());const legacyBase=ui.api.ops.cur.baseDigest;await ui.api.opsApply();
+    const legacy=JSON.parse(ui.sandbox.sessionStorage.getItem('autocvat_ops_undo_v1'));
+    legacy.forEach(j=>delete j.requested_box_ids);ui.sandbox.sessionStorage.setItem('autocvat_ops_undo_v1',JSON.stringify(legacy));
+    ui.api.ops.cur.baseDigest=legacyBase;ui.api.ops.cur.selected.add('r1');ui.element('ops-override-reason').value='giữ thêm';
+    await ui.api.opsApply();assert.equal(ui.patches[1].body.shapes.length,1);
+
+    // A verified write is not permission to ignore unrelated edits or modified owned shapes.
+    ui=setup();await ui.show(decision());await ui.api.opsApply();
+    ui.ann.shapes.push({id:77,type:'rectangle',frame:0,label_id:4,points:[130,130,140,140],attributes:[]});
+    ui.api.ops.cur.selected.add('r1');ui.element('ops-override-reason').value='giữ thêm';
+    await assert.rejects(()=>ui.element('ops-apply').handlers.click(),/hết hiệu lực/);
+    assert.equal(ui.patches.length,1);assert.ok(ui.element('ops-op').textContent.includes('hết hiệu lực'));
+    ui=setup();await ui.show(decision());await ui.api.opsApply();created(ui)[0].points[0]=5;
+    await ui.show(decision());ui.api.ops.cur.selected.add('r1');ui.element('ops-override-reason').value='giữ thêm';
+    await assert.rejects(()=>ui.api.opsApply(),/bị sửa/);assert.equal(ui.patches.length,1);
+
+    // A lost response remains blocked; new selection never resends the uncertain write.
+    ui=setup({timeoutAfterWrite:true});await ui.show(decision());await ui.api.opsApply();
+    ui.api.ops.cur.selected.add('r1');ui.element('ops-override-reason').value='giữ thêm';
+    await assert.rejects(()=>ui.element('ops-apply').handlers.click(),/chưa xác minh/);assert.equal(ui.patches.length,1);
 
     // Full sends every sendable box of the draft
     ui = setup();
@@ -194,7 +252,7 @@ const created = (ui) => ui.ann.shapes.filter(s => s.id >= 100);
     assert.ok(ui.element('ops-badge').textContent.includes('chưa chấm được'));
     assert.ok(ui.element('ops-metrics').textContent.startsWith('Chưa đánh giá'), 'no 0/0 or effort shown as a result');
     assert.ok(!ui.element('ops-metrics').textContent.includes('0/0'));
-    assert.ok(ui.element('ops-boxes').textContent.includes('CHƯA CHẤM'), 'unscored predictions are still listed');
+    assert.ok(ui.element('ops-boxes').textContent.includes('Chưa có điểm'), 'unscored predictions are still listed');
     assert.equal(ui.element('ops-boxes').children.length, 4);
     assert.ok(ui.element('ops-counts').textContent.includes('gửi 0 box'));
     ui.api.ops.cur.route = 'Hybrid';   // even forced through state, writing is refused

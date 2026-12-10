@@ -8,6 +8,7 @@ from autocvat.services import ace_dataset as DS
 from autocvat.services import ace_pipeline as PIPE
 from autocvat.services import ace_review as AR
 from autocvat.services import cvat_apply as CA
+from autocvat.services import ace_xml as XML
 
 APP_FILES = {"index.html": ("web_client/ace_app/index.html", "text/html; charset=utf-8"),
              "app.js": ("web_client/ace_app/app.js", "application/javascript; charset=utf-8"),
@@ -60,6 +61,28 @@ def bind(_autocvat):
     async def ace_preflight(profile: str):
         """Detector / extractor / scorer / correction / ops policy: one status and cause each (no blanket ready)."""
         return await _autocvat.run_in_threadpool(PIPE.preflight, repo_root, profile)
+
+    @app.post("/m31/ace/xml")
+    async def ace_xml_create(request: _autocvat.Request):
+        """XML + Job metadata only; does not import annotations or call CVAT."""
+        return await call(XML.create, repo_root, await body_of(request))
+
+    @app.post('/m31/ace/review/cvat')
+    async def ace_review_cvat(request: _autocvat.Request):
+        """CVAT annotation adapter; uses the same image-conditioned scorer as uploaded XML."""
+        return await call(XML.create_cvat, repo_root, await body_of(request))
+
+    @app.get("/m31/ace/xml/{session_id}")
+    async def ace_xml_summary(session_id: str, job_id: str):
+        return await call(XML.summary, repo_root, session_id, job_id)
+
+    @app.post("/m31/ace/xml/{session_id}/frame")
+    async def ace_xml_frame(session_id: str, request: _autocvat.Request):
+        return await call(XML.process_frame, repo_root, session_id, await body_of(request))
+
+    @app.put("/m31/ace/xml/{session_id}/draft")
+    async def ace_xml_draft(session_id: str, request: _autocvat.Request):
+        return await call(XML.save_draft, repo_root, session_id, await body_of(request))
 
     @app.post("/m31/ace/ds")
     async def ace_ds_create(request: _autocvat.Request):

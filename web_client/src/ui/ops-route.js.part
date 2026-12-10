@@ -4,10 +4,10 @@
     const OPS_JOURNAL_KEY = 'autocvat_ops_journal_v1';
     const OPS_UNDO_KEY = 'autocvat_ops_undo_v1';
     const OPS_ROUTE_VI = {Full: 'FULL', Hybrid: 'HYBRID', Manual: 'MANUAL'};
-    const OPS_ACTION_VI = {Full: 'Xem trước và đưa toàn bộ pre-label vào CVAT', Hybrid: 'Xem trước và đưa các box đã chọn vào CVAT',
-        Manual: 'Không dùng pre-label, chuyển sang vẽ thủ công'};
+    const OPS_ACTION_VI = {Full: 'Áp dụng Full', Hybrid: 'Áp dụng Hybrid', Manual: 'Vẽ thủ công'};
     const OPS_DECISION_VI = {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'};
     const ops = {cur: null, stop: false};
+    const opsPreviewHome = element('ops-panel').parentNode;
     EXCLUSIVE_IDS.push('ops-frame', 'ops-job', 'ops-apply', 'ops-recheck', 'ops-undo');
 
     function opsLabelFor(className) {
@@ -15,7 +15,29 @@
         return state.labels.find(l => norm(l.name) === norm(className)) || null;
     }
     async function opsPolicyInfo() {
-        const st = await backendJson(`/m31/ace/ops/status?profile=${encodeURIComponent(profileName())}`);
+        const request=(ops.profileRequest || 0)+1;
+        ops.profileRequest=request;
+        const badge=element('ops-model-status'); badge.textContent='Model tạo nhãn: đang kiểm tra…'; badge.dataset.state='checking';
+        element('ops-capability').textContent='Đang đọc cấu hình; chưa chạy detector.';
+        let st,profile;
+        try {
+            profile=profileName();
+            if (!profile) throw new Error('Chưa chọn bộ chấm.');
+            st=await backendJson(`/m31/ace/ops/status?profile=${encodeURIComponent(profile)}`);
+        } catch(error) {
+            if (request===ops.profileRequest) {
+                badge.textContent='Model tạo nhãn: chưa kiểm tra được'; badge.dataset.state='error';
+                element('ops-capability').textContent=error.message || String(error);
+                element('ops-policy').replaceChildren();
+            }
+            throw error;
+        }
+        if (request!==ops.profileRequest) return st;
+        const det=st.preflight?.components?.detector;
+        const model=Number.isInteger(det?.round_id) ? `PAL vòng ${det.round_id}` : 'detector của bộ chấm';
+        badge.textContent=`Model tạo nhãn: ${model} — ${det?.status==='ok' ? 'Sẵn sàng' : 'Chưa sẵn sàng'}`;
+        badge.dataset.state=det?.status==='ok' ? 'ready' : 'error';
+        element('ops-capability').textContent=aceCapabilityText(st.preflight);
         const p = st.policy, host = element('ops-policy');
         host.replaceChildren();
         host.appendChild(el('div', `Kiểm tra profile ${profileName()}: ${aceCapabilityText(st.preflight)}`));
@@ -25,6 +47,10 @@
             `tổng công sửa ≤ ${p.full.max_total_edit_units}, thêm ≤ ${p.full.max_add_boxes}.`));
         return st;
     }
+    function opsRefreshProfile() { return opsPolicyInfo().catch(() => null); }
+    tabHooks.prelabel=opsRefreshProfile;
+    element('ops-check').addEventListener('click', opsRefreshProfile);
+    element('ace-profile').addEventListener('change', opsRefreshProfile);
 
     // ---------- B + C: render
     function opsSelected(cur) {
@@ -40,60 +66,98 @@
         const a = [...cur.selected].sort().join('|'), b = [...d.draft.Hybrid].sort().join('|');
         return a !== b;
     }
+    function opsFeedback(message, error = false) {
+        const host = element('ops-op'); host.textContent = message;
+        host.dataset.error = String(error); host.setAttribute('role', error ? 'alert' : 'status');
+    }
+    function opsReasonNeeded() {
+        const required = !!ops.cur && (opsIsOverride(ops.cur) || (ops.cur.xmlSessionId && ops.cur.reviewedOriginal?.size > 0));
+        element('ops-reason-wrap').hidden = !required && !element('ops-override-reason').value.trim();
+        element('ops-override-reason').required = required;
+        return required;
+    }
     function opsRender() {
         const cur = ops.cur; if (!cur) return;
         const d = cur.decision;
         element('ops-panel').hidden = false;
-        element('ops-title').textContent = `B. Tuyến đề xuất · frame ${cur.frame}${cur.imageName ? ' · ' + cur.imageName : ''}`;
+        element('ops-title').textContent = cur.imageName || `Ảnh ${cur.frame}`;
         const badge = element('ops-badge'); badge.dataset.route = d.route || 'none';
         badge.textContent = d.route == null ? 'Chưa có đề xuất tự động (chưa chấm được)' : `Đề xuất: ${OPS_ROUTE_VI[d.route]}`;
         const stagesHost = element('ops-stages'); stagesHost.replaceChildren();
         stagesHost.appendChild(el('div', aceOutcomeText(cur), {className: 'ops-outcome', 'data-outcome': cur.outcome || ''}));
         for (const line of aceStageLines(cur.stages)) stagesHost.appendChild(el('div', line));
-        element('ops-validation').textContent = `${d.policy.label} (policy ${d.policy.policy_id}). ` +
-            `p_tp là điểm CLC (chưa hiệu chỉnh), không phải confidence detector. ${d.route_proxy.value ? 'route_proxy ACE = ' + d.route_proxy.value + ': ' : ''}${d.route_proxy.note}`;
+        element('ops-validation').textContent = cur.xmlSessionId ? 'Điểm đối chiếu với model, không phải độ chính xác.' : ACE_MODEL_WARNING;
+        element('ops-why').textContent = aceRouteWhy(d);
         const ul = element('ops-reasons'); ul.replaceChildren();
         for (const r of d.reasons) ul.appendChild(el('li', r.text + (r.detail ? ' — ' + [].concat(r.detail).join('; ') : '') +
             (r.value != null ? ` (giá trị ${fmt(r.value, 2)}${r.limit != null ? ', mức ' + fmt(r.limit, 2) : ''})` : '')));
         const im = d.image, e = d.estimates, v = e.values || {}, cs = e.component_status || {};
-        const comp = k => v[k] == null ? 'chưa hỗ trợ' : fmt(v[k], 1) + (cs[k] && cs[k] !== 'available' ? ` (${cs[k]})` : '');
+        renderReviewMetrics(element('ops-scorecards'), {quality:im.quality_score,values:v,components:cs,
+            available:aceIsScored(cur) && !d.auto_blocked,reference:!!cur.xmlSessionId});
+        const comp = k => v[k] == null ? '—' : fmt(v[k], 1);
         if (!aceIsScored(cur)) {
             // nothing was evaluated: never show 0/0 or effort numbers as if it were a result
             element('ops-metrics').textContent = `Chưa đánh giá: ${d.boxes.length} box ${d.boxes.length ? 'đang hiển thị chỉ để xem' : ''}; ` +
                 'không có điểm chất lượng, tỷ lệ giữ hay ước lượng công sửa.';
-        } else element('ops-metrics').textContent =
+        } else element('ops-tech-metrics').textContent =
             `Điểm chất lượng ảnh ${fmt(im.quality_score, 1)} · ${im.keep_fraction_label}: ${im.keep_fraction == null ? '—' : Math.round(im.keep_fraction * 100) + '%'} ` +
             `(${im.n_keep}/${im.n_boxes}). ${e.label} [${e.status}]: tổng ${comp('total_edit_units')} · xóa ${comp('delete_boxes')} · ` +
             `đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · thêm ${comp('add_boxes')}` +
             (e.redraw_estimate != null ? ` · vẽ lại ước lượng ${fmt(e.redraw_estimate, 1)} (tỷ lệ sửa/vẽ ${fmt(e.edit_to_redraw_ratio, 2)})` : '') +
             `. ${e.after_filter_note} Điểm trung bình cao không chứng minh không có vật bị bỏ sót.`;
+        if (aceIsScored(cur)) element('ops-metrics').textContent =
+            `Khớp model TB: ${fmt(im.quality_score, 1)}/100` + (im.n_scored != null ? ` (${im.n_scored}/${im.n_boxes} box có điểm)` : '') +
+            (im.n_reusable != null ? ` · Tọa độ dùng lại: ${im.n_reusable}/${im.n_boxes}` : '') +
+            ` · Cần xem: đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · nghi thừa ${comp('delete_boxes')} · nghi thiếu ${comp('add_boxes')}.`;
         const sel = element('ops-route');
-        for (const opt of sel.options) opt.disabled = !d.allowed_routes[opt.value];
+        for (const opt of sel.options) opt.disabled = !d.allowed_routes[opt.value] || (d.auto_blocked && opt.value !== 'Manual');
         sel.value = cur.route;
         opsRenderBoxes(); opsRenderCanvas();
+        element('xml-save').hidden = !cur.xmlSessionId;
         const apply = element('ops-apply');
-        apply.textContent = OPS_ACTION_VI[cur.route] + (opsIsOverride(cur) ? ' (override)' : '');
+        apply.textContent = OPS_ACTION_VI[cur.route] + (opsIsOverride(cur) ? ' (đã chọn lại)' : '');
+        if (cur.annotationSource === 'cvat') apply.textContent='Lưu lựa chọn review';
         apply.disabled = false;
+        if (typeof xmlRenderRepairs === 'function') xmlRenderRepairs();
+        opsReasonNeeded();
+        const key = JSON.stringify([cur.route, [...opsSelected(cur)].sort(), cur.edits, [...(cur.addedIds || [])].sort()]);
+        if (cur.uiDraftKey && cur.uiDraftKey !== key) opsFeedback('Bản nháp đã thay đổi; chưa áp dụng thay đổi này vào CVAT.');
+        cur.uiDraftKey = key;
     }
     function opsRenderBoxes() {
         const cur = ops.cur, d = cur.decision, chosen = opsSelected(cur), host = element('ops-boxes');
         host.replaceChildren();
+        if (cur.xmlSessionId && cur.route === 'Manual' && !element('ops-show-raw').checked) {
+            element('ops-counts').textContent = 'Manual: gửi 0 box XML. Bật Xem prediction gốc để đối chiếu. Không xóa annotation đã có trên CVAT.';
+            return;
+        }
         const sendable = new Set(d.draft.Full);
-        for (const b of d.boxes) {
-            const label = opsLabelFor(b.class_name);
-            const row = el('div', null, {className: 'ops-box-row', 'data-d': d.auto_blocked ? 'unscored' : b.decision, 'data-box-id': b.box_id});
-            row.addEventListener('mouseenter', () => opsHighlight(b.box_id));
-            row.addEventListener('click', () => opsHighlight(b.box_id));
-            const cb = el('input', null, {type: 'checkbox'});
-            cb.checked = chosen.has(b.box_id);
-            cb.disabled = cur.route !== 'Hybrid' || !sendable.has(b.box_id) || !label;
-            cb.addEventListener('change', () => {
-                if (cb.checked) cur.selected.add(b.box_id); else cur.selected.delete(b.box_id);
-                opsRender();
-            });
-            row.appendChild(cb);
-            row.appendChild(el('span', `${d.auto_blocked ? 'CHƯA CHẤM' : OPS_DECISION_VI[b.decision]} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · ` +
-                `conf ${fmt(b.conf, 2)} · ${b.reason_vi}${label ? '' : ' · không có nhãn tương ứng trong Job → không gửi được'}`));
+        const pendingRepairs = new Set(cur.xmlSessionId && typeof xmlPending === 'function' ? xmlPending(cur).map(b => b.box_id) : []);
+        for (const [index, b] of d.boxes.entries()) {
+            const shown = cur.xmlSessionId && cur.route !== 'Manual' ? {...b, ...(cur.edits?.[b.box_id] || {})} : b;
+            const label = opsLabelFor(shown.class_name);
+            const used = chosen.has(b.box_id);
+            const pendingRepair = pendingRepairs.has(b.box_id);
+            const row = el('div', null, {className: 'ops-box-row review-box-card', 'data-d': d.auto_blocked ? 'unscored' : b.decision,
+                'data-box-id': b.box_id, 'data-selection': pendingRepair ? 'review' : used ? 'keep' : 'remove',
+                'data-active':String(cur.highlightedBox===b.box_id)});
+            row.addEventListener('mouseenter', () => opsHighlight(b.box_id, {scroll:false}));
+            row.addEventListener('click', () => opsFocusBox(b.box_id));
+            const head = el('div', null, {className:'review-box-head'});
+            head.appendChild(el('strong', `#${index + 1} · ${shown.class_name}`));
+            head.appendChild(el('span', d.auto_blocked ? 'Chưa có điểm' : aceBoxScoreText(b), {className:'review-score'}));
+            row.appendChild(head);
+            row.appendChild(el('div', pendingRepair ? 'Giữ tọa độ · chờ duyệt sửa' : used ? 'Trong bản nháp' : 'Ngoài bản nháp', {className:'review-selection-label'}));
+            const canChoose = ['Full','Hybrid'].includes(cur.route) && !d.auto_blocked && sendable.has(b.box_id) && !!label;
+            row.appendChild(boxChoiceControl({boxId:b.box_id, value:used ? 'keep':'remove', disabled:!canChoose,
+                onKeep:()=> { cur.selected.add(b.box_id); opsRender(); },
+                onRemove:()=> {
+                    if (cur.route === 'Full') { cur.selected = new Set(d.draft.Full); cur.route = 'Hybrid'; }
+                    cur.selected.delete(b.box_id); opsRender();
+                }}));
+            if (!label) row.appendChild(el('div','Thiếu nhãn tương ứng trong Job.',{className:'note'}));
+            if (!cur.xmlSessionId) row.appendChild(el('div', aceReasonPlain(b.reason_codes), {className:'note'}));
+            if (cur.xmlSessionId && typeof xmlRepairRow === 'function') xmlRepairRow(row, b);
             host.appendChild(row);
         }
         const n = chosen.size;
@@ -104,50 +168,105 @@
     }
     function opsRenderCanvas() {
         const cur = ops.cur, host = element('ops-canvas');
+        cur.viewport?.destroy(); cur.viewport = null;
         host.replaceChildren();
         if (!cur.imageUrl) return;
-        const img = document.createElement('img'); img.src = cur.imageUrl; img.alt = `Frame ${cur.frame}`; host.appendChild(img);
         const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('viewBox', `0 0 ${cur.width} ${cur.height}`);
+        const img = document.createElementNS(ns, 'image');
+        for (const [k,v] of Object.entries({href:cur.imageUrl,x:0,y:0,width:cur.width,height:cur.height})) img.setAttribute(k,v);
+        svg.appendChild(img);
         const raw = element('ops-show-raw').checked, chosen = opsSelected(cur), w = Math.max(2, cur.width / 450);
-        for (const b of cur.decision.boxes) {
+        const proposalFocus=(cur.candidates || []).find(c=>c.candidate_id===cur.focusedBoxId);
+        const displayBoxes = cur.decision.boxes.map(b => cur.xmlSessionId && !raw ? {...b, ...(cur.edits?.[b.box_id] || {})} : b);
+        if (cur.xmlSessionId && (proposalFocus || cur.route !== 'Manual' && !raw))
+            displayBoxes.push(...(cur.candidates || []).filter(b=>!cur.skippedCandidates?.has(b.candidate_id)||b.candidate_id===cur.focusedBoxId||cur.addedIds?.has(b.candidate_id)).map(b => ({...b, box_id: b.candidate_id, proposal: true,
+                decision: 'review', class_name: b.class_name})));
+        for (const b of displayBoxes) {
+            if (cur.route === 'Manual' && !raw && !proposalFocus) continue;
+            if (cur.focusedBoxId && b.box_id !== cur.focusedBoxId) continue;
             if (!Array.isArray(b.xyxy) || b.xyxy.length !== 4) continue;
-            const [x1, y1, x2, y2] = b.xyxy, send = chosen.has(b.box_id);
-            const kind = raw ? 'raw' : send ? 'send' : cur.decision.auto_blocked ? 'raw' : b.decision === 'exclude' ? 'exclude' : 'review';
-            const tag = aceBoxTag(b, {sent: send, blocked: cur.decision.auto_blocked, raw});
+            if (b.proposal && !previewRegionValid(b.xyxy,cur.width,cur.height))continue;
+            const [x1, y1, x2, y2] = b.xyxy, send = chosen.has(b.box_id) || !!(b.proposal && cur.addedIds?.has(b.box_id));
+            const kind = raw && !b.proposal ? 'raw' : send ? 'send' : cur.decision.auto_blocked ? 'raw' : b.decision === 'exclude' ? 'exclude' : 'review';
+            const tag = b.proposal ? (send ? 'THÊM VÀO NHÁP' : cur.skippedCandidates?.has(b.box_id) ? 'ĐÃ BỎ QUA' : 'NGHI THIẾU · chưa xác nhận') :
+                cur.edits?.[b.box_id] && !raw ? 'ĐÃ SỬA NHÁP · chưa chấm lại' : aceBoxTag(b, {sent: send, blocked: cur.decision.auto_blocked, raw});
             const style = {raw: ['#60a5fa', ''], send: ['#22c55e', ''], review: ['#f59e0b', `${4 * w} ${3 * w}`], exclude: ['#ef4444', `${w} ${2 * w}`]}[kind];
             const r = document.createElementNS(ns, 'rect');
-            for (const [k, val] of Object.entries({x: x1, y: y1, width: Math.max(0, x2 - x1), height: Math.max(0, y2 - y1), fill: 'none',
-                stroke: style[0], 'stroke-width': w, 'stroke-dasharray': style[1], 'data-box-id': b.box_id})) r.setAttribute(k, val);
-            r.addEventListener?.('click', () => opsHighlight(b.box_id));
+            for (const [k, val] of Object.entries({x: x1, y: y1, width: Math.max(0, x2 - x1), height: Math.max(0, y2 - y1), fill: 'transparent',
+                stroke: style[0], 'stroke-width': 2, 'vector-effect':'non-scaling-stroke', 'stroke-dasharray': style[1], 'data-box-id': b.box_id})) r.setAttribute(k, val);
+            r.addEventListener?.('click', () => opsFocusBox(b.box_id));
             const t = document.createElementNS(ns, 'title');
-            t.textContent = `${tag} · ${b.class_name} · p_tp ${b.p_tp == null ? 'chưa có' : fmt(b.p_tp, 2)} · conf ${fmt(b.conf, 2)}`;
+            t.textContent = `${tag} · ${b.class_name} · ${cur.decision.auto_blocked ? 'Chưa có điểm' : aceBoxScoreText(b)}`;
             r.appendChild(t); svg.appendChild(r);
             {
                 const tx = document.createElementNS(ns, 'text');
                 tx.setAttribute('x', x1 + 2); tx.setAttribute('y', Math.max(10 * w, y1 - 2)); tx.setAttribute('fill', style[0]);
-                tx.setAttribute('font-size', 9 * w); tx.textContent = tag;
+                tx.setAttribute('font-size', 9 * w); tx.textContent = `${b.class_name} · ${cur.decision.auto_blocked ? 'chưa có điểm' : aceBoxScore100Label(b)} · ${tag}`;
+                tx.setAttribute('pointer-events', 'none');
+                tx.setAttribute('data-preview-label',''); tx.setAttribute('data-preview-x',x1); tx.setAttribute('data-preview-y',y1);
                 svg.appendChild(tx);
             }
         }
         host.appendChild(svg);
+        cur.viewport = previewViewport(svg, {width:cur.width,height:cur.height,initial:cur.previewView,
+            onChange:(view,percent)=> { cur.previewView=view; element('ops-preview-scale').textContent=`${percent}%`; }});
+        const focused = (cur.route !== 'Manual' || raw || proposalFocus) && displayBoxes.find(b => b.box_id === cur.focusedBoxId);
+        element('ops-preview-fit').disabled = !focused;
+        element('ops-preview-focus').textContent = focused ? `${focused.proposal ? 'Vùng nghi thiếu · chưa phải nhãn CVAT' : 'Đang xem riêng'}: ${focused.class_name} · lăn để zoom, kéo để di chuyển` :
+            'Chọn box để xem riêng · lăn để zoom, kéo để di chuyển';
     }
-    function opsHighlight(boxId) {
+    function opsFocusBox(boxId) {
+        const cur=ops.cur; if (!cur) return;
+        const b=cur.decision.boxes.find(b=>b.box_id===boxId) || (cur.candidates || []).find(b=>b.candidate_id===boxId);
+        if (!b) return;
+        const xy=cur.xmlSessionId && !element('ops-show-raw').checked ? cur.edits?.[boxId]?.xyxy || b.xyxy : b.xyxy;
+        if(!Array.isArray(xy)||xy.length!==4||!xy.every(Number.isFinite)||(b.candidate_id&&!previewRegionValid(xy,cur.width,cur.height)))return;
+        if (cur.focusedBoxId !== boxId) cur.previewView=previewBoxView(xy,cur.width,cur.height);
+        cur.focusedBoxId=boxId;
+        opsRenderCanvas(); opsHighlight(boxId);
+    }
+    function opsPreviewReset() {
+        if (!ops.cur) return;
+        ops.cur.focusedBoxId=null; ops.cur.previewView=null;
+        opsRenderCanvas();opsHighlight(null,{scroll:false});
+    }
+    function opsHighlight(boxId, {scroll = true} = {}) {
+        if (ops.cur) ops.cur.highlightedBox = boxId;
         for (const n of element('ops-canvas').querySelectorAll?.('[data-box-id]') || []) n.setAttribute('data-active', String(n.getAttribute('data-box-id') === boxId));
         for (const n of element('ops-boxes').querySelectorAll?.('[data-box-id]') || []) {
             const on = n.getAttribute('data-box-id') === boxId; n.setAttribute('data-active', String(on));
-            if (on) n.scrollIntoView?.({block: 'nearest'});
+            if (on && scroll) n.scrollIntoView?.({block: 'nearest'});
+        }
+        for(const n of element('ops-missing').querySelectorAll?.('[data-candidate-id]') || []){
+            const on=n.getAttribute('data-candidate-id')===boxId;n.setAttribute('data-active',String(on));
+            if(on&&scroll)n.scrollIntoView?.({block:'nearest'});
         }
     }
     async function opsShow(res, {jobId, blob, annotations}) {
+        if (ops.cur?.xmlSessionId && !res.xml_session_id && typeof xmlCheckLeaving === 'function' && !xmlCheckLeaving())
+            throw new Error('Đã giữ bản nháp XML đang mở. Lưu bản nháp trước khi chuyển nguồn box.');
+        ops.cur?.viewport?.destroy();
         if (ops.cur?.imageUrl) URL.revokeObjectURL(ops.cur.imageUrl);
         const d = res.decision;
+        const dr = res.draft?.saved ? res.draft : null;
         ops.cur = {jobId: String(jobId), frame: res.frame, imageName: res.image_name, snapshotId: res.snapshot_id,
-            width: res.image_width, height: res.image_height, decision: d, route: d.route || 'Manual',
-            selected: new Set(d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
+            xmlSessionId: res.xml_session_id || null, profile: res.profile,
+            annotationSource:res.annotation_source || (res.xml_session_id ? 'xml' : 'detector'),
+            edits: dr?.edits || {}, reviewedOriginal: new Set(dr?.reviewed_original_ids || []),
+            addedIds: new Set(dr?.added_candidate_ids || []), candidates: res.missing_candidates || [],
+            width: res.image_width, height: res.image_height, decision: d, route: dr?.route || d.route || 'Manual',
+            selected: new Set(dr?.selected_box_ids || d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
             stages: res.stages, outcome: res.outcome,
             baseDigest: annotationDigest(annotations)};
+        element('ops-override-reason').value = dr?.override_reason || '';
+        element('ops-show-raw').checked = false;
+        const mount = res.xml_session_id ? element('xml-preview') : opsPreviewHome;
+        mount?.appendChild(element('ops-panel'));
         opsRender();
+    }
+    function aceBoxScore100Label(b) {
+        const v = aceScore100(aceBoxScore(b));
+        return v == null ? 'chưa có điểm' : `${v}/100`;
     }
 
     // ---------- A: create pre-label + score
@@ -178,7 +297,7 @@
     const opsOpen = j => j && !['done', 'failed'].includes(j.phase);
     function opsSaveJournal(j) {
         sessionStorage.setItem(OPS_JOURNAL_KEY, JSON.stringify(j));
-        element('ops-op').textContent = `[${j.kind} · ${j.phase}] ${j.message}`;
+        opsFeedback(`[${j.kind} · ${j.phase}] ${j.message}`, ['unknown','failed','unverified'].includes(j.phase));
         element('ops-recheck').hidden = !opsOpen(j);
     }
     async function opsLog(body) {
@@ -188,44 +307,121 @@
         const i = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
         return i / Math.max(1e-12, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i);
     }
+    function opsVerifiedHistory() {
+        const stack = JSON.parse(sessionStorage.getItem(OPS_UNDO_KEY) || '[]');
+        const current = opsJournal();
+        if (current?.phase === 'done' && current.kind === 'apply' && !stack.some(j => j.opId === current.opId)) stack.push(current);
+        return stack;
+    }
+    function opsBaseMatches(cur, before, history) {
+        if (annotationDigest(before) === cur.baseDigest) return true;
+        // Reconstruct only verified writes, checking the whole Job at every link.
+        // Unknown edits, modified shapes, missing responses, and other users' writes stay blocked.
+        let working = before;
+        for (const j of [...history].reverse()) {
+            if (String(j.jobId) !== cur.jobId || !j.created?.length || annotationDigest(working) !== j.afterDigest) continue;
+            if (j.created.some(c => {
+                const now = (working.shapes || []).find(s => s.id === c.id);
+                return !now || shapeContentKey(now) !== shapeContentKey(c);
+            })) return false;
+            const ids = new Set(j.created.map(c => c.id));
+            working = {...working, shapes:(working.shapes || []).filter(s => !ids.has(s.id))};
+            if (annotationDigest(working) !== j.beforeDigest) return false;
+            if (annotationDigest(working) === cur.baseDigest) return true;
+        }
+        return false;
+    }
+    function opsSplitExisting(cur, boxes, before, history) {
+        const known = new Map();
+        for (const j of history) {
+            if (String(j.jobId) !== cur.jobId || j.frame !== cur.frame || j.snapshot_id !== cur.snapshotId) continue;
+            const ids = j.requested_box_ids || (j.sent?.length === j.requested?.length ? j.sent : []);
+            if (ids.length !== j.created?.length) continue;
+            ids.forEach((id, i) => known.set(id, j.created[i]));
+        }
+        const fresh = [], present = [];
+        for (const b of boxes) {
+            const old = known.get(b.box_id);
+            if (!old) { fresh.push(b); continue; }
+            const now = (before.shapes || []).find(s => s.id === old.id);
+            if (!now || shapeContentKey(now) !== shapeContentKey(old))
+                throw new Error('Box đã áp dụng trước bị sửa hoặc xóa. Chấm lại frame trước khi áp dụng tiếp.');
+            if (!matchesRequestedShape(now, {type:'rectangle',frame:cur.frame,label_id:opsLabelFor(b.class_name)?.id,points:b.xyxy}))
+                throw new Error('Bản nháp thay đổi box đã có trên CVAT. Sửa box đó trực tiếp trong CVAT hoặc chấm lại.');
+            present.push(b);
+        }
+        return {fresh, present};
+    }
     async function opsApply() {
         assertNoOpenJournal();
         if (opsOpen(opsJournal())) throw new Error('Còn thao tác định tuyến chưa xác minh; bấm Kiểm tra thao tác dang dở, không gửi lại.');
         const cur = ops.cur;
         if (!cur) throw new Error('Chấm một frame trước (bước A).');
+        if (cur.annotationSource === 'cvat') {
+            if (String(getJobIdFromUrl()) !== cur.jobId) throw new Error('Mở đúng Job đã chấm.');
+            await assertSavedContext(cur.jobId);
+            const current=await cvatJson(`/api/jobs/${cur.jobId}/annotations/`);
+            if (annotationDigest(current)!==cur.baseDigest) throw new Error('Annotation đã đổi. Chấm lại trước khi lưu lựa chọn review.');
+            await xmlSaveCurrentDraft(); await gotoFrame(cur.frame);
+            opsFeedback('Đã lưu lựa chọn review. Nhãn đã có trên CVAT; chưa xóa, thêm hoặc sửa box. Sửa trực tiếp trên CVAT rồi chấm lại.');
+            return;
+        }
         if (cur.decision.auto_blocked && cur.route !== 'Manual')
             throw new Error('Pre-label chưa chấm được nên chưa có đề xuất: chỉ chọn được Manual (không gửi prediction); override không mở được Full/Hybrid.');
         const route = cur.route, override = opsIsOverride(cur);
         const reason = element('ops-override-reason').value.trim();
-        if (override && !reason) throw new Error('Đây là override (đổi tuyến hoặc chọn lại box): ghi lý do trước khi xác nhận.');
+        if (override && !reason) {
+            const message = 'Bạn đã chọn khác đề xuất. Nhập lý do ở ô ngay trên nút Áp dụng rồi bấm lại.';
+            opsReasonNeeded(); element('ops-override-reason').setAttribute('aria-invalid','true');
+            element('ops-override-reason').focus?.({preventScroll:false});
+            opsFeedback(message, true); throw new Error(message);
+        }
+        element('ops-override-reason').setAttribute('aria-invalid','false');
         const chosen = [...opsSelected(cur)];
         const base = {job_id: cur.jobId, frame: cur.frame, snapshot_id: cur.snapshotId, route,
-            selected_box_ids: route === 'Hybrid' ? chosen : null, override_reason: override ? reason : null};
+            selected_box_ids: route === 'Hybrid' ? chosen : null, override_reason: reason || null};
+        // Context checks apply to Manual too: it must never log/draw in a different Job.
+        if (String(getJobIdFromUrl()) !== cur.jobId) throw new Error('Mở đúng Job của bản nháp.');
+        let prepared = null;
+        if (cur.xmlSessionId) {
+            if (profileName() !== cur.profile) throw new Error('Profile đã đổi; mở lại ảnh XML bằng đúng profile.');
+            prepared = await xmlSaveCurrentDraft();
+            base.draft_digest = prepared.draft_digest;
+            if (prepared.pending_edit_box_ids?.length) throw new Error(`Còn ${prepared.pending_edit_box_ids.length} box cần duyệt đổi lớp/chỉnh vị trí. Chấp nhận gợi ý hoặc Giữ nguyên sau khi kiểm tra.`);
+        }
         if (route === 'Manual') {
-            if (!confirm(`Không dùng pre-label cho frame ${cur.frame}: không gửi prediction nào vào CVAT, annotation đã có được giữ. Chuyển sang vẽ thủ công?`)) return;
+            if (!confirm(`Không dùng pre-label cho frame ${cur.frame}: không gửi prediction nào vào CVAT, annotation đã có được giữ. Chuyển sang vẽ thủ công?`)) { opsFeedback('Đã hủy; chưa ghi thêm nhãn vào CVAT.'); return; }
             await opsLog({...base, event: 'manual', sent_box_ids: [], message: 'Người dùng chọn vẽ thủ công'});
             await gotoFrame(cur.frame);
             element('ops-op').textContent = `Đã ghi nhận Manual cho frame ${cur.frame}; không có prediction nào được gửi. Vẽ trực tiếp trên CVAT.`;
             return;
         }
-        if (!chosen.length) throw new Error('Tập box gửi rỗng: chọn Manual.');
-        const byId = Object.fromEntries(cur.decision.boxes.map(b => [b.box_id, b]));
-        const missing = chosen.filter(id => !opsLabelFor(byId[id].class_name));
+        if (!chosen.length && !prepared?.sent_boxes?.length) throw new Error('Tập box gửi rỗng: chọn Manual.');
+        const sendBoxes = prepared?.sent_boxes || chosen.map(id => cur.decision.boxes.find(b => b.box_id === id));
+        const missing = sendBoxes.filter(b => !opsLabelFor(b.class_name));
         if (missing.length) throw new Error(`${missing.length} box không có nhãn tương ứng trong Job; dùng Hybrid và bỏ chọn các box đó.`);
         if (String(getJobIdFromUrl()) !== cur.jobId) throw new Error('Mở đúng Job của bản nháp.');
         await assertSavedContext(cur.jobId);
         const before = await cvatJson(`/api/jobs/${cur.jobId}/annotations/`);
-        if (annotationDigest(before) !== cur.baseDigest) throw new Error('Annotation của Job đã thay đổi từ lúc chấm. Bản nháp hết hiệu lực: chấm lại frame.');
+        const history = opsVerifiedHistory();
+        if (!opsBaseMatches(cur, before, history)) throw new Error('Annotation của Job đã thay đổi từ lúc chấm. Bản nháp hết hiệu lực: chấm lại frame.');
+        const {fresh, present} = opsSplitExisting(cur, sendBoxes, before, history);
+        if (!fresh.length) {
+            opsFeedback(`${present.length} box đã có trên CVAT và khớp bản nháp; không thêm trùng. Box đã có bị bỏ khỏi nháp vẫn giữ trên CVAT cho tới khi bạn xác nhận xóa riêng.`);
+            return;
+        }
         const existing = (before.shapes || []).filter(s => s.frame === cur.frame && s.type === 'rectangle' && s.points?.length === 4);
-        const dup = chosen.filter(id => existing.some(s => opsIou(s.points, byId[id].xyxy) >= 0.9));
+        const dup = fresh.filter(b => existing.some(s => opsIou(s.points, b.xyxy) >= 0.9));
         if (dup.length) throw new Error(`${dup.length} box trùng (IoU ≥ 0,9) với annotation đã có; dùng Hybrid và bỏ chọn chúng. Không tự xóa annotation cũ.`);
-        const preds = chosen.map(id => ({type: 'rectangle', label_id: opsLabelFor(byId[id].class_name).id, points: byId[id].xyxy.map(Number)}));
+        const preds = fresh.map(b => ({type: 'rectangle', label_id: opsLabelFor(b.class_name).id, points: b.xyxy.map(Number)}));
         const requested = bboxCreatePayload(preds, state.labels, cur.frame, before.version).shapes;
         if (!confirm(`${OPS_ACTION_VI[route]}${override ? ' (override: ' + reason + ')' : ''}\nJob ${cur.jobId}, frame ${cur.frame}: thêm ${requested.length} box; ` +
-            `không gửi ${cur.decision.boxes.length - requested.length} box. Annotation đã có được giữ nguyên. Có hoàn tác.`)) return;
+            `giữ nguyên ${present.length} box đã áp dụng; không gửi ${cur.decision.boxes.length - chosen.length} box gốc. Annotation đã có được giữ nguyên. Có hoàn tác.`)) { opsFeedback('Đã hủy; chưa ghi thêm nhãn vào CVAT.'); return; }
         const opId = newOpId();
-        await opsLog({...base, event: 'intent', op_id: opId, sent_box_ids: chosen});   // log before any write
+        await opsLog({...base, event: 'intent', op_id: opId, sent_box_ids: chosen,
+            message:`Thêm ${fresh.length} box mới; giữ nguyên ${present.length} box đã áp dụng.`});   // log before any write
         const j = {kind: 'apply', phase: 'pending', opId, jobId: cur.jobId, ...base, sent: chosen, requested, beforeIds: (before.shapes || []).map(s => s.id),
+            requested_box_ids:fresh.map(b=>b.box_id), alreadyPresent:present.length,
             beforeDigest: annotationDigest(before), message: `Đã lưu ý định; đang thêm ${requested.length} box.`};
         opsSaveJournal(j);
         try {
@@ -260,6 +456,7 @@
         }
         const others = annotationDigest(after, new Set(created.map(s => s.id))) === j.beforeDigest;
         j.created = created; j.afterDigest = annotationDigest(after);
+        if (ops.cur?.snapshotId === j.snapshot_id && ops.cur.jobId === j.jobId) ops.cur.baseDigest = j.afterDigest;
         await opsLog({job_id: j.job_id, frame: j.frame, snapshot_id: j.snapshot_id, route: j.route, selected_box_ids: j.selected_box_ids,
             override_reason: j.override_reason, event: 'verified', op_id: j.opId, sent_box_ids: j.sent,
             created_shape_ids: created.map(s => s.id), verification: {read_back: true, others_unchanged: others}});
@@ -267,6 +464,7 @@
         if (!stack.some(s => s.opId === j.opId)) stack.push(j);
         sessionStorage.setItem(OPS_UNDO_KEY, JSON.stringify(stack));
         j.phase = 'done'; j.message = `Đã thêm ${created.length} shape (ID ${created.map(s => s.id).join(', ')}), đọc lại khớp bản nháp.` +
+            (j.alreadyPresent ? ` Giữ nguyên ${j.alreadyPresent} box đã áp dụng trước.` : '') +
             (others ? '' : ' Có thay đổi khác trên Job trong lúc ghi, hãy kiểm tra.'); opsSaveJournal(j);
         try { await assertSavedContext(j.jobId); window.location.reload(); } catch { status(j.message + ' Lưu rồi tải lại để thấy trên canvas.', true); }
     }
@@ -292,7 +490,8 @@
         if ((after.shapes || []).some(s => ids.has(s.id))) throw new Error('CVAT trả thành công nhưng shape vẫn còn; kiểm tra Job.');
         await opsLog({...log, event: 'undone', verification: {read_back: true}});
         sessionStorage.setItem(OPS_UNDO_KEY, JSON.stringify(stack.slice(0, -1)));
-        element('ops-op').textContent = `Đã hoàn tác: xóa ${ids.size} shape do lần áp dụng tạo; annotation khác giữ nguyên.`;
+        if (ops.cur?.snapshotId === last.snapshot_id && ops.cur.jobId === last.jobId) ops.cur.baseDigest = annotationDigest(after);
+        opsSaveJournal({...last,kind:'undo',phase:'done',message:`Đã hoàn tác: xóa ${ids.size} shape do lần áp dụng tạo; annotation khác giữ nguyên.`});
     }
 
     // ---------- dataset level
@@ -344,7 +543,7 @@
         if (ops.cur.route === 'Hybrid' && !ops.cur.selected.size) ops.cur.selected = new Set(ops.cur.decision.draft.Hybrid);
         opsRender();
     });
-    element('ops-show-raw').addEventListener('change', () => { if (ops.cur) opsRenderCanvas(); });
+    element('ops-show-raw').addEventListener('change', () => { if (ops.cur) { opsRenderBoxes(); opsRenderCanvas(); } });
     element('ops-frame').addEventListener('click', () => exclusive(async () => {
         if (!state.job || String(state.job.id) !== String(getJobIdFromUrl())) await loadJob();
         const frame = getCurrentFrameNumber();
@@ -359,7 +558,35 @@
         await opsPolicyInfo(); await opsRouteJob();
     }));
     element('ops-stop').addEventListener('click', () => { ops.stop = true; });
-    element('ops-apply').addEventListener('click', () => exclusive(opsApply));
+    function opsRunApply() {
+        return exclusive(async () => {
+            opsFeedback('Đang kiểm tra bản nháp và nhãn CVAT…');
+            try { await opsApply(); } catch (error) {
+                opsFeedback(error.message || String(error), true);
+                if (/lý do/i.test(error.message || '')) {
+                    element('ops-reason-wrap').hidden=false;
+                    element('ops-override-reason').setAttribute('aria-invalid','true');
+                    element('ops-override-reason').focus?.({preventScroll:false});
+                }
+                throw error;
+            }
+        });
+    }
+    element('ops-override-reason').addEventListener('input', () => {
+        if (element('ops-override-reason').value.trim()) {
+            element('ops-override-reason').setAttribute('aria-invalid','false');
+            if (element('ops-op').dataset.error === 'true' && /lý do/i.test(element('ops-op').textContent))
+                opsFeedback('Đã nhập lý do. Bấm Áp dụng để kiểm tra và xác nhận.');
+        }
+    });
+    element('ops-preview-in').addEventListener('click', () => ops.cur?.viewport?.zoom(1.25));
+    element('ops-preview-out').addEventListener('click', () => ops.cur?.viewport?.zoom(1/1.25));
+    element('ops-preview-fit').addEventListener('click', () => {
+        if (!ops.cur?.focusedBoxId) return;
+        const id=ops.cur.focusedBoxId; ops.cur.focusedBoxId=null; opsFocusBox(id);
+    });
+    element('ops-preview-reset').addEventListener('click', opsPreviewReset);
+    element('ops-apply').addEventListener('click', opsRunApply);
     element('ops-recheck').addEventListener('click', () => exclusive(async () => { const j = opsJournal(); if (opsOpen(j)) await opsVerify(j); }));
     element('ops-undo').addEventListener('click', () => exclusive(opsUndo));
     element('ops-summary').addEventListener('click', () => guarded(opsSummary));

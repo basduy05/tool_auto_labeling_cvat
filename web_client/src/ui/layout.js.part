@@ -11,6 +11,8 @@
     };
     const root = document.createElement('section');
     root.id = 'autocvat-widget-root';
+    root.dataset.wide = 'true';
+    root.dataset.tab = 'ace';
     root.innerHTML = `
         <header id="autocvat-drag-handle" class="autocvat-header">
             <div class="autocvat-title">
@@ -42,18 +44,52 @@
                 <div id="autocvat-tab-ace" class="autocvat-tab-panel">
                     <div class="autocvat-card">
                         <div class="autocvat-card-head">
-                            <h3>2. Đánh giá pre-label &amp; review (ACE)</h3>
+                            <h3>Đánh giá nhãn</h3>
                             <span class="autocvat-pill">PAL / ACE</span>
                         </div>
-                        <p class="note">Backend chấm bằng pipeline PAL/ACE đã khóa (S1 + CLC + policy của profile). Thiếu hoặc lệch checkpoint/policy/class mapping thì báo lỗi, không tự đổi tham số. Mọi ảnh vẫn cần người review; không tự xóa.</p>
-                        <label>Bộ chấm (profile) <select id="autocvat-ace-profile"><option value="">Chờ kết nối server</option></select></label>
+                        <p class="note">Chọn nguồn nhãn → chấm điểm và công sửa → xem ảnh, duyệt từng box.</p>
+                        <label>1. Nhãn cần đánh giá <select id="autocvat-review-source">
+                            <option value="cvat">Nhãn đang có trên CVAT</option>
+                            <option value="xml">Tải annotation XML lên</option>
+                        </select></label>
+                        <p id="autocvat-review-source-help" class="note">Ảnh và nhãn lấy từ Job CVAT đang mở.</p>
+                        <label id="autocvat-review-upload" hidden>Chọn annotation XML <input id="autocvat-xml-file" type="file" accept=".xml"></label>
+                        <details class="autocvat-subcard"><summary>Bộ chấm &amp; cấu hình</summary>
+                        <label>Bộ chấm <select id="autocvat-ace-profile"><option value="">Chờ kết nối</option></select></label>
                         <p id="autocvat-ace-profile-info" class="note"></p>
+                        <details><summary>Chi tiết kỹ thuật</summary><p id="autocvat-ace-profile-tech" class="note"></p><p id="autocvat-ace-provenance" class="note"></p></details>
+                        </details>
                         <div class="autocvat-btn-grid">
-                            <button id="autocvat-ace-eval-job" class="primary">Đánh giá dataset (cả Job)</button>
-                            <button id="autocvat-ace-eval-frame">Đánh giá ảnh hiện tại</button>
+                            <button id="autocvat-ace-eval-job" class="primary">2. Chấm cả Job</button>
+                            <button id="autocvat-ace-eval-frame">Chấm ảnh đang mở</button>
                         </div>
-                        <button id="autocvat-ace-open-upload" title="Mở ACE Review trên server: upload ảnh + annotation, chấm, chọn Full/Hybrid/Manual, rồi mới xác nhận áp dụng vào CVAT">Upload ảnh + annotation (không cần Job)</button>
-                        <button id="autocvat-ace-live-score" title="Ảnh không có trong S1: server chạy checkpoint của profile và bộ trích pre_nms_count đã đối chiếu">Chấm ảnh mới (chạy detector của profile)</button>
+                        <button id="autocvat-xml-stop" type="button">Dừng chấm</button>
+                        <div id="autocvat-xml-panel" class="autocvat-subcard" hidden>
+                            <h3>3. Xem kết quả &amp; duyệt nhãn</h3>
+                            <p id="autocvat-review-results-help" class="note">Công sửa được tính trên nhãn gốc, trước khi chọn giữ hoặc loại box.</p>
+                            <details class="autocvat-subcard"><summary>Tác vụ phiên</summary>
+                            <div class="autocvat-btn-row">
+                                <button id="autocvat-xml-upload" type="button">Nạp XML</button>
+                                <button id="autocvat-xml-all" type="button">Chấm tất cả</button>
+                            </div>
+                            </details>
+                            <p id="autocvat-xml-status" class="note" role="status" aria-live="polite"></p>
+                            <div id="autocvat-review-dataset-summary"></div>
+                            <details class="autocvat-subcard"><summary>Danh sách ảnh</summary><div id="autocvat-xml-list" class="autocvat-scroll"></div></details>
+                            <div class="autocvat-btn-row">
+                                <button id="autocvat-review-prev" type="button">← Ảnh trước</button>
+                                <span id="autocvat-review-position" class="note"></span>
+                                <button id="autocvat-review-next" type="button">Ảnh sau →</button>
+                            </div>
+                            <div id="autocvat-xml-preview"></div>
+                        </div>
+                        <details class="autocvat-subcard"><summary>PAL/CLC · tác vụ cũ</summary>
+                        <button id="autocvat-ace-open-upload">Mở phiên XML đã lưu</button>
+                        <div class="autocvat-btn-row">
+                            <button id="autocvat-ace-legacy-job">Chấm prediction PAL cả Job</button>
+                            <button id="autocvat-ace-legacy-frame">Chấm prediction PAL ảnh này</button>
+                        </div>
+                        <button id="autocvat-ace-live-score" title="Tạo và chấm nhãn bằng model của bộ chấm">Chấm ảnh mới</button>
                         <div id="autocvat-ace-live" class="ace-box" hidden aria-live="polite"></div>
                         <div class="autocvat-row autocvat-row-compact">
                             <label>Lần đánh giá đã lưu <select id="autocvat-ace-evals"><option value="">—</option></select></label>
@@ -66,10 +102,11 @@
                         <label class="autocvat-file-label">Nhập scores.jsonl ACE đã có <input id="autocvat-ace-import" type="file" accept=".jsonl"></label>
                         <div class="autocvat-progress-strip">
                             <p id="autocvat-ace-progress" role="status">Chưa chọn lần đánh giá.</p>
-                            <p id="autocvat-ace-provenance" class="note"></p>
                         </div>
+                        </details>
                     </div>
-
+                    <details id="autocvat-review-legacy-results" class="autocvat-subcard"><summary>Kết quả PAL/CLC đã lưu</summary>
+                    <p class="note">Lịch sử chấm prediction PAL trước đây. Chấm nhãn CVAT/XML bằng phần chính bên trên.</p>
                     <div id="autocvat-ace-queue-box" class="autocvat-card" hidden>
                         <div class="autocvat-card-head">
                             <h3>Hàng đợi review</h3>
@@ -101,11 +138,31 @@
                         <div class="autocvat-card-head">
                             <h3 id="autocvat-ace-image-title"></h3>
                         </div>
+                        <div class="review-workspace">
+                            <section class="review-preview" aria-label="Preview ảnh và box">
+                        <div class="autocvat-row autocvat-check autocvat-toolbar">
+                            <label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm</label>
+                            <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần xem</label>
+                            <label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label>
+                            <button id="autocvat-ace-zoom-reset" class="autocvat-btn-fit">Toàn ảnh</button>
+                        </div>
+                        <div class="preview-toolbar" role="toolbar" aria-label="Thu phóng preview ACE">
+                            <button id="autocvat-ace-preview-out" type="button" aria-label="Thu nhỏ preview">−</button>
+                            <span id="autocvat-ace-preview-scale">100%</span>
+                            <button id="autocvat-ace-preview-in" type="button" aria-label="Phóng to preview">+</button>
+                            <button id="autocvat-ace-preview-fit" type="button">Vừa box</button>
+                            <span id="autocvat-ace-preview-focus" class="note">Toàn bộ box</span>
+                        </div>
+                        <div id="autocvat-ace-canvas" class="autocvat-canvas-frame"></div>
+                        <p id="autocvat-ace-legend" class="note autocvat-legend"></p>
+                            </section>
+                            <section class="review-sidebar" aria-label="Đánh giá nhãn và công sửa">
+                                <h3>Công sửa nếu dùng nguyên nhãn ảnh này</h3>
+                                <div id="autocvat-ace-review-summary" class="review-metrics" aria-live="polite"></div>
                         <div id="autocvat-ace-ops" class="ace-ops" hidden>
                             <div class="ace-ops-head"><span id="autocvat-ace-ops-badge" class="ace-ops-badge"></span></div>
                             <p id="autocvat-ace-ops-why" class="ace-ops-why"></p>
                             <p id="autocvat-ace-ops-warning" class="note"></p>
-                            <ul id="autocvat-ace-ops-effort" class="ace-ops-effort"></ul>
                             <p id="autocvat-ace-ops-counts" class="ace-ops-counts" aria-live="polite"></p>
                             <p id="autocvat-ace-ops-notice" class="ace-ops-notice" aria-live="polite"></p>
                             <p id="autocvat-ace-ops-manual" class="ace-ops-manual-note" hidden>Không dùng pre-label của ảnh này. Bạn sẽ vẽ lại trên CVAT.
@@ -124,30 +181,13 @@
                                 <summary>Chi tiết kỹ thuật</summary>
                                 <div class="autocvat-subcard-body note">
                                     <div id="autocvat-ace-ops-tech"></div>
+                                    <ul id="autocvat-ace-ops-effort" class="ace-ops-effort"></ul>
                                     <p id="autocvat-ace-route" class="autocvat-route-banner"></p>
                                 </div>
                             </details>
                         </div>
-                        <div class="autocvat-row autocvat-check autocvat-toolbar">
-                            <label><input id="autocvat-ace-show-scores" type="checkbox"> Hiện điểm</label>
-                            <label><input id="autocvat-ace-only-review" type="checkbox"> Chỉ box cần xem</label>
-                            <label title="Hiện mọi prediction ban đầu, kể cả box đã xóa; chỉ để đối chiếu"><input id="autocvat-ace-compare" type="checkbox"> Trước sửa</label>
-                            <button id="autocvat-ace-zoom-reset" class="autocvat-btn-fit">Toàn ảnh</button>
-                        </div>
-                        <div id="autocvat-ace-canvas" class="autocvat-canvas-frame"></div>
-                        <p id="autocvat-ace-legend" class="note autocvat-legend"></p>
-                        <div id="autocvat-ace-boxes" class="autocvat-scroll"></div>
-                        <div id="autocvat-ace-box-detail" class="note autocvat-detail-box"></div>
-                        <div class="autocvat-btn-row">
-                            <button id="autocvat-ace-start-review">Bắt đầu review ảnh</button>
-                            <button id="autocvat-ace-confirm-review" class="primary">Xác nhận đã review ảnh</button>
-                            <button id="autocvat-ace-sync">Đồng bộ lại với CVAT</button>
-                        </div>
-                        <p id="autocvat-ace-observed" class="note"></p>
-
-                        <details class="autocvat-subcard" open>
-                            <summary>Công sửa dự kiến &amp; vùng nghi thiếu box</summary>
-                            <div class="autocvat-subcard-body">
+                                <details class="autocvat-subcard"><summary>Chi tiết công sửa &amp; vật nghi thiếu</summary>
+                                    <div class="autocvat-subcard-body">
                                 <div id="autocvat-correction-counts" class="ace-box" aria-live="polite"></div>
                                 <div id="autocvat-correction-reference" class="note"></div>
                                 <div id="autocvat-correction-observed" class="note"></div>
@@ -159,19 +199,32 @@
                                     <button id="autocvat-correction-add-recheck">Kiểm tra thao tác thêm/hoàn tác dang dở</button>
                                     <button id="autocvat-correction-add-undo">Hoàn tác lần thêm ứng viên gần nhất</button>
                                 </div>
-                            </div>
-                        </details>
+                                    </div>
+                                </details>
+                                <h3>Chọn box</h3>
+                        <div id="autocvat-ace-boxes" class="autocvat-scroll"></div>
+                        <div id="autocvat-ace-box-detail" class="note autocvat-detail-box"></div>
+                        <div class="autocvat-btn-row">
+                            <button id="autocvat-ace-start-review">Bắt đầu review ảnh</button>
+                            <button id="autocvat-ace-confirm-review" class="primary">Xác nhận đã review ảnh</button>
+                            <button id="autocvat-ace-sync">Đồng bộ lại với CVAT</button>
+                        </div>
+                        <p id="autocvat-ace-observed" class="note"></p>
+
+                            </section>
+                        </div>
                     </div>
 
                     <div id="autocvat-ace-delete-box" class="autocvat-card autocvat-card-danger" hidden>
                         <div class="autocvat-card-head">
-                            <h3>Box đã chọn để xóa</h3>
-                            <span class="autocvat-pill autocvat-pill-danger">DELETE</span>
+                            <h3>Chờ xác nhận xóa</h3>
+                            <span class="autocvat-pill autocvat-pill-danger">CHƯA XÓA</span>
                         </div>
                         <p id="autocvat-ace-selection" class="note"></p>
+                        <details><summary>Xem danh sách</summary><p id="autocvat-ace-selection-detail" class="note"></p></details>
                         <div class="autocvat-btn-row">
-                            <button id="autocvat-ace-delete" class="danger">Xem lại &amp; xác nhận xóa</button>
-                            <button id="autocvat-ace-clear-selection">Bỏ chọn tất cả</button>
+                            <button id="autocvat-ace-delete" class="danger">Xác nhận xóa</button>
+                            <button id="autocvat-ace-clear-selection">Hủy chọn</button>
                         </div>
                     </div>
 
@@ -182,6 +235,7 @@
                         </div>
                         <p id="autocvat-ace-op-status" class="ace-op" role="status" aria-live="polite"></p>
                     </div>
+                    </details>
                 </div>
 
                 <!-- TAB: PRE-LABEL BBOX (MỤC 1) -->
@@ -192,8 +246,15 @@
                             <span class="autocvat-pill">FULL / HYBRID / MANUAL</span>
                         </div>
                         <p class="note">Luồng: A. tạo pre-label và chấm → B. xem tuyến đề xuất → C. xem trước bản nháp → D. xác nhận rồi mới ghi CVAT. Chỉ thêm shape mới; không xóa annotation đã có, không đánh dấu Job hoàn thành.</p>
-                        <div id="autocvat-ops-policy" class="autocvat-info-box ops-preflight">Chưa kiểm tra cấu hình profile (detector, bộ trích, scorer, estimator, policy).</div>
-                        <button id="autocvat-ops-frame" class="primary autocvat-btn-full">A. Tạo pre-label &amp; chấm frame hiện tại (detector của profile)</button>
+                        <div class="prelabel-action-head">
+                            <p id="autocvat-ops-model-status" class="model-status" role="status" aria-live="polite">Model tạo nhãn: đang kiểm tra…</p>
+                            <button id="autocvat-ops-check" type="button">Kiểm tra lại</button>
+                        </div>
+                        <p id="autocvat-ops-capability" class="note" role="status"></p>
+                        <details class="autocvat-subcard"><summary>Chi tiết cấu hình</summary>
+                            <div id="autocvat-ops-policy" class="autocvat-subcard-body ops-preflight"></div>
+                        </details>
+                        <button id="autocvat-ops-frame" class="primary autocvat-btn-full">Tạo pre-label &amp; chấm ảnh</button>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ops-job">Chấm &amp; định tuyến cả Job</button>
                             <button id="autocvat-ops-stop" class="danger">Dừng</button>
@@ -206,10 +267,32 @@
                             <h3 id="autocvat-ops-title">B. Tuyến đề xuất</h3>
                             <span id="autocvat-ops-badge" class="ops-badge"></span>
                         </div>
-                        <div id="autocvat-ops-stages" class="autocvat-info-box ops-stages" role="status"></div>
+                        <div class="review-workspace">
+                            <section class="review-preview" aria-label="Preview ảnh và box">
+                        <h3>Bản nháp</h3>
+                        <label class="autocvat-check"><input id="autocvat-ops-show-raw" type="checkbox"> Xem nhãn gốc</label>
+                        <div class="preview-toolbar" role="toolbar" aria-label="Thu phóng preview nhãn">
+                            <button id="autocvat-ops-preview-out" type="button" aria-label="Thu nhỏ preview">−</button>
+                            <span id="autocvat-ops-preview-scale">100%</span>
+                            <button id="autocvat-ops-preview-in" type="button" aria-label="Phóng to preview">+</button>
+                            <button id="autocvat-ops-preview-fit" type="button">Vừa box</button>
+                            <button id="autocvat-ops-preview-reset" type="button">Toàn ảnh</button>
+                        </div>
+                        <p id="autocvat-ops-preview-focus" class="note">Chọn box để xem riêng · lăn để zoom, kéo để di chuyển</p>
+                        <div id="autocvat-ops-canvas" class="autocvat-canvas-frame"></div>
+                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ KHÔNG GỬI</span> <span class="ops-key" data-d="raw">━ GỐC / CHƯA CHẤM (chỉ xem)</span></p>
+                            </section>
+                            <section class="review-sidebar" aria-label="Đánh giá nhãn và chọn box">
+                                <h3>Công sửa nếu dùng nguyên nhãn ảnh này</h3>
+                                <div id="autocvat-ops-scorecards" class="review-metrics" aria-live="polite"></div>
+                        <details><summary>Chi tiết kỹ thuật</summary>
+                            <div id="autocvat-ops-stages" class="autocvat-info-box ops-stages" role="status"></div>
+                            <ul id="autocvat-ops-reasons" class="ops-reasons"></ul>
+                            <p id="autocvat-ops-tech-metrics" class="note"></p>
+                        </details>
+                        <p id="autocvat-ops-why" class="note"></p>
                         <p id="autocvat-ops-validation" class="note"></p>
-                        <ul id="autocvat-ops-reasons" class="ops-reasons"></ul>
-                        <div id="autocvat-ops-metrics" class="autocvat-info-box"></div>
+                        <details><summary>Chi tiết đánh giá</summary><div id="autocvat-ops-metrics" class="note"></div></details>
                         <div class="autocvat-row">
                             <label>Tuyến áp dụng <select id="autocvat-ops-route">
                                 <option value="Full">Full: dùng toàn bộ pre-label</option>
@@ -217,19 +300,23 @@
                                 <option value="Manual">Manual: không dùng pre-label</option>
                             </select></label>
                         </div>
-                        <label>Lý do override (bắt buộc khi đổi tuyến/chọn lại box) <input id="autocvat-ops-override-reason" type="text" maxlength="300"></label>
-                        <h3>C. Xem trước bản nháp</h3>
-                        <label class="autocvat-check"><input id="autocvat-ops-show-raw" type="checkbox"> Xem prediction gốc (chưa lọc)</label>
-                        <div id="autocvat-ops-canvas" class="autocvat-canvas-frame"></div>
-                        <p class="note ops-legend"><span class="ops-key" data-d="send">━ GỬI</span> <span class="ops-key" data-d="review">┅ XEM LẠI (không gửi)</span> <span class="ops-key" data-d="exclude">┈ KHÔNG GỬI</span> <span class="ops-key" data-d="raw">━ GỐC / CHƯA CHẤM (chỉ xem)</span></p>
                         <p id="autocvat-ops-counts" class="autocvat-info-box"></p>
                         <div id="autocvat-ops-boxes" class="ops-boxes"></div>
-                        <h3>D. Xác nhận</h3>
+                        <button id="autocvat-xml-accept-repairs" type="button" hidden>Duyệt các gợi ý sửa…</button>
+                        <div id="autocvat-ops-missing" class="ops-boxes"></div>
+                        <h3>Áp dụng vào CVAT</h3>
+                        <label id="autocvat-ops-reason-wrap" class="ops-reason" hidden>Lý do chọn khác đề xuất
+                            <input id="autocvat-ops-override-reason" type="text" maxlength="300" placeholder="Ví dụ: đã kiểm tra và giữ thêm 2 box" aria-describedby="autocvat-ops-reason-help">
+                            <span id="autocvat-ops-reason-help" class="note">Cần ghi lý do khi đổi tuyến hoặc chọn lại box.</span>
+                        </label>
+                        <button id="autocvat-xml-save" type="button" hidden>Lưu nháp</button>
                         <button id="autocvat-ops-apply" class="primary autocvat-btn-full">Xem trước và đưa toàn bộ pre-label vào CVAT</button>
-                        <p id="autocvat-ops-op" class="note" role="status"></p>
+                        <p id="autocvat-ops-op" class="note" role="status" aria-live="polite"></p>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ops-recheck" hidden>Kiểm tra thao tác dang dở</button>
                             <button id="autocvat-ops-undo">Hoàn tác lần áp dụng gần nhất</button>
+                        </div>
+                            </section>
                         </div>
                     </div>
 
@@ -243,16 +330,18 @@
                         <div id="autocvat-ops-list" class="ops-list"></div>
                     </div>
 
-                    <div class="autocvat-card">
+                    <details id="autocvat-predict-advanced" class="autocvat-card autocvat-subcard">
+                        <summary>Nâng cao · detector tùy chọn (/predict)</summary>
+                        <div class="autocvat-subcard-body">
                         <div class="autocvat-card-head">
-                            <h3>1. Pre-label BBox</h3>
+                            <h3>Thử model khác</h3>
                             <span class="autocvat-pill">DETECTOR</span>
                         </div>
                         <div class="autocvat-info-box">
                             <p id="autocvat-job-info">Mở một Job CVAT, sau đó bấm Nạp Job.</p>
                         </div>
                         <button id="autocvat-load-job">Nạp Job / nhãn</button>
-                        <label>Model đã cài <select id="autocvat-model"><option value="">Chờ kết nối server</option></select></label>
+                        <label>Model tùy chọn đã cài <select id="autocvat-model"><option value="">Chờ kết nối server</option></select></label>
                         <div class="autocvat-row">
                             <label>Frame <input id="autocvat-frame" type="number" min="0" step="1"></label>
                             <button id="autocvat-current-frame" class="autocvat-btn-fit">Lấy frame hiện tại</button>
@@ -262,8 +351,9 @@
                             <label>IoU NMS <input id="autocvat-iou" type="number" value="0.65" min="0.01" max="1" step="0.01"></label>
                         </div>
                         <button id="autocvat-predict" class="autocvat-btn-full">Chạy detector đã chọn → xem preview</button>
-                        <p class="note">Confidence không phải độ chính xác. Prediction của model tùy chọn chưa chấm được bằng CLC (thiếu pre_nms_count có nguồn gốc), nên chỉ được đề xuất Manual; Full/Hybrid cần dùng nút A ở trên.</p>
-                    </div>
+                        <p class="note">Model tùy chọn chỉ tạo prediction để xem. Muốn chấm và chọn Full/Hybrid, dùng nút Tạo pre-label &amp; chấm ảnh ở trên.</p>
+                        </div>
+                    </details>
 
                     <div id="autocvat-preview" class="autocvat-card" hidden>
                         <div class="autocvat-card-head">
@@ -344,7 +434,15 @@
                 <span>TEAM A-005 • CRACK THE EGG</span>
                 <span class="autocvat-footer-tag">PAL / ACE REVIEW</span>
             </footer>
-        </div>`;
+        </div>
+        <button type="button" id="autocvat-resize-n" class="widget-resize-handle" data-edge="n" aria-label="Kéo cạnh trên để đổi chiều cao" title="Kéo để đổi chiều cao"></button>
+        <button type="button" id="autocvat-resize-s" class="widget-resize-handle" data-edge="s" aria-label="Kéo cạnh dưới để đổi chiều cao" title="Kéo để đổi chiều cao"></button>
+        <button type="button" id="autocvat-resize-e" class="widget-resize-handle" data-edge="e" aria-label="Kéo cạnh phải để đổi chiều rộng" title="Kéo để đổi chiều rộng"></button>
+        <button type="button" id="autocvat-resize-w" class="widget-resize-handle" data-edge="w" aria-label="Kéo cạnh trái để đổi chiều rộng" title="Kéo để đổi chiều rộng"></button>
+        <button type="button" id="autocvat-resize-nw" class="widget-resize-handle" data-edge="nw" aria-label="Kéo góc trên trái để đổi kích thước" title="Kéo để đổi kích thước"></button>
+        <button type="button" id="autocvat-resize-ne" class="widget-resize-handle" data-edge="ne" aria-label="Kéo góc trên phải để đổi kích thước" title="Kéo để đổi kích thước"></button>
+        <button type="button" id="autocvat-resize-sw" class="widget-resize-handle" data-edge="sw" aria-label="Kéo góc dưới trái để đổi kích thước" title="Kéo để đổi kích thước"></button>
+        <button type="button" id="autocvat-resize-se" class="widget-resize-handle" data-edge="se" aria-label="Kéo góc dưới phải để đổi kích thước" title="Kéo để đổi kích thước"></button>`;
 
     const styles = document.createElement('style');
     styles.id = 'autocvat-styles';
@@ -355,10 +453,13 @@
         }
         #autocvat-widget-root {
             position: fixed;
+            display:flex;
+            flex-direction:column;
             right: 18px;
             top: 64px;
             width: 510px;
-            max-width: calc(100vw - 24px);
+            max-width: calc(100vw - 16px);
+            max-height:calc(100vh - 16px);
             z-index: 2147483000;
             background-color: #fafaf9;
             background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
@@ -375,16 +476,32 @@
             overflow: hidden;
         }
         #autocvat-widget-root[data-wide="true"] {
-            width: 780px;
+            width: 1280px;
         }
         #autocvat-widget-root[data-collapsed="true"] {
-            width: fit-content;
+            width: fit-content !important;
+            height:auto !important;
             min-width: 240px;
             box-shadow: 4px 4px 0px #000000;
         }
         #autocvat-widget-root[data-collapsed="true"] .autocvat-header {
             border-bottom: none;
         }
+        #autocvat-widget-root > #autocvat-body { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+        #autocvat-widget-root .autocvat-header, #autocvat-widget-root .autocvat-tabs, #autocvat-widget-root .autocvat-footer { flex-shrink:0; }
+        #autocvat-widget-root[data-resizing="true"] { user-select:none; }
+        #autocvat-widget-root button.widget-resize-handle { position:absolute; z-index:5; border:0; border-radius:0; padding:0; margin:0; min-width:0; min-height:0; background:transparent; box-shadow:none !important; transform:none !important; touch-action:none; }
+        #autocvat-widget-root button.widget-resize-handle:hover { background:#fbbf2466; transform:none; box-shadow:none; }
+        #autocvat-widget-root button.widget-resize-handle:focus-visible { outline:2px solid #2563eb; outline-offset:-2px; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="n"] { top:0; left:16px; right:16px; height:6px; cursor:ns-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="s"] { bottom:0; left:16px; right:16px; height:6px; cursor:ns-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="w"] { left:0; top:16px; bottom:16px; width:6px; cursor:ew-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="e"] { right:0; top:16px; bottom:16px; width:6px; cursor:ew-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="nw"] { top:0; left:0; width:16px; height:16px; cursor:nwse-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="ne"] { top:0; right:0; width:16px; height:16px; cursor:nesw-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="sw"] { bottom:0; left:0; width:16px; height:16px; cursor:nesw-resize; }
+        #autocvat-widget-root .widget-resize-handle[data-edge="se"] { bottom:0; right:0; width:16px; height:16px; cursor:nwse-resize; background:repeating-linear-gradient(135deg,transparent 0 3px,#64748b 3px 5px); }
+        #autocvat-widget-root[data-collapsed="true"] .widget-resize-handle { display:none; }
         #autocvat-widget-root * {
             box-sizing: border-box;
             font-family: var(--autocvat-font-body);
@@ -549,7 +666,8 @@
         /* Body & Status Banner */
         #autocvat-widget-root .autocvat-body-inner {
             padding: 11px;
-            max-height: calc(100vh - 185px);
+            flex:1 1 auto;
+            min-height:0;
             overflow-y: auto;
         }
         #autocvat-widget-root .autocvat-motto-banner {
@@ -954,19 +1072,93 @@
         #autocvat-widget-root .ops-badge[data-route="Manual"] { background: #e5e7eb; }
         #autocvat-widget-root .ops-reasons { margin: 4px 0 4px 16px; padding: 0; font-size: 12px; }
         #autocvat-widget-root .ops-boxes { max-height: 220px; overflow: auto; font-size: 12px; }
-        #autocvat-widget-root .ops-box-row { display: flex; gap: 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid #e5e7eb; }
+        #autocvat-widget-root .ops-box-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid #e5e7eb; }
         #autocvat-widget-root .ops-box-row[data-d="exclude"] { color: #6b7280; }
         #autocvat-widget-root .ops-list { max-height: 200px; overflow: auto; font-size: 12px; }
         #autocvat-widget-root .ops-list button { display: block; width: 100%; text-align: left; margin: 2px 0; }
         #autocvat-widget-root .ops-key { margin-right: 8px; font-weight: 600; }
         #autocvat-widget-root .ops-box-row[data-active="true"] { background: #e0f2fe; }
         #autocvat-widget-root .ops-box-row[data-d="unscored"] { color: #1e3a8a; }
+        /* Clear choices, scoped to the widget so CVAT controls stay untouched. */
+        #autocvat-widget-root .review-box-card { display:block; margin:8px 0; padding:12px; border:1px solid #dbe2ea; border-left:3px solid #cbd5e1; border-radius:10px; background:#fff; color:#172033; box-shadow:0 2px 6px #0f172a08; min-width:0; }
+        #autocvat-widget-root .review-box-card[data-selection="keep"] { border-left-color:#16a34a; }
+        #autocvat-widget-root .review-box-card[data-selection="review"] { border-left-color:#f59e0b; background:#fffcf5; }
+        #autocvat-widget-root .review-box-card[data-selection="remove"] { border-left-color:#94a3b8; background:#f8fafc; }
+        #autocvat-widget-root .review-box-card[data-selection="pending"] { border-left-color:#dc2626; background:#fff7f7; }
+        #autocvat-widget-root .review-box-card[data-active="true"] { outline:2px solid #93c5fd; outline-offset:1px; }
+        #autocvat-widget-root .review-box-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+        #autocvat-widget-root .review-box-head strong { font-size:13px; }
+        #autocvat-widget-root #autocvat-ops-boxes,
+        #autocvat-widget-root #autocvat-ace-boxes { max-height:420px; overflow:auto; overscroll-behavior:contain; padding:2px 4px; scrollbar-gutter:stable; }
+        #autocvat-widget-root .review-score { font-size:11px; font-weight:700; border-radius:20px; padding:3px 8px; background:#eef2ff; color:#3730a3; }
+        #autocvat-widget-root .review-selection-label { font-size:11px; color:#64748b; margin:4px 0 8px; }
+        #autocvat-widget-root .review-choices { display:flex; flex-wrap:wrap; gap:4px; padding:4px; margin:8px 0; border-radius:9px; background:#eef2f6; }
+        #autocvat-widget-root .review-choices .review-choice { flex:1 1 100px; min-width:0; min-height:36px; margin:0; padding:6px 8px; border:1px solid transparent; border-radius:6px; background:transparent; box-shadow:none; color:#64748b; font-size:12px; line-height:1.35; font-weight:650; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="keep"] { background:#fff; border-color:#86efac; color:#15803d; box-shadow:0 1px 3px #0f172a0d; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="keep"]::before { content:'✓ '; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="remove"] { background:#fff; border-color:#fca5a5; color:#b91c1c; }
+        #autocvat-widget-root .review-choices .review-choice[aria-pressed="true"][data-choice="remove"]::before { content:'− '; }
+        #autocvat-widget-root .review-choice:hover:not(:disabled) { background:#fff; }
+        #autocvat-widget-root .review-choices .review-choice:focus-visible { outline:2px solid #2563eb; outline-offset:2px; box-shadow:none; }
+        #autocvat-widget-root .review-choices .review-choice:active { transform:none; box-shadow:none; }
+        #autocvat-widget-root .review-choices .review-choice-reset { flex-basis:100%; font-size:11px; border:0; box-shadow:none; margin:0; padding:3px; background:transparent; color:#64748b; }
+        #autocvat-widget-root .review-box-tools { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+        #autocvat-widget-root .review-box-tools button { border:1px solid #dbe2ea; box-shadow:none; font-size:11px; padding:5px 8px; border-radius:6px; margin:0; }
+        #autocvat-widget-root .review-box-card > .note { margin:5px 0; line-height:1.45; }
+        #autocvat-widget-root .ops-box-row input[type="checkbox"] { width:17px; min-width:17px; max-width:17px; height:17px; flex:0 0 17px; margin:0; padding:0; box-shadow:none; accent-color:#16a34a; }
+        #autocvat-widget-root #autocvat-ops-missing .ops-box-row { flex-wrap:nowrap; align-items:flex-start; gap:9px; padding:10px 8px; border-radius:7px; background:#fffaf0; margin:5px 0; }
+        #autocvat-widget-root #autocvat-ops-missing { max-height:44vh; }
+        #autocvat-widget-root .missing-candidate { background:#f0fdfa; border:1px solid #99f6e4; padding:12px; border-radius:9px; margin:8px 0; }
+        #autocvat-widget-root .missing-candidate[data-active="true"] { border-color:#0d9488; box-shadow:0 0 0 1px #0d9488; }
+        #autocvat-widget-root .review-repair-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+        #autocvat-widget-root .review-repair-actions button { flex:1 1 120px; border:1px solid #cbd5e1; background:#fff; box-shadow:none; margin:0; padding:7px 8px; border-radius:6px; font-size:11px; }
+        #autocvat-widget-root .ops-reason { display:block; padding:9px; margin:8px 0; background:#fffbeb; border:1px solid #fcd34d; border-radius:7px; }
+        #autocvat-widget-root .ops-reason[hidden] { display:none; }
+        #autocvat-widget-root .ops-reason input[aria-invalid="true"] { border-color:#dc2626; box-shadow:0 0 0 1px #dc2626; }
+        #autocvat-widget-root #autocvat-ops-op:not(:empty) { padding:9px; border-radius:7px; background:#eff6ff; border:1px solid #bfdbfe; }
+        #autocvat-widget-root #autocvat-ops-op[data-error="true"] { background:#fff1f2; border-color:#fda4af; color:#b91c1c; font-weight:700; }
         #autocvat-widget-root .ops-outcome { font-weight: 700; margin-bottom: 4px; }
         #autocvat-widget-root .ops-stages div, #autocvat-widget-root .ops-preflight div { font-size: 12px; margin: 1px 0; }
         #autocvat-ops-canvas rect[data-active="true"] { stroke-width: 6; }
         #autocvat-ops-canvas { position: relative; }
         #autocvat-ops-canvas img { width: 100%; display: block; }
-        #autocvat-ops-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        #autocvat-ops-canvas svg { position:static; width:100%; height:auto; display:block; }
+        #autocvat-widget-root #autocvat-ops-canvas svg,
+        #autocvat-widget-root #autocvat-ace-canvas svg { touch-action:none; user-select:none; cursor:grab; }
+        #autocvat-widget-root #autocvat-ops-canvas svg:active,
+        #autocvat-widget-root #autocvat-ace-canvas svg:active { cursor:grabbing; }
+        #autocvat-widget-root .preview-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0; }
+        #autocvat-widget-root .preview-toolbar button { min-height:30px; padding:4px 9px; margin:0; border:1px solid #cbd5e1; border-radius:6px; box-shadow:none; font-size:12px; }
+        #autocvat-widget-root .preview-toolbar span { font-size:11px; min-width:38px; text-align:center; }
+        #autocvat-widget-root .prelabel-action-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0; }
+        #autocvat-widget-root .prelabel-action-head button { flex:0 0 auto; margin:0; padding:6px 10px; font-size:11px; box-shadow:none; }
+        #autocvat-widget-root .model-status { margin:0; padding:9px 12px; border-radius:8px; background:#eff6ff; color:#1e40af; font-size:13px; }
+        #autocvat-widget-root .model-status[data-state="ready"] { background:#ecfdf5; color:#166534; }
+        #autocvat-widget-root .model-status[data-state="error"] { background:#fff1f2; color:#9f1239; }
+        #autocvat-widget-root .review-workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
+        #autocvat-widget-root[data-wide="true"] .review-workspace { grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr); }
+        #autocvat-widget-root .review-preview, #autocvat-widget-root .review-sidebar { min-width:0; }
+        #autocvat-widget-root[data-wide="true"] .review-preview { position:sticky; top:0; }
+        #autocvat-widget-root .review-sidebar { padding:14px; background:#fff; border:1px solid #cbd5e1; border-radius:10px; }
+        #autocvat-widget-root .review-sidebar > h3 { font-size:15px; margin:0 0 10px; }
+        #autocvat-widget-root .review-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:8px 0 12px; }
+        #autocvat-widget-root .review-metric { padding:10px 12px; border:1px solid #dbe3ed; background:#f8fafc; border-radius:9px; min-width:0; }
+        #autocvat-widget-root .review-metric span, #autocvat-widget-root .review-metric small { display:block; color:#475569; font-size:11px; }
+        #autocvat-widget-root .review-metric strong { display:block; font-size:22px; line-height:1.4; color:#0f172a; font-variant-numeric:tabular-nums; }
+        #autocvat-widget-root .review-metric[data-metric="total"] { background:#fff7ed; border-color:#fdba74; }
+        #autocvat-widget-root .review-metric[data-metric="total"] strong { color:#9a3412; }
+        #autocvat-widget-root .review-metrics-note { grid-column:1/-1; margin:0; font-weight:500; }
+        #autocvat-widget-root[data-wide="true"] #autocvat-review-dataset-summary .review-metrics { grid-template-columns:repeat(6,minmax(0,1fr)); }
+        #autocvat-widget-root .review-sidebar .review-box-card { padding:12px; border-radius:9px; margin:8px 0; }
+        #autocvat-widget-root .review-sidebar .review-score { font-size:14px; }
+        #autocvat-widget-root .review-sidebar .review-choices button { min-height:38px; }
+        #autocvat-widget-root .review-sidebar #autocvat-ace-boxes,
+        #autocvat-widget-root .review-sidebar #autocvat-ops-boxes { max-height:52vh; }
+        @media (max-width:900px) {
+            #autocvat-widget-root[data-wide="true"] #autocvat-review-dataset-summary .review-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            #autocvat-widget-root[data-wide="true"] .review-workspace { grid-template-columns:minmax(0,1fr); }
+            #autocvat-widget-root[data-wide="true"] .review-preview { position:static; }
+        }
 
         /* Canvas & Preview */
         #autocvat-widget-root .autocvat-canvas-frame {
@@ -1009,6 +1201,7 @@
         .ace-ops-tag[data-kind="original"] { color: #475569; border-style: dashed; }
         #autocvat-ace-canvas svg {
             width: 100%;
+            height: auto;
             display: block;
             background: #0f172a;
         }
@@ -1112,6 +1305,10 @@
             border-style: dashed;
             background: #fef2f2;
         }
+        #autocvat-widget-root .ace-box.review-box-card { border:1px solid #dbe2ea; border-left-width:3px; border-radius:10px; box-shadow:0 2px 6px #0f172a08; padding:12px; }
+        #autocvat-widget-root .ace-box.review-box-card[data-active="true"] { background:#fff; border-color:#93c5fd; box-shadow:0 0 0 1px #93c5fd; }
+        #autocvat-widget-root .ace-box.review-box-card[data-state="selected"] { background:#fff7f7; border-left-color:#dc2626; }
+        #autocvat-widget-root .ace-box.review-box-card[data-selection="keep"] { border-left-color:#16a34a; }
         #autocvat-widget-root .ace-state {
             font-weight: 800;
             color: #991b1b;
@@ -1185,6 +1382,7 @@
         /* Footer */
         #autocvat-widget-root .autocvat-footer {
             padding: 6px 11px;
+            padding-right:26px;
             background: #e2e8f0;
             border-top: 2px solid #000000;
             font-size: 9.5px;
@@ -1220,8 +1418,10 @@
         }
     }
     const TAB_NAMES = ['ace', 'prelabel', 'report', 's2', 'config'];
+    const tabHooks = {};
     function switchTab(name) {
         if (!TAB_NAMES.includes(name)) return;
+        root.dataset.tab = name;
         for (const tab of TAB_NAMES) {
             const panel = element('tab-' + tab);
             const btn = element('tab-btn-' + tab);
@@ -1229,6 +1429,7 @@
             if (btn) btn.dataset.active = String(tab === name);
         }
         try { localStorage.setItem('autocvat_active_tab_v1', name); } catch {}
+        tabHooks[name]?.();
     }
     for (const tab of TAB_NAMES) {
         const btn = element('tab-btn-' + tab);
