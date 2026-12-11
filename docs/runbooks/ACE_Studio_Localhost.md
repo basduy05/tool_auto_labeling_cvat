@@ -12,6 +12,8 @@ python tools/start_ace_web.py
 ```
 
 Mở **http://127.0.0.1:5001/m31/ace/app**. Giữ cửa sổ server chạy.
+Giao diện main hiện có trang đăng nhập Studio; dùng tài khoản được quản trị viên
+duyệt, độc lập với token dùng kết nối CVAT. Các kiểm tra đăng nhập/khóa trang được giữ nguyên.
 Nếu đã có server cũ và cần nạp code mới:
 
 ```powershell
@@ -57,6 +59,19 @@ phục vụ tại localhost; không cần CDN. Python dùng các dependency củ
   có tọa độ từ model; không tạo box từ con số ước lượng.
 - Bấm **Đồng ý & lưu bản nháp** cho từng ảnh. Lưu là xác nhận review cục bộ, chưa
   gửi sang CVAT. Thay đổi/chấm lại làm bản nháp cần được duyệt lại.
+- Nếu đồng ý toàn bộ gợi ý, bấm **Xem & dùng gợi ý PAL5**. Hộp xem trước ghi rõ
+  số box giữ, sửa, bỏ, thêm và tổng box trong nháp. **Xem bản nháp** chỉ thay bản
+  nháp đang xem; **Đồng ý gợi ý & lưu bản nháp** mới xác nhận lưu. Các thao tác
+  áp dụng cả đổi lớp/chỉnh vị trí lẫn vùng nghi thiếu, không chỉ giữ box điểm cao.
+- **Xem gợi ý nhiều ảnh** dùng phạm vi đang lọc hoặc toàn dataset (tối đa 2.000
+  ảnh mỗi lần). Ảnh đã duyệt được giữ nguyên; ảnh chưa chấm/chưa có gợi ý hợp lệ
+  được báo riêng, không tự giữ hoặc loại box chưa rõ. Kết quả/bản nháp đổi sau
+  khi xem trước thì phải xem lại. Lỗi phát sinh giữa lượt lưu được báo là lưu một phần.
+- Bộ lọc **Chưa chọn gửi** là trạng thái chọn box trong nháp; **Có cảnh báo** là
+  cảnh báo model, độc lập với trạng thái giữ/loại. Một box có thể nằm ở cả hai nhóm.
+- Preview **Bản nháp** mặc định chỉ hiện box sẽ gửi. Tích **Hiện box chưa chọn gửi**
+  nếu muốn đối chiếu; chọn **Nhãn gốc** để xem nguyên đầu vào. Box đang chọn vẫn
+  hiện riêng để bạn kiểm tra. **Lưu & ảnh tiếp** duyệt tuần tự nhanh hơn.
 - Bảng **Lớp pre-label cần kiểm tra** có ví dụ và xuất CSV/JSON; đó là cảnh báo từ
   model, không phải Precision/Recall/AP đã đo bằng GT. Ít mẫu/chưa hỗ trợ được tách riêng.
 - Mức công sửa **Thấp / Vừa / Cao** dùng chung policy với extension, tính trên
@@ -75,22 +90,61 @@ phục vụ tại localhost; không cần CDN. Python dùng các dependency củ
 
 ## 3. Chỉ gửi khi đồng ý với nhãn
 
-1. Bấm **Đến bước gửi CVAT**. Nhập địa chỉ CVAT và token của bạn.
+1. Bấm **Đến bước gửi CVAT**. Chọn **Nơi gửi**:
+   - **CVAT Local**: `http://localhost:8080` (sửa port nếu máy bạn dùng port khác).
+   - **CVAT Online**: `https://app.cvat.ai`.
+   - **Máy chủ CVAT khác**: địa chỉ gốc do nhóm cung cấp, không kèm `/api` hoặc đường dẫn Job.
+   Nhập token tạo trên đúng máy chủ đó. Token Local không dùng cho Online và ngược lại.
+   Đổi máy chủ sẽ xóa token và Job/Project ID cũ để tránh nhầm đích.
 2. Chọn **Job có sẵn** hoặc **Tạo Task mới**. Với Job có sẵn, ảnh phải khớp tên;
    lưu annotation đang sửa trong CVAT trước khi tiếp tục.
 3. Mặc định phạm vi là **Chỉ ảnh đã duyệt**. Nếu chọn toàn bộ mà có ảnh chưa duyệt,
    bản gửi bị chặn. Manual không gửi box; Task mới vẫn có thể chứa ảnh đó để vẽ tay.
 4. **Kiểm tra bản gửi** chỉ đọc CVAT và lập kế hoạch, chưa tạo Task hay ghi nhãn.
+   Có thể bấm **Kiểm tra kết nối CVAT** trước để xem tài khoản, kiểu xác thực,
+   quyền đọc của token và Job/số ảnh/lớp (nếu đã nhập Job). Nút này cũng dùng được
+   khi tạo Task mới, không bắt buộc có Job ID. Danh sách
+   **Chọn ảnh gửi** cho bỏ chọn từng ảnh hoặc quay lại xem nháp. Thay đổi phạm vi,
+   đích hay nháp làm bản gửi cũ hết hiệu lực.
+   Mặc định **Bỏ qua box đã có đúng lớp và tọa độ**: box đã có được giữ nguyên,
+   không gửi lần nữa và không nằm trong danh sách hoàn tác. Chỉ trùng gần nhau,
+   khác lớp hoặc khác vị trí thì báo xung đột, không tự sửa CVAT. Tên ảnh trùng,
+   kích thước không khớp hoặc box trùng ngay trong nháp cũng bị chặn.
 5. Xem số ảnh/box và đích, tích **Tôi đã kiểm tra nhãn…**, rồi bấm gửi và xác nhận
    hộp thoại. Chỉ bước này mới ghi. Không xóa annotation sẵn có, không tự hoàn thành Job.
 6. Sau gửi, tool đọc lại CVAT để xác minh. Nếu mất phản hồi, bấm **Kiểm tra kết quả
    gửi**; không gửi lại mù. Thông tin lần gửi được giữ để đối soát sau khi tải lại web.
+   Giao diện đọc nhật ký để hiện tiến trình tạo Task/tải ảnh/xử lý/gửi/xác minh.
+   Sau xác minh có số box mới, box đã có và liên kết mở đúng Job CVAT.
 7. **Hoàn tác lần gửi này** chỉ xóa shape do lần gửi tạo và còn nguyên; không xóa
    Task, shape khác hoặc shape đã bị người dùng chỉnh sửa.
 
 Token chỉ ở bộ nhớ trang, không ghi localStorage hoặc log phía client. Sau tải lại
 trang phải nhập token lại để đối soát/hoàn tác. Địa chỉ CVAT và mã lần gửi có thể
 được lưu cục bộ; không có token trong các dữ liệu đó.
+
+### Token và lỗi kết nối
+
+Trong CVAT, mở **Profile → Security**, tạo **Personal Access Token** có quyền
+**Read/Write**, sao chép giá trị token và dán vào web. Giữ **Kiểu token: Tự nhận diện**.
+PAT dùng `Bearer`; token API cũ của bản CVAT cũ dùng `Token`. Có thể dán kèm tiền tố,
+tool không tự ghép thêm `Token` phía trước `Bearer`. Nếu làm trong organization,
+mở **Lấy token / cấu hình organization** và nhập slug của organization.
+
+Tool chỉ thử nhận diện bằng GET. Nó không gửi lại POST/PATCH để thử kiểu token khác.
+Kiểm tra bản gửi phải xác minh tài khoản; token sai hoặc PAT chỉ đọc bị chặn trước
+khi tạo Task. Kết nối/token cho phép ghi chưa chứng minh bạn có quyền sửa mọi Job
+hoặc Project: quyền đó vẫn do CVAT kiểm tra khi thực hiện thao tác.
+
+- **401**: token sai máy chủ, hết hạn/thu hồi hoặc sai kiểu xác thực. Tạo token mới
+  trên đúng Local/Online, rồi kiểm tra lại. Lỗi hiện ngay trong bước gửi.
+- **403**: kiểm tra Read/Write của token, quyền của tài khoản trên Job/Project và organization.
+- **Không kết nối được**: kiểm tra CVAT đã chạy, địa chỉ/port, mạng hoặc VPN của máy chạy backend.
+- **Đã đổi máy chủ/organization sau khi kiểm tra**: kiểm tra bản gửi lại. Đối soát/hoàn tác
+  phải dùng đúng máy chủ/organization của lần gửi; tải lại web chỉ khôi phục đích, không khôi phục token.
+
+Tham chiếu: [CVAT Access Tokens](https://docs.cvat.ai/docs/api_sdk/access_tokens/),
+[organization API](https://docs.cvat.ai/docs/api_sdk/querying/).
 
 ## Phạm vi bằng chứng
 
@@ -108,6 +162,8 @@ node tests/contract/ace_app_logic.cjs
 npm install --prefix scratch/ace_web_browser --no-audit --no-fund playwright-core@1.58.2
 node tests/browser/ace_studio_e2e.cjs
 node tests/browser/ace_studio_parity.cjs
+node tests/browser/ace_review_suggestions.cjs
+node tests/browser/ace_cvat_destinations.cjs
 ```
 
 Browser test cần ảnh BDD local và XML fixture của lần demo. Không chạy thay cho

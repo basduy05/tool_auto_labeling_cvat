@@ -1,3 +1,4 @@
+const {signIn,confirmAction,openStudio}=require('./studio_helpers.cjs');
 // Upload UI only: real local input files, no inference and no CVAT requests.
 const {chromium}=require(require('node:path').resolve(process.env.ACE_PLAYWRIGHT_MODULE || 'scratch/ace_web_browser/node_modules/playwright-core'));
 const assert=require('node:assert/strict');
@@ -9,7 +10,8 @@ const xml='scratch/ace_web_fixture/annotations.xml';
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
-  await page.goto(BASE+'/m31/ace/app',{waitUntil:'networkidle'});
+  await signIn(page,BASE);
+  await openStudio(page,BASE);
   await page.locator('#annotation-files').setInputFiles(xml);
   await page.locator('#btn-upload').click();await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');
   assert.ok((await page.locator('#global-status').innerText()).includes('1. Image'));

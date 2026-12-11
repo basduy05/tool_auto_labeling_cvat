@@ -36,3 +36,32 @@ XML thay thế, cô lập pipeline, tổng công sửa và quy tắc xuất nhá
 `browser/ace_studio_parity.cjs` kiểm tra mức công sửa, lọc/sắp xếp, xuất nhãn,
 reset nháp và đổi pipeline. Chạy sau `browser/ace_studio_e2e.cjs` để có fixture.
 Checklist cho đội test: [ACE web](../docs/runbooks/ACE_Web_Extension_Checklist.md).
+
+`test_ace_suggestions.py` kiểm tra đồng ý gợi ý PAL5, giữ nguyên ảnh đã duyệt,
+snapshot cũ, box chưa rõ và trường hợp lưu một phần. `test_cvat_transfer_review.py`
+kiểm tra bỏ qua box đã có, frame/name/dimension mapping, candidate id trùng giữa
+ảnh, Requests API mới và đối soát hoàn tác. Tất cả CVAT access trong test đều giả lập.
+`browser/ace_review_suggestions.cjs` dùng fixture local hai ảnh/XML và PAL5 thật;
+phần gửi CVAT được chặn bằng mock, không gọi hoặc ghi Job CVAT thật.
+
+`test_cvat_connection.py` kiểm tra Token/Bearer, nhận diện chỉ qua GET, token sai,
+read-only PAT, organization, lỗi API và không lộ token. `browser/ace_cvat_destinations.cjs`
+chạy sau `ace_review_suggestions.cjs`: Local tạo Task, Online gửi Job, đổi máy chủ,
+ghi chú lỗi, vô hiệu bản gửi khi đổi token, không lưu token và guard hoàn tác khác đích.
+Các đích CVAT trong những test này đều giả lập.
+
+Sau khi ghép giao diện main có đăng nhập, browser test dùng tài khoản tổng hợp
+trên server riêng, không sửa tài khoản hoặc leaderboard của server người dùng:
+chạy `python tests/browser/_studio_fixture_server.py` ở terminal thứ nhất; ở
+PowerShell thứ hai đặt `$env:ACE_WEB_URL='http://127.0.0.1:5002'` và
+`$env:ACE_STUDIO_FIXTURE_LOGIN='1'`, rồi chạy các script browser như trên.
+`ace_main_integration.cjs` kiểm tra shell mới, guard đăng nhập, hủy/đồng ý dialog
+bất đồng bộ và telemetry chỉ ghi thành công cho kết quả hoàn thành. State của
+server kiểm thử nằm riêng ở `scratch/studio_integration_fixture_state/`.
+
+`browser/ace_save_missing.cjs` phát lại lỗi thêm vùng nghi thiếu trên bản sao
+dataset local (không chấm lại model, không ghi CVAT). Chạy PowerShell với fixture
+có ảnh `6d971d30-a7b342ee` và kết quả PAL5: đặt
+`$env:ACE_SAVE_FIXTURE_DATASET='ds_...'` rồi `node tests/browser/ace_save_missing.cjs`.
+Kiểm tra Manual chỉ thêm vùng đã chọn, ghi chú cạnh nút lưu, box chưa duyệt vẫn bị
+chặn, lỗi API có thể thử lại, lưu/ảnh tiếp và khôi phục lựa chọn sau tải lại.

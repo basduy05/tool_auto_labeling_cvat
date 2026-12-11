@@ -58,6 +58,7 @@ python tools/start_ace_web.py
 ```
 
 Mở **http://127.0.0.1:5001/m31/ace/app**. Xem [hướng dẫn ACE Studio](docs/runbooks/ACE_Studio_Localhost.md).
+Người mới hoặc chuẩn bị thuyết trình: [bộ hướng dẫn, kịch bản demo và use case](docs/runbooks/ace_studio/README.md).
 Web dùng cổng 5001 riêng; extension vẫn dùng server cổng 5000 như bên dưới.
 
 Trong environment Python của dự án:

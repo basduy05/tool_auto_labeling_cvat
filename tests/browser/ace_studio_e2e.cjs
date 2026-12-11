@@ -1,3 +1,4 @@
+const {signIn,confirmAction,openStudio}=require('./studio_helpers.cjs');
 // Headless localhost smoke. Real uploaded pixels/PAL5 scoring; CVAT transfer is MOCKED.
 // Never authenticates to or writes a real CVAT. Run from repo root after starting :5001.
 const {chromium}=require(require('node:path').resolve(process.env.ACE_PLAYWRIGHT_MODULE || 'scratch/ace_web_browser/node_modules/playwright-core'));
@@ -9,7 +10,8 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
  const context=await browser.newContext({viewport:{width:1920,height:1200}});
  const page=await context.newPage(),errors=[],requests=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push({url:r.url(),method:r.method()}));
- await page.goto(BASE+'/m31/ace/app',{waitUntil:'networkidle'});
+ await signIn(page,BASE);
+  await openStudio(page,BASE);
  await page.screenshot({path:'scratch/ace_studio_import.png',fullPage:true});
  assert.equal(await page.locator('#scoring-method').inputValue(),'annotation');
  await page.locator('#image-files').setInputFiles('data/local/BDD_Random20_NotTrainedPAL_20261210/images/162813cf-490517d3.jpg');
@@ -68,7 +70,8 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
        target:{mode:'existing_job',job_id:999001},counts:{images:1,boxes_to_send:item.results.annotation.draft.n_sent,images_manual:0,images_blocked:0},
        items:[{file_name:'162813cf-490517d3.jpg',route:'Hybrid',boxes:item.results.annotation.draft.sent_boxes,problems:[],status:'ok'}]}});
    }
-   if(req.url().endsWith('/apply')){assert.equal(body.confirm,true);mockWrites++;return route.fulfill({json:{phase:'verified',message:'MOCK: verified transfer; no real CVAT write',task_id:999001}});}
+   if(req.url().endsWith('/apply')){assert.equal(body.confirm,true);mockWrites++;return route.fulfill({json:{phase:'verified',message:'MOCK: verified transfer; no real CVAT write',task_id:999001,
+    target:{task_id:999001,job_id:999001},created:[{id:999001}],counts:{verified_new:item.results.annotation.draft.n_sent,already_present:0}}});}
    if(req.url().endsWith('/undo'))return route.fulfill({json:{phase:'undone',message:'MOCK: undo only'}});
    throw Error('Unexpected mocked CVAT request '+req.url());
  });
@@ -76,17 +79,17 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
  await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');
  assert.ok(await page.locator('#btn-apply').isDisabled(),'A ready plan still requires explicit checkbox');
  await page.locator('#confirm-transfer').check();assert.ok(await page.locator('#btn-apply').isEnabled());
- assert.equal(mockWrites,0);page.on('dialog',d=>d.accept());await page.locator('#btn-apply').click();
+ assert.equal(mockWrites,0);await confirmAction(page,()=>page.locator('#btn-apply').click());
  await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');
  assert.equal(mockWrites,1);assert.ok(await page.locator('#btn-apply').isDisabled(),'A plan is never submitted twice');
  assert.ok((await page.locator('#apply-status').innerText()).includes('đọc lại xác minh'));
  await page.screenshot({path:'scratch/ace_studio_transfer.png',fullPage:true});
  assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('mock-e2e-token'));
- await page.locator('#btn-undo').click();await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');
+ await confirmAction(page,()=>page.locator('#btn-undo').click());await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');
  assert.ok((await page.locator('#apply-status').innerText()).includes('Đã hoàn tác'));
  await page.evaluate(id=>localStorage.removeItem('ace_web_transfer_'+id),ds.dataset_id);
  const mobile=await context.newPage();await mobile.setViewportSize({width:390,height:844});
- await mobile.goto(BASE+'/m31/ace/app',{waitUntil:'networkidle'});await mobile.locator('#sec-image').waitFor({state:'visible'});
+ await openStudio(mobile,BASE);await mobile.locator('#sec-image').waitFor({state:'visible'});
  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile must not overflow horizontally');
  await mobile.screenshot({path:'scratch/ace_studio_mobile.png',fullPage:true});
  assert.deepEqual(errors,[]);

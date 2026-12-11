@@ -1,3 +1,4 @@
+const {signIn,confirmAction,openStudio}=require('./studio_helpers.cjs');
 // Additional extension -> web parity checks. Real saved local fixture, mocked CVAT import.
 // All CVAT endpoints are intercepted; never contacts or writes a real CVAT Job.
 const {chromium}=require(require('node:path').resolve(process.env.ACE_PLAYWRIGHT_MODULE || 'scratch/ace_web_browser/node_modules/playwright-core'));
@@ -17,7 +18,8 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
    assert.equal(b.job_id,999001);assert.ok(b.xml_text.includes('<annotations>'));
    cvatImport++;await route.fulfill({json:summary});
   });
-  await page.goto(BASE+'/m31/ace/app',{waitUntil:'networkidle'});
+  await signIn(page,BASE);
+  await openStudio(page,BASE);
   await page.locator('summary').filter({hasText:'Lấy ảnh và nhãn từ CVAT'}).click();
   await page.locator('#import-cvat-token').fill('mock-import-token');await page.locator('#import-job-id').fill('999001');
   await page.locator('#import-xml').setInputFiles('scratch/ace_web_fixture/annotations.xml');
@@ -42,7 +44,7 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
   }
   page.on('dialog',d=>d.accept());
   const reset=page.waitForResponse(r=>r.url().includes('/draft?source=annotation')&&r.request().method()==='DELETE');
-  await page.locator('#btn-reset-draft').click();assert.equal((await reset).status(),200);
+  await confirmAction(page,()=>page.locator('#btn-reset-draft').click());assert.equal((await reset).status(),200);
   await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');
   assert.ok(!(await page.locator('#draft-status').innerText()).includes('Đã duyệt'));
   await page.locator('#source').selectOption('detector');await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');

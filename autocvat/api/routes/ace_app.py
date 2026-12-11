@@ -50,7 +50,9 @@ def bind(_autocvat):
             fail(err)
 
     def client(request, body) -> CA.Client:
-        return CA.Client(body.get("cvat_url"), request.headers.get("x-cvat-token"))
+        return CA.Client(body.get("cvat_url"), request.headers.get("x-cvat-token"),
+                         auth_type=request.headers.get('x-cvat-auth-type') or 'token',
+                         organization=body.get('organization'))
 
     @app.get("/studio")
     @app.get("/studio/")
@@ -132,7 +134,7 @@ def bind(_autocvat):
     async def ace_ds_from_cvat(request: _autocvat.Request):
         from autocvat.services import ace_web_cvat as IMPORT
         body = await body_of(request)
-        return await call(IMPORT.create, repo_root, body, client(request, body))
+        return await call(lambda: IMPORT.create(repo_root,body,client(request,body)))
 
     @app.get("/m31/ace/ds/{dataset_id}")
     async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None, prelabel_pipeline: str = None):
@@ -173,6 +175,26 @@ def bind(_autocvat):
         """Read-only: target, frame/label mapping, duplicates, counts. Nothing is written."""
         body = await body_of(request)
         return await call(lambda: CA.plan(repo_root, dataset_id, body, client(request, body)))
+
+    @app.post('/m31/ace/cvat/inspect')
+    async def ace_cvat_inspect(request: _autocvat.Request):
+        body = await body_of(request)
+        return await call(lambda: CA.inspect_target(body,client(request,body)))
+
+    @app.post('/m31/ace/cvat/connect')
+    async def ace_cvat_connect(request: _autocvat.Request):
+        body = await body_of(request)
+        return await call(lambda: CA.connect(body,client(request,body)))
+
+    @app.post('/m31/ace/ds/{dataset_id}/suggestions')
+    async def ace_suggestions_preview(dataset_id: str, request: _autocvat.Request):
+        from autocvat.services import ace_suggestions as SUG
+        return await call(SUG.create_plan, repo_root, dataset_id, await body_of(request))
+
+    @app.post('/m31/ace/ds/{dataset_id}/suggestions/approve')
+    async def ace_suggestions_approve(dataset_id: str, request: _autocvat.Request):
+        from autocvat.services import ace_suggestions as SUG
+        return await call(SUG.approve, repo_root, dataset_id, await body_of(request))
 
     @app.post("/m31/ace/ds/{dataset_id}/cvat/apply")
     async def ace_ds_cvat_apply(dataset_id: str, request: _autocvat.Request):

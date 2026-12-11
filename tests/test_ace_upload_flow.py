@@ -345,6 +345,8 @@ class FakeCVAT:
         assert headers["Authorization"] == "Token secret"
         path = url.split("://", 1)[1].split("/", 1)[1]
         path = "/" + path
+        if method == 'GET' and path == '/api/users/self':
+            return Resp(200,{'id':1,'username':'test-user'})
         if method == "GET" and re.fullmatch(r"/api/jobs/\d+", path):
             return Resp(200, {"id": 7, "task_id": 3, "start_frame": 0, "stage": "annotation", "state": "new"})
         if method == "GET" and path.endswith("/data/meta"):
