@@ -208,12 +208,18 @@ class FileStore:
 
 
 class RedisStore:
-    """Upstash Redis qua REST API (chi dung thu vien chuan)."""
+    """Upstash Redis qua REST API + RAM cache (giảm >90% lệnh đọc/ghi trên gói Free)."""
     name = "redis"
+    CACHE_TTL = 5.0          # giây: cache đọc trong RAM
+    EPHEMERAL_FLUSH = 15.0   # giây: gộp ghi heartbeat online lên Upstash
+    EPHEMERAL_KEYS = {ONLINE_KEY, ADMIN_ONLINE_KEY, USER_ONLINE_KEY}
 
     def __init__(self, url: str, token: str):
         self.url = url.rstrip("/")
         self.token = token
+        self._cache: dict[str, tuple[float, str | None]] = {}
+        self._last_flush: dict[str, float] = {}
+        self._clock = threading.Lock()
 
     def _cmd(self, *args):
         req = urllib.request.Request(
@@ -223,8 +229,23 @@ class RedisStore:
         with urllib.request.urlopen(req, timeout=8) as r:
             return json.loads(r.read())["result"]
 
+    def _cget(self, key: str):
+        now = time.monotonic()
+        with self._clock:
+            hit = self._cache.get(key)
+            if hit is not None and (now - hit[0]) < self.CACHE_TTL:
+                return True, hit[1]
+        return False, None
+
+    def _cset(self, key: str, raw: str | None) -> None:
+        with self._clock:
+            self._cache[key] = (time.monotonic(), raw)
+
     def load(self) -> dict:
-        raw = self._cmd("GET", REDIS_KEY)
+        ok, raw = self._cget(REDIS_KEY)
+        if not ok:
+            raw = self._cmd("GET", REDIS_KEY)
+            self._cset(REDIS_KEY, raw)
         if raw is None:
             st = _merge(None)
             self.save(st)
@@ -232,17 +253,31 @@ class RedisStore:
         return _merge(json.loads(raw))
 
     def save(self, st: dict) -> None:
-        self._cmd("SET", REDIS_KEY, json.dumps(st, ensure_ascii=False))
+        raw = json.dumps(st, ensure_ascii=False)
+        self._cmd("SET", REDIS_KEY, raw)
+        self._cset(REDIS_KEY, raw)
 
     def get(self, key: str):
-        raw = self._cmd("GET", key)
+        ok, raw = self._cget(key)
+        if not ok:
+            raw = self._cmd("GET", key)
+            self._cset(key, raw)
         return None if raw is None else json.loads(raw)
 
     def put(self, key: str, value) -> None:
-        self._cmd("SET", key, json.dumps(value, ensure_ascii=False))
+        raw = json.dumps(value, ensure_ascii=False)
+        self._cset(key, raw)
+        if key in self.EPHEMERAL_KEYS:
+            now = time.monotonic()
+            with self._clock:
+                if (now - self._last_flush.get(key, 0.0)) < self.EPHEMERAL_FLUSH:
+                    return
+                self._last_flush[key] = now
+        self._cmd("SET", key, raw)
 
     def delete(self, key: str) -> None:
         self._cmd("DEL", key)
+        self._cset(key, None)
 
 
 def make_store():
