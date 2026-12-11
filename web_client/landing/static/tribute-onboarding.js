@@ -384,7 +384,7 @@
               <div class="trb-team-logo"><img src="${TEAM_LOGO_URL}" width="256" height="256" decoding="async" alt="Crack The Egg"></div>
               <div>
                 <h2 class="trb-h1" style="margin-bottom:4px">Team A-005 · <mark>Crack The Egg</mark></h2>
-                <p class="trb-lead" style="margin-bottom:0">Tụi em đã cùng nhau mày mò, thử sai rồi sửa lại từng chút một để làm nên AutoCVAT Studio.</p>
+                <p class="trb-lead" style="margin-bottom:0">Tụi mình đã cùng nhau mày mò, thử sai rồi sửa lại từng chút một để làm nên AutoCVAT Studio.</p>
               </div>
             </div>
             <div class="trb-members">
