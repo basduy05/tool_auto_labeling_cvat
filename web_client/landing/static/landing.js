@@ -21,6 +21,19 @@
     try { localStorage.setItem(LETTER_SEEN, '1'); } catch {}
   }
 
+  function openLandingLetter(cms, visit, { replay = false, onFinished } = {}) {
+    return window.acvTribute.open({
+      scope: 'landing', cms, replay, userName: visit?.viewer?.name, onStarted: rememberLetter,
+      onFinished: () => {
+        onFinished?.();
+        landingIntroDone.then(() => {
+          const tips = window.acvScreenTips;
+          if (tips && !tips.isActive() && !$('modal-tribute')) tips.start('landing');
+        });
+      },
+    });
+  }
+
   function setLetterMenu(open) {
     letterOptions.hidden = !open;
     letterBtn.setAttribute('aria-expanded', String(open));
@@ -59,7 +72,7 @@
       if (!cms?.tribute || cms.tribute.enabled === false) return;
       if (visit?.seen) rememberLetter();
       window.acvScreenTips?.stop();
-      window.acvTribute.open({ scope: 'landing', userName: visit?.viewer?.name, replay: landingLetterSeen(), onStarted: rememberLetter });
+      openLandingLetter(cms, visit, { replay: landingLetterSeen() });
     });
     document.addEventListener('click', (event) => { if (!letterMenu.contains(event.target)) setLetterMenu(false); });
     letterMenu.addEventListener('keydown', (event) => {
@@ -77,8 +90,8 @@
       return;
     }
     await new Promise((done) => {
-      window.acvTribute.open({ scope: 'landing', cms, userName: visit?.viewer?.name, onStarted: rememberLetter, onFinished: done }).then((opened) => {
-        if (!opened) return done();
+      openLandingLetter(cms, visit, { onFinished: done }).then((opened) => {
+        if (!opened) done();
       }, done);
     });
   }
