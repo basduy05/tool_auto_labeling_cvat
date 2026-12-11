@@ -2,6 +2,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const qrEntry = ['scan', 'qr'].includes(new URLSearchParams(location.search).get('from'));
+  const mobileQrIntro = qrEntry && matchMedia('(max-width: 860px) and (pointer: coarse)').matches;
 
   /* ---------- Haptic engine dùng chung (Android vibrate + iOS 17.4+ Taptic 2 công tắc độc lập) ---------- */
   const HAPTIC = (window.__m31Haptic = (() => {
@@ -69,9 +71,44 @@
   (function runIntro() {
     const splash = $('intro-splash');
     if (!splash) return;
+    const choices = $('intro-choices');
+    function showQrChoices() {
+      splash.classList.add('is-qr-entry');
+      splash.setAttribute('aria-label', 'Điều hướng AutoCVAT');
+      choices.hidden = false;
+      const dismiss = () => splash.remove();
+      const showSection = (id) => {
+        dismiss();
+        $(id)?.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' });
+      };
+      $('intro-skip').hidden = true;
+      $('choice-info').addEventListener('click', () => {
+        trackClick('Chọn:Thông tin dự án', true);
+        dismiss();
+      });
+      $('choice-game').addEventListener('click', () => {
+        trackClick('Chọn:Mô phỏng 3D', true);
+        showSection('arch');
+      });
+      const repoBtn = $('choice-repo');
+      if (choices.dataset.repo) {
+        repoBtn.href = choices.dataset.repo;
+        repoBtn.target = '_blank';
+        repoBtn.rel = 'noopener';
+        repoBtn.addEventListener('click', () => trackClick('Chọn:Mã nguồn GitHub', true));
+      } else {
+        repoBtn.lastChild.textContent = ' Xem mã nguồn (Quét QR)';
+        repoBtn.addEventListener('click', (event) => {
+          event.preventDefault();
+          trackClick('Chọn:QR mã nguồn', true);
+          showSection('qr');
+        });
+      }
+    }
+    if (qrEntry && choices && !mobileQrIntro) return showQrChoices();
     const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
     const isReload = (navEntry && navEntry.type === 'reload') || (performance.navigation && performance.navigation.type === 1);
-    if (reduce || (!isReload && sessionStorage.getItem('acq_intro_seen') === '1')) {
+    if (!mobileQrIntro && (reduce || window.acvPageLoad?.entering || (!isReload && sessionStorage.getItem('acq_intro_seen') === '1'))) {
       splash.remove();
       return;
     }
@@ -105,6 +142,7 @@
     function close() {
       if (closed) return;
       closed = true;
+      if (mobileQrIntro && choices) return showQrChoices();
       splash.classList.add('is-done');
       setTimeout(() => splash.remove(), 400);
     }
@@ -189,47 +227,7 @@
         if (msg) msg.innerHTML = `${ic('sparkles')} CRACK THE EGG!`;
         splash.classList.add('is-smash');
 
-        const qs = new URLSearchParams(location.search);
-        const from = qs.get('from');
-        const choices = $('intro-choices');
-        const barWrap = $('intro-bar-wrap');
-        if ((from === 'scan' || from === 'qr') && choices) {
-          const repoUrl = choices.dataset.repo || '';
-          const repoBtn = $('choice-repo');
-          if (repoBtn) {
-            if (repoUrl) {
-              repoBtn.href = repoUrl;
-              repoBtn.target = '_blank';
-              repoBtn.rel = 'noopener';
-              repoBtn.innerHTML = `${ic('code')} Mở kho mã nguồn GitHub`;
-              repoBtn.className = 'btn btn-primary btn-block';
-              $('choice-info').className = 'btn btn-secondary btn-block';
-              repoBtn.addEventListener('click', () => trackClick('Chọn:Mã nguồn GitHub', true));
-            } else {
-              repoBtn.href = '#qr';
-              repoBtn.innerHTML = `${ic('code')} Xem mã nguồn (Quét QR)`;
-              repoBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                trackClick('Chọn:QR mã nguồn', true);
-                close();
-                setTimeout(() => { const q = $('qr'); if (q) q.scrollIntoView({ behavior: 'smooth' }); }, 220);
-              });
-            }
-          }
-          $('choice-info').addEventListener('click', () => { trackClick('Chọn:Thông tin dự án', true); close(); });
-          $('choice-game').addEventListener('click', () => {
-            trackClick('Chọn:Mô phỏng 3D', true);
-            close();
-            setTimeout(() => { const a = $('arch'); if (a) a.scrollIntoView({ behavior: 'smooth' }); }, 220);
-          });
-          setTimeout(() => {
-            if (closed) return;
-            if (barWrap) barWrap.hidden = true;
-            choices.hidden = false;
-          }, 720);
-        } else {
-          setTimeout(close, 1000);
-        }
+        setTimeout(close, mobileQrIntro && reduce ? 0 : 1000);
       }
     }
     requestAnimationFrame(step);
@@ -241,9 +239,11 @@
     try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
     catch { window.scrollTo(0, 0); }
   }
-  scrollToTopNow();
-  addEventListener('load', () => requestAnimationFrame(scrollToTopNow));
-  addEventListener('pageshow', (e) => { if (e.persisted) scrollToTopNow(); });
+  if (!qrEntry) {
+    scrollToTopNow();
+    addEventListener('load', () => requestAnimationFrame(scrollToTopNow));
+    addEventListener('pageshow', (e) => { if (e.persisted) scrollToTopNow(); });
+  }
 
   /* ---------- scroll: progress bar + sticky topbar + scrollspy ---------- */
   const topbar = document.querySelector('.topbar');
@@ -393,12 +393,14 @@
     refreshing = true;
     try {
       const r = await fetch('/api/status?vid=' + encodeURIComponent(vid), { cache: 'no-store' });
+      if (!r.ok) throw Error('Không đọc được trạng thái QR');
       const s = await r.json();
       offset = s.server_now * 1000 - Date.now();
       apply(s);
     } catch (e) {
       $('qr-dot').className = 'status-dot';
       $('qr-state').textContent = 'Mất kết nối';
+      return false;
     } finally { refreshing = false; }
   }
 
@@ -488,7 +490,8 @@
     if (ms === pollMs) return;
     pollMs = ms; clearInterval(pollTimer); pollTimer = setInterval(refresh, ms);
   }
-  refresh();
+  const initialStatus = refresh();
+  window.acvPageLoad?.track(initialStatus);
   pollEvery(4000);
   setInterval(tick, 250);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
@@ -700,4 +703,84 @@
       window.addEventListener('pagehide', flush);
     } catch {}
   })();
+
+  /* ---------- Screen Tips button, Mobile First-Visit Auto-Tips & 3D Simulator Quest on Landing ---------- */
+  const loadLandingCms = async () => {
+    if (window.acvCmsData) return window.acvCmsData;
+    try {
+      const r = await fetch('/api/cms/public', { cache: 'no-store' });
+      const d = await r.json();
+      if (r.ok && d) window.acvCmsData = d.cms || d;
+    } catch {}
+    return window.acvCmsData || null;
+  };
+  const cmsReady = loadLandingCms();
+  const tipsBtn = $('btn-landing-tips');
+  if (tipsBtn) {
+    tipsBtn.addEventListener('click', async () => {
+      await cmsReady;
+      if (window.acvScreenTips) window.acvScreenTips.start('landing');
+    });
+  }
+
+  // Trên điện thoại: mặc định khi truy cập lần đầu (sau khi intro kết thúc), tự động mở Screen Tips
+  (function autoStartMobileLandingTips() {
+    const isMobile = matchMedia('(max-width: 860px)').matches || matchMedia('(pointer: coarse)').matches;
+    if (!isMobile) return;
+    let started = false;
+    const tryStart = async () => {
+      if (started) return;
+      if ($('intro-splash')) return; // chờ màn intro / lựa chọn QR đóng hoàn toàn
+      const cms = await cmsReady;
+      const resetEp = Math.max(1, Number((cms && cms.tips_reset_epoch) || 0));
+      const seenEp = Number(localStorage.getItem('acv_landing_mobile_tips_ep') || 0);
+      if (seenEp >= resetEp) { started = true; return; }
+      started = true;
+      try { localStorage.setItem('acv_landing_mobile_tips_ep', String(resetEp)); } catch {}
+      setTimeout(() => {
+        if (window.acvScreenTips && !$('intro-splash')) {
+          window.acvScreenTips.start('landing');
+        }
+      }, 480);
+    };
+    if (!$('intro-splash')) {
+      tryStart();
+    } else if ('MutationObserver' in window) {
+      const mo = new MutationObserver(() => {
+        if (!$('intro-splash')) {
+          mo.disconnect();
+          tryStart();
+        }
+      });
+      mo.observe(document.body, { childList: true });
+    }
+  })();
+  const qParam = new URLSearchParams(location.search).get('quest');
+  const archEl = $('arch');
+  if (qParam === '3d' && archEl) {
+    setTimeout(() => archEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+  }
+  const gameEl = $('game');
+  if (gameEl) {
+    let sim3dDone = false;
+    const mark3d = (detail) => {
+      if (sim3dDone) return;
+      sim3dDone = true;
+      if (window.acvCompleteQuest) window.acvCompleteQuest('Xem mô phỏng 3D', detail || 'Tương tác Mô phỏng 3D trên Landing Page');
+    };
+    gameEl.addEventListener('pointerdown', () => mark3d('Tương tác trực tiếp trên khu vực Mô phỏng 3D'), { once: true, passive: true });
+    let viewTimer = null;
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        const visible = entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.35);
+        if (visible && !sim3dDone) {
+          if (!viewTimer) viewTimer = setTimeout(() => mark3d('Xem khu vực Mô phỏng 3D trên Landing Page'), 2400);
+        } else if (viewTimer) {
+          clearTimeout(viewTimer);
+          viewTimer = null;
+        }
+      }, { threshold: [0.35] });
+      io.observe(gameEl);
+    }
+  }
 })();

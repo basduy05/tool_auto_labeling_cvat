@@ -5,6 +5,7 @@ from pathlib import Path
 import threading
 
 from autocvat.services import live_prelabel as LP
+from autocvat.services.detector_execution import predict_rows, space_detector
 
 MAPPING = {'person':'pedestrian', 'bicycle':'bicycle', 'car':'car', 'motorcycle':'motorcycle',
            'bus':'bus', 'train':'train', 'truck':'truck', 'traffic light':'traffic light'}
@@ -41,30 +42,30 @@ def status(rt, *, role='reference_detector'):
 def run(info, image, *, loader=None):
     with _LOCK:
         key=info['sha256']
-        if key not in _MODELS:
+        model = space_detector(key) if loader is None else None
+        if model is None and key not in _MODELS:
             if loader is None:
                 from ultralytics import YOLO
                 model=YOLO(info['path'])
             else:
                 model=loader(info['path'])
             _MODELS[key]=model
-        model=_MODELS[key]
+        if model is None:
+            model = _MODELS[key]
         mapping=info.get('class_mapping') or MAPPING
         if info.get('role') in ('prelabel_detector','annotation_detector'):
             names=set(model.names.values() if isinstance(model.names,dict) else model.names)
             if not names <= set(mapping):
                 raise ValueError('Tên lớp trong checkpoint khác class mapping đã cấu hình; không tự remap.')
-        result=model.predict(source=image, **info['config'], device='cpu', verbose=False,
-                             save=False, max_det=1000, augment=False)[0]
-    out=[]
-    if result.boxes is not None:
+        config = {**info['config'], 'device':'cpu', 'verbose':False, 'save':False, 'max_det':1000, 'augment':False}
         labels_only = info.get('role') == 'annotation_detector'
-        confidences = None if labels_only else result.boxes.conf.cpu().tolist()
-        for index,(xy,cls) in enumerate(zip(result.boxes.xyxy.cpu().tolist(),result.boxes.cls.cpu().tolist())):
-            name=mapping.get(model.names[int(cls)])
-            if name:
-                row = {'class_name':name,'xyxy':[float(v) for v in xy]}
-                if confidences is not None:
-                    row['conf'] = float(confidences[index])
-                out.append(row)
+        (boxes,) = predict_rows(model, image, [config], include_confidence=not labels_only)
+    out=[]
+    for xy, cls, conf in boxes:
+        name=mapping.get(model.names[int(cls)])
+        if name:
+            row = {'class_name':name,'xyxy':[float(v) for v in xy]}
+            if conf is not None:
+                row['conf'] = float(conf)
+            out.append(row)
     return {'prediction':out, 'model':{'checkpoint_sha256':key,'name':info['name']}}

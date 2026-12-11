@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Đăng nhập — AutoCVAT Studio · Team A-005</title>
 <link rel="icon" href="/m31/ace/app/logo.png">
-<link rel="stylesheet" href="/m31/ace/app/app.css">
+<link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=4">
 <style>
   .auth-wrap { max-width: 460px; margin: 28px auto; }
   .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
@@ -40,7 +42,15 @@
   .terms-sec p { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
   .terms-sec ul { margin: 6px 0 0 18px; padding: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
   .terms-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 2px dashed #e2e8f0; }
+  @media (max-width: 560px) {
+    .auth-wrap { margin: 12px auto; }
+    .auth-tab { font-size: 13px; padding: 8px 10px; }
+    .auth-title { font-size: 18px; }
+    .terms-body { max-height: 50vh; }
+  }
 </style>
+<link rel="stylesheet" href="/static/page-transition.css?v=3">
+<script src="/static/page-transition.js?v=3"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -230,7 +240,7 @@
   </div>
 </div>
 <script src="/static/icons.js"></script>
-<script src="/m31/ace/app/ace-auth-bar.js"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=3"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -248,6 +258,7 @@
   async function init() {
     try {
       const r = await fetch('/api/me', { cache: 'no-store' });
+      if (!r.ok) throw Error('Không đọc được trạng thái đăng nhập');
       const d = await r.json();
       if (d.authenticated && d.user) {
         $('box-logged-in').hidden = false;
@@ -263,6 +274,7 @@
       }
     } catch (_) {
       $('auth-forms').hidden = false;
+      return false;
     }
   }
 
@@ -281,7 +293,8 @@
       if (!r.ok) { $('setup-err').textContent = d.error || 'Lỗi thiết lập'; return; }
       sessionStorage.setItem(KEY_STORE, k1);
       await fetch('/api/admin/state', { headers: { 'X-Admin-Key': k1 }, cache: 'no-store' });
-      window.location.href = '/studio';
+      if (window.acvPageLoad) window.acvPageLoad.navigate('/studio');
+      else window.location.href = '/studio';
     } catch (_) { $('setup-err').textContent = 'Không kết nối được server'; }
   });
 
@@ -298,7 +311,8 @@
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { $('u-login-err').textContent = d.error || 'Đăng nhập thất bại'; return; }
-      window.location.href = '/studio';
+      if (window.acvPageLoad) window.acvPageLoad.navigate('/studio');
+      else window.location.href = '/studio';
     } catch (_) { $('u-login-err').textContent = 'Không kết nối được server'; }
   });
 
@@ -315,6 +329,10 @@
     $('r-terms').checked = true;
     $('reg-err').textContent = '';
     $('modal-terms').hidden = true;
+    if ($('r-name').value.trim() && $('r-username').value.trim() && $('r-password').value && $('r-password2').value) {
+      if (typeof $('pane-register').requestSubmit === 'function') $('pane-register').requestSubmit();
+      else $('pane-register').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
   });
   $('modal-terms').addEventListener('click', (e) => { if (e.target === $('modal-terms')) $('modal-terms').hidden = true; });
 
@@ -364,7 +382,8 @@
     window.location.reload();
   });
 
-  init();
+  const initialLogin = init();
+  window.acvPageLoad?.track(initialLogin);
 })();
 </script>
 </body>

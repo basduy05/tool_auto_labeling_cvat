@@ -320,6 +320,7 @@
     const userPill = $('auth-user-pill');
     try {
       const r = await fetch('/api/me', { cache: 'no-store' });
+      if (!r.ok) return false;
       const d = await r.json();
       meData = d;
       if (d.authenticated && d.user) {
@@ -339,8 +340,11 @@
           userPill.hidden = false;
           userPill.innerHTML = (ico ? ico + ' ' : '') + esc(d.user.name || '');
         }
+        updateQuestBadgesAndCelebrate(d);
         if (d.account_type === 'user' && !d.user.terms_accepted) {
           openFirstLoginTermsModal();
+        } else {
+          maybeStartFirstLoginTribute(d);
         }
       } else {
         if (wasAuthenticated && !forcedLogoutShown && (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) {
@@ -357,7 +361,7 @@
         if (adminBtn) adminBtn.hidden = true;
         if (userPill) userPill.hidden = true;
       }
-    } catch (_) {}
+    } catch (_) { return false; }
   }
 
   // Settings Modal (Recent Avatars + Avatar GIF + Upload + Quote + Change Password)
@@ -381,7 +385,7 @@
     const el = $('u-avt-picker');
     if (!el) return;
     el.innerHTML = gifAvatars.map(a =>
-      `<button type="button" class="avt-opt ${pickedAvatar === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}" title="${esc(a.name)}"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"></button>`
+      `<button type="button" class="avt-opt ${pickedAvatar === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}" title="${esc(a.name)}"><img src="${esc(a.preview_url || a.url)}" alt="${esc(a.name)}" loading="lazy" decoding="async"></button>`
     ).join('') || '<small class="note">Chưa có ảnh GIF trong gifavt/</small>';
     el.querySelectorAll('.avt-opt').forEach(b => b.onclick = () => {
       pickedAvatar = b.dataset.url;
@@ -420,7 +424,12 @@
     openSettingsBtn.addEventListener('click', async () => {
       closeDropdown();
       pickedAvatar = (meData && meData.user && meData.user.avatar) || '';
-      if ($('u-display-name')) $('u-display-name').value = (meData && meData.user && meData.user.name) || '';
+      if ($('u-display-name')) {
+        $('u-display-name').value = meData?.user?.name || '';
+        $('u-display-name').readOnly = meData?.user?.can_edit_name === false;
+        $('u-name-locked').hidden = !$('u-display-name').readOnly;
+      }
+      if ($('u-username')) $('u-username').value = meData?.user?.username || '';
       if ($('u-quote')) { $('u-quote').value = (meData && meData.user && meData.user.quote) || ''; updateQuoteCounter(); }
       if ($('u-cur-pw')) $('u-cur-pw').value = '';
       if ($('u-new-pw')) $('u-new-pw').value = '';
@@ -452,8 +461,9 @@
     if ($('user-settings-form')) $('user-settings-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = $('u-settings-msg');
-      const displayName = $('u-display-name') ? $('u-display-name').value.trim() : '';
-      if ($('u-display-name') && !displayName) { msg.style.color = '#b91c1c'; msg.textContent = 'Tên hiển thị không được để trống'; return; }
+      const nameInput = $('u-display-name');
+      const displayName = nameInput && !nameInput.readOnly ? nameInput.value.trim() : '';
+      if (nameInput && !nameInput.readOnly && !displayName) { msg.style.color = '#b91c1c'; msg.textContent = 'Tên hiển thị không được để trống'; return; }
       const quoteVal = $('u-quote') ? $('u-quote').value.trim() : '';
       if (countWords(quoteVal) > 50) { msg.style.color = '#b91c1c'; msg.textContent = 'Câu quote tối đa 50 từ'; return; }
       const curPw = $('u-cur-pw').value, newPw = $('u-new-pw').value;
@@ -486,6 +496,15 @@
         renderRecentAvatars();
         renderPicker();
         await syncPresence();
+        if (window._acvOnboardingAwaitingSetup && d.changed) {
+          window._acvOnboardingAwaitingSetup = false;
+          if (window.acvScreenTips && window.acvScreenTips.stopHintBeacon) window.acvScreenTips.stopHintBeacon();
+          fetch('/api/me/onboarding-done', { method: 'POST' }).catch(() => {});
+          setTimeout(() => {
+            settingsModal.hidden = true;
+            if (window.acvTribute) window.acvTribute.launchOptionalStudioTips();
+          }, 550);
+        }
       } catch (_) { msg.style.color = '#b91c1c'; msg.textContent = 'Không kết nối được server'; }
     });
   }
@@ -555,6 +574,7 @@
         if (r.ok) {
           if (meData && meData.user) meData.user.terms_accepted = true;
           bg.remove();
+          maybeStartFirstLoginTribute(meData);
           return;
         }
       } catch (_) {}
@@ -562,7 +582,265 @@
     };
   }
 
-  syncAuthBar();
+  /* ---------- Quests & Level-Up Notification System ---------- */
+  function updateQuestBadgesAndCelebrate(d) {
+    if (!d || !d.user) return;
+    const pend = Number(d.pending_quests || 0);
+    const topBadge = $('profile-notif-badge');
+    const ddBadge = $('quest-dd-badge');
+    if (topBadge) {
+      topBadge.hidden = pend <= 0;
+      topBadge.textContent = String(pend);
+    }
+    if (ddBadge) {
+      ddBadge.hidden = pend <= 0;
+      ddBadge.textContent = String(pend);
+    }
+    if ($('modal-quests') && !$('modal-quests').hidden) {
+      renderQuestsModal(d);
+    }
+    const uid = d.user.username || d.user.id || 'u';
+    const lvlKey = 'acv_seen_lvl_' + uid;
+    const qKey = 'acv_seen_q_' + uid;
+    const curLvl = Number(d.level || 1);
+    const doneIds = (d.quests || []).filter(q => q.done).map(q => q.id);
+    try {
+      const prevLvlRaw = localStorage.getItem(lvlKey);
+      const prevQRaw = localStorage.getItem(qKey);
+      if (prevQRaw !== null) {
+        const prevSet = new Set(JSON.parse(prevQRaw) || []);
+        const newlyDone = (d.quests || []).filter(q => q.done && !prevSet.has(q.id));
+        if (newlyDone.length && window.acvNotifyQuest) {
+          newlyDone.forEach(q => window.acvNotifyQuest(q.title, q.exp));
+        }
+      }
+      if (prevLvlRaw !== null) {
+        const prevLvl = parseInt(prevLvlRaw, 10) || 1;
+        if (curLvl > prevLvl && window.acvCelebrateLevelUp) {
+          window.acvCelebrateLevelUp(curLvl, d.level_title || 'Chuyên viên', Number(d.exp || 0));
+        }
+      }
+      localStorage.setItem(lvlKey, String(curLvl));
+      localStorage.setItem(qKey, JSON.stringify(doneIds));
+    } catch (_) {}
+  }
+
+  function runQuestAction(act) {
+    const qModal = $('modal-quests');
+    if (qModal) qModal.hidden = true;
+    if (act === 'settings_avatar' || act === 'settings_quote') {
+      if ($('btn-open-settings')) $('btn-open-settings').click();
+      if (act === 'settings_quote') setTimeout(() => { $('u-quote')?.focus(); }, 120);
+      return;
+    }
+    if (act === 'start_tips') {
+      if (window.acvScreenTips) window.acvScreenTips.start('studio');
+      return;
+    }
+    if (act === 'go_landing_3d') {
+      if (window.acvPageLoad) window.acvPageLoad.navigate('/landing?quest=3d');
+      else window.location.href = '/landing?quest=3d';
+      return;
+    }
+    if (act === 'go_preflight') {
+      const impBtn = document.querySelector('.nav-item[data-step="import"]');
+      if (impBtn) impBtn.click();
+      const det = document.querySelector('#sec-upload .advanced-grid details:last-child');
+      if (det) {
+        det.open = true;
+        det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+    if (act === 'go_import') {
+      const impBtn = document.querySelector('.nav-item[data-step="import"]');
+      if (impBtn) impBtn.click();
+      $('sec-upload')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (act === 'go_review') {
+      const revBtn = document.querySelector('.nav-item[data-step="review"]');
+      if (revBtn && !revBtn.disabled) {
+        revBtn.click();
+      } else {
+        const saved = document.querySelector('.saved-card');
+        if (saved) saved.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }
+
+  function renderQuestsModal(d) {
+    const hero = $('quests-hero');
+    const list = $('quests-list');
+    if (!hero || !list || !d) return;
+    const lvl = Number(d.level || 1);
+    const expTotal = Number(d.exp || 0);
+    const expIn = Number(d.exp_in_level || 0);
+    const expNext = Math.max(1, Number(d.exp_next || 50));
+    const pct = Math.min(100, Math.max(4, Math.round((expIn / expNext) * 100)));
+    const quests = d.quests || [];
+    const doneCnt = quests.filter(q => q.done).length;
+    hero.innerHTML = `
+      <div class="quests-hero-top">
+        <span class="quests-lvl-pill">${window.acvIcon ? window.acvIcon('crown') : ''} LV.${lvl} · ${esc(d.level_title || 'Tân binh')}</span>
+        <span class="quests-exp-txt">${expIn} / ${expNext} EXP (Tổng ${expTotal} · ${doneCnt}/${quests.length} nhiệm vụ)</span>
+      </div>
+      <div class="quests-bar"><i style="width:${pct}%"></i></div>`;
+    list.innerHTML = quests.map(q => {
+      const ico = window.acvIcon ? window.acvIcon(q.icon || 'bolt') : '';
+      const right = q.done
+        ? `<span class="quest-done-tag">${window.acvIcon ? window.acvIcon('check') : '✓'} Đã xong</span>`
+        : `<button type="button" class="quest-go-btn" data-qact="${esc(q.cta_action)}">${esc(q.cta_label || 'Làm ngay')} →</button>`;
+      return `<li class="quest-item ${q.done ? 'is-done' : ''}">
+        <div class="quest-left">
+          <span class="quest-ico">${ico}</span>
+          <div class="quest-info">
+            <div class="quest-title"><span>${esc(q.title)}</span><span class="quest-exp-pill">+${Number(q.exp || 0)} EXP</span></div>
+            <div class="quest-desc">${esc(q.desc)}</div>
+          </div>
+        </div>
+        ${right}
+      </li>`;
+    }).join('');
+    list.querySelectorAll('[data-qact]').forEach(btn => {
+      btn.onclick = () => runQuestAction(btn.dataset.qact);
+    });
+  }
+
+  function openQuestsModal() {
+    closeDropdown();
+    const m = $('modal-quests');
+    if (!m) return;
+    if (meData && meData.authenticated) renderQuestsModal(meData);
+    m.hidden = false;
+    syncAuthBar();
+  }
+  /* ---------- Announcements & First-Login Tribute Orchestration ---------- */
+  let tributeTriggered = false;
+  let cmsCache = null;
+
+  async function loadCmsPublic() {
+    if (window.acvTribute && window.acvTribute.fetchCms) {
+      cmsCache = await window.acvTribute.fetchCms(false);
+    } else {
+      try { const r = await fetch('/api/cms/public', { cache: 'no-store' }); if (r.ok) cmsCache = await r.json(); } catch (_) {}
+    }
+    updateAnnouncementBadge();
+    return cmsCache || {};
+  }
+
+  function updateAnnouncementBadge() {
+    const anns = (cmsCache && Array.isArray(cmsCache.announcements)) ? cmsCache.announcements : [];
+    let seenIds = [];
+    try { seenIds = JSON.parse(localStorage.getItem('acv_seen_anns') || '[]'); } catch (_) {}
+    const seenSet = new Set(seenIds);
+    const unread = anns.filter(a => !seenSet.has(a.id)).length;
+    const nb = $('notif-dd-badge');
+    if (nb) { nb.hidden = unread <= 0; nb.textContent = String(unread); }
+    const pendQ = Number((meData && meData.pending_quests) || 0);
+    const totalTop = unread + pendQ;
+    const topBadge = $('profile-notif-badge');
+    if (topBadge) { topBadge.hidden = totalTop <= 0; topBadge.textContent = String(totalTop); }
+  }
+
+  function openNotifsModal() {
+    closeDropdown();
+    const m = $('modal-notifications');
+    const list = $('notifs-list');
+    if (!m || !list) return;
+    const anns = (cmsCache && Array.isArray(cmsCache.announcements)) ? cmsCache.announcements : [];
+    if (!anns.length) {
+      list.innerHTML = '<li class="presence-empty">Hiện chưa có thông báo hệ thống nào.</li>';
+    } else {
+      list.innerHTML = anns.map(a => `
+        <li class="notif-card-item lvl-${esc(a.level || 'info')}">
+          <div class="notif-card-head">
+            <span>${esc(a.title)}</span>
+            <span class="notif-card-time">${esc((a.created_at || '').slice(0, 16))}</span>
+          </div>
+          <p class="notif-card-body">${esc(a.body)}</p>
+        </li>`).join('');
+      try { localStorage.setItem('acv_seen_anns', JSON.stringify(anns.map(a => a.id))); } catch (_) {}
+      updateAnnouncementBadge();
+    }
+    m.hidden = false;
+  }
+
+  async function maybeStartFirstLoginTribute(d) {
+    if (tributeTriggered || !d || !d.authenticated || !d.user) return;
+    if (!(window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) return;
+    const resetEp = Number(d.user.tips_reset_epoch || 0);
+    const seenEpKey = 'acv_tips_epoch_' + (d.user.id || d.user.username || 'me');
+    const seenEp = Number(localStorage.getItem(seenEpKey) || 0);
+    const tipsNeedReplay = resetEp > 0 && resetEp > seenEp;
+    const markTipsEpoch = () => {
+      if (resetEp > 0) {
+        try { localStorage.setItem(seenEpKey, String(resetEp)); } catch (_) {}
+      }
+    };
+
+    if (!d.user.tribute_seen) {
+      const cms = await loadCmsPublic();
+      if (!(cms && cms.tribute && cms.tribute.enabled === false)) {
+        tributeTriggered = true;
+        if (window.acvTribute && window.acvTribute.open) {
+          window.acvTribute.open({
+            userName: d.user.name || d.user.username || 'bạn',
+            replay: false,
+            onFinished: ({ requireSetup }) => {
+              if (meData && meData.user) meData.user.tribute_seen = true;
+              markTipsEpoch();
+              window.acvTribute.startPostTributeOnboarding(requireSetup && !(meData && meData.user && meData.user.onboarding_done));
+            },
+          });
+        }
+        return;
+      }
+    }
+
+    if (tipsNeedReplay) {
+      tributeTriggered = true;
+      markTipsEpoch();
+      await loadCmsPublic();
+      if (window.acvTribute && window.acvTribute.launchOptionalStudioTips) {
+        window.acvTribute.launchOptionalStudioTips();
+      } else if (window.acvScreenTips) {
+        window.acvScreenTips.start('studio');
+      }
+    }
+  }
+
+  function replayTribute() {
+    closeDropdown();
+    if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
+    if (window.acvTribute && window.acvTribute.open) {
+      window.acvTribute.open({
+        userName: (meData && meData.user && meData.user.name) || 'bạn',
+        replay: true,
+      });
+    }
+  }
+
+  if ($('btn-open-notifs')) $('btn-open-notifs').addEventListener('click', openNotifsModal);
+  if ($('btn-close-notifs')) $('btn-close-notifs').addEventListener('click', () => { $('modal-notifications').hidden = true; });
+  if ($('modal-notifications')) $('modal-notifications').addEventListener('click', (e) => { if (e.target === $('modal-notifications')) $('modal-notifications').hidden = true; });
+  if ($('btn-replay-tribute')) $('btn-replay-tribute').addEventListener('click', replayTribute);
+  if ($('btn-settings-tribute')) $('btn-settings-tribute').addEventListener('click', replayTribute);
+  if ($('btn-settings-tips')) $('btn-settings-tips').addEventListener('click', () => {
+    if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
+    if (window.acvScreenTips) window.acvScreenTips.start('studio');
+  });
+
+  if ($('btn-open-quests')) $('btn-open-quests').addEventListener('click', openQuestsModal);
+  if ($('btn-close-quests')) $('btn-close-quests').addEventListener('click', () => { $('modal-quests').hidden = true; });
+  if ($('modal-quests')) $('modal-quests').addEventListener('click', (e) => { if (e.target === $('modal-quests')) $('modal-quests').hidden = true; });
+  if ($('btn-screen-tips')) $('btn-screen-tips').addEventListener('click', () => { if (window.acvScreenTips) window.acvScreenTips.start('studio'); });
+  window.acvOpenQuests = openQuestsModal;
+  window.acvRefreshMe = () => { syncAuthBar(); syncPresence(); };
+
+  loadCmsPublic();
+  const initialAccount = syncAuthBar();
+  window.acvPageLoad?.track(initialAccount);
   syncPresence();
   setInterval(() => { if (!document.hidden) { syncAuthBar(); syncPresence(); } }, 8000);
 })();

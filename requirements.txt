@@ -1,6 +1,7 @@
 # Common API/detection runtime + AutoCVAT Landing/Admin QR
 # Inlined directly in root requirements.txt for Hugging Face Spaces compatibility
 fastapi
+huggingface_hub
 pydantic>=2,<3
 uvicorn
 python-multipart
@@ -10,4 +11,5 @@ PyYAML
 pandas
 tqdm
 requests
+scipy
 segno

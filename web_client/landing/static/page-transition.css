@@ -1,0 +1,364 @@
+/* Unified 60fps Pure-Compositor Page Transition: Crack The Egg + 2-line IT meme + Exact Intro Bar & Mascot Runners */
+.acv-page-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background-color: #fffbeb;
+  background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+  background-size: 16px 16px;
+  overflow: hidden;
+  contain: strict;
+  color: #0f172a;
+  font: 800 15px/1.5 Manrope, system-ui, -apple-system, sans-serif;
+  opacity: 1;
+  will-change: opacity;
+  transition: opacity 520ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.acv-page-transition[data-phase="entering-out"] {
+  opacity: 0;
+  transition-duration: 220ms;
+}
+
+.acv-page-transition[data-phase="entering-out"] .acv-transition-shell {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(.97);
+  transition-duration: 220ms;
+}
+
+.acv-page-transition[data-phase="outgoing"],
+.acv-page-transition[data-phase="leaving"] {
+  pointer-events: none;
+}
+
+.acv-page-transition[data-phase="leaving"] {
+  opacity: 0;
+}
+
+.acv-page-transition[data-phase="leaving"] .acv-transition-shell {
+  transform: translate3d(0, -14px, 0) scale(1.03);
+  opacity: 0;
+}
+
+.acv-transition-shell {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: min(580px, 92vw);
+  justify-items: center;
+  gap: 13px;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transition:
+    transform 480ms cubic-bezier(.22, 1, .36, 1),
+    opacity 420ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.acv-transition-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  background: #0f172a;
+  color: #fbbf24;
+  border: 2px solid #000000;
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 #000000;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: .2px;
+}
+
+/* ---------- Crack The Egg stage (kích thước 1:1 với loading tương tác 260×190) ---------- */
+.acv-egg-art {
+  width: 260px;
+  height: 190px;
+  user-select: none;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.acv-egg-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+.acv-egg-svg .acv-crack-1,
+.acv-egg-svg .acv-crack-2 {
+  opacity: 0;
+  transition: opacity .24s ease;
+}
+.acv-page-transition.crack-1 .acv-crack-1 { opacity: 1; }
+.acv-page-transition.crack-2 .acv-crack-1,
+.acv-page-transition.crack-2 .acv-crack-2 { opacity: 1; }
+
+.acv-egg-svg .acv-egg-top,
+.acv-egg-svg .acv-egg-bot {
+  transform-origin: 118px 114px;
+  animation: acvEggWobble .7s ease-in-out infinite;
+}
+@keyframes acvEggWobble {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+
+.acv-egg-svg .acv-hammer {
+  transform-origin: 180px 142px;
+  transform: rotate(22deg);
+}
+
+.acv-egg-svg .acv-egg-boom,
+.acv-egg-svg .acv-egg-shards {
+  opacity: 0;
+  transform-origin: 118px 100px;
+  transform: scale(.3);
+}
+
+.acv-page-transition.is-smash .acv-egg-art { animation: acvEggShake .32s ease .14s; }
+.acv-page-transition.is-smash .acv-hammer { animation: acvHammerHit .42s cubic-bezier(.35, 0, .2, 1) forwards; }
+.acv-page-transition.is-smash .acv-egg-top { animation: acvEggTopFly .52s cubic-bezier(.15, .85, .3, 1) .14s forwards; }
+.acv-page-transition.is-smash .acv-egg-bot { animation: acvEggBotDrop .42s ease .14s forwards; }
+.acv-page-transition.is-smash .acv-egg-boom { animation: acvBoomPop .45s cubic-bezier(.2, 1.2, .3, 1) .14s forwards; }
+.acv-page-transition.is-smash .acv-egg-shards { animation: acvShardsFly .55s ease-out .14s forwards; }
+
+@keyframes acvHammerHit {
+  0%   { transform: rotate(22deg); }
+  30%  { transform: rotate(42deg); }
+  52%  { transform: rotate(-56deg); }
+  72%  { transform: rotate(-44deg); }
+  100% { transform: rotate(-48deg); }
+}
+@keyframes acvEggTopFly {
+  0%   { transform: translate(0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate(-26px, -36px) rotate(-28deg); opacity: 0; }
+}
+@keyframes acvEggBotDrop {
+  0%   { transform: scale(1, 1); }
+  40%  { transform: scale(1.12, .88); }
+  100% { transform: translate(12px, 10px) rotate(12deg); opacity: .75; }
+}
+@keyframes acvBoomPop {
+  0%   { opacity: 0; transform: scale(.25) rotate(-12deg); }
+  55%  { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes acvShardsFly {
+  0%   { opacity: 1; transform: scale(.6); }
+  100% { opacity: 0; transform: scale(1.55) translateY(-18px); }
+}
+@keyframes acvEggShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-6px, 4px, 0); }
+  50% { transform: translate3d(6px, -4px, 0); }
+  75% { transform: translate3d(-4px, 2px, 0); }
+}
+
+/* Quote card nhỏ gọn hơn chút, căn giữa toàn bộ chữ và nội dung trong box */
+.acv-transition-quote {
+  position: relative;
+  width: min(480px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 20px 15px;
+  background: #ffffff;
+  border: 2.5px solid #000000;
+  border-radius: 6px;
+  box-shadow: 5px 5px 0 #000000;
+  text-align: center;
+}
+
+.acv-quote-ic {
+  position: absolute;
+  top: 9px;
+  left: 11px;
+  width: 20px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.acv-quote-text {
+  font-size: clamp(13.5px, 1.35vw, 15.5px);
+  font-weight: 800;
+  line-height: 1.5;
+  color: #0f172a;
+  white-space: normal;
+  padding: 0 18px;
+}
+
+.acv-quote-text del {
+  color: #64748b;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  font-weight: 700;
+}
+
+.acv-quote-text mark {
+  background: linear-gradient(transparent 54%, #fbbf24 54% 94%, transparent 94%);
+  color: #0f172a;
+  padding: 0 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* ---------- Exact Interactive Intro Bar + 4 Mascot Runners (1:1 với loading tương tác 360px × 18px) ---------- */
+.acv-bar-section {
+  width: min(360px, calc(100vw - 36px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.acv-runners {
+  position: relative;
+  width: 100%;
+  height: 34px;
+  overflow: hidden;
+  margin-bottom: 2px;
+}
+
+.acv-runner-pack {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  will-change: transform;
+}
+
+.acv-page-transition .mascot { position: relative; flex: none; }
+.acv-page-transition .m-bot { width: 22px; height: 28px; animation: acvRunBob .28s ease-in-out infinite alternate; }
+.acv-page-transition .m-bot.m-hy { animation-delay: .09s; }
+.acv-page-transition .m-bot.m-man { animation-delay: .18s; }
+.acv-page-transition .m-bot .m-ant {
+  position: absolute; top: 0; left: 9px; width: 4px; height: 5px;
+  background: #000000; border-radius: 1px;
+}
+.acv-page-transition .m-bot .m-body {
+  position: absolute; top: 4px; left: 0; width: 22px; height: 18px;
+  border: 2.5px solid #000000; border-radius: 3px; background: #ffffff;
+  display: flex; align-items: center; justify-content: flex-end; gap: 3px; padding-right: 3px;
+  box-sizing: border-box;
+}
+.acv-page-transition .m-bot.m-full .m-body { background: #86efac; }
+.acv-page-transition .m-bot.m-hy .m-body { background: #fdba74; }
+.acv-page-transition .m-bot.m-man .m-body { background: #1e293b; border-color: #000000; box-shadow: inset 0 0 0 2px #ef4444; }
+.acv-page-transition .m-eye { display: inline-block; width: 3px; height: 5px; background: #000000; border-radius: 1px; }
+.acv-page-transition .m-bot.m-man .m-eye { background: #ffffff; }
+.acv-page-transition .m-leg {
+  position: absolute; bottom: 0; width: 5px; height: 6px; background: #000000; border-radius: 1px;
+  animation: acvLegRun .24s steps(2) infinite;
+}
+.acv-page-transition .m-leg.l { left: 4px; }
+.acv-page-transition .m-leg.r { right: 4px; animation-delay: .12s; }
+
+.acv-page-transition .m-shroom { width: 22px; height: 22px; margin-left: 6px; animation: acvRunBob .24s ease-in-out infinite alternate; }
+.acv-page-transition .m-shroom .m-cap {
+  position: absolute; top: 0; left: 0; width: 22px; height: 13px;
+  background: #ef4444; border: 2.5px solid #000000; border-radius: 12px 12px 4px 4px;
+  display: flex; justify-content: space-around; align-items: center; padding: 0 3px;
+  box-sizing: border-box;
+}
+.acv-page-transition .m-shroom .m-cap i { display: block; width: 4px; height: 4px; border-radius: 50%; background: #ffffff; }
+.acv-page-transition .m-shroom .m-stem {
+  position: absolute; bottom: 0; left: 4px; width: 14px; height: 11px;
+  background: #fef3c7; border: 2px solid #000000; border-radius: 2px 2px 4px 4px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 2px;
+  box-sizing: border-box;
+}
+.acv-page-transition .m-shroom .m-eye { width: 2.5px; height: 4px; }
+.acv-page-transition.is-smash .mascot { animation: acvMascotCheer .35s ease infinite alternate; }
+
+@keyframes acvRunBob { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-4px) rotate(3deg); } }
+@keyframes acvLegRun { 0% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes acvMascotCheer { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+
+.acv-intro-bar {
+  width: 100%;
+  height: 18px;
+  background: #ffffff;
+  border: 2.5px solid #000000;
+  border-radius: 4px;
+  box-shadow: 3px 3px 0 #000000;
+  overflow: hidden;
+}
+
+.acv-intro-bar > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: repeating-linear-gradient(45deg, #fbbf24 0 10px, #f59e0b 10px 20px);
+  border-right: 2px solid #000000;
+}
+
+.acv-transition-pct {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+
+.acv-page-transition[data-phase="error"] .acv-bar-section {
+  display: none;
+}
+
+.acv-transition-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.acv-transition-actions[hidden] {
+  display: none;
+}
+
+.acv-transition-actions button {
+  cursor: pointer;
+  font: inherit;
+  font-size: 13.5px;
+  padding: 6px 14px;
+  background: #ffffff;
+  color: #000000;
+  border: 2px solid #000000;
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+.acv-transition-actions [data-retry] {
+  background: #fbbf24;
+}
+
+@media (max-width: 540px) {
+  .acv-page-transition { padding: 14px; }
+  .acv-transition-shell { width: 100%; gap: 10px; }
+  .acv-egg-art { width: 158px; height: 114px; }
+  .acv-transition-quote { padding: 13px 14px 12px; gap: 10px; box-shadow: 4px 4px 0 #000000; }
+  .acv-quote-ic { width: 22px; height: 17px; }
+  .acv-quote-text { font-size: 13.5px; line-height: 1.45; }
+  .acv-runners { height: 30px; }
+  .acv-intro-bar { height: 15px; }
+  .acv-transition-pct { min-width: 38px; font-size: 12.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acv-page-transition,
+  .acv-transition-shell {
+    transition: none;
+    transform: none;
+  }
+  .acv-egg-svg *,
+  .acv-page-transition .mascot,
+  .acv-page-transition .m-leg {
+    animation: none !important;
+  }
+}

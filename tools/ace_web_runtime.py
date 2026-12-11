@@ -75,6 +75,28 @@ def installed(root, manifest):
     return all((Path(root)/r['path']).is_file() and sha(Path(root)/r['path']) == r['sha256'] for r in manifest['files'])
 
 
+def install_from_space(root, space_id, manifest):
+    from huggingface_hub import hf_hub_download
+
+    for row in manifest['files']:
+        destination = Path(root) / row['path']
+        if destination.is_file() and sha(destination) == row['sha256']:
+            continue
+        print(f"[AutoCVAT HF] Fetching {row['path']} from {space_id}", flush=True)
+        source = Path(hf_hub_download(repo_id=space_id, repo_type='space', filename=row['path']))
+        if source.stat().st_size != row['bytes'] or sha(source) != row['sha256']:
+            raise ValueError(f"ACE runtime file from {space_id} failed verification: {row['path']}")
+
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=destination.parent, prefix='.ace-install-', delete=False) as stream:
+            temp = Path(stream.name)
+        try:
+            shutil.copyfile(source, temp)
+            temp.replace(destination)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
 def install(root, archive, manifest):
     root, archive = Path(root).resolve(), Path(archive)
     if sha(archive) != manifest['archive_sha256'] or archive.stat().st_size != manifest['archive_bytes']:

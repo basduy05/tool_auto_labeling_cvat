@@ -26,11 +26,12 @@ import sys
 import threading
 import time
 import urllib.request
+from functools import lru_cache
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import segno
 
@@ -51,9 +52,13 @@ USER_ONLINE_KEY = "autocvat_qr:user_online"
 AUDIT_KEY = "autocvat_qr:audit"
 STUDIO_EVENTS_KEY = "autocvat_qr:studio_events"
 TEAM_NOTICE_KEY = "autocvat_qr:team_notice"
+CMS_KEY = "autocvat_qr:cms"
+TRIBUTE_LOG_KEY = "autocvat_qr:tribute_logs"
 ONLINE_TTL = 20  # giay: nguoi dung duoc tinh la dang xem truc tuyen
 SESSION_TTL = 86400  # 24 gio (1 ngay): tu dong dang xuat sau 1 ngay
 GIF_AVATARS_DIR = ROOT / "gifavt"
+AVATAR_PREVIEWS = "avatar-previews/v1"
+LFS_POINTER = re.compile(rb"version https://git-lfs\.github\.com/spec/v1\r?\noid sha256:([a-f0-9]{64})\r?\nsize ([0-9]+)\r?\n?")
 
 BUILTIN_ROLES = [
     {"id": "annotator", "name": "Người gán nhãn", "is_admin": False, "builtin": True},
@@ -102,6 +107,144 @@ DEFAULT_TEAM = [
                "plot_v223.py: Fig. 2 (ranh giới CLC), Fig. 3 (không gian LIUS), đường mAP",
                "Tích hợp OC-cost (MIT, pot) & Cleanlab ObjectLab adapter (Apache-2.0)"]},
 ]
+
+
+_OLD_LEADER_MSG_PREFIX = "Thay mặt Team A-005 (Crack The Egg), tôi xin gửi lời cảm ơn chân thành nhất"
+
+
+def _default_cms() -> dict:
+    return {
+        "announcements": [
+            {
+                "id": "ann_welcome",
+                "title": "Chào mừng đến với AutoCVAT Studio v2.23!",
+                "body": "Hệ thống chấm điểm nhãn tiền xử lý theo phương pháp PAL (CVPR 2026) đã sẵn sàng. Hãy hoàn thành các nhiệm vụ để nhận EXP và thăng hạng nhé!",
+                "level": "info",
+                "active": True,
+                "created_at": "2026-12-11 09:00:00",
+            }
+        ],
+        "tribute": {
+            "enabled": True,
+            "require_setup": True,
+            "members": [
+                {"name": "Nguyễn Bá Duy", "code": "2A202603192", "photo": "/static/team/duy.jpg"},
+                {"name": "Hoàng Nhật Anh", "code": "2A202603183", "photo": "/static/team/nhatanh.jpg"},
+                {"name": "Nguyễn Đức Cường", "code": "2A202603040", "photo": "/static/team/cuong.jpg"},
+                {"name": "Phạm Mạnh Hùng", "code": "2A202603240", "photo": "/static/team/hung.jpg"},
+                {"name": "Đỗ Huy Kiên", "code": "2A202603216", "photo": "/static/team/kien.jpg"},
+            ],
+            "leader_name": "Nguyễn Bá Duy",
+            "leader_title": "Đôi lời cảm ơn gửi Vingroup, VinUniversity & AI Thực Chiến",
+            "leader_msg": "Thay mặt các bạn trong nhóm A-005 (Crack The Egg), em xin gửi lời cảm ơn chân thành tới Vingroup, Trường Đại học VinUniversity và chương trình AI Thực Chiến (AI in Action).\nTrước khi tham gia chương trình, tụi em chủ yếu mới dừng ở lý thuyết. Nhờ có cơ hội được chạm vào bài toán thật và dữ liệu thật, em cùng các bạn mới hiểu rõ hơn khi đưa AI ra thực tế sẽ vướng ở đâu và cần làm cẩn thận từ những điều nhỏ nhất như thế nào. AutoCVAT Studio vẫn còn nhiều điểm có thể hoàn thiện thêm, nhưng đó là toàn bộ tâm huyết mà 5 tụi em đã cố gắng hết sức trong suốt chặng đường vừa qua.",
+            "mentor_name": "Anh Doãn Thái Kiên",
+            "mentor_title": "Cảm ơn anh Mentor Doãn Thái Kiên",
+            "mentor_msg": "Em và cả nhóm cũng muốn gửi một lời cảm ơn thật đặc biệt tới anh Doãn Thái Kiên — người anh, người mentor đã luôn kiên nhẫn đồng hành cùng tụi em từ những ngày đầu.\nCó những lúc nhóm bị rối hướng, loay hoay mãi không ra cách xử lý hay gặp lỗi sát giờ, anh vẫn luôn dành thời gian lắng nghe, góp ý thẳng thắn và kịp thời định hướng để tụi em quay lại đúng quỹ đạo. Nếu không có những lời nhắc đúng lúc và sự tin tưởng của anh, có lẽ tụi em đã khó có thể đi trọn hành trình này cùng nhau.",
+            "invite_title": "Cảm ơn {user} đã ghé thăm AutoCVAT Studio",
+            "invite_msg": "Cảm ơn {user} đã dành chút thời gian đọc những dòng tâm sự nhỏ này của nhóm em. Mong rằng AutoCVAT Studio sẽ giúp việc chấm điểm và duyệt nhãn của {user} nhẹ nhàng hơn phần nào. Mời {user} cùng tụi em bắt đầu khám phá nhé!",
+        },
+        "tips_overrides": {},
+        "tips_reset_epoch": 0,
+    }
+
+
+def load_cms() -> dict:
+    base = _default_cms()
+    raw = STORE.get(CMS_KEY)
+    if not isinstance(raw, dict):
+        return base
+    if isinstance(raw.get("announcements"), list):
+        base["announcements"] = raw["announcements"]
+    if isinstance(raw.get("tribute"), dict):
+        t = dict(base["tribute"])
+        raw_t = raw["tribute"]
+        # Tu dong nang cap noi dung mac dinh cu (xung "toi") sang ban moi mem mong (xung "em") neu Admin chua tu sua
+        is_legacy_default = str(raw_t.get("leader_msg") or "").startswith(_OLD_LEADER_MSG_PREFIX)
+        if is_legacy_default:
+            t["enabled"] = bool(raw_t.get("enabled", True))
+            t["require_setup"] = bool(raw_t.get("require_setup", True))
+            if isinstance(raw_t.get("members"), list) and raw_t["members"]:
+                t["members"] = raw_t["members"]
+        else:
+            t.update({k: v for k, v in raw_t.items() if v is not None})
+            if isinstance(raw_t.get("members"), list) and raw_t["members"]:
+                t["members"] = raw_t["members"]
+        base["tribute"] = t
+    if isinstance(raw.get("tips_overrides"), dict):
+        base["tips_overrides"] = raw["tips_overrides"]
+    base["tips_reset_epoch"] = int(raw.get("tips_reset_epoch") or 0)
+    return base
+
+
+def build_tribute_user_stats(st: dict, logs: list[dict]) -> list[dict]:
+    by_key: dict[str, dict] = {}
+    for l in logs:
+        uk = str(l.get("username") or "").strip().lower()
+        nk = str(l.get("user") or "").strip().lower()
+        for k in {x for x in (uk, nk) if x}:
+            rec = by_key.setdefault(k, {"cnt": 0, "sec": 0.0, "last": ""})
+            rec["cnt"] += 1
+            rec["sec"] += float(l.get("total_sec") or 0.0)
+            if not rec["last"] and l.get("t"):
+                rec["last"] = str(l.get("t"))
+    out = []
+    for u in (st.get("users") or []):
+        if u.get("status") != "approved":
+            continue
+        un = (u.get("username") or "").strip().lower()
+        nm = (u.get("name") or "").strip().lower()
+        lg = by_key.get(un) or by_key.get(nm) or {}
+        vc = max(int(u.get("tribute_views") or 0), int(lg.get("cnt") or 0))
+        rinfo = role_info(st, u.get("role") or "annotator")
+        out.append({
+            "target": "user:" + u["id"],
+            "name": u.get("name") or u.get("username") or "User",
+            "username": u.get("username") or "",
+            "role_label": rinfo["name"],
+            "tribute_seen": bool(u.get("tribute_seen_at")),
+            "onboarding_done": bool(u.get("onboarding_done_at")),
+            "view_count": vc,
+            "total_sec": round(float(lg.get("sec") or 0.0), 1),
+            "last_at": u.get("tribute_last_at") or lg.get("last") or u.get("tribute_seen_at") or "",
+        })
+    for k in (st.get("admin_keys") or []):
+        un = _admin_username(k).strip().lower()
+        nm = (k.get("label") or "").strip().lower()
+        lg = by_key.get(un) or by_key.get(nm) or {}
+        vc = max(int(k.get("tribute_views") or 0), int(lg.get("cnt") or 0))
+        out.append({
+            "target": "admin:" + k["id"],
+            "name": k.get("label") or "Admin",
+            "username": _admin_username(k),
+            "role_label": "Toàn quyền" if k.get("role") == "owner" else "Thành viên quản trị",
+            "tribute_seen": bool(k.get("tribute_seen_at")),
+            "onboarding_done": bool(k.get("onboarding_done_at")),
+            "view_count": vc,
+            "total_sec": round(float(lg.get("sec") or 0.0), 1),
+            "last_at": k.get("tribute_last_at") or lg.get("last") or k.get("tribute_seen_at") or "",
+        })
+    out.sort(key=lambda x: (-x["view_count"], x["name"].lower()))
+    return out
+
+
+def save_cms(data: dict) -> dict:
+    STORE.put(CMS_KEY, data)
+    return data
+
+
+def get_tribute_logs() -> list[dict]:
+    raw = STORE.get(TRIBUTE_LOG_KEY)
+    return list(raw)[::-1] if isinstance(raw, list) else []
+
+
+def append_tribute_log(entry: dict) -> None:
+    try:
+        raw = STORE.get(TRIBUTE_LOG_KEY)
+        cur = list(raw) if isinstance(raw, list) else []
+        cur.append(entry)
+        STORE.put(TRIBUTE_LOG_KEY, cur[-300:])
+    except Exception:
+        pass
 
 
 def _default_state() -> dict:
@@ -410,7 +553,7 @@ def get_admin_from_cookie(st: dict, cookie_header: str) -> dict | None:
                 return k
     if st.get("admin_keys"):
         return st["admin_keys"][0]
-    return {"id": "env", "label": "Admin", "role": "owner"}
+    return {"id": "env", "label": "Admin", "role": "owner", "quote": st.get("env_admin_quote", "")}
 
 
 def all_roles(st: dict) -> list[dict]:
@@ -538,16 +681,145 @@ EXP_WEIGHTS = {
     "Gửi CVAT": 30,
     "Chấm toàn bộ": 20,
     "Lưu bản nháp": 15,
+    "Duyệt gợi ý PAL5": 15,
     "Tải dataset": 15,
     "Nhập từ CVAT": 15,
     "Chấm điểm ảnh": 10,
     "Xuất kết quả": 10,
     "Đối soát CVAT": 10,
+    "Hoàn thành hướng dẫn": 10,
+    "Xem mô phỏng 3D": 10,
     "Mở dataset": 5,
     "Kiểm tra CVAT": 5,
+    "Kết nối CVAT": 5,
     "Kiểm tra cấu hình": 5,
     "Cập nhật hồ sơ": 5,
 }
+ONE_TIME_EXP_ACTIONS = {"Hoàn thành hướng dẫn", "Xem mô phỏng 3D"}
+
+
+def _user_event_stats(evs: list[dict], uname: str, display_name: str) -> tuple[dict, set[str]]:
+    keys = {k.strip().lower() for k in (uname or "", display_name or "") if k and k.strip()}
+    info = {"count": 0, "exp": 0, "drafts": 0, "cvat": 0, "scores": 0}
+    ok_actions: set[str] = set()
+    one_time_seen: set[str] = set()
+    for ev in evs:
+        ev_keys = {str(ev.get("username") or "").strip().lower(), str(ev.get("user") or "").strip().lower()}
+        if not (keys & ev_keys):
+            continue
+        act = ev.get("action") or ""
+        ev_status = ev.get("status") or ("error" if act.startswith("Lỗi") else "ok")
+        is_ok = (ev_status == "ok")
+        info["count"] += 1
+        if is_ok:
+            ok_actions.add(act)
+            if act in ONE_TIME_EXP_ACTIONS:
+                if act not in one_time_seen:
+                    one_time_seen.add(act)
+                    info["exp"] += EXP_WEIGHTS.get(act, 0)
+            else:
+                info["exp"] += EXP_WEIGHTS.get(act, 0)
+            if act in ("Lưu bản nháp", "Duyệt gợi ý PAL5"):
+                info["drafts"] += 1
+            elif act == "Gửi CVAT":
+                info["cvat"] += 1
+            elif act in ("Chấm điểm ảnh", "Chấm toàn bộ"):
+                info["scores"] += 1
+    return info, ok_actions
+
+
+def compute_user_quests_and_level(account: dict, uname: str, display_name: str) -> dict:
+    raw_evs = STORE.get(STUDIO_EVENTS_KEY)
+    evs = list(raw_evs) if isinstance(raw_evs, list) else []
+    info, ok_actions = _user_event_stats(evs, uname, display_name)
+    lvl_info = compute_user_exp_level(info)
+    hist = account.get("history") or []
+    changed_avatar = any(str(h.get("field") or "").lower() == "avatar" for h in hist if isinstance(h, dict)) or bool(account.get("recent_avatars"))
+    has_quote = bool(str(account.get("quote") or "").strip())
+    quests = [
+        {
+            "id": "avatar",
+            "title": "Thay đổi Avatar cá nhân",
+            "desc": "Chọn một GIF Shin-chan yêu thích hoặc tải ảnh đại diện từ máy.",
+            "exp": 5,
+            "icon": "user",
+            "done": changed_avatar,
+            "cta_label": "Đổi Avatar",
+            "cta_action": "settings_avatar",
+        },
+        {
+            "id": "quote",
+            "title": "Viết câu Quote cá nhân",
+            "desc": "Thêm một câu châm ngôn ngắn (tối đa 50 từ) hiển thị trên thẻ thành viên.",
+            "exp": 5,
+            "icon": "scroll",
+            "done": has_quote,
+            "cta_label": "Viết Quote",
+            "cta_action": "settings_quote",
+        },
+        {
+            "id": "tips",
+            "title": "Hoàn thành hướng dẫn Screen Tips",
+            "desc": "Đi hết các bước chỉ dẫn trực quan để nắm rõ mọi tính năng trên giao diện.",
+            "exp": 10,
+            "icon": "sparkles",
+            "done": "Hoàn thành hướng dẫn" in ok_actions,
+            "cta_label": "Xem hướng dẫn",
+            "cta_action": "start_tips",
+        },
+        {
+            "id": "sim3d",
+            "title": "Khám phá Mô phỏng 3D trên Landing",
+            "desc": "Xem hoạt cảnh mô phỏng 3D luồng Active Learning & PAL trên trang giới thiệu.",
+            "exp": 10,
+            "icon": "cube",
+            "done": "Xem mô phỏng 3D" in ok_actions,
+            "cta_label": "Xem 3D",
+            "cta_action": "go_landing_3d",
+        },
+        {
+            "id": "preflight",
+            "title": "Kiểm tra cấu hình Model AI",
+            "desc": "Mở mục Cấu hình model ở Bước 01 và bấm Kiểm tra lại cấu hình.",
+            "exp": 5,
+            "icon": "sliders",
+            "done": "Kiểm tra cấu hình" in ok_actions,
+            "cta_label": "Kiểm tra ngay",
+            "cta_action": "go_preflight",
+        },
+        {
+            "id": "dataset",
+            "title": "Tải lên hoặc mở 1 Bộ dữ liệu",
+            "desc": "Tải ảnh/nhãn lên Studio hoặc mở một bộ dữ liệu có sẵn để bắt đầu.",
+            "exp": 15,
+            "icon": "upload-img",
+            "done": bool(ok_actions & {"Tải dataset", "Mở dataset", "Nhập từ CVAT"}),
+            "cta_label": "Nhập dữ liệu",
+            "cta_action": "go_import",
+        },
+        {
+            "id": "score",
+            "title": "Chấm điểm ảnh bằng PAL5 / YOLO11s",
+            "desc": "Chạy chấm điểm tự động cho 1 ảnh hoặc toàn bộ bộ dữ liệu ở Bước 02.",
+            "exp": 10,
+            "icon": "bolt",
+            "done": bool(ok_actions & {"Chấm điểm ảnh", "Chấm toàn bộ"}),
+            "cta_label": "Chấm điểm",
+            "cta_action": "go_review",
+        },
+        {
+            "id": "draft",
+            "title": "Duyệt & Lưu ít nhất 1 Bản nháp",
+            "desc": "Xác nhận tuyến Full/Hybrid/Manual và lưu bản nháp đã duyệt thành công.",
+            "exp": 15,
+            "icon": "check",
+            "done": bool(ok_actions & {"Lưu bản nháp", "Duyệt gợi ý PAL5"}),
+            "cta_label": "Duyệt nhãn",
+            "cta_action": "go_review",
+        },
+    ]
+    pending_count = sum(1 for q in quests if not q["done"])
+    return {**lvl_info, "quests": quests, "pending_quests": pending_count}
 
 
 def compute_user_exp_level(ev_info: dict, has_avt: bool = False, has_quote: bool = False) -> dict:
@@ -695,8 +967,17 @@ def resolve_admin_caller(st: dict, header_key: str, cookie_header: str) -> dict 
         return info
     usr = get_user_from_cookie(st, cookie_header)
     if usr and is_role_admin(st, usr.get("role") or "annotator"):
-        return {"id": "u_" + usr["id"], "label": usr["name"], "hash": usr.get("hash", ""), "role": "owner", "is_user_admin": True, "avatar": usr.get("avatar") or ""}
+        return {"id": "u_" + usr["id"], "label": usr["name"], "username": usr["username"], "hash": usr.get("hash", ""), "role": "owner", "is_user_admin": True, "can_edit_name": not _admin_created_user(usr), "avatar": usr.get("avatar") or "", "quote": usr.get("quote") or ""}
     return None
+
+
+def _admin_created_user(user: dict) -> bool:
+    if "created_by_admin" in user:
+        return bool(user["created_by_admin"])
+    # Legacy self-signups accepted the terms at the same time as registration.
+    return bool(user.get("reviewed_by") and (
+        not user.get("terms_accepted_at") or user["terms_accepted_at"] != user.get("created_at")
+    ))
 
 
 def has_studio_access(cookie_header: str) -> bool:
@@ -723,7 +1004,7 @@ def check_admin_info(st: dict, key: str) -> dict | None:
         return None
     env_key = os.environ.get("ADMIN_KEY")
     if env_key and secrets.compare_digest(key, env_key):
-        return {"id": "env", "label": "ADMIN_KEY (env)", "hash": "", "role": "owner"}
+        return {"id": "env", "label": "ADMIN_KEY (env)", "hash": "", "role": "owner", "quote": st.get("env_admin_quote", "")}
     h = hash_key(st, key)
     for k in st["admin_keys"]:
         if secrets.compare_digest(h, k["hash"]):
@@ -762,9 +1043,38 @@ def list_gif_avatars() -> list[dict]:
     out = []
     for p in sorted(GIF_AVATARS_DIR.iterdir(), key=lambda x: x.name.lower()):
         if p.is_file() and p.suffix.lower() in (".gif", ".png", ".jpg", ".jpeg", ".webp"):
-            from urllib.parse import quote
-            out.append({"name": p.stem, "file": p.name, "url": f"/avatars/{quote(p.name)}"})
+            avatar = {"name": p.stem, "file": p.name, "url": f"/avatars/{quote(p.name)}"}
+            preview = f"{AVATAR_PREVIEWS}/{p.stem}.webp"
+            if (STATIC / preview).is_file():
+                avatar["preview_url"] = f"/static/{quote(preview)}"
+            out.append(avatar)
     return out
+
+
+@lru_cache(maxsize=16)
+def _download_space_avatar(space_id: str, name: str, expected_hash: bytes, size: int) -> bytes:
+    from httpx import HTTPError
+    from huggingface_hub import hf_hub_download
+
+    try:
+        cached = hf_hub_download(repo_id=space_id, repo_type="space", filename=f"gifavt/{name}")
+    except HTTPError as exc:
+        raise OSError("Could not download avatar from the Space repository") from exc
+    body = Path(cached).read_bytes()
+    if len(body) != size or hashlib.sha256(body).hexdigest().encode("ascii") != expected_hash:
+        raise OSError("Space avatar does not match its Git LFS pointer")
+    return body
+
+
+def _read_avatar(path: Path) -> bytes:
+    body = path.read_bytes()
+    if not body.startswith(b"version https://git-lfs.github.com/spec/"):
+        return body
+    pointer = LFS_POINTER.fullmatch(body)
+    space_id = os.environ.get("HF_SPACE_ID") or os.environ.get("SPACE_ID")
+    if pointer is None or not space_id:
+        raise OSError("Avatar Git LFS content is unavailable")
+    return _download_space_avatar(space_id, path.name, pointer[1], int(pointer[2]))
 
 
 def _random_gif_avatar() -> str:
@@ -821,18 +1131,24 @@ def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> 
         act = ev.get("action") or ""
         ev_status = ev.get("status") or ("error" if act.startswith("Lỗi") else "ok")
         is_ok = (ev_status == "ok")
-        gain = EXP_WEIGHTS.get(act, 0) if is_ok else 0
+        base_gain = EXP_WEIGHTS.get(act, 0) if is_ok else 0
         keys_seen = set()
         for key_k in (ev.get("username") or "", ev.get("user") or ""):
             kl = key_k.strip().lower()
             if not kl or kl in keys_seen:
                 continue
             keys_seen.add(kl)
-            info = ev_by_user.setdefault(kl, {"count": 0, "exp": 0, "drafts": 0, "cvat": 0, "scores": 0, "last_action": "", "last_t": "", "last_status": ""})
+            info = ev_by_user.setdefault(kl, {"count": 0, "exp": 0, "drafts": 0, "cvat": 0, "scores": 0, "last_action": "", "last_t": "", "last_status": "", "_ot": set()})
             info["count"] += 1
-            info["exp"] += gain
+            if base_gain:
+                if act in ONE_TIME_EXP_ACTIONS:
+                    if act not in info["_ot"]:
+                        info["_ot"].add(act)
+                        info["exp"] += base_gain
+                else:
+                    info["exp"] += base_gain
             if is_ok:
-                if act == "Lưu bản nháp":
+                if act in ("Lưu bản nháp", "Duyệt gợi ý PAL5"):
                     info["drafts"] += 1
                 elif act == "Gửi CVAT":
                     info["cvat"] += 1
@@ -976,6 +1292,10 @@ def team_rev(team: list[dict]) -> str:
 
 def _clean_text(v, n: int) -> str:
     return str(v or "").strip()[:n]
+
+
+def _clean_quote(value) -> str:
+    return "\n".join(" ".join(line.split()) for line in str(value or "").splitlines()).strip()
 
 
 def initials(name: str) -> str:
@@ -1281,7 +1601,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if not headers or "Cache-Control" not in headers:
+            self.send_header("Cache-Control", "no-store")
         self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
@@ -1429,7 +1750,10 @@ class Handler(BaseHTTPRequestHandler):
             if not fpath.is_file() or fpath.parent != GIF_AVATARS_DIR.resolve():
                 return self._send(404, b"not found", "text/plain")
             ctype = mimetypes.guess_type(str(fpath))[0] or "image/gif"
-            body = fpath.read_bytes()
+            try:
+                body = _read_avatar(fpath)
+            except OSError:
+                return self._send(503, b"avatar temporarily unavailable", "text/plain")
             return self._send(200, body, ctype, {"Cache-Control": "public, max-age=86400"})
         if path == "/api/presence":
             now = time.time()
@@ -1450,6 +1774,15 @@ class Handler(BaseHTTPRequestHandler):
                 include_all_adm = (scope == "admin")
                 people = get_all_presence(st_p, now, include_all_admins=include_all_adm)
             return self._json({"server_now": now, "people": people, "online_count": sum(1 for x in people if x["online"])})
+        if path == "/api/cms/public":
+            with _lock:
+                cms = load_cms()
+            active_anns = [a for a in (cms.get("announcements") or []) if a.get("active", True)]
+            return self._json({
+                "announcements": active_anns,
+                "tribute": cms.get("tribute") or _default_cms()["tribute"],
+                "tips_overrides": cms.get("tips_overrides") or {},
+            })
         if path == "/api/me":
             now = time.time()
             with _lock:
@@ -1461,16 +1794,20 @@ class Handler(BaseHTTPRequestHandler):
                 if usr:
                     if not usr.get("first_login_at"):
                         usr["first_login_at"] = vn_time(now)
-                        STORE.save(st_p)
+                        STORE.save(st_m)
                     touch_user_online(usr["id"], now)
                     urole = usr.get("role") or "annotator"
+                    cms_pub = load_cms()
+                    tips_ep = max(int(cms_pub.get("tips_reset_epoch") or 0), int(usr.get("tips_reset_epoch") or 0))
                     rinfo = role_info(st_m, urole)
+                    q_meta = compute_user_quests_and_level(usr, usr.get("username") or "", usr.get("name") or "")
                     return self._json({
                         "authenticated": True,
                         "is_admin": bool(rinfo.get("is_admin")),
                         "configured": configured,
                         "account_type": "user",
-                        "user": {"id": usr["id"], "name": usr["name"], "username": usr["username"], "role": urole, "role_name": rinfo["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or "", "terms_accepted": bool(usr.get("terms_accepted_at"))},
+                        **q_meta,
+                        "user": {"id": usr["id"], "name": usr["name"], "username": usr["username"], "can_edit_name": not _admin_created_user(usr), "role": urole, "role_name": rinfo["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or "", "terms_accepted": bool(usr.get("terms_accepted_at")), "tribute_seen": bool(usr.get("tribute_seen_at")), "tribute_views": int(usr.get("tribute_views") or 0), "onboarding_done": bool(usr.get("onboarding_done_at")), "tips_reset_epoch": tips_ep},
                     })
                 if adm:
                     if adm.get("id") and adm.get("id") != "env":
@@ -1479,12 +1816,18 @@ class Handler(BaseHTTPRequestHandler):
                             k_ref["first_login_at"] = vn_time(now)
                             STORE.save(st_m)
                         touch_admin_online(adm["id"], now)
+                    cms_pub = load_cms()
+                    tips_ep = max(int(cms_pub.get("tips_reset_epoch") or 0), int(adm.get("tips_reset_epoch") or 0))
+                    adm_un = _admin_username(adm)
+                    adm_nm = adm.get("label") or "Admin"
+                    q_meta = compute_user_quests_and_level(adm, adm_un, adm_nm)
                     return self._json({
                         "authenticated": True,
                         "is_admin": True,
                         "configured": configured,
                         "account_type": "admin_key",
-                        "user": {"id": adm.get("id", ""), "name": adm.get("label") or "Admin", "username": _admin_username(adm), "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True},
+                        **q_meta,
+                        "user": {"id": adm.get("id", ""), "name": adm_nm, "username": adm_un, "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True, "tribute_seen": bool(adm.get("tribute_seen_at")), "tribute_views": int(adm.get("tribute_views") or 0), "onboarding_done": bool(adm.get("onboarding_done_at")), "tips_reset_epoch": tips_ep},
                     })
             return self._json({"authenticated": False, "is_admin": False, "configured": configured, "user": None})
         if path == "/api/admin/state":
@@ -1538,6 +1881,7 @@ class Handler(BaseHTTPRequestHandler):
                 if k["id"] == who_info["id"]:
                     item["secret"] = unseal_key(st, k["id"], k.get("secret"))
                 keys_out.append(item)
+            t_logs_out = get_tribute_logs() if is_owner else []
             data = public_status(st)
             data.update(scan_url=f"{self.base()}/s/{st['code']}", target_url=st["target_url"],
                         scan_total=st["scan_total"], denied_total=st["denied_total"],
@@ -1555,10 +1899,14 @@ class Handler(BaseHTTPRequestHandler):
                         roles=all_roles(st),
                         studio_events=get_studio_analytics()[0] if is_owner else [],
                         studio_stats=get_studio_analytics()[1] if is_owner else {},
+                        cms=load_cms() if is_owner else {},
+                        tribute_logs=t_logs_out,
+                        tribute_user_stats=build_tribute_user_stats(st, t_logs_out) if is_owner else [],
                         you=who_info["label"], you_id=who_info["id"], you_username=_admin_username(who_info) if not who_info.get("is_user_admin") else (who_info.get("username") or ""), you_role=who_info.get("role", "editor"),
                         you_avatar=who_info.get("avatar") or "",
                         you_recent_avatars=list(who_info.get("recent_avatars") or [])[:5],
                         you_quote=who_info.get("quote") or "",
+                        you_can_edit_name=who_info.get("can_edit_name", who_info["id"] != "env"),
                         keys=keys_out if is_owner else [k for k in keys_out if k["is_me"]],
                         users=[{k: u.get(k) for k in ("id", "username", "name", "role", "status", "created_at", "reviewed_by", "avatar")} | {"role": u.get("role") or "annotator", "avatar": u.get("avatar") or "", "history": list(u.get("history") or [])[::-1]}
                                for u in (st.get("users") or [])][::-1] if is_owner else [])
@@ -1586,6 +1934,108 @@ class Handler(BaseHTTPRequestHandler):
             dev = self._record_landing_visit("studio")
             hdrs = {"Set-Cookie": f"{COOKIE_NAME}={dev}; Max-Age=31536000; Path=/; SameSite=Lax"}
             return self._send(200, b'{"ok":true}', "application/json; charset=utf-8", hdrs)
+        if path == "/api/tribute/log":
+            body = self._read_json()
+            ck = self.headers.get("Cookie") or ""
+            now = time.time()
+            total_ms = max(0, int(body.get("total_ms") or 0))
+            chapters = body.get("chapters") if isinstance(body.get("chapters"), dict) else {}
+            completed = bool(body.get("completed"))
+            is_replay = bool(body.get("replay"))
+            with _lock:
+                st_t = STORE.load()
+                usr = get_user_from_cookie(st_t, ck)
+                adm = get_admin_from_cookie(st_t, ck)
+                who = usr["name"] if usr else (adm.get("label") if adm else "Khách")
+                uname = usr.get("username", "") if usr else (_admin_username(adm) if adm else "")
+                role = (role_info(st_t, usr.get("role") or "annotator")["name"] if usr else ("Quản trị viên" if adm else "Khách"))
+                view_no = 1
+                if usr:
+                    if not usr.get("tribute_seen_at"):
+                        usr["tribute_seen_at"] = vn_time(now)
+                    usr["tribute_views"] = int(usr.get("tribute_views") or 0) + 1
+                    usr["tribute_last_at"] = vn_time(now)
+                    view_no = usr["tribute_views"]
+                    STORE.save(st_t)
+                elif adm and adm.get("id") and adm.get("id") != "env":
+                    k_ref = next((x for x in (st_t.get("admin_keys") or []) if x.get("id") == adm["id"]), None)
+                    if k_ref:
+                        if not k_ref.get("tribute_seen_at"):
+                            k_ref["tribute_seen_at"] = vn_time(now)
+                        k_ref["tribute_views"] = int(k_ref.get("tribute_views") or 0) + 1
+                        k_ref["tribute_last_at"] = vn_time(now)
+                        view_no = k_ref["tribute_views"]
+                        STORE.save(st_t)
+                ch_summary = ", ".join(f"C{i}:{round(float(chapters.get(str(i), 0))/1000, 1)}s" for i in (1, 2, 3, 4))
+                detail = f"Lần #{view_no} · {'Xem lại · ' if is_replay else ''}{'Đọc trọn vẹn' if completed else 'Đóng sớm'} · Tổng {round(total_ms/1000, 1)}s ({ch_summary})"
+                append_tribute_log({
+                    "t": vn_time(now),
+                    "user": who,
+                    "username": uname,
+                    "role": role,
+                    "view_no": view_no,
+                    "total_sec": round(total_ms / 1000.0, 1),
+                    "ch1_s": round(float(chapters.get("1", 0)) / 1000.0, 1),
+                    "ch2_s": round(float(chapters.get("2", 0)) / 1000.0, 1),
+                    "ch3_s": round(float(chapters.get("3", 0)) / 1000.0, 1),
+                    "ch4_s": round(float(chapters.get("4", 0)) / 1000.0, 1),
+                    "completed": completed,
+                    "replay": is_replay,
+                })
+                append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown")
+            return self._json({"ok": True, "view_no": view_no})
+        if path == "/api/me/onboarding-done":
+            ck = self.headers.get("Cookie") or ""
+            now = time.time()
+            with _lock:
+                st_o = STORE.load()
+                usr = get_user_from_cookie(st_o, ck)
+                adm = get_admin_from_cookie(st_o, ck)
+                if usr:
+                    usr["onboarding_done_at"] = vn_time(now)
+                    STORE.save(st_o)
+                elif adm and adm.get("id") and adm.get("id") != "env":
+                    k_ref = next((x for x in (st_o.get("admin_keys") or []) if x.get("id") == adm["id"]), None)
+                    if k_ref:
+                        k_ref["onboarding_done_at"] = vn_time(now)
+                        STORE.save(st_o)
+            return self._json({"ok": True})
+        if path == "/api/quests/track":
+            body = self._read_json()
+            action = _clean_text(body.get("action"), 64)
+            detail = _clean_text(body.get("detail"), 180)
+            if action not in ONE_TIME_EXP_ACTIONS:
+                return self._json({"error": "Hành động nhiệm vụ không hợp lệ"}, 400)
+            ck = self.headers.get("Cookie") or ""
+            now = time.time()
+            with _lock:
+                st_q = STORE.load()
+                usr = get_user_from_cookie(st_q, ck)
+                adm = get_admin_from_cookie(st_q, ck)
+                acc = usr or adm
+                if not acc:
+                    return self._json({"ok": False, "authenticated": False, "newly_completed": False})
+                who = usr["name"] if usr else (adm.get("label") or "Admin")
+                uname = usr.get("username", "") if usr else _admin_username(adm)
+                role = (role_info(st_q, usr.get("role") or "annotator")["name"] if usr else "Quản trị viên")
+                before = compute_user_quests_and_level(acc, uname, who)
+                already_done = any(
+                    q["done"] for q in before["quests"]
+                    if (action == "Hoàn thành hướng dẫn" and q["id"] == "tips") or (action == "Xem mô phỏng 3D" and q["id"] == "sim3d")
+                )
+                if not already_done:
+                    append_studio_event(who, role, action, detail or action, "", now, username=uname, status="ok")
+                after = compute_user_quests_and_level(acc, uname, who)
+            return self._json({
+                "ok": True,
+                "authenticated": True,
+                "newly_completed": not already_done,
+                "quest_title": "Hoàn thành hướng dẫn Screen Tips" if action == "Hoàn thành hướng dẫn" else "Khám phá Mô phỏng 3D trên Landing",
+                "exp_gained": 0 if already_done else EXP_WEIGHTS.get(action, 0),
+                "prev_level": before["level"],
+                "level_up": after["level"] > before["level"],
+                **after,
+            })
         if path == "/api/studio/event":
             body = self._read_json()
             ck = self.headers.get("Cookie") or ""
@@ -1627,6 +2077,7 @@ class Handler(BaseHTTPRequestHandler):
                     "role": "annotator",
                     "avatar": _random_gif_avatar(),
                     "status": "pending",
+                    "created_by_admin": False,
                     "created_at": vn_time(now),
                     "terms_accepted_at": vn_time(now),
                     "reviewed_by": "",
@@ -1701,8 +2152,24 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 st = STORE.load()
                 usr = get_user_from_cookie(st, ck)
-                adm = check_admin_info(st, hdr_key) or get_admin_from_cookie(st, ck)
+                header_admin = check_admin_info(st, hdr_key)
+                adm = header_admin or get_admin_from_cookie(st, ck)
+                if header_admin and header_admin.get("id") == "env" and set(body) == {"quote"}:
+                    q = _clean_quote(body["quote"])
+                    if len(q.split()) > 50:
+                        return self._json({"error": "Câu quote tối đa 50 từ"}, 400)
+                    new_quote = q[:350]
+                    changed = new_quote != st.get("env_admin_quote", "")
+                    if changed:
+                        st["env_admin_quote"] = new_quote
+                        STORE.save(st)
+                        append_audit(header_admin["label"], "owner", "Cài đặt tài khoản", "Cập nhật quote", now)
+                    return self._json({"ok": True, "changed": changed, "user": {"quote": new_quote}})
                 if usr:
+                    if ("username" in body and body["username"] != usr["username"]) or ("id" in body and body["id"] != usr["id"]):
+                        return self._json({"error": "ID đăng nhập và username không thể thay đổi"}, 403)
+                    if "name" in body and _admin_created_user(usr) and _clean_text(body["name"], 50) != usr["name"]:
+                        return self._json({"error": "Tên hiển thị của tài khoản do Admin tạo chỉ do Admin quản lý"}, 403)
                     changes = []
                     if "avatar" in body:
                         new_avt = _clean_avatar(body.get("avatar"))
@@ -1719,7 +2186,7 @@ class Handler(BaseHTTPRequestHandler):
                             _append_account_history(usr, nm, "Tên hiển thị", f"Đổi từ \"{old_nm}\" → \"{nm}\"", now)
                             changes.append("đổi tên")
                     if "quote" in body:
-                        q = " ".join(str(body.get("quote") or "").strip().split())
+                        q = _clean_quote(body.get("quote"))
                         if len(q.split()) > 50:
                             return self._json({"error": "Câu quote tối đa 50 từ"}, 400)
                         new_q = q[:350]
@@ -1748,6 +2215,8 @@ class Handler(BaseHTTPRequestHandler):
                     target = next((k for k in st["admin_keys"] if k["id"] == adm["id"]), None)
                     if not target:
                         return self._json({"error": "Không tìm thấy tài khoản quản trị"}, 404)
+                    if ("username" in body and body["username"] != _admin_username(target)) or ("id" in body and body["id"] != target["id"]):
+                        return self._json({"error": "ID đăng nhập và username không thể thay đổi"}, 403)
                     changes = []
                     if "avatar" in body:
                         new_avt = _clean_avatar(body.get("avatar"))
@@ -1763,19 +2232,8 @@ class Handler(BaseHTTPRequestHandler):
                             target["label"] = nm
                             _append_account_history(target, nm, "Tên hiển thị", f"Đổi từ \"{old_nm}\" → \"{nm}\"", now)
                             changes.append("đổi tên")
-                    if "username" in body:
-                        un = re.sub(r"[^a-zA-Z0-9_.-]", "", str(body.get("username") or "").strip().lower())[:32]
-                        if un and un != _admin_username(target):
-                            if len(un) < 3:
-                                return self._json({"error": "ID đăng nhập cần ít nhất 3 ký tự"}, 400)
-                            if _username_taken(st, un, exclude_kid=target["id"]):
-                                return self._json({"error": "ID đăng nhập này đã được sử dụng"}, 409)
-                            old_un = _admin_username(target)
-                            target["username"] = un
-                            _append_account_history(target, target.get("label", "Admin"), "ID đăng nhập", f"Đổi từ @{old_un} → @{un}", now)
-                            changes.append(f"đổi ID=@{un}")
                     if "quote" in body:
-                        q = " ".join(str(body.get("quote") or "").strip().split())
+                        q = _clean_quote(body.get("quote"))
                         if len(q.split()) > 50:
                             return self._json({"error": "Câu quote tối đa 50 từ"}, 400)
                         new_q = q[:350]
@@ -1854,11 +2312,152 @@ class Handler(BaseHTTPRequestHandler):
             if not caller:
                 return self._json({"error": "Sai admin key"}, 401)
             is_owner = caller.get("role") == "owner"
-            owner_only = ("state", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete")
+            owner_only = ("state", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "cms-save")
             if action in owner_only and not is_owner:
                 return self._json({"error": "Bạn chỉ có quyền chỉnh sửa mục Thành viên"}, 403)
 
             now = time.time()
+            if action == "cms-save":
+                cms = load_cms()
+                kind = str(body.get("kind") or "")
+                if kind == "announcement_add":
+                    title = _clean_text(body.get("title"), 120)
+                    msg_b = _clean_text(body.get("body"), 600)
+                    lvl = body.get("level") if body.get("level") in ("info", "important", "update") else "info"
+                    if not title or not msg_b:
+                        return self._json({"error": "Vui lòng nhập đầy đủ tiêu đề và nội dung thông báo"}, 400)
+                    anns = list(cms.get("announcements") or [])
+                    anns.insert(0, {"id": "ann_" + secrets.token_hex(4), "title": title, "body": msg_b, "level": lvl, "active": True, "created_at": vn_time(now)})
+                    cms["announcements"] = anns[:50]
+                    save_cms(cms)
+                    append_audit(caller["label"], caller.get("role", "owner"), "Thêm thông báo", title, now)
+                    return self._json({"ok": True, "cms": cms})
+                if kind == "announcement_toggle":
+                    aid = str(body.get("id") or "")
+                    for a in (cms.get("announcements") or []):
+                        if a.get("id") == aid:
+                            a["active"] = not bool(a.get("active", True))
+                    save_cms(cms)
+                    return self._json({"ok": True, "cms": cms})
+                if kind == "announcement_delete":
+                    aid = str(body.get("id") or "")
+                    cms["announcements"] = [a for a in (cms.get("announcements") or []) if a.get("id") != aid]
+                    save_cms(cms)
+                    append_audit(caller["label"], caller.get("role", "owner"), "Xoá thông báo", aid, now)
+                    return self._json({"ok": True, "cms": cms})
+                if kind == "tribute":
+                    src_t = body.get("tribute") if isinstance(body.get("tribute"), dict) else body
+                    tr = dict(cms.get("tribute") or _default_cms()["tribute"])
+                    tr["enabled"] = bool(src_t.get("enabled", True))
+                    tr["require_setup"] = bool(src_t.get("require_setup", True))
+                    for fld, mx in (("leader_name", 80), ("leader_title", 140), ("leader_msg", 1200), ("mentor_name", 80), ("mentor_title", 140), ("mentor_msg", 1200), ("invite_title", 140), ("invite_msg", 600)):
+                        if fld in src_t:
+                            tr[fld] = str(src_t.get(fld) or "").strip()[:mx]
+                    if isinstance(src_t.get("members"), list) and src_t["members"]:
+                        clean_m = []
+                        for m in src_t["members"][:10]:
+                            if isinstance(m, dict) and str(m.get("name") or "").strip():
+                                clean_m.append({
+                                    "name": _clean_text(m.get("name"), 60),
+                                    "code": _clean_text(m.get("code") or m.get("student_id"), 32),
+                                    "photo": _clean_text(m.get("photo"), 180) or "/static/team/duy.jpg",
+                                })
+                        if clean_m:
+                            tr["members"] = clean_m
+                    cms["tribute"] = tr
+                    save_cms(cms)
+                    append_audit(caller["label"], caller.get("role", "owner"), "Cập nhật nội dung Tri ân", f"Bật={tr['enabled']}, Setup={tr['require_setup']}", now)
+                    return self._json({"ok": True, "cms": cms})
+                if kind == "tips":
+                    if isinstance(body.get("tips_overrides"), dict):
+                        clean_t = {}
+                        for k, v in body["tips_overrides"].items():
+                            if not isinstance(v, dict):
+                                continue
+                            # Ho tro ca nested {studio: {"0": {...}}} lan phang {"studio_0": {...}}
+                            if k in ("studio", "landing"):
+                                for idx_k, step_v in v.items():
+                                    if isinstance(step_v, dict):
+                                        clean_t[f"{k}_{idx_k}"[:80]] = {
+                                            "enabled": bool(step_v.get("enabled", True)),
+                                            "title": _clean_text(step_v.get("title"), 120),
+                                            "body": _clean_text(step_v.get("body"), 420),
+                                            "tip": _clean_text(step_v.get("tip"), 240),
+                                        }
+                            else:
+                                clean_t[str(k)[:80]] = {
+                                    "enabled": bool(v.get("enabled", True)),
+                                    "title": _clean_text(v.get("title"), 120),
+                                    "body": _clean_text(v.get("body"), 420),
+                                    "tip": _clean_text(v.get("tip"), 240),
+                                }
+                        cms["tips_overrides"] = clean_t
+                        save_cms(cms)
+                        append_audit(caller["label"], caller.get("role", "owner"), "Cập nhật Screen Tips", f"{len(clean_t)} mục tuỳ chỉnh", now)
+                    return self._json({"ok": True, "cms": cms})
+                if kind in ("reset_tribute", "reset_tips", "reset_all"):
+                    target = str(body.get("target") or "all").strip()
+                    also_setup = bool(body.get("also_setup", False))
+                    do_tr = kind in ("reset_tribute", "reset_all")
+                    do_tp = kind in ("reset_tips", "reset_all")
+                    ep = int(now)
+                    affected = 0
+                    target_lbl = "Tất cả tài khoản"
+                    if target == "all":
+                        for u in (st.get("users") or []):
+                            if do_tr:
+                                u["tribute_seen_at"] = ""
+                                if also_setup:
+                                    u["onboarding_done_at"] = ""
+                            if do_tp:
+                                u["tips_reset_epoch"] = ep
+                            affected += 1
+                        for k_i in (st.get("admin_keys") or []):
+                            if do_tr:
+                                k_i["tribute_seen_at"] = ""
+                                if also_setup:
+                                    k_i["onboarding_done_at"] = ""
+                            if do_tp:
+                                k_i["tips_reset_epoch"] = ep
+                            affected += 1
+                        if do_tp:
+                            cms["tips_reset_epoch"] = ep
+                            save_cms(cms)
+                        STORE.save(st)
+                    elif target.startswith("user:"):
+                        uid_t = target[5:]
+                        u_ref = next((x for x in (st.get("users") or []) if x.get("id") == uid_t), None)
+                        if not u_ref:
+                            return self._json({"error": "Không tìm thấy tài khoản người dùng"}, 404)
+                        target_lbl = u_ref.get("name") or u_ref.get("username") or uid_t
+                        if do_tr:
+                            u_ref["tribute_seen_at"] = ""
+                            if also_setup:
+                                u_ref["onboarding_done_at"] = ""
+                        if do_tp:
+                            u_ref["tips_reset_epoch"] = ep
+                        affected = 1
+                        STORE.save(st)
+                    elif target.startswith("admin:"):
+                        aid_t = target[6:]
+                        k_ref = next((x for x in (st.get("admin_keys") or []) if x.get("id") == aid_t), None)
+                        if not k_ref:
+                            return self._json({"error": "Không tìm thấy tài khoản Admin"}, 404)
+                        target_lbl = k_ref.get("label") or aid_t
+                        if do_tr:
+                            k_ref["tribute_seen_at"] = ""
+                            if also_setup:
+                                k_ref["onboarding_done_at"] = ""
+                        if do_tp:
+                            k_ref["tips_reset_epoch"] = ep
+                        affected = 1
+                        STORE.save(st)
+                    else:
+                        return self._json({"error": "Đối tượng reset không hợp lệ"}, 400)
+                    act_lbl = "Reset Tri ân & Tips" if kind == "reset_all" else ("Reset Tri ân" if kind == "reset_tribute" else "Reset Screen Tips")
+                    append_audit(caller["label"], caller.get("role", "owner"), act_lbl, f"{target_lbl} ({affected} tài khoản)", now)
+                    return self._json({"ok": True, "affected": affected, "tips_reset_epoch": ep, "cms": cms})
+                return self._json({"error": "Loại cập nhật CMS không hợp lệ"}, 400)
             if action == "state":
                 changes = []
                 if "enabled" in body:
@@ -2055,6 +2654,7 @@ class Handler(BaseHTTPRequestHandler):
                     "role": role,
                     "avatar": _clean_avatar(body.get("avatar")) or _random_gif_avatar(),
                     "status": "approved",
+                    "created_by_admin": True,
                     "created_at": vn_time(now),
                     "reviewed_by": caller["label"],
                     "terms_accepted_at": "",
@@ -2066,12 +2666,16 @@ class Handler(BaseHTTPRequestHandler):
                 target = next((u for u in (st.get("users") or []) if u.get("id") == uid), None)
                 if not target:
                     return self._json({"error": "Không tìm thấy tài khoản người dùng"}, 404)
+                if "username" in body and body["username"] != target["username"]:
+                    return self._json({"error": "Username không thể thay đổi"}, 403)
                 changes = []
                 if "name" in body:
                     nm = _clean_text(body.get("name"), 50)
                     if not nm:
                         return self._json({"error": "Họ tên không được để trống"}, 400)
                     if nm != target.get("name"):
+                        if caller["id"] == "u_" + uid and _admin_created_user(target):
+                            return self._json({"error": "Không thể tự đổi tên hiển thị của tài khoản do Admin tạo"}, 403)
                         old_nm = target.get("name") or ""
                         target["name"] = nm
                         _append_account_history(target, caller["label"], "Tên hiển thị", f"Admin đổi từ \"{old_nm}\" → \"{nm}\"", now)
@@ -2174,7 +2778,7 @@ class Handler(BaseHTTPRequestHandler):
         dl = "dl" in parse_qs(urlparse(self.path).query)
         qr = segno.make(f"{self.base()}/s/{code}", error="m")
         buf = io.BytesIO()
-        qr.save(buf, kind="svg", scale=10, border=2, dark="#000000", light="#ffffff",
+        qr.save(buf, kind="svg", scale=10, border=4, dark="#000000", light="#ffffff",
                 xmldecl=False, svgns=True, omitsize=True)
         headers = {"Content-Disposition": 'attachment; filename="m31_autocvat_qr.svg"'} if dl else None
         self._send(200, buf.getvalue(), "image/svg+xml", headers)
@@ -2183,7 +2787,7 @@ class Handler(BaseHTTPRequestHandler):
         dl = "dl" in parse_qs(urlparse(self.path).query)
         qr = segno.make(f"{self.base()}/go", error="m")
         buf = io.BytesIO()
-        qr.save(buf, kind="svg", scale=10, border=2, dark="#000000", light="#ffffff",
+        qr.save(buf, kind="svg", scale=10, border=4, dark="#000000", light="#ffffff",
                 xmldecl=False, svgns=True, omitsize=True)
         headers = {"Content-Disposition": 'attachment; filename="m31_landing_qr.svg"'} if dl else None
         self._send(200, buf.getvalue(), "image/svg+xml", headers)
@@ -2268,7 +2872,7 @@ class Handler(BaseHTTPRequestHandler):
     def handle_landing_scan(self):
         device = self._record_landing_visit("qr")
         self.send_response(HTTPStatus.FOUND)
-        self.send_header("Location", f"{self.base()}/landing?from=qr")
+        self.send_header("Location", "/landing?from=qr")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
         self.send_header("Set-Cookie", f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax")
@@ -2479,7 +3083,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if result == "ok":
             self.send_response(HTTPStatus.FOUND)
-            self.send_header("Location", f"{self.base()}/?from=scan")
+            self.send_header("Location", "/landing?from=scan")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
             self.send_header("Set-Cookie", f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax")
@@ -2509,14 +3113,38 @@ class Handler(BaseHTTPRequestHandler):
         p = (STATIC / rel).resolve()
         if STATIC not in p.parents or not p.is_file():
             return self._send(404, b"not found", "text/plain")
-        ctype = "font/woff2" if p.suffix == ".woff2" else (mimetypes.guess_type(p.name)[0] or "application/octet-stream")
+        ctype = "font/woff2" if p.suffix == ".woff2" else ("audio/mpeg" if p.suffix == ".mp3" else (mimetypes.guess_type(p.name)[0] or "application/octet-stream"))
         if p.suffix == ".js":
             ctype = "text/javascript; charset=utf-8"
         body = p.read_bytes()
+        total_len = len(body)
+        cacheable = (rel.startswith(f"{AVATAR_PREVIEWS}/") or rel.startswith("tribute/")
+                     or (rel.startswith("fonts/") and p.suffix == ".woff2")
+                     or rel in {"page-transition.css", "page-transition.js"})
+        rng = self.headers.get("Range") or ""
+        if rng.startswith("bytes="):
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m:
+                start = int(m.group(1)) if m.group(1) else 0
+                end = int(m.group(2)) if m.group(2) else (total_len - 1)
+                start = max(0, min(start, total_len - 1))
+                end = max(start, min(end, total_len - 1))
+                chunk = body[start:end + 1]
+                self.send_response(206)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{total_len}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.send_header("Cache-Control", "public, max-age=86400" if cacheable else "no-cache")
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(chunk)
+                return
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(total_len))
+        self.send_header("Cache-Control", "public, max-age=86400" if cacheable else "no-cache")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)

@@ -23,7 +23,7 @@ APP_FILES['annotation-classes.js'] = ('web_client/src/shared/annotation-classes.
 APP_FILES['preview-viewport.js'] = ('web_client/src/shared/preview-viewport.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['box-choice.js'] = ('web_client/src/shared/box-choice.js.part', 'application/javascript; charset=utf-8')
 for _font in ('manrope-latin.woff2','manrope-vietnamese.woff2'):
-    APP_FILES[_font] = ('extension/fonts/' + _font, 'font/woff2')
+    APP_FILES[_font] = ('web_client/landing/static/fonts/' + _font, 'font/woff2')
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
 
 

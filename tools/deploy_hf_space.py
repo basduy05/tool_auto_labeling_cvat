@@ -31,6 +31,7 @@ INCLUDE_ROOT_FILES = [
 INCLUDE_DIRS = [
     "autocvat",
     "configs",
+    "elements",
     "gifavt",
     "m31_core",
     "nodes",

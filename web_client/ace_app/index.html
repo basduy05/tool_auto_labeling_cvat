@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AutoCVAT Studio — Team A-005</title>
 <link rel="icon" href="/m31/ace/app/logo.png">
-<link rel="stylesheet" href="/m31/ace/app/app.css">
+<link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=8">
+<link rel="stylesheet" href="/static/screen-tips.css?v=4">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=7">
+<link rel="stylesheet" href="/static/page-transition.css?v=3">
+<script src="/static/page-transition.js?v=3"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -24,12 +30,14 @@
         <button class="nav-item active" data-step="import">Nhập dữ liệu</button>
         <button class="nav-item" data-step="review" disabled>Đánh giá &amp; duyệt</button>
         <button class="nav-item" data-step="transfer" disabled>Gửi sang CVAT</button>
+        <button class="nav-link nav-tips-btn" type="button" id="btn-screen-tips" title="Xem hướng dẫn từng bước trên màn hình"><i data-ic="sparkles"></i> Hướng dẫn</button>
         <a class="nav-link" href="/admin" id="nav-admin" hidden>Quản trị</a>
         <a class="nav-link nav-cta" href="/login" id="nav-login">Đăng nhập</a>
         <div class="profile-menu" id="profile-menu" hidden>
           <button class="profile-btn" type="button" id="profile-btn" aria-haspopup="menu" aria-expanded="false">
             <span id="profile-ico"><i data-ic="user"></i></span>
             <span id="profile-label">Tài khoản</span>
+            <span class="notif-dot-badge" id="profile-notif-badge" hidden>0</span>
             <span class="profile-caret" aria-hidden="true">▾</span>
           </button>
           <div class="profile-dd" id="profile-dd" role="menu" hidden>
@@ -37,8 +45,17 @@
               <strong id="profile-name">—</strong>
               <small id="profile-role">—</small>
             </div>
-            <button class="btn-settings" type="button" id="btn-open-settings"><i data-ic="sliders"></i> Cài đặt tài khoản</button>
-            <button class="btn-logout" type="button" id="nav-logout">Đăng xuất</button>
+            <button class="btn-settings" type="button" id="btn-open-notifs">
+              <i data-ic="bell"></i><span>Thông báo</span>
+              <span class="notif-dd-badge" id="notif-dd-badge" hidden>0</span>
+            </button>
+            <button class="btn-settings" type="button" id="btn-open-quests">
+              <i data-ic="bolt"></i><span>Nhiệm vụ</span>
+              <span class="notif-dd-badge is-quest" id="quest-dd-badge" hidden>0</span>
+            </button>
+            <button class="btn-settings" type="button" id="btn-open-settings"><i data-ic="sliders"></i><span>Cài đặt tài khoản</span></button>
+            <button class="btn-settings" type="button" id="btn-replay-tribute"><i data-ic="scroll"></i><span>Xem lại tri ân</span></button>
+            <button class="btn-logout" type="button" id="nav-logout"><i data-ic="logout"></i><span>Đăng xuất</span></button>
           </div>
         </div>
       </nav>
@@ -87,8 +104,10 @@
         <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note"></p>
         <div id="dataset-effort" class="card dataset-effort"></div>
         <div class="review-tools card"><label>Tìm ảnh<input id="image-search" type="search" placeholder="Tên ảnh…"></label><label>Lớp nhãn<select id="class-filter"><option value="">Tất cả lớp</option></select></label><label>Gợi ý box<select id="hint-filter"><option value="">Tất cả gợi ý</option><option value="keep">Có thể giữ</option><option value="relabel">Đổi lớp</option><option value="resize">Chỉnh vị trí</option><option value="relabel_resize">Đổi lớp &amp; vị trí</option><option value="review_delete">Nghi thừa</option><option value="review_duplicate">Nghi trùng</option><option value="__missing">Nghi thiếu</option></select></label><label>Sắp xếp<select id="image-sort"><option value="total_effort_desc">Công sửa cao trước</option><option value="quality_asc">Điểm thấp trước</option><option value="name">Tên ảnh</option></select></label><button id="btn-next-review" type="button">Ảnh chưa duyệt tiếp theo <i data-ic="arrow-r"></i></button></div>
-        <div class="export-tools row"><select id="export-part" aria-label="Loại dữ liệu xuất"><option value="original">XML nhãn gốc / pre-label</option><option value="draft">XML bản nháp đã duyệt</option><option value="scores">Điểm từng ảnh &amp; box (JSONL)</option><option value="report">Báo cáo dataset (JSON)</option></select><button id="btn-export" data-action type="button">Tải kết quả</button></div>
-        <div class="batch-review card"><div><h3>Duyệt nhanh theo gợi ý PAL5</h3><p class="helper">Xem số box giữ, sửa, bỏ và thêm trước khi đồng ý. Các ảnh đã duyệt được giữ nguyên.</p></div><div class="row"><select id="suggestions-scope" aria-label="Phạm vi duyệt gợi ý"><option value="filtered">Ảnh đang lọc</option><option value="all">Toàn bộ dataset</option></select><button id="btn-batch-suggestions" data-action type="button">Xem gợi ý nhiều ảnh</button></div></div>
+        <div class="review-actions-row">
+          <div class="export-tools card"><div><h3>Xuất dữ liệu</h3><p class="helper">Tải XML, bản nháp hoặc báo cáo điểm JSONL/JSON.</p></div><div class="row"><select id="export-part" aria-label="Loại dữ liệu xuất"><option value="original">XML nhãn gốc / pre-label</option><option value="draft">XML bản nháp đã duyệt</option><option value="scores">Điểm từng ảnh &amp; box (JSONL)</option><option value="report">Báo cáo dataset (JSON)</option></select><button id="btn-export" data-action type="button">Tải kết quả</button></div></div>
+          <div class="batch-review card"><div><h3>Duyệt nhanh theo gợi ý PAL5</h3><p class="helper">Xem số box giữ, sửa, bỏ và thêm trước khi đồng ý. Ảnh đã duyệt được giữ nguyên.</p></div><div class="row"><select id="suggestions-scope" aria-label="Phạm vi duyệt gợi ý"><option value="filtered">Ảnh đang lọc</option><option value="all">Toàn bộ dataset</option></select><button id="btn-batch-suggestions" data-action type="button">Xem gợi ý nhiều ảnh</button></div></div>
+        </div>
         <details class="advanced dataset-details"><summary>Kiểm tra dữ liệu đầu vào</summary><div id="validation" class="box"></div></details>
         <div class="workspace">
           <aside class="image-rail card"><div class="rail-heading"><h3>Danh sách ảnh</h3><select id="filter" aria-label="Lọc ảnh"><option value="">Tất cả ảnh</option><option value="__reviewed">Đã duyệt</option><option value="__pending">Chưa duyệt</option><option>Full</option><option>Hybrid</option><option>Manual</option><option value="none">Chưa có đề xuất</option><option value="__none">Chưa chấm</option></select></div><div id="image-list" class="image-list"></div></aside>
@@ -103,7 +122,7 @@
                 <p id="draft-counts" class="draft-counts"></p><p id="notice" class="notice" aria-live="polite"></p><p id="manual-note" class="manual" hidden>Bản nháp không dùng box nào. Nhãn gốc vẫn được giữ.<button id="btn-show-original" type="button">Xem nhãn gốc</button></p>
                 <div class="box-list-heading"><h3>Duyệt từng box</h3><button id="btn-reset-draft" class="text-button" type="button">Khôi phục gợi ý</button></div><div class="row box-tools"><select id="box-filter" aria-label="Lọc box"><option value="">Tất cả box</option><option value="__flagged">Có cảnh báo</option><option value="__kept">Box đang giữ</option><option value="__excluded">Chưa chọn gửi</option></select><button id="btn-next-box" type="button">Box cần xem tiếp <i data-ic="arrow-r"></i></button></div><div id="boxes" class="boxes"></div><div id="missing-candidates" class="missing-candidates"></div>
                 <details class="advanced"><summary>Chi tiết đánh giá</summary><div id="stages"></div><p id="policy-label"></p><ul id="reasons"></ul><ul id="effort"></ul><p id="tech-effort"></p></details>
-              </div><div class="review-save"><span id="draft-status" class="note" role="status"></span><div id="draft-save-feedback" class="draft-save-feedback" role="alert" hidden><p id="draft-save-error"></p><button id="btn-review-pending" type="button" hidden>Duyệt box cần sửa</button></div><label id="draft-reason-field" class="reason-label" hidden>Ghi chú quyết định<input id="override-reason" type="text" maxlength="300" placeholder="Vì sao bạn chọn khác gợi ý?" aria-describedby="draft-save-error"></label><div class="row"><button id="btn-save-draft" data-action type="button" class="primary">Đồng ý & lưu bản nháp ✓</button><button id="btn-save-next" data-action type="button">Lưu & ảnh tiếp →</button></div></div></div>
+              </div><div class="review-save"><span id="draft-status" class="note" role="status"></span><div id="draft-save-feedback" class="draft-save-feedback" role="alert" hidden><p id="draft-save-error"></p><button id="btn-review-pending" type="button" hidden>Duyệt box cần sửa</button></div><label id="draft-reason-field" class="reason-label" hidden>Ghi chú quyết định<input id="override-reason" type="text" maxlength="300" placeholder="Vì sao bạn chọn khác gợi ý?" aria-describedby="draft-save-error"></label><div class="row"><button id="btn-save-draft" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý &amp; lưu bản nháp</button><button id="btn-save-next" data-action type="button">Lưu &amp; ảnh tiếp <i data-ic="arrow-r"></i></button></div></div></div>
             </div>
           </section>
         </div>
@@ -115,7 +134,7 @@
       <div class="section-heading"><div><p class="eyebrow">BƯỚC 03 · CHỈ GỬI NHÃN ĐÃ DUYỆT</p><h1>Sẵn sàng đưa vào CVAT?</h1><p class="note">Kiểm tra đích và nội dung gửi. Bạn xác nhận ở bước cuối.</p></div><button id="btn-back-review" type="button"><i data-ic="arrow-l"></i> Quay lại duyệt</button></div>
       <section id="sec-cvat" class="card" hidden>
         <div id="approval-summary" class="approval-summary"></div>
-        <div class="transfer-grid"><div><h2>Đích nhận nhãn</h2><div class="form-grid"><label>Nơi gửi<select id="cvat-environment"><option value="local">CVAT Local — trên máy của bạn</option><option value="online">CVAT Online — app.cvat.ai</option><option value="custom">Máy chủ CVAT khác</option></select></label><label>Địa chỉ CVAT<input id="cvat-url" type="url" placeholder="http://localhost:8080"></label><label>Token CVAT<input id="cvat-token" type="password" autocomplete="off" placeholder="Token của đúng máy chủ đã chọn"></label><label>Kiểu token<select id="cvat-auth-type"><option value="auto">Tự nhận diện (khuyên dùng)</option><option value="bearer">Personal Access Token (Bearer)</option><option value="token">Token API cũ</option></select></label></div><details class="advanced"><summary>Lấy token / cấu hình organization</summary><p class="helper">Trên đúng CVAT: Profile → Security → tạo Personal Access Token có quyền Read/Write. Local và Online dùng token riêng. Bản CVAT cũ có thể dùng token API cũ.</p><label>Organization (tùy chọn)<input id="cvat-org" placeholder="Mã organization (slug), không phải tên hiển thị"></label><p class="helper">Để trống nếu không cần chọn organization. <a id="cvat-token-help" href="http://localhost:8080" target="_blank" rel="noopener noreferrer">Mở CVAT để lấy token ↗</a></p></details><div class="target-choices"><label><input type="radio" name="target" value="existing_job" checked> Job có sẵn</label><label><input type="radio" name="target" value="new_task"> Tạo Task mới</label></div><div class="form-grid"><label id="job-id-field">Job ID<input id="job-id" type="number" min="1" placeholder="Ví dụ: 52"></label><label id="task-name-field" hidden>Tên Task mới<input id="task-name" type="text" placeholder="Bộ nhãn đã duyệt"></label><label id="project-id-field" hidden>Project ID (tùy chọn)<input id="project-id" type="number" min="1"></label><label>Ảnh sẽ gửi<select id="scope"><option value="reviewed" selected>Chỉ ảnh đã duyệt</option><option value="all">Tất cả ảnh của dataset</option><option value="filtered">Ảnh đang lọc</option><option value="current">Ảnh đang mở</option></select></label></div><button id="btn-plan" data-action type="button" class="primary">Kiểm tra bản gửi →</button><p class="helper">Xác minh tài khoản và bản gửi trước. Chưa gửi annotation hay tạo Task.</p></div><div class="transfer-note"><span class="soft-tag">BẠN KIỂM SOÁT</span><h3>Gửi đến Local hoặc Online.</h3><p>Tạo Task mới sẽ tải ảnh và nhãn đã duyệt lên máy chủ bạn chọn. Gửi vào Job có sẵn chỉ thêm box; annotation đang có được giữ nguyên.</p><p>Manual không gửi box, để bạn vẽ lại trên CVAT. Điểm model là gợi ý, không thay thế người duyệt.</p></div></div>
+        <div class="transfer-grid"><div><h2>Đích nhận nhãn</h2><div class="form-grid"><label>Nơi gửi<select id="cvat-environment"><option value="local">CVAT Local — trên máy của bạn</option><option value="online">CVAT Online — app.cvat.ai</option><option value="custom">Máy chủ CVAT khác</option></select></label><label>Địa chỉ CVAT<input id="cvat-url" type="url" placeholder="http://localhost:8080"></label><label>Token CVAT<input id="cvat-token" type="password" autocomplete="off" placeholder="Token của đúng máy chủ đã chọn"></label><label>Kiểu token<select id="cvat-auth-type"><option value="auto">Tự nhận diện (khuyên dùng)</option><option value="bearer">Personal Access Token (Bearer)</option><option value="token">Token API cũ</option></select></label></div><details class="advanced"><summary>Lấy token / cấu hình organization</summary><p class="helper">Trên đúng CVAT: Profile → Security → tạo Personal Access Token có quyền Read/Write. Local và Online dùng token riêng. Bản CVAT cũ có thể dùng token API cũ.</p><label>Organization (tùy chọn)<input id="cvat-org" placeholder="Mã organization (slug), không phải tên hiển thị"></label><p class="helper">Để trống nếu không cần chọn organization. <a id="cvat-token-help" href="http://localhost:8080" target="_blank" rel="noopener noreferrer">Mở CVAT để lấy token <i data-ic="arrow-ur"></i></a></p></details><div class="target-choices"><label><input type="radio" name="target" value="existing_job" checked> Job có sẵn</label><label><input type="radio" name="target" value="new_task"> Tạo Task mới</label></div><div class="form-grid"><label id="job-id-field">Job ID<input id="job-id" type="number" min="1" placeholder="Ví dụ: 52"></label><label id="task-name-field" hidden>Tên Task mới<input id="task-name" type="text" placeholder="Bộ nhãn đã duyệt"></label><label id="project-id-field" hidden>Project ID (tùy chọn)<input id="project-id" type="number" min="1"></label><label>Ảnh sẽ gửi<select id="scope"><option value="reviewed" selected>Chỉ ảnh đã duyệt</option><option value="all">Tất cả ảnh của dataset</option><option value="filtered">Ảnh đang lọc</option><option value="current">Ảnh đang mở</option></select></label></div><button id="btn-plan" data-action type="button" class="primary">Kiểm tra bản gửi <i data-ic="arrow-r"></i></button><p class="helper">Xác minh tài khoản và bản gửi trước. Chưa gửi annotation hay tạo Task.</p></div><div class="transfer-note"><span class="soft-tag">BẠN KIỂM SOÁT</span><h3>Gửi đến Local hoặc Online.</h3><p>Tạo Task mới sẽ tải ảnh và nhãn đã duyệt lên máy chủ bạn chọn. Gửi vào Job có sẵn chỉ thêm box; annotation đang có được giữ nguyên.</p><p>Manual không gửi box, để bạn vẽ lại trên CVAT. Điểm model là gợi ý, không thay thế người duyệt.</p></div></div>
         <div class="transfer-options row"><button id="btn-check-cvat" data-action type="button">Kiểm tra kết nối CVAT</button><label><input id="skip-existing" type="checkbox" checked> Bỏ qua box đã có đúng lớp và tọa độ trên CVAT</label></div><p id="cvat-connection" class="note" role="status"></p><p id="transfer-error" class="transfer-error" role="alert" hidden></p>
         <div id="transfer-scope" class="transfer-scope"></div><div id="plan" class="transfer-plan"></div><div class="transfer-confirm"><label><input id="confirm-transfer" type="checkbox"> Tôi đã kiểm tra nhãn và đồng ý gửi đúng bản nháp này.</label><button id="btn-apply" data-action type="button" class="primary" disabled>Xác nhận gửi sang CVAT <i data-ic="arrow-ur"></i></button></div><div id="apply-status" class="box" role="status"></div><div class="row"><button id="btn-reconcile" data-action type="button">Kiểm tra kết quả gửi</button><button id="btn-undo" data-action type="button" class="subtle danger">Hoàn tác lần gửi này</button></div>
       </section>
@@ -151,7 +170,10 @@
     <form class="modal-form" id="user-settings-form">
       <div class="settings-cols">
         <div class="settings-col">
-          <label>Tên hiển thị<input id="u-display-name" type="text" maxlength="50" placeholder="Nhập tên của bạn"></label>
+          <div class="settings-pair">
+            <label>Tên hiển thị<input id="u-display-name" type="text" maxlength="50" placeholder="Nhập tên của bạn"><small id="u-name-locked" hidden>Admin quản lý tên của tài khoản này.</small></label>
+            <label>ID đăng nhập<input id="u-username" type="text" readonly></label>
+          </div>
           <label>
             <span style="display:flex;justify-content:space-between;align-items:center"><span>Câu quote cá nhân (tuỳ chọn)</span><small id="u-quote-cnt" style="font-size:11.5px;color:var(--muted);font-weight:800">0 / 50 từ</small></span>
             <textarea id="u-quote" rows="2" maxlength="350" placeholder="Ví dụ: Gán nhãn chuẩn hôm nay, model thông minh ngày mai..." style="width:100%;font:inherit;font-size:13px;padding:6px 8px;border:2px solid var(--ink);border-radius:4px;resize:none"></textarea>
@@ -172,20 +194,49 @@
         </div>
       </div>
       <div class="settings-foot">
-        <div class="settings-msg" id="u-settings-msg"></div>
+        <div class="settings-foot-left">
+          <div class="settings-msg" id="u-settings-msg"></div>
+          <div class="settings-replay-links">
+            <button type="button" class="btn-sm" id="btn-settings-tribute"><i data-ic="scroll"></i> Xem lại tri ân</button>
+            <button type="button" class="btn-sm" id="btn-settings-tips"><i data-ic="sparkles"></i> Xem lại Screen Tips</button>
+          </div>
+        </div>
         <button class="primary" type="submit" style="min-width:150px"><i data-ic="save"></i> Lưu cài đặt</button>
       </div>
     </form>
   </div>
 </div>
-<dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" type="button" aria-label="Đóng bản xem trước">×</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-cancel-suggestions" type="button">Quay lại</button><button id="btn-approve-suggestions" data-action type="button" class="primary">Đồng ý gợi ý & lưu bản nháp</button></div></dialog>
-<script src="/static/icons.js"></script>
+<!-- MODAL: THÔNG BÁO HỆ THỐNG -->
+<div class="modal-backdrop" id="modal-notifications" hidden>
+  <div class="modal-box quests-modal">
+    <div class="modal-head">
+      <h3><i data-ic="bell"></i> Thông báo hệ thống</h3>
+      <button class="btn-sm" type="button" id="btn-close-notifs">Đóng</button>
+    </div>
+    <ul class="quests-list" id="notifs-list"></ul>
+  </div>
+</div>
+<!-- MODAL: NHIỆM VỤ LÊN CẤP -->
+<div class="modal-backdrop" id="modal-quests" hidden>
+  <div class="modal-box quests-modal">
+    <div class="modal-head">
+      <h3><i data-ic="bolt"></i> Nhiệm vụ lên cấp</h3>
+      <button class="btn-sm" type="button" id="btn-close-quests">Đóng</button>
+    </div>
+    <div class="quests-hero" id="quests-hero"></div>
+    <ul class="quests-list" id="quests-list"></ul>
+  </div>
+</div>
+<dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-cancel-suggestions" type="button">Quay lại</button><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
+<script src="/static/icons.js?v=2"></script>
+<script src="/static/screen-tips.js?v=5"></script>
+<script src="/static/tribute-onboarding.js?v=6"></script></script>
 <script src="/m31/ace/app/studio-telemetry.js"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js"></script>
-<script src="/m31/ace/app/ace-auth-bar.js"></script>
+<script src="/m31/ace/app/app.js?v=2"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=4"></script>
 </body>
 </html>

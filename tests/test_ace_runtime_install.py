@@ -41,6 +41,40 @@ def test_conflicting_local_model_is_preserved_and_nothing_else_is_written(runtim
     assert len([p for p in dest.rglob('*') if p.is_file()])==1
 
 
+def test_space_recovers_missing_files_and_model_pointers(runtime, monkeypatch):
+    source, dest, _, manifest = runtime
+    model = dest / 'runs/ace_generators/bdd100k_yolo11s.pt'
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b'version https://git-lfs.github.com/spec/v1\n')
+    calls = []
+
+    def download(*, repo_id, repo_type, filename):
+        assert repo_id == 'owner/space' and repo_type == 'space'
+        calls.append(filename)
+        return str(source / filename)
+
+    monkeypatch.setattr('huggingface_hub.hf_hub_download', download)
+    R.install_from_space(dest, 'owner/space', manifest)
+    assert R.installed(dest, manifest)
+    assert set(calls) == set(R.PATHS)
+
+    calls.clear()
+    R.install_from_space(dest, 'owner/space', manifest)
+    assert not calls
+
+
+def test_space_rejects_download_with_matching_size_and_bad_hash(runtime, monkeypatch):
+    source, dest, _, manifest = runtime
+    rel = R.PATHS[0]
+    file = source / rel
+    file.write_bytes(b'X' * file.stat().st_size)
+    monkeypatch.setattr('huggingface_hub.hf_hub_download', lambda **kwargs: str(file))
+
+    with pytest.raises(ValueError, match='failed verification'):
+        R.install_from_space(dest, 'owner/space', manifest)
+    assert not (dest / rel).exists()
+
+
 def test_wrong_zip_hash_does_not_create_files(runtime):
     _,dest,archive,manifest=runtime
     archive.write_bytes(archive.read_bytes()+b'changed')

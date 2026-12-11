@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from autocvat.services.detector_execution import SpaceDetector, predict_rows, space_detector
+
 EXTRACTOR_ID = "autocvat.prenms.relaxed_nms_assign"
 EXTRACTOR_VERSION = "1"
 VARIANTS = ("all_overlaps", "best_iou")
@@ -101,12 +103,9 @@ def assign_counts(finals: Sequence[Mapping[str, Any]], candidates: Sequence[Mapp
 
 
 # ---------------------------------------------------------------- detector passes
-def _boxes_from_result(result, mapping: Mapping[str, str]) -> List[Dict[str, Any]]:
+def _map_boxes(boxes, mapping: Mapping[str, str]) -> List[Dict[str, Any]]:
     out = []
-    boxes = getattr(result, "boxes", None)
-    if boxes is None:
-        return out
-    for xy, cls, conf in zip(boxes.xyxy.cpu().tolist(), boxes.cls.cpu().tolist(), boxes.conf.cpu().tolist()):
+    for xy, cls, conf in boxes:
         name = mapping.get(str(int(cls)))
         if name is None:
             raise LiveError("LIVE_CLASS_MAPPING", f"Detector xuất class id {int(cls)} ngoài class mapping của bundle", 409)
@@ -136,9 +135,12 @@ def extract(detector, image, manifest: Mapping[str, Any], variant: str, device: 
 
 def run_passes(detector, image, manifest: Mapping[str, Any], device: str = "cpu") -> Dict[str, Any]:
     mapping = ((manifest.get("extensions") or {}).get("p1") or {}).get("detector_class_mapping") or {}
+    if isinstance(detector, SpaceDetector):
+        device = "cuda"
     final_cfg, relaxed_cfg = pass_configs(manifest, device)
-    finals = _boxes_from_result(detector.predict(source=image, **final_cfg)[0], mapping)
-    cands = _boxes_from_result(detector.predict(source=image, **relaxed_cfg)[0], mapping)
+    final_rows, candidate_rows = predict_rows(detector, image, [final_cfg, relaxed_cfg])
+    finals = _map_boxes(final_rows, mapping)
+    cands = _map_boxes(candidate_rows, mapping)
     return {"finals": finals, "candidates": cands, "pass_configs": {"final": final_cfg, "relaxed": relaxed_cfg}}
 
 
@@ -296,14 +298,18 @@ def load_detector(weights: Path, expected_sha: str, mapping: Mapping[str, str]):
     sha = _sha_file(weights)
     if sha != expected_sha:
         raise LiveError("LIVE_WEIGHTS_MISMATCH", "Weights không đúng checkpoint của bundle; không fallback", 409)
-    if sha not in _DETECTORS:
-        from ultralytics import YOLO  # lazy: opening the server never loads a detector
+    det = space_detector(sha)
+    if det is None and sha in _DETECTORS:
+        return _DETECTORS[sha]
+    if det is None:
+        from ultralytics import YOLO
+
         det = YOLO(str(weights))
-        names = {str(k): v for k, v in dict(det.names).items()}
-        if len(names) != len(mapping):
-            raise LiveError("LIVE_CLASS_MAPPING", f"Detector có {len(names)} lớp, mapping bundle có {len(mapping)}", 409)
+    if len(det.names) != len(mapping):
+        raise LiveError("LIVE_CLASS_MAPPING", f"Detector có {len(det.names)} lớp, mapping bundle có {len(mapping)}", 409)
+    if not isinstance(det, SpaceDetector):
         _DETECTORS[sha] = det
-    return _DETECTORS[sha]
+    return det
 
 
 def decode_image(b64: str) -> Tuple[bytes, Any]:

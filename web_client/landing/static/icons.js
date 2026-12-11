@@ -51,6 +51,10 @@
     'camera': '<path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8z" fill="#93c5fd" stroke="#000" stroke-width="2.1" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="#fef08a" stroke="#000" stroke-width="2"/>',
     'bolt': '<polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2" fill="#fbbf24" stroke="#000" stroke-width="2" stroke-linejoin="round"/>',
     'hourglass': '<path d="M6 3h12M6 21h12M7.5 3v3.5L12 11l4.5-4.5V3M7.5 21v-3.5L12 13l4.5 4.5V21" fill="#fef08a" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    'bell': '<path d="M18 8a6 6 0 1 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z" fill="#fde047" stroke="#000" stroke-width="2.1" stroke-linejoin="round"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round"/>',
+    'sparkles': '<path d="M12 2.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2 2-5.5z" fill="#fbbf24" stroke="#000" stroke-width="1.9" stroke-linejoin="round"/><path d="M18.5 15l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" fill="#93c5fd" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>',
+    'book': '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 21.5V5.5z" fill="#fef08a" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 1.5V5.5z" fill="#dbeafe" stroke="#000" stroke-width="2" stroke-linejoin="round"/>',
+    'logout': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" fill="#fee2e2" stroke="#991b1b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><polyline points="15 17 20 12 15 7" fill="none" stroke="#991b1b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="20" y1="12" x2="9" y2="12" stroke="#991b1b" stroke-width="2.2" stroke-linecap="round"/>',
   };
 
   function ensureSprite() {

@@ -236,12 +236,13 @@
         window.scrollTo({top:0,behavior:'instant'});}
     async function dirtyAllowed(){return !S.cur?.draft?.dirty || await window.acvConfirm('Bản nháp ảnh hiện tại chưa lưu. Bỏ thay đổi?', { title: 'Chưa lưu bản nháp', okText: 'Bỏ thay đổi', danger: true });}
     async function boot(){
-        const h=await api('/health');$('server').textContent='● Localhost · '+(h.device_name || h.device || 'CPU');
-        const profiles=await api('/m31/ace/profiles'),select=$('profile');select.replaceChildren();
+        const [h,profiles]=await Promise.all([api('/health'),api('/m31/ace/profiles')]);
+        $('server').textContent='● Localhost · '+(h.device_name || h.device || 'CPU');
+        const select=$('profile');select.replaceChildren();
         for(const p of profiles.profiles || [])select.appendChild(el('option',p.label?.split('· checkpoint')[0] || p.name,{value:p.name}));
         if(!select.options.length)throw Error('Chưa có bộ cấu hình ACE. Kiểm tra configs/ace_profiles.json.');
         S.profile=select.value;$('cvat-url').value=localStorage.getItem('ace_app_cvat_url') || 'http://localhost:8080';syncCvatAddress();
-        await preflight();await refreshDatasetList();
+        await Promise.all([preflight(),refreshDatasetList()]);
         const last=localStorage.getItem('ace_app_last_ds');
         if(last){try{await openDataset(last);}catch(error){localStorage.removeItem('ace_app_last_ds');message('Không mở lại được phiên cũ: '+error.message,true);}}
     }
@@ -742,5 +743,6 @@
         if(['cvat-url','cvat-token','cvat-auth-type','cvat-org','job-id','project-id'].includes(id))$('cvat-connection').textContent='';});
     $('confirm-transfer').addEventListener('change',refreshApplyButton);
     window.addEventListener('beforeunload',e=>{if(S.cur?.draft?.dirty){e.preventDefault();e.returnValue='';}});
-    boot().then(()=>{document.body.dataset.aceReady='true';}).catch(error=>{document.body.dataset.aceReady='error';report(error);});
+    const initialStudio = boot().then(()=>{document.body.dataset.aceReady='true';}).catch(error=>{document.body.dataset.aceReady='error';report(error);return false;});
+    window.acvPageLoad?.track(initialStudio);
 })(typeof window!=='undefined'?window:globalThis);

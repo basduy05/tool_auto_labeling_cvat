@@ -164,6 +164,22 @@ def bind(_autocvat):
     async def landing_studio_event(request: Request):
         return await _handle(request)
 
+    @app.post("/api/quests/track")
+    async def landing_quests_track(request: Request):
+        return await _handle(request)
+
+    @app.api_route("/api/cms/public", methods=["GET", "HEAD"])
+    async def landing_cms_public(request: Request):
+        return await _handle(request)
+
+    @app.post("/api/tribute/log")
+    async def landing_tribute_log(request: Request):
+        return await _handle(request)
+
+    @app.post("/api/me/onboarding-done")
+    async def landing_onboarding_done(request: Request):
+        return await _handle(request)
+
     @app.api_route("/api/admin/state", methods=["GET", "HEAD", "POST"])
     async def landing_admin_state(request: Request):
         return await _handle(request)

@@ -6,8 +6,10 @@
 <title>M31: Auto-Label Correction Estimator — Team A-005</title>
 <meta name="description" content="M31 × AutoCVAT v2.23 bám sát paper PAL (CVPR 2026, arXiv:2605.10349): tách bạch ưu tiên chọn ảnh (difficulty · novelty · relevance · pal_score) và chất lượng/công sửa pre-label (quality_score · effort_proxy), chống lộ dữ liệu theo nhóm video. Team A-005 · Crack The Egg 2026.">
 <link rel="icon" href="/static/logo.png">
-<link rel="stylesheet" href="/static/style.css?v=4">
-<link rel="stylesheet" href="/static/landing.css?v=30">
+<link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css?v=5">
+<link rel="stylesheet" href="/static/landing.css?v=36">
 <script>
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -19,6 +21,9 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
+<link rel="stylesheet" href="/static/screen-tips.css?v=4">
+<link rel="stylesheet" href="/static/page-transition.css?v=3">
+<script src="/static/page-transition.js?v=3"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" hidden aria-hidden="true">
@@ -54,7 +59,7 @@
 <input id="ios-haptic-sw" type="checkbox" switch aria-hidden="true" tabindex="-1" style="position:fixed;top:0;left:0;width:44px;height:28px;opacity:0.001;pointer-events:none;z-index:-1">
 <input id="ios-haptic-sw2" type="checkbox" switch aria-hidden="true" tabindex="-1" style="position:fixed;top:0;left:0;width:44px;height:28px;opacity:0.001;pointer-events:none;z-index:-1">
 <div class="intro-splash" id="intro-splash" aria-label="Đang tải M31 AutoCVAT">
-<script>(function(){try{var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];var r=(n&&n.type==='reload')||(performance.navigation&&performance.navigation.type===1);if(!r&&sessionStorage.getItem('acq_intro_seen')==='1'){document.getElementById('intro-splash').style.display='none';}}catch(e){}})();</script>
+<script>(function(){try{var from=new URLSearchParams(location.search).get('from');if(from==='scan'||from==='qr')return;var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];var r=(n&&n.type==='reload')||(performance.navigation&&performance.navigation.type===1);if(!r&&sessionStorage.getItem('acq_intro_seen')==='1'){document.getElementById('intro-splash').style.display='none';}}catch(e){}})();</script>
   <label for="ios-haptic-sw" class="intro-haptic-layer" id="intro-haptic-layer" aria-hidden="true"></label>
   <button class="intro-skip" id="intro-skip" type="button">Bỏ qua <svg class="ic"><use href="#ic-skip"/></svg></button>
   <div class="intro-stage" id="intro-stage">
@@ -130,10 +135,11 @@
     <div class="intro-choices" id="intro-choices" data-repo="{{REPO_URL}}" hidden>
       <div class="intro-choices-title"><svg class="ic"><use href="#ic-sparkles"/></svg> Chào mừng tới AutoCVAT + M31! Bạn muốn xem gì trước?</div>
       <div class="intro-choices-btns">
-        <button class="btn btn-primary btn-block" id="choice-info" type="button"><svg class="ic"><use href="#ic-book"/></svg> Xem thông tin dự án</button>
+        <button class="btn btn-secondary btn-block" id="choice-info" type="button"><svg class="ic"><use href="#ic-book"/></svg> Xem thông tin dự án</button>
         <a class="btn btn-dark btn-block" id="choice-repo" href="#qr"><svg class="ic"><use href="#ic-code"/></svg> Xem mã nguồn (GitHub)</a>
         <button class="btn btn-secondary btn-block" id="choice-game" type="button"><svg class="ic"><use href="#ic-gamepad"/></svg> Mô phỏng luồng 3D</button>
       </div>
+      <p class="qr-studio-note">Vui lòng dùng máy tính để truy cập AutoCVAT Studio.</p>
     </div>
   </div>
 </div>
@@ -155,6 +161,7 @@
         <a class="btn btn-secondary btn-sm" href="#arch" data-nav="arch" data-goto-tab="flow">Kiến trúc</a>
         <a class="btn btn-secondary btn-sm" href="#team" data-nav="team">Thành viên</a>
         <a class="btn btn-dark btn-sm" href="#qr" data-nav="qr">Quét QR</a>
+        <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tips" title="Hướng dẫn từng bước trên trang"><svg class="ic"><use href="#ic-sparkles"/></svg> Hướng dẫn</button>
         <a class="btn btn-secondary btn-sm studio-nav-btn" href="/studio">AutoCVAT<span class="studio-tag">STUDIO</span></a>
       </nav>
     </div>
@@ -190,6 +197,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           Xem sơ đồ luồng
         </a>
+        <a class="btn btn-secondary studio-nav-btn" href="/studio">AutoCVAT<span class="studio-tag">STUDIO</span></a>
       </div>
       <div class="stats reveal">
         <div class="stat"><b><span data-count="10">0</span>k / 1k</b><span>Pool train · Test khóa</span></div>
@@ -600,7 +608,8 @@
   </footer>
 </main>
 
-<script src="/static/landing.js?v=29"></script>
+<script src="/static/screen-tips.js?v=5"></script>
+<script src="/static/landing.js?v=34"></script>
 <script src="/static/arch.js?v=37"></script>
 </body>
 </html>
