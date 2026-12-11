@@ -171,6 +171,14 @@
   .keys { list-style: none; display: grid; gap: 6px; margin-bottom: 10px; }
   .account-scroll { max-height: min(474px, 65vh); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   .filter-count { display: inline-block; margin-left: 4px; padding: 0 5px; background: var(--ink); color: #fff; border-radius: 3px; font-variant-numeric: tabular-nums; }
+  .key-user-field { min-inline-size: 0; border: 0; }
+  .key-user-list { max-height: min(230px, 35vh); overflow: auto; padding: 4px; border: 2px solid var(--ink); border-radius: 4px; }
+  .key-user-row { display: flex; align-items: center; gap: 8px; padding: 7px; border-radius: 3px; cursor: pointer; }
+  .key-user-row:hover, .key-user-row:focus-within, .key-user-row:has(:checked) { background: var(--cream); }
+  .key-user-row input { flex: none; width: 17px; height: 17px; accent-color: var(--yellow); }
+  .key-user-row span { min-width: 0; overflow-wrap: anywhere; }
+  .key-user-row code { font-size: 12px; }
+  .key-user-summary { margin-top: 5px; color: var(--muted); font-size: 13px; font-weight: 800; }
   .recovery-tag { margin-left: 4px; }
   .keys li { display: grid; gap: 6px; border: 2px solid var(--ink); border-radius: 4px; padding: 6px 10px; font-size: 13px; font-weight: 800; background: #fff; }
   .keys li.me { background: var(--yellow-soft); }
@@ -1385,7 +1393,11 @@
           <option value="existing">Tài khoản Studio có sẵn</option>
         </select>
       </label>
-      <label id="key-user-field" hidden><span class="label">Tài khoản Studio</span><select class="input" id="key-user"></select></label>
+      <fieldset class="key-user-field" id="key-user-field" hidden>
+        <legend class="label">Tài khoản Studio</legend>
+        <div class="key-user-list" id="key-user-list"></div>
+        <p class="key-user-summary" id="key-user-summary" role="status"></p>
+      </fieldset>
       <div class="modal-form" id="key-new-fields">
       <label><span class="label">Tên hiển thị</span><input class="input" id="key-label" placeholder="Ví dụ: Bá Duy" maxlength="40" autocomplete="off"></label>
       <label><span class="label">ID đăng nhập (username)</span><input class="input" id="key-username" placeholder="vd: baduy (để trống tự tạo)" maxlength="32" autocomplete="off"></label>
@@ -2838,6 +2850,7 @@
     $('ua-name').focus();
   };
   if ($('btn-open-add-key')) $('btn-open-add-key').onclick = () => {
+    if (savingKey) return;
     pickedKeyAvt = '';
     $('key-form').reset();
     $('key-form-status').textContent = '';
@@ -3078,16 +3091,34 @@
   }
 
   function renderLinkableUsers(users) {
-    const select = $('key-user');
-    const value = select.value;
+    const list = $('key-user-list');
     const eligible = users.filter(user => user.status === 'approved' && !user.admin_role);
-    const options = '<option value="">Chọn tài khoản đã duyệt</option>' + eligible.map(user =>
-      `<option value="${esc(user.id)}">${esc(user.name)} (@${esc(user.username)})</option>`).join('');
-    if (select.dataset.options !== options) {
-      select.dataset.options = options;
-      select.innerHTML = options;
-      if (eligible.some(user => user.id === value)) select.value = value;
+    const options = eligible.map(user =>
+      `<label class="key-user-row"><input type="checkbox" name="key-user" value="${esc(user.id)}">
+        <span>${esc(user.name)} <code>@${esc(user.username)}</code></span></label>`).join('');
+    if (list.dataset.options !== options) {
+      const selected = new Set(selectedKeyUsers());
+      const focused = list.contains(document.activeElement) ? document.activeElement.value : '';
+      list.dataset.options = options;
+      list.innerHTML = options || '<p class="key-user-summary">Không có tài khoản đã duyệt cần cấp quyền.</p>';
+      list.querySelectorAll('input').forEach(input => {
+        input.checked = selected.has(input.value);
+        if (input.value === focused) input.focus({ preventScroll: true });
+      });
     }
+    updateKeySelection();
+  }
+
+  function selectedKeyUsers() {
+    return [...$('key-user-list').querySelectorAll('input:checked')].map(input => input.value);
+  }
+
+  let savingKey = false;
+  function updateKeySelection() {
+    const count = selectedKeyUsers().length;
+    $('key-user-summary').textContent = `Đã chọn ${count} tài khoản`;
+    $('key-user-field').disabled = $('key-source').disabled = $('key-role').disabled = savingKey;
+    $('key-form').querySelector('[type="submit"]').disabled = savingKey || ($('key-source').value === 'existing' && count === 0);
   }
 
   function paintKeySource() {
@@ -3096,34 +3127,42 @@
     $('key-user-field').hidden = !existing;
     $('key-submit-label').textContent = existing ? 'Cấp quyền Admin' : 'Thêm Admin key';
     $('key-form-status').textContent = '';
+    updateKeySelection();
   }
   $('key-source').addEventListener('change', paintKeySource);
+  $('key-user-list').addEventListener('change', updateKeySelection);
 
   $('key-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const submit = e.currentTarget.querySelector('[type="submit"]');
-    if (submit.disabled) return;
+    if (savingKey) return;
     const role = $('key-role').value;
     const existing = $('key-source').value === 'existing';
     const label = $('key-label').value.trim();
     const username = $('key-username').value.trim();
     const keyValue = $('key-new').value;
     const status = $('key-form-status');
-    const user_id = $('key-user').value;
-    if (existing && !user_id) { status.textContent = 'Hãy chọn một tài khoản Studio đã duyệt.'; return; }
+    const user_ids = selectedKeyUsers();
+    if (existing && !user_ids.length) { status.textContent = 'Hãy chọn ít nhất một tài khoản Studio đã duyệt.'; return; }
     if (!existing && (!label || (username && username.length < 3) || keyValue.length < 6)) {
       status.textContent = 'Nhập tên key, ID hợp lệ và key ít nhất 6 ký tự.';
       return;
     }
-    submit.disabled = true;
+    status.textContent = '';
+    savingKey = true;
+    updateKeySelection();
     try {
-      await api('/api/admin/key-add', existing ? { user_id, role } : { label, username, key: keyValue, role, avatar: pickedKeyAvt });
+      const result = await api('/api/admin/key-add', existing ? { user_ids, role } : { label, username, key: keyValue, role, avatar: pickedKeyAvt });
       $('key-form').reset();
       $('modal-add-key').hidden = true;
       await refresh();
-      toast(existing ? 'Đã cấp quyền Admin cho tài khoản Studio' : 'Đã thêm key cho ' + label);
-    } catch (err) { status.textContent = err.message; }
-    finally { submit.disabled = false; }
+      toast(existing ? `Đã cấp quyền Admin cho ${result.granted_count} tài khoản` : 'Đã thêm key cho ' + label);
+    } catch (err) {
+      status.textContent = err.message;
+      if (existing && err.status === 409) await refresh();
+    } finally {
+      savingKey = false;
+      updateKeySelection();
+    }
   });
 
   /* ---------- thành viên (thẻ gọn gàng + tự động gộp thông minh theo từng người) ---------- */

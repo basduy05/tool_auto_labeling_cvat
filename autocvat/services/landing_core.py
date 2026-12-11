@@ -2698,21 +2698,36 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "Bạn chỉ có quyền chỉnh sửa mục Thành viên"}, 403)
 
             now = time.time()
-            linked_id = ""
-            if action == "key-add":
-                linked_id = str(body.get("user_id") or "")
-            elif action in ("key-role", "key-delete") and str(body.get("id") or "").startswith("u_"):
-                linked_id = str(body["id"])[2:]
-            if linked_id:
+            if action == "key-add" and ("user_ids" in body or "user_id" in body):
+                user_ids = body.get("user_ids", [body.get("user_id")])
+                role = body.get("role")
+                if not isinstance(user_ids, list) or not user_ids or any(not isinstance(uid, str) or not uid for uid in user_ids):
+                    return self._json({"error": "Hãy chọn ít nhất một tài khoản Studio đã duyệt."}, 400)
+                if role not in ("owner", "editor"):
+                    return self._json({"error": "Quyền không hợp lệ."}, 400)
+                by_id = {user["id"]: user for user in st.get("users") or []}
+                targets = [by_id.get(uid) for uid in dict.fromkeys(user_ids)]
+                if any(not user or user.get("status") != "approved" for user in targets):
+                    return self._json({"error": "Có tài khoản đã thay đổi trạng thái. Hãy chọn lại từ danh sách đã duyệt."}, 409)
+                if any(user_admin_role(st, user) for user in targets):
+                    return self._json({"error": "Có tài khoản đã được cấp quyền Admin. Hãy chọn lại."}, 409)
+                detail = "Toàn quyền" if role == "owner" else "Chỉ sửa Thành viên"
+                for user in targets:
+                    user["admin_access"] = role
+                    _append_account_history(user, caller["label"], "Quyền vào Admin", detail, now)
+                STORE.save(st)
+                names = ", ".join("@" + user["username"] for user in targets)
+                append_audit(caller["label"], caller["role"], "Phân quyền", f"{len(targets)} tài khoản · {detail}: {names}", now)
+                return self._json({"ok": True, "granted_count": len(targets), "logged_out": False})
+            if action in ("key-role", "key-delete") and str(body.get("id") or "").startswith("u_"):
+                linked_id = body["id"][2:]
                 if not is_owner:
                     return self._json({"error": "Chỉ Admin toàn quyền được thay đổi quyền tài khoản Studio."}, 403)
                 target = next((u for u in st.get("users") or [] if u["id"] == linked_id and u.get("status") == "approved"), None)
                 if not target:
                     return self._json({"error": "Hãy chọn tài khoản Studio đã duyệt."}, 404)
                 old_role = user_admin_role(st, target)
-                if action == "key-add" and old_role:
-                    return self._json({"error": "Tài khoản này đã có trong danh sách Admin."}, 409)
-                if action != "key-add" and not old_role:
+                if not old_role:
                     return self._json({"error": "Tài khoản này chưa có quyền Admin."}, 404)
                 new_role = "none" if action == "key-delete" else body.get("role")
                 if new_role not in ("owner", "editor") and action != "key-delete":
