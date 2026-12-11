@@ -169,6 +169,9 @@
   .sched-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
 
   .keys { list-style: none; display: grid; gap: 6px; margin-bottom: 10px; }
+  .account-scroll { max-height: min(474px, 65vh); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .filter-count { display: inline-block; margin-left: 4px; padding: 0 5px; background: var(--ink); color: #fff; border-radius: 3px; font-variant-numeric: tabular-nums; }
+  .recovery-tag { margin-left: 4px; }
   .keys li { display: grid; gap: 6px; border: 2px solid var(--ink); border-radius: 4px; padding: 6px 10px; font-size: 13px; font-weight: 800; background: #fff; }
   .keys li.me { background: var(--yellow-soft); }
   .keys .key-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1097,10 +1100,10 @@
           </div>
           <div class="filter-bar">
             <div class="filter-pills" id="user-status-filters">
-              <button class="filter-pill is-active" type="button" data-ufilter="all">Tất cả</button>
-              <button class="filter-pill" type="button" data-ufilter="pending">Chờ duyệt</button>
-              <button class="filter-pill" type="button" data-ufilter="approved">Đã duyệt</button>
-              <button class="filter-pill" type="button" data-ufilter="rejected">Từ chối / Khoá</button>
+              <button class="filter-pill" type="button" data-ufilter="all">Tất cả <span class="filter-count">0</span></button>
+              <button class="filter-pill" type="button" data-ufilter="pending">Chờ duyệt <span class="filter-count">0</span></button>
+              <button class="filter-pill is-active" type="button" data-ufilter="approved">Đã duyệt <span class="filter-count">0</span></button>
+              <button class="filter-pill" type="button" data-ufilter="rejected">Từ chối / Khoá <span class="filter-count">0</span></button>
             </div>
             <div class="filter-inputs">
               <select class="input" id="user-role-filter" title="Lọc theo vai trò">
@@ -1109,7 +1112,8 @@
               <input class="input" id="user-search-filter" placeholder="Tìm tên / @username..." style="width:190px">
             </div>
           </div>
-          <ul class="keys" id="studio-users"><li style="color:var(--muted-2);font-weight:700">Chưa có tài khoản đăng ký nào.</li></ul>
+          <ul class="keys account-scroll" id="studio-users"><li style="color:var(--muted-2);font-weight:700">Chưa có tài khoản đăng ký nào.</li></ul>
+          <div class="log-pages" id="studio-users-pager" hidden></div>
         </div>
         <div class="card">
           <div class="card-head-row">
@@ -1118,16 +1122,17 @@
           </div>
           <div class="filter-bar">
             <div class="filter-pills" id="key-filters">
-              <button class="filter-pill is-active" type="button" data-kfilter="all">Tất cả</button>
-              <button class="filter-pill" type="button" data-kfilter="online">Đang online</button>
-              <button class="filter-pill" type="button" data-kfilter="owner">Toàn quyền</button>
-              <button class="filter-pill" type="button" data-kfilter="editor">Thành viên</button>
+              <button class="filter-pill is-active" type="button" data-kfilter="all">Tất cả <span class="filter-count">0</span></button>
+              <button class="filter-pill" type="button" data-kfilter="online">Đang online <span class="filter-count">0</span></button>
+              <button class="filter-pill" type="button" data-kfilter="owner">Toàn quyền <span class="filter-count">0</span></button>
+              <button class="filter-pill" type="button" data-kfilter="editor">Thành viên <span class="filter-count">0</span></button>
             </div>
             <div class="filter-inputs">
               <input class="input" id="key-search-filter" placeholder="Tìm tên Admin..." style="width:180px">
             </div>
           </div>
-          <ul class="keys" id="keys"></ul>
+          <ul class="keys account-scroll" id="keys"></ul>
+          <div class="log-pages" id="keys-pager" hidden></div>
         </div>
       </div>
     </div>
@@ -1333,14 +1338,6 @@
           <option value="admin">Quản trị viên</option>
         </select>
       </label>
-      <label><span class="label">Quyền vào Admin</span>
-        <select class="input" id="ua-admin-access">
-          <option value="inherit">Theo vai trò Studio</option>
-          <option value="none">Không được vào</option>
-          <option value="editor">Chỉ sửa Thành viên</option>
-          <option value="owner">Toàn quyền</option>
-        </select>
-      </label>
       <div>
         <span class="label">Chọn Avatar GIF (tuỳ chọn)</span>
         <div class="avt-picker" id="ua-avt-picker"></div>
@@ -1359,7 +1356,6 @@
       <label><span class="label">Tên hiển thị</span><input class="input" id="ue-name" maxlength="50" autocomplete="off" required></label>
       <label><span class="label">ID đăng nhập</span><input class="input" id="ue-username" readonly></label>
       <label><span class="label" id="ue-role-label">Vai trò Studio</span><select class="input" id="ue-role" aria-labelledby="ue-role-label"></select></label>
-      <label><span class="label" id="ue-admin-label">Quyền vào Admin</span><select class="input" id="ue-admin-access" aria-labelledby="ue-admin-label"></select></label>
     </div>
     <label><span class="label">Mật khẩu mới</span><input class="input" id="ue-pass" type="password" autocomplete="new-password" minlength="6" placeholder="Để trống nếu giữ nguyên"></label>
     <div>
@@ -1382,20 +1378,30 @@
       <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-add-key">Đóng</button>
     </div>
     <form class="modal-form" id="key-form">
+      <label><span class="label">Nguồn tài khoản</span>
+        <select class="input" id="key-source">
+          <option value="new">Tạo Admin key mới</option>
+          <option value="existing">Tài khoản Studio có sẵn</option>
+        </select>
+      </label>
+      <label id="key-user-field" hidden><span class="label">Tài khoản Studio</span><select class="input" id="key-user"></select></label>
+      <div class="modal-form" id="key-new-fields">
       <label><span class="label">Tên hiển thị</span><input class="input" id="key-label" placeholder="Ví dụ: Bá Duy" maxlength="40" autocomplete="off"></label>
       <label><span class="label">ID đăng nhập (username)</span><input class="input" id="key-username" placeholder="vd: baduy (để trống tự tạo)" maxlength="32" autocomplete="off"></label>
       <label><span class="label">Key mới (≥ 6 ký tự)</span><input class="input" id="key-new" type="password" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password"></label>
+      <div>
+        <span class="label">Chọn Avatar GIF (tuỳ chọn)</span>
+        <div class="avt-picker" id="ka-avt-picker"></div>
+      </div>
+      </div>
       <label><span class="label">Phân quyền</span>
         <select class="input" id="key-role">
           <option value="editor">Chỉ sửa Thành viên</option>
           <option value="owner">Toàn quyền</option>
         </select>
       </label>
-      <div>
-        <span class="label">Chọn Avatar GIF (tuỳ chọn)</span>
-        <div class="avt-picker" id="ka-avt-picker"></div>
-      </div>
-      <button class="btn btn-primary btn-block" type="submit"><i data-ic="plus"></i> Thêm Admin key</button>
+      <span id="key-form-status" role="status"></span>
+      <button class="btn btn-primary btn-block" type="submit"><i data-ic="plus"></i> <span id="key-submit-label">Thêm Admin key</span></button>
     </form>
   </div>
 </div>
@@ -1467,7 +1473,6 @@
       <label><span class="label">Tên vai trò mới</span>
         <input class="input" id="role-new-name" maxlength="32" placeholder="Ví dụ: QA Lead, Data Engineer..." required>
       </label>
-      <label class="role-chk"><input type="checkbox" id="role-new-is-admin"> Có quyền Quản trị (Admin)</label>
       <span id="role-add-error" role="status"></span>
       <button class="btn btn-primary btn-block" type="submit"><i data-ic="plus"></i> Thêm vai trò</button>
     </form>
@@ -1544,7 +1549,7 @@
   let anActFilter = '';
   let anStatusFilter = '';
   let anUserFilter = '';
-  let userStatusFilter = 'all';
+  let userStatusFilter = 'approved';
   let userRoleFilter = '';
   let userSearchFilter = '';
   let keyFilter = 'all';
@@ -1552,7 +1557,8 @@
   let auditActFilter = '';
   let auditRoleFilter = '';
   let auditSearchFilter = '';
-  const ADMIN_ACCESS = { inherit: 'Theo vai trò Studio', none: 'Không được vào', editor: 'Chỉ sửa Thành viên', owner: 'Toàn quyền' };
+  const accountPages = { 'studio-users': 1, keys: 1 };
+  const recoveryLabels = { restore: 'Yêu cầu khôi phục', reset: 'Yêu cầu đặt lại' };
   const LOG_BODY = { studio: 'studio-ev-log', qr: 'log', landing: 'landing-log', audit: 'audit-log', tribute: 'cms-tr-logs', account: 'acclog-body' };
   const logRequests = new Map();
   let logAccount = null;
@@ -1683,15 +1689,51 @@
     if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     const r = await fetch(path, opt);
     const data = await r.json().catch(() => ({}));
-    if (r.status === 401) { data.setup ? showSetup() : logout(); throw new Error('unauthorized'); }
+    if (r.status === 401) {
+      if (data.setup) showSetup();
+      else if (!key && current?.you_id?.startsWith('u_')) showPanel(false);
+      else logout();
+      throw new Error('unauthorized');
+    }
     if (!r.ok) { const err = new Error(data.error || ('HTTP ' + r.status)); err.status = r.status; err.data = data; throw err; }
     return data;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
-  function refreshRoleSelect(select, roles, fallback, { filter = false, adminBadge = false } = {}) {
+  function accountPage(id, rows) {
+    const size = 8;
+    const pages = Math.max(1, Math.ceil(rows.length / size));
+    const page = accountPages[id] = Math.min(accountPages[id], pages);
+    const pager = $(id + '-pager');
+    pager.hidden = !rows.length;
+    pager.innerHTML = `<span role="status">${rows.length} kết quả · Trang ${page}/${pages}</span>
+      <button class="btn btn-secondary btn-sm" type="button" data-page-step="-1" ${page === 1 ? 'disabled' : ''}>Trước</button>
+      <button class="btn btn-secondary btn-sm" type="button" data-page-step="1" ${page === pages ? 'disabled' : ''}>Sau</button>`;
+    return rows.slice((page - 1) * size, page * size);
+  }
+
+  function repaintAccountPage(id, page = 1) {
+    accountPages[id] = page;
+    $(id).scrollTop = 0;
+    if (current) paint(current);
+  }
+
+  for (const id of Object.keys(accountPages)) {
+    $(id + '-pager').addEventListener('click', event => {
+      const button = event.target.closest('[data-page-step]');
+      if (button) repaintAccountPage(id, accountPages[id] + Number(button.dataset.pageStep));
+    });
+  }
+
+  function countFilters(attribute, counts) {
+    document.querySelectorAll(`[data-${attribute}]`).forEach(button => {
+      button.querySelector('.filter-count').textContent = counts[button.dataset[attribute]] || 0;
+    });
+  }
+
+  function refreshRoleSelect(select, roles, fallback, { filter = false } = {}) {
     const markup = (filter ? '<option value="">Tất cả vai trò</option>' : '')
-      + roles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}${adminBadge && r.is_admin ? ' (Admin)' : ''}</option>`).join('')
+      + roles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')
       + (filter ? '' : '<option value="__add_role__">+ Thêm vai trò mới...</option>');
     const value = select.value;
     if (select.dataset.rolesMarkup !== markup) {
@@ -1709,7 +1751,7 @@
     if (userRoleFilter && !roles.some(r => r.id === userRoleFilter)) userRoleFilter = '';
     refreshRoleSelect(filter, roles, '', { filter: true });
     filter.value = userRoleFilter;
-    refreshRoleSelect($('ua-role'), roles, 'annotator', { adminBadge: true });
+    refreshRoleSelect($('ua-role'), roles, 'annotator');
     const byId = new Map(users.map(user => [user.id, user]));
     if ($('modal-edit-user').open && editingUser) {
       refreshRoleSelect($('ue-role'), roles, byId.get(editingUser.id)?.role || 'annotator');
@@ -1780,34 +1822,41 @@
       return rm ? `${h}g ${rm}p` : `${h} giờ`;
     };
     const ae = document.activeElement;
+    countFilters('kfilter', {
+      all: s.keys.length,
+      online: s.keys.filter(k => k.online).length,
+      owner: s.keys.filter(k => k.role === 'owner').length,
+      editor: s.keys.filter(k => k.role === 'editor').length,
+    });
+    if (!$('modal-add-key').hidden) renderLinkableUsers(s.users || []);
     const keysBusy = deletingKeyId || (ae && $('keys').contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'));
     if (!keysBusy) {
       const nowS = s.server_now || (Date.now() / 1000);
-      const ownerCount = s.keys.filter(k => k.role === 'owner').length;
+      const ownerCount = s.keys.filter(k => !k.user_id && k.role === 'owner').length;
       const kq = keySearchFilter.trim().toLowerCase();
       const filteredKeys = s.keys.filter(k => {
         if (keyFilter === 'online' && !k.online) return false;
         if (keyFilter === 'owner' && k.role !== 'owner') return false;
         if (keyFilter === 'editor' && k.role === 'owner') return false;
-        if (kq && !String(k.label || '').toLowerCase().includes(kq)) return false;
+        if (kq && ![k.label, k.username].some(value => String(value || '').toLowerCase().includes(kq))) return false;
         return true;
       });
-      $('keys').innerHTML = filteredKeys.length ? filteredKeys.map(k => {
+      $('keys').innerHTML = accountPage('keys', filteredKeys).map(k => {
         const dotCls = k.online ? 'online pulse' : 'offline';
         const stTxt = k.online
           ? `Đang online · ${fmtAgo(k.online_sec || 0)}`
           : (k.last_seen ? `Offline · ${fmtAgo(nowS - k.last_seen)} trước` : 'Offline · chưa đăng nhập');
         const isLastOwner = k.role === 'owner' && ownerCount <= 1;
-        const canDel = s.keys.length > 1 && !isLastOwner && (isOwner || k.is_me);
+        const canDel = k.user_id ? isOwner : s.keys.filter(item => !item.user_id).length > 1 && !isLastOwner && (isOwner || k.is_me);
         const roleCtrl = isOwner
           ? `<select class="input role-sel" data-role-id="${esc(k.id)}" data-prev-role="${esc(k.role)}" title="Chọn quyền">
                <option value="owner" ${k.role === 'owner' ? 'selected' : ''}>Toàn quyền</option>
                <option value="editor" ${k.role !== 'owner' ? 'selected' : ''}>Chỉ sửa Thành viên</option>
              </select>`
           : `<span class="role-badge ${k.role === 'owner' ? 'owner' : ''}">${k.role === 'owner' ? acvIcon('crown') + ' Toàn quyền' : acvIcon('edit') + ' Chỉ sửa Thành viên'}</span>`;
-        const viewBtn = `<button class="btn btn-secondary btn-sm" type="button" data-kview="${esc(k.id)}">${acvIcon('eye')} Xem</button>`;
+        const viewBtn = k.user_id ? '' : `<button class="btn btn-secondary btn-sm" type="button" data-kview="${esc(k.id)}">${acvIcon('eye')} Xem</button>`;
         const logBtn = isOwner ? `<button class="btn btn-secondary btn-sm" type="button" data-klog="${esc(k.id)}">${acvIcon('scroll')} Log</button>` : '';
-        const studioChk = isOwner ? `<label class="studio-vis-chk" title="Hiện Admin này trong cột Thành viên ở Studio"><input type="checkbox" data-kstudio="${esc(k.id)}" ${k.show_in_studio ? 'checked' : ''}> Studio</label>` : '';
+        const studioChk = isOwner && !k.user_id ? `<label class="studio-vis-chk" title="Hiện Admin này trong cột Thành viên ở Studio"><input type="checkbox" data-kstudio="${esc(k.id)}" ${k.show_in_studio ? 'checked' : ''}> Studio</label>` : '';
         const avtHtml = k.avatar
           ? `<span class="avt"><img src="${esc(k.avatar)}" alt=""></span>`
           : `<span class="avt">${esc((k.label || 'A').slice(0, 2).toUpperCase())}</span>`;
@@ -1818,7 +1867,7 @@
               ${avtHtml}
               <div>
                 <span class="key-name-row"><span class="status-dot ${dotCls}" title="${k.online ? 'Đang online' : 'Offline'}"></span><span>${esc(k.label)}${k.username ? ` <code style="margin-left:4px;font-size:11.5px">@${esc(k.username)}</code>` : ''}${k.is_me ? ' <small style="color:var(--blue)">(Bạn)</small>' : ''}</span></span>
-                <span class="key-meta ${k.online ? 'is-on' : ''}">${esc(stTxt)}</span>
+                <span class="key-meta ${k.online ? 'is-on' : ''}">${k.user_id ? 'Tài khoản Studio · ' : ''}${esc(stTxt)}</span>
               </div>
             </div>
             <div class="key-actions">
@@ -1826,11 +1875,11 @@
               ${logBtn}
               ${viewBtn}
               ${roleCtrl}
-              ${canDel ? `<button class="btn btn-danger btn-sm" type="button" data-del="${esc(k.id)}" data-label="${esc(k.label)}" data-me="${k.is_me ? '1' : ''}">${k.is_me ? 'Xoá key của tôi' : 'Xoá'}</button>` : ''}
+              ${canDel ? `<button class="btn btn-danger btn-sm" type="button" data-del="${esc(k.id)}" data-label="${esc(k.label)}" data-linked="${k.user_id ? '1' : '0'}">${k.user_id ? 'Thu hồi' : k.is_me ? 'Xoá key của tôi' : 'Xoá'}</button>` : ''}
             </div>
           </div>
         </li>`;
-      }).join('') : '<li style="color:var(--muted-2);font-weight:700">Không có Admin key nào phù hợp bộ lọc.</li>';
+      }).join('') || '<li style="color:var(--muted-2);font-weight:700">Không có Admin key nào phù hợp bộ lọc.</li>';
       $('keys').querySelectorAll('[data-kstudio]').forEach(chk => chk.onchange = async () => {
         const id = chk.dataset.kstudio, show = chk.checked;
         try {
@@ -1842,13 +1891,13 @@
       });
       $('keys').querySelectorAll('[data-klog]').forEach(b => b.onclick = () => {
         const item = (current.keys || []).find(x => x.id === b.dataset.klog);
-        if (item) openAccountLogModal(`Admin · ${item.label}`, 'key', item.id);
+        if (item) openAccountLogModal(`Admin · ${item.label}`, item.user_id ? 'user' : 'key', item.user_id || item.id);
       });
       $('keys').querySelectorAll('[data-kview]').forEach(b => b.onclick = () => {
         const item = (current.keys || []).find(x => x.id === b.dataset.kview);
         if (item) openKeyInfoModal(item, nowS);
       });
-      $('keys').querySelectorAll('[data-del]').forEach(b => b.onclick = () => openDelKey(b.dataset.del, b.dataset.label, b.dataset.me === '1'));
+      $('keys').querySelectorAll('[data-del]').forEach(b => b.onclick = () => openDelKey(b.dataset.del, b.dataset.label, b.dataset.linked === '1'));
       $('keys').querySelectorAll('[data-role-id]').forEach(sel => sel.onchange = async () => {
         const id = sel.dataset.roleId, role = sel.value, prev = sel.dataset.prevRole;
         try {
@@ -1884,6 +1933,11 @@
       const ulist = s.users || [];
       const usersById = refreshRoleOptions(rolesList, ulist);
       const pendingCount = ulist.filter(u => u.status === 'pending').length;
+      countFilters('ufilter', {
+        all: ulist.length, pending: pendingCount,
+        approved: ulist.filter(u => u.status === 'approved').length,
+        rejected: ulist.filter(u => u.status === 'rejected').length,
+      });
       const pBadge = $('tab-pending-badge');
       if (pBadge) {
         pBadge.hidden = pendingCount === 0;
@@ -1906,7 +1960,7 @@
           if (uq && !(String(u.name || '').toLowerCase().includes(uq) || String(u.username || '').toLowerCase().includes(uq))) return false;
           return true;
         });
-        $('studio-users').innerHTML = filteredUsers.length ? filteredUsers.map(u => {
+        $('studio-users').innerHTML = accountPage('studio-users', filteredUsers).map(u => {
           const [stLbl, stCls] = stMap[u.status] || [u.status, 'reset'];
           const uRole = u.role || 'annotator';
           const uAvt = u.avatar
@@ -1919,8 +1973,10 @@
               <div class="key-info">
                 ${uAvt}
                 <div>
-                  <span>${esc(u.name)} <code style="margin-left:4px">@${esc(u.username)}</code><span class="tag status-mini ${stCls}">${stLbl}</span></span>
-                  <span class="key-meta">Đăng ký: ${esc(u.created_at || '—')}${u.reviewed_by ? ' · Duyệt bởi: ' + esc(u.reviewed_by) : ''} · Quyền Admin: ${esc(ADMIN_ACCESS[u.admin_role] || ADMIN_ACCESS.none)}</span>
+                  <span>${esc(u.name)} <code style="margin-left:4px">@${esc(u.username)}</code><span class="tag status-mini ${stCls}">${stLbl}</span>
+                    ${u.recovery_mode ? `<span class="tag session recovery-tag">${esc(recoveryLabels[u.recovery_mode])}</span>` : ''}
+                    ${u.superseded || u.deleted_at ? `<span class="tag full recovery-tag">${u.superseded ? 'Hồ sơ cũ' : 'Đã lưu khoá'}</span>` : ''}</span>
+                  <span class="key-meta">Đăng ký: ${esc(u.created_at || '—')}${u.reviewed_by ? ' · Duyệt bởi: ' + esc(u.reviewed_by) : ''}</span>
                 </div>
               </div>
               <div class="key-actions">
@@ -1929,13 +1985,13 @@
                 </select>
                 <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
                 <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}">${acvIcon('edit')} Sửa</button>
-                ${u.status !== 'approved' ? `<button class="btn btn-primary btn-sm" type="button" data-uact="user-approve" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${acvIcon('check')} Duyệt</button>` : ''}
+                ${u.status !== 'approved' && !u.superseded && !(u.recovery_mode && u.status !== 'pending') ? `<button class="btn btn-primary btn-sm" type="button" data-uact="user-approve" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${acvIcon('check')} ${u.status === 'rejected' ? 'Mở khoá' : 'Duyệt'}</button>` : ''}
                 ${u.status !== 'rejected' ? `<button class="btn btn-secondary btn-sm" type="button" data-uact="user-reject" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${u.status === 'approved' ? acvIcon('lock') + ' Khoá' : acvIcon('x-circle') + ' Từ chối'}</button>` : ''}
-                <button class="btn btn-danger btn-sm" type="button" data-uact="user-delete" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">Xoá</button>
+                ${u.deleted_at || u.superseded ? '' : `<button class="btn btn-danger btn-sm" type="button" data-uact="user-delete" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">Xoá</button>`}
               </div>
             </div>
           </li>`;
-        }).join('') : '<li style="color:var(--muted-2);font-weight:700">Không có tài khoản nào phù hợp bộ lọc.</li>';
+        }).join('') || '<li style="color:var(--muted-2);font-weight:700">Không có tài khoản nào phù hợp bộ lọc.</li>';
         $('studio-users').querySelectorAll('[data-urole-id]').forEach(sel => sel.onchange = async () => {
           const id = sel.dataset.uroleId, role = sel.value, prev = sel.dataset.prevUrole;
           if (role === '__add_role__') {
@@ -1957,18 +2013,26 @@
         $('studio-users').querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => openEditUser(b.dataset.uedit));
         $('studio-users').querySelectorAll('[data-uact]').forEach(b => b.onclick = async () => {
           const act = b.dataset.uact, id = b.dataset.uid, uname = b.dataset.uname || 'tài khoản này';
+          const account = current?.users?.find(user => user.id === id);
+          const recoveryMode = account?.recovery_mode;
           if (act === 'user-approve') {
-            if (!(await window.acvConfirm(`Xác nhận duyệt tài khoản của ${uname} để truy cập AutoCVAT Studio?`, { title: 'Duyệt tài khoản', okText: 'Duyệt tài khoản' }))) return;
+            const confirmation = recoveryMode === 'restore'
+              ? `@${account.username} trùng tài khoản đã khoá. Người đăng ký chọn khôi phục và đã xác minh mật khẩu cũ. Duyệt sẽ mở lại hồ sơ và lịch sử cũ với mật khẩu mới.`
+              : recoveryMode === 'reset'
+                ? `@${account.username} trùng tài khoản đã khoá. Người đăng ký chọn đặt lại. Duyệt sẽ tạo hồ sơ Studio mới và giữ lại hồ sơ cũ trong nhóm Từ chối / Khoá.`
+                : `Xác nhận duyệt tài khoản của ${uname} để truy cập AutoCVAT Studio?`;
+            const label = recoveryMode === 'restore' ? 'Duyệt khôi phục' : recoveryMode === 'reset' ? 'Duyệt đặt lại' : 'Duyệt tài khoản';
+            if (!(await window.acvConfirm(confirmation, { title: label, okText: label }))) return;
           } else if (act === 'user-reject') {
             if (!(await window.acvConfirm(`Khoá / từ chối tài khoản của ${uname}?\nNếu người dùng đang đăng nhập trên Studio sẽ bị đăng xuất ngay lập tức.`, { title: 'Khoá / Từ chối tài khoản', okText: 'Xác nhận khoá', danger: true }))) return;
           } else if (act === 'user-delete') {
-            if (!(await window.acvConfirm(`Xoá vĩnh viễn tài khoản của ${uname}?`, { title: 'Xoá tài khoản', okText: 'Xoá tài khoản', danger: true }))) return;
+            if (!(await window.acvConfirm(`Chuyển tài khoản của ${uname} vào Từ chối / Khoá và giữ lại hồ sơ cùng lịch sử?`, { title: 'Xoá tài khoản', okText: 'Chuyển vào nhóm khoá', danger: true }))) return;
           }
           try {
-            await api('/api/admin/' + act, { id });
+            await api('/api/admin/' + act, { id, ...(act === 'user-approve' && recoveryMode ? { recovery_mode: recoveryMode } : {}) });
             await refresh();
             syncAdminPresence();
-            toast(act === 'user-approve' ? 'Đã duyệt tài khoản' : act === 'user-reject' ? 'Đã khoá / từ chối tài khoản' : 'Đã xoá tài khoản');
+            toast(act === 'user-approve' ? 'Đã duyệt tài khoản' : 'Đã chuyển tài khoản vào Từ chối / Khoá');
           } catch (err) { toast('Lỗi: ' + err.message); }
         });
       }
@@ -2324,7 +2388,6 @@
     e.preventDefault();
     if (savingRole) return;
     const name = $('role-new-name').value.trim();
-    const is_admin = $('role-new-is-admin').checked;
     const error = $('role-add-error');
     if (!name) {
       error.textContent = 'Vui lòng nhập tên vai trò mới';
@@ -2336,7 +2399,7 @@
     submit.disabled = $('close-add-role').disabled = true;
     error.textContent = '';
     try {
-      const { role, roles } = await api('/api/admin/role-add', { name, is_admin });
+      const { role, roles } = await api('/api/admin/role-add', { name });
       adminStateApplied = ++adminStateRequest;
       if (current) paint({ ...current, roles });
       if (target.select) {
@@ -2357,7 +2420,6 @@
   function openAddRoleModal(target) {
     pendingRoleTarget = target;
     $('role-new-name').value = '';
-    $('role-new-is-admin').checked = false;
     $('role-add-error').textContent = '';
     addRoleModal.showModal();
   }
@@ -2448,17 +2510,17 @@
   document.querySelectorAll('[data-ufilter]').forEach(btn => btn.addEventListener('click', () => {
     userStatusFilter = btn.dataset.ufilter;
     document.querySelectorAll('[data-ufilter]').forEach(b => b.classList.toggle('is-active', b === btn));
-    if (current) paint(current);
+    repaintAccountPage('studio-users');
   }));
-  if ($('user-role-filter')) $('user-role-filter').addEventListener('change', (e) => { userRoleFilter = e.target.value; if (current) paint(current); });
-  if ($('user-search-filter')) $('user-search-filter').addEventListener('input', (e) => { userSearchFilter = e.target.value; if (current) paint(current); });
+  if ($('user-role-filter')) $('user-role-filter').addEventListener('change', (e) => { userRoleFilter = e.target.value; repaintAccountPage('studio-users'); });
+  if ($('user-search-filter')) $('user-search-filter').addEventListener('input', (e) => { userSearchFilter = e.target.value; repaintAccountPage('studio-users'); });
 
   document.querySelectorAll('[data-kfilter]').forEach(btn => btn.addEventListener('click', () => {
     keyFilter = btn.dataset.kfilter;
     document.querySelectorAll('[data-kfilter]').forEach(b => b.classList.toggle('is-active', b === btn));
-    if (current) paint(current);
+    repaintAccountPage('keys');
   }));
-  if ($('key-search-filter')) $('key-search-filter').addEventListener('input', (e) => { keySearchFilter = e.target.value; if (current) paint(current); });
+  if ($('key-search-filter')) $('key-search-filter').addEventListener('input', (e) => { keySearchFilter = e.target.value; repaintAccountPage('keys'); });
 
   if ($('audit-act-filter')) $('audit-act-filter').addEventListener('change', (e) => { auditActFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
   if ($('audit-role-filter')) $('audit-role-filter').addEventListener('change', (e) => { auditRoleFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
@@ -2767,9 +2829,13 @@
   };
   if ($('btn-open-add-key')) $('btn-open-add-key').onclick = () => {
     pickedKeyAvt = '';
+    $('key-form').reset();
+    $('key-form-status').textContent = '';
+    renderLinkableUsers(current?.users || []);
+    paintKeySource();
     renderAvtPicker('ka-avt-picker', '', u => { pickedKeyAvt = u; });
     $('modal-add-key').hidden = false;
-    $('key-label').focus();
+    $('key-source').focus();
   };
   const countWords = (s) => { const t = String(s || '').trim(); return t ? t.split(/\s+/).length : 0; };
   function updateAdmQuoteCnt() {
@@ -2891,9 +2957,6 @@
     $('ue-msg').textContent = '';
     refreshRoleSelect($('ue-role'), current.roles || [], user.role || 'annotator');
     $('ue-role').value = $('ue-role').dataset.selectedRole = user.role || 'annotator';
-    $('ue-admin-access').innerHTML = Object.entries(ADMIN_ACCESS).map(([value, label]) =>
-      `<option value="${value}">${esc(label)}</option>`).join('');
-    $('ue-admin-access').value = user.admin_access || 'inherit';
     renderAvtPicker('ue-avt-picker', editUserAvatar, url => { editUserAvatar = url; });
     editUserModal.showModal();
   }
@@ -2919,11 +2982,9 @@
     }
     const body = { id: editingUser.id };
     const role = $('ue-role').value;
-    const access = $('ue-admin-access').value;
     const password = $('ue-pass').value;
     if (!$('ue-name').readOnly && name !== editingUser.name) body.name = name;
     if (role !== (editingUser.role || 'annotator')) body.role = role;
-    if (access !== (editingUser.admin_access || 'inherit')) body.admin_access = access;
     if (editUserAvatar !== (editingUser.avatar || '')) body.avatar = editUserAvatar;
     if (password) body.password = password;
     if (Object.keys(body).length === 1) {
@@ -2958,14 +3019,14 @@
     if (username.length < 3) return toast('Username cần ít nhất 3 ký tự');
     if (password.length < 6) return toast('Mật khẩu cần ít nhất 6 ký tự');
     try {
-      await api('/api/admin/user-add', { name, username, password, role, admin_access: $('ua-admin-access').value, avatar: pickedUserAvt });
+      await api('/api/admin/user-add', { name, username, password, role, avatar: pickedUserAvt });
       $('user-add-form').reset();
       $('modal-add-user').hidden = true;
       await refresh();
       toast('Đã tạo tài khoản @' + username);
     } catch (err) { toast('Lỗi: ' + err.message); }
   });
-  function openDelKey(id, label, isMe) {
+  function openDelKey(id, label, linked) {
     deletingKeyId = id;
     $('keys').querySelectorAll('.key-del-box').forEach(x => x.remove());
     $('keys').querySelectorAll('[data-del]').forEach(b => b.hidden = false);
@@ -2976,8 +3037,9 @@
     const myName = (current && current.you) ? current.you : 'bạn';
     const form = document.createElement('form');
     form.className = 'key-del-box';
-    form.innerHTML = `<input class="input" type="password" autocomplete="off" placeholder="Nhập mật khẩu của ${esc(myName)} để xác nhận xoá ${esc(label)}">`
-      + `<button class="btn btn-danger btn-sm" type="submit">Xác nhận xoá</button>`
+    const action = linked ? 'thu hồi quyền Admin của' : 'xoá';
+    form.innerHTML = `<input class="input" type="password" autocomplete="off" placeholder="Nhập mật khẩu của ${esc(myName)} để xác nhận ${action} ${esc(label)}">`
+      + `<button class="btn btn-danger btn-sm" type="submit">${linked ? 'Xác nhận thu hồi' : 'Xác nhận xoá'}</button>`
       + `<button class="btn btn-secondary btn-sm" type="button">Huỷ</button>`;
     const inp = form.querySelector('input');
     form.querySelector('button[type="button"]').onclick = () => { deletingKeyId = null; form.remove(); if (topBtn) topBtn.hidden = false; refresh(); };
@@ -2991,10 +3053,10 @@
         if (res.logged_out) {
           key = ''; sessionStorage.removeItem(KEY_STORE);
           showPanel(false);
-          toast('Đã xoá key của ' + label + ' và đăng xuất');
+          toast(linked ? 'Đã thu hồi quyền Admin của ' + label : 'Đã xoá key của ' + label + ' và đăng xuất');
         } else {
           await refresh();
-          toast('Đã xoá key của ' + label);
+          toast(linked ? 'Đã thu hồi quyền Admin của ' + label : 'Đã xoá key của ' + label);
         }
       } catch (err) {
         toast('Lỗi: ' + err.message);
@@ -3005,14 +3067,53 @@
     inp.focus();
   }
 
+  function renderLinkableUsers(users) {
+    const select = $('key-user');
+    const value = select.value;
+    const eligible = users.filter(user => user.status === 'approved' && !user.admin_role);
+    const options = '<option value="">Chọn tài khoản đã duyệt</option>' + eligible.map(user =>
+      `<option value="${esc(user.id)}">${esc(user.name)} (@${esc(user.username)})</option>`).join('');
+    if (select.dataset.options !== options) {
+      select.dataset.options = options;
+      select.innerHTML = options;
+      if (eligible.some(user => user.id === value)) select.value = value;
+    }
+  }
+
+  function paintKeySource() {
+    const existing = $('key-source').value === 'existing';
+    $('key-new-fields').hidden = existing;
+    $('key-user-field').hidden = !existing;
+    $('key-submit-label').textContent = existing ? 'Cấp quyền Admin' : 'Thêm Admin key';
+    $('key-form-status').textContent = '';
+  }
+  $('key-source').addEventListener('change', paintKeySource);
+
   $('key-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const label = $('key-label').value.trim(), username = ($('key-username') ? $('key-username').value.trim() : ''), k = $('key-new').value, role = $('key-role').value;
-    if (!label) return toast('Cần đặt tên cho key');
-    if (username && username.length < 3) return toast('ID đăng nhập cần ít nhất 3 ký tự');
-    if (k.length < 6) return toast('Key cần ít nhất 6 ký tự');
-    try { await api('/api/admin/key-add', { label, username, key: k, role, avatar: pickedKeyAvt }); $('key-label').value = ''; if ($('key-username')) $('key-username').value = ''; $('key-new').value = ''; $('key-role').value = 'editor'; $('modal-add-key').hidden = true; await refresh(); toast('Đã thêm key cho ' + label); }
-    catch (err) { toast('Lỗi: ' + err.message); }
+    const submit = e.currentTarget.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    const role = $('key-role').value;
+    const existing = $('key-source').value === 'existing';
+    const label = $('key-label').value.trim();
+    const username = $('key-username').value.trim();
+    const keyValue = $('key-new').value;
+    const status = $('key-form-status');
+    const user_id = $('key-user').value;
+    if (existing && !user_id) { status.textContent = 'Hãy chọn một tài khoản Studio đã duyệt.'; return; }
+    if (!existing && (!label || (username && username.length < 3) || keyValue.length < 6)) {
+      status.textContent = 'Nhập tên key, ID hợp lệ và key ít nhất 6 ký tự.';
+      return;
+    }
+    submit.disabled = true;
+    try {
+      await api('/api/admin/key-add', existing ? { user_id, role } : { label, username, key: keyValue, role, avatar: pickedKeyAvt });
+      $('key-form').reset();
+      $('modal-add-key').hidden = true;
+      await refresh();
+      toast(existing ? 'Đã cấp quyền Admin cho tài khoản Studio' : 'Đã thêm key cho ' + label);
+    } catch (err) { status.textContent = err.message; }
+    finally { submit.disabled = false; }
   });
 
   /* ---------- thành viên (thẻ gọn gàng + tự động gộp thông minh theo từng người) ---------- */

@@ -31,6 +31,10 @@
   }
   .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 2px; background: #e2e8f0; }
   .auth-actions { display: grid; gap: 8px; margin-top: 14px; }
+  #modal-account-choice { width: min(480px, calc(100% - 32px)); }
+  #modal-account-choice::backdrop { background: rgba(15, 23, 42, .55); }
+  #account-choice-form { display: grid; gap: 8px; }
+  #account-choice-form .auth-actions { display: flex; justify-content: flex-end; }
   .user-box { background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; padding: 12px; margin-bottom: 14px; }
   .terms-row { display: flex; align-items: flex-start; gap: 9px; margin: 12px 0 14px; font-size: 13px; line-height: 1.45; }
   .terms-row input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; flex: none; cursor: pointer; }
@@ -201,6 +205,31 @@
   </footer>
 </div>
 
+<dialog class="modal-box" id="modal-account-choice" aria-labelledby="account-choice-title">
+  <div class="modal-head">
+    <h3 id="account-choice-title">Tên đăng nhập đã có tài khoản bị khoá</h3>
+  </div>
+  <form id="account-choice-form">
+    <p>Chọn cách xử lý để gửi yêu cầu cho Admin duyệt.</p>
+    <label>Cách xử lý
+      <select id="account-choice-mode" required>
+        <option value="">Chọn khôi phục hoặc đặt lại</option>
+        <option value="restore">Khôi phục tài khoản cũ</option>
+        <option value="reset">Đặt lại bằng hồ sơ mới</option>
+      </select>
+    </label>
+    <p class="note" id="account-choice-hint"></p>
+    <label id="account-choice-password-field" hidden>Mật khẩu của tài khoản cũ
+      <input id="account-choice-password" type="password" autocomplete="current-password">
+    </label>
+    <p class="auth-err" id="account-choice-error" role="status"></p>
+    <div class="auth-actions">
+      <button type="button" class="btn" id="account-choice-cancel">Huỷ</button>
+      <button type="submit" class="btn btn-primary">Gửi yêu cầu</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- POPUP ĐIỀU KHOẢN SỬ DỤNG CHUẨN QUỐC TẾ -->
 <div class="modal-backdrop" id="modal-terms" hidden>
   <div class="modal-box" style="width:min(620px,100%)">
@@ -336,7 +365,77 @@
   });
   $('modal-terms').addEventListener('click', (e) => { if (e.target === $('modal-terms')) $('modal-terms').hidden = true; });
 
-  $('pane-register').addEventListener('submit', async (e) => {
+  const accountChoice = $('modal-account-choice');
+  let pendingRegistration = null;
+  let registering = false;
+
+  function reflectAccountChoice() {
+    const mode = $('account-choice-mode').value;
+    const restore = mode === 'restore';
+    $('account-choice-password-field').hidden = !restore;
+    $('account-choice-password').required = restore;
+    if (!restore) $('account-choice-password').value = '';
+    $('account-choice-hint').textContent = restore
+      ? 'Dùng mật khẩu cũ để xác minh. Hồ sơ và lịch sử sẽ được giữ khi Admin duyệt.'
+      : mode === 'reset' ? 'Nếu Admin duyệt, bạn sẽ dùng cùng username với một hồ sơ Studio mới.' : '';
+    $('account-choice-error').textContent = '';
+  }
+  $('account-choice-mode').addEventListener('change', reflectAccountChoice);
+  $('account-choice-cancel').onclick = () => accountChoice.close();
+  accountChoice.addEventListener('cancel', e => { if (registering) e.preventDefault(); });
+  accountChoice.addEventListener('close', () => {
+    pendingRegistration = null;
+    $('account-choice-form').reset();
+  });
+
+  async function submitRegistration(payload, form) {
+    if (registering) return;
+    registering = true;
+    const submit = form.querySelector('[type="submit"]');
+    const choice = form.id === 'account-choice-form';
+    const error = $(choice ? 'account-choice-error' : 'reg-err');
+    error.textContent = '';
+    submit.disabled = true;
+    $('account-choice-cancel').disabled = true;
+    try {
+      const response = await fetch('/api/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!choice && data.code === 'USERNAME_LOCKED') {
+        pendingRegistration = { ...payload, previous_id: data.previous_id };
+        $('account-choice-form').reset();
+        reflectAccountChoice();
+        accountChoice.showModal();
+      } else if (!response.ok) {
+        error.textContent = data.error || 'Đăng ký thất bại';
+        if (choice) $('account-choice-password').value = '';
+      } else {
+        if (choice) accountChoice.close();
+        $('pane-register').reset();
+        $('reg-ok').textContent = data.message || 'Đã gửi yêu cầu. Vui lòng chờ Admin duyệt.';
+        $('reg-ok').hidden = false;
+      }
+    } catch (_) {
+      error.textContent = 'Không kết nối được server';
+    } finally {
+      registering = false;
+      submit.disabled = false;
+      $('account-choice-cancel').disabled = false;
+    }
+  }
+
+  $('account-choice-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!pendingRegistration) return;
+    const recovery_mode = $('account-choice-mode').value;
+    submitRegistration({
+      ...pendingRegistration, recovery_mode,
+      ...(recovery_mode === 'restore' ? { old_password: $('account-choice-password').value } : {}),
+    }, e.currentTarget);
+  });
+
+  $('pane-register').addEventListener('submit', (e) => {
     e.preventDefault();
     $('reg-err').textContent = '';
     $('reg-ok').hidden = true;
@@ -352,17 +451,7 @@
       $('modal-terms').hidden = false;
       return;
     }
-    try {
-      const r = await fetch('/api/register', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, username, password: p1, accepted_terms: true }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { $('reg-err').textContent = d.error || 'Đăng ký thất bại'; return; }
-      $('pane-register').reset();
-      $('reg-ok').hidden = false;
-      $('reg-ok').innerHTML = acvIcon('check') + ' ' + (d.message || 'Đăng ký thành công! Vui lòng chờ Admin duyệt tài khoản.');
-    } catch (_) { $('reg-err').textContent = 'Không kết nối được server'; }
+    submitRegistration({ name, username, password: p1, accepted_terms: true }, e.currentTarget);
   });
 
   $('btn-do-logout').addEventListener('click', async () => {

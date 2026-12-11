@@ -445,7 +445,7 @@ a { color: inherit; text-decoration: none; }
 #u-quote-group { display: grid; gap: 5px; }
 .settings-quest-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 800; }
 .settings-quest-heading small { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
-#u-random-quote { justify-self: start; }
+#u-random-quote { justify-self: end; }
 [data-profile-quest] .settings-quest-group {
   background-color: var(--cream); outline: 2px solid var(--yellow); padding: 8px;
 }
