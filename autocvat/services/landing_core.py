@@ -583,6 +583,18 @@ def is_role_admin(st: dict, role_id: str) -> bool:
     return bool(role_info(st, role_id).get("is_admin"))
 
 
+USER_ADMIN_ACCESS = {"inherit", "none", "editor", "owner"}
+
+
+def user_admin_role(st: dict, account: dict) -> str | None:
+    access = account.get("admin_access", "inherit")
+    if access in ("editor", "owner"):
+        return access
+    if access == "inherit" and is_role_admin(st, account.get("role") or "annotator"):
+        return "owner"
+    return None
+
+
 def render_locked_if_needed(cookie_header: str) -> bytes | None:
     """Neu site dang bao tri / chua cong khai va khach khong phai Admin -> tra ve HTML trang khoa."""
     with _lock:
@@ -910,12 +922,17 @@ def _append_account_history(account: dict, actor: str, field: str, detail: str, 
     account["history"] = hist[-100:]
 
 
-def get_studio_analytics() -> tuple[list[dict], dict]:
+def _log_rows(key: str) -> list[dict]:
     try:
-        raw = STORE.get(STUDIO_EVENTS_KEY)
-        events = list(raw) if isinstance(raw, list) else []
+        raw = STORE.get(key)
+        return list(raw) if isinstance(raw, list) else []
     except Exception:
-        events = []
+        return []
+
+
+def get_studio_analytics(events=None) -> tuple[list[dict], dict]:
+    if events is None:
+        events = _log_rows(STUDIO_EVENTS_KEY)
     by_action: dict[str, int] = {}
     by_route: dict[str, int] = {"Full": 0, "Hybrid": 0, "Manual": 0}
     by_user: dict[str, int] = {}
@@ -955,7 +972,7 @@ def get_studio_analytics() -> tuple[list[dict], dict]:
         "scores": by_action.get("Chấm điểm ảnh", 0) + by_action.get("Chấm toàn bộ", 0),
         "drafts": by_action.get("Lưu bản nháp", 0),
         "cvat_sends": by_action.get("Gửi CVAT", 0),
-        "ui_clicks": by_action.get("Nhấn nút", 0) + by_action.get("Đổi tuỳ chọn", 0) + by_action.get("Phím tắt", 0),
+        "ui_clicks": sum(by_action.get(act, 0) for act in ("Nhấn nút", "Đổi tuỳ chọn", "Phím tắt", "Thao tác box", "Chọn box trên ảnh")),
         "hovers": by_action.get("Hover chức năng", 0) + by_action.get("Hover thành viên", 0),
         "ok_count": ok_cnt,
         "err_count": err_cnt,
@@ -978,7 +995,7 @@ def has_admin_cookie(st: dict, cookie_header: str) -> bool:
     if get_admin_from_cookie(st, cookie_header) is not None:
         return True
     usr = get_user_from_cookie(st, cookie_header)
-    return bool(usr and is_role_admin(st, usr.get("role") or "annotator"))
+    return bool(usr and user_admin_role(st, usr))
 
 
 def get_user_from_cookie(st: dict, cookie_header: str) -> dict | None:
@@ -1007,8 +1024,8 @@ def resolve_admin_caller(st: dict, header_key: str, cookie_header: str) -> dict 
     if info:
         return info
     usr = get_user_from_cookie(st, cookie_header)
-    if usr and is_role_admin(st, usr.get("role") or "annotator"):
-        return {"id": "u_" + usr["id"], "label": usr["name"], "username": usr["username"], "hash": usr.get("hash", ""), "role": "owner", "is_user_admin": True, "can_edit_name": not _admin_created_user(usr), "avatar": usr.get("avatar") or "", "quote": usr.get("quote") or ""}
+    if usr and (admin_role := user_admin_role(st, usr)):
+        return {"id": "u_" + usr["id"], "label": usr["name"], "username": usr["username"], "hash": usr.get("hash", ""), "role": admin_role, "is_user_admin": True, "can_edit_name": not _admin_created_user(usr), "avatar": usr.get("avatar") or "", "quote": usr.get("quote") or ""}
     return None
 
 
@@ -1076,6 +1093,79 @@ def get_audit() -> list[dict]:
         return list(cur)[-100:][::-1] if isinstance(cur, list) else []
     except Exception:
         return []
+
+
+LOG_NAV_ACTIONS = {"Chuyển bước", "Mở ảnh", "Chọn ảnh danh sách", "Chuyển ảnh / box", "Mở mục nâng cao",
+                   "Cuộn trang", "Rời / Quay lại tab", "Tìm ảnh", "Điều khiển xem ảnh"}
+LOG_INTERACTION_ACTIONS = {"Hover thành viên", "Hover chức năng", "Nhấn nút", "Đổi tuỳ chọn", "Chọn tuyến",
+                           "Thao tác box", "Chọn box trên ảnh", "Vùng nghi thiếu", "Bỏ tệp đã chọn",
+                           "Nhập tên dataset", "Nhập ghi chú duyệt", "Phím tắt", "Xem ảnh đại diện"}
+
+
+def _event_status(row: dict) -> str:
+    status = row.get("status")
+    if status in ("ok", "error", "unknown"):
+        return status
+    return "error" if str(row.get("action") or "").startswith("Lỗi") else "ok"
+
+
+def admin_log_page(st: dict, kind: str, query: dict) -> dict | None:
+    def param(key, default=""):
+        return str((query.get(key) or [default])[0])[:180]
+
+    if kind == "account":
+        account_type = param("type")
+        if account_type not in ("user", "key"):
+            return None
+        account = next((x for x in st["users" if account_type == "user" else "admin_keys"] if x["id"] == param("id")), None)
+        if account is None:
+            return None
+        rows = account.get("history") or []
+    elif kind in ("landing", "qr"):
+        rows = st.get("landing_log" if kind == "landing" else "log") or []
+    elif kind in ("studio", "audit", "tribute"):
+        rows = _log_rows({"studio": STUDIO_EVENTS_KEY, "audit": AUDIT_KEY, "tribute": TRIBUTE_LOG_KEY}[kind])
+    else:
+        return None
+
+    filters = {key: param(key) for key in ("action", "role", "source", "category", "status", "field")}
+    search = param("search").strip().casefold()
+
+    def included(row):
+        action = row.get("action") or ""
+        if filters["category"]:
+            category = "navigation" if action in LOG_NAV_ACTIONS else "interaction" if action in LOG_INTERACTION_ACTIONS else "feature"
+            if category != filters["category"]:
+                return False
+        values = {"action": action, "role": "owner" if row.get("role") == "owner" else "editor",
+                  "source": row.get("source") or "qr", "status": _event_status(row), "field": row.get("field")}
+        return (all(not value or values.get(key) == value for key, value in filters.items() if key != "category")
+                and (not search or any(search in str(row.get(key) or "").casefold() for key in ("who", "user", "username", "detail"))))
+
+    filtered = [row for row in rows if included(row)]
+    if param("export") == "1":
+        return {"rows": filtered[::-1]}
+    try:
+        page = max(1, int(param("page", "1")))
+    except ValueError:
+        page = 1
+    size = 25
+    pages = max(1, (len(filtered) + size - 1) // size)
+    page = min(page, pages)
+    result = {"rows": filtered[::-1][(page - 1) * size:page * size], "page": page, "pages": pages, "total": len(filtered)}
+    if kind in ("studio", "audit", "account"):
+        facet = "field" if kind == "account" else "action"
+        result["options"] = sorted({r[facet] for r in rows if r.get(facet)})
+    if kind == "studio":
+        result["stats"] = get_studio_analytics(filtered)[1]
+        counts = {}
+        for row in filtered:
+            key = (row.get("action") or "Khác", _event_status(row))
+            counts[key] = counts.get(key, 0) + 1
+        result["pie"] = [{"action": action, "status": status, "count": count} for (action, status), count in counts.items()]
+    if kind == "tribute":
+        result["user_stats"] = build_tribute_user_stats(st, rows[::-1])
+    return result
 
 
 def list_gif_avatars() -> list[dict]:
@@ -1260,7 +1350,7 @@ def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> 
             "username": uname,
             "role": rl,
             "role_label": rinfo["name"],
-            "is_admin": bool(rinfo.get("is_admin")),
+            "is_admin": bool(user_admin_role(st, u)),
             "avatar": avt_u,
             "quote": qt_u,
             "online": on,
@@ -1872,7 +1962,7 @@ class Handler(BaseHTTPRequestHandler):
                     _save_quest_progress(st_m, usr, q_meta)
                     return self._json({
                         "authenticated": True,
-                        "is_admin": bool(rinfo.get("is_admin")),
+                        "is_admin": bool(user_admin_role(st_m, usr)),
                         "configured": configured,
                         "account_type": "user",
                         **q_meta,
@@ -1900,17 +1990,28 @@ class Handler(BaseHTTPRequestHandler):
                         "user": {"id": adm.get("id", ""), "name": adm_nm, "username": adm_un, "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True, "tribute_seen": bool(adm.get("tribute_seen_at")), "tribute_views": int(adm.get("tribute_views") or 0), "onboarding_done": bool(adm.get("onboarding_done_at")), "tips_reset_epoch": tips_ep},
                     })
             return self._json({"authenticated": False, "is_admin": False, "configured": configured, "user": None})
+        if path.startswith("/api/admin/logs/"):
+            with _lock:
+                st = STORE.load()
+                caller = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
+            if not caller:
+                return self._json({"error": "Cần đăng nhập Admin"}, 401)
+            if caller.get("role") != "owner":
+                return self._json({"error": "Chỉ tài khoản Toàn quyền được xem nhật ký"}, 403)
+            result = admin_log_page(st, path.rsplit("/", 1)[-1], parse_qs(parsed.query))
+            return self._json(result) if result is not None else self._json({"error": "Không tìm thấy nhật ký"}, 404)
         if path == "/api/admin/state":
+            compact = parse_qs(parsed.query).get("view") == ["compact"]
             now = time.time()
             with _lock:
                 st = STORE.load()
                 online_list = get_online(now)
                 team = load_team()
                 t_rev = team_rev(team)
-            if not admin_configured(st):
-                return self._json({"error": "setup", "setup": True}, 401)
             who_info = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
             if not who_info:
+                if not admin_configured(st):
+                    return self._json({"error": "setup", "setup": True}, 401)
                 return self._json({"error": "Sai admin key"}, 401)
             raw_hdr_key = self.headers.get("X-Admin-Key", "")
             if who_info.get("id") != "env" and not who_info.get("is_user_admin") and not who_info.get("secret") and raw_hdr_key:
@@ -1947,42 +2048,44 @@ class Handler(BaseHTTPRequestHandler):
                     "last_seen": last if last > 0 else None,
                     "avatar": k.get("avatar") or "",
                     "show_in_studio": bool(k.get("show_in_studio")),
-                    "history": list(k.get("history") or [])[::-1] if is_owner else [],
+                    "history": list(k.get("history") or [])[::-1] if is_owner and not compact else [],
                 }
                 if k["id"] == who_info["id"]:
                     item["secret"] = unseal_key(st, k["id"], k.get("secret"))
                 keys_out.append(item)
-            t_logs_out = get_tribute_logs() if is_owner else []
+            include_logs = is_owner and not compact
+            t_logs_out = get_tribute_logs() if include_logs else []
+            studio_events, studio_stats = get_studio_analytics() if include_logs else ([], {})
             cms_out = load_cms() if is_owner else {}
             if cms_out:
                 cms_out["tribute"] = tribute_with_team(cms_out["tribute"], team)
             data = public_status(st)
             data.update(scan_url=f"{self.base()}/s/{st['code']}", target_url=st["target_url"],
                         scan_total=st["scan_total"], denied_total=st["denied_total"],
-                        devices=len(st["scanners"]), log=st["log"][-80:][::-1] if is_owner else [], store=STORE.name,
+                        devices=len(st["scanners"]), log=st["log"][-80:][::-1] if include_logs else [], store=STORE.name,
                         session_id=st.get("session_id", 1), session_label=st.get("session_label", "Phiên #1"),
                         landing_qr_url=f"{self.base()}/go", landing_scans=st.get("landing_scans", 0),
-                        landing_log=st.get("landing_log", [])[-100:][::-1] if is_owner else [],
+                        landing_log=st.get("landing_log", [])[-100:][::-1] if include_logs else [],
                         online_now=len(online_list), online_list=online_list if is_owner else [],
                         team_rev=t_rev,
                         team_notice=STORE.get(TEAM_NOTICE_KEY) if isinstance(STORE.get(TEAM_NOTICE_KEY), dict) else None,
                         site_mode_cfg=st.get("site_mode", "open"),
                         site_open_at_cfg=st.get("site_open_at"),
                         site_note=st.get("site_note", ""),
-                        audit=get_audit() if is_owner else [],
+                        audit=get_audit() if include_logs else [],
                         roles=all_roles(st),
-                        studio_events=get_studio_analytics()[0] if is_owner else [],
-                        studio_stats=get_studio_analytics()[1] if is_owner else {},
+                        studio_events=studio_events,
+                        studio_stats=studio_stats,
                         cms=cms_out,
                         tribute_logs=t_logs_out,
-                        tribute_user_stats=build_tribute_user_stats(st, t_logs_out) if is_owner else [],
+                        tribute_user_stats=build_tribute_user_stats(st, t_logs_out) if include_logs else [],
                         you=who_info["label"], you_id=who_info["id"], you_username=_admin_username(who_info) if not who_info.get("is_user_admin") else (who_info.get("username") or ""), you_role=who_info.get("role", "editor"),
                         you_avatar=who_info.get("avatar") or "",
                         you_recent_avatars=list(who_info.get("recent_avatars") or [])[:5],
                         you_quote=who_info.get("quote") or "",
                         you_can_edit_name=who_info.get("can_edit_name", who_info["id"] != "env"),
                         keys=keys_out if is_owner else [k for k in keys_out if k["is_me"]],
-                        users=[{k: u.get(k) for k in ("id", "username", "name", "role", "status", "created_at", "reviewed_by", "avatar")} | {"role": u.get("role") or "annotator", "avatar": u.get("avatar") or "", "history": list(u.get("history") or [])[::-1]}
+                        users=[{k: u.get(k) for k in ("id", "username", "name", "role", "status", "created_at", "reviewed_by", "avatar")} | {"role": u.get("role") or "annotator", "avatar": u.get("avatar") or "", "admin_access": u.get("admin_access", "inherit"), "admin_role": user_admin_role(st, u), "history": list(u.get("history") or [])[::-1] if not compact else []}
                                for u in (st.get("users") or [])][::-1] if is_owner else [])
             adm_hdr = None
             if raw_hdr_key and not who_info.get("is_user_admin"):
@@ -2306,7 +2409,7 @@ class Handler(BaseHTTPRequestHandler):
                         r_lbl = role_info(st, usr.get("role") or "annotator")["name"]
                         append_audit(usr["name"], usr.get("role", "annotator"), "Cài đặt tài khoản", ", ".join(changes), now)
                         append_studio_event(usr["name"], r_lbl, "Cập nhật hồ sơ", ", ".join(changes), "", now, username=usr.get("username") or "", status="ok")
-                    return self._json({"ok": True, "changed": bool(changes), "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or ""}})
+                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or ""}})
                 if adm and adm.get("id") != "env":
                     target = next((k for k in st["admin_keys"] if k["id"] == adm["id"]), None)
                     if not target:
@@ -2353,7 +2456,7 @@ class Handler(BaseHTTPRequestHandler):
                     if changes:
                         append_audit(target["label"], target.get("role", "owner"), "Cài đặt tài khoản", ", ".join(changes), now)
                         append_studio_event(target["label"], "Quản trị viên", "Cập nhật hồ sơ", ", ".join(changes), "", now, username=_admin_username(target), status="ok")
-                    return self._json({"ok": True, "changed": bool(changes), "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": target["label"], "avatar": target.get("avatar") or ""}})
+                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": target["label"], "avatar": target.get("avatar") or ""}})
                 return self._json({"error": "Cần đăng nhập để thay đổi cài đặt"}, 401)
         if path == "/api/logout":
             ck = SimpleCookie(self.headers.get("Cookie") or "")
@@ -2739,6 +2842,9 @@ class Handler(BaseHTTPRequestHandler):
                 pw = str(body.get("password") or "")
                 valid_rids = {r["id"] for r in all_roles(st)}
                 role = body.get("role") if body.get("role") in valid_rids else "annotator"
+                access = str(body.get("admin_access", "inherit"))
+                if access not in USER_ADMIN_ACCESS:
+                    return self._json({"error": "Quyền vào Admin không hợp lệ"}, 400)
                 if not name:
                     return self._json({"error": "Vui lòng nhập họ tên"}, 400)
                 if len(username) < 3:
@@ -2754,6 +2860,7 @@ class Handler(BaseHTTPRequestHandler):
                     "name": name,
                     "hash": hash_key(st, pw),
                     "role": role,
+                    "admin_access": access,
                     "avatar": _clean_avatar(body.get("avatar")) or _random_gif_avatar(),
                     "status": "approved",
                     "created_by_admin": True,
@@ -2762,7 +2869,7 @@ class Handler(BaseHTTPRequestHandler):
                     "terms_accepted_at": "",
                 })
                 st["users"] = users
-                append_audit(caller["label"], caller["role"], "Tạo tài khoản", f"@{username} ({name} · {role})", now)
+                append_audit(caller["label"], caller["role"], "Tạo tài khoản", f"@{username} ({name} · {role} · Admin: {access})", now)
             elif action == "user-update":
                 uid = str(body.get("id") or "")
                 target = next((u for u in (st.get("users") or []) if u.get("id") == uid), None)
@@ -2770,6 +2877,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "Không tìm thấy tài khoản người dùng"}, 404)
                 if "username" in body and body["username"] != target["username"]:
                     return self._json({"error": "Username không thể thay đổi"}, 403)
+                access = str(body.get("admin_access", target.get("admin_access", "inherit")))
+                if access not in USER_ADMIN_ACCESS:
+                    return self._json({"error": "Quyền vào Admin không hợp lệ"}, 400)
                 changes = []
                 if "name" in body:
                     nm = _clean_text(body.get("name"), 50)
@@ -2792,6 +2902,10 @@ class Handler(BaseHTTPRequestHandler):
                         target["role"] = rl
                         _append_account_history(target, caller["label"], "Phân quyền", f"Đổi vai trò từ \"{old_rl}\" → \"{new_rl}\"", now)
                         changes.append(f"quyền={rl}")
+                if access != target.get("admin_access", "inherit"):
+                    target["admin_access"] = access
+                    _append_account_history(target, caller["label"], "Quyền vào Admin", f"Quyền mới: {access}", now)
+                    changes.append(f"Admin={access}")
                 if "avatar" in body:
                     av = _clean_avatar(body.get("avatar"))
                     if av != target.get("avatar", ""):

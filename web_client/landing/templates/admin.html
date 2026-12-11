@@ -192,6 +192,9 @@
   .keys .key-actions .tag { border-width: 2px; border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); }
   .role-badge { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--ink); border-radius: 3px; font-size: 11px; font-weight: 800; background: #f1f5f9; white-space: nowrap; }
   .role-badge.owner { background: #fef08a; }
+  .log-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .log-pages span { margin-right: auto; color: var(--muted); font-size: 12px; font-weight: 700; }
+  .user-admin-access { display: grid; gap: 3px; font-size: 11px; font-weight: 800; }
   .keys .key-meta { display: block; font-size: 11px; font-weight: 700; color: var(--muted-2); }
   .keys .key-meta.is-on { color: #047857; }
   .keys .key-pass { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--muted); flex-wrap: wrap; }
@@ -1320,6 +1323,14 @@
           <option value="admin">Quản trị viên</option>
         </select>
       </label>
+      <label><span class="label">Quyền vào Admin</span>
+        <select class="input" id="ua-admin-access">
+          <option value="inherit">Theo vai trò Studio</option>
+          <option value="none">Không được vào</option>
+          <option value="editor">Chỉ sửa Thành viên</option>
+          <option value="owner">Toàn quyền</option>
+        </select>
+      </label>
       <div>
         <span class="label">Chọn Avatar GIF (tuỳ chọn)</span>
         <div class="avt-picker" id="ua-avt-picker"></div>
@@ -1461,7 +1472,7 @@
   <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Đóng</button>
 </div>
 <script src="/static/icons.js?v=2"></script>
-<script src="/static/screen-tips.js?v=6"></script>
+<script src="/static/screen-tips.js?v=7"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -1507,7 +1518,101 @@
   let auditActFilter = '';
   let auditRoleFilter = '';
   let auditSearchFilter = '';
+  const ADMIN_ACCESS = { inherit: 'Theo vai trò Studio', none: 'Không được vào', editor: 'Chỉ sửa Thành viên', owner: 'Toàn quyền' };
+  const LOG_BODY = { studio: 'studio-ev-log', qr: 'log', landing: 'landing-log', audit: 'audit-log', tribute: 'cms-tr-logs', account: 'acclog-body' };
+  const logRequests = new Map();
+  let logAccount = null;
+  let filterTimer;
   let pendingRoleTarget = null;
+
+  function logParams(kind) {
+    if (kind === 'studio') return { action: anActFilter, category: anCatFilter, status: anStatusFilter, search: anUserFilter };
+    if (kind === 'audit') return { action: auditActFilter, role: auditRoleFilter, search: auditSearchFilter };
+    if (kind === 'landing') return { source: landingFilter === 'all' ? '' : landingFilter };
+    if (kind === 'account') return { ...logAccount, field: $('acclog-field-filter').value };
+    return {};
+  }
+
+  function logUrl(kind, options) {
+    return '/api/admin/logs/' + kind + '?' + new URLSearchParams({ ...logParams(kind), ...options });
+  }
+
+  function loadVisibleLog() {
+    if (current?.you_role !== 'owner') return;
+    const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
+    const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
+    const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit' }[tab];
+    if (kind) loadLog(kind);
+  }
+
+  function setLogOptions(id, options, all, selected, label = value => value) {
+    const select = $(id);
+    if (!select || document.activeElement === select) return;
+    select.innerHTML = '<option value="">' + esc(all) + '</option>'
+      + options.map(value => '<option value="' + esc(value) + '">' + esc(label(value)) + '</option>').join('');
+    select.value = selected;
+  }
+
+  function renderLogPager(kind, data) {
+    const table = $(LOG_BODY[kind]).closest('table');
+    let pager = $('log-pages-' + kind);
+    if (!pager) {
+      pager = document.createElement('div');
+      pager.id = 'log-pages-' + kind;
+      pager.className = 'log-pages';
+      table.parentElement.after(pager);
+    }
+    pager.innerHTML = '<span role="status"></span><button type="button" class="btn btn-secondary btn-sm">Trước</button>'
+      + '<button type="button" class="btn btn-secondary btn-sm">Sau</button>'
+      + '<button type="button" class="btn btn-secondary btn-sm">Tải lại</button>';
+    pager.querySelector('span').textContent = data.total + ' dòng · Trang ' + data.page + '/' + data.pages;
+    const [prev, next, refresh] = pager.querySelectorAll('button');
+    prev.disabled = data.page <= 1;
+    next.disabled = data.page >= data.pages;
+    prev.onclick = () => loadLog(kind, data.page - 1);
+    next.onclick = () => loadLog(kind, data.page + 1);
+    refresh.onclick = () => loadLog(kind, data.page);
+  }
+
+  async function loadLog(kind, page = 1) {
+    if (current?.you_role !== 'owner' || (kind === 'account' && !logAccount)) return;
+    const request = (logRequests.get(kind) || 0) + 1;
+    logRequests.set(kind, request);
+    try {
+      const data = await api(logUrl(kind, { page }));
+      if (logRequests.get(kind) !== request || current?.you_role !== 'owner') return;
+      if (kind === 'studio') renderStudioAnalytics(data);
+      if (kind === 'qr') renderQrLog(data.rows);
+      if (kind === 'landing') renderLandingLog(data.rows);
+      if (kind === 'audit') {
+        setLogOptions('audit-act-filter', data.options, 'Tất cả hành động', auditActFilter, a => (AUDIT_ACT[a] || [a])[0]);
+        renderAuditLog(data.rows);
+      }
+      if (kind === 'tribute') {
+        renderCmsUserStats(data.user_stats);
+        renderCmsTributeLogs(data.rows);
+      }
+      if (kind === 'account') {
+        const field = $('acclog-field-filter').value;
+        setLogOptions('acclog-field-filter', data.options, 'Tất cả thay đổi', field);
+        $('acclog-sub').textContent = 'Tổng ' + data.total + ' thay đổi phù hợp';
+        activeAccLog = data.rows;
+        renderAccLogTable();
+      }
+      renderLogPager(kind, data);
+    } catch (err) {
+      if (logRequests.get(kind) === request) toast('Không tải được nhật ký: ' + err.message);
+    }
+  }
+
+  async function exportLog(kind) {
+    try {
+      return (await api(logUrl(kind, { export: '1' }))).rows;
+    } catch (err) {
+      toast('Không xuất được nhật ký: ' + err.message);
+      return [];
+    }
+  }
   let kinfoTimer = null;
   let kinfoLeft = 30;
   let lastNoticeTs = null;
@@ -1516,6 +1621,7 @@
   function switchTab(name) {
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('is-active', b.dataset.atab === name));
     document.querySelectorAll('[data-apane]').forEach(p => { p.hidden = p.dataset.apane !== name; });
+    loadVisibleLog();
   }
   document.querySelectorAll('[data-atab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.atab)));
 
@@ -1543,6 +1649,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   function paint(s) {
+    const firstLoad = current?.you_id !== s.you_id || current?.you_role !== s.you_role;
     current = s;
     const map = { open: ['online', 'Đang mở'], full: ['offline', 'Hết lượt'], closed: ['offline', 'Đã đóng'], scheduled: ['', 'Chờ mở'], expired: ['offline', 'Hết giờ'] };
     $('dot').className = 'status-dot ' + map[s.state][0];
@@ -1666,7 +1773,7 @@
       });
       $('keys').querySelectorAll('[data-klog]').forEach(b => b.onclick = () => {
         const item = (current.keys || []).find(x => x.id === b.dataset.klog);
-        if (item) openAccountLogModal(`Admin · ${item.label}`, item.history || []);
+        if (item) openAccountLogModal(`Admin · ${item.label}`, 'key', item.id);
       });
       $('keys').querySelectorAll('[data-kview]').forEach(b => b.onclick = () => {
         const item = (current.keys || []).find(x => x.id === b.dataset.kview);
@@ -1745,13 +1852,18 @@
                 ${uAvt}
                 <div>
                   <span>${esc(u.name)} <code style="margin-left:4px">@${esc(u.username)}</code><span class="tag status-mini ${stCls}">${stLbl}</span></span>
-                  <span class="key-meta">Đăng ký: ${esc(u.created_at || '—')}${u.reviewed_by ? ' · Duyệt bởi: ' + esc(u.reviewed_by) : ''}</span>
+                  <span class="key-meta">Đăng ký: ${esc(u.created_at || '—')}${u.reviewed_by ? ' · Duyệt bởi: ' + esc(u.reviewed_by) : ''} · Quyền Admin: ${esc(ADMIN_ACCESS[u.admin_role] || ADMIN_ACCESS.none)}</span>
                 </div>
               </div>
               <div class="key-actions">
                 <select class="input role-sel" data-urole-id="${esc(u.id)}" data-prev-urole="${esc(uRole)}" title="Phân quyền">
                   ${roleOpts}
                 </select>
+                <label class="user-admin-access"><span>Quyền vào Admin</span>
+                  <select class="input role-sel" data-uadmin-id="${esc(u.id)}" data-prev-access="${esc(u.admin_access || 'inherit')}">
+                    ${Object.entries(ADMIN_ACCESS).map(([value, label]) => `<option value="${value}" ${(u.admin_access || 'inherit') === value ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+                  </select>
+                </label>
                 <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
                 <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}" data-uname="${esc(u.name)}" data-uavt="${esc(u.avatar || '')}">${acvIcon('edit')} Sửa</button>
                 ${u.status !== 'approved' ? `<button class="btn btn-primary btn-sm" type="button" data-uact="user-approve" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${acvIcon('check')} Duyệt</button>` : ''}
@@ -1775,9 +1887,18 @@
             toast('Đã cập nhật phân quyền tài khoản');
           } catch (err) { sel.value = prev; toast('Lỗi: ' + err.message); }
         });
+        $('studio-users').querySelectorAll('[data-uadmin-id]').forEach(sel => sel.onchange = async () => {
+          const id = sel.dataset.uadminId, admin_access = sel.value;
+          try {
+            await api('/api/admin/user-update', { id, admin_access });
+            sel.blur();
+            await refresh();
+            toast('Đã cập nhật quyền vào Admin');
+          } catch (err) { sel.value = sel.dataset.prevAccess; toast('Lỗi: ' + err.message); }
+        });
         $('studio-users').querySelectorAll('[data-ulog]').forEach(b => b.onclick = () => {
           const item = (current.users || []).find(x => x.id === b.dataset.ulog);
-          if (item) openAccountLogModal(`${item.name} (@${item.username})`, item.history || []);
+          if (item) openAccountLogModal(`${item.name} (@${item.username})`, 'user', item.id);
         });
         $('studio-users').querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => openEditUser(b.dataset.uedit, b.dataset.uname, b.dataset.uavt));
         $('studio-users').querySelectorAll('[data-uact]').forEach(b => b.onclick = async () => {
@@ -1798,15 +1919,6 @@
         });
       }
 
-      const al = s.audit || [];
-      if ($('audit-act-filter') && ae !== $('audit-act-filter')) {
-        const uniqActs = [...new Set(al.map(a => a.action).filter(Boolean))];
-        $('audit-act-filter').innerHTML = '<option value="">Tất cả hành động</option>'
-          + uniqActs.map(a => `<option value="${esc(a)}" ${auditActFilter === a ? 'selected' : ''}>${esc((AUDIT_ACT[a] || [a])[0])}</option>`).join('');
-      }
-      renderAuditLog(al);
-
-      renderStudioAnalytics(s);
       renderCmsPanel(s);
     }
     if (lastNoticeTs === null) lastNoticeTs = s.team_notice?.ts || 0;
@@ -1818,6 +1930,21 @@
     }
     schedTick();
     $('cur-sess').textContent = s.session_label || 'Phiên #1';
+    $('landing-qr-url').textContent = s.landing_qr_url || '';
+    $('k-landing').textContent = s.landing_scans || 0;
+    const effMode = s.site_mode || 'open';
+    document.querySelectorAll('input[name="site-mode"]').forEach(r => r.checked = r.value === effMode);
+    if (document.activeElement !== $('site-note')) $('site-note').value = s.site_note || '';
+    const lockBadge = $('tab-lock-badge');
+    if (lockBadge) {
+      lockBadge.hidden = !s.site_locked;
+      lockBadge.textContent = effMode === 'maintenance' ? 'BẢO TRÌ' : 'ĐANG KHOÁ';
+    }
+    siteTick();
+    if (firstLoad && isOwner) loadVisibleLog();
+  }
+
+  function renderQrLog(rows) {
     const fmtSess = (txt) => {
       const m = String(txt || 'Phiên #1').match(/^(.+?)\s*(\(.+\))$/);
       return m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(txt || 'Phiên #1');
@@ -1830,22 +1957,10 @@
     const fmtAcc = (l) => l.account
       ? `<b>${esc(l.account)}</b>${l.account_user ? ` <code style="font-size:11px">@${esc(l.account_user)}</code>` : ''}`
       : '<span style="color:var(--muted-2)">Khách</span>';
-    $('log').innerHTML = s.log.length ? s.log.map(l => {
+    $('log').innerHTML = rows.length ? rows.map(l => {
       const extra = l.loc ? esc(l.loc) : esc(l.ua || '—');
       return `<tr><td>${esc(l.t)}</td><td><span class="sess-pill">${fmtSess(l.session)}</span></td><td><span class="tag ${esc(l.result)}">${RESULT[l.result] || esc(l.result)}</span></td><td>${fmtAcc(l)}</td><td title="${esc(l.ua || '')}">${fmtDev(l)}</td><td class="ua" title="${esc(l.ua || '')}">${extra}</td></tr>`;
     }).join('') : '<tr><td colspan="6" style="color:var(--muted-2)">Chưa có lượt quét nào.</td></tr>';
-    $('landing-qr-url').textContent = s.landing_qr_url || '';
-    $('k-landing').textContent = s.landing_scans || 0;
-    const effMode = s.site_mode || 'open';
-    document.querySelectorAll('input[name="site-mode"]').forEach(r => r.checked = r.value === effMode);
-    if (document.activeElement !== $('site-note')) $('site-note').value = s.site_note || '';
-    const lockBadge = $('tab-lock-badge');
-    if (lockBadge) {
-      lockBadge.hidden = !s.site_locked;
-      lockBadge.textContent = effMode === 'maintenance' ? 'BẢO TRÌ' : 'ĐANG KHOÁ';
-    }
-    siteTick();
-    renderLandingLog(s.landing_log || []);
   }
 
   function renderLandingLog(ll) {
@@ -1883,11 +1998,12 @@
     if ($('sublog-actions-landing')) $('sublog-actions-landing').hidden = mode !== 'landing';
     if ($('sublog-actions-qr')) $('sublog-actions-qr').hidden = mode !== 'qr';
     if ($('cur-sess')) $('cur-sess').hidden = mode !== 'qr';
+    loadVisibleLog();
   }));
   document.querySelectorAll('[data-lfilter]').forEach(btn => btn.addEventListener('click', () => {
     landingFilter = btn.dataset.lfilter;
     document.querySelectorAll('[data-lfilter]').forEach(b => b.classList.toggle('is-active', b === btn));
-    if (current) renderLandingLog(current.landing_log || []);
+    loadLog('landing');
   }));
 
   const NAV_ACTIONS = new Set([
@@ -1915,65 +2031,22 @@
   let lastFilteredEvs = [];
   let pieHoveredIdx = -1;
 
-  function renderStudioAnalytics(s) {
-    const allEvs = (s && s.studio_events) || [];
-    const sel = $('an-act-filter');
-    if (sel && document.activeElement !== sel) {
-      const uniqActs = [...new Set(allEvs.map(x => x.action).filter(Boolean))].sort();
-      sel.innerHTML = '<option value="">Tất cả hoạt động</option>' + uniqActs.map(a => `<option value="${esc(a)}" ${anActFilter === a ? 'selected' : ''}>${esc(a)}</option>`).join('');
-    }
-    const q = anUserFilter.trim().toLowerCase();
-    const filtered = allEvs.filter(ev => {
-      if (anCatFilter && classifyAction(ev.action) !== anCatFilter) return false;
-      if (anStatusFilter && evStatus(ev) !== anStatusFilter) return false;
-      if (anActFilter && ev.action !== anActFilter) return false;
-      if (q && !(String(ev.user || '').toLowerCase().includes(q) || String(ev.username || '').toLowerCase().includes(q) || String(ev.detail || '').toLowerCase().includes(q))) return false;
-      return true;
-    });
-    lastFilteredEvs = filtered;
-
-    const hasFilter = Boolean(anCatFilter || anStatusFilter || anActFilter || q);
+  function renderStudioAnalytics(data) {
+    setLogOptions('an-act-filter', data.options, 'Tất cả hoạt động', anActFilter);
+    const stats = data.stats;
+    const byAct = stats.by_action;
+    lastFilteredEvs = data.pie;
+    const hasFilter = Boolean(anCatFilter || anStatusFilter || anActFilter || anUserFilter.trim());
     if ($('btn-an-clear-filter')) $('btn-an-clear-filter').hidden = !hasFilter;
     document.querySelectorAll('[data-kpi-status]').forEach(el => el.classList.toggle('is-active', el.dataset.kpiStatus === anStatusFilter));
+    for (const [id, value] of Object.entries({
+      'an-total': stats.total, 'an-uploads': stats.uploads, 'an-scores': stats.scores,
+      'an-drafts': stats.drafts + ' / ' + stats.cvat_sends,
+      'an-ok': stats.ok_count, 'an-err': stats.err_count, 'an-unk': stats.unknown_count,
+      'an-ui-clicks': stats.ui_clicks + ' / ' + stats.hovers,
+      'an-avg-sec': 'Click UI / Hover · TB ' + stats.avg_sec.toFixed(2) + 's',
+    })) if ($(id)) $(id).textContent = value;
 
-    // Recompute ALL KPIs & charts synchronously from the filtered event set
-    const byActMap = {}, byUsrMap = {}, byDayMap = {};
-    const byRoute = { Full: 0, Hybrid: 0, Manual: 0 };
-    let uploads = 0, scores = 0, drafts = 0, cvat = 0, clicks = 0, hovers = 0;
-    let okCnt = 0, errCnt = 0, unkCnt = 0, msSum = 0, msCnt = 0;
-    for (const ev of filtered) {
-      const act = ev.action || 'Khác';
-      byActMap[act] = (byActMap[act] || 0) + 1;
-      const usr = ev.user || 'Ẩn danh';
-      byUsrMap[usr] = (byUsrMap[usr] || 0) + 1;
-      const day = ev.day || String(ev.t || '').slice(0, 10);
-      if (day) byDayMap[day] = (byDayMap[day] || 0) + 1;
-      if (ev.route && byRoute[ev.route] !== undefined) byRoute[ev.route] += 1;
-      if (act === 'Tải dataset' || act === 'Nhập từ CVAT') uploads += 1;
-      if (act === 'Chấm điểm ảnh' || act === 'Chấm toàn bộ') scores += 1;
-      if (act === 'Lưu bản nháp') drafts += 1;
-      if (act === 'Gửi CVAT') cvat += 1;
-      if (['Nhấn nút', 'Đổi tuỳ chọn', 'Phím tắt', 'Thao tác box', 'Chọn box trên ảnh'].includes(act)) clicks += 1;
-      if (act === 'Hover chức năng' || act === 'Hover thành viên') hovers += 1;
-      const stv = evStatus(ev);
-      if (stv === 'error') errCnt += 1;
-      else if (stv === 'unknown') unkCnt += 1;
-      else okCnt += 1;
-      if (typeof ev.duration_ms === 'number') { msSum += ev.duration_ms; msCnt += 1; }
-    }
-
-    if ($('an-total')) $('an-total').textContent = filtered.length;
-    if ($('an-uploads')) $('an-uploads').textContent = uploads;
-    if ($('an-scores')) $('an-scores').textContent = scores;
-    if ($('an-drafts')) $('an-drafts').textContent = `${drafts} / ${cvat}`;
-    if ($('an-ok')) $('an-ok').textContent = okCnt;
-    if ($('an-err')) $('an-err').textContent = errCnt;
-    if ($('an-unk')) $('an-unk').textContent = unkCnt;
-    const avgSec = msCnt ? ((msSum / msCnt) / 1000).toFixed(2) : '0.00';
-    if ($('an-ui-clicks')) $('an-ui-clicks').textContent = `${clicks} / ${hovers}`;
-    if ($('an-avg-sec')) $('an-avg-sec').textContent = `Click UI / Hover · TB ${avgSec}s`;
-
-    const byAct = Object.entries(byActMap).map(([action, count]) => ({ action, count })).sort((a, b) => b.count - a.count);
     const maxAct = Math.max(1, ...byAct.map(x => x.count));
     if ($('an-by-action')) {
       $('an-by-action').innerHTML = byAct.length ? byAct.map((x, idx) => {
@@ -1983,8 +2056,7 @@
       }).join('') : '<div style="color:var(--muted-2);font-size:13px">Không có dữ liệu phù hợp bộ lọc.</div>';
     }
 
-    const baseDays = (s && s.studio_stats && s.studio_stats.days7) || [];
-    const days = baseDays.map(d => ({ day: d.day, full_day: d.full_day, count: byDayMap[d.full_day] || 0 }));
+    const days = stats.days7;
     const maxDay = Math.max(1, ...days.map(x => x.count));
     if ($('an-days7')) {
       $('an-days7').innerHTML = days.map(d => {
@@ -1993,11 +2065,11 @@
       }).join('');
     }
 
-    if ($('an-r-full')) $('an-r-full').textContent = byRoute.Full || 0;
-    if ($('an-r-hybrid')) $('an-r-hybrid').textContent = byRoute.Hybrid || 0;
-    if ($('an-r-manual')) $('an-r-manual').textContent = byRoute.Manual || 0;
+    if ($('an-r-full')) $('an-r-full').textContent = stats.by_route.Full || 0;
+    if ($('an-r-hybrid')) $('an-r-hybrid').textContent = stats.by_route.Hybrid || 0;
+    if ($('an-r-manual')) $('an-r-manual').textContent = stats.by_route.Manual || 0;
 
-    const users = Object.entries(byUsrMap).map(([user, count]) => ({ user, count })).sort((a, b) => b.count - a.count);
+    const users = stats.top_users;
     const maxUsr = Math.max(1, ...users.map(x => x.count));
     if ($('an-top-users')) {
       $('an-top-users').innerHTML = users.length ? users.map(u => {
@@ -2006,8 +2078,8 @@
       }).join('') : '<div style="color:var(--muted-2);font-size:13px">Không có người dùng phù hợp bộ lọc.</div>';
     }
 
-    renderInteractivePie(filtered);
-    renderStudioEventTable(filtered);
+    renderInteractivePie(data.pie);
+    renderStudioEventTable(data.rows);
   }
 
   document.querySelectorAll('[data-piemode]').forEach(btn => btn.addEventListener('click', () => {
@@ -2031,7 +2103,7 @@
       if (classifyAction(act) !== targetCat) continue;
       // Chế độ Chức năng chỉ hiển thị các chức năng chạy xong luồng thành công
       if (pieMode === 'features' && evStatus(ev) !== 'ok') continue;
-      counts[act] = (counts[act] || 0) + 1;
+      counts[act] = (counts[act] || 0) + ev.count;
     }
     const filtered = Object.entries(counts).map(([action, count]) => ({ action, count })).sort((a, b) => b.count - a.count);
     const total = filtered.reduce((a, b) => a + b.count, 0);
@@ -2156,7 +2228,7 @@
       return `<tr><td style="white-space:nowrap">${esc(ev.t)}</td><td>${uLabel}</td><td><span class="tag ${catCls}">${catLbl}</span></td><td><span class="tag ${actCls}">${esc(ev.action)}</span></td><td><span class="tag ${stCls}">${stTxt}</span></td><td style="white-space:nowrap">${durHtml}</td><td>${rtHtml}</td><td>${esc(ev.detail || '—')}</td></tr>`;
     }).join('') : '<tr><td colspan="8" style="color:var(--muted-2)">Không có hoạt động nào phù hợp bộ lọc.</td></tr>';
   }
-  const triggerAnalyticsFilter = () => { if (current) renderStudioAnalytics(current); };
+  const triggerAnalyticsFilter = () => { clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('studio'), 180); };
   if ($('an-cat-filter')) $('an-cat-filter').addEventListener('change', (e) => { anCatFilter = e.target.value; triggerAnalyticsFilter(); });
   if ($('an-status-filter')) $('an-status-filter').addEventListener('change', (e) => { anStatusFilter = e.target.value; triggerAnalyticsFilter(); });
   if ($('an-act-filter')) $('an-act-filter').addEventListener('change', (e) => { anActFilter = e.target.value; triggerAnalyticsFilter(); });
@@ -2175,11 +2247,12 @@
     if ($('an-status-filter')) $('an-status-filter').value = anStatusFilter;
     triggerAnalyticsFilter();
   }));
-  if ($('btn-export-studio')) $('btn-export-studio').onclick = () => {
-    if (!lastFilteredEvs.length) return toast('Chưa có dữ liệu hoạt động Studio');
+  if ($('btn-export-studio')) $('btn-export-studio').onclick = async () => {
+    const rows = await exportLog('studio');
+    if (!rows.length) return toast('Chưa có dữ liệu hoạt động Studio');
     const stLbl = { ok: 'Thành công', error: 'Thất bại', unknown: 'Không rõ' };
     downloadCsv('autocvat_studio_events.csv', ['Thoi_gian', 'Nguoi_dung', 'Username', 'Phan_loai', 'Hoat_dong', 'Ket_qua', 'Phan_hoi_giay', 'Tuyen', 'Chi_tiet'],
-      lastFilteredEvs.map(ev => [ev.t, ev.user || '', ev.username || '', (CAT_LABEL[classifyAction(ev.action)] || ['Chức năng'])[0], ev.action || '', stLbl[evStatus(ev)] || 'Thành công', ev.duration_ms != null ? (ev.duration_ms / 1000).toFixed(2) : '', ev.route || '', ev.detail || '']));
+      rows.map(ev => [ev.t, ev.user || '', ev.username || '', (CAT_LABEL[classifyAction(ev.action)] || ['Chức năng'])[0], ev.action || '', stLbl[evStatus(ev)] || 'Thành công', ev.duration_ms != null ? (ev.duration_ms / 1000).toFixed(2) : '', ev.route || '', ev.detail || '']));
   };
   if ($('role-add-form')) $('role-add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2306,13 +2379,13 @@
   }));
   if ($('key-search-filter')) $('key-search-filter').addEventListener('input', (e) => { keySearchFilter = e.target.value; if (current) paint(current); });
 
-  if ($('audit-act-filter')) $('audit-act-filter').addEventListener('change', (e) => { auditActFilter = e.target.value; if (current) renderAuditLog(current.audit || []); });
-  if ($('audit-role-filter')) $('audit-role-filter').addEventListener('change', (e) => { auditRoleFilter = e.target.value; if (current) renderAuditLog(current.audit || []); });
-  if ($('audit-search-filter')) $('audit-search-filter').addEventListener('input', (e) => { auditSearchFilter = e.target.value; if (current) renderAuditLog(current.audit || []); });
+  if ($('audit-act-filter')) $('audit-act-filter').addEventListener('change', (e) => { auditActFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
+  if ($('audit-role-filter')) $('audit-role-filter').addEventListener('change', (e) => { auditRoleFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
+  if ($('audit-search-filter')) $('audit-search-filter').addEventListener('input', (e) => { auditSearchFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
 
-  async function refresh() { try { paint(await api('/api/admin/state')); } catch (e) { /* bỏ qua */ } }
+  async function refresh() { try { paint(await api('/api/admin/state?view=compact')); } catch (e) { /* bỏ qua */ } }
   async function update(body, msg) {
-    try { await api('/api/admin/state', body); await refresh(); toast(msg); }
+    try { await api('/api/admin/state?view=compact', body); await refresh(); toast(msg); }
     catch (e) { toast('Lỗi: ' + e.message); refresh(); }
   }
 
@@ -2358,7 +2431,7 @@
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return $('setup-err').textContent = d.error || 'Lỗi thiết lập';
     key = k1; sessionStorage.setItem(KEY_STORE, key);
-    paint(await api('/api/admin/state')); showPanel(true); toast('Đã tạo admin key');
+    paint(await api('/api/admin/state?view=compact')); showPanel(true); toast('Đã tạo admin key');
   });
   function logout() {
     const oldKey = key;
@@ -2387,7 +2460,7 @@
     key = $('key').value.trim();
     const rem = !!($('adm-remember') && $('adm-remember').checked);
     try {
-      paint(await api('/api/admin/state', undefined, { 'X-Remember-Me': rem ? '1' : '0' }));
+      paint(await api('/api/admin/state?view=compact', undefined, { 'X-Remember-Me': rem ? '1' : '0' }));
       sessionStorage.setItem(KEY_STORE, key);
       showPanel(true); $('login-err').textContent = '';
     }
@@ -2426,20 +2499,23 @@
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  $('btn-export-qr').onclick = () => {
-    if (!current || !current.log.length) return toast('Chưa có dữ liệu để xuất');
+  $('btn-export-qr').onclick = async () => {
+    const rows = await exportLog('qr');
+    if (!rows.length) return toast('Chưa có dữ liệu để xuất');
     downloadCsv('autocvat_qr_scans.csv', ['Thoi_gian', 'Phien', 'Ket_qua', 'Tai_khoan', 'Ma_thiet_bi', 'Thiet_bi', 'Cau_hinh', 'Hieu_nang', 'Hanh_vi', 'Loi_JS', 'Khu_vuc_IP', 'User_Agent'],
-      current.log.map(l => [l.t, l.session || 'Phiên #1', l.result, l.account ? `${l.account}${l.account_user ? ' (@' + l.account_user + ')' : ''}` : 'Khách', l.device, l.device_name || '', l.specs || '', l.perf || '', l.ux || '', l.err || '', l.loc || '', l.ua || '']));
+      rows.map(l => [l.t, l.session || 'Phiên #1', l.result, l.account ? `${l.account}${l.account_user ? ' (@' + l.account_user + ')' : ''}` : 'Khách', l.device, l.device_name || '', l.specs || '', l.perf || '', l.ux || '', l.err || '', l.loc || '', l.ua || '']));
   };
-  $('btn-export-landing').onclick = () => {
-    if (!current || !(current.landing_log || []).length) return toast('Chưa có dữ liệu để xuất');
+  $('btn-export-landing').onclick = async () => {
+    const rows = await exportLog('landing');
+    if (!rows.length) return toast('Chưa có dữ liệu để xuất');
     downloadCsv('autocvat_landing_visits.csv', ['Thoi_gian', 'Nguon', 'Tai_khoan', 'Ma_thiet_bi', 'Thiet_bi', 'Cau_hinh', 'Hieu_nang', 'Hanh_vi', 'Loi_JS', 'Khu_vuc_IP', 'User_Agent'],
-      current.landing_log.map(l => [l.t, l.source || 'qr', l.account ? `${l.account}${l.account_user ? ' (@' + l.account_user + ')' : ''}` : 'Khách', l.device, l.device_name || '', l.specs || '', l.perf || '', l.ux || '', l.err || '', l.loc || '', l.ua || '']));
+      rows.map(l => [l.t, l.source || 'qr', l.account ? `${l.account}${l.account_user ? ' (@' + l.account_user + ')' : ''}` : 'Khách', l.device, l.device_name || '', l.specs || '', l.perf || '', l.ux || '', l.err || '', l.loc || '', l.ua || '']));
   };
-  $('btn-export-audit').onclick = () => {
-    if (!current || !(current.audit || []).length) return toast('Chưa có dữ liệu Audit Log');
+  $('btn-export-audit').onclick = async () => {
+    const rows = await exportLog('audit');
+    if (!rows.length) return toast('Chưa có dữ liệu Audit Log');
     downloadCsv('autocvat_audit_log.csv', ['Thoi_gian', 'Nguoi_thao_tac', 'Quyen', 'Hanh_dong', 'Chi_tiet'],
-      current.audit.map(a => [a.t, a.who, a.role === 'owner' ? 'Toàn quyền' : 'Chỉ sửa Thành viên', (AUDIT_ACT[a.action] || [a.action])[0], a.detail || '']));
+      rows.map(a => [a.t, a.who, a.role === 'owner' ? 'Toàn quyền' : 'Chỉ sửa Thành viên', (AUDIT_ACT[a.action] || [a.action])[0], a.detail || '']));
   };
   $('btn-reset-counter').onclick = async () => {
     if (!(await window.acvConfirm('Đặt lại bộ đếm về 0 (giữ nguyên nhật ký lịch sử quét)?\nCác thiết bị trước đó sẽ có thể quét lại ở phiên mới.', { title: 'Reset bộ đếm QR', okText: 'Đặt lại về 0', danger: true }))) return;
@@ -2609,17 +2685,17 @@
         <td>${esc(h.detail || '—')}</td>
       </tr>`).join('') : '<tr><td colspan="4" style="color:var(--muted-2)">Chưa có lịch sử thay đổi nào được ghi nhận.</td></tr>';
   }
-  function openAccountLogModal(label, history) {
-    activeAccLog = Array.isArray(history) ? history : [];
+  function openAccountLogModal(label, type, id) {
+    logAccount = { type, id };
+    activeAccLog = [];
     $('acclog-title').innerHTML = `${acvIcon('scroll')} Lịch sử tài khoản · ${esc(label)}`;
-    $('acclog-sub').textContent = `Tổng ${activeAccLog.length} thay đổi được ghi nhận`;
-    const fields = [...new Set(activeAccLog.map(x => x.field).filter(Boolean))];
-    $('acclog-field-filter').innerHTML = '<option value="">Tất cả thay đổi</option>'
-      + fields.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+    $('acclog-sub').textContent = 'Đang tải nhật ký…';
+    $('acclog-field-filter').innerHTML = '<option value="">Tất cả thay đổi</option>';
     renderAccLogTable();
     $('modal-account-log').hidden = false;
+    loadLog('account');
   }
-  if ($('acclog-field-filter')) $('acclog-field-filter').addEventListener('change', renderAccLogTable);
+  $('acclog-field-filter').addEventListener('change', () => loadLog('account'));
 
   function renderAdmRecentAvts() {
     const wrap = $('adm-avt-recent-wrap');
@@ -2761,7 +2837,7 @@
     if (username.length < 3) return toast('Username cần ít nhất 3 ký tự');
     if (password.length < 6) return toast('Mật khẩu cần ít nhất 6 ký tự');
     try {
-      await api('/api/admin/user-add', { name, username, password, role, avatar: pickedUserAvt });
+      await api('/api/admin/user-add', { name, username, password, role, admin_access: $('ua-admin-access').value, avatar: pickedUserAvt });
       $('user-add-form').reset();
       $('modal-add-user').hidden = true;
       await refresh();
@@ -3234,8 +3310,6 @@
         renderCmsTipsList();
       }
     }
-    renderCmsUserStats(s.tribute_user_stats || []);
-    renderCmsTributeLogs(s.tribute_logs || []);
   }
 
   async function doCmsReset(kind, target, label) {
@@ -3471,12 +3545,12 @@
     } catch (_) {}
   }
 
-  const initialAdmin = api('/api/admin/state').then(async s => {
+  const initialAdmin = api('/api/admin/state?view=compact').then(async s => {
     paint(s); showPanel(true);
     return await initialTeam;
   }).catch(() => !$('login').hidden || !$('setup').hidden);
   window.acvPageLoad?.track(initialAdmin);
-  setInterval(() => { if (!$('panel').hidden) { refresh(); syncAdminPresence(); } }, 3000);
+  setInterval(() => { if (!document.hidden && !$('panel').hidden) { refresh(); syncAdminPresence(); } }, 10000);
 })();
 </script>
 </body>

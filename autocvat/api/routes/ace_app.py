@@ -160,7 +160,21 @@ def bind(_autocvat):
     async def ace_ds_process(dataset_id: str, image_id: str, request: _autocvat.Request):
         """{source: 'annotation' | 'detector'}. Returns stages; HTTP 200 does not mean 'scored'."""
         body = await body_of(request)
-        return await call(DS.process_item, repo_root, dataset_id, image_id, body.get("source"),scoring_method=body.get('scoring_method','clc'), prelabel_pipeline=body.get('prelabel_pipeline'))
+        from autocvat.services.detector_execution import request_device
+
+        def process():
+            execution = {'prefer_cpu': body.get('compute_device') == 'cpu', 'fallback': False, 'device': None}
+            token = request_device.set(execution)
+            try:
+                result = DS.process_item(repo_root, dataset_id, image_id, body.get('source'),
+                                         scoring_method=body.get('scoring_method', 'clc'), prelabel_pipeline=body.get('prelabel_pipeline'))
+            finally:
+                request_device.reset(token)
+            if execution['device']:
+                result['compute'] = {'device': execution['device'], 'fallback': execution['fallback']}
+            return result
+
+        return await call(process)
 
     @app.put("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
     async def ace_ds_draft(dataset_id: str, image_id: str, request: _autocvat.Request):

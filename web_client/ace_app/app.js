@@ -506,19 +506,27 @@
                 if(S.busy)return;logic.toggleCandidate(cur.result,cur.draft,c.candidate_id);touch();}});
             add.disabled=!cur.result.decision.allowed_routes.Hybrid||!previewRegionValid(c.xyxy,cur.item.image.width,cur.item.image.height);tools.appendChild(add);card.appendChild(tools);host.appendChild(card);}
     }
+    function processingFailed(result){
+        return ['TECHNICAL_ERROR','INPUT_ERROR'].includes(result.outcome)
+            || Object.values(result.stages || {}).some(stage=>['failed','error'].includes(stage?.status));
+    }
     async function processCurrent(){if(!S.cur)throw Error('Chọn ảnh trước.');const id=S.cur.image_id,key=contextKey();
         if(!(await dirtyAllowed()))return;
         message('Đang chấm ảnh…');const processed=await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(id)+'/process',json('POST',processBody()));
         if(contextKey()!==key)return;invalidatePlan();await openImage(id,true);await reloadSummary();
-        message(aceIsScored(processed)?'Đã xử lý ảnh. Hãy kiểm tra điểm và duyệt bản nháp.':
-            'Chưa chấm được ảnh: '+(processed.stages?.scoring?.message || aceOutcomeText(processed)),!aceIsScored(processed));}
+        const fallback=processed.compute?.fallback?'GPU không khả dụng, đã chuyển sang CPU. ':'';
+        message(fallback+(aceIsScored(processed)?'Đã xử lý ảnh. Hãy kiểm tra điểm và duyệt bản nháp.':
+            (processed.stages?.scoring?.message || aceOutcomeText(processed))),processingFailed(processed));}
     async function processAll(){if(!(await dirtyAllowed()))return;S.stop=false;const ids=S.summary.items.map(i=>i.image_id),key=contextKey(),ds=S.dsId,body=processBody();
-        let done=0,failed=0;for(const id of ids){if(S.stop||contextKey()!==key)break;
-            ok('batch-status','Đang xử lý '+(done+1)+'/'+ids.length+' ảnh…');
-            try{const r=await api('/m31/ace/ds/'+ds+'/item/'+encodeURIComponent(id)+'/process',json('POST',body));if(!aceIsScored(r))failed++;}
+        let done=0,failed=0,unscored=0;for(const id of ids){if(S.stop||contextKey()!==key)break;
+            ok('batch-status','Đang xử lý '+(done+1)+'/'+ids.length+' ảnh'+(body.compute_device==='cpu'?' bằng CPU':'')+'…');
+            try{const r=await api('/m31/ace/ds/'+ds+'/item/'+encodeURIComponent(id)+'/process',json('POST',body));
+                if(r.compute?.fallback)body.compute_device='cpu';
+                if(processingFailed(r)){failed++;message('Không chấm được '+id+': '+(r.stages?.prelabel?.status==='failed'?r.stages.prelabel.message:r.stages?.scoring?.message || aceOutcomeText(r)),true);}
+                else if(!aceIsScored(r))unscored++;}
             catch(error){failed++;message('Không chấm được '+id+': '+error.message,true);}done++;}
         if(contextKey()!==key)return;invalidatePlan();await reloadSummary();if(S.cur)await openImage(S.cur.image_id,true);
-        ok('batch-status','Đã xử lý '+done+'/'+ids.length+' ảnh · lỗi '+failed+(S.stop?' · đã dừng':'')+'. Chưa gửi CVAT.');}
+        ok('batch-status','Đã xử lý '+done+'/'+ids.length+' ảnh · lỗi '+failed+(unscored?' · chưa có điểm '+unscored:'')+(body.compute_device==='cpu'?' · đã chuyển sang CPU':'')+(S.stop?' · đã dừng':'')+'. Chưa gửi CVAT.');}
     async function saveDraft(){const cur=S.cur;if(!cur?.result)throw Error('Chấm ảnh trước khi duyệt.');const dr=cur.draft;
         try{dr.reason=$('override-reason').value.trim();cur.saveIssue=logic.saveIssue(cur.result,dr);
             if(cur.saveIssue){renderSaveFeedback();

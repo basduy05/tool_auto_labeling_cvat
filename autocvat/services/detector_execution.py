@@ -1,16 +1,40 @@
 """Run ACE detector passes locally or within a Hugging Face ZeroGPU allocation."""
+from contextvars import ContextVar
 from itertools import repeat
+import logging
 from pathlib import Path
+from threading import Lock
 
 
 _space_detectors = {}
+request_device = ContextVar('ace_request_device', default=None)
+logger = logging.getLogger(__name__)
+
+
+class GPUUnavailable(RuntimeError):
+    pass
+
+
+def _cuda_failure(exc):
+    return isinstance(exc, (RuntimeError, ValueError, OSError)) and any(
+        name in str(exc).lower() for name in ('cuda', 'cudnn', 'cublas', 'out of memory')
+    )
 
 
 class SpaceDetector:
-    def __init__(self, checkpoint, names, predict_on_gpu):
+    def __init__(self, checkpoint, names, predict_on_gpu, load_on_cpu):
         self.checkpoint = checkpoint
         self.names = names
         self.predict_on_gpu = predict_on_gpu
+        self.load_on_cpu = load_on_cpu
+        self._cpu_model = None
+        self._cpu_lock = Lock()
+
+    def predict_on_cpu(self, image, passes, include_confidence):
+        with self._cpu_lock:
+            if self._cpu_model is None:
+                self._cpu_model = self.load_on_cpu()
+            return _predict_rows(self._cpu_model, image, passes, include_confidence)
 
 
 def space_detector(checkpoint):
@@ -30,10 +54,26 @@ def _predict_rows(detector, image, passes, include_confidence):
 
 
 def predict_rows(detector, image, passes, *, include_confidence=True):
-    if isinstance(detector, SpaceDetector):
-        gpu_passes = [{**config, 'device': 'cuda'} for config in passes]
-        return detector.predict_on_gpu(detector.checkpoint, image, gpu_passes, include_confidence)
-    return _predict_rows(detector, image, passes, include_confidence)
+    if not isinstance(detector, SpaceDetector):
+        return _predict_rows(detector, image, passes, include_confidence), str(passes[0]['device'])
+    execution = request_device.get()
+    if execution is None or not execution['prefer_cpu']:
+        try:
+            gpu_passes = [{**config, 'device': 'cuda'} for config in passes]
+            rows = detector.predict_on_gpu(detector.checkpoint, image, gpu_passes, include_confidence)
+            if execution is not None:
+                execution['device'] = 'cuda'
+            return rows, 'cuda'
+        except Exception as exc:
+            if not isinstance(exc, GPUUnavailable) and not _cuda_failure(exc):
+                raise
+            logger.warning('ACE ZeroGPU unavailable, retrying the same checkpoint on CPU: %s', exc)
+            if execution is not None:
+                execution.update(prefer_cpu=True, fallback=True)
+    cpu_passes = [{**config, 'device': 'cpu', 'half': False} for config in passes]
+    if execution is not None:
+        execution['device'] = 'cpu'
+    return detector.predict_on_cpu(image, cpu_passes, include_confidence), 'cpu'
 
 
 def configure_zerogpu(app, root, manifest):
@@ -42,25 +82,34 @@ def configure_zerogpu(app, root, manifest):
     from ultralytics import YOLO
 
     models = {}
+    checkpoints = {}
     for row in manifest['files']:
         weights = Path(root) / row['path']
         if weights.suffix == '.pt':
             model = YOLO(str(weights))
-            models[row['sha256']] = model.to('cuda')
+            checkpoints[row['sha256']] = (weights, model.names)
+            try:
+                models[row['sha256']] = model.to('cuda')
+            except (RuntimeError, ValueError, OSError) as exc:
+                if not _cuda_failure(exc):
+                    raise
+                logger.warning('ACE checkpoint will run on CPU until the Space restarts: %s', exc)
 
     @spaces.GPU(duration=30)
     def predict_on_gpu(checkpoint, image, passes, include_confidence):
         return _predict_rows(models[checkpoint], image, passes, include_confidence)
 
     def request_prediction(checkpoint, image, passes, include_confidence):
+        if checkpoint not in models:
+            raise GPUUnavailable('Checkpoint could not be initialized on CUDA')
         try:
             return predict_on_gpu(checkpoint, image, passes, include_confidence)
         except ZeroGPUException as exc:
-            raise RuntimeError(f'ZeroGPU: {exc}') from exc
+            raise GPUUnavailable(f'ZeroGPU: {exc}') from exc
 
     _space_detectors.update({
-        checkpoint: SpaceDetector(checkpoint, model.names, request_prediction)
-        for checkpoint, model in models.items()
+        checkpoint: SpaceDetector(checkpoint, names, request_prediction, lambda path=weights: YOLO(str(path)))
+        for checkpoint, (weights, names) in checkpoints.items()
     })
     # Propagate the actual HTTP request to the scheduler and report startup readiness.
     app.add_middleware(ZeroGPUMiddleware)

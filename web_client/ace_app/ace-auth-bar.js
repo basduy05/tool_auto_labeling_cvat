@@ -497,6 +497,7 @@
           msg.style.color = 'var(--muted)';
           msg.textContent = 'Không có thay đổi nào mới.';
         }
+        if (d.avatar_changed) avatarSaveNotice = { avatar: d.user?.avatar || '', exp: d.exp_gained || 0 };
         await syncAuthBar();
         renderRecentAvatars();
         renderPicker();
@@ -589,6 +590,7 @@
 
   /* ---------- Quests & Level-Up Notification System ---------- */
   let questReminderQueued = false;
+  let avatarSaveNotice = null;
   let questReminderAt = 0;
   let questRefreshTimer;
 
@@ -619,6 +621,8 @@
     const lvlKey = 'acv_seen_lvl_' + uid;
     const qKey = 'acv_seen_q_' + uid;
     const curLvl = Number(d.level || 1);
+    const avatarSaved = avatarSaveNotice?.avatar === (d.user.avatar || '') ? avatarSaveNotice : null;
+    if (avatarSaved) avatarSaveNotice = null;
     const nextQuest = (d.quests || []).find(q => !q.done);
     const doneIds = (d.quests || []).filter(q => q.done).map(q => q.id);
     try {
@@ -633,7 +637,7 @@
         window.acvCelebrateLevelUp(curLvl, d.level_title, Number(d.exp || 0));
         questReminderQueued = Boolean(nextQuest);
         questReminderAt = Date.now();
-      } else if (newlyDone.length) {
+      } else if (newlyDone.length && !avatarSaved) {
         window.acvNotifyQuest?.(newlyDone.map(q => q.title).join(' · '), newlyDone.reduce((exp, q) => exp + q.exp, 0), {
           next: nextQuest ? `Tiếp theo: ${nextQuest.title}` : '',
         });
@@ -641,6 +645,13 @@
         questReminderAt = Date.now();
       }
     } catch (_) {}
+    if (avatarSaved) {
+      window.acvNotifyQuest?.('Ảnh đại diện trên hồ sơ đã được lưu.', avatarSaved.exp, {
+        avatar: true, next: nextQuest ? `Tiếp theo: ${nextQuest.title}` : '',
+      });
+      questReminderQueued = false;
+      questReminderAt = Date.now();
+    }
     if (!nextQuest) questReminderQueued = false;
     if (questReminderQueued && nextQuest && Date.now() - questReminderAt >= 60_000
         && !window.acvScreenTips?.isActive() && !document.querySelector('.modal-backdrop:not([hidden]), dialog[open], #modal-tribute, #modal-level-up')) {

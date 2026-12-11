@@ -29,13 +29,13 @@
       : `<button type="button" class="is-primary" data-open-quests>Xem nhiệm vụ</button>`;
     el.innerHTML = `
       <div class="acv-qtoast-head">
-        <span class="acv-qtoast-badge">${o.reminder ? 'Nhiệm vụ tiếp theo' : '✓ Hoàn thành nhiệm vụ'}</span>
+        <span class="acv-qtoast-badge">${o.avatar ? '✓ Đã cập nhật ảnh đại diện' : o.reminder ? 'Nhiệm vụ tiếp theo' : '✓ Hoàn thành nhiệm vụ'}</span>
         ${expGained ? `<span class="acv-qtoast-exp">+${Number(expGained)} EXP</span>` : ''}
       </div>
       <div class="acv-qtoast-title">${esc(title)}</div>
       ${o.next ? `<p class="acv-qtoast-next">${esc(o.next)}</p>` : ''}
       <div class="acv-qtoast-actions">
-        ${studioBtn}
+        ${!o.avatar || o.next ? studioBtn : ''}
         <button type="button" data-dismiss>Đóng</button>
       </div>`;
     stack.appendChild(el);
@@ -244,7 +244,7 @@
       {
         sel: '.topbar-inner',
         title: 'Thanh điều hướng & Truy cập Studio',
-        body: 'Chuyển nhanh đến từng mục của dự án (Câu chuyện, Vấn đề, Kiến trúc, Thành viên, Mã QR) hoặc bấm "AutoCVAT STUDIO" để mở công cụ chấm & duyệt nhãn.',
+        body: 'Thanh đầu trang có lối tắt đến Thành viên, Mã QR, Hướng dẫn và AutoCVAT Studio. Các phần nội dung dự án nằm bên dưới.',
       },
       {
         sel: '.hero-title',
@@ -277,9 +277,9 @@
         body: 'So sánh trực quan giữa cách gán nhãn truyền thống và phương pháp PAL ưu tiên đúng ảnh mang lại giá trị học cao nhất.',
       },
       {
-        sel: '#game',
+        sel: '.hud-btns',
         title: '03 · Kiến trúc & Mô phỏng 3D tương tác',
-        body: 'Chuyển giữa các tab phía trên (Sơ đồ luồng, Kiến trúc hệ thống, Mô hình) và tương tác trực tiếp trên khung Mô phỏng 3D này để xem dữ liệu đi qua các tuyến Full / Hybrid / Manual.',
+        body: 'Dùng các nút dưới mô phỏng để thả khung hình qua từng tuyến. Tiếp theo, hướng dẫn sẽ mở Kiến trúc tổng thể và Chi tiết mô hình.',
         tip: 'Mẹo: Khám phá Mô phỏng 3D ở đây sẽ giúp bạn hoàn thành nhiệm vụ +10 EXP trên Studio!',
       },
       {
@@ -299,6 +299,7 @@
       { sel: '#sys .sys-node', title: 'Xem từng khối kiến trúc', body: 'Rê chuột hoặc chạm vào một khối để xem dữ liệu vào, dữ liệu ra và vai trò của khối đó.' },
       { sel: '.arch-tab[data-tab="models"]', title: 'Mở Chi tiết mô hình', body: 'Tab này liệt kê các mô hình, bộ trọng số và quy tắc đánh giá đang dùng.' },
       { sel: '#models .model', title: 'Mở thông số của mô hình', body: 'Bấm vào thẻ để xem thông số. Dùng bộ lọc phía trên để chuyển nhóm mô hình.' },
+      { sel: '#btn-landing-tips', title: 'Xem lại hướng dẫn Landing', body: 'Khi cần, bấm Hướng dẫn trên thanh đầu trang. Chọn Xem toàn bộ hướng dẫn hoặc chọn phần bạn muốn xem lại.' },
     ];
   }
 
@@ -311,6 +312,7 @@
       ['models', 'Chi tiết mô hình', [15, 16]],
       ['team', 'Cài đặt và thành viên', [8, 9]],
       ['letter', 'Xem lại thư tri ân', [10]],
+      ['recap', 'Xem lại hướng dẫn', [17]],
     ],
     studio: [
       ['overview', 'Tổng quan và hồ sơ', [0, 1, 2, 3]],
@@ -322,7 +324,8 @@
 
   function stepsFor(scope, section) {
     const raw = scope === 'landing' ? landingSteps() : studioSteps();
-    return applyOverrides(raw, scope).filter(s => !section || section === s.section);
+    const sections = section === 'flow' ? ['flow', 'system', 'models'] : [section];
+    return applyOverrides(raw, scope).filter(s => !section || sections.includes(s.section));
   }
 
   function seenTour(scope) {
@@ -343,7 +346,7 @@
     button.setAttribute('aria-controls', menu.id);
     wrap.append(menu);
     const close = () => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); };
-    const items = [['', 'Xem toàn bộ hướng dẫn'], ...tipSections[scope]];
+    const items = [['', 'Xem toàn bộ hướng dẫn'], ...tipSections[scope].filter(([id]) => id !== 'recap')];
     for (const [section, label] of items) {
       const item = document.createElement('button');
       item.type = 'button';
@@ -555,7 +558,8 @@
     const vh = window.innerHeight;
     const gap = 12;
     const pw = pop.offsetWidth;
-    const ph = pop.scrollHeight + 6;
+    const content = pop.querySelector('.st-content');
+    const ph = pop.scrollHeight + (content ? content.scrollHeight - content.clientHeight : 0) + 6;
     const bottom = spotRect.top + spotRect.height;
     const right = spotRect.left + spotRect.width;
     const above = spotRect.top - gap * 2;
@@ -618,6 +622,7 @@
       <p class="st-body">${esc(body)}</p>
       <span class="st-live-note">${esc(o.beaconLabel || 'Bấm lưu ở nút được đánh dấu.')}</span>`;
     document.body.appendChild(card);
+    let expiry;
 
     function sync() {
       const t = document.querySelector(sel);
@@ -628,6 +633,7 @@
     }
     function onTargetClick() { setTimeout(stop, 260); }
     function stop() {
+      clearTimeout(expiry);
       window.removeEventListener('resize', sync);
       window.removeEventListener('scroll', sync, true);
       target.removeEventListener('click', onTargetClick, true);
@@ -641,6 +647,7 @@
     window.addEventListener('scroll', sync, true);
     requestAnimationFrame(sync);
     activeHint = { stop };
+    if (o.duration) expiry = setTimeout(stop, o.duration);
   }
 
   function pointTo(sel, title, body, okLabel, onDone, opts) {
@@ -690,9 +697,11 @@
         <span class="st-step-pill">${o.mandatory ? 'Hướng dẫn tương tác' : 'Ghi chú nhanh'}</span>
         ${o.mandatory ? '' : '<button type="button" class="st-close-btn" data-pt-close>Đóng</button>'}
       </div>
-      <h4 class="st-title">${esc(title)}</h4>
-      <p class="st-body">${esc(body)}</p>
-      ${o.interactiveClick ? `<div class="st-live-note">${esc(o.beaconLabel || 'Bấm trực tiếp vào nút được viền vàng.')}</div>` : ''}
+      <div class="st-content">
+        <h4 class="st-title">${esc(title)}</h4>
+        <p class="st-body">${esc(body)}</p>
+        ${o.interactiveClick ? `<div class="st-live-note">${esc(o.beaconLabel || 'Bấm trực tiếp vào nút được viền vàng.')}</div>` : ''}
+      </div>
       <div class="st-foot" style="justify-content:flex-end">
         <button type="button" class="st-btn is-primary" data-pt-ok>${esc(okLabel || 'Tiếp tục →')}</button>
       </div>`;
@@ -762,10 +771,12 @@
           <span class="st-step-pill">Screen Tips · Bước ${idx + 1} / ${steps.length}</span>
           <button type="button" class="st-close-btn" data-st-close>Bỏ qua</button>
         </div>
-        <h4 class="st-title">${esc(s.title)}</h4>
-        <p class="st-body">${esc(s.body)}</p>
-        ${s.tip ? `<div class="st-tip-note">${esc(s.tip)}</div>` : ''}
-        <div class="st-live-note">${isDirectControl && !target.disabled ? 'Bạn có thể bấm nút được viền vàng, rồi chọn Tiếp theo.' : 'Xem mục được viền vàng, rồi chọn Tiếp theo.'}</div>
+        <div class="st-content">
+          <h4 class="st-title">${esc(s.title)}</h4>
+          <p class="st-body">${esc(s.body)}</p>
+          ${s.tip ? `<div class="st-tip-note">${esc(s.tip)}</div>` : ''}
+          <div class="st-live-note">${isDirectControl && !target.disabled ? 'Bạn có thể bấm nút được viền vàng, rồi chọn Tiếp theo.' : 'Xem mục được viền vàng, rồi chọn Tiếp theo.'}</div>
+        </div>
         <div class="st-prog"><i style="width:${pct}%"></i></div>
         <div class="st-foot">
           <button type="button" class="st-btn" data-st-prev ${idx === 0 ? 'disabled' : ''}>← Trước</button>

@@ -188,6 +188,10 @@ def bind(_autocvat):
     async def landing_admin_state(request: Request):
         return await _handle(request)
 
+    @app.get("/api/admin/logs/{kind}")
+    async def landing_admin_logs(kind: str, request: Request):
+        return await _handle(request)
+
     @app.post("/api/admin/{action}")
     async def landing_admin_action(action: str, request: Request):
         return await _handle(request)

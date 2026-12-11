@@ -770,6 +770,21 @@
   /* ---------- Screen Tips button, Mobile First-Visit Auto-Tips & 3D Simulator Quest on Landing ---------- */
   const tipsBtn = $('btn-landing-tips');
   window.acvScreenTips?.bindMenu(tipsBtn, 'landing', { ready: cmsReady });
+  landingIntroDone.then(() => {
+    if (!tipsBtn || !window.acvScreenTips?.seen('landing')) return;
+    setTimeout(() => {
+      const tips = window.acvScreenTips;
+      const bounds = tipsBtn.getBoundingClientRect();
+      if (document.hidden || tips.isActive() || document.getElementById('modal-tribute')
+          || tipsBtn.getAttribute('aria-expanded') === 'true' || !bounds.height || bounds.bottom <= 0 || bounds.top >= innerHeight) return;
+      try {
+        const key = 'acv_landing_tips_reminder_at';
+        if (Date.now() - Number(localStorage.getItem(key) || 0) < 86_400_000) return;
+        localStorage.setItem(key, String(Date.now()));
+        tips.hintBeacon('#btn-landing-tips', 'Xem lại hướng dẫn', 'Mở menu Hướng dẫn để xem toàn bộ hoặc chọn từng phần.', { duration: 8000, beaconLabel: 'Nút Hướng dẫn trên thanh đầu trang' });
+      } catch (_) {}
+    }, 45_000);
+  });
 
   // Trên điện thoại: mặc định khi truy cập lần đầu (sau khi intro kết thúc), tự động mở Screen Tips
   (function autoStartMobileLandingTips() {

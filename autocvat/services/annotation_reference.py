@@ -59,7 +59,7 @@ def run(info, image, *, loader=None):
                 raise ValueError('Tên lớp trong checkpoint khác class mapping đã cấu hình; không tự remap.')
         config = {**info['config'], 'device':'cpu', 'verbose':False, 'save':False, 'max_det':1000, 'augment':False}
         labels_only = info.get('role') == 'annotation_detector'
-        (boxes,) = predict_rows(model, image, [config], include_confidence=not labels_only)
+        (boxes,), _ = predict_rows(model, image, [config], include_confidence=not labels_only)
     out=[]
     for xy, cls, conf in boxes:
         name=mapping.get(model.names[int(cls)])

@@ -138,7 +138,8 @@ def run_passes(detector, image, manifest: Mapping[str, Any], device: str = "cpu"
     if isinstance(detector, SpaceDetector):
         device = "cuda"
     final_cfg, relaxed_cfg = pass_configs(manifest, device)
-    final_rows, candidate_rows = predict_rows(detector, image, [final_cfg, relaxed_cfg])
+    (final_rows, candidate_rows), used_device = predict_rows(detector, image, [final_cfg, relaxed_cfg])
+    final_cfg['device'] = relaxed_cfg['device'] = used_device
     finals = _map_boxes(final_rows, mapping)
     cands = _map_boxes(candidate_rows, mapping)
     return {"finals": finals, "candidates": cands, "pass_configs": {"final": final_cfg, "relaxed": relaxed_cfg}}
