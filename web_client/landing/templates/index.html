@@ -22,11 +22,11 @@
 } }
 </script>
 <link rel="stylesheet" href="/static/screen-tips.css?v=7">
-<link rel="stylesheet" href="/static/tribute-onboarding.css?v=10">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=11">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=3"></script>
 </head>
-<body>
+<body data-site-mode="{{SITE_MODE}}">
 <svg xmlns="http://www.w3.org/2000/svg" hidden aria-hidden="true">
   <symbol id="ic-skip" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4" fill="#fbbf24" stroke="currentColor"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor"/></symbol>
   <symbol id="ic-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.8-5.9-2.4L3.3 16a2 2 0 0 1 2.9-2.8L8 15" fill="#fde68a" stroke="currentColor"/></symbol>
@@ -604,7 +604,7 @@
   <!-- ================= TEAM ================= -->
   <h2 class="section-title reveal" id="team"><span class="sec-no">06</span> Thành viên Team A-005</h2>
   <p class="section-lead reveal">Rê chuột hoặc chạm vào từng thẻ để xem vai trò.</p>
-  <div class="team">{{TEAM}}
+  <div class="team" id="team-cards" data-rev="{{TEAM_REV}}">{{TEAM}}
   </div>
 
   <footer class="footer-bar">
@@ -614,9 +614,9 @@
 </main>
 
 <script src="/static/screen-tips.js?v=8"></script>
-<script src="/static/tribute-onboarding.js?v=10"></script>
+<script src="/static/tribute-onboarding.js?v=11"></script>
 <script src="/static/updates.js?v=1"></script>
-<script src="/static/landing.js?v=38"></script>
+<script src="/static/landing.js?v=39"></script>
 <script src="/static/arch.js?v=37"></script>
 </body>
 </html>

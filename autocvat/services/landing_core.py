@@ -660,9 +660,12 @@ def append_studio_event(user: str, role: str, action: str, detail: str = "", rou
                 pass
         cur.append(ev_obj)
         STORE.put(STUDIO_EVENTS_KEY, cur[-1200:])
-        topics = ["studio", "userlog:" + ev_obj["username"].lower()]
+        uname = ev_obj["username"].lower()
+        topics = ["studio", "userlog:" + uname]
         if act_clean in TOPIC_FEATURE_ACTIONS or act_clean in EXP_WEIGHTS:
             topics.append("presence")
+            if uname and st_norm == "ok":
+                topics.append("quest:" + uname)
         updates.publish(*topics)
     except Exception:
         pass
@@ -1516,7 +1519,7 @@ def team_html(team: list[dict]) -> str:
                if m["photo"] else "")
         tasks = "".join(f"<li>{e(x)}</li>" for x in (m["tasks"] or []))
         out.append(f"""
-    <article class="card member{' is-lead' if lead else ''} reveal" tabindex="0">
+    <article class="card member{' is-lead' if lead else ''} reveal" data-member-id="{e(m['id'])}" tabindex="0">
       <div class="avatar">{img}<span>{e(initials(m['name']))}</span></div>
       <h3>{e(m['name'])}</h3>
       <div class="m-role{' lead' if lead else ''}">{'👑 Leader' if lead else 'Member'}</div>
@@ -1894,7 +1897,8 @@ class Handler(BaseHTTPRequestHandler):
             cookie = SimpleCookie(self.headers.get("Cookie") or "")
             unlocked = "acq_ok" in cookie and cookie["acq_ok"].value == "1"
             repo_url = html.escape(TARGET_URL) if unlocked else ""
-            body = render("index.html", TARGET=html.escape(TARGET_URL), REPO_URL=repo_url, TEAM=team_html(team))
+            body = render("index.html", TARGET=html.escape(TARGET_URL), REPO_URL=repo_url,
+                          TEAM=team_html(team), TEAM_REV=team_rev(team), SITE_MODE=eff_mode)
             if eff_mode != "open":
                 lbl = "ĐANG BẢO TRÌ" if eff_mode == "maintenance" else "CHƯA CÔNG KHAI"
                 pill = (
@@ -1906,12 +1910,19 @@ class Handler(BaseHTTPRequestHandler):
                 body = body.replace(b"</body>", pill, 1)
             return self._html(body, headers=hdrs)
         if path == "/api/team":
+            qs_team = parse_qs(parsed.query)
             with _lock:
                 team = load_team()
+                rev = team_rev(team)
+                if qs_team.get("view") == ["cards"]:
+                    result = {"rev": rev}
+                    if qs_team.get("rev") != [rev]:
+                        result["html"] = team_html(team)
+                    return self._json(result)
                 notice = STORE.get(TEAM_NOTICE_KEY)
             return self._json({
                 "members": public_team(team),
-                "rev": team_rev(team),
+                "rev": rev,
                 "hashes": {m["id"]: member_hash(m) for m in team},
                 "notice": notice if isinstance(notice, dict) else None,
             })
@@ -2899,7 +2910,8 @@ class Handler(BaseHTTPRequestHandler):
                 if any(r["id"] == rid or r["name"].lower() == rname.lower() for r in all_roles(st)):
                     return self._json({"error": "Vai trò này đã tồn tại"}, 409)
                 crs = list(st.get("custom_roles") or [])
-                crs.append({"id": rid, "name": rname, "is_admin": is_adm})
+                created_role = {"id": rid, "name": rname, "is_admin": is_adm}
+                crs.append(created_role)
                 st["custom_roles"] = crs
                 append_audit(caller["label"], caller["role"], "Thêm vai trò", f"{rname} ({'Có quyền Admin' if is_adm else 'Chỉ Studio'})", now)
             elif action == "role-delete":
@@ -3061,6 +3073,13 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 return self._json({"error": "unknown action"}, 404)
             STORE.save(st)
+            if action == "role-add":
+                updates.publish("roles")
+                return self._json({"ok": True, "role": created_role, "roles": all_roles(st), **public_status(st)})
+            if action == "role-delete":
+                updates.publish("roles")
+            if action == "site":
+                updates.publish("site")
             if action in ("state", "schedule", "site", "reset", "rotate"):
                 updates.publish("qr")
             return self._json({"ok": True, **public_status(st)})
@@ -3281,7 +3300,6 @@ class Handler(BaseHTTPRequestHandler):
                 if by_id[gone].get("photo_ver"):
                     STORE.delete(PHOTO_KEY + gone)
             STORE.put(TEAM_KEY, new)
-            updates.publish("team")
             changed = []
             new_by_id = {m["id"]: m for m in new}
             for mid_k, m_new in new_by_id.items():
@@ -3297,6 +3315,7 @@ class Handler(BaseHTTPRequestHandler):
             append_audit(who, role, "Sửa Thành viên", detail)
             notice = {"by": who, "detail": detail, "merged": merged, "t": vn_time(), "ts": time.time()}
             STORE.put(TEAM_NOTICE_KEY, notice)
+            updates.publish("team")
             return self._json({
                 "ok": True, "merged": merged, "notice": notice,
                 "members": public_team(new), "rev": team_rev(new),

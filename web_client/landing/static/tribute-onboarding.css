@@ -371,44 +371,23 @@
   text-transform: uppercase;
 }
 .trb-audio-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
   background: #ffffff;
   color: #0f172a;
   border: 2px solid #000000;
   border-radius: 999px;
   box-shadow: 2px 2px 0 #000000;
-  padding: 4px 12px;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 800;
+  padding: 0;
   cursor: pointer;
   transition: background .15s ease;
 }
+.trb-audio-btn svg { width: 20px; height: 20px; }
+.trb-audio-btn.is-muted { background: #f1f5f9; }
 .trb-audio-btn:hover { background: #fef08a; }
-.trb-audio-btn.is-muted { opacity: .68; background: #f1f5f9; }
-.trb-eq {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 13px;
-}
-.trb-eq i {
-  display: block;
-  width: 2.5px;
-  background: #0f172a;
-  border-radius: 2px;
-  height: 4px;
-  animation: trbEqBar .85s ease-in-out infinite alternate;
-}
-.trb-eq i:nth-child(2) { animation-delay: .18s; }
-.trb-eq i:nth-child(3) { animation-delay: .36s; }
-.trb-audio-btn.is-muted .trb-eq i { animation: none; height: 3px; opacity: .45; }
-@keyframes trbEqBar {
-  from { height: 3px; }
-  to   { height: 13px; }
-}
 
 .trb-close {
   background: #ffffff;

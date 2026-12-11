@@ -110,16 +110,14 @@
   </div>
 </div>
 
+<script src="/static/updates.js?v=1"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
+  const initialMode = '{{CLS}}';
   let openAt = {{OPEN_AT}};
   let offset = ({{SERVER_NOW}}) * 1000 - Date.now();
-  const vid = sessionStorage.getItem('acq_vid') || (() => {
-    const v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-    try { sessionStorage.setItem('acq_vid', v); } catch {}
-    return v;
-  })();
+  let openTimer;
   const pad = (n) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
 
   function paintCd() {
@@ -137,30 +135,39 @@
     $('cd-h').textContent = pad(h);
     $('cd-m').textContent = pad(m);
     $('cd-s').textContent = pad(s);
-    if (left <= 0) poll(true);
   }
 
-  let busy = false;
-  async function poll(force) {
-    if (busy || (!force && document.hidden)) return;
-    busy = true;
+  function scheduleOpening() {
+    clearTimeout(openTimer);
+    if (openAt) {
+      const delay = Math.max(0, openAt * 1000 - (Date.now() + offset));
+      openTimer = setTimeout(refresh, Math.min(delay + 100, 2_147_483_647));
+    }
+  }
+
+  let request = 0;
+  async function refresh() {
+    const version = ++request;
     try {
-      const r = await fetch('/api/status?vid=' + encodeURIComponent(vid), { cache: 'no-store' });
+      const r = await fetch('/api/status', { cache: 'no-store' });
+      if (!r.ok) return;
       const s = await r.json();
-      offset = s.server_now * 1000 - Date.now();
-      openAt = s.site_open_at;
-      if (!s.site_locked) {
-        location.replace('/');
+      if (version !== request) return;
+      if (s.site_mode !== initialMode) {
+        location.reload();
         return;
       }
+      offset = s.server_now * 1000 - Date.now();
+      openAt = s.site_open_at;
       paintCd();
-    } catch {} finally { busy = false; }
+      scheduleOpening();
+    } catch {}
   }
 
   paintCd();
+  scheduleOpening();
   setInterval(paintCd, 500);
-  setInterval(() => poll(false), 4000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(true); });
+  window.acvSubscribe?.('locked', refresh);
 })();
 </script>
 </body>

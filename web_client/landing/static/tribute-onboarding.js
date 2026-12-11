@@ -7,8 +7,13 @@
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
   const available = () => !matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+  const speakerIcon = muted => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 5 6 9H3v6h3l5 4z" fill="#fde68a"/>
+    ${muted ? '<path d="m15 9 6 6m0-6-6 6"/>' : '<path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>'}
+  </svg>`;
 
   let cachedCms = null;
+  let cmsRequest = 0;
 
   async function visitStatus() {
     try {
@@ -19,13 +24,17 @@
 
   async function fetchCms(force) {
     if (cachedCms && !force) return cachedCms;
+    const version = ++cmsRequest;
     const request = new AbortController();
     const timeout = setTimeout(() => request.abort(), 4000);
     try {
       const r = await fetch('/api/cms/public', { cache: 'no-store', signal: request.signal });
       if (r.ok) {
-        cachedCms = await r.json();
-        window.acvCmsData = cachedCms;
+        const cms = await r.json();
+        if (version === cmsRequest) {
+          cachedCms = cms;
+          window.acvCmsData = cms;
+        }
       }
     } catch (_) {} finally { clearTimeout(timeout); }
     return cachedCms || {};
@@ -454,9 +463,9 @@
               <span class="trb-kicker">Tri ân · Team A-005</span>
               <div class="trb-dots" aria-hidden="true">${dots}</div>
               <div class="trb-top-right">
-                <button type="button" class="trb-audio-btn ${isMuted ? 'is-muted' : ''}" id="trb-audio-toggle" title="Bật / Tắt nhạc nền">
-                  <span class="trb-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-                  <span>${isMuted ? 'Đang tắt nhạc' : 'Nhạc nền'}</span>
+                <button type="button" class="trb-audio-btn ${isMuted ? 'is-muted' : ''}" id="trb-audio-toggle"
+                  aria-label="Nhạc nền" aria-pressed="${!isMuted}" title="${isMuted ? 'Bật nhạc nền' : 'Tắt nhạc nền'}">
+                  ${speakerIcon(isMuted)}
                 </button>
                 <span style="font-size:13.5px;font-weight:800;color:#64748b">${chapter} / 4</span>
               </div>
@@ -469,13 +478,13 @@
           </div>
           ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-close-btn">Đóng</button>` : ''}`;
 
-        bg.querySelector('#trb-audio-toggle').onclick = () => {
-          const m = audio.toggleMute();
-          const btn = bg.querySelector('#trb-audio-toggle');
-          if (btn) {
-            btn.classList.toggle('is-muted', m);
-            btn.querySelector('span:last-child').textContent = m ? 'Đang tắt nhạc' : 'Nhạc nền';
-          }
+        bg.querySelector('#trb-audio-toggle').onclick = event => {
+          const muted = audio.toggleMute();
+          const btn = event.currentTarget;
+          btn.classList.toggle('is-muted', muted);
+          btn.setAttribute('aria-pressed', String(!muted));
+          btn.title = muted ? 'Bật nhạc nền' : 'Tắt nhạc nền';
+          btn.innerHTML = speakerIcon(muted);
         };
         if (bg.querySelector('#trb-close-btn')) {
           bg.querySelector('#trb-close-btn').onclick = () => closeAndLog(chapter === 4);

@@ -4,7 +4,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const qrEntry = ['scan', 'qr'].includes(new URLSearchParams(location.search).get('from'));
   const mobileQrIntro = qrEntry && matchMedia('(max-width: 860px) and (pointer: coarse)').matches;
-  const cmsReady = window.acvTribute?.fetchCms(false) || Promise.resolve(null);
+  let cmsReady = window.acvTribute?.fetchCms(false) || Promise.resolve(null);
   const LETTER_SEEN = 'acv_landing_tribute_seen';
   const letterBtn = $('btn-landing-tribute');
   const letterMenu = $('landing-tribute-menu');
@@ -26,12 +26,23 @@
     letterBtn.setAttribute('aria-expanded', String(open));
   }
 
+  function syncLandingCms(force = false) {
+    if (force && window.acvTribute) cmsReady = window.acvTribute.fetchCms(true);
+    const request = cmsReady;
+    request.then(cms => {
+      if (request !== cmsReady || !letterAvailable || !letterMenu) return;
+      letterMenu.hidden = !cms?.tribute || cms.tribute.enabled === false;
+      if (letterMenu.hidden) setLetterMenu(false);
+    });
+  }
+  syncLandingCms();
+
   if (letterAvailable && letterMenu) {
-    cmsReady.then((cms) => { letterMenu.hidden = !cms?.tribute || cms.tribute.enabled === false; });
     letterBtn.addEventListener('click', () => setLetterMenu(letterOptions.hidden));
     $('btn-open-landing-letter').addEventListener('click', async () => {
       setLetterMenu(false);
-      const visit = await letterVisit;
+      const [cms, visit] = await Promise.all([cmsReady, letterVisit]);
+      if (!cms?.tribute || cms.tribute.enabled === false) return;
       if (visit?.seen) rememberLetter();
       window.acvScreenTips?.stop();
       window.acvTribute.open({ scope: 'landing', replay: landingLetterSeen(), onStarted: rememberLetter });
@@ -473,20 +484,35 @@
     closed: ['offline', 'Đã đóng'], expired: ['offline', 'Hết giờ'], scanned: ['online', 'Đã quét'],
   };
 
+  let repeatStatusRefresh = false;
   async function refresh() {
-    if (refreshing || document.hidden) return;
+    if (document.hidden) return;
+    if (refreshing) {
+      repeatStatusRefresh = true;
+      return;
+    }
     refreshing = true;
     try {
       const r = await fetch('/api/status', { cache: 'no-store' });
       if (!r.ok) throw Error('Không đọc được trạng thái QR');
       const s = await r.json();
+      if (s.site_mode !== document.body.dataset.siteMode) {
+        location.reload();
+        return;
+      }
       offset = s.server_now * 1000 - Date.now();
       apply(s);
     } catch (e) {
       $('qr-dot').className = 'status-dot';
       $('qr-state').textContent = 'Mất kết nối';
       return false;
-    } finally { refreshing = false; }
+    } finally {
+      refreshing = false;
+      if (repeatStatusRefresh) {
+        repeatStatusRefresh = false;
+        refresh();
+      }
+    }
   }
 
   function apply(s) {
@@ -576,13 +602,12 @@
   }
   const initialStatus = refresh();
   window.acvPageLoad?.track(initialStatus);
-  window.acvSubscribe?.('landing', () => refresh());
   setInterval(tick, 250);
 
   /* ---------- thẻ thành viên: tự quay lại avatar sau 5s không tương tác ---------- */
-  (function initTeamCards() {
-    const cards = [...document.querySelectorAll('.member')];
-    if (!cards.length) return;
+  const teamCards = $('team-cards');
+  function bindTeamCards() {
+    const cards = [...teamCards.querySelectorAll('.member')];
     const IDLE_MS = 5000;
     const timers = new WeakMap();
 
@@ -632,8 +657,38 @@
       }
     });
 
-    document.addEventListener('click', () => cards.forEach(closeCard));
-  })();
+    teamCards.onclick = event => { if (!event.target.closest('.member')) cards.forEach(closeCard); };
+    return () => cards.forEach(closeCard);
+  }
+
+  let resetTeamCards = teamCards ? bindTeamCards() : null;
+  document.addEventListener('click', event => { if (!teamCards?.contains(event.target)) resetTeamCards?.(); });
+  let teamRequest = 0;
+  async function refreshTeamCards() {
+    if (!teamCards) return;
+    const request = ++teamRequest;
+    try {
+      const response = await fetch('/api/team?' + new URLSearchParams({ view: 'cards', rev: teamCards.dataset.rev }), { cache: 'no-store' });
+      if (!response.ok) return;
+      const team = await response.json();
+      if (request !== teamRequest || typeof team.html !== 'string' || team.rev === teamCards.dataset.rev) return;
+      const active = document.activeElement?.dataset.memberId;
+      resetTeamCards?.();
+      teamCards.innerHTML = team.html;
+      teamCards.dataset.rev = team.rev;
+      teamCards.querySelectorAll('.member').forEach(card => card.classList.add('in'));
+      resetTeamCards = bindTeamCards();
+      if (active) teamCards.querySelector(`[data-member-id="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+    } catch (_) {}
+  }
+
+  let landingStreamReady = false;
+  window.acvSubscribe?.('landing', changes => {
+    if (!changes || changes.has('qr')) refresh();
+    if (!changes || changes.has('team')) refreshTeamCards();
+    if ((!changes && landingStreamReady) || changes?.has('cms')) syncLandingCms(true);
+    if (!changes) landingStreamReady = true;
+  });
 
   /* ---------- gửi bổ sung thông tin thiết bị + hiệu năng (RUM) + hành vi (UX) ---------- */
   (async function sendVisitMeta() {

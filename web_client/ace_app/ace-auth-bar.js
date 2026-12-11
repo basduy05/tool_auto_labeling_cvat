@@ -890,6 +890,9 @@
     } else {
       try { const r = await fetch('/api/cms/public', { cache: 'no-store' }); if (r.ok) cmsCache = await r.json(); } catch (_) {}
     }
+    const replay = $('btn-replay-tribute');
+    if (replay && cmsCache?.tribute) replay.hidden = !window.acvTribute?.available() || cmsCache.tribute.enabled === false;
+    if ($('modal-notifications') && !$('modal-notifications').hidden) renderNotifications();
     updateAnnouncementBadge();
     return cmsCache || {};
   }
@@ -911,8 +914,14 @@
   function openNotifsModal() {
     closeDropdown();
     const m = $('modal-notifications');
+    if (!m) return;
+    renderNotifications();
+    m.hidden = false;
+  }
+
+  function renderNotifications() {
     const list = $('notifs-list');
-    if (!m || !list) return;
+    if (!list) return;
     const anns = (cmsCache && Array.isArray(cmsCache.announcements)) ? cmsCache.announcements : [];
     if (!anns.length) {
       list.innerHTML = '<li class="presence-empty">Hiện chưa có thông báo hệ thống nào.</li>';
@@ -928,7 +937,6 @@
       try { localStorage.setItem('acv_seen_anns', JSON.stringify(anns.map(a => a.id))); } catch (_) {}
       updateAnnouncementBadge();
     }
-    m.hidden = false;
   }
 
   function showStudioReplay(user) {
@@ -1081,7 +1089,7 @@
   if ($('btn-screen-tips')) initialAccount.then(() => {
     if (!meData?.authenticated) return;
     window.acvSubscribe?.('studio', changes => {
-      if (!changes || changes.has('state')) syncAuthBar();
+      if (!changes || changes.has('state') || changes.has('quest')) syncAuthBar();
       if (!changes || changes.has('presence')) syncPresence();
       if (!changes || changes.has('cms')) loadCmsPublic(true);
       if ((!changes || changes.has('personal')) && studioLog && !studioLog.hidden) loadStudioLog(studioLogPage);

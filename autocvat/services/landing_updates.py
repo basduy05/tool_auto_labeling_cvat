@@ -49,7 +49,8 @@ def _presence(identity, delta, metadata):
         publish("landing_presence" if identity[0] == "landing" else "presence")
 
 
-async def stream(topics, identity=None, personal=None, metadata=None):
+async def stream(topics, identity=None, aliases=None, metadata=None):
+    aliases = aliases or {}
     wake = asyncio.Event()
     pending = set()
     listener = object()
@@ -65,7 +66,7 @@ async def stream(topics, identity=None, personal=None, metadata=None):
                 yield ': keepalive\n\n'
                 continue
             await asyncio.sleep(.75)
-            payload = sorted('personal' if topic == personal else topic for topic in pending)
+            payload = sorted(aliases.get(topic, topic) for topic in pending)
             pending.clear()
             wake.clear()
             yield 'data: ' + json.dumps(payload) + '\n\n'

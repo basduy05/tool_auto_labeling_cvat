@@ -206,6 +206,9 @@
   .user-form { display: grid; grid-template-columns: 1fr 1fr 1fr 170px auto; gap: 8px; margin-top: 10px; }
   #modal-edit-user { width: min(710px, calc(100% - 32px)); }
   #modal-edit-user::backdrop { background: rgba(15, 23, 42, .55); }
+  #modal-add-role { width: min(460px, calc(100% - 32px)); }
+  #modal-add-role::backdrop { background: rgba(15, 23, 42, .55); }
+  #role-add-error { color: #b91c1c; font-weight: 800; }
   .user-edit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .user-edit-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
   #ue-avt-picker { grid-template-columns: repeat(5, minmax(0, 56px)); }
@@ -1455,25 +1458,24 @@
 </div>
 
 <!-- MODAL: THÊM VAI TRÒ MỚI (MỞ TỪ DROPDOWN PHÂN QUYỀN) -->
-<div class="modal-backdrop" id="modal-add-role" hidden>
-  <div class="modal-box" style="width:min(460px,100%)">
+<dialog class="modal-box" id="modal-add-role" aria-labelledby="role-add-title">
     <div class="modal-head">
-      <h3><i data-ic="crown"></i> Thêm &amp; Quản lý vai trò</h3>
-      <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-add-role">Đóng</button>
+      <h3 id="role-add-title"><i data-ic="crown"></i> Thêm &amp; Quản lý vai trò</h3>
+      <button class="btn btn-secondary btn-sm" type="button" id="close-add-role">Đóng</button>
     </div>
     <form class="modal-form" id="role-add-form">
       <label><span class="label">Tên vai trò mới</span>
-        <input class="input" id="role-new-name" maxlength="32" placeholder="Ví dụ: QA Lead, Data Engineer...">
+        <input class="input" id="role-new-name" maxlength="32" placeholder="Ví dụ: QA Lead, Data Engineer..." required>
       </label>
       <label class="role-chk"><input type="checkbox" id="role-new-is-admin"> Có quyền Quản trị (Admin)</label>
+      <span id="role-add-error" role="status"></span>
       <button class="btn btn-primary btn-block" type="submit"><i data-ic="plus"></i> Thêm vai trò</button>
     </form>
     <div style="margin-top:14px;padding-top:12px;border-top:1.5px dashed #cbd5e1">
       <span class="label">Danh sách vai trò hiện có</span>
       <div class="roles-wrap" id="roles-list" style="margin-bottom:0"></div>
     </div>
-  </div>
-</div>
+</dialog>
 
 <!-- MODAL: LỊCH SỬ THAY ĐỔI TÀI KHOẢN -->
 <div class="modal-backdrop" id="modal-account-log" hidden>
@@ -1558,6 +1560,8 @@
   let stopAdminUpdates;
   let filterTimer;
   let pendingRoleTarget = null;
+  let savingRole = false;
+  let userRowsPending = false;
 
   function logParams(kind) {
     if (kind === 'studio') return { action: anActFilter, category: anCatFilter, status: anStatusFilter, search: anUserFilter };
@@ -1684,6 +1688,34 @@
     return data;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function refreshRoleSelect(select, roles, fallback, { filter = false, adminBadge = false } = {}) {
+    const markup = (filter ? '<option value="">Tất cả vai trò</option>' : '')
+      + roles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}${adminBadge && r.is_admin ? ' (Admin)' : ''}</option>`).join('')
+      + (filter ? '' : '<option value="__add_role__">+ Thêm vai trò mới...</option>');
+    const value = select.value;
+    if (select.dataset.rolesMarkup !== markup) {
+      select.innerHTML = markup;
+      select.dataset.rolesMarkup = markup;
+    }
+    const valid = value !== '__add_role__' && (roles.some(role => role.id === value) || (filter && value === ''));
+    const nextValue = valid ? value : fallback;
+    if (select.value !== nextValue) select.value = nextValue;
+    select.dataset.selectedRole = select.value;
+  }
+
+  function refreshRoleOptions(roles, users) {
+    const filter = $('user-role-filter');
+    if (userRoleFilter && !roles.some(r => r.id === userRoleFilter)) userRoleFilter = '';
+    refreshRoleSelect(filter, roles, '', { filter: true });
+    filter.value = userRoleFilter;
+    refreshRoleSelect($('ua-role'), roles, 'annotator', { adminBadge: true });
+    const byId = new Map(users.map(user => [user.id, user]));
+    if ($('modal-edit-user').open && editingUser) {
+      refreshRoleSelect($('ue-role'), roles, byId.get(editingUser.id)?.role || 'annotator');
+    }
+    return byId;
+  }
 
   function paint(s) {
     const firstLoad = current?.you_id !== s.you_id || current?.you_role !== s.you_role;
@@ -1844,21 +1876,13 @@
             ${r.builtin ? '<small style="font-size:10px;color:var(--muted)">Mặc định</small>' : `<button class="role-del" type="button" data-rdel="${esc(r.id)}" data-rname="${esc(r.name)}" title="Xoá vai trò">×</button>`}
           </span>`).join('');
         $('roles-list').querySelectorAll('[data-rdel]').forEach(b => b.onclick = async () => {
-          if (!(await window.acvConfirm(`Xoá vai trò "${b.dataset.rname}"? Các tài khoản đang dùng vai trò này sẽ chuyển về Người gán nhãn.`, { title: 'Xoá vai trò', okText: 'Xoá vai trò', danger: true }))) return;
+          if (!window.confirm(`Xoá vai trò "${b.dataset.rname}"? Các tài khoản đang dùng vai trò này sẽ chuyển về Người gán nhãn.`)) return;
           try { await api('/api/admin/role-delete', { id: b.dataset.rdel }); await refresh(); toast('Đã xoá vai trò ' + b.dataset.rname); }
           catch (err) { toast('Lỗi: ' + err.message); }
         });
       }
-      if ($('user-role-filter') && ae !== $('user-role-filter')) {
-        $('user-role-filter').innerHTML = '<option value="">Tất cả vai trò</option>'
-          + rolesList.map(r => `<option value="${esc(r.id)}" ${userRoleFilter === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
-      }
-      if ($('ua-role') && ae !== $('ua-role')) {
-        const curUa = $('ua-role').value && $('ua-role').value !== '__add_role__' ? $('ua-role').value : 'annotator';
-        $('ua-role').innerHTML = rolesList.map(r => `<option value="${esc(r.id)}" ${curUa === r.id ? 'selected' : ''}>${esc(r.name)}${r.is_admin ? ' (Admin)' : ''}</option>`).join('')
-          + '<option value="__add_role__">+ Thêm vai trò mới...</option>';
-      }
       const ulist = s.users || [];
+      const usersById = refreshRoleOptions(rolesList, ulist);
       const pendingCount = ulist.filter(u => u.status === 'pending').length;
       const pBadge = $('tab-pending-badge');
       if (pBadge) {
@@ -1867,6 +1891,13 @@
       }
       const stMap = { pending: [acvIcon('hourglass') + ' Chờ duyệt', 'already'], approved: [acvIcon('check') + ' Đã duyệt', 'ok'], rejected: [acvIcon('x-circle') + ' Từ chối/Khoá', 'full'] };
       const usersBusy = (ae && $('studio-users').contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'));
+      userRowsPending = usersBusy;
+      if (usersBusy) {
+        $('studio-users').querySelectorAll('[data-urole-id]').forEach(select => {
+          const role = usersById.get(select.dataset.uroleId)?.role || 'annotator';
+          refreshRoleSelect(select, rolesList, role);
+        });
+      }
       if (!usersBusy) {
         const uq = userSearchFilter.trim().toLowerCase();
         const filteredUsers = ulist.filter(u => {
@@ -1909,7 +1940,7 @@
           const id = sel.dataset.uroleId, role = sel.value, prev = sel.dataset.prevUrole;
           if (role === '__add_role__') {
             sel.value = prev;
-            openAddRoleModal({ type: 'user', id });
+            openAddRoleModal({ id });
             return;
           }
           try {
@@ -1966,6 +1997,10 @@
     siteTick();
     if (firstLoad && isOwner && !window.EventSource) loadVisibleLog();
   }
+
+  $('studio-users').addEventListener('focusout', () => queueMicrotask(() => {
+    if (current && userRowsPending && !$('studio-users').contains(document.activeElement)) paint(current);
+  }));
 
   function renderQrLog(rows) {
     const fmtSess = (txt) => {
@@ -2282,42 +2317,60 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) { toast('Không xuất được nhật ký: ' + err.message); }
   };
-  if ($('role-add-form')) $('role-add-form').addEventListener('submit', async (e) => {
+  const addRoleModal = $('modal-add-role');
+  $('close-add-role').onclick = () => addRoleModal.close();
+  addRoleModal.addEventListener('cancel', e => { if (savingRole) e.preventDefault(); });
+  $('role-add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (savingRole) return;
     const name = $('role-new-name').value.trim();
     const is_admin = $('role-new-is-admin').checked;
-    if (!name) return toast('Vui lòng nhập tên vai trò mới');
+    const error = $('role-add-error');
+    if (!name) {
+      error.textContent = 'Vui lòng nhập tên vai trò mới';
+      return;
+    }
+    const target = pendingRoleTarget;
+    const submit = e.currentTarget.querySelector('[type="submit"]');
+    savingRole = true;
+    submit.disabled = $('close-add-role').disabled = true;
+    error.textContent = '';
     try {
-      const res = await api('/api/admin/role-add', { name, is_admin });
-      const newRoleId = res.role && res.role.id;
-      $('role-new-name').value = '';
-      $('role-new-is-admin').checked = false;
-      $('modal-add-role').hidden = true;
-      if (newRoleId && pendingRoleTarget && pendingRoleTarget.type === 'user') {
-        await api('/api/admin/user-update', { id: pendingRoleTarget.id, role: newRoleId });
+      const { role, roles } = await api('/api/admin/role-add', { name, is_admin });
+      adminStateApplied = ++adminStateRequest;
+      if (current) paint({ ...current, roles });
+      if (target.select) {
+        target.select.value = target.select.dataset.selectedRole = role.id;
       }
-      await refresh();
-      if (newRoleId && pendingRoleTarget && pendingRoleTarget.type === 'ua-select' && $('ua-role')) {
-        $('ua-role').value = newRoleId;
-      }
-      pendingRoleTarget = null;
+      addRoleModal.close();
+      const origin = target.select || $('studio-users').querySelector(`[data-urole-id="${CSS.escape(target.id)}"]`);
+      origin?.focus();
       toast('Đã thêm vai trò ' + name);
-    } catch (err) { toast('Lỗi: ' + err.message); }
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      savingRole = false;
+      submit.disabled = $('close-add-role').disabled = false;
+    }
   });
 
   function openAddRoleModal(target) {
-    pendingRoleTarget = target || null;
+    pendingRoleTarget = target;
     $('role-new-name').value = '';
     $('role-new-is-admin').checked = false;
-    $('modal-add-role').hidden = false;
-    $('role-new-name').focus();
+    $('role-add-error').textContent = '';
+    addRoleModal.showModal();
   }
-  if ($('ua-role')) $('ua-role').addEventListener('change', () => {
-    if ($('ua-role').value === '__add_role__') {
-      $('ua-role').value = 'annotator';
-      openAddRoleModal({ type: 'ua-select' });
-    }
-  });
+  for (const select of [$('ua-role'), $('ue-role')]) {
+    select.addEventListener('change', () => {
+      if (select.value === '__add_role__') {
+        select.value = select.dataset.selectedRole || 'annotator';
+        openAddRoleModal({ select });
+      } else {
+        select.dataset.selectedRole = select.value;
+      }
+    });
+  }
 
   function closeKeyInfoModal() {
     clearInterval(kinfoTimer);
@@ -2411,7 +2464,17 @@
   if ($('audit-role-filter')) $('audit-role-filter').addEventListener('change', (e) => { auditRoleFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
   if ($('audit-search-filter')) $('audit-search-filter').addEventListener('input', (e) => { auditSearchFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
 
-  async function refresh() { try { paint(await api('/api/admin/state?view=compact')); } catch (e) { /* bỏ qua */ } }
+  let adminStateRequest = 0;
+  let adminStateApplied = 0;
+  async function refresh() {
+    const request = ++adminStateRequest;
+    try {
+      const state = await api('/api/admin/state?view=compact');
+      if (request < adminStateApplied) return;
+      adminStateApplied = request;
+      paint(state);
+    } catch (e) { /* bỏ qua */ }
+  }
   async function update(body, msg) {
     try { await api('/api/admin/state?view=compact', body); await refresh(); toast(msg); }
     catch (e) { toast('Lỗi: ' + e.message); refresh(); }
@@ -2425,7 +2488,7 @@
     if (on) {
       syncAdminPresence();
       if (!stopAdminUpdates) stopAdminUpdates = window.acvSubscribe?.('admin', changes => {
-        if (!changes || ['state', 'team', 'cms', 'qr', 'landing', 'landing_presence'].some(topic => changes.has(topic))) refresh();
+        if (!changes || ['state', 'roles', 'team', 'cms', 'qr', 'landing', 'landing_presence'].some(topic => changes.has(topic))) refresh();
         if (!changes || changes.has('presence')) syncAdminPresence();
         loadVisibleLog(changes);
         if (logAccount && !$('modal-account-log').hidden && (!changes || changes.has('account'))) loadLog('account', logPages.get('account') || 1);
@@ -2826,9 +2889,8 @@
     $('ue-username').value = user.username;
     $('ue-pass').value = '';
     $('ue-msg').textContent = '';
-    $('ue-role').innerHTML = (current.roles || []).map(role =>
-      `<option value="${esc(role.id)}">${esc(role.name)}</option>`).join('');
-    $('ue-role').value = user.role || 'annotator';
+    refreshRoleSelect($('ue-role'), current.roles || [], user.role || 'annotator');
+    $('ue-role').value = $('ue-role').dataset.selectedRole = user.role || 'annotator';
     $('ue-admin-access').innerHTML = Object.entries(ADMIN_ACCESS).map(([value, label]) =>
       `<option value="${value}">${esc(label)}</option>`).join('');
     $('ue-admin-access').value = user.admin_access || 'inherit';

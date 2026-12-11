@@ -60,11 +60,12 @@ def bind(_autocvat):
 
     @app.get('/api/updates/{scope}')
     async def landing_change_stream(scope: str, request: Request):
-        if scope == 'landing':
+        if scope in ('landing', 'locked'):
             device = request.cookies.get(LC.COOKIE_NAME) or ''
             identity = ('landing', device) if LC.TRIBUTE_DEVICE.fullmatch(device) else None
             device_name, loc, *_ = LC.parse_device_info(request.headers)
-            return StreamingResponse(updates.stream({'qr'}, identity, metadata={'dev': device_name, 'loc': loc}),
+            topics = {'qr', 'cms', 'team'} if scope == 'landing' else {'site'}
+            return StreamingResponse(updates.stream(topics, identity, metadata={'dev': device_name, 'loc': loc}),
                                      media_type='text/event-stream', headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
         if scope not in ('studio', 'admin'):
             return Response(status_code=404)
@@ -88,11 +89,16 @@ def bind(_autocvat):
         if account is None:
             return Response(status_code=403)
         identity, username, role = account
-        personal = 'userlog:' + username.lower()
-        topics = {'state', 'presence', 'cms', personal} if scope == 'studio' else {'state', 'presence', 'cms', 'team'}
+        aliases = {}
+        topics = {'state', 'presence', 'cms'}
+        if scope == 'studio':
+            aliases = {'userlog:' + username.lower(): 'personal', 'quest:' + username.lower(): 'quest'}
+            topics.update(aliases)
+        else:
+            topics.add('team')
         if scope == 'admin' and role == 'owner':
-            topics.update({'studio', 'audit', 'account', 'qr', 'qr_log', 'landing', 'landing_presence', 'tribute'})
-        return StreamingResponse(updates.stream(topics, identity, personal), media_type='text/event-stream',
+            topics.update({'roles', 'studio', 'audit', 'account', 'qr', 'qr_log', 'landing', 'landing_presence', 'tribute'})
+        return StreamingResponse(updates.stream(topics, identity, aliases), media_type='text/event-stream',
                                  headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
 
     async def _handle(request: Request, override_path: str = ""):
