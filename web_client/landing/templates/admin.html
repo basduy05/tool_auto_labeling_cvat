@@ -448,9 +448,9 @@
   .presence-item:hover { transform: translate(-1px, -1px); border-color: var(--ink); box-shadow: 2.5px 2.5px 0 var(--ink); opacity: 1; }
   .presence-item.is-on { border-color: var(--ink); background: #ecfdf5; }
   .presence-item.is-off { opacity: .82; background: #f8fafc; }
-  .presence-info { min-width: 0; flex: 1; overflow: hidden; line-height: 1.25; }
-  .presence-name { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; min-width: 0; overflow: hidden; }
-  .presence-name .status-dot { width: 8px; height: 8px; border-width: 1px; box-shadow: none; flex: none; }
+  .presence-info { min-width: 0; flex: 1; overflow: visible; line-height: 1.25; }
+  .presence-name { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; min-width: 0; overflow: visible; }
+  .presence-name .status-dot { width: 8px; height: 8px; border-width: 1px; box-shadow: none; flex: none; margin-left: 2px; }
   .mq-box { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
   .mq-txt { display: inline-block; white-space: nowrap; will-change: transform; }
   .mq-box.is-marquee .mq-txt { animation: acvMarquee var(--mq-dur, 6s) ease-in-out infinite alternate; }
