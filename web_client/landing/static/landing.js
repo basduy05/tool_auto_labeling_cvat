@@ -27,6 +27,7 @@
       onFinished: () => {
         onFinished?.();
         landingIntroDone.then(() => {
+          if (replay) return showLandingTipsReminder();
           const tips = window.acvScreenTips;
           if (tips && !tips.isActive() && !$('modal-tribute')) tips.start('landing');
         });
@@ -873,19 +874,23 @@
   /* ---------- Screen Tips button, Mobile First-Visit Auto-Tips & 3D Simulator Quest on Landing ---------- */
   const tipsBtn = $('btn-landing-tips');
   window.acvScreenTips?.bindMenu(tipsBtn, 'landing', { ready: cmsReady });
+  const tipsReminderKey = 'acv_landing_tips_reminder_at';
+  function showLandingTipsReminder() {
+    const tips = window.acvScreenTips;
+    if (!tipsBtn || !tips || document.hidden || tips.isActive() || $('modal-tribute')
+        || tipsBtn.getAttribute('aria-expanded') === 'true') return;
+    const bounds = tipsBtn.getBoundingClientRect();
+    if (!bounds.height || bounds.bottom <= 0 || bounds.top >= innerHeight) return;
+    tips.hintBeacon('#btn-landing-tips', 'Bạn có thể xem lại hướng dẫn tại đây', 'Bấm Hướng dẫn trên thanh đầu trang để mở chỉ dẫn.', { duration: 8000, beaconLabel: 'Nút Hướng dẫn trên thanh đầu trang' });
+    try { localStorage.setItem(tipsReminderKey, String(Date.now())); } catch (_) {}
+  }
   landingIntroDone.then(() => {
     if (!tipsBtn || !window.acvScreenTips?.seen('landing')) return;
     setTimeout(() => {
-      const tips = window.acvScreenTips;
-      const bounds = tipsBtn.getBoundingClientRect();
-      if (document.hidden || tips.isActive() || document.getElementById('modal-tribute')
-          || tipsBtn.getAttribute('aria-expanded') === 'true' || !bounds.height || bounds.bottom <= 0 || bounds.top >= innerHeight) return;
       try {
-        const key = 'acv_landing_tips_reminder_at';
-        if (Date.now() - Number(localStorage.getItem(key) || 0) < 86_400_000) return;
-        localStorage.setItem(key, String(Date.now()));
-        tips.hintBeacon('#btn-landing-tips', 'Xem lại hướng dẫn', 'Mở menu Hướng dẫn để xem toàn bộ hoặc chọn từng phần.', { duration: 8000, beaconLabel: 'Nút Hướng dẫn trên thanh đầu trang' });
+        if (Date.now() - Number(localStorage.getItem(tipsReminderKey) || 0) < 86_400_000) return;
       } catch (_) {}
+      showLandingTipsReminder();
     }, 45_000);
   });
 

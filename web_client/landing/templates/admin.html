@@ -220,16 +220,40 @@
   .keys .key-del-box button { white-space: nowrap; flex: none; }
   .key-form { display: grid; grid-template-columns: 1fr 1fr 195px auto; gap: 8px; }
   .user-form { display: grid; grid-template-columns: 1fr 1fr 1fr 170px auto; gap: 8px; margin-top: 10px; }
-  #modal-edit-user { width: min(710px, calc(100% - 32px)); }
+  #modal-edit-user { width: min(740px, calc(100% - 32px)); overflow: hidden; }
+  #modal-edit-user[open] { display: flex; flex-direction: column; }
   #modal-edit-user::backdrop { background: rgba(15, 23, 42, .55); }
+  #modal-edit-user .modal-head { flex: none; padding-bottom: 13px; border-bottom: 1.5px dashed #cbd5e1; }
+  #user-edit-form { display: flex; flex-direction: column; min-height: 0; gap: 0; }
+  .user-edit-title-icon {
+    display: grid; place-items: center; width: 32px; height: 32px; flex: none;
+    background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink);
+  }
+  .user-edit-layout {
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px;
+    padding: 3px 4px; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .user-edit-fields { display: grid; gap: 12px; }
+  .user-edit-fields .input[readonly] { background: #f1f5f9; }
+  .user-edit-avatar {
+    min-width: 0; align-self: start; padding: 12px; background: var(--cream);
+    border: 1.5px solid var(--ink); border-radius: 4px;
+  }
+  .user-edit-avatar-head { display: flex; align-items: center; gap: 10px; padding-bottom: 9px; border-bottom: 1.5px dashed #cbd5e1; }
+  #ue-avatar-preview { width: 56px; height: 56px; font-size: 17px; box-shadow: 2px 2px 0 var(--ink); }
+  #ue-avt-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 10px; }
+  #ue-avt-picker > small { grid-column: 1 / -1; }
+  .user-edit-actions {
+    display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: none;
+    margin-top: 8px; padding-top: 12px; border-top: 1.5px dashed #cbd5e1;
+  }
+  .user-edit-actions button { min-height: 38px; }
+  #ue-msg { flex: 1 1 100%; color: #b91c1c; font-weight: 800; }
+  #ue-msg:empty { display: none; }
   #modal-add-role { width: min(460px, calc(100% - 32px)); }
   #modal-add-role::backdrop { background: rgba(15, 23, 42, .55); }
   #role-add-error { color: #b91c1c; font-weight: 800; }
-  .user-edit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .user-edit-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-  #ue-avt-picker { grid-template-columns: repeat(5, minmax(0, 56px)); }
-  #ue-msg { color: #b91c1c; font-weight: 800; margin-right: auto; }
-  @media (max-width: 560px) { .user-edit-fields { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .user-edit-layout { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 860px) { .user-form { grid-template-columns: 1fr; } }
 
   /* Filter pills */
@@ -1375,18 +1399,23 @@
 
 <dialog class="modal-box" id="modal-edit-user" aria-labelledby="edit-user-title">
   <div class="modal-head">
-    <h3 id="edit-user-title"><i data-ic="edit"></i> Sửa tài khoản Studio</h3>
+    <h3 id="edit-user-title"><span class="user-edit-title-icon" aria-hidden="true"><i data-ic="edit"></i></span> Sửa tài khoản Studio</h3>
   </div>
   <form class="modal-form" id="user-edit-form">
-    <div class="user-edit-fields">
-      <label><span class="label">Tên hiển thị</span><input class="input" id="ue-name" maxlength="50" autocomplete="off" required></label>
-      <label><span class="label">ID đăng nhập</span><input class="input" id="ue-username" readonly></label>
-      <label><span class="label" id="ue-role-label">Vai trò Studio</span><select class="input" id="ue-role" aria-labelledby="ue-role-label"></select></label>
-    </div>
-    <label><span class="label">Mật khẩu mới</span><input class="input" id="ue-pass" type="password" autocomplete="new-password" minlength="6" placeholder="Để trống nếu giữ nguyên"></label>
-    <div>
-      <span class="label">Ảnh đại diện GIF</span>
-      <div class="avt-picker" id="ue-avt-picker"></div>
+    <div class="user-edit-layout">
+      <div class="user-edit-fields">
+        <label><span class="label">Tên hiển thị</span><input class="input" id="ue-name" maxlength="50" autocomplete="off" required></label>
+        <label><span class="label">ID đăng nhập <i data-ic="lock" aria-hidden="true"></i></span><input class="input" id="ue-username" readonly></label>
+        <label><span class="label" id="ue-role-label">Vai trò Studio</span><select class="input" id="ue-role" aria-labelledby="ue-role-label"></select></label>
+        <label><span class="label">Mật khẩu mới</span><input class="input" id="ue-pass" type="password" autocomplete="new-password" minlength="6" placeholder="Để trống nếu giữ nguyên"></label>
+      </div>
+      <div class="user-edit-avatar" role="group" aria-labelledby="ue-avatar-label">
+        <div class="user-edit-avatar-head">
+          <span class="avt" id="ue-avatar-preview" aria-hidden="true"></span>
+          <strong id="ue-avatar-label">Ảnh đại diện GIF</strong>
+        </div>
+        <div class="avt-picker" id="ue-avt-picker"></div>
+      </div>
     </div>
     <div class="user-edit-actions">
       <span id="ue-msg" role="status"></span>
@@ -2965,12 +2994,16 @@
     const el = $(containerId);
     if (!el) return;
     el.innerHTML = gifAvatars.map(a =>
-      `<button type="button" class="avt-opt ${currentVal === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}" title="${esc(a.name)}"><img src="${esc(a.preview_url || a.url)}" alt="${esc(a.name)}" loading="lazy" decoding="async"></button>`
+      `<button type="button" class="avt-opt ${currentVal === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}" title="${esc(a.name)}" aria-pressed="${currentVal === a.url}"><img src="${esc(a.preview_url || a.url)}" alt="${esc(a.name)}" loading="lazy" decoding="async"></button>`
     ).join('') || '<small style="color:var(--muted-2)">Chưa có ảnh GIF trong gifavt/</small>';
     el.querySelectorAll('.avt-opt').forEach(btn => btn.onclick = () => {
       const u = btn.dataset.url;
       onPick(u);
-      el.querySelectorAll('.avt-opt').forEach(x => x.classList.toggle('is-sel', x.dataset.url === u));
+      el.querySelectorAll('.avt-opt').forEach(option => {
+        const selected = option.dataset.url === u;
+        option.classList.toggle('is-sel', selected);
+        option.setAttribute('aria-pressed', String(selected));
+      });
     });
   }
 
@@ -2979,7 +3012,7 @@
     renderAvtPicker('ua-avt-picker', pickedUserAvt, u => { pickedUserAvt = u; });
     renderAvtPicker('ka-avt-picker', pickedKeyAvt, u => { pickedKeyAvt = u; });
     renderAvtPicker('adm-avt-picker', pickedAdmAvt, u => { pickedAdmAvt = u; });
-    if (editUserModal.open) renderAvtPicker('ue-avt-picker', editUserAvatar, u => { editUserAvatar = u; });
+    if (editUserModal.open) renderEditUserAvatars();
   }).catch(() => {});
 
   document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = () => { $(b.dataset.closeModal).hidden = true; });
@@ -3110,6 +3143,22 @@
     } catch (err) { toast('Lỗi: ' + err.message); }
   });
 
+  function paintEditUserAvatar() {
+    const preview = $('ue-avatar-preview');
+    const avatar = gifAvatars.find(item => item.url === editUserAvatar);
+    const source = avatar?.preview_url || editUserAvatar;
+    if (source) preview.innerHTML = `<img src="${esc(source)}" alt="" decoding="async">`;
+    else preview.textContent = initials(editingUser.name || editingUser.username);
+  }
+
+  function renderEditUserAvatars() {
+    paintEditUserAvatar();
+    renderAvtPicker('ue-avt-picker', editUserAvatar, url => {
+      editUserAvatar = url;
+      paintEditUserAvatar();
+    });
+  }
+
   function openEditUser(id) {
     const user = current?.users?.find(item => item.id === id);
     if (!user || editUserModal.open) return;
@@ -3122,7 +3171,7 @@
     $('ue-msg').textContent = '';
     refreshRoleSelect($('ue-role'), current.roles || [], user.role || 'annotator');
     $('ue-role').value = $('ue-role').dataset.selectedRole = user.role || 'annotator';
-    renderAvtPicker('ue-avt-picker', editUserAvatar, url => { editUserAvatar = url; });
+    renderEditUserAvatars();
     editUserModal.showModal();
   }
 
