@@ -3,7 +3,7 @@
   'use strict';
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const TEAM_LOGO_URL = '/static/tribute/crack-the-egg-v1.webp';
-  const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v1.webp';
+  const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v2.webp';
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
   const available = () => !matchMedia('(max-width: 860px), (pointer: coarse)').matches;
@@ -449,7 +449,7 @@
               <h2 class="trb-h1" style="margin-bottom:14px">${fmtTitleWithMark(tr.invite_title || 'Cảm ơn {user} đã ghé thăm AutoCVAT Studio', userName)}</h2>
               <p class="trb-invite-msg">${esc(fmtUser(tr.invite_msg || 'Mời {user} cùng tụi em bắt đầu khám phá nhé!'))}</p>
               <div class="trb-invite-team-foot">
-                <img src="${TEAM_LOGO_WIDE_URL}" width="850" height="272" decoding="async" alt="Crack The Egg · Team A-005">
+                <img src="${TEAM_LOGO_WIDE_URL}" width="850" height="281" decoding="async" alt="Crack The Egg · Team A-005">
               </div>
             </div>`;
         }
