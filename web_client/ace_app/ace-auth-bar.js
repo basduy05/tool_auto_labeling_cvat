@@ -1,0 +1,562 @@
+/* Unified topbar auth state, profile dropdown, settings modal (avatar + password), & right presence rail */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const KEY_STORE = 'autocvat_qr_admin_key';
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  let meData = null;
+  let wasAuthenticated = false;
+  let forcedLogoutShown = false;
+  let gifAvatars = [];
+  let pickedAvatar = '';
+
+  // Record AutoCVAT Studio visit + online presence ping
+  if (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app')) {
+    fetch('/api/studio-visit', { method: 'POST', keepalive: true }).catch(() => {});
+  }
+  let vid = sessionStorage.getItem('acq_vid');
+  if (!vid) {
+    vid = 'ace_' + Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem('acq_vid', vid);
+  }
+  function pingOnline() {
+    fetch('/api/status?vid=' + encodeURIComponent(vid), { cache: 'no-store' }).catch(() => {});
+  }
+  pingOnline();
+  setInterval(() => { if (!document.hidden) pingOnline(); }, 8000);
+
+  // Profile dropdown toggle
+  const profMenu = $('profile-menu');
+  const profBtn = $('profile-btn');
+  const profDd = $('profile-dd');
+  function closeDropdown() {
+    if (profDd) profDd.hidden = true;
+    if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (profBtn && profDd) {
+    profBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = profDd.hidden;
+      profDd.hidden = !willOpen;
+      profBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (profMenu && !profMenu.contains(e.target)) closeDropdown();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDropdown();
+        if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
+      }
+    });
+  }
+
+  function fmtAgo(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    if (sec < 60) return `${sec}s trước`;
+    const m = Math.floor(sec / 60);
+    if (m < 60) return `${m}p trước`;
+    return `${Math.floor(m / 60)}g trước`;
+  }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    if (sec < 60) return `${sec} giây`;
+    const m = Math.floor(sec / 60);
+    if (m < 60) return `${m} phút`;
+    const h = Math.floor(m / 60), rm = m % 60;
+    return rm ? `${h}g ${rm}p` : `${h} giờ`;
+  }
+
+  let presencePeople = [];
+  let presenceNowS = Date.now() / 1000;
+  let presenceMode = 'online';
+  let hoverCard = null;
+  let hoverHideT = null;
+
+  function applyNameMarquee(root) {
+    if (!root) return;
+    requestAnimationFrame(() => {
+      root.querySelectorAll('.mq-box').forEach(box => {
+        const txt = box.querySelector('.mq-txt');
+        if (!txt) return;
+        const diff = Math.ceil(txt.scrollWidth - box.clientWidth);
+        if (diff > 2) {
+          box.classList.add('is-marquee');
+          box.style.setProperty('--mq-dist', `-${diff + 6}px`);
+          box.style.setProperty('--mq-dur', `${Math.max(4, Math.min(10, 2.6 + diff / 18)).toFixed(1)}s`);
+        } else {
+          box.classList.remove('is-marquee');
+        }
+      });
+    });
+  }
+
+  function renderPresenceList() {
+    const list = $('presence-list');
+    if (!list) return;
+    if (!presencePeople.length) {
+      list.innerHTML = '<li class="presence-empty">Chưa có thành viên nào.</li>';
+      return;
+    }
+    const rankedOrder = [...presencePeople].sort((a, b) =>
+      (Number(b.exp || 0) - Number(a.exp || 0)) ||
+      (Number(b.level || 1) - Number(a.level || 1)) ||
+      (Number(b.action_count || 0) - Number(a.action_count || 0)) ||
+      (b.online ? 1 : 0) - (a.online ? 1 : 0)
+    );
+    const rankMap = new Map();
+    rankedOrder.forEach((p, i) => rankMap.set(p.id || p.name, i + 1));
+    const ordered = presenceMode === 'rank'
+      ? rankedOrder
+      : [...presencePeople].sort((a, b) =>
+          ((b.online ? 1 : 0) - (a.online ? 1 : 0)) ||
+          (Number(b.last_seen || 0) - Number(a.last_seen || 0)) ||
+          (Number(b.exp || 0) - Number(a.exp || 0))
+        );
+    list.innerHTML = ordered.map((p, idx) => {
+      const rank = rankMap.get(p.id || p.name) || (idx + 1);
+      const rCls = rank === 1 ? 'r1' : (rank === 2 ? 'r2' : (rank === 3 ? 'r3' : ''));
+      const avtInner = p.avatar
+        ? `<span class="avt"><img src="${esc(p.avatar)}" alt=""></span>`
+        : `<span class="avt">${esc((p.name || '?').slice(0, 2).toUpperCase())}</span>`;
+      const dotCls = p.online ? 'online pulse' : 'offline';
+      const metaLeft = presenceMode === 'rank'
+        ? `LV.${Number(p.level || 1)} · ${esc(p.level_title || 'Tân binh')}`
+        : (p.online ? `${esc(p.role_label)} · Online` : `${esc(p.role_label)} · ${p.last_seen ? fmtAgo(presenceNowS - p.last_seen) : 'Offline'}`);
+      return `<li class="presence-item ${p.online ? 'is-on' : 'is-off'}" data-oidx="${idx}" tabindex="0">
+        <span class="avt-rank-wrap"><span class="avt-rank-badge ${rCls}">#${rank}</span>${avtInner}</span>
+        <div class="presence-info">
+          <span class="presence-name"><span class="status-dot ${dotCls}"></span><span class="mq-box"><span class="mq-txt">${esc(p.name)}</span></span></span>
+          <span class="presence-meta"><span class="presence-meta-txt">${metaLeft}</span><span class="lb-exp">${Number(p.exp || 0)} EXP</span></span>
+        </div>
+      </li>`;
+    }).join('');
+    list.querySelectorAll('.presence-item').forEach(el => {
+      const p = ordered[Number(el.dataset.oidx)];
+      if (!p) return;
+      el.addEventListener('mouseenter', () => showHoverCard(p, el));
+      el.addEventListener('mouseleave', hideHoverCard);
+      el.addEventListener('focus', () => showHoverCard(p, el));
+      el.addEventListener('blur', hideHoverCard);
+    });
+    applyNameMarquee(list);
+  }
+
+  document.querySelectorAll('[data-pmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      presenceMode = btn.dataset.pmode || 'rank';
+      document.querySelectorAll('[data-pmode]').forEach(b => b.classList.toggle('is-active', b === btn));
+      renderPresenceList();
+    });
+  });
+
+  const BANNER_FX = ['fx-dots', 'fx-stripes', 'fx-grid', 'fx-geo'];
+  function pickBannerFx(id) {
+    const s = String(id || '');
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+    return BANNER_FX[h % BANNER_FX.length];
+  }
+  const GEO_SVG = '<svg class="phc-geo-svg" viewBox="0 0 286 52" fill="none" stroke="#0f172a" stroke-width="2"><rect class="g1" x="28" y="12" width="12" height="12" rx="2"/><circle class="g2" cx="112" cy="24" r="6"/><path class="g3" d="M180 14v12M174 20h12"/><rect class="g2" x="234" y="18" width="10" height="10" transform="rotate(20 239 23)"/><circle class="g1" cx="74" cy="36" r="3" fill="#0f172a"/></svg>';
+
+  function ensureHoverCard() {
+    if (hoverCard) return hoverCard;
+    hoverCard = document.createElement('div');
+    hoverCard.id = 'presence-hover-card';
+    hoverCard.className = 'phc-card';
+    hoverCard.setAttribute('aria-hidden', 'true');
+    hoverCard.addEventListener('mouseenter', () => clearTimeout(hoverHideT));
+    hoverCard.addEventListener('mouseleave', hideHoverCard);
+    document.body.appendChild(hoverCard);
+    return hoverCard;
+  }
+
+  const QUOTE_IC = '<svg class="phc-quote-ic" viewBox="0 0 24 18" fill="#fbbf24" stroke="#000" stroke-width="2" stroke-linejoin="round"><path d="M2 16V9.5C2 4.8 4.8 2 9.5 2v3.2C7.2 5.4 6.2 6.8 6.2 9H10v7H2zm12 0V9.5C14 4.8 16.8 2 21.5 2v3.2c-2.3.2-3.3 1.6-3.3 3.8H22v7h-8z"/></svg>';
+  const memberHoverTrack = new Map();
+
+  function openAvatarLightbox(p) {
+    if (window.acvTrack) window.acvTrack('Xem ảnh đại diện', p.name || p.username || 'Thành viên');
+    const old = $('modal-avt-preview');
+    if (old) old.remove();
+    const bg = document.createElement('div');
+    bg.id = 'modal-avt-preview';
+    bg.className = 'modal-backdrop';
+    bg.style.zIndex = '998';
+    const avt = p.avatar
+      ? `<img src="${esc(p.avatar)}" alt="${esc(p.name)}">`
+      : esc((p.name || '?').slice(0, 2).toUpperCase());
+    bg.innerHTML = `
+      <div class="modal-box" style="width:min(380px,100%);text-align:center">
+        <div class="modal-head">
+          <h3>${esc(p.name)}</h3>
+          <button class="btn-sm" type="button" id="btn-close-avt-lb">Đóng</button>
+        </div>
+        <div class="avt-lightbox-img">${avt}</div>
+        <div style="margin-top:12px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap">
+          <span class="phc-role">${esc(p.role_label || 'Thành viên')}</span>
+          <span class="phc-lvl-badge">LV.${Number(p.level || 1)} · ${esc(p.level_title || 'Tân binh')}</span>
+        </div>
+        ${p.quote ? `<div class="phc-quote" style="text-align:left;margin-top:10px">${QUOTE_IC}<span>${esc(p.quote)}</span></div>` : ''}
+      </div>`;
+    document.body.appendChild(bg);
+    const closeLb = () => bg.remove();
+    $('btn-close-avt-lb').onclick = closeLb;
+    bg.addEventListener('click', (e) => { if (e.target === bg) closeLb(); });
+    const onEsc = (e) => { if (e.key === 'Escape') { closeLb(); document.removeEventListener('keydown', onEsc); } };
+    document.addEventListener('keydown', onEsc);
+  }
+
+  function showHoverCard(p, anchorEl) {
+    clearTimeout(hoverHideT);
+    const nowMs = Date.now();
+    const mKey = p.id || p.name;
+    if (window.acvTrack && nowMs - (memberHoverTrack.get(mKey) || 0) > 4000) {
+      memberHoverTrack.set(mKey, nowMs);
+      window.acvTrack('Hover thành viên', p.name || p.username || 'Thành viên');
+    }
+    const card = ensureHoverCard();
+    const fx = pickBannerFx(p.id || p.name);
+    const avt = p.avatar
+      ? `<img src="${esc(p.avatar)}" alt="">`
+      : esc((p.name || '?').slice(0, 2).toUpperCase());
+    const dotCls = p.online ? 'online pulse' : 'offline';
+    const stText = p.online ? 'Đang trực tuyến' : 'Ngoại tuyến';
+    const timeVal = p.online
+      ? fmtDur(p.online_sec || 0)
+      : (p.last_seen ? fmtAgo(presenceNowS - p.last_seen) : 'Chưa hoạt động');
+    const timeLbl = p.online ? 'Thời gian online' : 'Hoạt động gần nhất';
+    const roleIco = window.acvIcon ? window.acvIcon(p.is_admin ? 'crown' : 'user') : '';
+    const lvl = Number(p.level || 1);
+    const expTotal = Number(p.exp || 0);
+    const expIn = Number(p.exp_in_level || 0);
+    const expNext = Math.max(1, Number(p.exp_next || 50));
+    const expPct = Math.min(100, Math.max(4, Math.round(expIn / expNext * 100)));
+    const quoteHtml = p.quote ? `<div class="phc-quote">${QUOTE_IC}<span>${esc(p.quote)}</span></div>` : '';
+    const draftsCvat = `${Number(p.drafts_count || 0)} / ${Number(p.cvat_count || 0)}`;
+    const joinedDay = p.joined_at ? p.joined_at.slice(0, 10) : 'Chưa đăng nhập';
+    const fourthVal = Number(p.scores_count || 0) > 0 ? String(p.scores_count) : joinedDay;
+    const fourthLbl = Number(p.scores_count || 0) > 0 ? 'Lượt chấm AI' : 'Ngày tham gia';
+    const lastStMap = {
+      ok: ['Thành công', '#dcfce7', '#047857'],
+      error: ['Thất bại', '#fee2e2', '#b91c1c'],
+      unknown: ['Không rõ', '#fef3c7', '#92400e'],
+    };
+    const [lsTxt, lsBg, lsCol] = lastStMap[p.last_action_status] || lastStMap.ok;
+    const lsBadge = p.last_action
+      ? ` <span style="display:inline-block;padding:0 5px;border:1.5px solid #000;border-radius:3px;font-size:10px;font-weight:800;background:${lsBg};color:${lsCol}">${lsTxt}</span>`
+      : '';
+    const lastHtml = p.last_action
+      ? `<div class="phc-last">Gần nhất: <b>${esc(p.last_action)}</b>${lsBadge}${p.last_action_t ? ` · ${esc(p.last_action_t.slice(11, 16))}` : ''}</div>`
+      : `<div class="phc-last">Tham gia: <b>${esc(joinedDay)}</b></div>`;
+    card.innerHTML = `
+      <div class="phc-banner ${fx}">${fx === 'fx-geo' ? GEO_SVG : ''}</div>
+      <div class="phc-body">
+        <div class="phc-top">
+          <div class="phc-avt" title="Bấm để xem ảnh đại diện">${avt}</div>
+          <span class="phc-status-pill ${p.online ? 'is-on' : ''}"><span class="status-dot ${dotCls}" style="width:8px;height:8px;border-width:1px;box-shadow:none"></span>${stText}</span>
+        </div>
+        <div class="phc-name">${esc(p.name)}</div>
+        ${p.username ? `<div class="phc-uname">@${esc(p.username)}</div>` : ''}
+        <div class="phc-badges">
+          <span class="phc-role">${roleIco} ${esc(p.role_label || 'Thành viên')}</span>
+          <span class="phc-lvl-badge">LV.${lvl} · ${esc(p.level_title || 'Tân binh')}</span>
+        </div>
+        <div class="phc-exp-wrap">
+          <div class="phc-exp-head"><span>EXP cấp ${lvl}</span><b>${expIn} / ${expNext} (Tổng ${expTotal})</b></div>
+          <div class="phc-exp-bar"><i style="width:${expPct}%"></i></div>
+        </div>
+        ${quoteHtml}
+        <div class="phc-stats">
+          <div class="phc-stat"><b>${esc(timeVal)}</b><span>${timeLbl}</span></div>
+          <div class="phc-stat"><b>${Number(p.action_count || 0)}</b><span>Thao tác Studio</span></div>
+          <div class="phc-stat"><b>${draftsCvat}</b><span>Bản nháp / CVAT</span></div>
+          <div class="phc-stat"><b>${esc(fourthVal)}</b><span>${fourthLbl}</span></div>
+        </div>
+        ${lastHtml}
+      </div>`;
+    const avtEl = card.querySelector('.phc-avt');
+    if (avtEl) avtEl.onclick = (e) => { e.stopPropagation(); openAvatarLightbox(p); };
+    const rect = anchorEl.getBoundingClientRect();
+    const cw = 286;
+    const ch = card.offsetHeight || 310;
+    let left = rect.left - cw - 8;
+    let top = rect.top - 10;
+    if (left < 12) {
+      left = Math.min(window.innerWidth - cw - 12, Math.max(12, rect.left));
+      top = rect.top - ch - 8;
+      if (top < 12) top = rect.bottom + 8;
+    } else {
+      top = Math.min(window.innerHeight - ch - 12, Math.max(12, top));
+    }
+    card.style.left = left + 'px';
+    card.style.top = top + 'px';
+    card.classList.add('is-show');
+  }
+
+  function hideHoverCard() {
+    clearTimeout(hoverHideT);
+    hoverHideT = setTimeout(() => {
+      if (hoverCard) hoverCard.classList.remove('is-show');
+    }, 180);
+  }
+
+  async function syncPresence() {
+    const list = $('presence-list');
+    if (!list) return;
+    try {
+      const r = await fetch('/api/presence?scope=studio', { cache: 'no-store' });
+      const d = await r.json();
+      presencePeople = d.people || [];
+      presenceNowS = d.server_now || (Date.now() / 1000);
+      if ($('presence-count')) $('presence-count').textContent = `${d.online_count || 0} online`;
+      renderPresenceList();
+    } catch (_) {}
+  }
+
+  async function syncAuthBar() {
+    const loginBtn = $('nav-login');
+    const adminBtn = $('nav-admin');
+    const userPill = $('auth-user-pill');
+    try {
+      const r = await fetch('/api/me', { cache: 'no-store' });
+      const d = await r.json();
+      meData = d;
+      if (d.authenticated && d.user) {
+        wasAuthenticated = true;
+        if (loginBtn) loginBtn.hidden = true;
+        if (profMenu) profMenu.hidden = false;
+        if (adminBtn) adminBtn.hidden = !d.is_admin;
+        const roleLabel = d.user.role_name || (d.is_admin ? 'Quản trị viên' : (d.user.role === 'reviewer' ? 'Người duyệt' : 'Người gán nhãn'));
+        const ico = d.user.avatar
+          ? `<span class="avt avt-sm"><img src="${esc(d.user.avatar)}" alt=""></span>`
+          : (window.acvIcon ? window.acvIcon(d.is_admin ? 'crown' : 'user') : '');
+        if ($('profile-ico')) $('profile-ico').innerHTML = ico;
+        if ($('profile-label')) $('profile-label').textContent = d.user.name || 'Tài khoản';
+        if ($('profile-name')) $('profile-name').textContent = d.user.username ? `${d.user.name} (@${d.user.username})` : d.user.name;
+        if ($('profile-role')) $('profile-role').textContent = roleLabel;
+        if (userPill) {
+          userPill.hidden = false;
+          userPill.innerHTML = (ico ? ico + ' ' : '') + esc(d.user.name || '');
+        }
+        if (d.account_type === 'user' && !d.user.terms_accepted) {
+          openFirstLoginTermsModal();
+        }
+      } else {
+        if (wasAuthenticated && !forcedLogoutShown && (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) {
+          forcedLogoutShown = true;
+          sessionStorage.removeItem(KEY_STORE);
+          if (window.acvAlert) {
+            await window.acvAlert('Tài khoản của bạn đã bị khoá hoặc phiên đăng nhập đã hết hiệu lực. Hệ thống sẽ đăng xuất ngay lập tức.', { title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Về trang đăng nhập', danger: true });
+          }
+          window.location.href = '/login';
+          return;
+        }
+        if (loginBtn) loginBtn.hidden = false;
+        if (profMenu) profMenu.hidden = true;
+        if (adminBtn) adminBtn.hidden = true;
+        if (userPill) userPill.hidden = true;
+      }
+    } catch (_) {}
+  }
+
+  // Settings Modal (Recent Avatars + Avatar GIF + Upload + Quote + Change Password)
+  function renderRecentAvatars() {
+    const wrap = $('u-avt-recent-wrap');
+    const el = $('u-avt-recent');
+    if (!wrap || !el) return;
+    const rec = (meData && meData.user && Array.isArray(meData.user.recent_avatars)) ? meData.user.recent_avatars.slice(0, 5) : [];
+    wrap.hidden = rec.length === 0;
+    if (!rec.length) return;
+    el.innerHTML = rec.map((u, i) =>
+      `<button type="button" class="avt-opt ${pickedAvatar === u ? 'is-sel' : ''}" data-url="${esc(u)}" title="Avatar gần đây #${i + 1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`
+    ).join('');
+    el.querySelectorAll('.avt-opt').forEach(b => b.onclick = () => {
+      pickedAvatar = b.dataset.url;
+      renderRecentAvatars();
+      renderPicker();
+    });
+  }
+  function renderPicker() {
+    const el = $('u-avt-picker');
+    if (!el) return;
+    el.innerHTML = gifAvatars.map(a =>
+      `<button type="button" class="avt-opt ${pickedAvatar === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}" title="${esc(a.name)}"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"></button>`
+    ).join('') || '<small class="note">Chưa có ảnh GIF trong gifavt/</small>';
+    el.querySelectorAll('.avt-opt').forEach(b => b.onclick = () => {
+      pickedAvatar = b.dataset.url;
+      el.querySelectorAll('.avt-opt').forEach(x => x.classList.toggle('is-sel', x.dataset.url === pickedAvatar));
+      renderRecentAvatars();
+    });
+  }
+
+  function compressImage(file) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const s = Math.min(img.naturalWidth, img.naturalHeight), N = Math.min(320, s);
+        const c = document.createElement('canvas'); c.width = c.height = N;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, N, N);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Không đọc được ảnh')); };
+      img.src = url;
+    });
+  }
+
+  const countWords = (s) => { const t = String(s || '').trim(); return t ? t.split(/\s+/).length : 0; };
+  function updateQuoteCounter() {
+    if (!$('u-quote') || !$('u-quote-cnt')) return;
+    const w = countWords($('u-quote').value);
+    $('u-quote-cnt').textContent = `${w} / 50 từ`;
+    $('u-quote-cnt').style.color = w > 50 ? '#b91c1c' : 'var(--muted)';
+  }
+  if ($('u-quote')) $('u-quote').addEventListener('input', updateQuoteCounter);
+
+  const openSettingsBtn = $('btn-open-settings');
+  const settingsModal = $('modal-user-settings');
+  if (openSettingsBtn && settingsModal) {
+    openSettingsBtn.addEventListener('click', async () => {
+      closeDropdown();
+      pickedAvatar = (meData && meData.user && meData.user.avatar) || '';
+      if ($('u-display-name')) $('u-display-name').value = (meData && meData.user && meData.user.name) || '';
+      if ($('u-quote')) { $('u-quote').value = (meData && meData.user && meData.user.quote) || ''; updateQuoteCounter(); }
+      if ($('u-cur-pw')) $('u-cur-pw').value = '';
+      if ($('u-new-pw')) $('u-new-pw').value = '';
+      if ($('u-avt-file')) $('u-avt-file').value = '';
+      if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
+      if (!gifAvatars.length) {
+        try {
+          const r = await fetch('/api/avatars', { cache: 'no-store' });
+          gifAvatars = (await r.json()).avatars || [];
+        } catch (_) {}
+      }
+      renderRecentAvatars();
+      renderPicker();
+      settingsModal.hidden = false;
+      if (window.acvTrack) window.acvTrack('Mở cài đặt tài khoản', 'Xem/sửa hồ sơ');
+    });
+    if ($('btn-close-settings')) $('btn-close-settings').onclick = () => { settingsModal.hidden = true; };
+    settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) settingsModal.hidden = true; });
+    if ($('u-avt-file')) $('u-avt-file').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        pickedAvatar = await compressImage(f);
+        if ($('u-settings-msg')) { $('u-settings-msg').style.color = '#047857'; $('u-settings-msg').textContent = 'Đã chọn ảnh từ máy — bấm Lưu cài đặt.'; }
+      } catch (err) {
+        if ($('u-settings-msg')) { $('u-settings-msg').style.color = '#b91c1c'; $('u-settings-msg').textContent = err.message; }
+      }
+    };
+    if ($('user-settings-form')) $('user-settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('u-settings-msg');
+      const displayName = $('u-display-name') ? $('u-display-name').value.trim() : '';
+      if ($('u-display-name') && !displayName) { msg.style.color = '#b91c1c'; msg.textContent = 'Tên hiển thị không được để trống'; return; }
+      const quoteVal = $('u-quote') ? $('u-quote').value.trim() : '';
+      if (countWords(quoteVal) > 50) { msg.style.color = '#b91c1c'; msg.textContent = 'Câu quote tối đa 50 từ'; return; }
+      const curPw = $('u-cur-pw').value, newPw = $('u-new-pw').value;
+      if (newPw && newPw.length < 6) { msg.style.color = '#b91c1c'; msg.textContent = 'Mật khẩu mới cần ít nhất 6 ký tự'; return; }
+      if (newPw && !curPw) { msg.style.color = '#b91c1c'; msg.textContent = 'Cần nhập mật khẩu hiện tại để đổi mật khẩu'; return; }
+      try {
+        const key = sessionStorage.getItem(KEY_STORE) || '';
+        const payload = { avatar: pickedAvatar, quote: quoteVal };
+        if (displayName) payload.name = displayName;
+        if (newPw) { payload.current_password = curPw; payload.new_password = newPw; }
+        const r = await fetch('/api/me/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Admin-Key': key } : {}) },
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { msg.style.color = '#b91c1c'; msg.textContent = d.error || 'Không thể lưu'; return; }
+        if (newPw && key) sessionStorage.setItem(KEY_STORE, newPw);
+        if ($('u-cur-pw')) $('u-cur-pw').value = '';
+        if ($('u-new-pw')) $('u-new-pw').value = '';
+        if ($('u-avt-file')) $('u-avt-file').value = '';
+        msg.style.color = '#047857'; msg.textContent = 'Đã lưu cài đặt thành công!';
+        await syncAuthBar();
+        renderRecentAvatars();
+        renderPicker();
+        await syncPresence();
+      } catch (_) { msg.style.color = '#b91c1c'; msg.textContent = 'Không kết nối được server'; }
+    });
+  }
+
+  async function confirmAndLogout() {
+    closeDropdown();
+    if (window.acvConfirm) {
+      const ok = await window.acvConfirm('Bạn có chắc muốn đăng xuất khỏi AutoCVAT Studio?', {
+        title: 'Xác nhận đăng xuất',
+        icon: 'lock',
+        okText: 'Đăng xuất',
+        cancelText: 'Ở lại',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    const key = sessionStorage.getItem(KEY_STORE) || '';
+    try {
+      await fetch('/api/logout', { method: 'POST', headers: key ? { 'X-Admin-Key': key } : {} });
+    } catch (_) {}
+    sessionStorage.removeItem(KEY_STORE);
+    window.location.href = '/login';
+  }
+
+  const logoutBtn = $('nav-logout');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', confirmAndLogout);
+  }
+
+  function openFirstLoginTermsModal() {
+    if ($('modal-first-terms')) return;
+    const bg = document.createElement('div');
+    bg.id = 'modal-first-terms';
+    bg.className = 'modal-backdrop';
+    bg.setAttribute('role', 'dialog');
+    bg.setAttribute('aria-modal', 'true');
+    bg.style.zIndex = '999';
+    const scrollIco = window.acvIcon ? window.acvIcon('scroll') : '';
+    const checkIco = window.acvIcon ? window.acvIcon('check') : '';
+    bg.innerHTML = `
+      <div class="modal-box" style="width:min(620px,100%)">
+        <div class="modal-head">
+          <h3>${scrollIco} Điều khoản sử dụng &amp; Chính sách thử nghiệm</h3>
+        </div>
+        <div style="font-size:13px;font-weight:700;color:#475569;background:#fffbeb;border:1.5px solid #000;border-radius:4px;padding:8px 10px;margin-bottom:10px">
+          Chào mừng bạn đăng nhập lần đầu vào AutoCVAT Studio! Vui lòng đọc và xác nhận đồng ý điều khoản trước khi sử dụng hệ thống.
+        </div>
+        <div style="max-height:54vh;overflow:auto;padding-right:6px;display:grid;gap:12px;font-size:13.5px;line-height:1.55;color:#1e293b">
+          <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">1. Bản chất bản Demo (Product Demonstration Notice)</h4><p style="margin:0;font-weight:600">AutoCVAT Studio (Team A-005 · Crack The Egg) là <b>phiên bản demo thử nghiệm kỹ thuật</b> nhằm trình diễn quy trình chấm điểm và duyệt nhãn tiền xử lý. Bản demo này <b>không đại diện cho sản phẩm thương mại chính thức</b>, có thể thay đổi tính năng mà không báo trước và không đi kèm cam kết dịch vụ (SLA).</p></div>
+          <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">2. Phạm vi ghi nhận hoạt động hệ thống (Platform Telemetry &amp; Activity Logging)</h4><p style="margin:0 0 4px;font-weight:600">Nhằm mục đích đánh giá chất lượng và cải thiện tính năng, hệ thống sẽ tự động ghi nhận các dữ liệu vận hành trên nền tảng, bao gồm:</p><ul style="margin:0;padding-left:18px;font-weight:600"><li>Các thao tác chức năng trong Studio (tải bộ dữ liệu, chấm điểm ảnh, duyệt box, chọn tuyến Full/Hybrid/Manual, lưu bản nháp, xuất/gửi CVAT).</li><li>Thông số kỹ thuật thiết bị và hiệu năng hiển thị (độ phân giải màn hình, trình duyệt, thời gian phản hồi).</li></ul></div>
+          <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">3. Cam kết quyền riêng tư (Zero Personal Data Collection)</h4><p style="margin:0;font-weight:600">Hệ thống <b>tuyệt đối không thu thập, lưu trữ hay khai thác thông tin cá nhân nhạy cảm</b> của bạn (như CCCD, số điện thoại, email, địa chỉ thực, hay mật khẩu dạng rõ). Mọi mật khẩu đều được băm một chiều (SHA-256 + salt) và dữ liệu nhật ký chỉ phục vụ nghiên cứu, đánh giá nội bộ.</p></div>
+          <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">4. Trách nhiệm người dùng thử nghiệm (Acceptable Use)</h4><p style="margin:0;font-weight:600">Bạn có trách nhiệm bảo mật tài khoản được cấp và chỉ tải lên dữ liệu hình ảnh, tập nhãn hợp lệ, không vi phạm bản quyền hoặc quy định bảo mật dữ liệu của tổ chức.</p></div>
+          <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">5. Quyền quản trị &amp; Cập nhật điều khoản (Governance &amp; Amendments)</h4><p style="margin:0;font-weight:600">Quản trị viên có quyền phê duyệt, tạm khoá hoặc thu hồi tài khoản thử nghiệm khi cần thiết, cũng như điều chỉnh điều khoản này theo từng phiên bản cập nhật của hệ thống.</p></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1.5px dashed #cbd5e1">
+          <button class="btn-sm" type="button" id="btn-first-terms-logout">Đăng xuất</button>
+          <button class="primary btn-sm" type="button" id="btn-first-terms-accept">${checkIco} Tôi đã hiểu &amp; Đồng ý</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bg);
+    $('btn-first-terms-logout').onclick = confirmAndLogout;
+    $('btn-first-terms-accept').onclick = async () => {
+      const btn = $('btn-first-terms-accept');
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/me/accept-terms', { method: 'POST' });
+        if (r.ok) {
+          if (meData && meData.user) meData.user.terms_accepted = true;
+          bg.remove();
+          return;
+        }
+      } catch (_) {}
+      btn.disabled = false;
+    };
+  }
+
+  syncAuthBar();
+  syncPresence();
+  setInterval(() => { if (!document.hidden) { syncAuthBar(); syncPresence(); } }, 8000);
+})();

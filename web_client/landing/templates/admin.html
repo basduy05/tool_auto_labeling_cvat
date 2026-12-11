@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý mã QR — AutoCVAT</title>
+<link rel="icon" href="/static/logo.png">
+<link rel="stylesheet" href="/static/style.css?v=3">
+<style>
+  /* v29 Typography sync with Landing Page */
+  body { font-size: 17px; }
+  @media (max-width: 860px) { body { font-size: 16px; } }
+  .acv-ic { width: 1.18em; height: 1.18em; display: inline-block; vertical-align: -0.22em; flex: none; }
+
+  .wrap { max-width: 1360px; padding: 12px clamp(14px, 3vw, 36px) 40px; }
+  .header { margin-bottom: 14px; padding: 10px 18px; gap: 18px; }
+  .header .brand { gap: 12px; }
+  .header .brand img { width: 40px; height: 40px; }
+  .header .brand .title { font-size: 17.5px; }
+  .header .brand .subtitle { font-size: 12.5px; }
+  .header .nav .btn-sm { padding: 8px 14px; font-size: 14px; }
+  .header .nav .studio-nav-btn { gap: 2px; }
+  .studio-tag {
+    display: inline-block; background: var(--ink); color: var(--yellow);
+    border: 1.5px solid var(--ink); border-radius: 3px; box-shadow: none;
+    padding: 0 5px; margin-left: 2px; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; line-height: 1.35;
+  }
+  .profile-menu { position: relative; display: inline-flex; }
+  .profile-btn {
+    display: inline-flex; align-items: center; gap: 7px; height: 41px; padding: 0 11px 0 6px;
+    border: 2px solid var(--ink); border-radius: 4px; background: #fff; color: var(--ink);
+    font: inherit; font-size: 14px; font-weight: 800; line-height: 1;
+    box-shadow: 2px 2px 0 var(--ink); cursor: pointer;
+  }
+  .profile-btn:hover { background: var(--cream); transform: translate(-1px,-1px); box-shadow: 3px 3px 0 var(--ink); }
+  .profile-caret { font-size: 10px; opacity: .75; }
+  .profile-dd {
+    position: absolute; top: calc(100% + 8px); right: 0; min-width: 215px;
+    background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 4px 4px 0 var(--ink);
+    padding: 10px; z-index: 60; display: grid; gap: 8px;
+  }
+  .profile-head { padding-bottom: 8px; border-bottom: 1.5px dashed #cbd5e1; line-height: 1.35; }
+  .profile-head strong { display: block; font-size: 14px; color: var(--ink); }
+  .profile-head small { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+  .motto-banner { margin-bottom: 20px; padding: 8px 12px; font-size: 14.5px; }
+  .btn { font-size: 15px; padding: 10px 16px; }
+  .btn-sm { font-size: 13.5px; padding: 7px 12px; }
+  .badge-version { font-size: 12.5px; }
+  .footer-bar { font-size: 13.5px; }
+  .card { padding: 16px 18px; box-shadow: 4px 4px 0 var(--ink); }
+
+  /* Tabs */
+  .admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .admin-tab {
+    display: inline-flex; align-items: center; gap: 7px;
+    font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+    background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px;
+    box-shadow: 2px 2px 0 var(--ink); padding: 8px 14px; transition: transform .1s, background .1s;
+  }
+  .admin-tab:hover { background: var(--cream); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+  .admin-tab.is-active { background: var(--yellow); transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+
+  /* Dashboard layout */
+  .admin-grid { display: grid; grid-template-columns: 270px 1fr; gap: 14px; align-items: start; }
+  .admin-grid > aside { position: sticky; top: 14px; }
+  .stack { display: grid; gap: 12px; }
+  .two-col { display: grid; grid-template-columns: 1.12fr 1fr; gap: 12px; align-items: stretch; }
+  .toggles-card { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .toggles-card .toggle-item + .toggle-item { border-left: 2px solid #e2e8f0; padding-left: 14px; }
+
+  .qr-card .card-head { margin-bottom: 8px; font-size: 12.5px; }
+  .qr-frame { max-width: 210px; padding: 6px; box-shadow: 3px 3px 0 var(--ink); }
+  .url-box { font-size: 11px; word-break: break-all; color: var(--muted); margin-top: 8px; line-height: 1.35; text-align: left; }
+
+  .label { font-size: 13px; color: var(--muted); font-weight: 800; margin-bottom: 5px; display: block; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 14.5px; font-weight: 800; }
+  .toggle-row small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); font-weight: 700; line-height: 1.4; }
+  .switch {
+    appearance: none; flex: none; width: 46px; height: 26px; margin: 0; padding: 2px;
+    border: 2px solid #111827; border-radius: 14px; background: #cbd5e1; cursor: pointer;
+  }
+  .switch::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: #111827; transition: transform 120ms ease; }
+  .switch:checked { background: var(--yellow); }
+  .switch:checked::before { transform: translateX(20px); }
+  .switch:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+  .input {
+    width: 100%; min-width: 0; font: inherit; font-size: 14.5px; font-weight: 800; padding: 7px 10px;
+    border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); background: #fff;
+  }
+  .input:focus { outline: none; background: var(--cream); box-shadow: 3px 3px 0 var(--blue); }
+  input[type="file"].input { padding: 6px 8px; font-size: 13px; cursor: pointer; }
+  input[type="file"].input::file-selector-button {
+    font: inherit; font-size: 12.5px; font-weight: 800; color: var(--ink);
+    background: var(--yellow); border: 2px solid var(--ink); border-radius: 4px;
+    padding: 5px 11px; margin-right: 10px; cursor: pointer;
+  }
+  input[type="file"].input::file-selector-button:hover { background: var(--yellow-hover); }
+  .row { display: flex; gap: 6px; align-items: stretch; }
+  .row > .input { flex: 1; min-width: 0; }
+  .quick { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .quick .btn-sm { padding: 4px 8px; font-size: 11.5px; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); overflow: hidden; }
+  .seg.seg-3 { grid-template-columns: repeat(3, 1fr); }
+  .seg label { text-align: center; padding: 5px 6px; font-size: 11.5px; font-weight: 800; cursor: pointer; background: #fff; }
+  .seg label + label { border-left: 2px solid var(--ink); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--yellow); }
+
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kpi { background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); padding: 7px 10px; }
+  .kpi b { display: block; font-size: 20px; font-weight: 800; line-height: 1.15; }
+  .kpi span { font-size: 10.5px; color: var(--muted-2); font-weight: 800; }
+
+  .meter { margin: 10px 0 4px; height: 11px; }
+  .meter-label { font-size: 11.5px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1.5px solid #e2e8f0; vertical-align: middle; }
+  th { font-size: 11.5px; color: var(--muted-2); text-transform: uppercase; letter-spacing: .4px; border-bottom: 2px solid var(--ink); position: sticky; top: 0; background: #fff; }
+  td.ua { color: var(--muted-2); font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 6px; border: 1.5px solid var(--ink); border-radius: 3px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
+  .tag.ok { background: #d1fae5; } .tag.closed { background: #e2e8f0; } .tag.full, .tag.invalid, .tag.expired { background: #fee2e2; } .tag.already, .tag.scheduled { background: #fef3c7; } .tag.reset { background: #dbeafe; } .tag.session { background: #ede9fe; }
+  .sess-pill {
+    display: inline-block; padding: 2px 6px; border: 1.5px solid var(--ink); border-radius: 3px;
+    font-size: 10.5px; font-weight: 800; background: #fffbeb;
+    max-width: 118px; white-space: normal; line-height: 1.25;
+  }
+  .sess-pill small { display: block; font-size: 9.5px; color: var(--muted); font-weight: 700; }
+  .cur-sess { font-size: 11px; font-weight: 800; background: var(--yellow-soft); border: 1.5px solid var(--ink); border-radius: 3px; padding: 2px 7px; }
+  .dev-spec { font-size: 10.5px; color: var(--muted-2); font-weight: 700; margin-top: 2px; line-height: 1.3; }
+  .dev-perf { font-size: 10.5px; color: #0369a1; font-weight: 800; margin-top: 1px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .dev-ux { font-size: 10.5px; color: #6d28d9; font-weight: 700; margin-top: 1px; line-height: 1.3; }
+  .dev-err { font-size: 10.5px; color: #dc2626; font-weight: 800; margin-top: 1px; line-height: 1.3; }
+  .online-box {
+    background: #ecfdf5; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink);
+    padding: 9px 11px;
+  }
+  .online-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; }
+  .online-head b { font-size: 20px; color: #047857; font-variant-numeric: tabular-nums; }
+  .online-list { list-style: none; margin-top: 6px; display: grid; gap: 4px; max-height: 120px; overflow: auto; font-size: 11px; }
+  .online-list li { display: flex; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 1px dashed #a7f3d0; }
+  .online-list li span:last-child { color: var(--muted-2); white-space: nowrap; }
+  .status-dot.pulse { animation: pulse 1.6s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.7), 1px 1px 0 #000; } 70% { box-shadow: 0 0 0 7px rgba(16,185,129,0), 1px 1px 0 #000; } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0), 1px 1px 0 #000; } }
+  .log-wrap { max-height: 270px; overflow: auto; }
+  .log-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .log-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 10;
+    background: var(--navy); color: var(--yellow); border: 2px solid var(--ink); border-radius: 4px; box-shadow: 3px 3px 0 var(--ink);
+    padding: 8px 14px; font-size: 12.5px; font-weight: 800; opacity: 0; transform: translateY(8px); transition: all .2s;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  #login { max-width: 380px; margin: 40px auto; }
+  .card-title { font-size: 16.5px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card-title small { font-size: 12.5px; color: var(--muted-2); }
+  .sched-now { font-size: 12px; font-weight: 800; background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; padding: 6px 9px; margin-bottom: 8px; }
+  .sched-now b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .sched-now.live { background: #dcfce7; } .sched-now.wait { background: #fef3c7; } .sched-now.over { background: #fee2e2; }
+  .sched-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+
+  .keys { list-style: none; display: grid; gap: 6px; margin-bottom: 10px; }
+  .keys li { display: grid; gap: 6px; border: 2px solid var(--ink); border-radius: 4px; padding: 6px 10px; font-size: 13px; font-weight: 800; background: #fff; }
+  .keys li.me { background: var(--yellow-soft); }
+  .keys .key-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .keys .key-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .keys .key-name-row { display: inline-flex; align-items: center; gap: 6px; }
+  .keys .key-name-row .status-dot { width: 9px; height: 9px; border-width: 1px; box-shadow: none; flex: none; }
+  .keys .key-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .keys .key-actions .tag,
+  .keys .key-actions .role-sel,
+  .keys .key-actions .btn-sm {
+    height: 36px;
+    padding: 0 11px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    box-sizing: border-box;
+  }
+  .keys .role-sel { width: auto; padding: 0 10px; box-shadow: 2px 2px 0 var(--ink); }
+  .keys .key-actions .tag { border-width: 2px; border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); }
+  .role-badge { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--ink); border-radius: 3px; font-size: 11px; font-weight: 800; background: #f1f5f9; white-space: nowrap; }
+  .role-badge.owner { background: #fef08a; }
+  .keys .key-meta { display: block; font-size: 11px; font-weight: 700; color: var(--muted-2); }
+  .keys .key-meta.is-on { color: #047857; }
+  .keys .key-pass { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--muted); flex-wrap: wrap; }
+  .keys .key-pass code { background: #f1f5f9; border: 1.5px solid var(--ink); border-radius: 3px; padding: 1px 6px; font-size: 11.5px; color: var(--ink); user-select: all; }
+  .keys .key-pass button { padding: 1px 6px; font-size: 10.5px; }
+  .keys .key-del-box { display: flex; gap: 6px; align-items: center; padding-top: 6px; border-top: 1.5px dashed #cbd5e1; }
+  .keys .key-del-box .input { font-size: 12.5px; padding: 5px 8px; flex: 1; min-width: 0; }
+  .keys .key-del-box button { white-space: nowrap; flex: none; }
+  .key-form { display: grid; grid-template-columns: 1fr 1fr 195px auto; gap: 8px; }
+  .user-form { display: grid; grid-template-columns: 1fr 1fr 1fr 170px auto; gap: 8px; margin-top: 10px; }
+  .user-edit-box { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding-top: 7px; border-top: 1.5px dashed #cbd5e1; }
+  .user-edit-box .input { font-size: 13px; padding: 6px 8px; flex: 1; min-width: 140px; }
+  .user-edit-actions { display: flex; justify-content: flex-end; gap: 6px; width: 100%; }
+  @media (max-width: 860px) { .user-form { grid-template-columns: 1fr; } }
+
+  /* Filter pills */
+  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filter-pill {
+    font: inherit; font-size: 12.5px; font-weight: 800; padding: 5px 11px; cursor: pointer;
+    background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px;
+    box-shadow: 2px 2px 0 var(--ink); transition: transform .1s, background .1s;
+  }
+  .filter-pill:hover { background: var(--cream); transform: translate(-1px, -1px); }
+  .filter-pill.is-active { background: var(--yellow); transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+
+  /* Roles chips */
+  .roles-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .role-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+    border: 2px solid var(--ink); border-radius: 4px; background: #f8fafc;
+    font-size: 13px; font-weight: 800; box-shadow: 2px 2px 0 var(--ink);
+  }
+  .role-chip.is-adm { background: var(--yellow-soft); }
+  .role-chip .role-del {
+    border: 1.5px solid var(--ink); border-radius: 3px; background: #fee2e2; color: #b91c1c;
+    font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; padding: 1px 6px; line-height: 1.2;
+  }
+  .role-add-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 10px; border-top: 1.5px dashed #cbd5e1; }
+  .role-add-form .input { flex: 1; min-width: 180px; }
+  .role-chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .role-chk input { width: 16px; height: 16px; accent-color: var(--ink); }
+
+  /* Collapsible Team Cards */
+  .tm-list { display: grid; gap: 10px; }
+  .tm {
+    padding: 12px 14px; border: 2px solid var(--ink); border-radius: 4px;
+    background: #fffdf7; box-shadow: 3px 3px 0 var(--ink);
+  }
+  .tm.is-lead { background: #fef9c3; }
+  .tm-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .tm-sum-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .tm-sum-avt {
+    width: 46px; height: 46px; border: 1.5px solid var(--ink); border-radius: 4px;
+    background: var(--yellow) center/cover no-repeat; display: grid; place-items: center;
+    font-weight: 800; font-size: 15px; flex: none;
+  }
+  .tm-sum-info { min-width: 0; flex: 1; }
+  .tm-sum-name { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tm-sum-pos { font-size: 12.5px; color: var(--muted); font-weight: 700; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tm-body {
+    display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 14px;
+    margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #cbd5e1;
+  }
+  .tm-body[hidden] { display: none; }
+  .tm-photo { display: grid; gap: 6px; align-content: start; }
+  .tm-photo .ph { width: 108px; height: 108px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--yellow) center/cover no-repeat; display: grid; place-items: center; font-weight: 800; font-size: 24px; }
+  .tm-photo label, .tm-photo button { font-size: 11.5px; padding: 5px 6px; text-align: center; }
+  .tm-photo input[type=file] { display: none; }
+  .tm-fields { display: grid; gap: 10px; min-width: 0; }
+  .tm-top-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; align-items: end; }
+  .tm-two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .tm-fields textarea { min-height: 76px; resize: vertical; font: inherit; font-size: 13px; line-height: 1.45; }
+  .tm-fields small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 800; margin-bottom: 4px; }
+  .tm-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tm-tools .btn-sm {
+    height: 36px; padding: 0 12px; font-size: 13px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    box-sizing: border-box;
+  }
+  .tm-tools .btn-sm[data-move] { width: 36px; padding: 0; }
+  .tm-tools .btn-sm[data-toggle-tm],
+  .tm-tools .btn-sm[data-remove] { min-width: 78px; }
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .filter-bar .filter-pills { margin-bottom: 0; }
+  .filter-inputs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .filter-inputs .input { width: auto; font-size: 13px; padding: 5px 9px; height: 34px; }
+  .kinfo-grid { display: grid; gap: 10px; }
+  .kinfo-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1.5px dashed #cbd5e1; }
+  .kinfo-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; }
+  .kinfo-row span:first-child { color: var(--muted); font-weight: 800; }
+  .kinfo-secret {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; padding: 8px 10px;
+  }
+  .kinfo-secret code { font-size: 14px; font-weight: 800; word-break: break-all; user-select: all; }
+  .kinfo-timer { display: grid; gap: 5px; margin-top: 4px; }
+  .kinfo-timer-txt { font-size: 12px; font-weight: 800; color: #b45309; display: flex; justify-content: space-between; }
+  .kinfo-bar { height: 7px; background: #e2e8f0; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; }
+  .kinfo-bar > i { display: block; height: 100%; background: var(--yellow); transition: width .25s linear; }
+  .tm-head-sticky {
+    position: sticky; top: 10px; z-index: 15;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; box-shadow: 3px 3px 0 var(--ink);
+    padding: 10px 14px; margin-bottom: 14px;
+  }
+  .tm-notice {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: #ecfdf5; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink);
+    padding: 8px 12px; margin-bottom: 10px; font-size: 13px; font-weight: 800; color: #065f46;
+  }
+  .tm-notice[hidden] { display: none; }
+
+  /* Studio Analytics */
+  .an-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpi.is-btn { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+  .kpi.is-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+  .kpi.is-btn.is-active { outline: 2.5px solid var(--blue); outline-offset: 1px; transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+  .kpi.k-ok { background: #ecfdf5; } .kpi.k-ok b { color: #047857; }
+  .kpi.k-err { background: #fef2f2; } .kpi.k-err b { color: #b91c1c; }
+  .kpi.k-unk { background: #fffbeb; } .kpi.k-unk b { color: #b45309; }
+  .an-filter-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; box-shadow: 3px 3px 0 var(--ink);
+    padding: 9px 12px;
+  }
+  .an-filter-bar .input { width: auto; font-size: 13px; padding: 5px 8px; height: 34px; }
+  .settings-modal-wide { width: min(780px, 96vw) !important; padding: 16px 20px !important; overflow: visible !important; }
+  .settings-cols { display: grid; grid-template-columns: 1fr 1.05fr; gap: 16px; align-items: start; }
+  .settings-col { display: grid; gap: 9px; }
+  .avt-picker-compact { grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 4px; }
+  .avt-picker-compact .avt-opt { max-height: 54px; }
+  .settings-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1.5px dashed #cbd5e1; }
+  @media (max-width: 740px) { .settings-cols { grid-template-columns: 1fr; } .settings-modal-wide { overflow: auto !important; } }
+  .sub-tabs { display: inline-flex; gap: 5px; }
+  .sub-tab {
+    font: inherit; font-size: 12.5px; font-weight: 800; padding: 5px 10px; cursor: pointer;
+    background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+  .sub-tab.is-active { background: var(--yellow); box-shadow: 1px 1px 0 var(--ink); transform: translate(1px, 1px); }
+  details.card-fold { padding: 0; }
+  details.card-fold > summary {
+    list-style: none; cursor: pointer; padding: 13px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-size: 15.5px; font-weight: 800; user-select: none;
+  }
+  details.card-fold > summary::-webkit-details-marker { display: none; }
+  details.card-fold > summary:hover { background: var(--cream); }
+  details.card-fold[open] > summary { border-bottom: 1.5px dashed #cbd5e1; }
+  .fold-title { display: inline-flex; align-items: center; gap: 7px; }
+  .fold-right { display: inline-flex; align-items: center; gap: 8px; }
+  .fold-sum {
+    font-size: 11.5px; font-weight: 800; padding: 2px 8px;
+    border: 1.5px solid var(--ink); border-radius: 3px; background: #f1f5f9; color: var(--ink);
+  }
+  .fold-sum.is-live { background: #dcfce7; color: #047857; }
+  .fold-sum.is-wait { background: #fef3c7; color: #92400e; }
+  .fold-sum.is-over { background: #fee2e2; color: #b91c1c; }
+  .fold-caret { font-size: 12px; transition: transform .18s ease; display: inline-block; }
+  details.card-fold[open] .fold-caret { transform: rotate(180deg); }
+  .fold-body { padding: 14px 16px 16px; }
+  .ms-pill {
+    display: inline-block; margin-left: 6px; padding: 0 5px;
+    border: 1.5px solid #cbd5e1; border-radius: 3px; background: #f8fafc;
+    font-size: 10.5px; font-weight: 800; color: #0369a1; font-variant-numeric: tabular-nums;
+  }
+  .status-mini {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 1px 6px; margin-left: 5px; font-size: 10.5px; line-height: 1.3;
+    border: 1.5px solid var(--ink); border-radius: 3px; font-weight: 800; vertical-align: middle;
+  }
+  .studio-vis-chk {
+    height: 36px; display: inline-flex; align-items: center; gap: 5px;
+    padding: 0 10px; border: 2px solid var(--ink); border-radius: 4px;
+    background: #fff; box-shadow: 2px 2px 0 var(--ink);
+    font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; box-sizing: border-box;
+  }
+  .studio-vis-chk input { width: 15px; height: 15px; accent-color: var(--ink); cursor: pointer; }
+  .bar-list-scroll { min-height: 0; overflow-y: auto; padding-right: 4px; flex: 1; }
+  .an-grid { display: grid; grid-template-columns: 0.95fr 1.35fr; gap: 12px; align-items: stretch; }
+  .an-grid > .stack { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; height: 424px; }
+  .an-grid > .stack > .card { display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden; }
+  .an-right-split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; align-items: stretch; height: 424px; }
+  .an-right-split > .card { display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; overflow: visible; }
+  .an-right-split .col-chart { flex: 1; height: auto; min-height: 140px; }
+  .pie-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; flex: none; }
+  .pie-stage { position: relative; display: grid; place-items: center; flex: 1; min-height: 0; }
+  .pie-svg { width: 100%; max-width: 280px; height: 204px; overflow: visible; display: block; }
+  .pie-slice { cursor: pointer; transition: transform .18s cubic-bezier(.22,1.25,.36,1), filter .15s ease; }
+  .pie-slice:hover { filter: brightness(1.04); }
+  .pie-tip {
+    position: absolute; z-index: 20; pointer-events: none;
+    background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px;
+    box-shadow: 3px 3px 0 var(--ink); padding: 6px 9px; min-width: 132px; max-width: 205px;
+    font-size: 12px; font-weight: 800; line-height: 1.3;
+  }
+  .pie-tip-row { display: flex; align-items: center; gap: 6px; }
+  .pie-tip-sub { font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+  .pie-swatch { width: 11px; height: 11px; border: 1.5px solid var(--ink); border-radius: 2px; flex: none; }
+  .pie-legend-top3 {
+    width: 100%; display: grid; gap: 4px; height: 78px; overflow-y: auto; flex: none;
+    margin-top: 6px; padding-top: 8px; padding-right: 4px; border-top: 1.5px dashed #cbd5e1;
+    font-size: 12px; font-weight: 800; align-content: start;
+  }
+  .pie-leg-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 2px 4px; border-radius: 3px; cursor: pointer;
+  }
+  .pie-leg-row:hover { background: var(--cream); }
+  .pie-leg-l { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .pie-leg-l span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ms-pill.is-slow { background: #fee2e2; border-color: #ef4444; color: #b91c1c; }
+  @media (max-width: 1120px) {
+    .an-grid, .an-right-split { grid-template-columns: 1fr; height: auto; }
+    .an-grid > .stack { grid-template-rows: auto auto; height: auto; }
+    .an-right-split > .card { height: auto; }
+  }
+
+  /* Admin Side Rail (Gộp Thành viên + Bảng xếp hạng EXP/Level, y hệt Studio) */
+  .presence-rail {
+    position: fixed; top: 86px; right: 16px; width: 244px; max-height: calc(100vh - 106px);
+    display: flex; flex-direction: column; background: #fff;
+    border: 2px solid var(--ink); border-radius: 4px; box-shadow: 4px 4px 0 var(--ink);
+    z-index: 25; overflow: hidden;
+  }
+  .presence-mode-bar {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 6px 8px;
+    background: #fffdf7; border-bottom: 1.5px solid var(--ink);
+  }
+  .pm-btn {
+    font-family: inherit; padding: 4px 6px; font-size: 11.5px; font-weight: 800; border: 1.5px solid var(--ink);
+    border-radius: 3px; background: #fff; color: var(--ink); box-shadow: 1.5px 1.5px 0 var(--ink); cursor: pointer;
+  }
+  .pm-btn:hover { background: var(--yellow-soft); }
+  .pm-btn.is-active { background: var(--navy); color: var(--yellow); box-shadow: none; transform: translate(1px, 1px); }
+  .avt-rank-wrap { position: relative; flex: none; display: inline-flex; }
+  .avt-rank-badge {
+    position: absolute; top: -5px; left: -5px; min-width: 17px; height: 17px; padding: 0 3px;
+    display: inline-grid; place-items: center; border: 1.5px solid var(--ink); border-radius: 4px;
+    font-size: 9.5px; font-weight: 800; line-height: 1; background: #f1f5f9; color: var(--ink); z-index: 2;
+  }
+  .avt-rank-badge.r1 { background: #fbbf24; } .avt-rank-badge.r2 { background: #e2e8f0; } .avt-rank-badge.r3 { background: #fed7aa; }
+  .lb-exp {
+    font-size: 10.5px; font-weight: 800; color: var(--ink); background: var(--yellow-soft);
+    border: 1.5px solid var(--ink); border-radius: 3px; padding: 0 4px; white-space: nowrap; flex: none;
+  }
+  .presence-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 9px 11px; background: var(--yellow); border-bottom: 2px solid var(--ink);
+    font-size: 13px; font-weight: 800;
+  }
+  .presence-head > span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+  .presence-count { background: var(--navy); color: var(--yellow); border-radius: 3px; padding: 1px 6px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+  .presence-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 6px; overflow-y: auto; overflow-x: hidden; }
+  .presence-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 7px; min-width: 0; overflow: hidden;
+    border: 1.5px solid #e2e8f0; border-radius: 4px; background: #fff; cursor: pointer;
+    transition: transform .15s cubic-bezier(.22,1.25,.36,1), box-shadow .15s ease, border-color .15s ease;
+  }
+  .presence-item:hover { transform: translate(-1px, -1px); border-color: var(--ink); box-shadow: 2.5px 2.5px 0 var(--ink); opacity: 1; }
+  .presence-item.is-on { border-color: var(--ink); background: #ecfdf5; }
+  .presence-item.is-off { opacity: .82; background: #f8fafc; }
+  .presence-info { min-width: 0; flex: 1; overflow: hidden; line-height: 1.25; }
+  .presence-name { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; min-width: 0; overflow: hidden; }
+  .presence-name .status-dot { width: 8px; height: 8px; border-width: 1px; box-shadow: none; flex: none; }
+  .mq-box { position: relative; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .mq-txt { display: inline-block; white-space: nowrap; will-change: transform; }
+  .mq-box.is-marquee .mq-txt { animation: acvMarquee var(--mq-dur, 6s) ease-in-out infinite alternate; }
+  .presence-item:hover .mq-box.is-marquee .mq-txt { animation-play-state: paused; }
+  @keyframes acvMarquee {
+    0%, 18% { transform: translateX(0); }
+    82%, 100% { transform: translateX(var(--mq-dist, 0px)); }
+  }
+  .presence-meta { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px; min-width: 0; overflow: hidden; }
+  .presence-meta-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+  .presence-item.is-on .presence-meta { color: #047857; }
+  .presence-empty { font-size: 12px; color: var(--muted-2); text-align: center; padding: 10px 4px; }
+  @media (max-width: 1620px) {
+    .presence-rail { position: static; width: auto; max-width: 1360px; margin: 0 auto 24px; max-height: 290px; }
+    .presence-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  }
+  .phc-card {
+    position: fixed; z-index: 95; width: 286px; background: #fff;
+    border: 2.5px solid var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--ink);
+    overflow: hidden; pointer-events: none; opacity: 0;
+    transform: translateX(10px) scale(.94);
+    transition: opacity .16s ease, transform .22s cubic-bezier(.22,1.28,.36,1);
+  }
+  .phc-card.is-show { opacity: 1; transform: translateX(0) scale(1); pointer-events: auto; }
+  .phc-banner { height: 52px; background-color: var(--yellow); border-bottom: 2px solid var(--ink); position: relative; overflow: hidden; }
+  .phc-banner.fx-dots { background-color: #fbbf24; background-image: radial-gradient(rgba(15,23,42,.22) 1.5px, transparent 1.5px); background-size: 12px 12px; animation: phcDotsDrift 9s linear infinite; }
+  @keyframes phcDotsDrift { from { background-position: 0 0; } to { background-position: 24px 24px; } }
+  .phc-banner.fx-stripes { background-color: #fef08a; background-image: repeating-linear-gradient(-45deg,#fbbf24 0px,#fbbf24 10px,#fef08a 10px,#fef08a 20px); background-size: 28.28px 28.28px; animation: phcStripesMove 6s linear infinite; }
+  @keyframes phcStripesMove { from { background-position: 0 0; } to { background-position: 28.28px 0; } }
+  .phc-banner.fx-grid { background-color: #fffbeb; background-image: linear-gradient(to right,rgba(15,23,42,.12) 1px,transparent 1px),linear-gradient(to bottom,rgba(15,23,42,.12) 1px,transparent 1px); background-size: 14px 14px; }
+  .phc-banner.fx-grid::after { content: ''; position: absolute; top: 0; bottom: 0; width: 42%; background: linear-gradient(90deg,transparent,rgba(251,191,36,.55),transparent); animation: phcRadarScan 4.2s ease-in-out infinite; }
+  @keyframes phcRadarScan { 0% { left: -45%; } 100% { left: 105%; } }
+  .phc-banner.fx-geo { background: linear-gradient(120deg,#fffbeb 0%,#fef08a 60%,#fbbf24 100%); }
+  .phc-geo-svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .38; pointer-events: none; }
+  .phc-geo-svg .g1 { animation: phcGeoBob1 5s ease-in-out infinite; transform-origin: center; }
+  .phc-geo-svg .g2 { animation: phcGeoBob2 6.2s ease-in-out infinite; transform-origin: center; }
+  .phc-geo-svg .g3 { animation: phcGeoBob1 4.6s ease-in-out infinite reverse; transform-origin: center; }
+  @keyframes phcGeoBob1 { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(12deg); } }
+  @keyframes phcGeoBob2 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(5px,-3px); } }
+  .phc-body { padding: 0 14px 13px; }
+  .phc-top { display: flex; align-items: flex-end; justify-content: space-between; margin-top: -26px; margin-bottom: 8px; position: relative; z-index: 2; }
+  .phc-avt { width: 56px; height: 56px; border-radius: 6px; border: 2px solid var(--ink); background: var(--cream); box-shadow: 3px 3px 0 var(--ink); display: grid; place-items: center; font-size: 18px; font-weight: 800; overflow: hidden; cursor: zoom-in; }
+  .phc-avt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .phc-status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1.5px solid var(--ink); border-radius: 4px; font-size: 11px; font-weight: 800; background: #f1f5f9; color: var(--muted); box-shadow: 2px 2px 0 var(--ink); }
+  .phc-status-pill.is-on { background: #dcfce7; color: #047857; }
+  .phc-name { font-size: 15.5px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+  .phc-uname { font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 1px; }
+  .phc-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 7px; }
+  .phc-role { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1.5px solid var(--ink); border-radius: 4px; font-size: 11.5px; font-weight: 800; background: var(--yellow-soft); }
+  .phc-lvl-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1.5px solid var(--ink); border-radius: 4px; font-size: 11px; font-weight: 800; background: var(--navy); color: var(--yellow); }
+  .phc-exp-wrap { margin-top: 8px; display: grid; gap: 4px; }
+  .phc-exp-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .phc-exp-head b { color: var(--ink); }
+  .phc-exp-bar { height: 8px; background: #e2e8f0; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; }
+  .phc-exp-bar > i { display: block; height: 100%; background: var(--yellow); border-right: 1.5px solid var(--ink); min-width: 3px; }
+  .phc-quote { margin-top: 9px; padding: 8px 10px 9px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 3px 3px 0 var(--ink); font-size: 12.5px; font-weight: 700; font-style: normal; color: var(--ink); line-height: 1.45; word-break: break-word; display: flex; flex-direction: column; gap: 3px; }
+  .phc-quote-ic { width: 18px; height: 14px; display: block; flex: none; }
+  .phc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; padding-top: 9px; border-top: 1.5px dashed #cbd5e1; }
+  .phc-stat { background: #f8fafc; border: 1.5px solid var(--ink); border-radius: 4px; padding: 5px 7px; line-height: 1.25; }
+  .phc-stat b { display: block; font-size: 13.5px; font-weight: 800; color: var(--ink); }
+  .phc-stat span { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+  .phc-last { margin-top: 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--cream); border: 1.5px solid #e2e8f0; border-radius: 4px; padding: 5px 8px; }
+  .phc-last b { color: var(--ink); }
+  .avt-lightbox-img { width: min(290px, 78vw); height: min(290px, 78vw); margin: 0 auto; border: 2.5px solid var(--ink); border-radius: 8px; box-shadow: 5px 5px 0 var(--ink); background: var(--cream); display: grid; place-items: center; font-size: 56px; font-weight: 800; overflow: hidden; }
+  .avt-lightbox-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .an-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .bar-list { display: grid; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 138px 1fr 42px; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; }
+  .bar-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { height: 18px; background: #f1f5f9; border: 2px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--yellow); border-right: 2px solid var(--ink); min-width: 2px; transition: width .25s; }
+  .bar-fill.c-blue { background: #93c5fd; }
+  .bar-fill.c-green { background: #86efac; }
+  .bar-fill.c-purple { background: #c4b5fd; }
+  .bar-val { text-align: right; font-variant-numeric: tabular-nums; }
+  .col-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 136px; padding-top: 14px; }
+  .col-item { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .col-bar { width: 100%; max-width: 34px; background: var(--yellow); border: 2px solid var(--ink); border-radius: 3px 3px 0 0; box-shadow: 2px 0 0 var(--ink); min-height: 4px; }
+  .col-val { font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .col-lbl { font-size: 11px; font-weight: 800; color: var(--muted); }
+  .route-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1.5px dashed #cbd5e1; }
+  .route-box { border: 2px solid var(--ink); border-radius: 4px; padding: 7px 10px; text-align: center; box-shadow: 2px 2px 0 var(--ink); }
+  .route-box.r-full { background: #dcfce7; } .route-box.r-hybrid { background: #fef3c7; } .route-box.r-manual { background: #fee2e2; }
+  .route-box b { display: block; font-size: 18px; font-weight: 800; }
+  .route-box small { font-size: 11.5px; font-weight: 800; }
+  @media (max-width: 920px) { .an-kpis { grid-template-columns: repeat(2, 1fr); } .an-grid { grid-template-columns: 1fr; } }
+
+  /* Avatars & Modals */
+  .avt {
+    width: 40px; height: 40px; border-radius: 4px; border: 1px solid var(--ink);
+    background: var(--yellow-soft); display: inline-grid; place-items: center;
+    font-size: 13px; font-weight: 800; color: var(--ink); overflow: hidden; flex: none;
+  }
+  .avt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avt-sm { width: 28px; height: 28px; font-size: 11px; border-width: 1px; }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 90;
+    background: rgba(15, 23, 42, .55);
+    display: grid; place-items: center; padding: 16px;
+  }
+  .modal-box {
+    width: min(500px, 100%); max-height: 90vh; overflow: auto;
+    background: #fff; border: 2.5px solid var(--ink); border-radius: 4px;
+    box-shadow: 6px 6px 0 var(--ink); padding: 20px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-head h3 { font-size: 18px; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .modal-form { display: grid; gap: 12px; }
+  .avt-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }
+  .avt-opt {
+    border: 2px solid #cbd5e1; border-radius: 4px; padding: 2px; background: #fff;
+    cursor: pointer; aspect-ratio: 1; overflow: hidden; display: grid; place-items: center;
+  }
+  .avt-opt img { width: 100%; height: 100%; object-fit: cover; border-radius: 2px; }
+  .avt-opt.is-sel { border-color: var(--ink); background: var(--yellow); box-shadow: 2px 2px 0 var(--ink); }
+  .card-head-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+
+  @media (max-width: 920px) {
+    .admin-grid { grid-template-columns: 1fr; }
+    .admin-grid > aside { position: static; }
+    .two-col, .toggles-card { grid-template-columns: 1fr; }
+    .toggles-card .toggle-item + .toggle-item { border-left: 0; border-top: 2px solid #e2e8f0; padding-left: 0; padding-top: 10px; }
+    .kpis { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (max-width: 720px) {
+    .tm-body { grid-template-columns: 1fr; } .tm-top-row, .tm-two-col { grid-template-columns: 1fr; }
+    .tm-photo { grid-template-columns: 108px 1fr; align-items: start; }
+    .sched-form, .key-form { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <a class="brand" href="/landing">
+      <img src="/static/logo.png" alt="logo">
+      <div class="title-group">
+        <span class="title">Team A-005</span>
+        <span class="subtitle">Quản lý hệ thống • AutoCVAT</span>
+      </div>
+    </a>
+    <nav class="nav">
+      <a class="btn btn-secondary btn-sm studio-nav-btn" href="/studio">AutoCVAT<span class="studio-tag">STUDIO</span></a>
+      <a class="btn btn-secondary btn-sm" href="/landing">Xem landing page</a>
+      <div class="profile-menu" id="profile-menu" hidden>
+        <button class="profile-btn" type="button" id="profile-btn" aria-haspopup="menu" aria-expanded="false">
+          <span id="adm-prof-ico"><i data-ic="crown"></i></span>
+          <span id="adm-prof-btn-name">Tài khoản</span>
+          <span class="profile-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="profile-dd" id="profile-dd" role="menu" hidden>
+          <div class="profile-head">
+            <strong id="adm-prof-name">—</strong>
+            <small id="adm-prof-role">—</small>
+          </div>
+          <button class="btn btn-secondary btn-sm btn-block" type="button" id="btn-open-settings"><i data-ic="sliders"></i> Cài đặt tài khoản</button>
+          <button class="btn btn-danger btn-sm btn-block" type="button" id="btn-logout">Đăng xuất</button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- LOGIN -->
+  <form class="card" id="setup" hidden style="max-width:420px;margin:40px auto">
+    <div style="font-size:16px;font-weight:800;margin-bottom:4px">Thiết lập lần đầu</div>
+    <span class="label">Tạo admin key để quản lý mã QR (ít nhất 6 ký tự). Hãy ghi nhớ — không lấy lại được.</span>
+    <input class="input" id="new-key" type="password" autocomplete="new-password" placeholder="Admin key mới" style="margin-bottom:8px">
+    <input class="input" id="new-key2" type="password" autocomplete="new-password" placeholder="Nhập lại admin key" style="margin-bottom:10px">
+    <button class="btn btn-primary btn-block" type="submit">Tạo admin key</button>
+    <div id="setup-err" style="color: var(--red); font-size: 12px; margin-top: 8px;"></div>
+  </form>
+
+  <form class="card" id="login" hidden>
+    <span class="label">Admin key</span>
+    <div class="row">
+      <input class="input" id="key" type="password" autocomplete="current-password" placeholder="Nhập admin key">
+      <button class="btn btn-primary" type="submit">Vào</button>
+    </div>
+    <label style="display:inline-flex;align-items:center;gap:7px;margin-top:10px;font-size:13px;font-weight:700;cursor:pointer">
+      <input id="adm-remember" type="checkbox" style="width:16px;height:16px;accent-color:var(--ink)">
+      <span>Ghi nhớ đăng nhập <span style="color:var(--muted);font-weight:600">(tự đăng xuất sau 24 giờ)</span></span>
+    </label>
+    <div id="login-err" style="color: var(--red); font-size: 12px; margin-top: 8px;"></div>
+  </form>
+
+  <!-- PANEL -->
+  <div id="panel" hidden>
+    <div class="tips" id="store-warn" hidden style="margin-bottom:12px;background:#fee2e2">
+      <div>Chưa kết nối Redis: trạng thái QR chỉ lưu tạm và có thể bị mất. Hãy thêm Upstash Redis trong tab Storage của Vercel rồi redeploy.</div>
+    </div>
+
+    <div class="admin-tabs" role="tablist">
+      <button class="admin-tab is-active" type="button" data-atab="analytics" data-owner-only="1"><i data-ic="bolt"></i> Thống kê Studio</button>
+      <button class="admin-tab" type="button" data-atab="qr" data-owner-only="1"><i data-ic="sliders"></i> QR &amp; Truy cập <span id="tab-lock-badge" hidden style="margin-left:4px;background:#fee2e2;border:1.5px solid #000;border-radius:3px;padding:0 5px;font-size:11px">ĐANG KHOÁ</span></button>
+      <button class="admin-tab" type="button" data-atab="keys" data-owner-only="1"><i data-ic="key"></i> Tài khoản &amp; Phân quyền <span id="tab-pending-badge" hidden style="margin-left:4px;background:#fef08a;border:1.5px solid #000;border-radius:3px;padding:0 5px;font-size:11px"></span></button>
+      <button class="admin-tab" type="button" data-atab="team"><i data-ic="users"></i> Thành viên</button>
+      <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1"><i data-ic="scroll"></i> Audit Log</button>
+    </div>
+
+    <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
+    <div class="admin-pane" data-apane="qr" hidden>
+      <div class="admin-grid">
+        <aside class="stack">
+          <div class="card qr-card">
+            <div class="sub-tabs" style="width:100%;display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px">
+              <button class="sub-tab is-active" type="button" data-qrbox="github">QR GitHub</button>
+              <button class="sub-tab" type="button" data-qrbox="landing">QR Landing</button>
+            </div>
+            <div id="qr-box-github">
+              <div class="card-head">
+                <span style="color: var(--muted)">Mã QR GitHub</span>
+                <span style="display:flex;align-items:center;gap:6px"><span class="status-dot" id="dot"></span><span id="state-text">…</span></span>
+              </div>
+              <div class="qr-frame" id="qr-frame">
+                <img id="qr-img" src="/qr.svg" alt="Mã QR" width="210" height="210">
+                <div class="qr-overlay"><span class="stamp" id="stamp">ĐÃ ĐÓNG</span></div>
+              </div>
+              <div class="url-box">QR <i data-ic="arrow-r"></i> <span id="scan-url">…</span><br>Đích <i data-ic="arrow-r"></i> <span id="target-url">…</span></div>
+              <div style="display:grid;gap:6px;margin-top:10px">
+                <a class="btn btn-secondary btn-block btn-sm" href="/qr.svg?dl=1">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Tải QR (SVG) để in
+                </a>
+                <button class="btn btn-danger btn-block btn-sm" id="btn-rotate">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                  Đổi mã QR mới
+                </button>
+              </div>
+            </div>
+            <div id="qr-box-landing" hidden>
+              <div class="card-head">
+                <span style="color: var(--muted)">Mã QR Landing Page</span>
+                <span style="display:flex;align-items:center;gap:6px"><span class="status-dot online"></span><span>Luôn mở</span></span>
+              </div>
+              <div class="qr-frame">
+                <img id="landing-qr-img" src="/qr-landing.svg" alt="Mã QR dẫn tới Landing Page" width="210" height="210">
+              </div>
+              <div class="url-box">QR <i data-ic="arrow-r"></i> <span id="landing-qr-url">…</span><br>Chuyển tới <i data-ic="arrow-r"></i> Trang giới thiệu (<code>/landing</code>)</div>
+              <div style="display:grid;gap:6px;margin-top:10px">
+                <a class="btn btn-primary btn-block btn-sm" href="/qr-landing.svg?dl=1">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Tải QR Landing Page (SVG)
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="online-box">
+            <div class="online-head">
+              <span style="display:flex;align-items:center;gap:6px"><span class="status-dot online pulse"></span> Đang xem trực tuyến</span>
+              <b id="k-online">0</b>
+            </div>
+            <ul class="online-list" id="online-list"></ul>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi"><b id="k-devices">0</b><span>thiết bị QR</span></div>
+            <div class="kpi"><b id="k-scans">0</b><span>lượt tính</span></div>
+            <div class="kpi"><b id="k-denied">0</b><span>bị chặn</span></div>
+            <div class="kpi"><b id="k-remain">∞</b><span>còn lại</span></div>
+            <div class="kpi" style="grid-column:span 2"><b id="k-landing">0</b><span>tổng lượt truy cập Landing &amp; Studio</span></div>
+          </div>
+        </aside>
+
+        <main class="stack">
+          <div class="card toggles-card">
+            <div class="toggle-item">
+              <label class="toggle-row" for="enabled">
+                <span>Cho phép quét mã QR<small id="enabled-hint">…</small></span>
+                <input id="enabled" class="switch" type="checkbox" role="switch">
+              </label>
+            </div>
+            <div class="toggle-item">
+              <label class="toggle-row" for="auto-rotate">
+                <span><i data-ic="refresh"></i> Tự đổi mã sau mỗi lượt<small>Mã cũ còn dùng được 10s. Ảnh chụp lại sẽ không dùng được.</small></span>
+                <input id="auto-rotate" class="switch" type="checkbox" role="switch">
+              </label>
+            </div>
+          </div>
+
+          <div class="two-col" style="align-items:start">
+            <details class="card card-fold">
+              <summary>
+                <span class="fold-title"><i data-ic="clock"></i> Hẹn giờ &amp; đếm ngược QR</span>
+                <span class="fold-right"><span class="fold-sum" id="fold-sched-sum">Không có lịch</span><span class="fold-caret" aria-hidden="true">▾</span></span>
+              </summary>
+              <div class="fold-body">
+                <div class="sched-now" id="sched-now">Không có lịch — mở/đóng theo công tắc.</div>
+                <form class="sched-form" id="sched-form">
+                  <label><span class="label">Chờ mở (phút)</span>
+                    <input class="input" id="delay" type="number" min="0" step="0.5" value="1"></label>
+                  <label><span class="label">Mở trong (phút)</span>
+                    <input class="input" id="duration" type="number" min="0" step="0.5" value="5"></label>
+                  <button class="btn btn-primary btn-sm" type="submit" style="height:38px">Bắt đầu</button>
+                </form>
+                <div class="quick">
+                  <button class="btn btn-secondary btn-sm" data-sched="0,3">Mở 3p</button>
+                  <button class="btn btn-secondary btn-sm" data-sched="0,5">Mở 5p</button>
+                  <button class="btn btn-secondary btn-sm" data-sched="0.5,5">30s / 5p</button>
+                  <button class="btn btn-secondary btn-sm" data-extend="1">+1p</button>
+                  <button class="btn btn-secondary btn-sm" data-extend="5">+5p</button>
+                  <button class="btn btn-danger btn-sm" id="btn-sched-clear">Xoá lịch</button>
+                </div>
+              </div>
+            </details>
+
+            <details class="card card-fold">
+              <summary>
+                <span class="fold-title"><i data-ic="target"></i> Giới hạn &amp; cách đếm QR</span>
+                <span class="fold-right"><span class="fold-sum" id="fold-limit-sum">—</span><span class="fold-caret" aria-hidden="true">▾</span></span>
+              </summary>
+              <div class="fold-body">
+                <form class="row" id="limit-form">
+                  <input class="input" id="limit" type="number" min="0" step="1" inputmode="numeric" placeholder="0 = không giới hạn">
+                  <button class="btn btn-primary btn-sm" type="submit">Lưu</button>
+                </form>
+                <div class="quick">
+                  <button class="btn btn-secondary btn-sm" data-add="10">+10</button>
+                  <button class="btn btn-secondary btn-sm" data-add="50">+50</button>
+                  <button class="btn btn-secondary btn-sm" data-set="used">Khoá hiện tại</button>
+                  <button class="btn btn-secondary btn-sm" data-set="0">Không giới hạn</button>
+                </div>
+                <div class="seg" style="margin-top:10px">
+                  <label><input type="radio" name="mode" value="device"> 1 lần / thiết bị</label>
+                  <label><input type="radio" name="mode" value="scan"> 1 lượt / lần quét</label>
+                </div>
+                <div class="meter"><i id="meter"></i></div>
+                <div class="meter-label"><span id="used-text">—</span><span id="remain-text">—</span></div>
+              </div>
+            </details>
+          </div>
+
+          <details class="card card-fold">
+            <summary>
+              <span class="fold-title"><i data-ic="lock"></i> Khoá truy cập &amp; Đếm ngược công khai Landing &amp; Studio</span>
+              <span class="fold-right"><span class="fold-sum is-live" id="fold-site-sum">Công khai</span><span class="fold-caret" aria-hidden="true">▾</span></span>
+            </summary>
+            <div class="fold-body">
+              <div class="sched-now" id="site-now">Đang mở công khai — mọi người đều truy cập được Landing Page &amp; AutoCVAT Studio.</div>
+              <span class="label">Chế độ hiển thị (áp dụng cho cả Landing Page &amp; AutoCVAT Studio; Admin vẫn truy cập bình thường)</span>
+              <div class="seg seg-3" style="margin-bottom:10px">
+                <label><input type="radio" name="site-mode" value="open"> <i data-ic="dot-green"></i> Công khai</label>
+                <label><input type="radio" name="site-mode" value="maintenance"> <i data-ic="wrench"></i> Đang bảo trì</label>
+                <label><input type="radio" name="site-mode" value="private"> <i data-ic="lock"></i> Chưa công khai</label>
+              </div>
+              <form class="row" id="site-note-form" style="margin-bottom:10px">
+                <input class="input" id="site-note" maxlength="220" placeholder="Ghi chú hiển thị khi khoá trang (để trống = dùng câu mặc định)">
+                <button class="btn btn-secondary btn-sm" type="submit">Lưu ghi chú</button>
+              </form>
+              <span class="label"><i data-ic="hourglass"></i> Hẹn giờ đếm ngược tự động công khai dự án</span>
+              <form class="row" id="site-time-form">
+                <input class="input" id="site-open-dt" type="datetime-local">
+                <button class="btn btn-primary btn-sm" type="submit">Đặt lịch mở</button>
+              </form>
+              <div class="quick">
+                <button class="btn btn-secondary btn-sm" type="button" data-site-delay="5">Mở sau 5p</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-site-delay="15">Mở sau 15p</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-site-delay="30">Mở sau 30p</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-site-delay="60">Mở sau 1 giờ</button>
+                <button class="btn btn-danger btn-sm" type="button" id="btn-site-clear-timer">Xoá đếm ngược</button>
+                <button class="btn btn-primary btn-sm" type="button" id="btn-site-open-now"><i data-ic="dot-green"></i> Mở công khai ngay</button>
+              </div>
+            </div>
+          </details>
+
+          <div class="card">
+            <div class="log-head">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <div class="sub-tabs">
+                  <button class="sub-tab is-active" type="button" data-sublog="landing"><i data-ic="phone"></i> Truy cập Landing &amp; Studio</button>
+                  <button class="sub-tab" type="button" data-sublog="qr"><i data-ic="clipboard"></i> Nhật ký quét QR GitHub</button>
+                </div>
+                <span class="cur-sess" id="cur-sess" hidden>Phiên #1</span>
+              </div>
+              <div class="log-actions" id="sublog-actions-landing">
+                <button class="btn btn-secondary btn-sm" id="btn-export-landing" title="Tải file CSV số liệu truy cập & hiệu năng"><i data-ic="download"></i> Xuất CSV</button>
+              </div>
+              <div class="log-actions" id="sublog-actions-qr" hidden>
+                <button class="btn btn-secondary btn-sm" id="btn-export-qr" title="Tải file CSV số liệu thiết bị & hiệu năng"><i data-ic="download"></i> Xuất CSV</button>
+                <button class="btn btn-secondary btn-sm" id="btn-reset-counter" title="Đặt bộ đếm về 0 và cho phép thiết bị quét lại, vẫn giữ nguyên bảng nhật ký"><i data-ic="reset"></i> Reset bộ đếm</button>
+              </div>
+            </div>
+
+            <div id="sublog-pane-landing">
+              <div class="filter-pills" id="landing-filters">
+                <button class="filter-pill is-active" type="button" data-lfilter="all">Tất cả</button>
+                <button class="filter-pill" type="button" data-lfilter="web">Landing Web</button>
+                <button class="filter-pill" type="button" data-lfilter="studio">AutoCVAT Studio</button>
+                <button class="filter-pill" type="button" data-lfilter="qr">Quét QR</button>
+              </div>
+              <div class="log-wrap" style="max-height:420px">
+                <table>
+                  <thead><tr><th>Thời gian</th><th>Nguồn</th><th>Tài khoản</th><th>Thiết bị / Dòng máy</th><th>Khu vực / IP</th></tr></thead>
+                  <tbody id="landing-log"><tr><td colspan="5" style="color:var(--muted-2)">Chưa có lượt truy cập nào.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="sublog-pane-qr" hidden>
+              <div class="log-wrap" style="max-height:420px">
+                <table>
+                  <thead><tr><th>Thời gian</th><th>Phiên cài đặt</th><th>Kết quả</th><th>Tài khoản</th><th>Thiết bị / Dòng máy</th><th>Khu vực / IP</th></tr></thead>
+                  <tbody id="log"><tr><td colspan="6" style="color:var(--muted-2)">Chưa có lượt quét nào.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- TAB: STUDIO ANALYTICS -->
+    <div class="admin-pane" data-apane="analytics">
+      <div class="stack">
+        <div class="an-filter-bar">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-size:13px;font-weight:800;display:inline-flex;align-items:center;gap:5px"><i data-ic="sliders"></i> Bộ lọc thống kê:</span>
+            <select class="input" id="an-cat-filter" title="Phân loại">
+              <option value="">Tất cả phân loại</option>
+              <option value="feature">Chức năng</option>
+              <option value="navigation">Điều hướng</option>
+              <option value="interaction">Thao tác</option>
+            </select>
+            <select class="input" id="an-status-filter" title="Kết quả">
+              <option value="">Tất cả kết quả</option>
+              <option value="ok">Thành công</option>
+              <option value="error">Thất bại</option>
+              <option value="unknown">Không rõ</option>
+            </select>
+            <select class="input" id="an-act-filter" title="Chức năng cụ thể">
+              <option value="">Tất cả hoạt động</option>
+            </select>
+            <input class="input" id="an-user-filter" placeholder="Lọc người dùng / chi tiết..." style="width:190px">
+            <button class="btn btn-secondary btn-sm" id="btn-an-clear-filter" type="button" hidden>Xoá lọc</button>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-export-studio" type="button"><i data-ic="download"></i> Xuất CSV</button>
+        </div>
+
+        <div class="an-kpis">
+          <div class="kpi"><b id="an-total">0</b><span>Tổng sự kiện (đang lọc)</span></div>
+          <div class="kpi"><b id="an-uploads">0</b><span>Dataset / nhập CVAT</span></div>
+          <div class="kpi"><b id="an-scores">0</b><span>Lượt chấm điểm ảnh</span></div>
+          <div class="kpi"><b id="an-drafts">0</b><span>Bản nháp / Gửi CVAT</span></div>
+          <div class="kpi k-ok is-btn" data-kpi-status="ok" title="Bấm để lọc chỉ sự kiện Thành công"><b id="an-ok">0</b><span>Thành công</span></div>
+          <div class="kpi k-err is-btn" data-kpi-status="error" title="Bấm để lọc chỉ sự kiện Thất bại"><b id="an-err">0</b><span>Thất bại</span></div>
+          <div class="kpi k-unk is-btn" data-kpi-status="unknown" title="Bấm để lọc chỉ sự kiện Không rõ"><b id="an-unk">0</b><span>Không rõ</span></div>
+          <div class="kpi"><b id="an-ui-clicks">0 / 0</b><span id="an-avg-sec">Click UI / Hover · TB 0.00s</span></div>
+        </div>
+        <div class="an-grid">
+          <div class="stack">
+            <div class="card">
+              <div class="card-title"><i data-ic="sliders"></i> Hoạt động theo chức năng <small>Top 4 · cuộn để xem thêm</small></div>
+              <div class="bar-list bar-list-scroll" id="an-by-action"><div style="color:var(--muted-2);font-size:13px">Chưa có dữ liệu hoạt động.</div></div>
+            </div>
+            <div class="card">
+              <div class="card-title"><i data-ic="users"></i> Top người dùng tích cực trên Studio <small>Top 4 · cuộn để xem thêm</small></div>
+              <div class="bar-list bar-list-scroll" id="an-top-users"><div style="color:var(--muted-2);font-size:13px">Chưa có dữ liệu người dùng.</div></div>
+            </div>
+          </div>
+          <div class="an-right-split">
+            <div class="card">
+              <div class="card-title"><i data-ic="clock"></i> Hoạt động 7 ngày &amp; Tuyến duyệt</div>
+              <div class="col-chart" id="an-days7"></div>
+              <div class="route-pills" id="an-routes">
+                <div class="route-box r-full"><b id="an-r-full">0</b><small>Full Auto</small></div>
+                <div class="route-box r-hybrid"><b id="an-r-hybrid">0</b><small>Hybrid</small></div>
+                <div class="route-box r-manual"><b id="an-r-manual">0</b><small>Manual</small></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="pie-head">
+                <div class="card-title" style="margin:0"><i data-ic="target"></i> Tổng quan</div>
+                <div class="sub-tabs" id="pie-mode-tabs">
+                  <button class="sub-tab is-active" type="button" data-piemode="features" title="Chỉ tính các chức năng chạy xong luồng thành công">Chức năng</button>
+                  <button class="sub-tab" type="button" data-piemode="navigation">Điều hướng</button>
+                  <button class="sub-tab" type="button" data-piemode="interactions">Thao tác</button>
+                </div>
+              </div>
+              <div class="pie-stage" id="an-pie-stage">
+                <svg class="pie-svg" id="an-pie-svg" viewBox="0 0 280 212" aria-label="Biểu đồ tròn tổng quan">
+                  <g id="an-pie-slices"></g>
+                  <circle cx="140" cy="106" r="46" fill="#fff" stroke="#000" stroke-width="2.2"></circle>
+                  <text id="an-pie-cval" x="140" y="103" text-anchor="middle" font-size="20" font-weight="800" fill="#0f172a">0</text>
+                  <text id="an-pie-clbl" x="140" y="120" text-anchor="middle" font-size="11" font-weight="800" fill="#64748b">chức năng</text>
+                  <g id="an-pie-leader"></g>
+                </svg>
+                <div class="pie-tip" id="an-pie-tip" hidden></div>
+              </div>
+              <div class="pie-legend-top3" id="an-pie-legend"><div style="color:var(--muted-2);font-size:12px">Chưa có dữ liệu.</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="log-head">
+            <div class="card-title" style="margin:0"><i data-ic="scroll"></i> Nhật ký hoạt động chi tiết trên Studio <small>Phân loại rõ Chức năng · Điều hướng · Thao tác</small></div>
+          </div>
+          <div class="log-wrap" style="max-height:420px">
+            <table>
+              <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Phân loại</th><th>Hoạt động</th><th>Kết quả</th><th>Phản hồi</th><th>Tuyến</th><th>Chi tiết</th></tr></thead>
+              <tbody id="studio-ev-log"><tr><td colspan="8" style="color:var(--muted-2)">Chưa có hoạt động nào trên Studio.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: TEAM -->
+    <div class="admin-pane" data-apane="team" hidden>
+      <div class="card" id="team-card">
+        <div class="tm-head-sticky">
+          <div class="card-title" style="margin:0"><i data-ic="users"></i> Thành viên trên landing page <small id="you-team"></small></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-secondary btn-sm" id="tm-add-top" type="button"><i data-ic="plus"></i> Thêm thành viên</button>
+            <button class="btn btn-primary btn-sm" id="tm-save-top" type="button"><i data-ic="save"></i> Lưu thông tin</button>
+          </div>
+        </div>
+        <div class="tm-notice" id="tm-notice" hidden>
+          <span id="tm-notice-msg"></span>
+          <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Ẩn</button>
+        </div>
+        <div class="tips" id="tm-conflict" hidden style="margin-bottom:10px;background:#fef3c7;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <span id="tm-conflict-msg"><i data-ic="alert"></i> <b>Người khác vừa cập nhật cùng thành viên bạn đang sửa!</b> Tải bản mới nhất để tránh ghi đè dữ liệu của họ.</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-primary btn-sm" id="tm-reload" type="button"><i data-ic="refresh"></i> Tải bản mới nhất</button>
+            <button class="btn btn-danger btn-sm" id="tm-force" type="button">Vẫn ghi đè bằng bản của tôi</button>
+          </div>
+        </div>
+        <div class="tm-list" id="tm-list"><div style="color:var(--muted-2)">Đang tải…</div></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: KEYS & STUDIO USERS -->
+    <div class="admin-pane" data-apane="keys" hidden>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head-row">
+            <div class="card-title" style="margin:0"><i data-ic="user"></i> Tài khoản người dùng AutoCVAT Studio <small>Tạo, sửa, phân quyền, duyệt &amp; xoá tài khoản</small></div>
+            <button class="btn btn-primary btn-sm" type="button" id="btn-open-add-user"><i data-ic="plus"></i> Tạo tài khoản</button>
+          </div>
+          <div class="filter-bar">
+            <div class="filter-pills" id="user-status-filters">
+              <button class="filter-pill is-active" type="button" data-ufilter="all">Tất cả</button>
+              <button class="filter-pill" type="button" data-ufilter="pending">Chờ duyệt</button>
+              <button class="filter-pill" type="button" data-ufilter="approved">Đã duyệt</button>
+              <button class="filter-pill" type="button" data-ufilter="rejected">Từ chối / Khoá</button>
+            </div>
+            <div class="filter-inputs">
+              <select class="input" id="user-role-filter" title="Lọc theo vai trò">
+                <option value="">Tất cả vai trò</option>
+              </select>
+              <input class="input" id="user-search-filter" placeholder="Tìm tên / @username..." style="width:190px">
+            </div>
+          </div>
+          <ul class="keys" id="studio-users"><li style="color:var(--muted-2);font-weight:700">Chưa có tài khoản đăng ký nào.</li></ul>
+        </div>
+        <div class="card">
+          <div class="card-head-row">
+            <div class="card-title" style="margin:0"><i data-ic="key"></i> Admin key &amp; Phân quyền <small id="you"></small></div>
+            <button class="btn btn-primary btn-sm" type="button" id="btn-open-add-key"><i data-ic="plus"></i> Thêm key</button>
+          </div>
+          <div class="filter-bar">
+            <div class="filter-pills" id="key-filters">
+              <button class="filter-pill is-active" type="button" data-kfilter="all">Tất cả</button>
+              <button class="filter-pill" type="button" data-kfilter="online">Đang online</button>
+              <button class="filter-pill" type="button" data-kfilter="owner">Toàn quyền</button>
+              <button class="filter-pill" type="button" data-kfilter="editor">Thành viên</button>
+            </div>
+            <div class="filter-inputs">
+              <input class="input" id="key-search-filter" placeholder="Tìm tên Admin..." style="width:180px">
+            </div>
+          </div>
+          <ul class="keys" id="keys"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: AUDIT LOG -->
+    <div class="admin-pane" data-apane="audit" hidden>
+      <div class="card">
+        <div class="log-head">
+          <div class="card-title" style="margin:0"><i data-ic="scroll"></i> Nhật ký thao tác (Audit Log) <small>Theo dõi mọi chỉnh sửa của các thành viên &amp; quản trị viên</small></div>
+          <div class="log-actions">
+            <select class="input" id="audit-act-filter" style="width:auto;font-size:13px;padding:5px 8px">
+              <option value="">Tất cả hành động</option>
+            </select>
+            <select class="input" id="audit-role-filter" style="width:auto;font-size:13px;padding:5px 8px">
+              <option value="">Tất cả quyền</option>
+              <option value="owner">Toàn quyền</option>
+              <option value="editor">Thành viên</option>
+            </select>
+            <input class="input" id="audit-search-filter" placeholder="Tìm người / chi tiết..." style="width:190px;font-size:13px;padding:5px 8px">
+            <button class="btn btn-secondary btn-sm" id="btn-export-audit" type="button"><i data-ic="download"></i> Xuất CSV</button>
+          </div>
+        </div>
+        <div class="log-wrap" style="max-height:500px">
+          <table>
+            <thead><tr><th>Thời gian</th><th>Người thao tác</th><th>Hành động</th><th>Chi tiết</th></tr></thead>
+            <tbody id="audit-log"><tr><td colspan="4" style="color:var(--muted-2)">Chưa có thao tác nào được ghi nhận.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer-bar">
+    <span class="badge-version">QR Admin</span>
+    <span>Team A-005 CVAT Engine</span>
+  </footer>
+</div>
+
+<!-- RIGHT SIDE RAIL (Gộp Thành viên + Bảng xếp hạng EXP/Level, y hệt Studio) -->
+<aside class="presence-rail" id="presence-rail" aria-label="Member & Bảng xếp hạng" hidden>
+  <div class="presence-head">
+    <span><i data-ic="users"></i> Member</span>
+    <span class="presence-count" id="presence-count">0 online</span>
+  </div>
+  <div class="presence-mode-bar" role="tablist">
+    <button type="button" class="pm-btn is-active" data-pmode="online">Trực tuyến</button>
+    <button type="button" class="pm-btn" data-pmode="rank">BXH (EXP)</button>
+  </div>
+  <ul class="presence-list" id="presence-list"><li class="presence-empty">Đang tải…</li></ul>
+</aside>
+
+<!-- MODAL: TẠO TÀI KHOẢN STUDIO -->
+<div class="modal-backdrop" id="modal-add-user" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3><i data-ic="user-plus"></i> Tạo tài khoản Studio mới</h3>
+      <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-add-user">Đóng</button>
+    </div>
+    <form class="modal-form" id="user-add-form">
+      <label><span class="label">Họ và tên</span><input class="input" id="ua-name" placeholder="Ví dụ: Nguyễn Văn A" maxlength="50" autocomplete="off"></label>
+      <label><span class="label">Tên đăng nhập (username)</span><input class="input" id="ua-username" placeholder="vd: nguyenvana" maxlength="32" autocomplete="off"></label>
+      <label><span class="label">Mật khẩu (≥ 6 ký tự)</span><input class="input" id="ua-pass" type="password" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password"></label>
+      <label><span class="label">Phân quyền</span>
+        <select class="input" id="ua-role">
+          <option value="annotator">Người gán nhãn</option>
+          <option value="reviewer">Người duyệt</option>
+          <option value="admin">Quản trị viên</option>
+        </select>
+      </label>
+      <div>
+        <span class="label">Chọn Avatar GIF (tuỳ chọn)</span>
+        <div class="avt-picker" id="ua-avt-picker"></div>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit"><i data-ic="plus"></i> Tạo tài khoản</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: THÊM ADMIN KEY -->
+<div class="modal-backdrop" id="modal-add-key" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3><i data-ic="key"></i> Thêm Admin key mới</h3>
+      <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-add-key">Đóng</button>
+    </div>
+    <form class="modal-form" id="key-form">
+      <label><span class="label">Tên hiển thị</span><input class="input" id="key-label" placeholder="Ví dụ: Bá Duy" maxlength="40" autocomplete="off"></label>
+      <label><span class="label">ID đăng nhập (username)</span><input class="input" id="key-username" placeholder="vd: baduy (để trống tự tạo)" maxlength="32" autocomplete="off"></label>
+      <label><span class="label">Key mới (≥ 6 ký tự)</span><input class="input" id="key-new" type="password" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password"></label>
+      <label><span class="label">Phân quyền</span>
+        <select class="input" id="key-role">
+          <option value="editor">Chỉ sửa Thành viên</option>
+          <option value="owner">Toàn quyền</option>
+        </select>
+      </label>
+      <div>
+        <span class="label">Chọn Avatar GIF (tuỳ chọn)</span>
+        <div class="avt-picker" id="ka-avt-picker"></div>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit"><i data-ic="plus"></i> Thêm Admin key</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: CÀI ĐẶT TÀI KHOẢN ADMIN (2 cột gọn, không cần scroll) -->
+<div class="modal-backdrop" id="modal-settings" hidden>
+  <div class="modal-box settings-modal-wide">
+    <div class="modal-head">
+      <h3><i data-ic="sliders"></i> Cài đặt tài khoản của bạn</h3>
+      <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-settings">Đóng</button>
+    </div>
+    <form class="modal-form" id="adm-settings-form">
+      <div class="settings-cols">
+        <div class="settings-col">
+          <label><span class="label">Tên hiển thị</span><input class="input" id="adm-display-name" type="text" maxlength="40" placeholder="Nhập tên hiển thị"></label>
+          <label><span class="label">ID đăng nhập (username)</span><input class="input" id="adm-username" type="text" maxlength="32" placeholder="vd: baduy (dùng để đăng nhập & hiển thị)"></label>
+          <label>
+            <span class="label" style="display:flex;justify-content:space-between;align-items:center"><span>Câu quote cá nhân (tuỳ chọn)</span><small id="adm-quote-cnt" style="font-size:11.5px;color:var(--muted);font-weight:800">0 / 50 từ</small></span>
+            <textarea class="input" id="adm-quote" rows="2" maxlength="350" placeholder="Ví dụ: Tối ưu quy trình gán nhãn mỗi ngày..." style="font-size:13px;resize:none"></textarea>
+          </label>
+          <label><span class="label">Mật khẩu hiện tại (khi đổi mật khẩu)</span><input class="input" id="adm-cur-pw" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu hiện tại"></label>
+          <label><span class="label">Mật khẩu mới (≥ 6 ký tự)</span><input class="input" id="adm-new-pw" type="password" autocomplete="new-password" placeholder="Để trống nếu không đổi"></label>
+        </div>
+        <div class="settings-col">
+          <div id="adm-avt-recent-wrap" hidden>
+            <span class="label">Avatar gần đây (tối đa 5)</span>
+            <div class="avt-picker avt-picker-compact" id="adm-avt-recent"></div>
+          </div>
+          <div>
+            <span class="label">Chọn Avatar GIF có sẵn</span>
+            <div class="avt-picker avt-picker-compact" id="adm-avt-picker"></div>
+          </div>
+          <div>
+            <span class="label">Hoặc tải ảnh avatar từ máy</span>
+            <input class="input" id="adm-avt-file" type="file" accept="image/*">
+          </div>
+        </div>
+      </div>
+      <div class="settings-foot">
+        <small id="adm-settings-msg" style="font-size:13px;font-weight:800;color:#047857"></small>
+        <button class="btn btn-primary" type="submit" style="min-width:155px"><i data-ic="save"></i> Lưu cài đặt</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: THÔNG TIN TÀI KHOẢN ADMIN (TỰ TẮT SAU 30S) -->
+<div class="modal-backdrop" id="modal-key-info" hidden>
+  <div class="modal-box" style="width:min(440px,100%)">
+    <div class="modal-head">
+      <h3><i data-ic="eye"></i> Thông tin tài khoản Admin</h3>
+      <button class="btn btn-secondary btn-sm" type="button" id="btn-close-key-info">Đóng</button>
+    </div>
+    <div class="kinfo-grid" id="kinfo-content"></div>
+    <div class="kinfo-timer">
+      <div class="kinfo-timer-txt"><span>Bảo mật — tự động đóng sau</span><b id="kinfo-sec">30s</b></div>
+      <div class="kinfo-bar"><i id="kinfo-bar-fill" style="width:100%"></i></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: THÊM VAI TRÒ MỚI (MỞ TỪ DROPDOWN PHÂN QUYỀN) -->
+<div class="modal-backdrop" id="modal-add-role" hidden>
+  <div class="modal-box" style="width:min(460px,100%)">
+    <div class="modal-head">
+      <h3><i data-ic="crown"></i> Thêm &amp; Quản lý vai trò</h3>
+      <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-add-role">Đóng</button>
+    </div>
+    <form class="modal-form" id="role-add-form">
+      <label><span class="label">Tên vai trò mới</span>
+        <input class="input" id="role-new-name" maxlength="32" placeholder="Ví dụ: QA Lead, Data Engineer...">
+      </label>
+      <label class="role-chk"><input type="checkbox" id="role-new-is-admin"> Có quyền Quản trị (Admin)</label>
+      <button class="btn btn-primary btn-block" type="submit"><i data-ic="plus"></i> Thêm vai trò</button>
+    </form>
+    <div style="margin-top:14px;padding-top:12px;border-top:1.5px dashed #cbd5e1">
+      <span class="label">Danh sách vai trò hiện có</span>
+      <div class="roles-wrap" id="roles-list" style="margin-bottom:0"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: LỊCH SỬ THAY ĐỔI TÀI KHOẢN -->
+<div class="modal-backdrop" id="modal-account-log" hidden>
+  <div class="modal-box" style="width:min(680px,100%)">
+    <div class="modal-head">
+      <h3 id="acclog-title"><i data-ic="scroll"></i> Lịch sử thay đổi tài khoản</h3>
+      <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-account-log">Đóng</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <small id="acclog-sub" style="font-size:12.5px;color:var(--muted);font-weight:700"></small>
+      <select class="input" id="acclog-field-filter" style="width:auto;font-size:13px;padding:4px 8px">
+        <option value="">Tất cả thay đổi</option>
+      </select>
+    </div>
+    <div class="log-wrap" style="max-height:420px">
+      <table>
+        <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Mục</th><th>Chi tiết</th></tr></thead>
+        <tbody id="acclog-body"><tr><td colspan="4" style="color:var(--muted-2)">Chưa có lịch sử thay đổi.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/icons.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const KEY_STORE = 'autocvat_qr_admin_key';
+  let key = sessionStorage.getItem(KEY_STORE) || '';
+  let current = null;
+  const RESULT = { ok: 'Thành công', closed: 'QR đóng', full: 'Hết lượt', invalid: 'Mã cũ', already: 'Đã quét rồi', scheduled: 'Chưa mở', expired: 'Hết giờ', reset: 'Đặt lại phiên', session: 'Mở phiên mới' };
+  const AUDIT_ACT = {
+    'Sửa Thành viên': ['Sửa Thành viên', 'ok'],
+    'Đổi ảnh thành viên': ['Đổi ảnh TV', 'ok'],
+    'Khôi phục ảnh gốc': ['Reset ảnh TV', 'reset'],
+    'Thêm key': ['Thêm key', 'session'],
+    'Phân quyền': ['Phân quyền', 'already'],
+    'Xoá key': ['Xoá key', 'full'],
+    'Cập nhật QR': ['Cài đặt QR', 'reset'],
+    'Hẹn giờ QR': ['Hẹn giờ QR', 'already'],
+    'Khoá Landing Page': ['Khoá Landing', 'already'],
+    'Reset bộ đếm': ['Reset bộ đếm', 'reset'],
+    'Đổi mã QR': ['Đổi mã QR', 'session'],
+    'Đăng ký mới': ['Đăng ký mới', 'already'],
+    'Đăng nhập Studio': ['Vào Studio', 'ok'],
+    'Tạo tài khoản': ['Tạo TK', 'session'],
+    'Sửa tài khoản': ['Sửa TK', 'already'],
+    'Duyệt tài khoản': ['Duyệt TK', 'ok'],
+    'Từ chối tài khoản': ['Từ chối TK', 'full'],
+    'Xoá tài khoản': ['Xoá TK', 'full'],
+    'Thêm vai trò': ['Thêm Role', 'session'],
+    'Xoá vai trò': ['Xoá Role', 'full'],
+    'Đồng ý điều khoản': ['Đồng ý ĐK', 'ok'],
+    'setup': ['Khởi tạo', 'ok'],
+  };
+  let offset = 0;
+  let landingFilter = 'all';
+  let anCatFilter = '';
+  let anActFilter = '';
+  let anStatusFilter = '';
+  let anUserFilter = '';
+  let userStatusFilter = 'all';
+  let userRoleFilter = '';
+  let userSearchFilter = '';
+  let keyFilter = 'all';
+  let keySearchFilter = '';
+  let auditActFilter = '';
+  let auditRoleFilter = '';
+  let auditSearchFilter = '';
+  let pendingRoleTarget = null;
+  let kinfoTimer = null;
+  let kinfoLeft = 30;
+  let lastNoticeTs = 0;
+
+  /* ---------- tabs ---------- */
+  function switchTab(name) {
+    document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('is-active', b.dataset.atab === name));
+    document.querySelectorAll('[data-apane]').forEach(p => { p.hidden = p.dataset.apane !== name; });
+  }
+  document.querySelectorAll('[data-atab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.atab)));
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+  async function api(path, body, extraHeaders) {
+    const opt = { headers: { 'X-Admin-Key': key, ...(extraHeaders || {}) }, cache: 'no-store' };
+    if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    const r = await fetch(path, opt);
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401) { data.setup ? showSetup() : logout(); throw new Error('unauthorized'); }
+    if (!r.ok) { const err = new Error(data.error || ('HTTP ' + r.status)); err.status = r.status; err.data = data; throw err; }
+    return data;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function paint(s) {
+    current = s;
+    const map = { open: ['online', 'Đang mở'], full: ['offline', 'Hết lượt'], closed: ['offline', 'Đã đóng'], scheduled: ['', 'Chờ mở'], expired: ['offline', 'Hết giờ'] };
+    $('dot').className = 'status-dot ' + map[s.state][0];
+    $('state-text').textContent = map[s.state][1];
+    $('qr-frame').classList.toggle('is-off', s.state !== 'open');
+    $('stamp').textContent = { full: 'HẾT LƯỢT', scheduled: 'CHỜ MỞ', expired: 'HẾT GIỜ' }[s.state] || 'ĐÃ ĐÓNG';
+    $('enabled').checked = s.enabled;
+    $('enabled-hint').textContent = s.enabled
+      ? 'Đang bật — quét sẽ chuyển tới GitHub' + (s.state === 'full' ? ' (nhưng đã hết lượt)' : '')
+      : 'Đang tắt — quét sẽ thấy trang "Mã QR đang tạm đóng"';
+    if (document.activeElement !== $('limit')) $('limit').value = s.limit;
+    document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === s.count_mode);
+    const unit = s.count_mode === 'device' ? 'thiết bị' : 'lượt';
+    $('used-text').textContent = s.limit ? `${s.used} / ${s.limit} ${unit}` : `${s.used} ${unit}`;
+    $('remain-text').textContent = s.limit ? `Còn ${s.remaining}` : 'Không giới hạn';
+    if ($('fold-limit-sum')) $('fold-limit-sum').textContent = s.limit ? `${s.used} / ${s.limit} ${unit}` : `${s.used} ${unit} · ∞`;
+    $('meter').style.width = s.limit ? Math.min(100, s.used / s.limit * 100) + '%' : '100%';
+    if ($('scan-url').textContent !== s.scan_url) $('qr-img').src = '/qr.svg?v=' + s.qr_ver;
+    $('scan-url').textContent = s.scan_url;
+    $('auto-rotate').checked = !!s.auto_rotate;
+    $('target-url').textContent = s.target_url;
+    $('k-devices').textContent = s.devices;
+    $('k-scans').textContent = s.scan_total;
+    $('k-denied').textContent = s.denied_total;
+    $('k-remain').textContent = s.limit ? s.remaining : '∞';
+    const onl = s.online_list || [];
+    $('k-online').textContent = s.online_now || 0;
+    const onlHtml = onl.length
+      ? onl.map(o => `<li title="${esc(o.loc)}"><span>${esc(o.device_name)}</span><span>${esc(o.loc.split(' (')[0])}</span></li>`).join('')
+      : '<li style="border:0;color:var(--muted-2)">Chưa có ai đang mở trang.</li>';
+    $('online-list').innerHTML = onlHtml;
+    $('store-warn').hidden = s.store !== 'tmp';
+    offset = s.server_now * 1000 - Date.now();
+    const isOwner = s.you_role === 'owner';
+    const displayName = s.you || 'Admin';
+    if ($('adm-prof-btn-name')) $('adm-prof-btn-name').textContent = displayName;
+    if ($('adm-prof-name')) $('adm-prof-name').textContent = displayName;
+    if ($('adm-prof-role')) $('adm-prof-role').textContent = isOwner ? 'Toàn quyền' : 'Thành viên';
+    if ($('adm-prof-ico')) {
+      $('adm-prof-ico').innerHTML = s.you_avatar
+        ? `<span class="avt avt-sm"><img src="${esc(s.you_avatar)}" alt=""></span>`
+        : (window.acvIcon ? acvIcon(isOwner ? 'crown' : 'edit') : '');
+    }
+    if ($('btn-open-add-key')) $('btn-open-add-key').hidden = !isOwner;
+    if ($('btn-open-add-user')) $('btn-open-add-user').hidden = !isOwner;
+    document.querySelectorAll('[data-owner-only]').forEach(b => { b.hidden = !isOwner; });
+    const activeBtn = document.querySelector('.admin-tab.is-active');
+    if (!isOwner && (!activeBtn || activeBtn.hidden)) switchTab('team');
+    if ($('key-form')) $('key-form').hidden = !isOwner;
+    const youHtml = `Bạn đang dùng: <b>${esc(s.you)}</b> <span class="role-badge ${isOwner ? 'owner' : ''}" style="margin-left:4px">${isOwner ? acvIcon('crown') + ' Toàn quyền' : acvIcon('edit') + ' Chỉ sửa Thành viên'}</span>`;
+    $('you').innerHTML = youHtml;
+    if ($('you-team')) $('you-team').innerHTML = isOwner ? '' : youHtml;
+    const fmtAgo = (sec) => {
+      sec = Math.max(0, Math.floor(sec));
+      if (sec < 60) return `${sec} giây`;
+      const m = Math.floor(sec / 60);
+      if (m < 60) return `${m} phút`;
+      const h = Math.floor(m / 60), rm = m % 60;
+      return rm ? `${h}g ${rm}p` : `${h} giờ`;
+    };
+    const ae = document.activeElement;
+    const keysBusy = deletingKeyId || (ae && $('keys').contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'));
+    if (!keysBusy) {
+      const nowS = s.server_now || (Date.now() / 1000);
+      const ownerCount = s.keys.filter(k => k.role === 'owner').length;
+      const kq = keySearchFilter.trim().toLowerCase();
+      const filteredKeys = s.keys.filter(k => {
+        if (keyFilter === 'online' && !k.online) return false;
+        if (keyFilter === 'owner' && k.role !== 'owner') return false;
+        if (keyFilter === 'editor' && k.role === 'owner') return false;
+        if (kq && !String(k.label || '').toLowerCase().includes(kq)) return false;
+        return true;
+      });
+      $('keys').innerHTML = filteredKeys.length ? filteredKeys.map(k => {
+        const dotCls = k.online ? 'online pulse' : 'offline';
+        const stTxt = k.online
+          ? `Đang online · ${fmtAgo(k.online_sec || 0)}`
+          : (k.last_seen ? `Offline · ${fmtAgo(nowS - k.last_seen)} trước` : 'Offline · chưa đăng nhập');
+        const isLastOwner = k.role === 'owner' && ownerCount <= 1;
+        const canDel = s.keys.length > 1 && !isLastOwner && (isOwner || k.is_me);
+        const roleCtrl = isOwner
+          ? `<select class="input role-sel" data-role-id="${esc(k.id)}" data-prev-role="${esc(k.role)}" title="Chọn quyền">
+               <option value="owner" ${k.role === 'owner' ? 'selected' : ''}>Toàn quyền</option>
+               <option value="editor" ${k.role !== 'owner' ? 'selected' : ''}>Chỉ sửa Thành viên</option>
+             </select>`
+          : `<span class="role-badge ${k.role === 'owner' ? 'owner' : ''}">${k.role === 'owner' ? acvIcon('crown') + ' Toàn quyền' : acvIcon('edit') + ' Chỉ sửa Thành viên'}</span>`;
+        const viewBtn = `<button class="btn btn-secondary btn-sm" type="button" data-kview="${esc(k.id)}">${acvIcon('eye')} Xem</button>`;
+        const logBtn = isOwner ? `<button class="btn btn-secondary btn-sm" type="button" data-klog="${esc(k.id)}">${acvIcon('scroll')} Log</button>` : '';
+        const studioChk = isOwner ? `<label class="studio-vis-chk" title="Hiện Admin này trong cột Thành viên ở Studio"><input type="checkbox" data-kstudio="${esc(k.id)}" ${k.show_in_studio ? 'checked' : ''}> Studio</label>` : '';
+        const avtHtml = k.avatar
+          ? `<span class="avt"><img src="${esc(k.avatar)}" alt=""></span>`
+          : `<span class="avt">${esc((k.label || 'A').slice(0, 2).toUpperCase())}</span>`;
+        return `
+        <li class="${k.is_me ? 'me' : ''}" data-kid="${esc(k.id)}">
+          <div class="key-top">
+            <div class="key-info">
+              ${avtHtml}
+              <div>
+                <span class="key-name-row"><span class="status-dot ${dotCls}" title="${k.online ? 'Đang online' : 'Offline'}"></span><span>${esc(k.label)}${k.username ? ` <code style="margin-left:4px;font-size:11.5px">@${esc(k.username)}</code>` : ''}${k.is_me ? ' <small style="color:var(--blue)">(Bạn)</small>' : ''}</span></span>
+                <span class="key-meta ${k.online ? 'is-on' : ''}">${esc(stTxt)}</span>
+              </div>
+            </div>
+            <div class="key-actions">
+              ${studioChk}
+              ${logBtn}
+              ${viewBtn}
+              ${roleCtrl}
+              ${canDel ? `<button class="btn btn-danger btn-sm" type="button" data-del="${esc(k.id)}" data-label="${esc(k.label)}" data-me="${k.is_me ? '1' : ''}">${k.is_me ? 'Xoá key của tôi' : 'Xoá'}</button>` : ''}
+            </div>
+          </div>
+        </li>`;
+      }).join('') : '<li style="color:var(--muted-2);font-weight:700">Không có Admin key nào phù hợp bộ lọc.</li>';
+      $('keys').querySelectorAll('[data-kstudio]').forEach(chk => chk.onchange = async () => {
+        const id = chk.dataset.kstudio, show = chk.checked;
+        try {
+          await api('/api/admin/key-studio-toggle', { id, show_in_studio: show });
+          await refresh();
+          syncAdminPresence();
+          toast(show ? 'Đã bật hiển thị Admin này trên Studio' : 'Đã ẩn Admin này khỏi Studio');
+        } catch (err) { chk.checked = !show; toast('Lỗi: ' + err.message); }
+      });
+      $('keys').querySelectorAll('[data-klog]').forEach(b => b.onclick = () => {
+        const item = (current.keys || []).find(x => x.id === b.dataset.klog);
+        if (item) openAccountLogModal(`Admin · ${item.label}`, item.history || []);
+      });
+      $('keys').querySelectorAll('[data-kview]').forEach(b => b.onclick = () => {
+        const item = (current.keys || []).find(x => x.id === b.dataset.kview);
+        if (item) openKeyInfoModal(item, nowS);
+      });
+      $('keys').querySelectorAll('[data-del]').forEach(b => b.onclick = () => openDelKey(b.dataset.del, b.dataset.label, b.dataset.me === '1'));
+      $('keys').querySelectorAll('[data-role-id]').forEach(sel => sel.onchange = async () => {
+        const id = sel.dataset.roleId, role = sel.value, prev = sel.dataset.prevRole;
+        try {
+          await api('/api/admin/key-role', { id, role });
+          sel.blur();
+          await refresh();
+          toast(role === 'owner' ? 'Đã cấp Toàn quyền' : 'Đã chuyển sang Chỉ sửa Thành viên');
+        } catch (err) {
+          sel.value = prev;
+          toast('Lỗi: ' + err.message);
+        }
+      });
+    }
+    if (isOwner) {
+      const rolesList = (s.roles && s.roles.length) ? s.roles : [
+        { id: 'annotator', name: 'Người gán nhãn', is_admin: false, builtin: true },
+        { id: 'reviewer', name: 'Người duyệt', is_admin: false, builtin: true },
+        { id: 'admin', name: 'Quản trị viên', is_admin: true, builtin: true },
+      ];
+      if ($('roles-list')) {
+        $('roles-list').innerHTML = rolesList.map(r => `
+          <span class="role-chip ${r.is_admin ? 'is-adm' : ''}">
+            ${r.is_admin ? acvIcon('crown') : acvIcon('user')}
+            <span>${esc(r.name)}</span>
+            ${r.builtin ? '<small style="font-size:10px;color:var(--muted)">Mặc định</small>' : `<button class="role-del" type="button" data-rdel="${esc(r.id)}" data-rname="${esc(r.name)}" title="Xoá vai trò">×</button>`}
+          </span>`).join('');
+        $('roles-list').querySelectorAll('[data-rdel]').forEach(b => b.onclick = async () => {
+          if (!(await window.acvConfirm(`Xoá vai trò "${b.dataset.rname}"? Các tài khoản đang dùng vai trò này sẽ chuyển về Người gán nhãn.`, { title: 'Xoá vai trò', okText: 'Xoá vai trò', danger: true }))) return;
+          try { await api('/api/admin/role-delete', { id: b.dataset.rdel }); await refresh(); toast('Đã xoá vai trò ' + b.dataset.rname); }
+          catch (err) { toast('Lỗi: ' + err.message); }
+        });
+      }
+      if ($('user-role-filter') && ae !== $('user-role-filter')) {
+        $('user-role-filter').innerHTML = '<option value="">Tất cả vai trò</option>'
+          + rolesList.map(r => `<option value="${esc(r.id)}" ${userRoleFilter === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+      }
+      if ($('ua-role') && ae !== $('ua-role')) {
+        const curUa = $('ua-role').value && $('ua-role').value !== '__add_role__' ? $('ua-role').value : 'annotator';
+        $('ua-role').innerHTML = rolesList.map(r => `<option value="${esc(r.id)}" ${curUa === r.id ? 'selected' : ''}>${esc(r.name)}${r.is_admin ? ' (Admin)' : ''}</option>`).join('')
+          + '<option value="__add_role__">+ Thêm vai trò mới...</option>';
+      }
+      const ulist = s.users || [];
+      const pendingCount = ulist.filter(u => u.status === 'pending').length;
+      const pBadge = $('tab-pending-badge');
+      if (pBadge) {
+        pBadge.hidden = pendingCount === 0;
+        pBadge.textContent = pendingCount + ' chờ duyệt';
+      }
+      const stMap = { pending: [acvIcon('hourglass') + ' Chờ duyệt', 'already'], approved: [acvIcon('check') + ' Đã duyệt', 'ok'], rejected: [acvIcon('x-circle') + ' Từ chối/Khoá', 'full'] };
+      const usersBusy = editingUserId || (ae && $('studio-users').contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'));
+      if (!usersBusy) {
+        const uq = userSearchFilter.trim().toLowerCase();
+        const filteredUsers = ulist.filter(u => {
+          if (userStatusFilter !== 'all' && u.status !== userStatusFilter) return false;
+          if (userRoleFilter && (u.role || 'annotator') !== userRoleFilter) return false;
+          if (uq && !(String(u.name || '').toLowerCase().includes(uq) || String(u.username || '').toLowerCase().includes(uq))) return false;
+          return true;
+        });
+        $('studio-users').innerHTML = filteredUsers.length ? filteredUsers.map(u => {
+          const [stLbl, stCls] = stMap[u.status] || [u.status, 'reset'];
+          const uRole = u.role || 'annotator';
+          const uAvt = u.avatar
+            ? `<span class="avt"><img src="${esc(u.avatar)}" alt=""></span>`
+            : `<span class="avt">${esc((u.name || u.username || 'U').slice(0, 2).toUpperCase())}</span>`;
+          const roleOpts = rolesList.map(r => `<option value="${esc(r.id)}" ${uRole === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')
+            + '<option value="__add_role__">+ Thêm vai trò mới...</option>';
+          return `<li class="${u.status === 'pending' ? 'me' : ''}" data-uid-row="${esc(u.id)}">
+            <div class="key-top">
+              <div class="key-info">
+                ${uAvt}
+                <div>
+                  <span>${esc(u.name)} <code style="margin-left:4px">@${esc(u.username)}</code><span class="tag status-mini ${stCls}">${stLbl}</span></span>
+                  <span class="key-meta">Đăng ký: ${esc(u.created_at || '—')}${u.reviewed_by ? ' · Duyệt bởi: ' + esc(u.reviewed_by) : ''}</span>
+                </div>
+              </div>
+              <div class="key-actions">
+                <select class="input role-sel" data-urole-id="${esc(u.id)}" data-prev-urole="${esc(uRole)}" title="Phân quyền">
+                  ${roleOpts}
+                </select>
+                <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}" data-uname="${esc(u.name)}" data-uavt="${esc(u.avatar || '')}">${acvIcon('edit')} Sửa</button>
+                ${u.status !== 'approved' ? `<button class="btn btn-primary btn-sm" type="button" data-uact="user-approve" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${acvIcon('check')} Duyệt</button>` : ''}
+                ${u.status !== 'rejected' ? `<button class="btn btn-secondary btn-sm" type="button" data-uact="user-reject" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${u.status === 'approved' ? acvIcon('lock') + ' Khoá' : acvIcon('x-circle') + ' Từ chối'}</button>` : ''}
+                <button class="btn btn-danger btn-sm" type="button" data-uact="user-delete" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">Xoá</button>
+              </div>
+            </div>
+          </li>`;
+        }).join('') : '<li style="color:var(--muted-2);font-weight:700">Không có tài khoản nào phù hợp bộ lọc.</li>';
+        $('studio-users').querySelectorAll('[data-urole-id]').forEach(sel => sel.onchange = async () => {
+          const id = sel.dataset.uroleId, role = sel.value, prev = sel.dataset.prevUrole;
+          if (role === '__add_role__') {
+            sel.value = prev;
+            openAddRoleModal({ type: 'user', id });
+            return;
+          }
+          try {
+            await api('/api/admin/user-update', { id, role });
+            sel.blur();
+            await refresh();
+            toast('Đã cập nhật phân quyền tài khoản');
+          } catch (err) { sel.value = prev; toast('Lỗi: ' + err.message); }
+        });
+        $('studio-users').querySelectorAll('[data-ulog]').forEach(b => b.onclick = () => {
+          const item = (current.users || []).find(x => x.id === b.dataset.ulog);
+          if (item) openAccountLogModal(`${item.name} (@${item.username})`, item.history || []);
+        });
+        $('studio-users').querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => openEditUser(b.dataset.uedit, b.dataset.uname, b.dataset.uavt));
+        $('studio-users').querySelectorAll('[data-uact]').forEach(b => b.onclick = async () => {
+          const act = b.dataset.uact, id = b.dataset.uid, uname = b.dataset.uname || 'tài khoản này';
+          if (act === 'user-approve') {
+            if (!(await window.acvConfirm(`Xác nhận duyệt tài khoản của ${uname} để truy cập AutoCVAT Studio?`, { title: 'Duyệt tài khoản', okText: 'Duyệt tài khoản' }))) return;
+          } else if (act === 'user-reject') {
+            if (!(await window.acvConfirm(`Khoá / từ chối tài khoản của ${uname}?\nNếu người dùng đang đăng nhập trên Studio sẽ bị đăng xuất ngay lập tức.`, { title: 'Khoá / Từ chối tài khoản', okText: 'Xác nhận khoá', danger: true }))) return;
+          } else if (act === 'user-delete') {
+            if (!(await window.acvConfirm(`Xoá vĩnh viễn tài khoản của ${uname}?`, { title: 'Xoá tài khoản', okText: 'Xoá tài khoản', danger: true }))) return;
+          }
+          try {
+            await api('/api/admin/' + act, { id });
+            await refresh();
+            syncAdminPresence();
+            toast(act === 'user-approve' ? 'Đã duyệt tài khoản' : act === 'user-reject' ? 'Đã khoá / từ chối tài khoản' : 'Đã xoá tài khoản');
+          } catch (err) { toast('Lỗi: ' + err.message); }
+        });
+      }
+
+      const al = s.audit || [];
+      if ($('audit-act-filter') && ae !== $('audit-act-filter')) {
+        const uniqActs = [...new Set(al.map(a => a.action).filter(Boolean))];
+        $('audit-act-filter').innerHTML = '<option value="">Tất cả hành động</option>'
+          + uniqActs.map(a => `<option value="${esc(a)}" ${auditActFilter === a ? 'selected' : ''}>${esc((AUDIT_ACT[a] || [a])[0])}</option>`).join('');
+      }
+      renderAuditLog(al);
+
+      renderStudioAnalytics(s);
+    }
+    if (s.team_notice && s.team_notice.ts && s.team_notice.ts !== lastNoticeTs) {
+      const n = s.team_notice;
+      if ($('tm-notice-msg')) {
+        $('tm-notice-msg').innerHTML = `${acvIcon('check')} <b>${esc(n.by || 'Ai đó')}</b> vừa cập nhật Thành viên (${esc(n.t || '')}): ${esc(n.detail || '')}`;
+        $('tm-notice').hidden = false;
+      }
+      if (lastNoticeTs > 0 && n.by && n.by !== s.you) {
+        toast(`${n.by} vừa cập nhật Thành viên: ${n.detail}`);
+      }
+      lastNoticeTs = n.ts;
+    }
+    if (s.team_rev && teamRev && s.team_rev !== teamRev) {
+      if (!teamDirty) {
+        loadTeam(true);
+      }
+    }
+    schedTick();
+    $('cur-sess').textContent = s.session_label || 'Phiên #1';
+    const fmtSess = (txt) => {
+      const m = String(txt || 'Phiên #1').match(/^(.+?)\s*(\(.+\))$/);
+      return m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(txt || 'Phiên #1');
+    };
+    const fmtDev = (l) => (l.device_name ? `${esc(l.device_name)} <code style="margin-left:4px">${esc(l.device)}</code>` : `<code>${esc(l.device)}</code>`)
+      + (l.specs ? `<div class="dev-spec">${esc(l.specs)}</div>` : '')
+      + (l.perf ? `<div class="dev-perf">${acvIcon('bolt')} ${esc(l.perf)}</div>` : '')
+      + (l.ux ? `<div class="dev-ux">${acvIcon('eye')} ${esc(l.ux)}</div>` : '')
+      + (l.err ? `<div class="dev-err">${acvIcon('alert')} ${esc(l.err)}</div>` : '');
+    const fmtAcc = (l) => l.account
+      ? `<b>${esc(l.account)}</b>${l.account_user ? ` <code style="font-size:11px">@${esc(l.account_user)}</code>` : ''}`
+      : '<span style="color:var(--muted-2)">Khách</span>';
+    $('log').innerHTML = s.log.length ? s.log.map(l => {
+      const extra = l.loc ? esc(l.loc) : esc(l.ua || '—');
+      return `<tr><td>${esc(l.t)}</td><td><span class="sess-pill">${fmtSess(l.session)}</span></td><td><span class="tag ${esc(l.result)}">${RESULT[l.result] || esc(l.result)}</span></td><td>${fmtAcc(l)}</td><td title="${esc(l.ua || '')}">${fmtDev(l)}</td><td class="ua" title="${esc(l.ua || '')}">${extra}</td></tr>`;
+    }).join('') : '<tr><td colspan="6" style="color:var(--muted-2)">Chưa có lượt quét nào.</td></tr>';
+    $('landing-qr-url').textContent = s.landing_qr_url || '';
+    $('k-landing').textContent = s.landing_scans || 0;
+    const effMode = s.site_mode || 'open';
+    document.querySelectorAll('input[name="site-mode"]').forEach(r => r.checked = r.value === effMode);
+    if (document.activeElement !== $('site-note')) $('site-note').value = s.site_note || '';
+    const lockBadge = $('tab-lock-badge');
+    if (lockBadge) {
+      lockBadge.hidden = !s.site_locked;
+      lockBadge.textContent = effMode === 'maintenance' ? 'BẢO TRÌ' : 'ĐANG KHOÁ';
+    }
+    siteTick();
+    renderLandingLog(s.landing_log || []);
+  }
+
+  function renderLandingLog(ll) {
+    const fmtDev = (l) => (l.device_name ? `${esc(l.device_name)} <code style="margin-left:4px">${esc(l.device)}</code>` : `<code>${esc(l.device)}</code>`)
+      + (l.specs ? `<div class="dev-spec">${esc(l.specs)}</div>` : '')
+      + (l.perf ? `<div class="dev-perf">${acvIcon('bolt')} ${esc(l.perf)}</div>` : '')
+      + (l.ux ? `<div class="dev-ux">${acvIcon('eye')} ${esc(l.ux)}</div>` : '')
+      + (l.err ? `<div class="dev-err">${acvIcon('alert')} ${esc(l.err)}</div>` : '');
+    const filtered = ll.filter(l => {
+      if (landingFilter === 'all') return true;
+      const src = l.source || 'qr';
+      return src === landingFilter;
+    });
+    $('landing-log').innerHTML = filtered.length ? filtered.map(l => {
+      const srcTag = l.source === 'studio'
+        ? '<span class="tag session">AutoCVAT Studio</span>'
+        : (l.source === 'web' ? '<span class="tag reset">Landing Web</span>' : '<span class="tag ok">Quét QR</span>');
+      const accHtml = l.account
+        ? `<b>${esc(l.account)}</b>${l.account_user ? ` <code style="font-size:11px">@${esc(l.account_user)}</code>` : ''}`
+        : '<span style="color:var(--muted-2)">Khách</span>';
+      return `<tr><td>${esc(l.t)}</td><td>${srcTag}</td><td>${accHtml}</td><td title="${esc(l.ua || '')}">${fmtDev(l)}</td><td class="ua" title="${esc(l.ua || '')}">${esc(l.loc || l.ua || '—')}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" style="color:var(--muted-2)">Không có lượt truy cập phù hợp bộ lọc.</td></tr>';
+  }
+  document.querySelectorAll('[data-qrbox]').forEach(btn => btn.addEventListener('click', () => {
+    const mode = btn.dataset.qrbox;
+    document.querySelectorAll('[data-qrbox]').forEach(b => b.classList.toggle('is-active', b === btn));
+    if ($('qr-box-github')) $('qr-box-github').hidden = mode !== 'github';
+    if ($('qr-box-landing')) $('qr-box-landing').hidden = mode !== 'landing';
+  }));
+  document.querySelectorAll('[data-sublog]').forEach(btn => btn.addEventListener('click', () => {
+    const mode = btn.dataset.sublog;
+    document.querySelectorAll('[data-sublog]').forEach(b => b.classList.toggle('is-active', b === btn));
+    if ($('sublog-pane-landing')) $('sublog-pane-landing').hidden = mode !== 'landing';
+    if ($('sublog-pane-qr')) $('sublog-pane-qr').hidden = mode !== 'qr';
+    if ($('sublog-actions-landing')) $('sublog-actions-landing').hidden = mode !== 'landing';
+    if ($('sublog-actions-qr')) $('sublog-actions-qr').hidden = mode !== 'qr';
+    if ($('cur-sess')) $('cur-sess').hidden = mode !== 'qr';
+  }));
+  document.querySelectorAll('[data-lfilter]').forEach(btn => btn.addEventListener('click', () => {
+    landingFilter = btn.dataset.lfilter;
+    document.querySelectorAll('[data-lfilter]').forEach(b => b.classList.toggle('is-active', b === btn));
+    if (current) renderLandingLog(current.landing_log || []);
+  }));
+
+  const NAV_ACTIONS = new Set([
+    'Chuyển bước', 'Mở ảnh', 'Chọn ảnh danh sách', 'Chuyển ảnh / box',
+    'Mở mục nâng cao', 'Cuộn trang', 'Rời / Quay lại tab', 'Tìm ảnh', 'Điều khiển xem ảnh',
+  ]);
+  const INTERACTION_ACTIONS = new Set([
+    'Hover thành viên', 'Hover chức năng', 'Nhấn nút', 'Đổi tuỳ chọn',
+    'Chọn tuyến', 'Thao tác box', 'Chọn box trên ảnh', 'Vùng nghi thiếu',
+    'Bỏ tệp đã chọn', 'Nhập tên dataset', 'Nhập ghi chú duyệt', 'Phím tắt', 'Xem ảnh đại diện',
+  ]);
+  function classifyAction(act) {
+    if (NAV_ACTIONS.has(act)) return 'navigation';
+    if (INTERACTION_ACTIONS.has(act)) return 'interaction';
+    return 'feature';
+  }
+  const CAT_LABEL = { feature: ['Chức năng', 'ok'], navigation: ['Điều hướng', 'reset'], interaction: ['Thao tác', 'session'] };
+  function evStatus(ev) {
+    const s = ev && ev.status;
+    if (s === 'ok' || s === 'error' || s === 'unknown') return s;
+    return String((ev && ev.action) || '').startsWith('Lỗi') ? 'error' : 'ok';
+  }
+
+  let pieMode = 'features';
+  let lastFilteredEvs = [];
+  let pieHoveredIdx = -1;
+
+  function renderStudioAnalytics(s) {
+    const allEvs = (s && s.studio_events) || [];
+    const sel = $('an-act-filter');
+    if (sel && document.activeElement !== sel) {
+      const uniqActs = [...new Set(allEvs.map(x => x.action).filter(Boolean))].sort();
+      sel.innerHTML = '<option value="">Tất cả hoạt động</option>' + uniqActs.map(a => `<option value="${esc(a)}" ${anActFilter === a ? 'selected' : ''}>${esc(a)}</option>`).join('');
+    }
+    const q = anUserFilter.trim().toLowerCase();
+    const filtered = allEvs.filter(ev => {
+      if (anCatFilter && classifyAction(ev.action) !== anCatFilter) return false;
+      if (anStatusFilter && evStatus(ev) !== anStatusFilter) return false;
+      if (anActFilter && ev.action !== anActFilter) return false;
+      if (q && !(String(ev.user || '').toLowerCase().includes(q) || String(ev.username || '').toLowerCase().includes(q) || String(ev.detail || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+    lastFilteredEvs = filtered;
+
+    const hasFilter = Boolean(anCatFilter || anStatusFilter || anActFilter || q);
+    if ($('btn-an-clear-filter')) $('btn-an-clear-filter').hidden = !hasFilter;
+    document.querySelectorAll('[data-kpi-status]').forEach(el => el.classList.toggle('is-active', el.dataset.kpiStatus === anStatusFilter));
+
+    // Recompute ALL KPIs & charts synchronously from the filtered event set
+    const byActMap = {}, byUsrMap = {}, byDayMap = {};
+    const byRoute = { Full: 0, Hybrid: 0, Manual: 0 };
+    let uploads = 0, scores = 0, drafts = 0, cvat = 0, clicks = 0, hovers = 0;
+    let okCnt = 0, errCnt = 0, unkCnt = 0, msSum = 0, msCnt = 0;
+    for (const ev of filtered) {
+      const act = ev.action || 'Khác';
+      byActMap[act] = (byActMap[act] || 0) + 1;
+      const usr = ev.user || 'Ẩn danh';
+      byUsrMap[usr] = (byUsrMap[usr] || 0) + 1;
+      const day = ev.day || String(ev.t || '').slice(0, 10);
+      if (day) byDayMap[day] = (byDayMap[day] || 0) + 1;
+      if (ev.route && byRoute[ev.route] !== undefined) byRoute[ev.route] += 1;
+      if (act === 'Tải dataset' || act === 'Nhập từ CVAT') uploads += 1;
+      if (act === 'Chấm điểm ảnh' || act === 'Chấm toàn bộ') scores += 1;
+      if (act === 'Lưu bản nháp') drafts += 1;
+      if (act === 'Gửi CVAT') cvat += 1;
+      if (['Nhấn nút', 'Đổi tuỳ chọn', 'Phím tắt', 'Thao tác box', 'Chọn box trên ảnh'].includes(act)) clicks += 1;
+      if (act === 'Hover chức năng' || act === 'Hover thành viên') hovers += 1;
+      const stv = evStatus(ev);
+      if (stv === 'error') errCnt += 1;
+      else if (stv === 'unknown') unkCnt += 1;
+      else okCnt += 1;
+      if (typeof ev.duration_ms === 'number') { msSum += ev.duration_ms; msCnt += 1; }
+    }
+
+    if ($('an-total')) $('an-total').textContent = filtered.length;
+    if ($('an-uploads')) $('an-uploads').textContent = uploads;
+    if ($('an-scores')) $('an-scores').textContent = scores;
+    if ($('an-drafts')) $('an-drafts').textContent = `${drafts} / ${cvat}`;
+    if ($('an-ok')) $('an-ok').textContent = okCnt;
+    if ($('an-err')) $('an-err').textContent = errCnt;
+    if ($('an-unk')) $('an-unk').textContent = unkCnt;
+    const avgSec = msCnt ? ((msSum / msCnt) / 1000).toFixed(2) : '0.00';
+    if ($('an-ui-clicks')) $('an-ui-clicks').textContent = `${clicks} / ${hovers}`;
+    if ($('an-avg-sec')) $('an-avg-sec').textContent = `Click UI / Hover · TB ${avgSec}s`;
+
+    const byAct = Object.entries(byActMap).map(([action, count]) => ({ action, count })).sort((a, b) => b.count - a.count);
+    const maxAct = Math.max(1, ...byAct.map(x => x.count));
+    if ($('an-by-action')) {
+      $('an-by-action').innerHTML = byAct.length ? byAct.map((x, idx) => {
+        const pct = Math.max(4, Math.round(x.count / maxAct * 100));
+        const cls = ['', 'c-blue', 'c-green', 'c-purple'][idx % 4];
+        return `<div class="bar-row"><span class="bar-lbl" title="${esc(x.action)}">${esc(x.action)}</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div><span class="bar-val">${x.count}</span></div>`;
+      }).join('') : '<div style="color:var(--muted-2);font-size:13px">Không có dữ liệu phù hợp bộ lọc.</div>';
+    }
+
+    const baseDays = (s && s.studio_stats && s.studio_stats.days7) || [];
+    const days = baseDays.map(d => ({ day: d.day, full_day: d.full_day, count: byDayMap[d.full_day] || 0 }));
+    const maxDay = Math.max(1, ...days.map(x => x.count));
+    if ($('an-days7')) {
+      $('an-days7').innerHTML = days.map(d => {
+        const h = d.count ? Math.max(14, Math.round(d.count / maxDay * 175)) : 4;
+        return `<div class="col-item" title="${esc(d.full_day)}: ${d.count} sự kiện"><span class="col-val">${d.count}</span><div class="col-bar" style="height:${h}px"></div><span class="col-lbl">${esc(d.day)}</span></div>`;
+      }).join('');
+    }
+
+    if ($('an-r-full')) $('an-r-full').textContent = byRoute.Full || 0;
+    if ($('an-r-hybrid')) $('an-r-hybrid').textContent = byRoute.Hybrid || 0;
+    if ($('an-r-manual')) $('an-r-manual').textContent = byRoute.Manual || 0;
+
+    const users = Object.entries(byUsrMap).map(([user, count]) => ({ user, count })).sort((a, b) => b.count - a.count);
+    const maxUsr = Math.max(1, ...users.map(x => x.count));
+    if ($('an-top-users')) {
+      $('an-top-users').innerHTML = users.length ? users.map(u => {
+        const pct = Math.max(4, Math.round(u.count / maxUsr * 100));
+        return `<div class="bar-row"><span class="bar-lbl" title="${esc(u.user)}">${esc(u.user)}</span><div class="bar-track"><div class="bar-fill c-green" style="width:${pct}%"></div></div><span class="bar-val">${u.count}</span></div>`;
+      }).join('') : '<div style="color:var(--muted-2);font-size:13px">Không có người dùng phù hợp bộ lọc.</div>';
+    }
+
+    renderInteractivePie(filtered);
+    renderStudioEventTable(filtered);
+  }
+
+  document.querySelectorAll('[data-piemode]').forEach(btn => btn.addEventListener('click', () => {
+    pieMode = btn.dataset.piemode;
+    pieHoveredIdx = -1;
+    document.querySelectorAll('[data-piemode]').forEach(b => b.classList.toggle('is-active', b === btn));
+    renderInteractivePie(lastFilteredEvs);
+  }));
+
+  function renderInteractivePie(evs) {
+    const slicesG = $('an-pie-slices'), leaderG = $('an-pie-leader'), tip = $('an-pie-tip'), legEl = $('an-pie-legend');
+    const cVal = $('an-pie-cval'), cLbl = $('an-pie-clbl'), stage = $('an-pie-stage');
+    if (!slicesG || !leaderG || !tip || !cVal || !cLbl) return;
+    if (pieHoveredIdx >= 0) return;
+
+    const modeMap = { features: ['feature', 'chức năng'], navigation: ['navigation', 'điều hướng'], interactions: ['interaction', 'thao tác'] };
+    const [targetCat, modeLbl] = modeMap[pieMode] || ['feature', 'chức năng'];
+    const counts = {};
+    for (const ev of (evs || [])) {
+      const act = ev.action || 'Khác';
+      if (classifyAction(act) !== targetCat) continue;
+      // Chế độ Chức năng chỉ hiển thị các chức năng chạy xong luồng thành công
+      if (pieMode === 'features' && evStatus(ev) !== 'ok') continue;
+      counts[act] = (counts[act] || 0) + 1;
+    }
+    const filtered = Object.entries(counts).map(([action, count]) => ({ action, count })).sort((a, b) => b.count - a.count);
+    const total = filtered.reduce((a, b) => a + b.count, 0);
+    cVal.textContent = total;
+    cLbl.textContent = modeLbl;
+    leaderG.innerHTML = '';
+    tip.hidden = true;
+
+    const cx = 140, cy = 106, R = 86, r = 46;
+    if (!total) {
+      slicesG.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#f1f5f9" stroke="#000" stroke-width="2.2"></circle>`;
+      if (legEl) legEl.innerHTML = `<div style="color:var(--muted-2);font-size:12px">${pieMode === 'features' ? 'Chưa có chức năng nào chạy xong luồng thành công.' : 'Chưa có dữ liệu phù hợp.'}</div>`;
+      return;
+    }
+
+    const PALETTE = ['#fbbf24', '#60a5fa', '#4ade80', '#c084fc', '#fb7185', '#38bdf8', '#f97316', '#cbd5e1'];
+    const items = filtered.slice(0, 7);
+    const rest = filtered.slice(7).reduce((a, b) => a + b.count, 0);
+    if (rest > 0) items.push({ action: 'Khác', count: rest });
+
+    const polar = (rad, ang) => [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)];
+    let angle = -Math.PI / 2;
+    const meta = [];
+
+    slicesG.innerHTML = items.map((sl, idx) => {
+      const frac = sl.count / total;
+      const sweep = frac * Math.PI * 2;
+      const a0 = angle, a1 = angle + sweep, mid = a0 + sweep / 2;
+      angle = a1;
+      const col = PALETTE[idx % PALETTE.length];
+      let d;
+      if (frac >= 0.9999) {
+        d = `M ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx} ${cy + R} A ${R} ${R} 0 1 1 ${cx} ${cy - R} Z `
+          + `M ${cx} ${cy - r} A ${r} ${r} 0 1 0 ${cx} ${cy + r} A ${r} ${r} 0 1 0 ${cx} ${cy - r} Z`;
+      } else {
+        const [x0, y0] = polar(R, a0), [x1, y1] = polar(R, a1);
+        const [ix0, iy0] = polar(r, a1), [ix1, iy1] = polar(r, a0);
+        const large = sweep > Math.PI ? 1 : 0;
+        d = `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${R} ${R} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} `
+          + `L ${ix0.toFixed(2)} ${iy0.toFixed(2)} A ${r} ${r} 0 ${large} 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)} Z`;
+      }
+      meta.push({ sl, col, mid, pct: Math.round(frac * 100) });
+      return `<path class="pie-slice" data-sidx="${idx}" d="${d}" fill="${col}" stroke="#000" stroke-width="2" stroke-linejoin="round"></path>`;
+    }).join('');
+
+    const activateSlice = (idx) => {
+      const m = meta[idx];
+      const pathEl = slicesG.querySelector(`.pie-slice[data-sidx="${idx}"]`);
+      if (!m || !pathEl) return;
+      pieHoveredIdx = idx;
+      slicesG.querySelectorAll('.pie-slice').forEach(p => { p.style.transform = ''; });
+      const dx = Math.cos(m.mid) * 5, dy = Math.sin(m.mid) * 5;
+      pathEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      cVal.textContent = m.pct + '%';
+      cLbl.textContent = m.sl.count + ' lượt';
+
+      const [sx, sy] = polar(R + 4, m.mid);
+      const [ex, ey] = polar(R + 18, m.mid);
+      const isRight = Math.cos(m.mid) >= 0;
+      const hx = isRight ? Math.min(272, ex + 18) : Math.max(8, ex - 18);
+      leaderG.innerHTML = `<polyline points="${sx.toFixed(1)},${sy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${hx.toFixed(1)},${ey.toFixed(1)}" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>`
+        + `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.5" fill="${m.col}" stroke="#000" stroke-width="1.8"></circle>`
+        + `<circle cx="${hx.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.5" fill="#000"></circle>`;
+
+      tip.innerHTML = `<div class="pie-tip-row"><span class="pie-swatch" style="background:${m.col}"></span><span>${esc(m.sl.action)}</span></div><div class="pie-tip-sub">${m.sl.count} lượt · ${m.pct}% (${modeLbl})</div>`;
+      tip.hidden = false;
+      const svgRect = $('an-pie-svg').getBoundingClientRect();
+      const stRect = stage.getBoundingClientRect();
+      const px = (svgRect.left - stRect.left) + (hx / 280) * svgRect.width;
+      const py = (svgRect.top - stRect.top) + (ey / 212) * svgRect.height;
+      const tw = tip.offsetWidth || 145, th = tip.offsetHeight || 48;
+      let left = isRight ? Math.min(stRect.width - tw - 4, px + 4) : Math.max(4, px - tw - 4);
+      let top = Math.min(stRect.height - th - 4, Math.max(4, py - th / 2));
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    };
+    const clearSlice = () => {
+      pieHoveredIdx = -1;
+      slicesG.querySelectorAll('.pie-slice').forEach(p => { p.style.transform = ''; });
+      leaderG.innerHTML = '';
+      tip.hidden = true;
+      cVal.textContent = total;
+      cLbl.textContent = modeLbl;
+    };
+
+    slicesG.querySelectorAll('.pie-slice').forEach(pathEl => {
+      const idx = Number(pathEl.dataset.sidx);
+      pathEl.addEventListener('mouseenter', () => activateSlice(idx));
+      pathEl.addEventListener('mouseleave', clearSlice);
+    });
+    if (legEl) {
+      legEl.innerHTML = meta.map((m, idx) =>
+        `<div class="pie-leg-row" data-lidx="${idx}"><span class="pie-leg-l"><span class="pie-swatch" style="background:${m.col}"></span><span title="${esc(m.sl.action)}">${esc(m.sl.action)}</span></span><span>${m.sl.count} (${m.pct}%)</span></div>`
+      ).join('');
+      legEl.querySelectorAll('.pie-leg-row').forEach(row => {
+        const idx = Number(row.dataset.lidx);
+        row.addEventListener('mouseenter', () => activateSlice(idx));
+        row.addEventListener('mouseleave', clearSlice);
+      });
+    }
+  }
+
+  function renderStudioEventTable(list) {
+    const tb = $('studio-ev-log');
+    if (!tb) return;
+    const rtCls = { Full: 'ok', Hybrid: 'already', Manual: 'full' };
+    const stMap = { ok: ['Thành công', 'ok'], error: ['Thất bại', 'full'], unknown: ['Không rõ', 'already'] };
+    tb.innerHTML = list.length ? list.map(ev => {
+      const rtHtml = ev.route ? `<span class="tag ${rtCls[ev.route] || 'reset'}">${esc(ev.route)}</span>` : '—';
+      const uLabel = ev.username ? `<b>${esc(ev.user || ev.username)}</b> <code style="font-size:11px">@${esc(ev.username)}</code>` : `<b>${esc(ev.user || 'Ẩn danh')}</b>`;
+      const actStr = String(ev.action || '');
+      const cat = classifyAction(actStr);
+      const [catLbl, catCls] = CAT_LABEL[cat] || ['Chức năng', 'ok'];
+      const stVal = evStatus(ev);
+      const [stTxt, stCls] = stMap[stVal] || ['Không rõ', 'already'];
+      const actCls = stVal === 'error' ? 'full'
+        : (['Tải dataset', 'Lưu bản nháp', 'Gửi CVAT', 'Nhập từ CVAT'].includes(actStr) ? 'ok'
+        : (['Chọn tệp ảnh', 'Chọn tệp nhãn', 'Kéo thả tệp', 'Bấm tải lên'].includes(actStr) ? 'already' : 'session'));
+      const durHtml = (ev.duration_ms !== undefined && ev.duration_ms !== null)
+        ? `<span class="ms-pill ${ev.duration_ms >= 3000 ? 'is-slow' : ''}" title="${ev.duration_ms} ms">${(ev.duration_ms / 1000).toFixed(2)}s</span>`
+        : '<span style="color:var(--muted-2)">—</span>';
+      return `<tr><td style="white-space:nowrap">${esc(ev.t)}</td><td>${uLabel}</td><td><span class="tag ${catCls}">${catLbl}</span></td><td><span class="tag ${actCls}">${esc(ev.action)}</span></td><td><span class="tag ${stCls}">${stTxt}</span></td><td style="white-space:nowrap">${durHtml}</td><td>${rtHtml}</td><td>${esc(ev.detail || '—')}</td></tr>`;
+    }).join('') : '<tr><td colspan="8" style="color:var(--muted-2)">Không có hoạt động nào phù hợp bộ lọc.</td></tr>';
+  }
+  const triggerAnalyticsFilter = () => { if (current) renderStudioAnalytics(current); };
+  if ($('an-cat-filter')) $('an-cat-filter').addEventListener('change', (e) => { anCatFilter = e.target.value; triggerAnalyticsFilter(); });
+  if ($('an-status-filter')) $('an-status-filter').addEventListener('change', (e) => { anStatusFilter = e.target.value; triggerAnalyticsFilter(); });
+  if ($('an-act-filter')) $('an-act-filter').addEventListener('change', (e) => { anActFilter = e.target.value; triggerAnalyticsFilter(); });
+  if ($('an-user-filter')) $('an-user-filter').addEventListener('input', (e) => { anUserFilter = e.target.value; triggerAnalyticsFilter(); });
+  if ($('btn-an-clear-filter')) $('btn-an-clear-filter').onclick = () => {
+    anCatFilter = ''; anStatusFilter = ''; anActFilter = ''; anUserFilter = '';
+    if ($('an-cat-filter')) $('an-cat-filter').value = '';
+    if ($('an-status-filter')) $('an-status-filter').value = '';
+    if ($('an-act-filter')) $('an-act-filter').value = '';
+    if ($('an-user-filter')) $('an-user-filter').value = '';
+    triggerAnalyticsFilter();
+  };
+  document.querySelectorAll('[data-kpi-status]').forEach(el => el.addEventListener('click', () => {
+    const val = el.dataset.kpiStatus;
+    anStatusFilter = (anStatusFilter === val) ? '' : val;
+    if ($('an-status-filter')) $('an-status-filter').value = anStatusFilter;
+    triggerAnalyticsFilter();
+  }));
+  if ($('btn-export-studio')) $('btn-export-studio').onclick = () => {
+    if (!lastFilteredEvs.length) return toast('Chưa có dữ liệu hoạt động Studio');
+    const stLbl = { ok: 'Thành công', error: 'Thất bại', unknown: 'Không rõ' };
+    downloadCsv('autocvat_studio_events.csv', ['Thoi_gian', 'Nguoi_dung', 'Username', 'Phan_loai', 'Hoat_dong', 'Ket_qua', 'Phan_hoi_giay', 'Tuyen', 'Chi_tiet'],
+      lastFilteredEvs.map(ev => [ev.t, ev.user || '', ev.username || '', (CAT_LABEL[classifyAction(ev.action)] || ['Chức năng'])[0], ev.action || '', stLbl[evStatus(ev)] || 'Thành công', ev.duration_ms != null ? (ev.duration_ms / 1000).toFixed(2) : '', ev.route || '', ev.detail || '']));
+  };
+  if ($('role-add-form')) $('role-add-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('role-new-name').value.trim();
+    const is_admin = $('role-new-is-admin').checked;
+    if (!name) return toast('Vui lòng nhập tên vai trò mới');
+    try {
+      const res = await api('/api/admin/role-add', { name, is_admin });
+      const newRoleId = res.role && res.role.id;
+      $('role-new-name').value = '';
+      $('role-new-is-admin').checked = false;
+      $('modal-add-role').hidden = true;
+      if (newRoleId && pendingRoleTarget && pendingRoleTarget.type === 'user') {
+        await api('/api/admin/user-update', { id: pendingRoleTarget.id, role: newRoleId });
+      }
+      await refresh();
+      if (newRoleId && pendingRoleTarget && pendingRoleTarget.type === 'ua-select' && $('ua-role')) {
+        $('ua-role').value = newRoleId;
+      }
+      pendingRoleTarget = null;
+      toast('Đã thêm vai trò ' + name);
+    } catch (err) { toast('Lỗi: ' + err.message); }
+  });
+
+  function openAddRoleModal(target) {
+    pendingRoleTarget = target || null;
+    $('role-new-name').value = '';
+    $('role-new-is-admin').checked = false;
+    $('modal-add-role').hidden = false;
+    $('role-new-name').focus();
+  }
+  if ($('ua-role')) $('ua-role').addEventListener('change', () => {
+    if ($('ua-role').value === '__add_role__') {
+      $('ua-role').value = 'annotator';
+      openAddRoleModal({ type: 'ua-select' });
+    }
+  });
+
+  function closeKeyInfoModal() {
+    clearInterval(kinfoTimer);
+    kinfoTimer = null;
+    if ($('modal-key-info')) $('modal-key-info').hidden = true;
+    if ($('kinfo-content')) $('kinfo-content').innerHTML = '';
+  }
+  function openKeyInfoModal(k, nowS) {
+    clearInterval(kinfoTimer);
+    const avt = k.avatar
+      ? `<span class="avt" style="width:52px;height:52px"><img src="${esc(k.avatar)}" alt=""></span>`
+      : `<span class="avt" style="width:52px;height:52px;font-size:16px">${esc((k.label || 'A').slice(0, 2).toUpperCase())}</span>`;
+    const roleTxt = k.role === 'owner' ? (acvIcon('crown') + ' Toàn quyền') : (acvIcon('edit') + ' Chỉ sửa Thành viên');
+    const stTxt = k.online ? 'Đang trực tuyến' : (k.last_seen ? 'Ngoại tuyến' : 'Chưa đăng nhập');
+    const secretBlock = (k.is_me && k.secret)
+      ? `<div>
+           <span class="label">Admin Key (chỉ hiển thị cho tài khoản của bạn)</span>
+           <div class="kinfo-secret">
+             <code>${esc(k.secret)}</code>
+             <button class="btn btn-secondary btn-sm" type="button" id="btn-kinfo-copy">${acvIcon('copy')} Copy</button>
+           </div>
+         </div>`
+      : `<div style="font-size:12.5px;color:var(--muted);font-weight:700">Vì lý do bảo mật, mã Admin Key chỉ hiển thị khi bạn xem tài khoản của chính mình.</div>`;
+    $('kinfo-content').innerHTML = `
+      <div class="kinfo-head">
+        ${avt}
+        <div>
+          <div style="font-size:16px;font-weight:800">${esc(k.label)}${k.is_me ? ' <small style="color:var(--blue)">(Bạn)</small>' : ''}</div>
+          <div style="margin-top:4px"><span class="role-badge ${k.role === 'owner' ? 'owner' : ''}">${roleTxt}</span></div>
+        </div>
+      </div>
+      <div class="kinfo-row"><span>ID đăng nhập</span><code>@${esc(k.username || k.id)}</code></div>
+      <div class="kinfo-row"><span>Mã định danh</span><code>${esc(k.id)}</code></div>
+      <div class="kinfo-row"><span>Trạng thái</span><b style="color:${k.online ? '#047857' : 'var(--muted)'}">${stTxt}</b></div>
+      ${secretBlock}`;
+    if ($('btn-kinfo-copy')) $('btn-kinfo-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(k.secret); toast('Đã copy Admin Key'); }
+      catch { toast('Không thể copy tự động'); }
+    };
+    kinfoLeft = 30;
+    $('kinfo-sec').textContent = '30s';
+    $('kinfo-bar-fill').style.width = '100%';
+    $('modal-key-info').hidden = false;
+    kinfoTimer = setInterval(() => {
+      kinfoLeft -= 1;
+      if (kinfoLeft <= 0) {
+        closeKeyInfoModal();
+        toast('Đã tự động đóng thông tin tài khoản Admin sau 30 giây');
+        return;
+      }
+      $('kinfo-sec').textContent = kinfoLeft + 's';
+      $('kinfo-bar-fill').style.width = Math.round(kinfoLeft / 30 * 100) + '%';
+    }, 1000);
+  }
+  if ($('btn-close-key-info')) $('btn-close-key-info').onclick = closeKeyInfoModal;
+  if ($('modal-key-info')) $('modal-key-info').addEventListener('click', (e) => { if (e.target === $('modal-key-info')) closeKeyInfoModal(); });
+
+  function renderAuditLog(al) {
+    const q = auditSearchFilter.trim().toLowerCase();
+    const list = al.filter(a => {
+      if (auditActFilter && a.action !== auditActFilter) return false;
+      if (auditRoleFilter && (a.role === 'owner' ? 'owner' : 'editor') !== auditRoleFilter) return false;
+      if (q && !(String(a.who || '').toLowerCase().includes(q) || String(a.detail || '').toLowerCase().includes(q) || String(a.action || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+    $('audit-log').innerHTML = list.length ? list.map(a => {
+      const [lbl, cls] = AUDIT_ACT[a.action] || [a.action, 'reset'];
+      const rBadge = a.role === 'owner'
+        ? '<span class="role-badge owner" style="margin-left:4px;font-size:10px;padding:1px 5px">Toàn quyền</span>'
+        : '<span class="role-badge" style="margin-left:4px;font-size:10px;padding:1px 5px">Thành viên</span>';
+      return `<tr><td style="white-space:nowrap">${esc(a.t)}</td><td><b>${esc(a.who)}</b>${rBadge}</td><td><span class="tag ${cls}">${esc(lbl)}</span></td><td>${esc(a.detail || '—')}</td></tr>`;
+    }).join('') : '<tr><td colspan="4" style="color:var(--muted-2)">Không có thao tác nào phù hợp bộ lọc.</td></tr>';
+  }
+
+  document.querySelectorAll('[data-ufilter]').forEach(btn => btn.addEventListener('click', () => {
+    userStatusFilter = btn.dataset.ufilter;
+    document.querySelectorAll('[data-ufilter]').forEach(b => b.classList.toggle('is-active', b === btn));
+    if (current) paint(current);
+  }));
+  if ($('user-role-filter')) $('user-role-filter').addEventListener('change', (e) => { userRoleFilter = e.target.value; if (current) paint(current); });
+  if ($('user-search-filter')) $('user-search-filter').addEventListener('input', (e) => { userSearchFilter = e.target.value; if (current) paint(current); });
+
+  document.querySelectorAll('[data-kfilter]').forEach(btn => btn.addEventListener('click', () => {
+    keyFilter = btn.dataset.kfilter;
+    document.querySelectorAll('[data-kfilter]').forEach(b => b.classList.toggle('is-active', b === btn));
+    if (current) paint(current);
+  }));
+  if ($('key-search-filter')) $('key-search-filter').addEventListener('input', (e) => { keySearchFilter = e.target.value; if (current) paint(current); });
+
+  if ($('audit-act-filter')) $('audit-act-filter').addEventListener('change', (e) => { auditActFilter = e.target.value; if (current) renderAuditLog(current.audit || []); });
+  if ($('audit-role-filter')) $('audit-role-filter').addEventListener('change', (e) => { auditRoleFilter = e.target.value; if (current) renderAuditLog(current.audit || []); });
+  if ($('audit-search-filter')) $('audit-search-filter').addEventListener('input', (e) => { auditSearchFilter = e.target.value; if (current) renderAuditLog(current.audit || []); });
+
+  async function refresh() { try { paint(await api('/api/admin/state')); } catch (e) { /* bỏ qua */ } }
+  async function update(body, msg) {
+    try { await api('/api/admin/state', body); await refresh(); toast(msg); }
+    catch (e) { toast('Lỗi: ' + e.message); refresh(); }
+  }
+
+  function showPanel(on) {
+    $('panel').hidden = !on; $('login').hidden = on; $('setup').hidden = true;
+    $('profile-menu').hidden = !on;
+    if ($('presence-rail')) $('presence-rail').hidden = !on;
+    if (!on && $('profile-dd')) $('profile-dd').hidden = true;
+    if (on) syncAdminPresence();
+  }
+  function showSetup() {
+    $('panel').hidden = true; $('login').hidden = true; $('setup').hidden = false;
+    $('profile-menu').hidden = true;
+    if ($('presence-rail')) $('presence-rail').hidden = true;
+  }
+  if ($('profile-btn') && $('profile-dd')) {
+    $('profile-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = $('profile-dd').hidden;
+      $('profile-dd').hidden = !willOpen;
+      $('profile-btn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if ($('profile-menu') && !$('profile-menu').contains(e.target)) {
+        $('profile-dd').hidden = true;
+        $('profile-btn').setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        $('profile-dd').hidden = true;
+        $('profile-btn').setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  $('setup').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const k1 = $('new-key').value, k2 = $('new-key2').value;
+    if (k1.length < 6) return $('setup-err').textContent = 'Admin key cần ít nhất 6 ký tự.';
+    if (k1 !== k2) return $('setup-err').textContent = 'Hai lần nhập không khớp.';
+    const r = await fetch('/api/admin/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: k1 }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return $('setup-err').textContent = d.error || 'Lỗi thiết lập';
+    key = k1; sessionStorage.setItem(KEY_STORE, key);
+    paint(await api('/api/admin/state')); showPanel(true); toast('Đã tạo admin key');
+  });
+  function logout() {
+    const oldKey = key;
+    key = ''; sessionStorage.removeItem(KEY_STORE);
+    fetch('/api/logout', { method: 'POST', headers: oldKey ? { 'X-Admin-Key': oldKey } : {} }).catch(() => {});
+    showPanel(false);
+  }
+  async function confirmLogout() {
+    if ($('profile-dd')) $('profile-dd').hidden = true;
+    if ($('profile-btn')) $('profile-btn').setAttribute('aria-expanded', 'false');
+    if (window.acvConfirm) {
+      const ok = await window.acvConfirm('Bạn có chắc muốn đăng xuất khỏi trang Quản trị Admin?', {
+        title: 'Xác nhận đăng xuất',
+        icon: 'lock',
+        okText: 'Đăng xuất',
+        cancelText: 'Ở lại',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    logout();
+  }
+
+  $('login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    key = $('key').value.trim();
+    const rem = !!($('adm-remember') && $('adm-remember').checked);
+    try {
+      paint(await api('/api/admin/state', undefined, { 'X-Remember-Me': rem ? '1' : '0' }));
+      sessionStorage.setItem(KEY_STORE, key);
+      showPanel(true); $('login-err').textContent = '';
+    }
+    catch { $('login-err').textContent = 'Admin key không đúng.'; showPanel(false); }
+  });
+  $('btn-logout').onclick = confirmLogout;
+
+  $('enabled').addEventListener('change', (e) =>
+    update({ enabled: e.target.checked }, e.target.checked ? 'Đã MỞ mã QR' : 'Đã ĐÓNG mã QR'));
+  $('auto-rotate').addEventListener('change', (e) =>
+    update({ auto_rotate: e.target.checked }, e.target.checked ? 'Bật tự đổi mã sau mỗi lượt quét' : 'Tắt tự đổi mã'));
+  $('limit-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = parseInt($('limit').value, 10);
+    if (isNaN(v) || v < 0) return toast('Giới hạn phải là số ≥ 0');
+    $('limit').blur();
+    update({ limit: v }, v ? `Giới hạn: ${v} lượt` : 'Đã bỏ giới hạn');
+  });
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const base = current && current.limit ? current.limit : (current ? current.used : 0);
+    const v = base + Number(b.dataset.add);
+    update({ limit: v }, `Giới hạn: ${v} lượt`);
+  });
+  document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
+    const v = b.dataset.set === 'used' ? Math.max(current ? current.used : 0, 0) : 0;
+    if (b.dataset.set === 'used' && v === 0) return toast('Chưa có ai quét — dùng nút Tắt QR thay vì đặt 0');
+    update({ limit: v }, v ? `Giới hạn: ${v} lượt` : 'Đã bỏ giới hạn');
+  });
+  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () =>
+    update({ count_mode: r.value }, r.value === 'device' ? 'Đếm theo thiết bị' : 'Đếm theo lần quét')));
+
+  function downloadCsv(name, headers, rows) {
+    const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const csv = '\uFEFF' + [headers.map(cell).join(','), ...rows.map(r => r.map(cell).join(','))].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('btn-export-qr').onclick = () => {
+    if (!current || !current.log.length) return toast('Chưa có dữ liệu để xuất');
+    downloadCsv('autocvat_qr_scans.csv', ['Thoi_gian', 'Phien', 'Ket_qua', 'Tai_khoan', 'Ma_thiet_bi', 'Thiet_bi', 'Cau_hinh', 'Hieu_nang', 'Hanh_vi', 'Loi_JS', 'Khu_vuc_IP', 'User_Agent'],
+      current.log.map(l => [l.t, l.session || 'Phiên #1', l.result, l.account ? `${l.account}${l.account_user ? ' (@' + l.account_user + ')' : ''}` : 'Khách', l.device, l.device_name || '', l.specs || '', l.perf || '', l.ux || '', l.err || '', l.loc || '', l.ua || '']));
+  };
+  $('btn-export-landing').onclick = () => {
+    if (!current || !(current.landing_log || []).length) return toast('Chưa có dữ liệu để xuất');
+    downloadCsv('autocvat_landing_visits.csv', ['Thoi_gian', 'Nguon', 'Tai_khoan', 'Ma_thiet_bi', 'Thiet_bi', 'Cau_hinh', 'Hieu_nang', 'Hanh_vi', 'Loi_JS', 'Khu_vuc_IP', 'User_Agent'],
+      current.landing_log.map(l => [l.t, l.source || 'qr', l.account ? `${l.account}${l.account_user ? ' (@' + l.account_user + ')' : ''}` : 'Khách', l.device, l.device_name || '', l.specs || '', l.perf || '', l.ux || '', l.err || '', l.loc || '', l.ua || '']));
+  };
+  $('btn-export-audit').onclick = () => {
+    if (!current || !(current.audit || []).length) return toast('Chưa có dữ liệu Audit Log');
+    downloadCsv('autocvat_audit_log.csv', ['Thoi_gian', 'Nguoi_thao_tac', 'Quyen', 'Hanh_dong', 'Chi_tiet'],
+      current.audit.map(a => [a.t, a.who, a.role === 'owner' ? 'Toàn quyền' : 'Chỉ sửa Thành viên', (AUDIT_ACT[a.action] || [a.action])[0], a.detail || '']));
+  };
+  $('btn-reset-counter').onclick = async () => {
+    if (!(await window.acvConfirm('Đặt lại bộ đếm về 0 (giữ nguyên nhật ký lịch sử quét)?\nCác thiết bị trước đó sẽ có thể quét lại ở phiên mới.', { title: 'Reset bộ đếm QR', okText: 'Đặt lại về 0', danger: true }))) return;
+    try { await api('/api/admin/reset', { mode: 'counter' }); await refresh(); toast('Đã đặt lại bộ đếm (lịch sử được giữ nguyên)'); } catch (e) { toast('Lỗi: ' + e.message); }
+  };
+  $('btn-rotate').onclick = async () => {
+    if (!(await window.acvConfirm('Tạo mã QR mới? Mã đã in/chia sẻ trước đó sẽ không dùng được nữa.', { title: 'Đổi mã QR mới', okText: 'Đổi mã QR', danger: true }))) return;
+    try { await api('/api/admin/rotate', {}); $('qr-img').src = '/qr.svg?t=' + Date.now(); await refresh(); toast('Đã đổi mã QR mới'); } catch (e) { toast('Lỗi: ' + e.message); }
+  };
+
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s); };
+  function schedTick() {
+    if (!current) return;
+    const box = $('sched-now'), fSum = $('fold-sched-sum'), t = (Date.now() + offset) / 1000, s = current;
+    box.className = 'sched-now';
+    if (fSum) fSum.className = 'fold-sum';
+    if (!s.open_at && !s.close_at) { box.textContent = 'Không có lịch — mã mở/đóng theo công tắc.'; if (fSum) fSum.textContent = 'Không có lịch'; return; }
+    if (s.open_at && t < s.open_at) {
+      box.classList.add('wait');
+      box.innerHTML = `Mã sẽ hiện sau <b>${fmt(s.open_at - t)}</b>` + (s.close_at ? ` · mở trong ${fmt(s.close_at - s.open_at)}` : '');
+      if (fSum) { fSum.classList.add('is-wait'); fSum.textContent = `Chờ mở · ${fmt(s.open_at - t)}`; }
+      if (s.open_at - t < 0.3) refresh();
+    } else if (s.close_at && t < s.close_at) {
+      box.classList.add('live');
+      box.innerHTML = `Đang mở · tự đóng sau <b>${fmt(s.close_at - t)}</b>`;
+      if (fSum) { fSum.classList.add('is-live'); fSum.textContent = `Đang mở · ${fmt(s.close_at - t)}`; }
+      if (s.close_at - t < 0.3) refresh();
+    } else if (s.close_at) {
+      box.classList.add('over');
+      box.textContent = 'Phiên quét đã kết thúc. Bấm "Bắt đầu" để mở phiên mới hoặc "Xoá lịch".';
+      if (fSum) { fSum.classList.add('is-over'); fSum.textContent = 'Đã hết giờ'; }
+    } else { box.classList.add('live'); box.textContent = 'Đang mở · không tự đóng.'; if (fSum) { fSum.classList.add('is-live'); fSum.textContent = 'Đang mở'; } }
+  }
+  setInterval(schedTick, 500);
+  function siteTick() {
+    if (!current) return;
+    const box = $('site-now'), fSum = $('fold-site-sum'), t = (Date.now() + offset) / 1000;
+    const eff = current.site_mode || 'open', openAt = current.site_open_at;
+    box.className = 'sched-now';
+    if (fSum) fSum.className = 'fold-sum';
+    if (eff === 'open') {
+      box.classList.add('live');
+      box.innerHTML = acvIcon('dot-green') + ' Đang mở công khai — mọi người đều truy cập được Landing Page &amp; AutoCVAT Studio.';
+      if (fSum) { fSum.classList.add('is-live'); fSum.textContent = 'Công khai'; }
+      return;
+    }
+    const label = eff === 'maintenance' ? (acvIcon('wrench') + ' Đang bảo trì') : (acvIcon('lock') + ' Dự án chưa được công khai');
+    const shortLbl = eff === 'maintenance' ? 'Đang bảo trì' : 'Chưa công khai';
+    if (openAt && t < openAt) {
+      const left = Math.max(0, Math.ceil(openAt - t));
+      const d = Math.floor(left / 86400);
+      const rest = fmt(left % 86400);
+      box.classList.add('wait');
+      box.innerHTML = `${label} · tự động công khai sau <b>${d ? d + ' ngày ' : ''}${rest}</b>`;
+      if (fSum) { fSum.classList.add('is-wait'); fSum.textContent = `${shortLbl} · ${d ? d + 'n ' : ''}${rest}`; }
+      if (openAt - t < 0.4) refresh();
+    } else {
+      box.classList.add('over');
+      box.innerHTML = `${label} — không có hẹn giờ tự mở (chờ admin mở lại).`;
+      if (fSum) { fSum.classList.add('is-over'); fSum.textContent = shortLbl; }
+    }
+  }
+  setInterval(siteTick, 500);
+  async function updateSite(body, msg) {
+    try { await api('/api/admin/site', body); await refresh(); toast(msg); }
+    catch (e) { toast('Lỗi: ' + e.message); refresh(); }
+  }
+  document.querySelectorAll('input[name="site-mode"]').forEach(r => r.addEventListener('change', () => {
+    const names = { open: 'Đã mở công khai Landing Page', maintenance: 'Đã bật chế độ Đang bảo trì', private: 'Đã khoá: Dự án chưa công khai' };
+    updateSite({ site_mode: r.value }, names[r.value] || 'Đã cập nhật');
+  }));
+  $('site-note-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    updateSite({ site_note: $('site-note').value }, 'Đã lưu ghi chú trang khoá');
+  });
+  $('site-time-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('site-open-dt').value;
+    if (!v) return toast('Hãy chọn ngày giờ muốn mở công khai');
+    const ts = new Date(v).getTime() / 1000;
+    if (isNaN(ts) || ts <= Date.now() / 1000) return toast('Thời gian mở phải nằm ở tương lai');
+    const curMode = (current && current.site_mode !== 'open') ? current.site_mode : 'private';
+    updateSite({ site_mode: curMode, open_at: ts }, 'Đã đặt lịch đếm ngược công khai');
+  });
+  document.querySelectorAll('[data-site-delay]').forEach(b => b.onclick = () => {
+    const m = Number(b.dataset.siteDelay);
+    const curMode = (current && current.site_mode !== 'open') ? current.site_mode : 'private';
+    updateSite({ site_mode: curMode, delay_min: m }, `Đã đặt đếm ngược mở sau ${m} phút`);
+  });
+  $('btn-site-clear-timer').onclick = () => updateSite({ clear_timer: true }, 'Đã xoá đếm ngược');
+  $('btn-site-open-now').onclick = () => updateSite({ site_mode: 'open', clear_timer: true }, 'Đã mở công khai Landing Page');
+  async function schedule(body, msg) {
+    try { await api('/api/admin/schedule', body); await refresh(); toast(msg); } catch (e) { toast('Lỗi: ' + e.message); }
+  }
+  $('sched-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const d = parseFloat($('delay').value) || 0, m = parseFloat($('duration').value) || 0;
+    schedule({ delay_min: d, duration_min: m }, d ? `Đếm ngược ${d} phút rồi mở` : 'Đã mở mã');
+  });
+  document.querySelectorAll('[data-sched]').forEach(b => b.onclick = () => {
+    const [d, m] = b.dataset.sched.split(',').map(Number);
+    schedule({ delay_min: d, duration_min: m }, b.textContent.trim());
+  });
+  document.querySelectorAll('[data-extend]').forEach(b => b.onclick = () =>
+    schedule({ extend_min: Number(b.dataset.extend) }, `Gia hạn thêm ${b.dataset.extend} phút`));
+  $('btn-sched-clear').onclick = () => schedule({ clear: true }, 'Đã xoá lịch');
+  let deletingKeyId = null;
+  let editingUserId = null;
+  const revealedKeys = new Set();
+  let gifAvatars = [];
+  let pickedUserAvt = '', pickedKeyAvt = '', pickedAdmAvt = '';
+
+  function renderAvtPicker(containerId, currentVal, onPick) {
+    const el = $(containerId);
+    if (!el) return;
+    el.innerHTML = gifAvatars.map(a =>
+      `<button type="button" class="avt-opt ${currentVal === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}" title="${esc(a.name)}"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"></button>`
+    ).join('') || '<small style="color:var(--muted-2)">Chưa có ảnh GIF trong gifavt/</small>';
+    el.querySelectorAll('.avt-opt').forEach(btn => btn.onclick = () => {
+      const u = btn.dataset.url;
+      onPick(u);
+      el.querySelectorAll('.avt-opt').forEach(x => x.classList.toggle('is-sel', x.dataset.url === u));
+    });
+  }
+
+  fetch('/api/avatars', { cache: 'no-store' }).then(r => r.json()).then(d => {
+    gifAvatars = d.avatars || [];
+    renderAvtPicker('ua-avt-picker', pickedUserAvt, u => { pickedUserAvt = u; });
+    renderAvtPicker('ka-avt-picker', pickedKeyAvt, u => { pickedKeyAvt = u; });
+    renderAvtPicker('adm-avt-picker', pickedAdmAvt, u => { pickedAdmAvt = u; });
+  }).catch(() => {});
+
+  document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = () => { $(b.dataset.closeModal).hidden = true; });
+  document.querySelectorAll('.modal-backdrop').forEach(bg => bg.addEventListener('click', (e) => { if (e.target === bg) bg.hidden = true; }));
+  if ($('btn-open-add-user')) $('btn-open-add-user').onclick = () => {
+    pickedUserAvt = '';
+    renderAvtPicker('ua-avt-picker', '', u => { pickedUserAvt = u; });
+    $('modal-add-user').hidden = false;
+    $('ua-name').focus();
+  };
+  if ($('btn-open-add-key')) $('btn-open-add-key').onclick = () => {
+    pickedKeyAvt = '';
+    renderAvtPicker('ka-avt-picker', '', u => { pickedKeyAvt = u; });
+    $('modal-add-key').hidden = false;
+    $('key-label').focus();
+  };
+  const countWords = (s) => { const t = String(s || '').trim(); return t ? t.split(/\s+/).length : 0; };
+  function updateAdmQuoteCnt() {
+    if (!$('adm-quote') || !$('adm-quote-cnt')) return;
+    const w = countWords($('adm-quote').value);
+    $('adm-quote-cnt').textContent = `${w} / 50 từ`;
+    $('adm-quote-cnt').style.color = w > 50 ? '#b91c1c' : 'var(--muted)';
+  }
+  if ($('adm-quote')) $('adm-quote').addEventListener('input', updateAdmQuoteCnt);
+
+  let activeAccLog = [];
+  function renderAccLogTable() {
+    const f = $('acclog-field-filter') ? $('acclog-field-filter').value : '';
+    const rows = activeAccLog.filter(x => !f || x.field === f);
+    const fCls = { 'Tên hiển thị': 'reset', 'Câu quote': 'session', 'Mật khẩu': 'full', 'Avatar': 'ok', 'Phân quyền': 'already', 'Trạng thái': 'ok', 'Điều khoản': 'ok' };
+    $('acclog-body').innerHTML = rows.length ? rows.map(h => `
+      <tr>
+        <td style="white-space:nowrap">${esc(h.t)}</td>
+        <td><b>${esc(h.by || '—')}</b></td>
+        <td><span class="tag ${fCls[h.field] || 'reset'}">${esc(h.field || 'Khác')}</span></td>
+        <td>${esc(h.detail || '—')}</td>
+      </tr>`).join('') : '<tr><td colspan="4" style="color:var(--muted-2)">Chưa có lịch sử thay đổi nào được ghi nhận.</td></tr>';
+  }
+  function openAccountLogModal(label, history) {
+    activeAccLog = Array.isArray(history) ? history : [];
+    $('acclog-title').innerHTML = `${acvIcon('scroll')} Lịch sử tài khoản · ${esc(label)}`;
+    $('acclog-sub').textContent = `Tổng ${activeAccLog.length} thay đổi được ghi nhận`;
+    const fields = [...new Set(activeAccLog.map(x => x.field).filter(Boolean))];
+    $('acclog-field-filter').innerHTML = '<option value="">Tất cả thay đổi</option>'
+      + fields.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+    renderAccLogTable();
+    $('modal-account-log').hidden = false;
+  }
+  if ($('acclog-field-filter')) $('acclog-field-filter').addEventListener('change', renderAccLogTable);
+
+  function renderAdmRecentAvts() {
+    const wrap = $('adm-avt-recent-wrap');
+    const el = $('adm-avt-recent');
+    if (!wrap || !el) return;
+    const rec = (current && Array.isArray(current.you_recent_avatars)) ? current.you_recent_avatars.slice(0, 5) : [];
+    wrap.hidden = rec.length === 0;
+    if (!rec.length) return;
+    el.innerHTML = rec.map((u, i) =>
+      `<button type="button" class="avt-opt ${pickedAdmAvt === u ? 'is-sel' : ''}" data-url="${esc(u)}" title="Avatar gần đây #${i + 1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`
+    ).join('');
+    el.querySelectorAll('.avt-opt').forEach(btn => btn.onclick = () => {
+      pickedAdmAvt = btn.dataset.url;
+      renderAdmRecentAvts();
+      renderAvtPicker('adm-avt-picker', pickedAdmAvt, u => { pickedAdmAvt = u; renderAdmRecentAvts(); });
+    });
+  }
+
+  if ($('btn-open-settings')) $('btn-open-settings').onclick = () => {
+    if ($('profile-dd')) $('profile-dd').hidden = true;
+    pickedAdmAvt = (current && current.you_avatar) || '';
+    if ($('adm-display-name')) $('adm-display-name').value = (current && current.you) || '';
+    if ($('adm-username')) $('adm-username').value = (current && current.you_username) || '';
+    if ($('adm-quote')) { $('adm-quote').value = (current && current.you_quote) || ''; updateAdmQuoteCnt(); }
+    if ($('adm-settings-msg')) $('adm-settings-msg').textContent = '';
+    renderAdmRecentAvts();
+    renderAvtPicker('adm-avt-picker', pickedAdmAvt, u => { pickedAdmAvt = u; renderAdmRecentAvts(); });
+    $('adm-cur-pw').value = ''; $('adm-new-pw').value = ''; $('adm-avt-file').value = '';
+    $('modal-settings').hidden = false;
+  };
+  if ($('adm-avt-file')) $('adm-avt-file').onchange = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try { pickedAdmAvt = await squareJpeg(f); toast('Đã chọn ảnh avatar mới — bấm Lưu cài đặt'); }
+    catch (err) { toast('Lỗi đọc ảnh: ' + err.message); }
+  };
+  if ($('adm-settings-form')) $('adm-settings-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const displayName = $('adm-display-name') ? $('adm-display-name').value.trim() : '';
+    const admUname = $('adm-username') ? $('adm-username').value.trim() : '';
+    if ($('adm-display-name') && !displayName) return toast('Tên hiển thị không được để trống');
+    if (admUname && admUname.length < 3) return toast('ID đăng nhập cần ít nhất 3 ký tự');
+    const quoteVal = $('adm-quote') ? $('adm-quote').value.trim() : '';
+    if (countWords(quoteVal) > 50) return toast('Câu quote tối đa 50 từ');
+    const curPw = $('adm-cur-pw').value, newPw = $('adm-new-pw').value;
+    if (newPw && newPw.length < 6) return toast('Mật khẩu mới cần ít nhất 6 ký tự');
+    if (newPw && !curPw) return toast('Cần nhập mật khẩu hiện tại để đổi mật khẩu');
+    try {
+      const payload = { avatar: pickedAdmAvt, quote: quoteVal };
+      if (displayName) payload.name = displayName;
+      if (admUname) payload.username = admUname;
+      if (newPw) { payload.current_password = curPw; payload.new_password = newPw; }
+      const r = await fetch('/api/me/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Admin-Key': key } : {}) },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if ($('adm-settings-msg')) { $('adm-settings-msg').style.color = '#b91c1c'; $('adm-settings-msg').textContent = d.error || 'Không thể lưu'; }
+        return toast('Lỗi: ' + (d.error || 'Không thể lưu'));
+      }
+      if (newPw && key) { key = newPw; sessionStorage.setItem(KEY_STORE, key); }
+      $('adm-cur-pw').value = ''; $('adm-new-pw').value = ''; $('adm-avt-file').value = '';
+      await refresh();
+      renderAdmRecentAvts();
+      renderAvtPicker('adm-avt-picker', pickedAdmAvt, u => { pickedAdmAvt = u; renderAdmRecentAvts(); });
+      if ($('adm-settings-msg')) { $('adm-settings-msg').style.color = '#047857'; $('adm-settings-msg').textContent = 'Đã lưu cài đặt tài khoản thành công!'; }
+      toast('Đã lưu cài đặt tài khoản');
+    } catch (err) { toast('Lỗi: ' + err.message); }
+  });
+
+  function openEditUser(id, curName, curAvt) {
+    if (editingUserId === id) {
+      editingUserId = null;
+      $('studio-users').querySelectorAll('.user-edit-box').forEach(x => x.remove());
+      refresh();
+      return;
+    }
+    editingUserId = id;
+    let chosenAvt = curAvt || '';
+    $('studio-users').querySelectorAll('.user-edit-box').forEach(x => x.remove());
+    $('studio-users').querySelectorAll('[data-uedit]').forEach(b => {
+      b.classList.remove('btn-primary'); b.classList.add('btn-secondary');
+      b.innerHTML = acvIcon('edit') + ' Sửa';
+    });
+    const li = $('studio-users').querySelector(`li[data-uid-row="${id}"]`);
+    if (!li) { editingUserId = null; return; }
+    const editBtn = li.querySelector('[data-uedit]');
+    if (editBtn) {
+      editBtn.classList.remove('btn-secondary'); editBtn.classList.add('btn-primary');
+      editBtn.innerHTML = acvIcon('x-circle') + ' Huỷ';
+    }
+    const form = document.createElement('form');
+    form.className = 'user-edit-box';
+    form.innerHTML = `<input class="input" type="text" maxlength="50" value="${esc(curName)}" placeholder="Họ tên mới">`
+      + `<input class="input" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (để trống nếu giữ nguyên)">`
+      + `<div class="avt-picker" style="width:100%;grid-template-columns:repeat(10,1fr)"></div>`
+      + `<div class="user-edit-actions"><button class="btn btn-secondary btn-sm" type="button">Huỷ</button><button class="btn btn-primary btn-sm" type="submit">${acvIcon('save')} Lưu</button></div>`;
+    const [inpName, inpPass] = form.querySelectorAll('input');
+    const pk = form.querySelector('.avt-picker');
+    pk.innerHTML = gifAvatars.map(a =>
+      `<button type="button" class="avt-opt ${chosenAvt === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}"><img src="${esc(a.url)}" alt="" loading="lazy"></button>`
+    ).join('');
+    pk.querySelectorAll('.avt-opt').forEach(btn => btn.onclick = () => {
+      chosenAvt = btn.dataset.url;
+      pk.querySelectorAll('.avt-opt').forEach(x => x.classList.toggle('is-sel', x.dataset.url === chosenAvt));
+    });
+    form.querySelector('.user-edit-actions button[type="button"]').onclick = () => { editingUserId = null; form.remove(); refresh(); };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const name = inpName.value.trim(), password = inpPass.value;
+      if (!name) return toast('Họ tên không được để trống');
+      if (password && password.length < 6) return toast('Mật khẩu mới cần ít nhất 6 ký tự');
+      try {
+        const body = { id, name, avatar: chosenAvt };
+        if (password) body.password = password;
+        await api('/api/admin/user-update', body);
+        editingUserId = null;
+        await refresh();
+        toast('Đã cập nhật tài khoản ' + name);
+      } catch (err) { toast('Lỗi: ' + err.message); }
+    };
+    li.appendChild(form);
+    inpName.focus();
+  }
+
+  $('user-add-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('ua-name').value.trim();
+    const username = $('ua-username').value.trim();
+    const password = $('ua-pass').value;
+    const role = $('ua-role').value;
+    if (!name) return toast('Vui lòng nhập họ tên');
+    if (username.length < 3) return toast('Username cần ít nhất 3 ký tự');
+    if (password.length < 6) return toast('Mật khẩu cần ít nhất 6 ký tự');
+    try {
+      await api('/api/admin/user-add', { name, username, password, role, avatar: pickedUserAvt });
+      $('user-add-form').reset();
+      $('modal-add-user').hidden = true;
+      await refresh();
+      toast('Đã tạo tài khoản @' + username);
+    } catch (err) { toast('Lỗi: ' + err.message); }
+  });
+  function openDelKey(id, label, isMe) {
+    deletingKeyId = id;
+    $('keys').querySelectorAll('.key-del-box').forEach(x => x.remove());
+    $('keys').querySelectorAll('[data-del]').forEach(b => b.hidden = false);
+    const li = $('keys').querySelector(`li[data-kid="${id}"]`);
+    if (!li) { deletingKeyId = null; return; }
+    const topBtn = li.querySelector('[data-del]');
+    if (topBtn) topBtn.hidden = true;
+    const myName = (current && current.you) ? current.you : 'bạn';
+    const form = document.createElement('form');
+    form.className = 'key-del-box';
+    form.innerHTML = `<input class="input" type="password" autocomplete="off" placeholder="Nhập mật khẩu của ${esc(myName)} để xác nhận xoá ${esc(label)}">`
+      + `<button class="btn btn-danger btn-sm" type="submit">Xác nhận xoá</button>`
+      + `<button class="btn btn-secondary btn-sm" type="button">Huỷ</button>`;
+    const inp = form.querySelector('input');
+    form.querySelector('button[type="button"]').onclick = () => { deletingKeyId = null; form.remove(); if (topBtn) topBtn.hidden = false; refresh(); };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const val = inp.value;
+      if (!val) return toast('Cần nhập mật khẩu của bạn để xác nhận xoá');
+      try {
+        const res = await api('/api/admin/key-delete', { id, confirm_key: val });
+        deletingKeyId = null;
+        if (res.logged_out) {
+          key = ''; sessionStorage.removeItem(KEY_STORE);
+          showPanel(false);
+          toast('Đã xoá key của ' + label + ' và đăng xuất');
+        } else {
+          await refresh();
+          toast('Đã xoá key của ' + label);
+        }
+      } catch (err) {
+        toast('Lỗi: ' + err.message);
+        inp.focus(); inp.select();
+      }
+    };
+    li.appendChild(form);
+    inp.focus();
+  }
+
+  $('key-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const label = $('key-label').value.trim(), username = ($('key-username') ? $('key-username').value.trim() : ''), k = $('key-new').value, role = $('key-role').value;
+    if (!label) return toast('Cần đặt tên cho key');
+    if (username && username.length < 3) return toast('ID đăng nhập cần ít nhất 3 ký tự');
+    if (k.length < 6) return toast('Key cần ít nhất 6 ký tự');
+    try { await api('/api/admin/key-add', { label, username, key: k, role, avatar: pickedKeyAvt }); $('key-label').value = ''; if ($('key-username')) $('key-username').value = ''; $('key-new').value = ''; $('key-role').value = 'editor'; $('modal-add-key').hidden = true; await refresh(); toast('Đã thêm key cho ' + label); }
+    catch (err) { toast('Lỗi: ' + err.message); }
+  });
+
+  /* ---------- thành viên (thẻ gọn gàng + tự động gộp thông minh theo từng người) ---------- */
+  let team = [], teamRev = '', teamHashes = {}, teamDirty = false;
+  const expandedMembers = new Set();
+  const teamSnapshots = new Map();
+  const tmKey = (m, i) => m.id || ('new-' + i);
+  const initials = n => { const p = n.trim().split(/\s+/); return ((p.length > 1 ? p[p.length - 2][0] : '') + (p[p.length - 1] || '?')[0]).toUpperCase(); };
+  function renderTeam() {
+    $('tm-list').innerHTML = team.map((m, i) => {
+      const k = tmKey(m, i);
+      const isOpen = expandedMembers.has(k);
+      const roleBadge = m.role === 'leader'
+        ? `<span class="role-badge owner">${acvIcon('crown')} Leader</span>`
+        : '<span class="role-badge">Member</span>';
+      return `
+      <div class="tm ${m.role === 'leader' ? 'is-lead' : ''}" data-i="${i}">
+        <div class="tm-summary">
+          <div class="tm-sum-left">
+            <div class="tm-sum-avt" style="${m.photo ? `background-image:url('${esc(m.photo)}')` : ''}">${m.photo ? '' : esc(initials(m.name || '?'))}</div>
+            <div class="tm-sum-info">
+              <div class="tm-sum-name"><span>${esc(m.name || 'Chưa đặt tên')}</span> ${roleBadge}</div>
+              <div class="tm-sum-pos">${esc(m.position || 'Chưa có mô tả vị trí / chuyên môn')}</div>
+            </div>
+          </div>
+          <div class="tm-tools">
+            <button class="btn ${isOpen ? 'btn-primary' : 'btn-secondary'} btn-sm" type="button" data-toggle-tm="${esc(k)}" data-tidx="${i}">${isOpen ? acvIcon('x-circle') + ' Huỷ' : acvIcon('edit') + ' Sửa'}</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-move="${i},-1" ${i === 0 ? 'disabled' : ''} title="Lên">${acvIcon('arrow-up')}</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-move="${i},1" ${i === team.length - 1 ? 'disabled' : ''} title="Xuống">${acvIcon('arrow-down')}</button>
+            <button class="btn btn-danger btn-sm" type="button" data-remove="${i}">Xoá</button>
+          </div>
+        </div>
+        <div class="tm-body" ${isOpen ? '' : 'hidden'}>
+          <div class="tm-photo">
+            <div class="ph" style="${m.photo ? `background-image:url('${esc(m.photo)}')` : ''}">${m.photo ? '' : esc(initials(m.name || '?'))}</div>
+            <div style="display:grid;gap:6px">
+              <label class="btn btn-secondary btn-sm">${acvIcon('camera')} Đổi ảnh<input type="file" accept="image/*" data-photo="${i}"></label>
+              <button class="btn btn-secondary btn-sm" type="button" data-photo-reset="${i}">${acvIcon('reset')} Ảnh gốc</button>
+            </div>
+          </div>
+          <div class="tm-fields">
+            <div class="tm-top-row">
+              <label><small>Họ tên</small><input class="input" data-f="name" value="${esc(m.name || '')}" maxlength="60"></label>
+              <label><small>Chức danh</small><select class="input" data-f="role"><option value="member">Member</option><option value="leader" ${m.role === 'leader' ? 'selected' : ''}>Leader</option></select></label>
+            </div>
+            <label><small>Vị trí / chuyên môn</small><input class="input" data-f="position" value="${esc(m.position || '')}" maxlength="80"></label>
+            <div class="tm-two-col">
+              <label><small>Giới thiệu ngắn</small><textarea class="input" data-f="bio" maxlength="400">${esc(m.bio || '')}</textarea></label>
+              <label><small>Đầu việc (mỗi dòng một ý, tối đa 8)</small><textarea class="input" data-f="tasks">${esc((m.tasks || []).join('\n'))}</textarea></label>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function readForm() {
+    document.querySelectorAll('#tm-list .tm').forEach(el => {
+      const m = team[+el.dataset.i];
+      if (!m) return;
+      el.querySelectorAll('[data-f]').forEach(f => {
+        m[f.dataset.f] = f.dataset.f === 'tasks' ? f.value.split('\n').map(s => s.trim()).filter(Boolean) : f.value;
+      });
+    });
+  }
+  async function loadTeam(fromSync) {
+    try {
+      const r = await fetch('/api/team', { cache: 'no-store' });
+      const d = await r.json();
+      team = d.members; teamRev = d.rev || ''; teamHashes = d.hashes || {}; teamDirty = false;
+      $('tm-conflict').hidden = true;
+      renderTeam();
+      if (fromSync) toast('Đã tự động đồng bộ danh sách thành viên mới nhất');
+    } catch { }
+  }
+  async function saveTeam(silent, force) {
+    readForm();
+    try {
+      const d = await api('/api/admin/team-save', { members: team.map(({ photo, ...m }) => m), base_rev: teamRev, base_hashes: teamHashes, force: !!force });
+      team = d.members; teamRev = d.rev || ''; teamHashes = d.hashes || {}; teamDirty = false;
+      $('tm-conflict').hidden = true;
+      renderTeam();
+      if (!silent) toast(d.merged ? 'Đã tự động gộp với bản mới nhất và lưu thành công!' : 'Đã lưu thông tin thành viên');
+    } catch (err) {
+      if (err.status === 409 && err.data && err.data.conflict) {
+        const names = (err.data.conflict_names || []).filter(Boolean);
+        if ($('tm-conflict-msg')) {
+          $('tm-conflict-msg').innerHTML = names.length
+            ? `${acvIcon('alert')} <b>Xung đột khi cùng sửa thành viên: ${esc(names.join(', '))}!</b> Hãy tải bản mới nhất trước khi lưu để tránh mất dữ liệu.`
+            : `${acvIcon('alert')} <b>Người khác vừa cập nhật danh sách thành viên!</b> Tải bản mới nhất để tránh ghi đè dữ liệu của họ.`;
+        }
+        $('tm-conflict').hidden = false;
+        toast(names.length ? `Chặn lưu: người khác cũng vừa sửa ${names.join(', ')}` : 'Người khác vừa cập nhật thành viên — chưa lưu để tránh ghi đè!');
+        return;
+      }
+      throw err;
+    }
+  }
+  if ($('tm-notice-close')) $('tm-notice-close').onclick = () => { $('tm-notice').hidden = true; };
+  $('tm-reload').onclick = async () => {
+    if (teamDirty && !(await window.acvConfirm('Tải bản mới nhất sẽ thay thế các thay đổi bạn chưa lưu. Tiếp tục?', { title: 'Tải bản mới nhất', okText: 'Tải mới', danger: true }))) return;
+    loadTeam(true);
+  };
+  $('tm-force').onclick = async () => {
+    if (!(await window.acvConfirm('Bạn chắc chắn muốn ghi đè thay đổi của người khác bằng bản hiện tại của bạn?', { title: 'Ghi đè danh sách Thành viên', okText: 'Vẫn ghi đè', danger: true }))) return;
+    try { await saveTeam(false, true); } catch (err) { toast('Lỗi: ' + err.message); }
+  };
+  $('tm-list').addEventListener('input', () => { teamDirty = true; });
+  $('tm-list').addEventListener('change', (e) => {
+    if (e.target.dataset.f === 'role') { readForm(); renderTeam(); teamDirty = true; }
+  });
+  $('tm-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.toggleTm !== undefined) {
+      readForm();
+      const k = b.dataset.toggleTm;
+      const idx = Number(b.dataset.tidx);
+      if (expandedMembers.has(k)) {
+        if (teamSnapshots.has(k) && team[idx]) {
+          const snap = teamSnapshots.get(k);
+          team[idx] = { ...team[idx], ...snap, tasks: [...(snap.tasks || [])] };
+          teamSnapshots.delete(k);
+        }
+        expandedMembers.delete(k);
+      } else {
+        if (team[idx]) {
+          const cur = team[idx];
+          teamSnapshots.set(k, { name: cur.name, role: cur.role, position: cur.position, bio: cur.bio, tasks: [...(cur.tasks || [])] });
+        }
+        expandedMembers.add(k);
+      }
+      renderTeam();
+    } else if (b.dataset.move) {
+      readForm(); const [i, d] = b.dataset.move.split(',').map(Number);
+      [team[i], team[i + d]] = [team[i + d], team[i]]; teamDirty = true; renderTeam();
+    } else if (b.dataset.remove) {
+      readForm(); const m = team[+b.dataset.remove];
+      if (!(await window.acvConfirm(`Xoá ${m.name || 'thành viên này'} khỏi landing page? (Chỉ có hiệu lực khi bấm Lưu)`, { title: 'Xoá thành viên', okText: 'Xoá', danger: true }))) return;
+      team.splice(+b.dataset.remove, 1); teamDirty = true; renderTeam();
+    } else if (b.dataset.photoReset) {
+      const m = team[+b.dataset.photoReset];
+      try { readForm(); if (teamDirty) await saveTeam(true); const d = await api('/api/admin/team-photo-reset', { id: m.id }); team = d.members; teamRev = d.rev || teamRev; renderTeam(); toast('Đã dùng lại ảnh gốc'); }
+      catch (err) { toast('Lỗi: ' + err.message); }
+    }
+  });
+  // Nén ảnh ở trình duyệt: cắt vuông giữa ảnh, 480px, JPEG
+  function squareJpeg(file) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const s = Math.min(img.naturalWidth, img.naturalHeight), N = Math.min(480, s);
+        const c = document.createElement('canvas'); c.width = c.height = N;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2.4 > 0 ? (img.naturalHeight - s) / 2.4 : 0, s, s, 0, 0, N, N);
+        URL.revokeObjectURL(url);
+        let q = .86, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 400000 && q > .4) { q -= .12; out = c.toDataURL('image/jpeg', q); }
+        res(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Không đọc được ảnh')); };
+      img.src = url;
+    });
+  }
+  $('tm-list').addEventListener('change', async (e) => {
+    const inp = e.target; if (inp.dataset.photo === undefined || !inp.files[0]) return;
+    try {
+      readForm(); if (teamDirty || !team[+inp.dataset.photo].id) await saveTeam(true);
+      const m = team[+inp.dataset.photo];
+      toast('Đang tải ảnh…');
+      const d = await api('/api/admin/team-photo', { id: m.id, data: await squareJpeg(inp.files[0]) });
+      team = d.members; teamRev = d.rev || teamRev; renderTeam(); toast('Đã cập nhật ảnh của ' + m.name);
+    } catch (err) { toast('Lỗi: ' + err.message); }
+  });
+  const doAddTm = () => {
+    readForm();
+    const idx = team.length;
+    team.push({ id: '', name: 'Thành viên mới', role: 'member', position: '', bio: '', tasks: [], photo: '' });
+    expandedMembers.add('new-' + idx);
+    teamDirty = true;
+    renderTeam();
+  };
+  const doSaveTm = async () => { try { await saveTeam(); } catch (err) { toast('Lỗi: ' + err.message); } };
+  if ($('tm-add-top')) $('tm-add-top').onclick = doAddTm;
+  if ($('tm-save-top')) $('tm-save-top').onclick = doSaveTm;
+  window.addEventListener('beforeunload', (e) => { if (teamDirty) { e.preventDefault(); e.returnValue = ''; } });
+  loadTeam();
+
+  /* ---------- Thanh Thành viên bên phải (y hệt Studio, scope=admin) ---------- */
+  const P_BANNER_FX = ['fx-dots', 'fx-stripes', 'fx-grid', 'fx-geo'];
+  const P_GEO_SVG = '<svg class="phc-geo-svg" viewBox="0 0 286 52" fill="none" stroke="#0f172a" stroke-width="2"><rect class="g1" x="28" y="12" width="12" height="12" rx="2"/><circle class="g2" cx="112" cy="24" r="6"/><path class="g3" d="M180 14v12M174 20h12"/><rect class="g2" x="234" y="18" width="10" height="10" transform="rotate(20 239 23)"/><circle class="g1" cx="74" cy="36" r="3" fill="#0f172a"/></svg>';
+  const P_QUOTE_IC = '<svg class="phc-quote-ic" viewBox="0 0 24 18" fill="#fbbf24" stroke="#000" stroke-width="2" stroke-linejoin="round"><path d="M2 16V9.5C2 4.8 4.8 2 9.5 2v3.2C7.2 5.4 6.2 6.8 6.2 9H10v7H2zm12 0V9.5C14 4.8 16.8 2 21.5 2v3.2c-2.3.2-3.3 1.6-3.3 3.8H22v7h-8z"/></svg>';
+  let admPresPeople = [], admPresNow = Date.now() / 1000, admHoverCard = null, admHoverHideT = null;
+  function pFmtAgo(sec) { sec = Math.max(0, Math.floor(sec)); if (sec < 60) return `${sec}s trước`; const m = Math.floor(sec / 60); return m < 60 ? `${m}p trước` : `${Math.floor(m / 60)}g trước`; }
+  function pFmtDur(sec) { sec = Math.max(0, Math.floor(sec)); if (sec < 60) return `${sec} giây`; const m = Math.floor(sec / 60); if (m < 60) return `${m} phút`; const h = Math.floor(m / 60), rm = m % 60; return rm ? `${h}g ${rm}p` : `${h} giờ`; }
+  function pPickFx(id) { const s = String(id || ''); let h = 0; for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0; return P_BANNER_FX[h % P_BANNER_FX.length]; }
+  function ensureAdmHoverCard() {
+    if (admHoverCard) return admHoverCard;
+    admHoverCard = document.createElement('div');
+    admHoverCard.id = 'presence-hover-card';
+    admHoverCard.className = 'phc-card';
+    admHoverCard.addEventListener('mouseenter', () => clearTimeout(admHoverHideT));
+    admHoverCard.addEventListener('mouseleave', hideAdmHoverCard);
+    document.body.appendChild(admHoverCard);
+    return admHoverCard;
+  }
+  function openAdmAvatarLightbox(p) {
+    const old = $('modal-avt-preview'); if (old) old.remove();
+    const bg = document.createElement('div');
+    bg.id = 'modal-avt-preview'; bg.className = 'modal-backdrop'; bg.style.zIndex = '998';
+    const avt = p.avatar ? `<img src="${esc(p.avatar)}" alt="${esc(p.name)}">` : esc((p.name || '?').slice(0, 2).toUpperCase());
+    bg.innerHTML = `<div class="modal-box" style="width:min(380px,100%);text-align:center"><div class="modal-head"><h3>${esc(p.name)}</h3><button class="btn btn-secondary btn-sm" type="button" id="btn-close-avt-lb">Đóng</button></div><div class="avt-lightbox-img">${avt}</div><div style="margin-top:12px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap"><span class="phc-role">${esc(p.role_label || 'Thành viên')}</span><span class="phc-lvl-badge">LV.${Number(p.level || 1)} · ${esc(p.level_title || 'Tân binh')}</span></div>${p.quote ? `<div class="phc-quote" style="text-align:left;margin-top:10px">${P_QUOTE_IC}<span>${esc(p.quote)}</span></div>` : ''}</div>`;
+    document.body.appendChild(bg);
+    const closeLb = () => bg.remove();
+    $('btn-close-avt-lb').onclick = closeLb;
+    bg.addEventListener('click', (e) => { if (e.target === bg) closeLb(); });
+  }
+  function showAdmHoverCard(p, anchorEl) {
+    clearTimeout(admHoverHideT);
+    const card = ensureAdmHoverCard();
+    const fx = pPickFx(p.id || p.name);
+    const avt = p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : esc((p.name || '?').slice(0, 2).toUpperCase());
+    const dotCls = p.online ? 'online pulse' : 'offline';
+    const timeVal = p.online ? pFmtDur(p.online_sec || 0) : (p.last_seen ? pFmtAgo(admPresNow - p.last_seen) : 'Chưa hoạt động');
+    const timeLbl = p.online ? 'Thời gian online' : 'Hoạt động gần nhất';
+    const lvl = Number(p.level || 1), expTotal = Number(p.exp || 0), expIn = Number(p.exp_in_level || 0), expNext = Math.max(1, Number(p.exp_next || 50));
+    const expPct = Math.min(100, Math.max(4, Math.round(expIn / expNext * 100)));
+    const quoteHtml = p.quote ? `<div class="phc-quote">${P_QUOTE_IC}<span>${esc(p.quote)}</span></div>` : '';
+    const draftsCvat = `${Number(p.drafts_count || 0)} / ${Number(p.cvat_count || 0)}`;
+    const joinedDay = p.joined_at ? p.joined_at.slice(0, 10) : 'Chưa đăng nhập';
+    const fourthVal = Number(p.scores_count || 0) > 0 ? String(p.scores_count) : joinedDay;
+    const fourthLbl = Number(p.scores_count || 0) > 0 ? 'Lượt chấm AI' : 'Ngày tham gia';
+    const lastStMap = { ok: ['Thành công', '#dcfce7', '#047857'], error: ['Thất bại', '#fee2e2', '#b91c1c'], unknown: ['Không rõ', '#fef3c7', '#92400e'] };
+    const [lsTxt, lsBg, lsCol] = lastStMap[p.last_action_status] || lastStMap.ok;
+    const lsBadge = p.last_action ? ` <span style="display:inline-block;padding:0 5px;border:1.5px solid #000;border-radius:3px;font-size:10px;font-weight:800;background:${lsBg};color:${lsCol}">${lsTxt}</span>` : '';
+    const lastHtml = p.last_action ? `<div class="phc-last">Gần nhất: <b>${esc(p.last_action)}</b>${lsBadge}${p.last_action_t ? ` · ${esc(p.last_action_t.slice(11, 16))}` : ''}</div>` : `<div class="phc-last">Tham gia: <b>${esc(joinedDay)}</b></div>`;
+    card.innerHTML = `<div class="phc-banner ${fx}">${fx === 'fx-geo' ? P_GEO_SVG : ''}</div><div class="phc-body"><div class="phc-top"><div class="phc-avt" title="Bấm để xem ảnh đại diện">${avt}</div><span class="phc-status-pill ${p.online ? 'is-on' : ''}"><span class="status-dot ${dotCls}" style="width:8px;height:8px;border-width:1px;box-shadow:none"></span>${p.online ? 'Đang trực tuyến' : 'Ngoại tuyến'}</span></div><div class="phc-name">${esc(p.name)}</div>${p.username ? `<div class="phc-uname">@${esc(p.username)}</div>` : ''}<div class="phc-badges"><span class="phc-role">${acvIcon(p.is_admin ? 'crown' : 'user')} ${esc(p.role_label || 'Thành viên')}</span><span class="phc-lvl-badge">LV.${lvl} · ${esc(p.level_title || 'Tân binh')}</span></div><div class="phc-exp-wrap"><div class="phc-exp-head"><span>EXP cấp ${lvl}</span><b>${expIn} / ${expNext} (Tổng ${expTotal})</b></div><div class="phc-exp-bar"><i style="width:${expPct}%"></i></div></div>${quoteHtml}<div class="phc-stats"><div class="phc-stat"><b>${esc(timeVal)}</b><span>${timeLbl}</span></div><div class="phc-stat"><b>${Number(p.action_count || 0)}</b><span>Thao tác Studio</span></div><div class="phc-stat"><b>${draftsCvat}</b><span>Bản nháp / CVAT</span></div><div class="phc-stat"><b>${esc(fourthVal)}</b><span>${fourthLbl}</span></div></div>${lastHtml}</div>`;
+    const avtEl = card.querySelector('.phc-avt');
+    if (avtEl) avtEl.onclick = (e) => { e.stopPropagation(); openAdmAvatarLightbox(p); };
+    const rect = anchorEl.getBoundingClientRect(), cw = 286, ch = card.offsetHeight || 310;
+    let left = rect.left - cw - 8, top = rect.top - 10;
+    if (left < 12) { left = Math.min(window.innerWidth - cw - 12, Math.max(12, rect.left)); top = rect.top - ch - 8; if (top < 12) top = rect.bottom + 8; }
+    else { top = Math.min(window.innerHeight - ch - 12, Math.max(12, top)); }
+    card.style.left = left + 'px'; card.style.top = top + 'px'; card.classList.add('is-show');
+  }
+  function hideAdmHoverCard() { clearTimeout(admHoverHideT); admHoverHideT = setTimeout(() => { if (admHoverCard) admHoverCard.classList.remove('is-show'); }, 180); }
+  let admPresMode = 'online';
+  function applyAdmMarquee(root) {
+    if (!root) return;
+    requestAnimationFrame(() => {
+      root.querySelectorAll('.mq-box').forEach(box => {
+        const txt = box.querySelector('.mq-txt');
+        if (!txt) return;
+        const diff = Math.ceil(txt.scrollWidth - box.clientWidth);
+        if (diff > 2) {
+          box.classList.add('is-marquee');
+          box.style.setProperty('--mq-dist', `-${diff + 6}px`);
+          box.style.setProperty('--mq-dur', `${Math.max(4, Math.min(10, 2.6 + diff / 18)).toFixed(1)}s`);
+        } else {
+          box.classList.remove('is-marquee');
+        }
+      });
+    });
+  }
+  function renderAdmPresenceList() {
+    const list = $('presence-list');
+    if (!list) return;
+    if (!admPresPeople.length) { list.innerHTML = '<li class="presence-empty">Chưa có thành viên nào.</li>'; return; }
+    const rankedOrder = [...admPresPeople].sort((a, b) =>
+      (Number(b.exp || 0) - Number(a.exp || 0)) ||
+      (Number(b.level || 1) - Number(a.level || 1)) ||
+      (Number(b.action_count || 0) - Number(a.action_count || 0)) ||
+      ((b.online ? 1 : 0) - (a.online ? 1 : 0))
+    );
+    const rankMap = new Map();
+    rankedOrder.forEach((p, i) => rankMap.set(p.id || p.name, i + 1));
+    const ordered = admPresMode === 'rank'
+      ? rankedOrder
+      : [...admPresPeople].sort((a, b) =>
+          ((b.online ? 1 : 0) - (a.online ? 1 : 0)) ||
+          (Number(b.last_seen || 0) - Number(a.last_seen || 0)) ||
+          (Number(b.exp || 0) - Number(a.exp || 0))
+        );
+    list.innerHTML = ordered.map((p, idx) => {
+      const rank = rankMap.get(p.id || p.name) || (idx + 1);
+      const rCls = rank === 1 ? 'r1' : (rank === 2 ? 'r2' : (rank === 3 ? 'r3' : ''));
+      const avtInner = p.avatar ? `<span class="avt"><img src="${esc(p.avatar)}" alt=""></span>` : `<span class="avt">${esc((p.name || '?').slice(0, 2).toUpperCase())}</span>`;
+      const dotCls = p.online ? 'online pulse' : 'offline';
+      const metaLeft = admPresMode === 'rank'
+        ? `LV.${Number(p.level || 1)} · ${esc(p.level_title || 'Tân binh')}`
+        : (p.online ? `${esc(p.role_label)} · Online` : `${esc(p.role_label)} · ${p.last_seen ? pFmtAgo(admPresNow - p.last_seen) : 'Offline'}`);
+      return `<li class="presence-item ${p.online ? 'is-on' : 'is-off'}" data-oidx="${idx}" tabindex="0"><span class="avt-rank-wrap"><span class="avt-rank-badge ${rCls}">#${rank}</span>${avtInner}</span><div class="presence-info"><span class="presence-name"><span class="status-dot ${dotCls}"></span><span class="mq-box"><span class="mq-txt">${esc(p.name)}</span></span></span><span class="presence-meta"><span class="presence-meta-txt">${metaLeft}</span><span class="lb-exp">${Number(p.exp || 0)} EXP</span></span></div></li>`;
+    }).join('');
+    list.querySelectorAll('.presence-item').forEach(el => {
+      const p = ordered[Number(el.dataset.oidx)]; if (!p) return;
+      el.addEventListener('mouseenter', () => showAdmHoverCard(p, el));
+      el.addEventListener('mouseleave', hideAdmHoverCard);
+    });
+    applyAdmMarquee(list);
+  }
+  document.querySelectorAll('[data-pmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      admPresMode = btn.dataset.pmode || 'rank';
+      document.querySelectorAll('[data-pmode]').forEach(b => b.classList.toggle('is-active', b === btn));
+      renderAdmPresenceList();
+    });
+  });
+  async function syncAdminPresence() {
+    const list = $('presence-list');
+    if (!list || $('panel').hidden) return;
+    try {
+      const r = await fetch('/api/presence?scope=admin', { cache: 'no-store' });
+      const d = await r.json();
+      admPresPeople = d.people || []; admPresNow = d.server_now || (Date.now() / 1000);
+      if ($('presence-count')) $('presence-count').textContent = `${d.online_count || 0} online`;
+      renderAdmPresenceList();
+    } catch (_) {}
+  }
+
+  api('/api/admin/state').then(s => { paint(s); showPanel(true); }).catch(() => {});
+  setInterval(() => { if (!$('panel').hidden) { refresh(); syncAdminPresence(); } }, 3000);
+})();
+</script>
+</body>
+</html>

@@ -191,6 +191,8 @@ from autocvat.api.routes.ace_review import bind as _bind_ace_review
 globals().update(_bind_ace_review(_context))
 from autocvat.api.routes.ace_app import bind as _bind_ace_app
 globals().update(_bind_ace_app(_context))
+from autocvat.api.routes.landing import bind as _bind_landing
+globals().update(_bind_landing(_context))
 from autocvat.services.lifecycle import bind as _bind_22
 globals().update(_bind_22(_context))
 

@@ -2,17 +2,22 @@
 Logic lives in autocvat.services.{ace_pipeline, ace_dataset, cvat_apply}; this file maps HTTP to it.
 The CVAT token travels in the X-CVAT-Token header of each request and is never stored."""
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from autocvat.services import ace_dataset as DS
 from autocvat.services import ace_pipeline as PIPE
 from autocvat.services import ace_review as AR
 from autocvat.services import cvat_apply as CA
 from autocvat.services import ace_xml as XML
+from autocvat.services import landing_core as LC
 
 APP_FILES = {"index.html": ("web_client/ace_app/index.html", "text/html; charset=utf-8"),
+             "login.html": ("web_client/ace_app/login.html", "text/html; charset=utf-8"),
              "app.js": ("web_client/ace_app/app.js", "application/javascript; charset=utf-8"),
+             "ace-auth-bar.js": ("web_client/ace_app/ace-auth-bar.js", "application/javascript; charset=utf-8"),
+             "studio-telemetry.js": ("web_client/ace_app/studio-telemetry.js", "application/javascript; charset=utf-8"),
              "app.css": ("web_client/ace_app/app.css", "text/css; charset=utf-8"),
+             "logo.png": ("web_client/ace_app/logo.png", "image/png"),
              "ace-status.js": ("web_client/src/shared/ace-status.js.part", "application/javascript; charset=utf-8")}
 APP_FILES['annotation-classes.js'] = ('web_client/src/shared/annotation-classes.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['preview-viewport.js'] = ('web_client/src/shared/preview-viewport.js.part', 'application/javascript; charset=utf-8')
@@ -47,10 +52,30 @@ def bind(_autocvat):
     def client(request, body) -> CA.Client:
         return CA.Client(body.get("cvat_url"), request.headers.get("x-cvat-token"))
 
+    @app.get("/studio")
+    @app.get("/studio/")
     @app.get("/m31/ace/app")
     @app.get("/m31/ace/app/")
-    def ace_app_index():
+    def ace_app_index(request: _autocvat.Request):
+        ck = request.headers.get("cookie") or ""
+        locked_html = LC.render_locked_if_needed(ck)
+        if locked_html is not None:
+            return _autocvat.Response(content=locked_html, status_code=200, media_type="text/html; charset=utf-8", headers=NO_CACHE)
+        if not LC.has_studio_access(ck):
+            return _autocvat.Response(status_code=307, headers={"Location": "/login", **NO_CACHE})
         return ace_app_file("index.html")
+
+    @app.get("/login")
+    @app.get("/login/")
+    @app.get("/m31/ace/login")
+    @app.get("/m31/ace/login/")
+    def ace_login_page():
+        return ace_app_file("login.html")
+
+    @app.get("/m31/ace/admin")
+    @app.get("/m31/ace/admin/")
+    def ace_admin_redirect():
+        return _autocvat.Response(status_code=307, headers={"Location": "/admin"})
 
     @app.get("/m31/ace/app/{name}")
     def ace_app_file(name: str):

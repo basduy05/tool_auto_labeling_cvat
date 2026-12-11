@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} — AutoCVAT</title>
+<link rel="icon" href="/static/logo.png">
+<link rel="stylesheet" href="/static/style.css?v=3">
+<style>
+  .center { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .box { max-width: 420px; width: 100%; text-align: center; }
+  .big {
+    width: 72px; height: 72px; margin: 4px auto 14px; display: grid; place-items: center;
+    font-size: 34px; font-weight: 800; border: 2.5px solid #000; border-radius: 4px; box-shadow: 3px 3px 0 #000;
+    background: #fbbf24;
+  }
+  .box.full .big, .box.invalid .big, .box.expired .big { background: #fee2e2; }
+  .box.already .big { background: #bbf7d0; }
+  .box h1 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+  .box p { font-size: 14px; color: #475569; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="center">
+  <div style="width:100%;max-width:420px">
+    <div class="header">
+      <div class="brand">
+        <img src="/static/logo.png" alt="logo">
+        <div class="title-group">
+          <span class="title">Team A-005</span>
+          <span class="subtitle">Crack The Egg • 2026</span>
+        </div>
+      </div>
+    </div>
+    <div class="card box {{CLS}}">
+      <div class="big">{{ICON}}</div>
+      <h1>{{TITLE}}</h1>
+      <p>{{MSG}}</p>
+      <a class="btn btn-primary btn-block" href="/">Về trang giới thiệu AutoCVAT</a>
+    </div>
+  </div>
+</div>
+<script>
+(async function () {
+  try {
+    const meta = {
+      sw: screen.width || 0, sh: screen.height || 0, dpr: window.devicePixelRatio || 1,
+      cores: navigator.hardwareConcurrency || 0, mem: navigator.deviceMemory || 0,
+      net: (navigator.connection && navigator.connection.effectiveType) || '',
+      gpu: '', model: '', platformVersion: '',
+    };
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+      try {
+        const hv = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']);
+        if (hv.model) meta.model = hv.model;
+        if (hv.platformVersion) meta.platformVersion = hv.platformVersion;
+      } catch {}
+    }
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        if (ext) meta.gpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '';
+      }
+    } catch {}
+    fetch('/api/visit-meta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta), keepalive: true }).catch(() => {});
+  } catch {}
+})();
+</script>
+</body>
+</html>
