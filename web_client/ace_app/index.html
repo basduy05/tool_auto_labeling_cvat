@@ -7,11 +7,11 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=10">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=11">
 <link rel="stylesheet" href="/static/screen-tips.css?v=7">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=10">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
-<script src="/static/page-transition.js?v=3"></script>
+<script src="/static/page-transition.js?v=4"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -176,14 +176,16 @@
             <label>Tên hiển thị<input id="u-display-name" type="text" maxlength="50" placeholder="Nhập tên của bạn"><small id="u-name-locked" hidden>Admin quản lý tên của tài khoản này.</small></label>
             <label>ID đăng nhập<input id="u-username" type="text" readonly></label>
           </div>
-          <label>
-            <span style="display:flex;justify-content:space-between;align-items:center"><span>Câu quote cá nhân (tuỳ chọn)</span><small id="u-quote-cnt" style="font-size:11.5px;color:var(--muted);font-weight:800">0 / 50 từ</small></span>
+          <div id="u-quote-group" class="settings-quest-group">
+            <label for="u-quote" class="settings-quest-heading"><span><i data-ic="quote"></i> Câu Quote cá nhân</span><small id="u-quote-cnt">0 / 50 từ</small></label>
             <textarea id="u-quote" rows="2" maxlength="350" placeholder="Ví dụ: Gán nhãn chuẩn hôm nay, model thông minh ngày mai..." style="width:100%;font:inherit;font-size:13px;padding:6px 8px;border:2px solid var(--ink);border-radius:4px;resize:none"></textarea>
-          </label>
+            <button class="btn-sm" type="button" id="u-random-quote"><i data-ic="sparkles"></i> Gợi ý meme IT</button>
+          </div>
           <label>Mật khẩu hiện tại (khi đổi mật khẩu)<input id="u-cur-pw" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu hiện tại"></label>
           <label>Mật khẩu mới (≥ 6 ký tự)<input id="u-new-pw" type="password" autocomplete="new-password" placeholder="Để trống nếu không đổi"></label>
         </div>
-        <div class="settings-col">
+        <div class="settings-col settings-quest-group" id="u-avatar-group">
+          <div class="settings-quest-heading"><span><i data-ic="camera"></i> Ảnh đại diện</span></div>
           <div id="u-avt-recent-wrap" hidden>
             <label>Avatar gần đây (tối đa 5)</label>
             <div class="avt-picker avt-picker-compact" id="u-avt-recent"></div>
@@ -198,7 +200,7 @@
       <div class="settings-foot">
         <div class="settings-foot-left">
           <div class="settings-msg" id="u-settings-msg" role="status"></div>
-          <p class="helper" id="u-settings-required" hidden>Đổi ảnh đại diện hoặc lưu một câu Quote để hoàn tất thiết lập.</p>
+          <p class="helper" id="u-settings-required" hidden>Đổi ảnh đại diện và lưu một câu Quote để hoàn tất thiết lập.</p>
         </div>
         <button class="primary" type="submit" style="min-width:150px"><i data-ic="save"></i> Lưu cài đặt</button>
       </div>
@@ -249,6 +251,6 @@
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <script src="/m31/ace/app/app.js?v=3"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=9"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=10"></script>
 </body>
 </html>

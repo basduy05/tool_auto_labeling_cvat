@@ -857,6 +857,8 @@ def compute_user_quests_and_level(account: dict, uname: str, display_name: str) 
             "cta_action": "go_review",
         },
     ]
+    if account.get("id") == "env":
+        quests = [quest for quest in quests if quest["id"] != "avatar"]
     saved = account.get("quest_progress") or {}
     done_ids = set(saved.get("done") or [])
     for quest in quests:
@@ -2274,8 +2276,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif not account.get("onboarding_done_at"):
                     avatar_set = bool(account.get("avatar") and (account.get("recent_avatars") or
                         any(h.get("field") == "Avatar" for h in account.get("history") or [] if isinstance(h, dict))))
-                    if not (avatar_set or str(account.get("quote") or "").strip()):
-                        return self._json({"error": "Hãy đổi ảnh đại diện hoặc lưu một câu Quote để hoàn tất thiết lập."}, 409)
+                    if not (avatar_set and str(account.get("quote") or "").strip()):
+                        return self._json({"error": "Hãy đổi ảnh đại diện và lưu một câu Quote để hoàn tất thiết lập."}, 409)
                     account["onboarding_done_at"] = vn_time(now)
                 STORE.save(st_o)
             return self._json({"ok": True})
@@ -2436,7 +2438,7 @@ class Handler(BaseHTTPRequestHandler):
                 usr = get_user_from_cookie(st, ck)
                 header_admin = check_admin_info(st, hdr_key)
                 adm = header_admin or get_admin_from_cookie(st, ck)
-                if header_admin and header_admin.get("id") == "env" and set(body) == {"quote"}:
+                if adm and adm.get("id") == "env" and (header_admin or not usr) and set(body) == {"quote"}:
                     q = _clean_quote(body["quote"])
                     if len(q.split()) > 50:
                         return self._json({"error": "Câu quote tối đa 50 từ"}, 400)
@@ -2445,7 +2447,7 @@ class Handler(BaseHTTPRequestHandler):
                     if changed:
                         st["env_admin_quote"] = new_quote
                         STORE.save(st)
-                        append_audit(header_admin["label"], "owner", "Cài đặt tài khoản", "Cập nhật quote", now)
+                        append_audit(adm["label"], "owner", "Cài đặt tài khoản", "Cập nhật quote", now)
                     return self._json({"ok": True, "changed": changed, "user": {"quote": new_quote}})
                 if usr:
                     if ("username" in body and body["username"] != usr["username"]) or ("id" in body and body["id"] != usr["id"]):

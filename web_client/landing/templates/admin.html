@@ -194,7 +194,6 @@
   .role-badge.owner { background: #fef08a; }
   .log-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
   .log-pages span { margin-right: auto; color: var(--muted); font-size: 12px; font-weight: 700; }
-  .user-admin-access { display: grid; gap: 3px; font-size: 11px; font-weight: 800; }
   .keys .key-meta { display: block; font-size: 11px; font-weight: 700; color: var(--muted-2); }
   .keys .key-meta.is-on { color: #047857; }
   .keys .key-pass { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--muted); flex-wrap: wrap; }
@@ -205,9 +204,13 @@
   .keys .key-del-box button { white-space: nowrap; flex: none; }
   .key-form { display: grid; grid-template-columns: 1fr 1fr 195px auto; gap: 8px; }
   .user-form { display: grid; grid-template-columns: 1fr 1fr 1fr 170px auto; gap: 8px; margin-top: 10px; }
-  .user-edit-box { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding-top: 7px; border-top: 1.5px dashed #cbd5e1; }
-  .user-edit-box .input { font-size: 13px; padding: 6px 8px; flex: 1; min-width: 140px; }
-  .user-edit-actions { display: flex; justify-content: flex-end; gap: 6px; width: 100%; }
+  #modal-edit-user { width: min(710px, calc(100% - 32px)); }
+  #modal-edit-user::backdrop { background: rgba(15, 23, 42, .55); }
+  .user-edit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .user-edit-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  #ue-avt-picker { grid-template-columns: repeat(5, minmax(0, 56px)); }
+  #ue-msg { color: #b91c1c; font-weight: 800; margin-right: auto; }
+  @media (max-width: 560px) { .user-edit-fields { grid-template-columns: 1fr; } }
   @media (max-width: 860px) { .user-form { grid-template-columns: 1fr; } }
 
   /* Filter pills */
@@ -1344,6 +1347,30 @@
   </div>
 </div>
 
+<dialog class="modal-box" id="modal-edit-user" aria-labelledby="edit-user-title">
+  <div class="modal-head">
+    <h3 id="edit-user-title"><i data-ic="edit"></i> Sửa tài khoản Studio</h3>
+  </div>
+  <form class="modal-form" id="user-edit-form">
+    <div class="user-edit-fields">
+      <label><span class="label">Tên hiển thị</span><input class="input" id="ue-name" maxlength="50" autocomplete="off" required></label>
+      <label><span class="label">ID đăng nhập</span><input class="input" id="ue-username" readonly></label>
+      <label><span class="label" id="ue-role-label">Vai trò Studio</span><select class="input" id="ue-role" aria-labelledby="ue-role-label"></select></label>
+      <label><span class="label" id="ue-admin-label">Quyền vào Admin</span><select class="input" id="ue-admin-access" aria-labelledby="ue-admin-label"></select></label>
+    </div>
+    <label><span class="label">Mật khẩu mới</span><input class="input" id="ue-pass" type="password" autocomplete="new-password" minlength="6" placeholder="Để trống nếu giữ nguyên"></label>
+    <div>
+      <span class="label">Ảnh đại diện GIF</span>
+      <div class="avt-picker" id="ue-avt-picker"></div>
+    </div>
+    <div class="user-edit-actions">
+      <span id="ue-msg" role="status"></span>
+      <button class="btn btn-secondary btn-sm" id="ue-cancel" type="button"><i data-ic="x-circle"></i> Huỷ</button>
+      <button class="btn btn-primary btn-sm" type="submit"><i data-ic="save"></i> Lưu thay đổi</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- MODAL: THÊM ADMIN KEY -->
 <div class="modal-backdrop" id="modal-add-key" hidden>
   <div class="modal-box">
@@ -1839,7 +1866,7 @@
         pBadge.textContent = pendingCount + ' chờ duyệt';
       }
       const stMap = { pending: [acvIcon('hourglass') + ' Chờ duyệt', 'already'], approved: [acvIcon('check') + ' Đã duyệt', 'ok'], rejected: [acvIcon('x-circle') + ' Từ chối/Khoá', 'full'] };
-      const usersBusy = editingUserId || (ae && $('studio-users').contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'));
+      const usersBusy = (ae && $('studio-users').contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'));
       if (!usersBusy) {
         const uq = userSearchFilter.trim().toLowerCase();
         const filteredUsers = ulist.filter(u => {
@@ -1866,16 +1893,11 @@
                 </div>
               </div>
               <div class="key-actions">
-                <select class="input role-sel" data-urole-id="${esc(u.id)}" data-prev-urole="${esc(uRole)}" title="Phân quyền">
+                <select class="input role-sel" data-urole-id="${esc(u.id)}" data-prev-urole="${esc(uRole)}" aria-label="Vai trò Studio của ${esc(u.name)}">
                   ${roleOpts}
                 </select>
-                <label class="user-admin-access"><span>Quyền vào Admin</span>
-                  <select class="input role-sel" data-uadmin-id="${esc(u.id)}" data-prev-access="${esc(u.admin_access || 'inherit')}">
-                    ${Object.entries(ADMIN_ACCESS).map(([value, label]) => `<option value="${value}" ${(u.admin_access || 'inherit') === value ? 'selected' : ''}>${esc(label)}</option>`).join('')}
-                  </select>
-                </label>
                 <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
-                <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}" data-uname="${esc(u.name)}" data-uavt="${esc(u.avatar || '')}">${acvIcon('edit')} Sửa</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}">${acvIcon('edit')} Sửa</button>
                 ${u.status !== 'approved' ? `<button class="btn btn-primary btn-sm" type="button" data-uact="user-approve" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${acvIcon('check')} Duyệt</button>` : ''}
                 ${u.status !== 'rejected' ? `<button class="btn btn-secondary btn-sm" type="button" data-uact="user-reject" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${u.status === 'approved' ? acvIcon('lock') + ' Khoá' : acvIcon('x-circle') + ' Từ chối'}</button>` : ''}
                 <button class="btn btn-danger btn-sm" type="button" data-uact="user-delete" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">Xoá</button>
@@ -1897,20 +1919,11 @@
             toast('Đã cập nhật phân quyền tài khoản');
           } catch (err) { sel.value = prev; toast('Lỗi: ' + err.message); }
         });
-        $('studio-users').querySelectorAll('[data-uadmin-id]').forEach(sel => sel.onchange = async () => {
-          const id = sel.dataset.uadminId, admin_access = sel.value;
-          try {
-            await api('/api/admin/user-update', { id, admin_access });
-            sel.blur();
-            await refresh();
-            toast('Đã cập nhật quyền vào Admin');
-          } catch (err) { sel.value = sel.dataset.prevAccess; toast('Lỗi: ' + err.message); }
-        });
         $('studio-users').querySelectorAll('[data-ulog]').forEach(b => b.onclick = () => {
           const item = (current.users || []).find(x => x.id === b.dataset.ulog);
           if (item) openAccountLogModal(`${item.name} (@${item.username})`, 'user', item.id);
         });
-        $('studio-users').querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => openEditUser(b.dataset.uedit, b.dataset.uname, b.dataset.uavt));
+        $('studio-users').querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => openEditUser(b.dataset.uedit));
         $('studio-users').querySelectorAll('[data-uact]').forEach(b => b.onclick = async () => {
           const act = b.dataset.uact, id = b.dataset.uid, uname = b.dataset.uname || 'tài khoản này';
           if (act === 'user-approve') {
@@ -2652,7 +2665,10 @@
     schedule({ extend_min: Number(b.dataset.extend) }, `Gia hạn thêm ${b.dataset.extend} phút`));
   $('btn-sched-clear').onclick = () => schedule({ clear: true }, 'Đã xoá lịch');
   let deletingKeyId = null;
-  let editingUserId = null;
+  let editingUser = null;
+  let editUserAvatar = '';
+  let savingUser = false;
+  const editUserModal = $('modal-edit-user');
   const revealedKeys = new Set();
   let gifAvatars = [];
   let pickedUserAvt = '', pickedKeyAvt = '', pickedAdmAvt = '';
@@ -2675,6 +2691,7 @@
     renderAvtPicker('ua-avt-picker', pickedUserAvt, u => { pickedUserAvt = u; });
     renderAvtPicker('ka-avt-picker', pickedKeyAvt, u => { pickedKeyAvt = u; });
     renderAvtPicker('adm-avt-picker', pickedAdmAvt, u => { pickedAdmAvt = u; });
+    if (editUserModal.open) renderAvtPicker('ue-avt-picker', editUserAvatar, u => { editUserAvatar = u; });
   }).catch(() => {});
 
   document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = () => { $(b.dataset.closeModal).hidden = true; });
@@ -2799,61 +2816,75 @@
     } catch (err) { toast('Lỗi: ' + err.message); }
   });
 
-  function openEditUser(id, curName, curAvt) {
-    if (editingUserId === id) {
-      editingUserId = null;
-      $('studio-users').querySelectorAll('.user-edit-box').forEach(x => x.remove());
-      refresh();
+  function openEditUser(id) {
+    const user = current?.users?.find(item => item.id === id);
+    if (!user || editUserModal.open) return;
+    editingUser = user;
+    editUserAvatar = user.avatar || '';
+    $('ue-name').value = user.name;
+    $('ue-name').readOnly = current.you_id === 'u_' + id && current.you_can_edit_name === false;
+    $('ue-username').value = user.username;
+    $('ue-pass').value = '';
+    $('ue-msg').textContent = '';
+    $('ue-role').innerHTML = (current.roles || []).map(role =>
+      `<option value="${esc(role.id)}">${esc(role.name)}</option>`).join('');
+    $('ue-role').value = user.role || 'annotator';
+    $('ue-admin-access').innerHTML = Object.entries(ADMIN_ACCESS).map(([value, label]) =>
+      `<option value="${value}">${esc(label)}</option>`).join('');
+    $('ue-admin-access').value = user.admin_access || 'inherit';
+    renderAvtPicker('ue-avt-picker', editUserAvatar, url => { editUserAvatar = url; });
+    editUserModal.showModal();
+  }
+
+  $('ue-cancel').onclick = () => editUserModal.close();
+  editUserModal.addEventListener('cancel', event => {
+    if (savingUser) event.preventDefault();
+  });
+  editUserModal.addEventListener('close', () => {
+    if (editUserModal.open) return;
+    const id = editingUser?.id;
+    editingUser = null;
+    if (id) $('studio-users').querySelector(`[data-uedit="${CSS.escape(id)}"]`)?.focus();
+  });
+
+  $('user-edit-form').onsubmit = async event => {
+    event.preventDefault();
+    if (!editingUser || savingUser) return;
+    const name = $('ue-name').value.trim();
+    if (!name) {
+      $('ue-msg').textContent = 'Tên hiển thị không được để trống.';
       return;
     }
-    editingUserId = id;
-    let chosenAvt = curAvt || '';
-    $('studio-users').querySelectorAll('.user-edit-box').forEach(x => x.remove());
-    $('studio-users').querySelectorAll('[data-uedit]').forEach(b => {
-      b.classList.remove('btn-primary'); b.classList.add('btn-secondary');
-      b.innerHTML = acvIcon('edit') + ' Sửa';
-    });
-    const li = $('studio-users').querySelector(`li[data-uid-row="${id}"]`);
-    if (!li) { editingUserId = null; return; }
-    const editBtn = li.querySelector('[data-uedit]');
-    if (editBtn) {
-      editBtn.classList.remove('btn-secondary'); editBtn.classList.add('btn-primary');
-      editBtn.innerHTML = acvIcon('x-circle') + ' Huỷ';
+    const body = { id: editingUser.id };
+    const role = $('ue-role').value;
+    const access = $('ue-admin-access').value;
+    const password = $('ue-pass').value;
+    if (!$('ue-name').readOnly && name !== editingUser.name) body.name = name;
+    if (role !== (editingUser.role || 'annotator')) body.role = role;
+    if (access !== (editingUser.admin_access || 'inherit')) body.admin_access = access;
+    if (editUserAvatar !== (editingUser.avatar || '')) body.avatar = editUserAvatar;
+    if (password) body.password = password;
+    if (Object.keys(body).length === 1) {
+      editUserModal.close();
+      return;
     }
-    const form = document.createElement('form');
-    form.className = 'user-edit-box';
-    const lockOwnName = current?.you_id === 'u_' + id && current?.you_can_edit_name === false;
-    form.innerHTML = `<input class="input" type="text" maxlength="50" value="${esc(curName)}" placeholder="Họ tên mới" ${lockOwnName ? 'readonly' : ''}>`
-      + `<input class="input" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (để trống nếu giữ nguyên)">`
-      + `<div class="avt-picker" style="width:100%;grid-template-columns:repeat(10,1fr)"></div>`
-      + `<div class="user-edit-actions"><button class="btn btn-secondary btn-sm" type="button">Huỷ</button><button class="btn btn-primary btn-sm" type="submit">${acvIcon('save')} Lưu</button></div>`;
-    const [inpName, inpPass] = form.querySelectorAll('input');
-    const pk = form.querySelector('.avt-picker');
-    pk.innerHTML = gifAvatars.map(a =>
-      `<button type="button" class="avt-opt ${chosenAvt === a.url ? 'is-sel' : ''}" data-url="${esc(a.url)}"><img src="${esc(a.preview_url || a.url)}" alt="" loading="lazy" decoding="async"></button>`
-    ).join('');
-    pk.querySelectorAll('.avt-opt').forEach(btn => btn.onclick = () => {
-      chosenAvt = btn.dataset.url;
-      pk.querySelectorAll('.avt-opt').forEach(x => x.classList.toggle('is-sel', x.dataset.url === chosenAvt));
-    });
-    form.querySelector('.user-edit-actions button[type="button"]').onclick = () => { editingUserId = null; form.remove(); refresh(); };
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const name = inpName.value.trim(), password = inpPass.value;
-      if (!name) return toast('Họ tên không được để trống');
-      if (password && password.length < 6) return toast('Mật khẩu mới cần ít nhất 6 ký tự');
-      try {
-        const body = { id, name, avatar: chosenAvt };
-        if (password) body.password = password;
-        await api('/api/admin/user-update', body);
-        editingUserId = null;
-        await refresh();
-        toast('Đã cập nhật tài khoản ' + name);
-      } catch (err) { toast('Lỗi: ' + err.message); }
-    };
-    li.appendChild(form);
-    inpName.focus();
-  }
+    const save = event.currentTarget.querySelector('button[type="submit"]');
+    savingUser = true;
+    save.disabled = $('ue-cancel').disabled = true;
+    $('ue-msg').textContent = '';
+    try {
+      await api('/api/admin/user-update', body);
+      editUserModal.close();
+      await refresh();
+      $('studio-users').querySelector(`[data-uedit="${CSS.escape(body.id)}"]`)?.focus();
+      toast('Đã cập nhật tài khoản ' + name);
+    } catch (err) {
+      $('ue-msg').textContent = err.message;
+    } finally {
+      savingUser = false;
+      save.disabled = $('ue-cancel').disabled = false;
+    }
+  };
 
   $('user-add-form').addEventListener('submit', async (e) => {
     e.preventDefault();

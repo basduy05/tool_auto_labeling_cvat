@@ -441,6 +441,17 @@ a { color: inherit; text-decoration: none; }
 .settings-cols { display: grid; grid-template-columns: 1fr 1.05fr; gap: 16px; align-items: start; }
 .settings-col { display: grid; gap: 9px; }
 .settings-pair { display: grid; grid-template-columns: 1.2fr 0.85fr; gap: 8px; align-items: start; }
+.settings-quest-group { min-width: 0; border-radius: 4px; }
+#u-quote-group { display: grid; gap: 5px; }
+.settings-quest-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 800; }
+.settings-quest-heading small { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+#u-random-quote { justify-self: start; }
+[data-profile-quest] .settings-quest-group {
+  background-color: var(--cream); outline: 2px solid var(--yellow); padding: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-profile-quest] .settings-quest-group { animation: quest-next-pulse .8s ease-in-out 2; }
+}
 .notif-dot-badge {
   display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px;
   border-radius: 999px; background: #ef4444; color: #ffffff; border: 1.5px solid #000000;
@@ -536,6 +547,7 @@ a { color: inherit; text-decoration: none; }
 .avt-picker-compact .avt-opt { max-height: 54px; }
 .settings-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1.5px dashed #cbd5e1; }
 @media (max-width: 740px) { .settings-cols { grid-template-columns: 1fr; } .settings-modal-wide { overflow: auto !important; } }
+@media (max-height: 700px) { .settings-modal-wide { overflow: auto !important; } }
 
 .presence-rail {
   position: fixed;

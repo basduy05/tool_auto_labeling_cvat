@@ -460,6 +460,13 @@
     $('u-quote-cnt').style.color = w > 50 ? '#b91c1c' : 'var(--muted)';
   }
   if ($('u-quote')) $('u-quote').addEventListener('input', updateQuoteCounter);
+  if ($('u-random-quote')) $('u-random-quote').onclick = () => {
+    const quote = window.acvPageLoad?.randomMemeQuote?.();
+    if (!quote) return;
+    $('u-quote').value = quote;
+    updateQuoteCounter();
+    $('u-quote').focus();
+  };
 
   const openSettingsBtn = $('btn-open-settings');
   const settingsModal = $('modal-user-settings');
@@ -468,38 +475,52 @@
 
   function lockToSettingsForm() {
     $('btn-close-settings').hidden = true;
-    $('u-settings-required').hidden = false;
+    const hint = $('u-settings-required');
+    hint.textContent = meData?.user?.id === 'env'
+      ? 'Lưu một câu Quote để hoàn tất thiết lập.'
+      : 'Đổi ảnh đại diện và lưu một câu Quote để hoàn tất thiết lập.';
+    hint.hidden = false;
+    settingsModal.setAttribute('data-profile-quest', '');
     lockStudioSetup(settingsModal);
     $('u-quote')?.focus();
   }
 
+  async function openUserSettings(highlightProfile = false) {
+    if (!settingsModal) return;
+    closeDropdown(true);
+    const quoteOnly = meData?.user?.id === 'env';
+    $('u-avatar-group').hidden = quoteOnly;
+    $('u-cur-pw').closest('label').hidden = quoteOnly;
+    $('u-new-pw').closest('label').hidden = quoteOnly;
+    settingsModal.toggleAttribute('data-profile-quest', highlightProfile || setupRequired);
+    pickedAvatar = (meData && meData.user && meData.user.avatar) || '';
+    if ($('u-display-name')) {
+      $('u-display-name').value = meData?.user?.name || '';
+      $('u-display-name').readOnly = quoteOnly || meData?.user?.can_edit_name === false;
+      $('u-name-locked').hidden = quoteOnly || !$('u-display-name').readOnly;
+    }
+    if ($('u-username')) $('u-username').value = meData?.user?.username || '';
+    if ($('u-quote')) { $('u-quote').value = (meData && meData.user && meData.user.quote) || ''; updateQuoteCounter(); }
+    if ($('u-cur-pw')) $('u-cur-pw').value = '';
+    if ($('u-new-pw')) $('u-new-pw').value = '';
+    if ($('u-avt-file')) $('u-avt-file').value = '';
+    if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
+    settingsModal.hidden = false;
+    if (setupRequired) lockToSettingsForm();
+    else if (highlightProfile) $('u-quote')?.focus({ preventScroll: true });
+    if (!quoteOnly && !gifAvatars.length) {
+      try {
+        const r = await fetch('/api/avatars', { cache: 'no-store' });
+        gifAvatars = (await r.json()).avatars || [];
+      } catch (_) {}
+    }
+    renderRecentAvatars();
+    renderPicker();
+    if (window.acvTrack) window.acvTrack('Mở cài đặt tài khoản', 'Xem/sửa hồ sơ');
+  }
+
   if (openSettingsBtn && settingsModal) {
-    openSettingsBtn.addEventListener('click', async () => {
-      closeDropdown(true);
-      pickedAvatar = (meData && meData.user && meData.user.avatar) || '';
-      if ($('u-display-name')) {
-        $('u-display-name').value = meData?.user?.name || '';
-        $('u-display-name').readOnly = meData?.user?.can_edit_name === false;
-        $('u-name-locked').hidden = !$('u-display-name').readOnly;
-      }
-      if ($('u-username')) $('u-username').value = meData?.user?.username || '';
-      if ($('u-quote')) { $('u-quote').value = (meData && meData.user && meData.user.quote) || ''; updateQuoteCounter(); }
-      if ($('u-cur-pw')) $('u-cur-pw').value = '';
-      if ($('u-new-pw')) $('u-new-pw').value = '';
-      if ($('u-avt-file')) $('u-avt-file').value = '';
-      if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
-      settingsModal.hidden = false;
-      if (setupRequired) lockToSettingsForm();
-      if (!gifAvatars.length) {
-        try {
-          const r = await fetch('/api/avatars', { cache: 'no-store' });
-          gifAvatars = (await r.json()).avatars || [];
-        } catch (_) {}
-      }
-      renderRecentAvatars();
-      renderPicker();
-      if (window.acvTrack) window.acvTrack('Mở cài đặt tài khoản', 'Xem/sửa hồ sơ');
-    });
+    openSettingsBtn.addEventListener('click', () => openUserSettings());
     if ($('btn-close-settings')) $('btn-close-settings').onclick = () => { if (!setupRequired) settingsModal.hidden = true; };
     settingsModal.addEventListener('click', (e) => { if (!setupRequired && e.target === settingsModal) settingsModal.hidden = true; });
     if ($('u-avt-file')) $('u-avt-file').onchange = async (e) => {
@@ -529,9 +550,12 @@
       saveBtn.disabled = true;
       try {
         const key = sessionStorage.getItem(KEY_STORE) || '';
-        const payload = { avatar: pickedAvatar, quote: quoteVal };
-        if (displayName) payload.name = displayName;
-        if (newPw) { payload.current_password = curPw; payload.new_password = newPw; }
+        const payload = { quote: quoteVal };
+        if (meData?.user?.id !== 'env') {
+          payload.avatar = pickedAvatar;
+          if (displayName) payload.name = displayName;
+          if (newPw) { payload.current_password = curPw; payload.new_password = newPw; }
+        }
         const r = await fetch('/api/me/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Admin-Key': key } : {}) },
@@ -676,7 +700,8 @@
 
   function updateQuestBadgesAndCelebrate(d) {
     if (!d || !d.user) return;
-    const pend = Number(d.pending_quests || 0);
+    const pending = studioQuestRows(d.quests || []).filter(q => !q.done);
+    const pend = pending.length;
     const ddBadge = $('quest-dd-badge');
     $('profile-btn')?.classList.toggle('has-open-quests', pend > 0);
     updateAnnouncementBadge();
@@ -694,7 +719,7 @@
     const curLvl = Number(d.level || 1);
     const avatarSaved = avatarSaveNotice?.avatar === (d.user.avatar || '') ? avatarSaveNotice : null;
     if (avatarSaved) avatarSaveNotice = null;
-    const nextQuest = (d.quests || []).find(q => !q.done);
+    const nextQuest = pending[0];
     const doneIds = (d.quests || []).filter(q => q.done).map(q => q.id);
     try {
       const prevLvlRaw = localStorage.getItem(lvlKey);
@@ -735,9 +760,8 @@
   function runQuestAction(act) {
     const qModal = $('modal-quests');
     if (qModal) qModal.hidden = true;
-    if (act === 'settings_avatar' || act === 'settings_quote') {
-      if ($('btn-open-settings')) $('btn-open-settings').click();
-      if (act === 'settings_quote') setTimeout(() => { $('u-quote')?.focus(); }, 120);
+    if (act === 'settings_profile' || act === 'settings_quote') {
+      openUserSettings(true);
       return;
     }
     if (act === 'start_tips') {
@@ -776,6 +800,19 @@
     }
   }
 
+  function studioQuestRows(quests) {
+    const avatar = quests.find(q => q.id === 'avatar');
+    const quote = quests.find(q => q.id === 'quote');
+    if (!avatar || !quote) return quests;
+    const profile = {
+      id: 'profile', title: 'Đổi ảnh đại diện và lưu Quote',
+      desc: `Ảnh đại diện: ${avatar.done ? 'đã xong' : 'chưa đổi'} · Quote: ${quote.done ? 'đã xong' : 'chưa lưu'}`,
+      exp: avatar.exp + quote.exp, icon: 'user', done: avatar.done && quote.done,
+      cta_label: 'Cập nhật hồ sơ', cta_action: 'settings_profile',
+    };
+    return quests.filter(q => q !== quote).map(q => q === avatar ? profile : q);
+  }
+
   function renderQuestsModal(d) {
     const hero = $('quests-hero');
     const list = $('quests-list');
@@ -785,7 +822,7 @@
     const expIn = Number(d.exp_in_level || 0);
     const expNext = Math.max(1, Number(d.exp_next || 50));
     const pct = Math.min(100, Math.max(4, Math.round((expIn / expNext) * 100)));
-    const quests = d.quests || [];
+    const quests = studioQuestRows(d.quests || []);
     const doneCnt = quests.filter(q => q.done).length;
     const nextIndex = quests.findIndex(q => !q.done);
     const icon = window.acvIcon || (() => '');
@@ -865,7 +902,7 @@
     const unread = anns.filter(a => !seenSet.has(a.id)).length;
     const nb = $('notif-dd-badge');
     if (nb) { nb.hidden = unread <= 0; nb.textContent = String(unread); }
-    const pendQ = Number((meData && meData.pending_quests) || 0);
+    const pendQ = studioQuestRows(meData?.quests || []).filter(q => !q.done).length;
     const totalTop = unread + pendQ;
     const topBadge = $('profile-notif-badge');
     if (topBadge) { topBadge.hidden = totalTop <= 0; topBadge.textContent = String(totalTop); }
@@ -919,8 +956,11 @@
     setProfileDropdown(true);
     const tips = window.acvScreenTips;
     if (!tips) return openSettingsBtn.click();
+    const setupGuide = meData?.user?.id === 'env'
+      ? 'Mở Cài đặt tài khoản và lưu một câu Quote.'
+      : 'Mở Cài đặt tài khoản, đổi ảnh đại diện và lưu một câu Quote.';
     tips.pointTo('#btn-open-settings', 'Thiết lập hồ sơ lần đầu',
-      'Mở Cài đặt tài khoản, đổi ảnh đại diện hoặc viết một câu Quote rồi lưu.',
+      setupGuide,
       'Mở Cài đặt', null, {
         mandatory: true,
         interactiveClick: true,

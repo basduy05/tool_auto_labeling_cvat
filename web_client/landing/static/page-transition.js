@@ -275,6 +275,9 @@
 
   window.acvPageLoad = {
     entering,
+    randomMemeQuote() {
+      return pickMeme().replace(/<br>/g, '\n').replace(/<\/?(?:del|mark)>/g, '');
+    },
     track(promise) {
       if (entering) pending.push(Promise.resolve(promise).catch(() => false));
     },
