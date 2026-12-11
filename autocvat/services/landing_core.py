@@ -507,17 +507,17 @@ EXP_WEIGHTS = {
     "Nhập từ CVAT": 15,
     "Chấm điểm ảnh": 10,
     "Xuất kết quả": 10,
+    "Đối soát CVAT": 10,
     "Mở dataset": 5,
     "Kiểm tra CVAT": 5,
+    "Kiểm tra cấu hình": 5,
+    "Cập nhật hồ sơ": 5,
 }
 
 
-def compute_user_exp_level(ev_info: dict, has_avt: bool, has_quote: bool) -> dict:
+def compute_user_exp_level(ev_info: dict, has_avt: bool = False, has_quote: bool = False) -> dict:
+    # Chỉ cộng EXP từ các chức năng thực hiện thành công (status == "ok")
     exp = int(ev_info.get("exp", 0))
-    if has_avt:
-        exp += 10
-    if has_quote:
-        exp += 10
     lvl = 1
     rem = exp
     while rem >= 50 * lvl:
@@ -784,25 +784,29 @@ def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> 
     ev_by_user: dict[str, dict] = {}
     for ev in evs:
         act = ev.get("action") or ""
-        gain = EXP_WEIGHTS.get(act, 2)
+        ev_status = ev.get("status") or ("error" if act.startswith("Lỗi") else "ok")
+        is_ok = (ev_status == "ok")
+        gain = EXP_WEIGHTS.get(act, 0) if is_ok else 0
+        keys_seen = set()
         for key_k in (ev.get("username") or "", ev.get("user") or ""):
             kl = key_k.strip().lower()
-            if not kl:
+            if not kl or kl in keys_seen:
                 continue
+            keys_seen.add(kl)
             info = ev_by_user.setdefault(kl, {"count": 0, "exp": 0, "drafts": 0, "cvat": 0, "scores": 0, "last_action": "", "last_t": "", "last_status": ""})
             info["count"] += 1
             info["exp"] += gain
-            if act == "Lưu bản nháp":
-                info["drafts"] += 1
-            elif act == "Gửi CVAT":
-                info["cvat"] += 1
-            elif act in ("Chấm điểm ảnh", "Chấm toàn bộ"):
-                info["scores"] += 1
+            if is_ok:
+                if act == "Lưu bản nháp":
+                    info["drafts"] += 1
+                elif act == "Gửi CVAT":
+                    info["cvat"] += 1
+                elif act in ("Chấm điểm ảnh", "Chấm toàn bộ"):
+                    info["scores"] += 1
             if act in TOPIC_FEATURE_ACTIONS:
                 info["last_action"] = act
                 info["last_t"] = ev.get("t") or ""
-                st_v = ev.get("status") or ("error" if act.startswith("Lỗi") else "ok")
-                info["last_status"] = st_v if st_v in ("ok", "error", "unknown") else "ok"
+                info["last_status"] = ev_status if ev_status in ("ok", "error", "unknown") else "ok"
 
     items = []
     for k in (st.get("admin_keys") or []):
@@ -1701,8 +1705,10 @@ class Handler(BaseHTTPRequestHandler):
                         changes.append("đổi mật khẩu")
                     STORE.save(st)
                     if changes:
+                        r_lbl = role_info(st, usr.get("role") or "annotator")["name"]
                         append_audit(usr["name"], usr.get("role", "annotator"), "Cài đặt tài khoản", ", ".join(changes), now)
-                    return self._json({"ok": True, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or ""}})
+                        append_studio_event(usr["name"], r_lbl, "Cập nhật hồ sơ", ", ".join(changes), "", now, username=usr.get("username") or "", status="ok")
+                    return self._json({"ok": True, "changed": bool(changes), "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or ""}})
                 if adm and adm.get("id") != "env":
                     target = next((k for k in st["admin_keys"] if k["id"] == adm["id"]), None)
                     if not target:
@@ -1757,7 +1763,8 @@ class Handler(BaseHTTPRequestHandler):
                     STORE.save(st)
                     if changes:
                         append_audit(target["label"], target.get("role", "owner"), "Cài đặt tài khoản", ", ".join(changes), now)
-                    return self._json({"ok": True, "user": {"name": target["label"], "avatar": target.get("avatar") or ""}})
+                        append_studio_event(target["label"], "Quản trị viên", "Cập nhật hồ sơ", ", ".join(changes), "", now, username=_admin_username(target), status="ok")
+                    return self._json({"ok": True, "changed": bool(changes), "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": target["label"], "avatar": target.get("avatar") or ""}})
                 return self._json({"error": "Cần đăng nhập để thay đổi cài đặt"}, 401)
         if path == "/api/logout":
             ck = SimpleCookie(self.headers.get("Cookie") or "")

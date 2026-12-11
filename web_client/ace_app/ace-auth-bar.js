@@ -475,7 +475,13 @@
         if ($('u-cur-pw')) $('u-cur-pw').value = '';
         if ($('u-new-pw')) $('u-new-pw').value = '';
         if ($('u-avt-file')) $('u-avt-file').value = '';
-        msg.style.color = '#047857'; msg.textContent = 'Đã lưu cài đặt thành công!';
+        if (d.changed) {
+          msg.style.color = '#047857';
+          msg.textContent = d.exp_gained ? `Đã lưu cài đặt thành công! (+${d.exp_gained} EXP)` : 'Đã lưu cài đặt thành công!';
+        } else {
+          msg.style.color = 'var(--muted)';
+          msg.textContent = 'Không có thay đổi nào mới.';
+        }
         await syncAuthBar();
         renderRecentAvatars();
         renderPicker();
