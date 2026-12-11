@@ -6,19 +6,38 @@
   const mobileQrIntro = qrEntry && matchMedia('(max-width: 860px) and (pointer: coarse)').matches;
   const cmsReady = window.acvTribute?.fetchCms(false) || Promise.resolve(null);
   const LETTER_SEEN = 'acv_landing_tribute_seen';
+  const letterBtn = $('btn-landing-tribute');
+  const letterAvailable = window.acvTribute?.available();
+  const letterVisit = letterAvailable && !landingLetterSeen()
+    ? fetch('/api/tribute/status', { signal: AbortSignal.timeout?.(2500) }).then((r) => r.ok ? r.json() : null).catch(() => null)
+    : Promise.resolve(null);
 
   function landingLetterSeen() {
     try { return localStorage.getItem(LETTER_SEEN) === '1'; } catch { return false; }
   }
 
+  function rememberLetter() {
+    try { localStorage.setItem(LETTER_SEEN, '1'); } catch {}
+  }
+
+  if (letterAvailable && letterBtn) {
+    cmsReady.then((cms) => { letterBtn.hidden = !cms?.tribute || cms.tribute.enabled === false; });
+    letterBtn.addEventListener('click', async () => {
+      const visit = await letterVisit;
+      if (visit?.seen) rememberLetter();
+      window.acvScreenTips?.stop();
+      window.acvTribute.open({ scope: 'landing', replay: landingLetterSeen(), onStarted: rememberLetter });
+    });
+  }
+
   async function showFirstLandingLetter() {
-    if (landingLetterSeen()) return;
-    const cms = await cmsReady;
+    if (!letterAvailable || landingLetterSeen()) return;
+    const [cms, visit] = await Promise.all([cmsReady, letterVisit]);
+    if (visit?.seen) rememberLetter();
     if (!cms?.tribute || cms.tribute.enabled === false || landingLetterSeen()) return;
     await new Promise((done) => {
-      window.acvTribute.open({ scope: 'landing', cms, onFinished: done }).then((opened) => {
+      window.acvTribute.open({ scope: 'landing', cms, onStarted: rememberLetter, onFinished: done }).then((opened) => {
         if (!opened) return done();
-        try { localStorage.setItem(LETTER_SEEN, '1'); } catch {}
       }, done);
     });
   }
@@ -138,7 +157,7 @@
       });
     }
 
-    if (qrEntry && choices && !mobileQrIntro && landingLetterSeen()) return showQrChoices();
+    if (qrEntry && choices && !mobileQrIntro && (!letterAvailable || landingLetterSeen())) return showQrChoices();
     if (window.acvPageLoad?.entering) {
       splash.style.display = 'none';
       document.addEventListener('DOMContentLoaded', () => {
@@ -186,7 +205,7 @@
     function close() {
       if (closed) return;
       closed = true;
-      if (mobileQrIntro && choices && landingLetterSeen()) return showQrChoices();
+      if (mobileQrIntro && choices) return showQrChoices();
       splash.classList.add('is-done');
       setTimeout(finishIntro, reduce ? 0 : 400);
     }
@@ -750,12 +769,7 @@
 
   /* ---------- Screen Tips button, Mobile First-Visit Auto-Tips & 3D Simulator Quest on Landing ---------- */
   const tipsBtn = $('btn-landing-tips');
-  if (tipsBtn) {
-    tipsBtn.addEventListener('click', async () => {
-      await cmsReady;
-      if (window.acvScreenTips) window.acvScreenTips.start('landing');
-    });
-  }
+  window.acvScreenTips?.bindMenu(tipsBtn, 'landing', { ready: cmsReady });
 
   // Trên điện thoại: mặc định khi truy cập lần đầu (sau khi intro kết thúc), tự động mở Screen Tips
   (function autoStartMobileLandingTips() {
@@ -768,7 +782,7 @@
       if (seenEp >= resetEp) return;
       try { localStorage.setItem('acv_landing_mobile_tips_ep', String(resetEp)); } catch {}
       setTimeout(() => {
-        if (window.acvScreenTips && !$('intro-splash')) {
+        if (window.acvScreenTips && !$('intro-splash') && !window.acvScreenTips.isActive()) {
           window.acvScreenTips.start('landing');
         }
       }, 480);

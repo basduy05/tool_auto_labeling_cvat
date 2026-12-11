@@ -172,6 +172,10 @@ def bind(_autocvat):
     async def landing_cms_public(request: Request):
         return await _handle(request)
 
+    @app.get("/api/tribute/status")
+    async def landing_tribute_status(request: Request):
+        return await _handle(request)
+
     @app.post("/api/tribute/log")
     async def landing_tribute_log(request: Request):
         return await _handle(request)

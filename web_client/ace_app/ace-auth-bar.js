@@ -314,7 +314,10 @@
     } catch (_) {}
   }
 
+  let authRequest = 0;
+  let authApplied = 0;
   async function syncAuthBar() {
+    const request = ++authRequest;
     const loginBtn = $('nav-login');
     const adminBtn = $('nav-admin');
     const userPill = $('auth-user-pill');
@@ -322,6 +325,8 @@
       const r = await fetch('/api/me', { cache: 'no-store' });
       if (!r.ok) return false;
       const d = await r.json();
+      if (request < authApplied) return false;
+      authApplied = request;
       meData = d;
       if (d.authenticated && d.user) {
         wasAuthenticated = true;
@@ -583,15 +588,26 @@
   }
 
   /* ---------- Quests & Level-Up Notification System ---------- */
+  let questReminderQueued = false;
+  let questReminderAt = 0;
+  let questRefreshTimer;
+
+  function queueQuestReminder() {
+    if (!meData?.pending_quests) return;
+    questReminderQueued = true;
+    clearTimeout(questRefreshTimer);
+    questRefreshTimer = setTimeout(syncAuthBar, 250);
+  }
+
+  window.addEventListener('acv:studio-tips-skipped', queueQuestReminder);
+  window.addEventListener('acv:studio-feature-used', queueQuestReminder);
+
   function updateQuestBadgesAndCelebrate(d) {
     if (!d || !d.user) return;
     const pend = Number(d.pending_quests || 0);
-    const topBadge = $('profile-notif-badge');
     const ddBadge = $('quest-dd-badge');
-    if (topBadge) {
-      topBadge.hidden = pend <= 0;
-      topBadge.textContent = String(pend);
-    }
+    $('profile-btn')?.classList.toggle('has-open-quests', pend > 0);
+    updateAnnouncementBadge();
     if (ddBadge) {
       ddBadge.hidden = pend <= 0;
       ddBadge.textContent = String(pend);
@@ -603,26 +619,35 @@
     const lvlKey = 'acv_seen_lvl_' + uid;
     const qKey = 'acv_seen_q_' + uid;
     const curLvl = Number(d.level || 1);
+    const nextQuest = (d.quests || []).find(q => !q.done);
     const doneIds = (d.quests || []).filter(q => q.done).map(q => q.id);
     try {
       const prevLvlRaw = localStorage.getItem(lvlKey);
       const prevQRaw = localStorage.getItem(qKey);
-      if (prevQRaw !== null) {
-        const prevSet = new Set(JSON.parse(prevQRaw) || []);
-        const newlyDone = (d.quests || []).filter(q => q.done && !prevSet.has(q.id));
-        if (newlyDone.length && window.acvNotifyQuest) {
-          newlyDone.forEach(q => window.acvNotifyQuest(q.title, q.exp));
-        }
-      }
-      if (prevLvlRaw !== null) {
-        const prevLvl = parseInt(prevLvlRaw, 10) || 1;
-        if (curLvl > prevLvl && window.acvCelebrateLevelUp) {
-          window.acvCelebrateLevelUp(curLvl, d.level_title || 'Chuyên viên', Number(d.exp || 0));
-        }
-      }
+      const prevSet = new Set(prevQRaw === null ? doneIds : JSON.parse(prevQRaw) || []);
+      const newlyDone = (d.quests || []).filter(q => q.done && !prevSet.has(q.id));
+      const promoted = prevLvlRaw !== null && curLvl > Number(prevLvlRaw);
       localStorage.setItem(lvlKey, String(curLvl));
       localStorage.setItem(qKey, JSON.stringify(doneIds));
+      if (promoted && window.acvCelebrateLevelUp) {
+        window.acvCelebrateLevelUp(curLvl, d.level_title, Number(d.exp || 0));
+        questReminderQueued = Boolean(nextQuest);
+        questReminderAt = Date.now();
+      } else if (newlyDone.length) {
+        window.acvNotifyQuest?.(newlyDone.map(q => q.title).join(' · '), newlyDone.reduce((exp, q) => exp + q.exp, 0), {
+          next: nextQuest ? `Tiếp theo: ${nextQuest.title}` : '',
+        });
+        questReminderQueued = false;
+        questReminderAt = Date.now();
+      }
     } catch (_) {}
+    if (!nextQuest) questReminderQueued = false;
+    if (questReminderQueued && nextQuest && Date.now() - questReminderAt >= 60_000
+        && !window.acvScreenTips?.isActive() && !document.querySelector('.modal-backdrop:not([hidden]), dialog[open], #modal-tribute, #modal-level-up')) {
+      window.acvNotifyQuest?.(nextQuest.title, 0, { reminder: true, next: `Còn ${pend} nhiệm vụ. Hoàn thành tất cả để đạt ít nhất cấp 5.` });
+      questReminderQueued = false;
+      questReminderAt = Date.now();
+    }
   }
 
   function runQuestAction(act) {
@@ -685,7 +710,8 @@
         <span class="quests-lvl-pill">${window.acvIcon ? window.acvIcon('crown') : ''} LV.${lvl} · ${esc(d.level_title || 'Tân binh')}</span>
         <span class="quests-exp-txt">${expIn} / ${expNext} EXP (Tổng ${expTotal} · ${doneCnt}/${quests.length} nhiệm vụ)</span>
       </div>
-      <div class="quests-bar"><i style="width:${pct}%"></i></div>`;
+      <div class="quests-bar"><i style="width:${pct}%"></i></div>
+      ${doneCnt < quests.length ? '<p class="acv-qtoast-next">Hoàn thành toàn bộ nhiệm vụ để đạt ít nhất cấp 5.</p>' : ''}`;
     list.innerHTML = quests.map(q => {
       const ico = window.acvIcon ? window.acvIcon(q.icon || 'bolt') : '';
       const right = q.done
@@ -769,6 +795,7 @@
   async function maybeStartFirstLoginTribute(d) {
     if (tributeTriggered || !d || !d.authenticated || !d.user) return;
     if (!(window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) return;
+    tributeTriggered = true;
     const resetEp = Number(d.user.tips_reset_epoch || 0);
     const seenEpKey = 'acv_tips_epoch_' + (d.user.id || d.user.username || 'me');
     const seenEp = Number(localStorage.getItem(seenEpKey) || 0);
@@ -779,10 +806,9 @@
       }
     };
 
-    if (!d.user.tribute_seen) {
+    if (!d.user.tribute_seen && window.acvTribute?.available()) {
       const cms = await loadCmsPublic();
       if (!(cms && cms.tribute && cms.tribute.enabled === false)) {
-        tributeTriggered = true;
         if (window.acvTribute && window.acvTribute.open) {
           window.acvTribute.open({
             userName: d.user.name || d.user.username || 'bạn',
@@ -799,11 +825,10 @@
     }
 
     if (tipsNeedReplay) {
-      tributeTriggered = true;
       markTipsEpoch();
       await loadCmsPublic();
       if (window.acvTribute && window.acvTribute.launchOptionalStudioTips) {
-        window.acvTribute.launchOptionalStudioTips();
+        window.acvTribute.launchOptionalStudioTips(true);
       } else if (window.acvScreenTips) {
         window.acvScreenTips.start('studio');
       }
@@ -834,7 +859,10 @@
   if ($('btn-open-quests')) $('btn-open-quests').addEventListener('click', openQuestsModal);
   if ($('btn-close-quests')) $('btn-close-quests').addEventListener('click', () => { $('modal-quests').hidden = true; });
   if ($('modal-quests')) $('modal-quests').addEventListener('click', (e) => { if (e.target === $('modal-quests')) $('modal-quests').hidden = true; });
-  if ($('btn-screen-tips')) $('btn-screen-tips').addEventListener('click', () => { if (window.acvScreenTips) window.acvScreenTips.start('studio'); });
+  window.acvScreenTips?.bindMenu($('btn-screen-tips'), 'studio');
+  if (!window.acvTribute?.available()) {
+    for (const id of ['btn-replay-tribute', 'btn-settings-tribute']) if ($(id)) $(id).hidden = true;
+  }
   window.acvOpenQuests = openQuestsModal;
   window.acvRefreshMe = () => { syncAuthBar(); syncPresence(); };
 

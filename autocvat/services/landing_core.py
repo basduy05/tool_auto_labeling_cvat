@@ -54,6 +54,8 @@ STUDIO_EVENTS_KEY = "autocvat_qr:studio_events"
 TEAM_NOTICE_KEY = "autocvat_qr:team_notice"
 CMS_KEY = "autocvat_qr:cms"
 TRIBUTE_LOG_KEY = "autocvat_qr:tribute_logs"
+TRIBUTE_VISIT_KEY = "autocvat_qr:tribute_visit:"
+TRIBUTE_DEVICE = re.compile(r"[a-zA-Z0-9_-]{12}")
 ONLINE_TTL = 20  # giay: nguoi dung duoc tinh la dang xem truc tuyen
 SESSION_TTL = 86400  # 24 gio (1 ngay): tu dong dang xuat sau 1 ngay
 GIF_AVATARS_DIR = ROOT / "gifavt"
@@ -180,6 +182,8 @@ def load_cms() -> dict:
 def build_tribute_user_stats(st: dict, logs: list[dict]) -> list[dict]:
     by_key: dict[str, dict] = {}
     for l in logs:
+        if l.get("scope") == "landing":
+            continue
         uk = str(l.get("username") or "").strip().lower()
         nk = str(l.get("user") or "").strip().lower()
         for k in {x for x in (uk, nk) if x}:
@@ -554,7 +558,8 @@ def get_admin_from_cookie(st: dict, cookie_header: str) -> dict | None:
                 return k
     if st.get("admin_keys"):
         return st["admin_keys"][0]
-    return {"id": "env", "label": "Admin", "role": "owner", "quote": st.get("env_admin_quote", "")}
+    return {"id": "env", "label": "Admin", "role": "owner", "quote": st.get("env_admin_quote", ""),
+            "quest_progress": st.get("env_quest_progress", {})}
 
 
 def all_roles(st: dict) -> list[dict]:
@@ -697,6 +702,13 @@ EXP_WEIGHTS = {
     "Cập nhật hồ sơ": 5,
 }
 ONE_TIME_EXP_ACTIONS = {"Hoàn thành hướng dẫn", "Xem mô phỏng 3D"}
+QUEST_LEVEL_FIVE_EXP = sum(50 * level for level in range(1, 5))
+
+
+def _studio_tips_event(event: dict) -> bool:
+    return (event.get("action") == "Hoàn thành hướng dẫn"
+            and event.get("route") != "landing"
+            and "landing" not in str(event.get("detail") or "").casefold())
 
 
 def _user_event_stats(evs: list[dict], uname: str, display_name: str) -> tuple[dict, set[str]]:
@@ -713,6 +725,8 @@ def _user_event_stats(evs: list[dict], uname: str, display_name: str) -> tuple[d
         is_ok = (ev_status == "ok")
         info["count"] += 1
         if is_ok:
+            if act == "Hoàn thành hướng dẫn" and not _studio_tips_event(ev):
+                continue
             ok_actions.add(act)
             if act in ONE_TIME_EXP_ACTIONS:
                 if act not in one_time_seen:
@@ -733,7 +747,6 @@ def compute_user_quests_and_level(account: dict, uname: str, display_name: str) 
     raw_evs = STORE.get(STUDIO_EVENTS_KEY)
     evs = list(raw_evs) if isinstance(raw_evs, list) else []
     info, ok_actions = _user_event_stats(evs, uname, display_name)
-    lvl_info = compute_user_exp_level(info)
     hist = account.get("history") or []
     changed_avatar = any(str(h.get("field") or "").lower() == "avatar" for h in hist if isinstance(h, dict)) or bool(account.get("recent_avatars"))
     has_quote = bool(str(account.get("quote") or "").strip())
@@ -819,8 +832,35 @@ def compute_user_quests_and_level(account: dict, uname: str, display_name: str) 
             "cta_action": "go_review",
         },
     ]
+    saved = account.get("quest_progress") or {}
+    done_ids = set(saved.get("done") or [])
+    for quest in quests:
+        quest["done"] = quest["done"] or quest["id"] in done_ids
     pending_count = sum(1 for q in quests if not q["done"])
-    return {**lvl_info, "quests": quests, "pending_quests": pending_count}
+    bonus = saved.get("bonus_exp")
+    if pending_count == 0 and bonus is None:
+        bonus = max(0, QUEST_LEVEL_FIVE_EXP - info["exp"])
+    lvl_info = _quest_level(info, {"bonus_exp": bonus})
+    return {**lvl_info, "quests": quests, "pending_quests": pending_count, "quest_bonus_exp": bonus}
+
+
+def _quest_level(info: dict, progress: dict) -> dict:
+    bonus = progress.get("bonus_exp")
+    if bonus is not None:
+        info = {**info, "exp": max(QUEST_LEVEL_FIVE_EXP, int(info.get("exp", 0)) + bonus)}
+    return compute_user_exp_level(info)
+
+
+def _save_quest_progress(st: dict, account: dict, meta: dict) -> None:
+    saved = {"done": [q["id"] for q in meta["quests"] if q["done"]], "bonus_exp": meta["quest_bonus_exp"]}
+    if account.get("id") == "env":
+        if st.get("env_quest_progress") == saved:
+            return
+        st["env_quest_progress"] = saved
+    elif account.get("quest_progress") == saved:
+        return
+    account["quest_progress"] = saved
+    STORE.save(st)
 
 
 def compute_user_exp_level(ev_info: dict, has_avt: bool = False, has_quote: bool = False) -> dict:
@@ -1133,6 +1173,8 @@ def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> 
         ev_status = ev.get("status") or ("error" if act.startswith("Lỗi") else "ok")
         is_ok = (ev_status == "ok")
         base_gain = EXP_WEIGHTS.get(act, 0) if is_ok else 0
+        if act == "Hoàn thành hướng dẫn" and not _studio_tips_event(ev):
+            base_gain = 0
         keys_seen = set()
         for key_k in (ev.get("username") or "", ev.get("user") or ""):
             kl = key_k.strip().lower()
@@ -1173,7 +1215,7 @@ def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> 
         st_ev = ev_by_user.get(adm_uname) or ev_by_user.get(lbl.strip().lower()) or {}
         avt_k = k.get("avatar") or ""
         qt_k = k.get("quote") or ""
-        lvl_k = compute_user_exp_level(st_ev, bool(avt_k), bool(qt_k))
+        lvl_k = _quest_level(st_ev, k.get("quest_progress") or {})
         items.append({
             "id": "adm_" + k["id"],
             "name": lbl,
@@ -1211,7 +1253,7 @@ def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> 
         st_ev = ev_by_user.get(uname.strip().lower()) or ev_by_user.get(name.strip().lower()) or {}
         avt_u = u.get("avatar") or ""
         qt_u = u.get("quote") or ""
-        lvl_u = compute_user_exp_level(st_ev, bool(avt_u), bool(qt_u))
+        lvl_u = _quest_level(st_ev, u.get("quest_progress") or {})
         items.append({
             "id": "usr_" + u["id"],
             "name": name,
@@ -1803,7 +1845,12 @@ class Handler(BaseHTTPRequestHandler):
                 "announcements": active_anns,
                 "tribute": tribute,
                 "tips_overrides": cms.get("tips_overrides") or {},
+                "tips_reset_epoch": cms.get("tips_reset_epoch", 0),
             })
+        if path == "/api/tribute/status":
+            device = self._device()
+            seen = bool(device and TRIBUTE_DEVICE.fullmatch(device) and STORE.get(TRIBUTE_VISIT_KEY + device))
+            return self._json({"seen": seen})
         if path == "/api/me":
             now = time.time()
             with _lock:
@@ -1822,6 +1869,7 @@ class Handler(BaseHTTPRequestHandler):
                     tips_ep = max(int(cms_pub.get("tips_reset_epoch") or 0), int(usr.get("tips_reset_epoch") or 0))
                     rinfo = role_info(st_m, urole)
                     q_meta = compute_user_quests_and_level(usr, usr.get("username") or "", usr.get("name") or "")
+                    _save_quest_progress(st_m, usr, q_meta)
                     return self._json({
                         "authenticated": True,
                         "is_admin": bool(rinfo.get("is_admin")),
@@ -1842,6 +1890,7 @@ class Handler(BaseHTTPRequestHandler):
                     adm_un = _admin_username(adm)
                     adm_nm = adm.get("label") or "Admin"
                     q_meta = compute_user_quests_and_level(adm, adm_un, adm_nm)
+                    _save_quest_progress(st_m, adm, q_meta)
                     return self._json({
                         "authenticated": True,
                         "is_admin": True,
@@ -1963,10 +2012,19 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_json()
             ck = self.headers.get("Cookie") or ""
             now = time.time()
-            total_ms = max(0, int(body.get("total_ms") or 0))
+            def elapsed(value):
+                try:
+                    return min(86_400_000, max(0, int(value)))
+                except (ValueError, TypeError, OverflowError):
+                    return 0
+
+            total_ms = elapsed(body.get("total_ms"))
             chapters = body.get("chapters") if isinstance(body.get("chapters"), dict) else {}
             completed = bool(body.get("completed"))
             is_replay = bool(body.get("replay"))
+            scope = "landing" if body.get("scope") == "landing" else "studio"
+            device = self._device()
+            headers = None
             with _lock:
                 st_t = STORE.load()
                 usr = get_user_from_cookie(st_t, ck)
@@ -1975,7 +2033,16 @@ class Handler(BaseHTTPRequestHandler):
                 uname = usr.get("username", "") if usr else (_admin_username(adm) if adm else "")
                 role = (role_info(st_t, usr.get("role") or "annotator")["name"] if usr else ("Quản trị viên" if adm else "Khách"))
                 view_no = 1
-                if usr:
+                if scope == "landing" or not (usr or adm):
+                    if not device or not TRIBUTE_DEVICE.fullmatch(device):
+                        device = secrets.token_urlsafe(9)
+                        headers = {"Set-Cookie": f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax"}
+                    view_key = TRIBUTE_VISIT_KEY + device
+                    view_no = int(STORE.get(view_key) or 0) + 1
+                    STORE.put(view_key, view_no)
+                    if not (usr or adm):
+                        who = "Khách · " + hashlib.sha256(device.encode()).hexdigest()[:8]
+                elif usr:
                     if not usr.get("tribute_seen_at"):
                         usr["tribute_seen_at"] = vn_time(now)
                     usr["tribute_views"] = int(usr.get("tribute_views") or 0) + 1
@@ -1991,7 +2058,8 @@ class Handler(BaseHTTPRequestHandler):
                         k_ref["tribute_last_at"] = vn_time(now)
                         view_no = k_ref["tribute_views"]
                         STORE.save(st_t)
-                ch_summary = ", ".join(f"C{i}:{round(float(chapters.get(str(i), 0))/1000, 1)}s" for i in (1, 2, 3, 4))
+                chapter_seconds = {f"ch{i}_s": round(elapsed(chapters.get(str(i))) / 1000, 1) for i in range(1, 5)}
+                ch_summary = ", ".join(f"C{i}:{chapter_seconds[f'ch{i}_s']}s" for i in range(1, 5))
                 detail = f"Lần #{view_no} · {'Xem lại · ' if is_replay else ''}{'Đọc trọn vẹn' if completed else 'Đóng sớm'} · Tổng {round(total_ms/1000, 1)}s ({ch_summary})"
                 append_tribute_log({
                     "t": vn_time(now),
@@ -2000,15 +2068,15 @@ class Handler(BaseHTTPRequestHandler):
                     "role": role,
                     "view_no": view_no,
                     "total_sec": round(total_ms / 1000.0, 1),
-                    "ch1_s": round(float(chapters.get("1", 0)) / 1000.0, 1),
-                    "ch2_s": round(float(chapters.get("2", 0)) / 1000.0, 1),
-                    "ch3_s": round(float(chapters.get("3", 0)) / 1000.0, 1),
-                    "ch4_s": round(float(chapters.get("4", 0)) / 1000.0, 1),
+                    **chapter_seconds,
                     "completed": completed,
                     "replay": is_replay,
+                    "scope": scope,
                 })
-                append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown")
-            return self._json({"ok": True, "view_no": view_no})
+                if scope == "studio":
+                    append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown")
+            data = json.dumps({"ok": True, "view_no": view_no}).encode()
+            return self._send(200, data, "application/json; charset=utf-8", headers)
         if path == "/api/me/onboarding-done":
             ck = self.headers.get("Cookie") or ""
             now = time.time()
@@ -2031,6 +2099,8 @@ class Handler(BaseHTTPRequestHandler):
             detail = _clean_text(body.get("detail"), 180)
             if action not in ONE_TIME_EXP_ACTIONS:
                 return self._json({"error": "Hành động nhiệm vụ không hợp lệ"}, 400)
+            if action == "Hoàn thành hướng dẫn" and (body.get("scope") == "landing" or "landing" in detail.casefold()):
+                return self._json({"ok": False, "newly_completed": False})
             ck = self.headers.get("Cookie") or ""
             now = time.time()
             with _lock:
@@ -2049,8 +2119,9 @@ class Handler(BaseHTTPRequestHandler):
                     if (action == "Hoàn thành hướng dẫn" and q["id"] == "tips") or (action == "Xem mô phỏng 3D" and q["id"] == "sim3d")
                 )
                 if not already_done:
-                    append_studio_event(who, role, action, detail or action, "", now, username=uname, status="ok")
+                    append_studio_event(who, role, action, detail or action, "studio" if action == "Hoàn thành hướng dẫn" else "landing", now, username=uname, status="ok")
                 after = compute_user_quests_and_level(acc, uname, who)
+                _save_quest_progress(st_q, acc, after)
             return self._json({
                 "ok": True,
                 "authenticated": True,

@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const origFetch = window.fetch.bind(window);
+  const questFeatures = new Set(['Kiểm tra cấu hình', 'Tải dataset', 'Mở dataset', 'Nhập từ CVAT', 'Mở ảnh', 'Chấm điểm ảnh', 'Chấm toàn bộ', 'Xem gợi ý PAL5', 'Duyệt gợi ý PAL5', 'Lưu bản nháp', 'Xuất kết quả', 'Kiểm tra CVAT', 'Gửi CVAT']);
 
   function sendEvent(action, detail, route, durationMs, status) {
     // Weighted actions become successful only after a completed API response, never on the initiating click.
@@ -25,6 +26,8 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       keepalive: true,
+    }).then((response) => {
+      if (response.ok && payload.status === 'ok' && questFeatures.has(action)) window.dispatchEvent(new Event('acv:studio-feature-used'));
     }).catch(() => {});
   }
   window.acvTrack = sendEvent;

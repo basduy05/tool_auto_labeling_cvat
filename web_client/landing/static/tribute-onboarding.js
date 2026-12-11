@@ -6,6 +6,7 @@
   const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v1.webp';
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
+  const available = () => !matchMedia('(max-width: 860px), (pointer: coarse)').matches;
 
   let cachedCms = null;
 
@@ -181,10 +182,10 @@
 
   function openTribute(opts) {
     const o = opts || {};
-    if (document.getElementById('modal-tribute')) return Promise.resolve(false);
+    if (!available() || document.getElementById('modal-tribute')) return Promise.resolve(false);
     const isReplay = Boolean(o.replay);
     const isLanding = o.scope === 'landing';
-    const canDismiss = isReplay || isLanding;
+    const canDismiss = isReplay;
     const userName = o.userName || 'bạn';
     const onFinished = typeof o.onFinished === 'function' ? o.onFinished : null;
     const preloadedImages = new Map();
@@ -221,6 +222,7 @@
       let chEnter = 0;
       let slideDir = 'next';
       let closing = false;
+      let logged = false;
       const chMs = { 1: 0, 2: 0, 3: 0, 4: 0 };
 
       function recordChapterTime() {
@@ -230,30 +232,33 @@
         chEnter = now;
       }
 
+      function logVisit(completed) {
+        if (!startedAt || logged) return Promise.resolve();
+        logged = true;
+        recordChapterTime();
+        const totalMs = Math.max(100, Math.round(performance.now() - startedAt));
+        return fetch('/api/tribute/log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({ total_ms: totalMs, chapters: chMs, completed, replay: isReplay, scope: isLanding ? 'landing' : 'studio' }),
+        }).catch(() => {});
+      }
+
+      const logOnLeave = () => { logVisit(false); };
+      window.addEventListener('pagehide', logOnLeave, { once: true });
+
       async function closeAndLog(completed) {
         if (closing) return;
         closing = true;
-        recordChapterTime();
-        const totalMs = startedAt ? Math.max(100, Math.round(performance.now() - startedAt)) : 0;
+        window.removeEventListener('pagehide', logOnLeave);
         audio.stopSmooth();
         bg.classList.add('is-closing');
         const removed = new Promise((resolve) => setTimeout(() => { bg.remove(); resolve(); }, 340));
-        if (startedAt && !isLanding) {
-          try {
-            await fetch('/api/tribute/log', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                total_ms: totalMs,
-                chapters: { '1': chMs[1], '2': chMs[2], '3': chMs[3], '4': chMs[4] },
-                completed: Boolean(completed),
-                replay: isReplay,
-              }),
-            });
-          } catch (_) {}
-        }
+        const loggedVisit = logVisit(completed);
+        if (!isLanding) await loggedVisit;
         await removed;
-        if (onFinished) onFinished({ completed, totalMs, requireSetup: tr.require_setup !== false });
+        if (onFinished) onFinished({ completed, requireSetup: tr.require_setup !== false });
       }
 
       function portrait(member, name) {
@@ -331,14 +336,15 @@
         const triggerOpen = () => {
           if (opened) return;
           opened = true;
+          startedAt = performance.now();
+          if (o.onStarted) o.onStarted();
           const sc = bg.querySelector('#trb-env-scene');
           if (sc) sc.classList.add('is-opening');
           audio.playChime('open');
           audio.startMusic();
           setTimeout(() => {
             if (closing) return;
-            startedAt = performance.now();
-            chEnter = startedAt;
+            chEnter = performance.now();
             chapter = 1;
             slideDir = 'next';
             renderChapter();
@@ -554,25 +560,13 @@
     );
   }
 
-  function launchOptionalStudioTips() {
-    if (!window.acvScreenTips) return;
-    window.acvScreenTips.start('studio', {
-      onSkip: () => {
-        if (window.acvScreenTips.pointTo) {
-          window.acvScreenTips.pointTo(
-            '#profile-btn',
-            'Xem lại Screen Tips bất kỳ lúc nào',
-            'Bạn đã tạm bỏ qua hướng dẫn. Khi cần, bạn luôn có thể mở lại trong Hồ sơ → Cài đặt tài khoản hoặc bấm nút "Hướng dẫn" trên thanh điều hướng!',
-            'Đã hiểu ✓',
-            null,
-            { beaconLabel: 'Mở lại ở đây' }
-          );
-        }
-      },
-    });
+  function launchOptionalStudioTips(force = false) {
+    const tips = window.acvScreenTips;
+    if (tips && !tips.isActive() && (force || !tips.seen('studio'))) tips.start('studio');
   }
 
   window.acvTribute = {
+    available,
     fetchCms,
     open: openTribute,
     startPostTributeOnboarding,

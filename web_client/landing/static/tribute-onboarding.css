@@ -829,6 +829,10 @@
   .trb-team-logo { width: 56px; height: 56px; }
 }
 
+@media (max-width: 860px), (pointer: coarse) {
+  #btn-landing-tribute, #btn-replay-tribute, #btn-settings-tribute { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .trb-backdrop, .trb-backdrop * {
     animation-duration: 0.01ms !important;

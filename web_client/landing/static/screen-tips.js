@@ -20,17 +20,20 @@
     const o = opts || {};
     const onStudio = location.pathname.startsWith('/studio') || location.pathname.startsWith('/m31/ace/app');
     const stack = ensureToastStack();
+    stack.querySelector('[data-quest-reminder]')?.remove();
     const el = document.createElement('div');
     el.className = 'acv-qtoast';
+    if (o.reminder) el.dataset.questReminder = '';
     const studioBtn = !onStudio
       ? `<a class="is-primary" href="/studio">Quay lại Studio →</a>`
       : `<button type="button" class="is-primary" data-open-quests>Xem nhiệm vụ</button>`;
     el.innerHTML = `
       <div class="acv-qtoast-head">
-        <span class="acv-qtoast-badge">✓ Hoàn thành nhiệm vụ</span>
+        <span class="acv-qtoast-badge">${o.reminder ? 'Nhiệm vụ tiếp theo' : '✓ Hoàn thành nhiệm vụ'}</span>
         ${expGained ? `<span class="acv-qtoast-exp">+${Number(expGained)} EXP</span>` : ''}
       </div>
       <div class="acv-qtoast-title">${esc(title)}</div>
+      ${o.next ? `<p class="acv-qtoast-next">${esc(o.next)}</p>` : ''}
       <div class="acv-qtoast-actions">
         ${studioBtn}
         <button type="button" data-dismiss>Đóng</button>
@@ -121,16 +124,16 @@
       const r = await fetch('/api/quests/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, detail: detail || '' }),
+        body: JSON.stringify({ action, detail: detail || '', scope: document.getElementById('btn-landing-tips') ? 'landing' : 'studio' }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) return d;
       if (d.newly_completed) {
-        showQuestToast(d.quest_title || action, d.exp_gained || 0);
-        if (d.level_up) {
-          setTimeout(() => celebrateLevelUp(d.level, d.level_title, d.exp), 650);
-        }
         if (window.acvRefreshMe) window.acvRefreshMe();
+        else {
+          showQuestToast(d.quest_title || action, d.exp_gained || 0);
+          if (d.level_up) setTimeout(() => celebrateLevelUp(d.level, d.level_title, d.exp), 650);
+        }
       }
       return d;
     } catch (_) {
@@ -289,7 +292,88 @@
         title: 'Đội ngũ Team A-005 · Crack The Egg',
         body: 'Thông tin các thành viên thực hiện dự án cùng vai trò và liên kết GitHub của từng người.',
       },
+      { sel: '#btn-landing-tribute', title: 'Xem lại thư tri ân', body: 'Trên máy tính, bấm Xem lại thư trên thanh đầu trang để đọc lại lời cảm ơn và nghe nhạc nền.' },
+      { sel: '#h-3d', title: 'Chuyển giữa 2D và 3D', body: 'Dùng nút này để đổi chế độ mô phỏng. Hai chế độ dùng chung các trạm và kịch bản.' },
+      { sel: '#h-view', title: 'Toàn cảnh và Bám theo', body: 'Chọn Toàn cảnh để thấy toàn bộ luồng, hoặc Bám theo để quan sát từng khung hình đi qua các trạm.' },
+      { sel: '.arch-tab[data-tab="system"]', title: 'Mở Kiến trúc tổng thể', body: 'Tab này hiển thị cách các khối xử lý nối với nhau, từ đầu vào đến kết quả trên CVAT.' },
+      { sel: '#sys .sys-node', title: 'Xem từng khối kiến trúc', body: 'Rê chuột hoặc chạm vào một khối để xem dữ liệu vào, dữ liệu ra và vai trò của khối đó.' },
+      { sel: '.arch-tab[data-tab="models"]', title: 'Mở Chi tiết mô hình', body: 'Tab này liệt kê các mô hình, bộ trọng số và quy tắc đánh giá đang dùng.' },
+      { sel: '#models .model', title: 'Mở thông số của mô hình', body: 'Bấm vào thẻ để xem thông số. Dùng bộ lọc phía trên để chuyển nhóm mô hình.' },
     ];
+  }
+
+  const tipSections = {
+    landing: [
+      ['overview', 'Tổng quan và điều hướng', [0, 1, 2, 3]],
+      ['project', 'Mã QR và câu chuyện dự án', [4, 5, 6]],
+      ['flow', 'Sơ đồ luồng, 2D/3D và Toàn cảnh', [7, 11, 12]],
+      ['system', 'Kiến trúc tổng thể', [13, 14]],
+      ['models', 'Chi tiết mô hình', [15, 16]],
+      ['team', 'Cài đặt và thành viên', [8, 9]],
+      ['letter', 'Xem lại thư tri ân', [10]],
+    ],
+    studio: [
+      ['overview', 'Tổng quan và hồ sơ', [0, 1, 2, 3]],
+      ['import', 'Nhập dữ liệu và cấu hình', [4, 5, 6, 7, 8, 9]],
+      ['review', 'Chấm điểm và duyệt nhãn', [10, 11, 12, 13, 14]],
+      ['transfer', 'Gửi sang CVAT', [15, 16]],
+    ],
+  };
+
+  function stepsFor(scope, section) {
+    const raw = scope === 'landing' ? landingSteps() : studioSteps();
+    return applyOverrides(raw, scope).filter(s => !section || section === s.section);
+  }
+
+  function seenTour(scope) {
+    try { return localStorage.getItem('acv_screen_tips_seen_' + scope) === '1'; } catch { return false; }
+  }
+
+  function bindTipsMenu(button, scope, options = {}) {
+    if (!button) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'st-menu-wrap';
+    button.before(wrap);
+    wrap.append(button);
+    button.setAttribute('aria-expanded', 'false');
+    const menu = document.createElement('div');
+    menu.className = 'st-menu';
+    menu.id = `st-menu-${scope}`;
+    menu.hidden = true;
+    button.setAttribute('aria-controls', menu.id);
+    wrap.append(menu);
+    const close = () => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); };
+    const items = [['', 'Xem toàn bộ hướng dẫn'], ...tipSections[scope]];
+    for (const [section, label] of items) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = label;
+      item.onclick = () => { close(); startScreenTips(scope, { section }); };
+      if (section) item.dataset.section = section;
+      menu.append(item);
+    }
+    button.onclick = async () => {
+      await options.ready;
+      if (!seenTour(scope)) return startScreenTips(scope);
+      if (!menu.hidden) return close();
+      for (const item of menu.querySelectorAll('[data-section]')) {
+        const steps = stepsFor(scope, item.dataset.section);
+        const available = steps.some(s => stepTarget(s));
+        item.hidden = scope === 'landing' && !available;
+        item.disabled = scope === 'studio' && !available;
+        item.title = item.disabled ? 'Hoàn thành bước trước để mở mục này' : '';
+      }
+      menu.style.translate = '';
+      menu.hidden = false;
+      const box = menu.getBoundingClientRect();
+      const shift = Math.max(0, 8 - box.left) - Math.max(0, box.right + 8 - window.innerWidth);
+      if (shift) menu.style.translate = `${shift}px`;
+      button.setAttribute('aria-expanded', 'true');
+    };
+    document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
+    wrap.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menu.hidden) { close(); button.focus(); }
+    });
   }
 
   function isVisible(el) {
@@ -303,19 +387,36 @@
 
   function applyOverrides(steps, prefix) {
     const ov = (window.acvCmsData && window.acvCmsData.tips_overrides) || {};
-    return steps.map((s, i) => {
+    return tipSections[prefix].flatMap(([section, , indexes]) => indexes.map(i => {
+      const s = steps[i];
       const key = `${prefix}_${i}`;
-      const o = ov[key];
-      if (!o) return { ...s, _key: key };
+      const o = ov[key] || ov[prefix]?.[i];
+      if (!o) return { ...s, section, scope: prefix };
       return {
         ...s,
-        _key: key,
+        section,
+        scope: prefix,
         disabled: o.enabled === false,
         title: o.title || s.title,
         body: o.body || s.body,
         tip: o.tip !== undefined && o.tip !== '' ? o.tip : s.tip,
       };
-    }).filter(s => !s.disabled);
+    })).filter(s => !s.disabled);
+  }
+
+  function stepTarget(step, activate = false) {
+    const target = document.querySelector(step.sel);
+    if (!target || target.hasAttribute('hidden')) return null;
+    const pane = target.closest('.arch-pane');
+    const page = target.closest('.page');
+    const tab = pane?.dataset.pane || step.section;
+    const control = step.scope === 'landing'
+      ? document.querySelector(`.arch-tab[data-tab="${tab}"]`)
+      : page && document.querySelector(`.nav-item[data-step="${page.id.slice(5)}"]`);
+    if (control?.disabled) return null;
+    if (activate && (page?.hidden || control?.getAttribute('aria-selected') === 'false')) control?.click();
+    if (!control && !isVisible(target)) return null;
+    return target;
   }
 
   let activeTour = null;
@@ -352,7 +453,7 @@
   function scrollToTarget(el) {
     if (!el) return;
     const inHeader = !!el.closest('header.topbar, header.topbar-wrap, .topbar');
-    if (inHeader) return;
+    if (inHeader && el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= window.innerHeight) return;
     const hdrH = getStickyHeaderHeight();
     const r = el.getBoundingClientRect();
     const vh = window.innerHeight;
@@ -382,7 +483,7 @@
       const el = getTarget();
       if (el && isVisible(el)) {
         const r = el.getBoundingClientRect();
-        const sig = `${Math.round(r.top * 2)}|${Math.round(r.left * 2)}|${Math.round(r.width * 2)}|${Math.round(r.height * 2)}|${window.innerWidth}|${window.innerHeight}`;
+        const sig = `${Math.round(r.top * 2)}|${Math.round(r.left * 2)}|${Math.round(r.width * 2)}|${Math.round(r.height * 2)}|${window.innerWidth}|${window.innerHeight}|${el.getAttribute('aria-expanded')}`;
         if (sig !== lastSig) {
           lastSig = sig;
           onLayout(el, r);
@@ -395,11 +496,10 @@
   }
 
   /* Create 4-pane click-through mask around target rect so target stays 100% clickable */
-  function createMaskSet(onMaskClick) {
+  function createMaskSet() {
     const panes = ['t', 'r', 'b', 'l'].map(() => {
       const d = document.createElement('div');
       d.className = 'st-mask';
-      if (onMaskClick) d.addEventListener('click', onMaskClick);
       document.body.appendChild(d);
       return d;
     });
@@ -417,16 +517,17 @@
     return { layout, remove };
   }
 
-  function createBeacon(label) {
+  function createBeacon() {
     const el = document.createElement('div');
     el.className = 'st-beacon';
-    el.innerHTML = `<span class="st-beacon-dot"></span>${label ? `<span class="st-beacon-tag">${esc(label)}</span>` : ''}`;
+    el.innerHTML = '<span class="st-beacon-dot"></span>';
+    el.setAttribute('aria-hidden', 'true');
     document.body.appendChild(el);
     function place(clampedRect) {
-      const tagW = el.querySelector('.st-beacon-tag') ? 130 : 24;
-      const rawX = clampedRect.left + Math.min(clampedRect.width - 14, Math.max(18, clampedRect.width * 0.72));
-      const bx = Math.min(window.innerWidth - tagW, Math.max(22, rawX));
-      const by = Math.min(window.innerHeight - 24, Math.max(22, clampedRect.top + Math.min(clampedRect.height * 0.5, 44)));
+      const right = clampedRect.left + clampedRect.width;
+      const bottom = clampedRect.top + clampedRect.height;
+      const bx = Math.max(10, Math.min(window.innerWidth - 10, right));
+      const by = Math.max(10, Math.min(window.innerHeight - 10, bottom));
       el.style.left = bx + 'px';
       el.style.top = by + 'px';
     }
@@ -449,38 +550,50 @@
     return { top, left, width: right - left, height: bottom - top };
   }
 
-  function placePopover(pop, spotRect) {
+  function placePopover(pop, spotRect, preferSide = false) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const isMobile = vw <= 760;
-    const pw = pop.offsetWidth || (isMobile ? vw - 20 : 360);
-    const ph = pop.offsetHeight || 200;
-
-    if (isMobile) {
-      const pl = Math.max(10, Math.round((vw - pw) / 2));
-      const spaceBelow = vh - (spotRect.top + spotRect.height) - 14;
-      const spaceAbove = spotRect.top - 14;
-      let pt;
-      if (spaceBelow >= ph) pt = spotRect.top + spotRect.height + 12;
-      else if (spaceAbove >= ph) pt = spotRect.top - ph - 12;
-      else pt = Math.max(10, vh - ph - 10);
-      pop.style.top = Math.round(pt) + 'px';
-      pop.style.left = pl + 'px';
-      return;
+    const gap = 12;
+    const pw = pop.offsetWidth;
+    const ph = pop.scrollHeight + 6;
+    const bottom = spotRect.top + spotRect.height;
+    const right = spotRect.left + spotRect.width;
+    const above = spotRect.top - gap * 2;
+    const below = vh - bottom - gap * 2;
+    let height = Math.min(ph, vh - gap * 2);
+    let left = vw > 760 ? spotRect.left : (vw - pw) / 2;
+    let top;
+    const spaceRight = vw - right >= pw + gap * 2;
+    const spaceLeft = spotRect.left >= pw + gap * 2;
+    if (preferSide && (spaceRight || spaceLeft)) {
+      left = spaceLeft ? spotRect.left - pw - gap : right + gap;
+      top = spotRect.top;
+    } else if (below >= height) top = bottom + gap;
+    else if (above >= height) top = spotRect.top - height - gap;
+    else if (spaceRight || spaceLeft) {
+      left = spaceRight ? right + gap : spotRect.left - pw - gap;
+      top = spotRect.top;
+    } else {
+      height = Math.min(height, Math.max(110, above, below));
+      top = above >= below ? spotRect.top - height - gap : bottom + gap;
     }
+    pop.style.maxHeight = `${height}px`;
+    pop.style.top = `${Math.round(Math.max(gap, Math.min(vh - height - gap, top)))}px`;
+    pop.style.left = `${Math.round(Math.max(gap, Math.min(vw - pw - gap, left)))}px`;
+  }
 
-    let pt = spotRect.top + spotRect.height + 14;
-    let pl = spotRect.left;
-    if (pt + ph > vh - 12) pt = spotRect.top - ph - 14;
-    if (pt < 12) {
-      pt = Math.max(12, Math.min(vh - ph - 12, spotRect.top));
-      pl = (spotRect.left + spotRect.width + 16 + pw < vw)
-        ? (spotRect.left + spotRect.width + 16)
-        : Math.max(12, spotRect.left - pw - 16);
+  function placeTourCard(pop, target, spot) {
+    const profile = target.id === 'profile-btn';
+    const dropdown = profile && document.getElementById('profile-dd');
+    if (dropdown && isVisible(dropdown)) {
+      const rect = dropdown.getBoundingClientRect();
+      const left = Math.min(spot.left, rect.left);
+      const right = Math.max(spot.left + spot.width, rect.right);
+      const bottom = Math.max(spot.top + spot.height, rect.bottom);
+      placePopover(pop, { ...spot, left, width: right - left, height: bottom - spot.top }, true);
+    } else {
+      placePopover(pop, spot, profile);
     }
-    pl = Math.max(12, Math.min(vw - pw - 12, pl));
-    pop.style.top = Math.round(pt) + 'px';
-    pop.style.left = Math.round(pl) + 'px';
   }
 
   function stopHintBeacon() {
@@ -493,7 +606,7 @@
     const o = opts || {};
     const target = document.querySelector(sel);
     if (!target) return;
-    const beacon = createBeacon(o.beaconLabel || 'Bấm lưu ở đây');
+    const beacon = createBeacon();
     const card = document.createElement('div');
     card.className = 'st-hint-float';
     card.innerHTML = `
@@ -502,13 +615,16 @@
         <button type="button" class="st-close-btn" data-hb-close>Đóng</button>
       </div>
       <h4 class="st-title">${esc(title)}</h4>
-      <p class="st-body" style="margin-bottom:0">${esc(body)}</p>`;
+      <p class="st-body">${esc(body)}</p>
+      <span class="st-live-note">${esc(o.beaconLabel || 'Bấm lưu ở nút được đánh dấu.')}</span>`;
     document.body.appendChild(card);
 
     function sync() {
       const t = document.querySelector(sel);
       if (!t || !isVisible(t)) { stop(); return; }
-      beacon.place(t.getBoundingClientRect());
+      const spot = computeClampedSpot(t.getBoundingClientRect(), t);
+      beacon.place(spot);
+      placePopover(card, spot);
     }
     function onTargetClick() { setTimeout(stop, 260); }
     function stop() {
@@ -534,14 +650,14 @@
     const target = document.querySelector(sel);
     if (!target) { if (onDone) onDone(); return; }
     settleReveal(target);
-    const mask = createMaskSet(!o.mandatory ? () => stop() : null);
+    const mask = createMaskSet();
     const spot = document.createElement('div');
     spot.className = 'st-spot';
-    const beacon = createBeacon(o.beaconLabel || (o.interactiveClick ? 'Bấm vào đây' : ''));
+    const beacon = createBeacon();
+    beacon.el.style.display = o.interactiveClick ? '' : 'none';
     const pop = document.createElement('div');
     pop.className = 'st-popover';
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-modal', 'true');
     document.body.append(spot, pop);
 
     function layoutNow(el, r) {
@@ -550,7 +666,7 @@
       spot.style.top = sr.top + 'px'; spot.style.left = sr.left + 'px';
       spot.style.width = sr.width + 'px'; spot.style.height = sr.height + 'px';
       beacon.place(sr);
-      placePopover(pop, sr);
+      placeTourCard(pop, el, sr);
     }
     let doneCalled = false;
     function finishStep() {
@@ -576,7 +692,7 @@
       </div>
       <h4 class="st-title">${esc(title)}</h4>
       <p class="st-body">${esc(body)}</p>
-      ${o.interactiveClick ? '<div class="st-live-note">Hãy bấm trực tiếp vào vùng đang nhấp nháy!</div>' : ''}
+      ${o.interactiveClick ? `<div class="st-live-note">${esc(o.beaconLabel || 'Bấm trực tiếp vào nút được viền vàng.')}</div>` : ''}
       <div class="st-foot" style="justify-content:flex-end">
         <button type="button" class="st-btn is-primary" data-pt-ok>${esc(okLabel || 'Tiếp tục →')}</button>
       </div>`;
@@ -590,39 +706,25 @@
 
   function startScreenTips(mode, opts) {
     const o = opts || {};
+    const isLanding = mode === 'landing';
+    const scope = isLanding ? 'landing' : 'studio';
+    if (!document.getElementById(isLanding ? 'btn-landing-tips' : 'btn-screen-tips') || document.getElementById('modal-tribute')) return;
     if (activeTour) activeTour.stop();
     stopHintBeacon();
-    const isLanding = mode === 'landing' || location.pathname.startsWith('/landing') || location.pathname === '/';
-    const rawSteps = applyOverrides(isLanding ? landingSteps() : studioSteps(), isLanding ? 'landing' : 'studio');
-
-    const steps = rawSteps.filter((s) => {
-      const el = document.querySelector(s.sel);
-      return el && !el.closest('.page[hidden]');
-    });
+    const steps = stepsFor(scope, o.section).filter(s => stepTarget(s));
     if (!steps.length) return;
 
-    const mask = createMaskSet(() => { stop(); if (typeof o.onSkip === 'function') o.onSkip(); });
+    const mask = createMaskSet();
     const spot = document.createElement('div');
     spot.className = 'st-spot';
-    const beacon = createBeacon('Thử bấm tại đây');
+    const beacon = createBeacon();
     const pop = document.createElement('div');
     pop.className = 'st-popover';
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-modal', 'true');
     document.body.append(spot, pop);
 
     let idx = 0;
-    let boundTarget = null;
-    let boundHandler = null;
     let curTarget = null;
-
-    function unbindTarget() {
-      if (boundTarget && boundHandler) {
-        boundTarget.removeEventListener('click', boundHandler);
-      }
-      boundTarget = null;
-      boundHandler = null;
-    }
 
     function layoutNow(targetEl, r) {
       const sr = computeClampedSpot(r, targetEl);
@@ -632,43 +734,28 @@
       spot.style.width = sr.width + 'px';
       spot.style.height = sr.height + 'px';
       beacon.place(sr);
-      placePopover(pop, sr);
+      placeTourCard(pop, targetEl, sr);
     }
 
-    function render() {
-      unbindTarget();
+    function render(direction = 1) {
       const s = steps[idx];
-      const target = document.querySelector(s.sel);
+      const target = stepTarget(s, true);
+      if (target && typeof s.before === 'function') s.before(target);
       if (!target || !isVisible(target)) {
-        if (idx < steps.length - 1) { idx++; render(); return; }
-        finish(true);
+        const next = idx + direction;
+        if (next >= 0 && next < steps.length) { idx = next; render(direction); return; }
+        finish(Boolean(curTarget) && direction > 0);
         return;
       }
       curTarget = target;
-      if (typeof s.before === 'function') s.before(target);
       settleReveal(target);
       scrollToTarget(target);
+      try { localStorage.setItem('acv_screen_tips_seen_' + scope, '1'); } catch {}
 
       const pct = Math.round(((idx + 1) / steps.length) * 100);
       const isLast = idx === steps.length - 1;
       const isDirectControl = target.matches('button, a, label, summary, input, select, [role="button"]');
-      const tagEl = beacon.el.querySelector('.st-beacon-tag');
-      beacon.el.style.display = isDirectControl ? '' : 'none';
-      if (tagEl && isDirectControl) tagEl.textContent = 'Bấm trực tiếp tại đây';
-
-      // Auto-advance on direct click ONLY for actual interactive controls (avoid accidental skip when exploring Landing cards/3D)
-      if (isDirectControl && !isLanding) {
-        boundTarget = target;
-        boundHandler = () => {
-          if (!activeTour) return;
-          setTimeout(() => {
-            if (!activeTour) return;
-            if (isLast) finish(true);
-            else { idx++; render(); }
-          }, 320);
-        };
-        target.addEventListener('click', boundHandler);
-      }
+      beacon.el.style.display = isDirectControl && !target.disabled ? '' : 'none';
 
       pop.innerHTML = `
         <div class="st-head">
@@ -678,7 +765,7 @@
         <h4 class="st-title">${esc(s.title)}</h4>
         <p class="st-body">${esc(s.body)}</p>
         ${s.tip ? `<div class="st-tip-note">${esc(s.tip)}</div>` : ''}
-        <div class="st-live-note">${isDirectControl ? 'Bạn có thể bấm trực tiếp vào chỗ đang nhấp nháy!' : 'Bạn có thể tương tác trực tiếp trong khung sáng rồi bấm Tiếp theo.'}</div>
+        <div class="st-live-note">${isDirectControl && !target.disabled ? 'Bạn có thể bấm nút được viền vàng, rồi chọn Tiếp theo.' : 'Xem mục được viền vàng, rồi chọn Tiếp theo.'}</div>
         <div class="st-prog"><i style="width:${pct}%"></i></div>
         <div class="st-foot">
           <button type="button" class="st-btn" data-st-prev ${idx === 0 ? 'disabled' : ''}>← Trước</button>
@@ -686,11 +773,8 @@
             <button type="button" class="st-btn is-primary" data-st-next>${isLast ? 'Hoàn thành ✓' : 'Tiếp theo →'}</button>
           </div>
         </div>`;
-      pop.querySelector('[data-st-close]').onclick = () => {
-        stop();
-        if (typeof o.onSkip === 'function') o.onSkip();
-      };
-      pop.querySelector('[data-st-prev]').onclick = () => { if (idx > 0) { idx--; render(); } };
+      pop.querySelector('[data-st-close]').onclick = skip;
+      pop.querySelector('[data-st-prev]').onclick = () => { if (idx > 0) { idx--; render(-1); } };
       pop.querySelector('[data-st-next]').onclick = () => {
         if (isLast) finish(true);
         else { idx++; render(); }
@@ -698,18 +782,23 @@
       requestAnimationFrame(() => { if (curTarget && isVisible(curTarget)) layoutNow(curTarget, curTarget.getBoundingClientRect()); });
     }
 
+    function skip() {
+      stop();
+      if (!isLanding) window.dispatchEvent(new Event('acv:studio-tips-skipped'));
+      if (typeof o.onSkip === 'function') o.onSkip();
+    }
+
     function onKey(e) {
-      if (e.key === 'Escape') { stop(); if (typeof o.onSkip === 'function') o.onSkip(); }
-      else if (e.key === 'ArrowRight') {
+      if (e.key === 'Escape') skip();
+      else if (e.key === 'ArrowRight' && pop.contains(e.target)) {
         if (idx === steps.length - 1) finish(true);
         else { idx++; render(); }
-      } else if (e.key === 'ArrowLeft' && idx > 0) {
-        idx--; render();
+      } else if (e.key === 'ArrowLeft' && idx > 0 && pop.contains(e.target)) {
+        idx--; render(-1);
       }
     }
     let stopTrack = null;
     function stop() {
-      unbindTarget();
       if (stopTrack) stopTrack();
       document.removeEventListener('keydown', onKey);
       mask.remove(); spot.remove(); beacon.remove(); pop.remove();
@@ -717,19 +806,21 @@
     }
     function finish(completed) {
       stop();
-      if (completed) {
-        completeQuest('Hoàn thành hướng dẫn', isLanding ? 'Screen Tips Landing Page' : 'Screen Tips AutoCVAT Studio');
-      }
+      if (completed && !isLanding && !o.section) completeQuest('Hoàn thành hướng dẫn', 'Screen Tips AutoCVAT Studio');
     }
 
     document.addEventListener('keydown', onKey);
     activeTour = { stop };
     render();
-    stopTrack = startTracker(() => curTarget, layoutNow);
+    if (activeTour?.stop === stop) stopTrack = startTracker(() => curTarget, layoutNow);
   }
 
   window.acvScreenTips = {
     start: startScreenTips,
+    bindMenu: bindTipsMenu,
+    seen: seenTour,
+    isActive: () => !!(activeTour || activeHint),
+    stop: () => { activeTour?.stop(); stopHintBeacon(); },
     pointTo,
     hintBeacon,
     stopHintBeacon,
