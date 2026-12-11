@@ -15,6 +15,7 @@ import math
 import re
 import shutil
 import threading
+import time
 import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -25,6 +26,7 @@ from autocvat.services import ace_pipeline as PIPE
 from autocvat.services import ace_review as AR
 from autocvat.services import live_prelabel as LP
 from autocvat.services.annotation_draft import pending as pending_repairs
+from autocvat.services.detector_execution import report_device, request_device
 from m31_core.ace import ops_route as OR
 from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.zip_ingest import _normalize_class_name, extract_zip_safely
@@ -488,6 +490,8 @@ def _read_result(p: Path) -> Dict[str, Any]:
 
 def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None, scoring_method='clc', prelabel_pipeline=None) -> Dict[str, Any]:
     from autocvat.services import annotation_clc as CLC
+    started = time.perf_counter()
+    execution = request_device.get()
     selected_method = CLC.method(scoring_method)
     if source not in SOURCES:
         raise _err(400, 'DS_BAD_SOURCE', 'Nguồn nhãn phải là annotation hoặc detector.')
@@ -503,6 +507,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         raise _err(400, 'DS_BAD_PIPELINE', str(exc)) from exc
     path = _result_path(d, image_id, source)
     if source == "annotation":
+        report_device(execution, 'cpu')
         ann = anns.get(image_id)
         rec = (ann or {}).get("record")
         why=[]
@@ -567,6 +572,9 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         from autocvat.services.annotation_review import image_label_payload
         body = image_label_payload(body)
     body["result_id"] = _sha(json.dumps(body, sort_keys=True, default=str).encode())[:16]
+    if execution is not None:
+        body["compute"] = {"device": execution["device"], "fallback": execution["fallback"],
+                           "elapsed_ms": round((time.perf_counter() - started) * 1000)}
     with _lock(dataset_id):
         _write(path, body)
         return {**_read_result(path), "draft": _draft_state(d, image_id, source, body)}

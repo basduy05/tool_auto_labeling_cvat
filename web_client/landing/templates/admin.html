@@ -626,6 +626,7 @@
     background: #fff; border: 2.5px solid var(--ink); border-radius: 4px;
     box-shadow: 6px 6px 0 var(--ink); padding: 20px;
   }
+  dialog.modal-box { position: fixed; inset: 0; margin: auto; max-height: calc(100dvh - 32px); }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .modal-head h3 { font-size: 18px; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 8px; }
   .modal-form { display: grid; gap: 12px; }
@@ -1761,6 +1762,7 @@
 
   function paint(s) {
     const firstLoad = current?.you_id !== s.you_id || current?.you_role !== s.you_role;
+    if (firstLoad && !$('modal-key-info').hidden) closeKeyInfoModal();
     current = s;
     const map = { open: ['online', 'Đang mở'], full: ['offline', 'Hết lượt'], closed: ['offline', 'Đã đóng'], scheduled: ['', 'Chờ mở'], expired: ['offline', 'Hết giờ'] };
     $('dot').className = 'status-dot ' + map[s.state][0];
@@ -2447,15 +2449,15 @@
       : `<span class="avt" style="width:52px;height:52px;font-size:16px">${esc((k.label || 'A').slice(0, 2).toUpperCase())}</span>`;
     const roleTxt = k.role === 'owner' ? (acvIcon('crown') + ' Toàn quyền') : (acvIcon('edit') + ' Chỉ sửa Thành viên');
     const stTxt = k.online ? 'Đang trực tuyến' : (k.last_seen ? 'Ngoại tuyến' : 'Chưa đăng nhập');
-    const secretBlock = (k.is_me && k.secret)
+    const secretBlock = k.can_view_key
       ? `<div>
-           <span class="label">Admin Key (chỉ hiển thị cho tài khoản của bạn)</span>
+           <span class="label">Admin key của @${esc(k.username || k.id)}</span>
            <div class="kinfo-secret">
-             <code>${esc(k.secret)}</code>
-             <button class="btn btn-secondary btn-sm" type="button" id="btn-kinfo-copy">${acvIcon('copy')} Copy</button>
+             <code id="kinfo-key" role="status">Đang tải…</code>
+             <button class="btn btn-secondary btn-sm" type="button" id="btn-kinfo-copy" hidden>${acvIcon('copy')} Sao chép</button>
            </div>
          </div>`
-      : `<div style="font-size:12.5px;color:var(--muted);font-weight:700">Vì lý do bảo mật, mã Admin Key chỉ hiển thị khi bạn xem tài khoản của chính mình.</div>`;
+      : '';
     $('kinfo-content').innerHTML = `
       <div class="kinfo-head">
         ${avt}
@@ -2468,10 +2470,17 @@
       <div class="kinfo-row"><span>Mã định danh</span><code>${esc(k.id)}</code></div>
       <div class="kinfo-row"><span>Trạng thái</span><b style="color:${k.online ? '#047857' : 'var(--muted)'}">${stTxt}</b></div>
       ${secretBlock}`;
-    if ($('btn-kinfo-copy')) $('btn-kinfo-copy').onclick = async () => {
-      try { await navigator.clipboard.writeText(k.secret); toast('Đã copy Admin Key'); }
-      catch { toast('Không thể copy tự động'); }
-    };
+    const keyOutput = $('kinfo-key');
+    const copy = $('btn-kinfo-copy');
+    if (keyOutput && copy) api('/api/admin/key-secret', { id: k.id }).then(data => {
+      if (!keyOutput.isConnected) return;
+      keyOutput.textContent = data.key;
+      copy.hidden = false;
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(data.key); toast('Đã sao chép Admin key'); }
+        catch { toast('Không thể sao chép tự động'); }
+      };
+    }).catch(error => { if (keyOutput.isConnected) keyOutput.textContent = error.message; });
     kinfoLeft = 30;
     $('kinfo-sec').textContent = '30s';
     $('kinfo-bar-fill').style.width = '100%';
@@ -2556,6 +2565,7 @@
         if (logAccount && !$('modal-account-log').hidden && (!changes || changes.has('account'))) loadLog('account', logPages.get('account') || 1);
       });
     } else {
+      closeKeyInfoModal();
       stopAdminUpdates?.();
       stopAdminUpdates = null;
       current = null;

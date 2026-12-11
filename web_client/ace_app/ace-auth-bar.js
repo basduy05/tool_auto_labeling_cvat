@@ -949,6 +949,9 @@
       localStorage.setItem(key, '1');
     } catch (_) {}
     setProfileDropdown(true);
+    note.textContent = user.name
+      ? `${user.name}, bạn có thể mở lại thư tri ân của Team A-005.`
+      : 'Bạn có thể mở lại thư tri ân của Team A-005.';
     note.hidden = false;
     return true;
   }

@@ -94,6 +94,9 @@ def bind(_autocvat):
         if scope == 'studio':
             aliases = {'userlog:' + username.lower(): 'personal', 'quest:' + username.lower(): 'quest'}
             topics.update(aliases)
+            session = request.cookies.get(LC.USER_COOKIE if identity and identity[0] == 'user' else LC.ADMIN_COOKIE)
+            if session:
+                topics.add(updates.compute_topic(session))
         else:
             topics.add('team')
         if scope == 'admin' and role == 'owner':

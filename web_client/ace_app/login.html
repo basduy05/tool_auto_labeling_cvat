@@ -31,7 +31,7 @@
   }
   .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 2px; background: #e2e8f0; }
   .auth-actions { display: grid; gap: 8px; margin-top: 14px; }
-  #modal-account-choice { width: min(480px, calc(100% - 32px)); }
+  #modal-account-choice { position: fixed; inset: 0; margin: auto; width: min(480px, calc(100% - 32px)); }
   #modal-account-choice::backdrop { background: rgba(15, 23, 42, .55); }
   #account-choice-form { display: grid; gap: 8px; }
   #account-choice-form .auth-actions { display: flex; justify-content: flex-end; }

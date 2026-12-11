@@ -53,16 +53,28 @@ def _predict_rows(detector, image, passes, include_confidence):
     return detections
 
 
+def report_device(execution, device, *, running=True):
+    if execution is None:
+        return
+    if running:
+        execution['device'] = device
+    notify = execution.get('notify')
+    if notify:
+        notify(device, execution['fallback'])
+
+
 def predict_rows(detector, image, passes, *, include_confidence=True):
-    if not isinstance(detector, SpaceDetector):
-        return _predict_rows(detector, image, passes, include_confidence), str(passes[0]['device'])
     execution = request_device.get()
+    if not isinstance(detector, SpaceDetector):
+        device = str(passes[0]['device'])
+        report_device(execution, device)
+        return _predict_rows(detector, image, passes, include_confidence), device
     if execution is None or not execution['prefer_cpu']:
         try:
             gpu_passes = [{**config, 'device': 'cuda'} for config in passes]
+            report_device(execution, 'gpu_wait', running=False)
             rows = detector.predict_on_gpu(detector.checkpoint, image, gpu_passes, include_confidence)
-            if execution is not None:
-                execution['device'] = 'cuda'
+            report_device(execution, 'cuda')
             return rows, 'cuda'
         except Exception as exc:
             if not isinstance(exc, GPUUnavailable) and not _cuda_failure(exc):
@@ -71,8 +83,7 @@ def predict_rows(detector, image, passes, *, include_confidence=True):
             if execution is not None:
                 execution.update(prefer_cpu=True, fallback=True)
     cpu_passes = [{**config, 'device': 'cpu', 'half': False} for config in passes]
-    if execution is not None:
-        execution['device'] = 'cpu'
+    report_device(execution, 'cpu')
     return detector.predict_on_cpu(image, cpu_passes, include_confidence), 'cpu'
 
 

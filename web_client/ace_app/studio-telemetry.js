@@ -463,7 +463,9 @@
         const status = failed || ['TECHNICAL_ERROR', 'INPUT_ERROR'].includes(outcome) ? 'error' : scored ? 'ok' : 'unknown';
         const device = resJson?.compute?.device || '';
         const details = [`Ảnh: ${imgId}`, `Nguồn: ${src}`, reqBody?.prelabel_pipeline || reqBody?.scoring_method,
-          resJson?.compute?.fallback ? 'ZeroGPU chuyển sang CPU' : device, sug && 'Gợi ý: ' + sug,
+          resJson?.compute?.fallback ? 'ZeroGPU chuyển sang CPU' : device,
+          Number.isFinite(resJson?.compute?.elapsed_ms) ? 'Xử lý: ' + resJson.compute.elapsed_ms + ' ms' : '',
+          sug && 'Gợi ý: ' + sug,
           stages[stage]?.code, stages[stage]?.message].filter(Boolean).join(' · ');
         sendEvent('Chấm điểm ảnh', details, sug, ms, status, { stage, outcome, device, error_code: stages[stage]?.code });
       } else if (method === 'PUT' && url.includes('/draft')) {

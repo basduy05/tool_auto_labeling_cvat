@@ -1,6 +1,7 @@
 """Standalone upload -> score -> route -> draft -> confirm -> CVAT app (/m31/ace/app) and its API (/m31/ace/ds/...).
 Logic lives in autocvat.services.{ace_pipeline, ace_dataset, cvat_apply}; this file maps HTTP to it.
 The CVAT token travels in the X-CVAT-Token header of each request and is never stored."""
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -161,17 +162,27 @@ def bind(_autocvat):
         """{source: 'annotation' | 'detector'}. Returns stages; HTTP 200 does not mean 'scored'."""
         body = await body_of(request)
         from autocvat.services.detector_execution import request_device
+        from autocvat.services import landing_updates as updates
+
+        run = body.get('progress_id')
+        topics = set()
+        if isinstance(run, str) and re.fullmatch(r'[a-zA-Z0-9-]{1,48}', run):
+            topics = {updates.compute_topic(session) for name in (LC.USER_COOKIE, LC.ADMIN_COOKIE)
+                      if (session := request.cookies.get(name))}
+
+        def notify(device, fallback):
+            updates.publish_compute(topics, {'run': run, 'device': device, 'fallback': fallback})
 
         def process():
             execution = {'prefer_cpu': body.get('compute_device') == 'cpu', 'fallback': False, 'device': None}
+            if topics:
+                execution['notify'] = notify
             token = request_device.set(execution)
             try:
                 result = DS.process_item(repo_root, dataset_id, image_id, body.get('source'),
                                          scoring_method=body.get('scoring_method', 'clc'), prelabel_pipeline=body.get('prelabel_pipeline'))
             finally:
                 request_device.reset(token)
-            if execution['device']:
-                result['compute'] = {'device': execution['device'], 'fallback': execution['fallback']}
             return result
 
         return await call(process)

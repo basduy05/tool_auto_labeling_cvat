@@ -1,5 +1,6 @@
 """Change notifications and connected presence for the single-process Space."""
 import asyncio
+import hashlib
 import json
 import time
 from threading import Lock
@@ -13,7 +14,7 @@ _online = {}
 def publish(*topics):
     with _lock:
         subscribers = list(_listeners.values())
-    for loop, wake, pending, allowed in subscribers:
+    for loop, wake, pending, allowed, _ in subscribers:
         changes = allowed.intersection(topics)
         if changes:
             try:
@@ -24,6 +25,26 @@ def publish(*topics):
 
 def _enqueue(wake, pending, changes):
     pending.update(changes)
+    wake.set()
+
+
+def compute_topic(session):
+    return "compute:" + hashlib.sha256(session.encode()).hexdigest()
+
+
+def publish_compute(topics, progress):
+    with _lock:
+        subscribers = list(_listeners.values())
+    for loop, wake, _, allowed, events in subscribers:
+        if not allowed.isdisjoint(topics):
+            try:
+                loop.call_soon_threadsafe(_enqueue_compute, wake, events, progress)
+            except RuntimeError:
+                pass
+
+
+def _enqueue_compute(wake, events, progress):
+    events[progress["run"]] = progress
     wake.set()
 
 
@@ -53,23 +74,35 @@ async def stream(topics, identity=None, aliases=None, metadata=None):
     aliases = aliases or {}
     wake = asyncio.Event()
     pending = set()
+    events = {}
     listener = object()
+    loop = asyncio.get_running_loop()
+    deliver_changes_at = None
     with _lock:
-        _listeners[listener] = (asyncio.get_running_loop(), wake, pending, set(topics))
+        _listeners[listener] = (loop, wake, pending, set(topics), events)
     _presence(identity, 1, metadata)
     try:
         yield 'retry: 4000\nevent: ready\ndata: {}\n\n'
         while True:
+            timeout = 20 if deliver_changes_at is None else deliver_changes_at - loop.time()
             try:
-                await asyncio.wait_for(wake.wait(), timeout=20)
+                if timeout > 0:
+                    await asyncio.wait_for(wake.wait(), timeout=timeout)
             except asyncio.TimeoutError:
-                yield ': keepalive\n\n'
-                continue
-            await asyncio.sleep(.75)
-            payload = sorted(aliases.get(topic, topic) for topic in pending)
-            pending.clear()
+                if not pending and not events:
+                    yield ': keepalive\n\n'
             wake.clear()
-            yield 'data: ' + json.dumps(payload) + '\n\n'
+            if pending and deliver_changes_at is None:
+                deliver_changes_at = loop.time() + .75
+            progress = list(events.values())
+            events.clear()
+            for event in progress:
+                yield 'event: compute\ndata: ' + json.dumps(event) + '\n\n'
+            if deliver_changes_at is not None and loop.time() >= deliver_changes_at:
+                payload = sorted(aliases.get(topic, topic) for topic in pending)
+                pending.clear()
+                deliver_changes_at = None
+                yield 'data: ' + json.dumps(payload) + '\n\n'
     finally:
         with _lock:
             _listeners.pop(listener, None)

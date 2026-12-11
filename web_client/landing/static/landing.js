@@ -24,6 +24,15 @@
   function setLetterMenu(open) {
     letterOptions.hidden = !open;
     letterBtn.setAttribute('aria-expanded', String(open));
+    if (open) placeLetterMenu();
+  }
+
+  function placeLetterMenu() {
+    if (letterOptions.hidden) return;
+    letterOptions.style.translate = '';
+    const box = letterOptions.getBoundingClientRect();
+    const shift = Math.max(0, 8 - box.left) - Math.max(0, box.right + 8 - window.innerWidth);
+    if (shift) letterOptions.style.translate = `calc(-50% + ${shift}px)`;
   }
 
   function syncLandingCms(force = false) {
@@ -38,6 +47,11 @@
   syncLandingCms();
 
   if (letterAvailable && letterMenu) {
+    letterVisit.then(visit => {
+      const name = visit?.viewer?.name;
+      if (name) $('landing-tribute-note').textContent = `${name}, bạn có thể mở lại thư tri ân của Team A-005.`;
+    });
+    window.addEventListener('resize', placeLetterMenu);
     letterBtn.addEventListener('click', () => setLetterMenu(letterOptions.hidden));
     $('btn-open-landing-letter').addEventListener('click', async () => {
       setLetterMenu(false);
@@ -45,7 +59,7 @@
       if (!cms?.tribute || cms.tribute.enabled === false) return;
       if (visit?.seen) rememberLetter();
       window.acvScreenTips?.stop();
-      window.acvTribute.open({ scope: 'landing', replay: landingLetterSeen(), onStarted: rememberLetter });
+      window.acvTribute.open({ scope: 'landing', userName: visit?.viewer?.name, replay: landingLetterSeen(), onStarted: rememberLetter });
     });
     document.addEventListener('click', (event) => { if (!letterMenu.contains(event.target)) setLetterMenu(false); });
     letterMenu.addEventListener('keydown', (event) => {
@@ -63,7 +77,7 @@
       return;
     }
     await new Promise((done) => {
-      window.acvTribute.open({ scope: 'landing', cms, onStarted: rememberLetter, onFinished: done }).then((opened) => {
+      window.acvTribute.open({ scope: 'landing', cms, userName: visit?.viewer?.name, onStarted: rememberLetter, onFinished: done }).then((opened) => {
         if (!opened) return done();
       }, done);
     });
@@ -325,10 +339,11 @@
     }
     requestAnimationFrame(step);
   });
-  landingIntroDone.then(() => {
+  landingIntroDone.then(async () => {
     if (!remindAboutLetter || letterMenu.hidden) return;
+    const visit = await letterVisit;
     try {
-      const key = 'acv_landing_letter_replay_hint';
+      const key = visit?.viewer?.username ? 'acv_landing_letter_replay_hint_' + visit.viewer.username : 'acv_landing_letter_replay_hint';
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
       setLetterMenu(true);

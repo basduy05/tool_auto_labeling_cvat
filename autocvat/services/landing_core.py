@@ -2029,7 +2029,11 @@ class Handler(BaseHTTPRequestHandler):
             st = STORE.load()
             ck = self.headers.get("Cookie") or ""
             account = get_user_from_cookie(st, ck) or get_admin_from_cookie(st, ck)
-            return self._json(tribute_seen(st, account, self._device()))
+            result = tribute_seen(st, account, self._device())
+            if account:
+                result["viewer"] = {"name": account.get("name") or account.get("label") or "",
+                                    "username": account.get("username") or _admin_username(account)}
+            return self._json(result)
         if path == "/api/me/studio-log":
             ck = self.headers.get("Cookie") or ""
             st = STORE.load()
@@ -2162,8 +2166,7 @@ class Handler(BaseHTTPRequestHandler):
                     "show_in_studio": bool(k.get("show_in_studio")),
                     "history": list(k.get("history") or [])[::-1] if is_owner and not compact else [],
                 }
-                if k["id"] == who_info["id"]:
-                    item["secret"] = unseal_key(st, k["id"], k.get("secret"))
+                item["can_view_key"] = k["id"] == who_info["id"] or who_info["id"] == "env"
                 keys_out.append(item)
             linked = [(u, user_admin_role(st, u)) for u in st.get("users") or []]
             if any(role for _, role in linked):
@@ -2677,6 +2680,18 @@ class Handler(BaseHTTPRequestHandler):
             caller = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
             if not caller:
                 return self._json({"error": "Sai admin key"}, 401)
+            if action == "key-secret":
+                kid = str(body.get("id") or "")
+                if caller["id"] != kid and caller["id"] != "env":
+                    return self._json({"error": "Bạn chỉ được xem Admin key của chính mình."}, 403)
+                target = next((key for key in st["admin_keys"] if key["id"] == kid), None)
+                if not target:
+                    return self._json({"error": "Không tìm thấy Admin key đã lưu."}, 404)
+                secret = unseal_key(st, kid, target.get("secret"))
+                if not secret:
+                    return self._json({"error": "Admin key này chưa có bản lưu để hiển thị."}, 404)
+                return self._send(200, json.dumps({"key": secret}).encode("utf-8"),
+                                  "application/json; charset=utf-8", {"Cache-Control": "no-store"})
             is_owner = caller.get("role") == "owner"
             owner_only = ("state", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "cms-save")
             if action in owner_only and not is_owner:
