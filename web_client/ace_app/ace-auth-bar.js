@@ -146,7 +146,7 @@
           (Number(b.last_seen || 0) - Number(a.last_seen || 0)) ||
           (Number(b.exp || 0) - Number(a.exp || 0))
         );
-    list.innerHTML = ordered.map((p, idx) => {
+    list.innerHTML = ordered.slice(0, 10).map((p, idx) => {
       const rank = rankMap.get(p.id || p.name) || (idx + 1);
       const rCls = rank === 1 ? 'r1' : (rank === 2 ? 'r2' : (rank === 3 ? 'r3' : ''));
       const avtInner = p.avatar

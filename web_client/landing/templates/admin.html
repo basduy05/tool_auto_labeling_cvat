@@ -172,6 +172,8 @@
   .account-scroll { max-height: min(474px, 65vh); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   .filter-count { display: inline-block; margin-left: 4px; padding: 0 5px; background: var(--ink); color: #fff; border-radius: 3px; font-variant-numeric: tabular-nums; }
   .key-user-field { min-inline-size: 0; border: 0; }
+  .key-source-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .key-source-options .btn { white-space: normal; }
   .key-user-list { max-height: min(230px, 35vh); overflow: auto; padding: 4px; border: 2px solid var(--ink); border-radius: 4px; }
   .key-user-row { display: flex; align-items: center; gap: 8px; padding: 7px; border-radius: 3px; cursor: pointer; }
   .key-user-row:hover, .key-user-row:focus-within, .key-user-row:has(:checked) { background: var(--cream); }
@@ -635,6 +637,17 @@
     box-shadow: 6px 6px 0 var(--ink); padding: 20px;
   }
   dialog.modal-box { position: fixed; inset: 0; margin: auto; max-height: calc(100dvh - 32px); }
+  #modal-user-profile { width: min(620px, calc(100% - 32px)); }
+  #modal-user-profile::backdrop { background: rgba(15, 23, 42, .55); }
+  #modal-user-profile .phc-avt { cursor: auto; }
+  .profile-banner { border: 2px solid var(--ink); border-radius: 4px; }
+  .profile-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 8px 14px; margin: 14px 0; }
+  .profile-facts dt { color: var(--muted); font-size: 12px; }
+  .profile-facts dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+  .profile-events { margin: 8px 0 0; padding: 0; list-style: none; }
+  .profile-events li { padding: 6px 0; border-bottom: 1px dashed #cbd5e1; overflow-wrap: anywhere; }
+  .profile-events small { display: block; color: var(--muted); }
+  .profile-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .modal-head h3 { font-size: 18px; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 8px; }
   .modal-form { display: grid; gap: 12px; }
@@ -1387,12 +1400,12 @@
       <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-add-key">Đóng</button>
     </div>
     <form class="modal-form" id="key-form">
-      <label><span class="label">Nguồn tài khoản</span>
-        <select class="input" id="key-source">
-          <option value="new">Tạo Admin key mới</option>
-          <option value="existing">Tài khoản Studio có sẵn</option>
-        </select>
-      </label>
+      <div><span class="label" id="key-source-label">Nguồn tài khoản</span>
+        <div class="key-source-options" id="key-source" role="group" aria-labelledby="key-source-label">
+          <button type="button" class="btn btn-primary" data-key-source="new" aria-pressed="true">Tạo Admin key mới</button>
+          <button type="button" class="btn btn-secondary" data-key-source="existing" aria-pressed="false">Tài khoản Studio có sẵn</button>
+        </div>
+      </div>
       <fieldset class="key-user-field" id="key-user-field" hidden>
         <legend class="label">Tài khoản Studio</legend>
         <div class="key-user-list" id="key-user-list"></div>
@@ -1475,6 +1488,14 @@
     </div>
   </div>
 </div>
+
+<dialog class="modal-box" id="modal-user-profile" aria-labelledby="user-profile-title">
+  <div class="modal-head">
+    <h3 id="user-profile-title"><i data-ic="user"></i> Hồ sơ thành viên</h3>
+    <button class="btn btn-secondary btn-sm" type="button" id="close-user-profile" autofocus>Đóng</button>
+  </div>
+  <div id="user-profile-content"></div>
+</dialog>
 
 <!-- MODAL: THÊM VAI TRÒ MỚI (MỞ TỪ DROPDOWN PHÂN QUYỀN) -->
 <dialog class="modal-box" id="modal-add-role" aria-labelledby="role-add-title">
@@ -1775,6 +1796,7 @@
   function paint(s) {
     const firstLoad = current?.you_id !== s.you_id || current?.you_role !== s.you_role;
     if (firstLoad && !$('modal-key-info').hidden) closeKeyInfoModal();
+    if (firstLoad) closeUserProfile();
     current = s;
     const map = { open: ['online', 'Đang mở'], full: ['offline', 'Hết lượt'], closed: ['offline', 'Đã đóng'], scheduled: ['', 'Chờ mở'], expired: ['offline', 'Hết giờ'] };
     $('dot').className = 'status-dot ' + map[s.state][0];
@@ -1868,7 +1890,7 @@
                <option value="editor" ${k.role !== 'owner' ? 'selected' : ''}>Chỉ sửa Thành viên</option>
              </select>`
           : `<span class="role-badge ${k.role === 'owner' ? 'owner' : ''}">${k.role === 'owner' ? acvIcon('crown') + ' Toàn quyền' : acvIcon('edit') + ' Chỉ sửa Thành viên'}</span>`;
-        const viewBtn = k.user_id ? '' : `<button class="btn btn-secondary btn-sm" type="button" data-kview="${esc(k.id)}">${acvIcon('eye')} Xem</button>`;
+        const viewBtn = !k.user_id || isOwner ? `<button class="btn btn-secondary btn-sm" type="button" data-kview="${esc(k.id)}">${acvIcon('eye')} Xem</button>` : '';
         const logBtn = isOwner ? `<button class="btn btn-secondary btn-sm" type="button" data-klog="${esc(k.id)}">${acvIcon('scroll')} Log</button>` : '';
         const studioChk = isOwner && !k.user_id ? `<label class="studio-vis-chk" title="Hiện Admin này trong cột Thành viên ở Studio"><input type="checkbox" data-kstudio="${esc(k.id)}" ${k.show_in_studio ? 'checked' : ''}> Studio</label>` : '';
         const avtHtml = k.avatar
@@ -1909,7 +1931,8 @@
       });
       $('keys').querySelectorAll('[data-kview]').forEach(b => b.onclick = () => {
         const item = (current.keys || []).find(x => x.id === b.dataset.kview);
-        if (item) openKeyInfoModal(item, nowS);
+        if (item?.user_id) openUserProfile(item.user_id, true);
+        else if (item) openKeyInfoModal(item);
       });
       $('keys').querySelectorAll('[data-del]').forEach(b => b.onclick = () => openDelKey(b.dataset.del, b.dataset.label, b.dataset.linked === '1'));
       $('keys').querySelectorAll('[data-role-id]').forEach(sel => sel.onchange = async () => {
@@ -1997,6 +2020,7 @@
                 <select class="input role-sel" data-urole-id="${esc(u.id)}" data-prev-urole="${esc(uRole)}" aria-label="Vai trò Studio của ${esc(u.name)}">
                   ${roleOpts}
                 </select>
+                <button class="btn btn-secondary btn-sm" type="button" data-uview="${esc(u.id)}" aria-label="Xem hồ sơ ${esc(u.name)}" title="Xem hồ sơ">${acvIcon('eye')}</button>
                 <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
                 <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}">${acvIcon('edit')} Sửa</button>
                 ${u.status !== 'approved' && !u.superseded && !(u.recovery_mode && u.status !== 'pending') ? `<button class="btn btn-primary btn-sm" type="button" data-uact="user-approve" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${acvIcon('check')} ${u.status === 'rejected' ? 'Mở khoá' : 'Duyệt'}</button>` : ''}
@@ -2024,6 +2048,7 @@
           const item = (current.users || []).find(x => x.id === b.dataset.ulog);
           if (item) openAccountLogModal(`${item.name} (@${item.username})`, 'user', item.id);
         });
+        $('studio-users').querySelectorAll('[data-uview]').forEach(b => b.onclick = () => openUserProfile(b.dataset.uview));
         $('studio-users').querySelectorAll('[data-uedit]').forEach(b => b.onclick = () => openEditUser(b.dataset.uedit));
         $('studio-users').querySelectorAll('[data-uact]').forEach(b => b.onclick = async () => {
           const act = b.dataset.uact, id = b.dataset.uid, uname = b.dataset.uname || 'tài khoản này';
@@ -2454,7 +2479,7 @@
     if ($('modal-key-info')) $('modal-key-info').hidden = true;
     if ($('kinfo-content')) $('kinfo-content').innerHTML = '';
   }
-  function openKeyInfoModal(k, nowS) {
+  function openKeyInfoModal(k) {
     clearInterval(kinfoTimer);
     const avt = k.avatar
       ? `<span class="avt" style="width:52px;height:52px"><img src="${esc(k.avatar)}" alt=""></span>`
@@ -2510,6 +2535,84 @@
   }
   if ($('btn-close-key-info')) $('btn-close-key-info').onclick = closeKeyInfoModal;
   if ($('modal-key-info')) $('modal-key-info').addEventListener('click', (e) => { if (e.target === $('modal-key-info')) closeKeyInfoModal(); });
+
+  let profileRequest = 0;
+  function closeUserProfile() {
+    profileRequest += 1;
+    const modal = $('modal-user-profile');
+    if (modal.open) modal.close();
+    $('user-profile-content').replaceChildren();
+  }
+
+  function paintUserProfile(content, profile, fromAdminKeys) {
+    const statusLabels = { approved: 'Đã duyệt', pending: 'Chờ duyệt', rejected: 'Từ chối / Khoá' };
+    const adminRoles = { owner: 'Toàn quyền', editor: 'Chỉ sửa Thành viên' };
+    const eventStatuses = { ok: 'Thành công', error: 'Thất bại', unknown: 'Không rõ' };
+    const facts = [
+      ['Trạng thái tài khoản', statusLabels[profile.status]],
+      ['Quyền vào Admin', adminRoles[profile.admin_role] || 'Không được vào'],
+      ['Ngày đăng ký', profile.created_at],
+      ['Duyệt bởi', profile.reviewed_by],
+      ['Đăng nhập lần đầu', profile.first_login_at],
+      ['Hoạt động gần nhất', profile.last_seen],
+      ['Thiết lập tài khoản', profile.onboarding_done ? 'Đã hoàn thành' : 'Chưa hoàn thành'],
+      ['Nhiệm vụ hoàn thành', `${profile.quests_done} / ${profile.quests_total}`],
+    ];
+    const stats = [['Thao tác Studio', profile.stats.count], ['Lưu bản nháp', profile.stats.drafts],
+      ['Gửi CVAT', profile.stats.cvat], ['Chấm điểm ảnh', profile.stats.scores]];
+    const avatar = profile.avatar ? `<img src="${esc(profile.avatar)}" alt="">` : esc(profile.name.slice(0, 2).toUpperCase());
+    const progress = Math.min(100, Math.round(100 * profile.exp_in_level / profile.exp_next));
+    content.innerHTML = `
+      ${fromAdminKeys ? '<p class="phc-last">Tài khoản này đăng nhập bằng mật khẩu Studio đã băm. Bạn có thể đặt mật khẩu mới trong mục Sửa tài khoản.</p>' : ''}
+      <div class="phc-banner profile-banner fx-grid" aria-hidden="true"></div>
+      <div class="phc-body">
+        <div class="phc-top">
+          <div class="phc-avt">${avatar}</div>
+          <span class="phc-status-pill ${profile.online ? 'is-on' : ''}">${profile.online ? 'Đang trực tuyến' : 'Ngoại tuyến'}</span>
+        </div>
+        <div class="phc-name">${esc(profile.name)}</div>
+        <div class="phc-uname">@${esc(profile.username)}</div>
+        <div class="phc-badges">
+          <span class="phc-role">${acvIcon('user')} ${esc(profile.role_label)}</span>
+          <span class="phc-lvl-badge">LV.${esc(profile.level)} · ${esc(profile.level_title)}</span>
+        </div>
+        <div class="phc-exp-wrap">
+          <div class="phc-exp-head"><span>EXP cấp ${esc(profile.level)}</span><b>${esc(profile.exp_in_level)} / ${esc(profile.exp_next)} · Tổng ${esc(profile.exp)} EXP</b></div>
+          <div class="phc-exp-bar" aria-hidden="true"><i style="width:${progress}%"></i></div>
+        </div>
+        ${profile.quote ? `<div class="phc-quote">${P_QUOTE_IC}<span>${esc(profile.quote)}</span></div>` : ''}
+        <dl class="profile-facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value || '—')}</dd></div>`).join('')}</dl>
+        <div class="phc-stats">${stats.map(([label, value]) => `<div class="phc-stat"><b>${esc(value)}</b><span>${label}</span></div>`).join('')}</div>
+        <h4 class="phc-last">Hoạt động Studio gần đây</h4>
+        ${profile.recent_events.length ? `<ul class="profile-events">${profile.recent_events.map(event => `<li><b>${esc(event.action || 'Thao tác Studio')}</b><small>${esc(event.t || '—')} · ${esc(eventStatuses[event.status] || 'Không rõ')}${event.duration_ms == null ? '' : ' · ' + esc(event.duration_ms) + ' ms'}</small></li>`).join('')}</ul>` : '<p>Chưa có hoạt động Studio.</p>'}
+        <div class="profile-actions"><button class="btn btn-secondary btn-sm" type="button" id="profile-account-log">${acvIcon('scroll')} Lịch sử tài khoản</button></div>
+      </div>`;
+    $('profile-account-log').onclick = () => {
+      closeUserProfile();
+      openAccountLogModal(`${profile.name} (@${profile.username})`, 'user', profile.id);
+    };
+  }
+
+  async function openUserProfile(id, fromAdminKeys = false) {
+    const request = ++profileRequest;
+    const modal = $('modal-user-profile');
+    const content = $('user-profile-content');
+    content.innerHTML = '<p role="status">Đang tải hồ sơ…</p>';
+    if (!modal.open) modal.showModal();
+    try {
+      const profile = await api('/api/admin/user-profile?' + new URLSearchParams({ id }));
+      if (modal.open && request === profileRequest) paintUserProfile(content, profile, fromAdminKeys);
+    } catch (error) {
+      if (!modal.open || request !== profileRequest) return;
+      content.innerHTML = '<p role="alert"></p>';
+      content.firstElementChild.textContent = error.message;
+    }
+  }
+  $('close-user-profile').onclick = closeUserProfile;
+  $('modal-user-profile').addEventListener('cancel', (e) => {
+    e.preventDefault();
+    closeUserProfile();
+  });
 
   function renderAuditLog(al) {
     const q = auditSearchFilter.trim().toLowerCase();
@@ -2578,6 +2681,7 @@
       });
     } else {
       closeKeyInfoModal();
+      closeUserProfile();
       stopAdminUpdates?.();
       stopAdminUpdates = null;
       current = null;
@@ -2852,13 +2956,14 @@
   if ($('btn-open-add-key')) $('btn-open-add-key').onclick = () => {
     if (savingKey) return;
     pickedKeyAvt = '';
+    keySource = 'new';
     $('key-form').reset();
     $('key-form-status').textContent = '';
     renderLinkableUsers(current?.users || []);
     paintKeySource();
     renderAvtPicker('ka-avt-picker', '', u => { pickedKeyAvt = u; });
     $('modal-add-key').hidden = false;
-    $('key-source').focus();
+    $('key-source').querySelector('[aria-pressed="true"]').focus();
   };
   const countWords = (s) => { const t = String(s || '').trim(); return t ? t.split(/\s+/).length : 0; };
   function updateAdmQuoteCnt() {
@@ -3114,29 +3219,41 @@
   }
 
   let savingKey = false;
+  let keySource = 'new';
+  const keySourceButtons = [...$('key-source').querySelectorAll('button')];
   function updateKeySelection() {
     const count = selectedKeyUsers().length;
     $('key-user-summary').textContent = `Đã chọn ${count} tài khoản`;
-    $('key-user-field').disabled = $('key-source').disabled = $('key-role').disabled = savingKey;
-    $('key-form').querySelector('[type="submit"]').disabled = savingKey || ($('key-source').value === 'existing' && count === 0);
+    $('key-user-field').disabled = $('key-role').disabled = savingKey;
+    keySourceButtons.forEach(button => { button.disabled = savingKey; });
+    $('key-form').querySelector('[type="submit"]').disabled = savingKey || (keySource === 'existing' && count === 0);
   }
 
   function paintKeySource() {
-    const existing = $('key-source').value === 'existing';
+    const existing = keySource === 'existing';
+    keySourceButtons.forEach(button => {
+      const active = button.dataset.keySource === keySource;
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('btn-primary', active);
+      button.classList.toggle('btn-secondary', !active);
+    });
     $('key-new-fields').hidden = existing;
     $('key-user-field').hidden = !existing;
     $('key-submit-label').textContent = existing ? 'Cấp quyền Admin' : 'Thêm Admin key';
     $('key-form-status').textContent = '';
     updateKeySelection();
   }
-  $('key-source').addEventListener('change', paintKeySource);
+  keySourceButtons.forEach(button => button.addEventListener('click', () => {
+    keySource = button.dataset.keySource;
+    paintKeySource();
+  }));
   $('key-user-list').addEventListener('change', updateKeySelection);
 
   $('key-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (savingKey) return;
     const role = $('key-role').value;
-    const existing = $('key-source').value === 'existing';
+    const existing = keySource === 'existing';
     const label = $('key-label').value.trim();
     const username = $('key-username').value.trim();
     const keyValue = $('key-new').value;
@@ -3774,7 +3891,7 @@
           (Number(b.last_seen || 0) - Number(a.last_seen || 0)) ||
           (Number(b.exp || 0) - Number(a.exp || 0))
         );
-    list.innerHTML = ordered.map((p, idx) => {
+    list.innerHTML = ordered.slice(0, 10).map((p, idx) => {
       const rank = rankMap.get(p.id || p.name) || (idx + 1);
       const rCls = rank === 1 ? 'r1' : (rank === 2 ? 'r2' : (rank === 3 ? 'r3' : ''));
       const avtInner = p.avatar ? `<span class="avt"><img src="${esc(p.avatar)}" alt=""></span>` : `<span class="avt">${esc((p.name || '?').slice(0, 2).toUpperCase())}</span>`;

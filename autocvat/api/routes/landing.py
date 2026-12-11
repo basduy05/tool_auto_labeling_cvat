@@ -240,6 +240,10 @@ def bind(_autocvat):
     async def landing_admin_logs(kind: str, request: Request):
         return await _handle(request)
 
+    @app.get("/api/admin/user-profile")
+    async def landing_admin_user_profile(request: Request):
+        return await _handle(request)
+
     @app.get('/api/me/studio-log')
     async def landing_personal_studio_log(request: Request):
         return await _handle(request)

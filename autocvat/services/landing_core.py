@@ -528,6 +528,22 @@ def unseal_key(st: dict, kid: str, token: str | None) -> str:
         return ""
 
 
+def _stored_admin_key(st: dict, key: dict) -> str:
+    raw = unseal_key(st, key["id"], key.get("secret"))
+    if raw and secrets.compare_digest(hash_key(st, raw), key.get("hash") or ""):
+        return raw
+    return ""
+
+
+def _remember_admin_key(st: dict, key: dict, raw: str) -> bool:
+    if not raw or not secrets.compare_digest(hash_key(st, raw), key.get("hash") or ""):
+        return False
+    if _stored_admin_key(st, key):
+        return False
+    key["secret"] = seal_key(st, key["id"], raw)
+    return True
+
+
 def admin_cookie_token(st: dict, kid: str = "", exp_ts: int = 0) -> str:
     base = hashlib.sha256((st["admin_salt"] + ":admin_preview").encode()).hexdigest()[:32]
     if kid and exp_ts > 0:
@@ -765,14 +781,14 @@ def _studio_tips_event(event: dict) -> bool:
             and "landing" not in str(event.get("detail") or "").casefold())
 
 
-def _user_event_stats(evs: list[dict], uname: str, display_name: str) -> tuple[dict, set[str]]:
+def _user_event_stats(evs: list[dict], uname: str, display_name: str, *, user_id: str = "") -> tuple[dict, set[str]]:
     keys = {k.strip().lower() for k in (uname or "", display_name or "") if k and k.strip()}
     info = {"count": 0, "exp": 0, "drafts": 0, "cvat": 0, "scores": 0}
     ok_actions: set[str] = set()
     one_time_seen: set[str] = set()
     for ev in evs:
         ev_keys = {str(ev.get("username") or "").strip().lower(), str(ev.get("user") or "").strip().lower()}
-        if not (keys & ev_keys):
+        if not (keys & ev_keys) and not (user_id and ev.get("user_id") == user_id):
             continue
         act = ev.get("action") or ""
         ev_status = ev.get("status") or ("error" if act.startswith("Lỗi") else "ok")
@@ -797,12 +813,14 @@ def _user_event_stats(evs: list[dict], uname: str, display_name: str) -> tuple[d
     return info, ok_actions
 
 
-def compute_user_quests_and_level(account: dict, uname: str, display_name: str) -> dict:
-    raw_evs = STORE.get(STUDIO_EVENTS_KEY)
-    evs = list(raw_evs) if isinstance(raw_evs, list) else []
-    if account.get("new_history"):
-        evs = [event for event in evs if event.get("user_id") == account["id"]]
-    info, ok_actions = _user_event_stats(evs, uname, display_name)
+def compute_user_quests_and_level(account: dict, uname: str, display_name: str, *, event_stats: tuple[dict, set[str]] | None = None) -> dict:
+    if event_stats is None:
+        raw_evs = STORE.get(STUDIO_EVENTS_KEY)
+        evs = list(raw_evs) if isinstance(raw_evs, list) else []
+        if account.get("new_history"):
+            evs = [event for event in evs if event.get("user_id") == account["id"]]
+        event_stats = _user_event_stats(evs, uname, display_name)
+    info, ok_actions = event_stats
     hist = account.get("history") or []
     changed_avatar = any(str(h.get("field") or "").lower() == "avatar" for h in hist if isinstance(h, dict)) or bool(account.get("recent_avatars"))
     has_quote = bool(str(account.get("quote") or "").strip())
@@ -1176,6 +1194,40 @@ def studio_log_csv(rows: list[dict]) -> bytes:
     return output.getvalue().encode("utf-8-sig")
 
 
+def _studio_account_events(rows: list[dict], username: str, user_id: str, new_history: bool) -> list[dict]:
+    return [row for row in rows if
+            (bool(user_id) and row.get("user_id") == user_id)
+            or (not new_history and not row.get("user_id")
+                and str(row.get("username") or "").casefold() == username.casefold())]
+
+
+def admin_user_profile(st: dict, user: dict, now: float) -> dict:
+    uid, username, name = user["id"], user["username"], user["name"]
+    events = _studio_account_events(_log_rows(STUDIO_EVENTS_KEY), username, uid, bool(user.get("new_history")))
+    stats = _user_event_stats(events, username, name, user_id=uid)
+    level = compute_user_quests_and_level(user, username, name, event_stats=stats)
+    presence = updates.online("user", STORE.get(USER_ONLINE_KEY), now).get(uid) or {}
+    last = float(presence.get("last") or 0)
+    return {
+        **{field: user.get(field) for field in (
+            "id", "name", "username", "avatar", "quote", "status", "created_at", "reviewed_by", "first_login_at",
+        )},
+        "role_label": role_info(st, user.get("role") or "annotator")["name"],
+        "admin_role": user_admin_role(st, user),
+        "last_seen": vn_time(last) if last else "",
+        "online": bool(last and now - last <= ONLINE_TTL),
+        "onboarding_done": bool(user.get("onboarding_done_at")),
+        **{field: level[field] for field in ("exp", "level", "level_title", "exp_in_level", "exp_next")},
+        "quests_done": len(level["quests"]) - level["pending_quests"],
+        "quests_total": len(level["quests"]),
+        "stats": {key: stats[0][key] for key in ("count", "drafts", "cvat", "scores")},
+        "recent_events": [{
+            "t": ev.get("t"), "action": ev.get("action"), "status": _event_status(ev),
+            "duration_ms": ev.get("duration_ms"),
+        } for ev in reversed(events[-5:])],
+    }
+
+
 def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = None, user_id: str = "", new_history: bool = False) -> dict | None:
     def param(key, default=""):
         return str((query.get(key) or [default])[0])[:180]
@@ -1195,10 +1247,7 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
     else:
         return None
     if username is not None:
-        rows = [row for row in rows if
-                (bool(user_id) and row.get("user_id") == user_id)
-                or (not new_history and not row.get("user_id")
-                    and str(row.get("username") or "").casefold() == username.casefold())]
+        rows = _studio_account_events(rows, username, user_id, new_history)
 
     filters = {key: param(key) for key in ("action", "role", "source", "scope", "category", "status", "field")}
     search = param("search").strip().casefold()
@@ -2116,6 +2165,18 @@ class Handler(BaseHTTPRequestHandler):
                     "Content-Disposition": 'attachment; filename="autocvat_studio_events.csv"',
                 })
             return self._json(result) if result is not None else self._json({"error": "Không tìm thấy nhật ký"}, 404)
+        if path == "/api/admin/user-profile":
+            st = STORE.load()
+            caller = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
+            if not caller:
+                return self._json({"error": "Cần đăng nhập Admin"}, 401)
+            if caller.get("role") != "owner":
+                return self._json({"error": "Chỉ tài khoản Toàn quyền được xem hồ sơ Studio"}, 403)
+            uid = (parse_qs(parsed.query).get("id") or [""])[0]
+            user = next((u for u in st["users"] if u["id"] == uid), None)
+            if not user:
+                return self._json({"error": "Không tìm thấy tài khoản Studio"}, 404)
+            return self._json(admin_user_profile(st, user, time.time()))
         if path == "/api/admin/state":
             compact = parse_qs(parsed.query).get("view") == ["compact"]
             now = time.time()
@@ -2130,22 +2191,21 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": "setup", "setup": True}, 401)
                 return self._json({"error": "Sai admin key"}, 401)
             raw_hdr_key = self.headers.get("X-Admin-Key", "")
-            if who_info.get("id") != "env" and not who_info.get("is_user_admin") and not who_info.get("secret") and raw_hdr_key:
+            adm_pres = updates.online('admin', STORE.get(ADMIN_ONLINE_KEY), now)
+            if raw_hdr_key and who_info["id"] != "env" and not who_info.get("is_user_admin") and (
+                not who_info.get("first_login_at") or not _stored_admin_key(st, who_info)
+            ):
                 with _lock:
                     st = STORE.load()
-                    for k in st["admin_keys"]:
-                        if k["id"] == who_info["id"] and not k.get("secret"):
-                            k["secret"] = seal_key(st, k["id"], raw_hdr_key)
-                            STORE.save(st)
-                            break
-            adm_pres = updates.online('admin', STORE.get(ADMIN_ONLINE_KEY), now)
-            if who_info.get("id") and who_info.get("id") != "env" and not who_info.get("is_user_admin"):
-                with _lock:
-                    st_fl = STORE.load()
-                    k_fl = next((x for x in (st_fl.get("admin_keys") or []) if x.get("id") == who_info["id"]), None)
-                    if k_fl and not k_fl.get("first_login_at"):
-                        k_fl["first_login_at"] = vn_time(now)
-                        STORE.save(st_fl)
+                    who_info = check_admin_info(st, raw_hdr_key)
+                    if not who_info or who_info["id"] == "env":
+                        return self._json({"error": "Sai admin key"}, 401)
+                    changed = _remember_admin_key(st, who_info, raw_hdr_key)
+                    if not who_info.get("first_login_at"):
+                        who_info["first_login_at"] = vn_time(now)
+                        changed = True
+                    if changed:
+                        STORE.save(st)
             is_owner = who_info.get("role") == "owner"
             keys_out = []
             for k in st["admin_keys"]:
@@ -2471,8 +2531,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not u:
                     adm_match = next((k for k in (st.get("admin_keys") or []) if _admin_username(k) == username), None)
                     if adm_match and secrets.compare_digest(hash_key(st, pw), adm_match.get("hash", "")):
+                        changed = _remember_admin_key(st, adm_match, pw)
                         if not adm_match.get("first_login_at"):
                             adm_match["first_login_at"] = vn_time(now)
+                            changed = True
+                        if changed:
                             STORE.save(st)
                         touch_admin_online(adm_match["id"], now)
                         append_audit(adm_match["label"], adm_match.get("role", "owner"), "Đăng nhập Studio", f"@{_admin_username(adm_match)} đăng nhập bằng ID Admin" + (" (ghi nhớ 24h)" if remember else ""), now)
@@ -2687,9 +2750,9 @@ class Handler(BaseHTTPRequestHandler):
                 target = next((key for key in st["admin_keys"] if key["id"] == kid), None)
                 if not target:
                     return self._json({"error": "Không tìm thấy Admin key đã lưu."}, 404)
-                secret = unseal_key(st, kid, target.get("secret"))
+                secret = _stored_admin_key(st, target)
                 if not secret:
-                    return self._json({"error": "Admin key này chưa có bản lưu để hiển thị."}, 404)
+                    return self._json({"error": "Chủ tài khoản cần đăng nhập một lần bằng Admin key hiện tại để có thể xem key tại đây."}, 404)
                 return self._send(200, json.dumps({"key": secret}).encode("utf-8"),
                                   "application/json; charset=utf-8", {"Cache-Control": "no-store"})
             is_owner = caller.get("role") == "owner"
