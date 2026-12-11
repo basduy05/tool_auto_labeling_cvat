@@ -605,6 +605,7 @@
   overflow-wrap: anywhere;
   letter-spacing: -.2px;
 }
+.trb-member-position { margin: 4px 0 0; color: #475569; font-size: 12px; overflow-wrap: anywhere; }
 .trb-member-code {
   display: inline-block;
   margin-top: 9px;
@@ -830,7 +831,7 @@
 }
 
 @media (max-width: 860px), (pointer: coarse) {
-  #btn-landing-tribute, #btn-replay-tribute, #btn-settings-tribute { display: none; }
+  #landing-tribute-menu, #btn-replay-tribute { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

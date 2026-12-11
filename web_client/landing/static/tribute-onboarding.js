@@ -10,6 +10,13 @@
 
   let cachedCms = null;
 
+  async function visitStatus() {
+    try {
+      const response = await fetch('/api/tribute/status', { signal: AbortSignal.timeout?.(2500), cache: 'no-store' });
+      return response.ok ? await response.json() : null;
+    } catch (_) { return null; }
+  }
+
   async function fetchCms(force) {
     if (cachedCms && !force) return cachedCms;
     const request = new AbortController();
@@ -379,6 +386,7 @@
                   <span class="trb-member-role">${isLead ? 'Leader' : 'Member'}</span>
                   <div class="trb-member-img">${portrait(m, m.name)}</div>
                   <div class="trb-member-name">${esc(m.name)}</div>
+                  ${m.position ? `<p class="trb-member-position">${esc(m.position)}</p>` : ''}
                   ${m.code ? `<span class="trb-member-code">${esc(m.code)}</span>` : ''}
                 </div>`;
               }).join('')}
@@ -502,64 +510,6 @@
     });
   }
 
-  /* ---------- Interactive Live Post-Tribute Onboarding Flow ---------- */
-  function startPostTributeOnboarding(requireSetup) {
-    if (!window.acvScreenTips || !window.acvScreenTips.pointTo) return;
-    // 1. Nhắc vị trí xem lại Tri ân (nháy ngay nút Hồ sơ)
-    window.acvScreenTips.pointTo(
-      '#profile-btn',
-      'Xem lại lá thư tri ân bất kỳ lúc nào',
-      'Bạn luôn có thể mở lại lá thư tri ân của Team A-005 bất kỳ lúc nào trong Hồ sơ → Xem lại tri ân hoặc trong Cài đặt tài khoản.',
-      requireSetup ? 'Tiếp tục thiết lập tài khoản →' : 'Bắt đầu hướng dẫn →',
-      () => {
-        if (requireSetup) {
-          // 2a. Bấm thật vào nút Hồ sơ đang có dấu nháy để mở menu
-          window.acvScreenTips.pointTo(
-            '#profile-btn',
-            'Bước bắt buộc (1/2) · Mở menu Hồ sơ',
-            'Hãy bấm trực tiếp vào nút Hồ sơ đang nhấp nháy phía trên để mở bảng tùy chọn tài khoản nhé!',
-            'Mở menu Hồ sơ →',
-            () => {
-              const dd = document.getElementById('profile-dd');
-              const pb = document.getElementById('profile-btn');
-              if (dd && dd.hidden && pb) pb.click();
-              // 2b. Bấm thật vào nút Cài đặt tài khoản ngay trong menu vừa mở
-              setTimeout(() => {
-                window.acvScreenTips.pointTo(
-                  '#btn-open-settings',
-                  'Bước bắt buộc (2/2) · Mở Cài đặt tài khoản',
-                  'Bấm vào "Cài đặt tài khoản" đang nhấp nháy để chọn Avatar hoặc viết câu Quote cá nhân của bạn!',
-                  'Mở Cài đặt →',
-                  () => {
-                    window._acvOnboardingAwaitingSetup = true;
-                    const openSet = document.getElementById('btn-open-settings');
-                    const m = document.getElementById('modal-user-settings');
-                    if (m && m.hidden && openSet) openSet.click();
-                    // 2c. Gợi ý nổi gọn (không che form) gắn dấu nháy vào nút Lưu cài đặt
-                    setTimeout(() => {
-                      if (window.acvScreenTips.hintBeacon) {
-                        window.acvScreenTips.hintBeacon(
-                          '#user-settings-form button[type="submit"]',
-                          'Thiết lập hồ sơ của bạn',
-                          'Hãy chọn Avatar hoặc viết câu Quote yêu thích ở trên, rồi bấm nút "Lưu cài đặt" đang nhấp nháy để hoàn tất!'
-                        );
-                      }
-                    }, 180);
-                  },
-                  { mandatory: true, interactiveClick: true, beaconLabel: 'Bấm Cài đặt' }
-                );
-              }, 120);
-            },
-            { mandatory: true, interactiveClick: true, beaconLabel: 'Bấm Hồ sơ' }
-          );
-        } else {
-          launchOptionalStudioTips();
-        }
-      },
-      { mandatory: true, beaconLabel: 'Xem lại ở đây' }
-    );
-  }
-
   function launchOptionalStudioTips(force = false) {
     const tips = window.acvScreenTips;
     if (tips && !tips.isActive() && (force || !tips.seen('studio'))) tips.start('studio');
@@ -567,9 +517,9 @@
 
   window.acvTribute = {
     available,
+    visitStatus,
     fetchCms,
     open: openTribute,
-    startPostTributeOnboarding,
     launchOptionalStudioTips,
   };
 })();

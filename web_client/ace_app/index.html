@@ -7,9 +7,9 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=8">
-<link rel="stylesheet" href="/static/screen-tips.css?v=6">
-<link rel="stylesheet" href="/static/tribute-onboarding.css?v=9">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=9">
+<link rel="stylesheet" href="/static/screen-tips.css?v=7">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=10">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=3"></script>
 </head>
@@ -54,6 +54,8 @@
               <span class="notif-dd-badge is-quest" id="quest-dd-badge" hidden>0</span>
             </button>
             <button class="btn-settings" type="button" id="btn-open-settings"><i data-ic="sliders"></i><span>Cài đặt tài khoản</span></button>
+            <button class="btn-settings" type="button" id="btn-open-studio-log"><i data-ic="scroll"></i><span>Nhật ký Studio</span></button>
+            <p class="st-replay-note" id="studio-tribute-replay-note" hidden>Bạn có thể xem lại thư tri ân tại đây.</p>
             <button class="btn-settings" type="button" id="btn-replay-tribute"><i data-ic="scroll"></i><span>Xem lại tri ân</span></button>
             <button class="btn-logout" type="button" id="nav-logout"><i data-ic="logout"></i><span>Đăng xuất</span></button>
           </div>
@@ -196,15 +198,24 @@
       <div class="settings-foot">
         <div class="settings-foot-left">
           <div class="settings-msg" id="u-settings-msg"></div>
-          <div class="settings-replay-links">
-            <button type="button" class="btn-sm" id="btn-settings-tribute"><i data-ic="scroll"></i> Xem lại tri ân</button>
-            <button type="button" class="btn-sm" id="btn-settings-tips"><i data-ic="sparkles"></i> Xem lại Screen Tips</button>
-          </div>
+          <p class="helper" id="u-settings-required" hidden>Đổi ảnh đại diện hoặc lưu một câu Quote để hoàn tất thiết lập.</p>
         </div>
         <button class="primary" type="submit" style="min-width:150px"><i data-ic="save"></i> Lưu cài đặt</button>
       </div>
     </form>
   </div>
+</div>
+<div class="modal-backdrop" id="modal-studio-log" hidden>
+  <section class="modal-box studio-log-box" role="dialog" aria-modal="true" aria-labelledby="studio-log-title">
+    <div class="modal-head"><h3 id="studio-log-title">Nhật ký Studio</h3><button class="btn-sm" type="button" id="btn-close-studio-log">Đóng</button></div>
+    <div class="studio-log-list" id="studio-log-list" aria-live="polite"></div>
+    <div class="studio-log-actions">
+      <span id="studio-log-page" role="status"></span>
+      <button class="btn-sm" type="button" id="studio-log-prev">Trước</button>
+      <button class="btn-sm" type="button" id="studio-log-next">Sau</button>
+      <a class="btn-sm" href="/api/me/studio-log?export=1" download>Tải CSV</a>
+    </div>
+  </section>
 </div>
 <!-- MODAL: THÔNG BÁO HỆ THỐNG -->
 <div class="modal-backdrop" id="modal-notifications" hidden>
@@ -229,14 +240,15 @@
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-cancel-suggestions" type="button">Quay lại</button><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
 <script src="/static/icons.js?v=2"></script>
-<script src="/static/screen-tips.js?v=7"></script>
-<script src="/static/tribute-onboarding.js?v=9"></script>
-<script src="/m31/ace/app/studio-telemetry.js?v=2"></script>
+<script src="/static/screen-tips.js?v=8"></script>
+<script src="/static/tribute-onboarding.js?v=10"></script>
+<script src="/static/updates.js?v=1"></script>
+<script src="/m31/ace/app/studio-telemetry.js?v=3"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <script src="/m31/ace/app/app.js?v=3"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=6"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=7"></script>
 </body>
 </html>

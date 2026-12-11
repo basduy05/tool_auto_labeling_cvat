@@ -8,7 +8,7 @@
   const origFetch = window.fetch.bind(window);
   const questFeatures = new Set(['Kiểm tra cấu hình', 'Tải dataset', 'Mở dataset', 'Nhập từ CVAT', 'Mở ảnh', 'Chấm điểm ảnh', 'Chấm toàn bộ', 'Xem gợi ý PAL5', 'Duyệt gợi ý PAL5', 'Lưu bản nháp', 'Xuất kết quả', 'Kiểm tra CVAT', 'Gửi CVAT']);
 
-  function sendEvent(action, detail, route, durationMs, status) {
+  function sendEvent(action, detail, route, durationMs, status, diagnosis) {
     // Weighted actions become successful only after a completed API response, never on the initiating click.
     if ((!status || status === 'ok') && durationMs == null && ['Gửi CVAT','Chấm toàn bộ','Lưu bản nháp','Tải dataset',
         'Nhập từ CVAT','Chấm điểm ảnh','Xuất kết quả','Đối soát CVAT','Mở dataset','Kiểm tra CVAT','Kiểm tra cấu hình'].includes(action)) status = 'unknown';
@@ -17,6 +17,7 @@
       detail: detail || '',
       route: route || '',
       status: status || (String(action || '').startsWith('Lỗi') ? 'error' : 'ok'),
+      ...(diagnosis ? { diagnosis } : {}),
     };
     if (typeof durationMs === 'number' && !isNaN(durationMs)) {
       payload.duration_ms = Math.max(0, Math.round(durationMs));
@@ -31,6 +32,17 @@
     }).catch(() => {});
   }
   window.acvTrack = sendEvent;
+
+  function apiError(result) {
+    const detail = result?.detail;
+    if (Array.isArray(detail)) {
+      return { error_code: 'VALIDATION_ERROR', message: detail.map(item => `${(item.loc || []).join('.')}: ${item.msg || ''}`).join(' · ') };
+    }
+    return {
+      error_code: detail?.error_code || result?.error_code || result?.code || '',
+      message: detail?.message || (typeof detail === 'string' ? detail : '') || result?.message || (typeof result?.error === 'string' ? result.error : ''),
+    };
+  }
 
   function fmtBytes(bytes) {
     if (!bytes || bytes <= 0) return '0 B';
@@ -408,14 +420,15 @@
         if (ct.includes('application/json')) resJson = await res.clone().json();
       } catch (_) {}
 
-      const errMsg = resJson && (resJson.detail?.message || (typeof resJson.detail === 'string' ? resJson.detail : '') || resJson.error || '');
+      const failure = apiError(resJson);
+      const errMsg = [failure.error_code, failure.message].filter(Boolean).join(' · ');
 
       if (!res.ok) {
         if (method === 'POST' && /\/m31\/ace\/ds\/?$/.test(url)) {
           const meta = formInfo ? `${formInfo.name || '(không tên)'} · ${formInfo.filesSummary}` : '';
-          sendEvent('Lỗi tải dataset', `HTTP ${res.status}${errMsg ? ': ' + errMsg : ''}${meta ? ' · ' + meta : ''}`, '', ms, 'error');
+          sendEvent('Lỗi tải dataset', `HTTP ${res.status}${errMsg ? ': ' + errMsg : ''}${meta ? ' · ' + meta : ''}`, '', ms, 'error', { error_code: failure.error_code || 'HTTP_' + res.status });
         } else {
-          sendEvent('Lỗi API', `${method} ${url.split('?')[0]} → HTTP ${res.status}${errMsg ? ': ' + errMsg : ''}`, '', ms, 'error');
+          sendEvent('Lỗi API', `${method} ${url.split('?')[0]} → HTTP ${res.status}${errMsg ? ': ' + errMsg : ''}`, '', ms, 'error', { error_code: failure.error_code || 'HTTP_' + res.status });
         }
         return;
       }
@@ -442,8 +455,17 @@
         const src = (reqBody && reqBody.source) || 'annotation';
         const imgId = decodeURIComponent((url.split('/item/')[1] || '').split('/')[0]);
         const sug = (resJson && (resJson.suggested_route || resJson.route)) || '';
-        const scored = ['ok','no_detection'].includes(resJson?.stages?.scoring?.status);
-        sendEvent('Chấm điểm ảnh', `Ảnh: ${imgId} · Nguồn: ${src}${sug ? ' → Gợi ý: ' + sug : ''}`, sug, ms, scored ? 'ok' : 'unknown');
+        const stages = resJson?.stages || {};
+        const failed = Object.entries(stages).find(([, step]) => ['failed', 'error'].includes(step?.status));
+        const stage = failed?.[0] || 'scoring';
+        const outcome = resJson?.outcome || '';
+        const scored = ['ok', 'no_detection'].includes(stages.scoring?.status);
+        const status = failed || ['TECHNICAL_ERROR', 'INPUT_ERROR'].includes(outcome) ? 'error' : scored ? 'ok' : 'unknown';
+        const device = resJson?.compute?.device || '';
+        const details = [`Ảnh: ${imgId}`, `Nguồn: ${src}`, reqBody?.prelabel_pipeline || reqBody?.scoring_method,
+          resJson?.compute?.fallback ? 'ZeroGPU chuyển sang CPU' : device, sug && 'Gợi ý: ' + sug,
+          stages[stage]?.code, stages[stage]?.message].filter(Boolean).join(' · ');
+        sendEvent('Chấm điểm ảnh', details, sug, ms, status, { stage, outcome, device, error_code: stages[stage]?.code });
       } else if (method === 'PUT' && url.includes('/draft')) {
         const rt = (reqBody && reqBody.route) || '';
         const imgId = decodeURIComponent((url.split('/item/')[1] || '').split('/')[0]);
@@ -470,15 +492,15 @@
       } else if (method === 'POST' && url.includes('/cvat/apply')) {
         const ph = (resJson && resJson.phase) || '';
         const st = ph === 'failed' ? 'error' : (ph === 'verified' ? 'ok' : 'unknown');
-        sendEvent('Gửi CVAT', `Xác nhận gửi nhãn sang CVAT${ph ? ' (' + ph + ')' : ''}`, '', ms, st);
+        sendEvent('Gửi CVAT', ['Xác nhận gửi nhãn sang CVAT', ph, resJson?.events?.at(-1)?.message].filter(Boolean).join(' · '), '', ms, st, { stage: 'apply', outcome: ph });
       } else if (method === 'POST' && url.includes('/cvat/reconcile')) {
         const ph = (resJson && resJson.phase) || '';
         const st = ph === 'failed' ? 'error' : (['verified','undone'].includes(ph) ? 'ok' : 'unknown');
-        sendEvent('Đối soát CVAT', ph ? `Trạng thái: ${ph}` : 'Kiểm tra kết quả gửi', '', ms, st);
+        sendEvent('Đối soát CVAT', ['Kiểm tra kết quả gửi', ph, resJson?.events?.at(-1)?.message].filter(Boolean).join(' · '), '', ms, st, { stage: 'reconcile', outcome: ph });
       } else if (method === 'POST' && url.includes('/cvat/undo')) {
         const ph = (resJson && resJson.phase) || '';
         const st = ph === 'failed' ? 'error' : (ph === 'undone' ? 'ok' : 'unknown');
-        sendEvent('Hoàn tác CVAT', 'Hoàn tác lần gửi CVAT', '', ms, st);
+        sendEvent('Hoàn tác CVAT', ['Hoàn tác lần gửi CVAT', ph, resJson?.events?.at(-1)?.message].filter(Boolean).join(' · '), '', ms, st, { stage: 'undo', outcome: ph });
       }
     }).catch((err) => {
       const ms = Math.round(performance.now() - t0);

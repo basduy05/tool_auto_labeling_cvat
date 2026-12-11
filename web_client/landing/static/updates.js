@@ -1,0 +1,31 @@
+(function () {
+  'use strict';
+  window.acvSubscribe = function subscribe(scope, onChange) {
+    if (!window.EventSource) return () => {};
+    let stream = null;
+
+    function close() {
+      stream?.close();
+      stream = null;
+    }
+
+    function syncVisibility() {
+      if (document.hidden) return close();
+      if (stream) return;
+      stream = new EventSource('/api/updates/' + scope);
+      stream.addEventListener('ready', () => onChange(null));
+      stream.onmessage = (event) => onChange(new Set(JSON.parse(event.data)));
+    }
+
+    document.addEventListener('visibilitychange', syncVisibility);
+    window.addEventListener('pagehide', close);
+    window.addEventListener('pageshow', syncVisibility);
+    syncVisibility();
+    return () => {
+      close();
+      document.removeEventListener('visibilitychange', syncVisibility);
+      window.removeEventListener('pagehide', close);
+      window.removeEventListener('pageshow', syncVisibility);
+    };
+  };
+})();

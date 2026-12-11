@@ -7,10 +7,11 @@
   const cmsReady = window.acvTribute?.fetchCms(false) || Promise.resolve(null);
   const LETTER_SEEN = 'acv_landing_tribute_seen';
   const letterBtn = $('btn-landing-tribute');
+  const letterMenu = $('landing-tribute-menu');
+  const letterOptions = $('landing-tribute-options');
   const letterAvailable = window.acvTribute?.available();
-  const letterVisit = letterAvailable && !landingLetterSeen()
-    ? fetch('/api/tribute/status', { signal: AbortSignal.timeout?.(2500) }).then((r) => r.ok ? r.json() : null).catch(() => null)
-    : Promise.resolve(null);
+  const letterVisit = letterAvailable ? window.acvTribute.visitStatus() : Promise.resolve(null);
+  let remindAboutLetter = false;
 
   function landingLetterSeen() {
     try { return localStorage.getItem(LETTER_SEEN) === '1'; } catch { return false; }
@@ -20,21 +21,36 @@
     try { localStorage.setItem(LETTER_SEEN, '1'); } catch {}
   }
 
-  if (letterAvailable && letterBtn) {
-    cmsReady.then((cms) => { letterBtn.hidden = !cms?.tribute || cms.tribute.enabled === false; });
-    letterBtn.addEventListener('click', async () => {
+  function setLetterMenu(open) {
+    letterOptions.hidden = !open;
+    letterBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  if (letterAvailable && letterMenu) {
+    cmsReady.then((cms) => { letterMenu.hidden = !cms?.tribute || cms.tribute.enabled === false; });
+    letterBtn.addEventListener('click', () => setLetterMenu(letterOptions.hidden));
+    $('btn-open-landing-letter').addEventListener('click', async () => {
+      setLetterMenu(false);
       const visit = await letterVisit;
       if (visit?.seen) rememberLetter();
       window.acvScreenTips?.stop();
       window.acvTribute.open({ scope: 'landing', replay: landingLetterSeen(), onStarted: rememberLetter });
     });
+    document.addEventListener('click', (event) => { if (!letterMenu.contains(event.target)) setLetterMenu(false); });
+    letterMenu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !letterOptions.hidden) { setLetterMenu(false); letterBtn.focus(); }
+    });
   }
 
   async function showFirstLandingLetter() {
-    if (!letterAvailable || landingLetterSeen()) return;
+    if (!letterAvailable) return;
     const [cms, visit] = await Promise.all([cmsReady, letterVisit]);
     if (visit?.seen) rememberLetter();
-    if (!cms?.tribute || cms.tribute.enabled === false || landingLetterSeen()) return;
+    if (!cms?.tribute || cms.tribute.enabled === false) return;
+    if (landingLetterSeen()) {
+      remindAboutLetter = true;
+      return;
+    }
     await new Promise((done) => {
       window.acvTribute.open({ scope: 'landing', cms, onStarted: rememberLetter, onFinished: done }).then((opened) => {
         if (!opened) return done();
@@ -157,7 +173,10 @@
       });
     }
 
-    if (qrEntry && choices && !mobileQrIntro && (!letterAvailable || landingLetterSeen())) return showQrChoices();
+    if (qrEntry && choices && !mobileQrIntro && (!letterAvailable || landingLetterSeen())) {
+      remindAboutLetter = letterAvailable;
+      return showQrChoices();
+    }
     if (window.acvPageLoad?.entering) {
       splash.style.display = 'none';
       document.addEventListener('DOMContentLoaded', () => {
@@ -294,6 +313,15 @@
       }
     }
     requestAnimationFrame(step);
+  });
+  landingIntroDone.then(() => {
+    if (!remindAboutLetter || letterMenu.hidden) return;
+    try {
+      const key = 'acv_landing_letter_replay_hint';
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+      setLetterMenu(true);
+    } catch (_) {}
   });
 
   /* ---------- luôn cuộn về đầu trang khi load lại ---------- */
@@ -445,17 +473,11 @@
     closed: ['offline', 'Đã đóng'], expired: ['offline', 'Hết giờ'], scanned: ['online', 'Đã quét'],
   };
 
-  const vid = sessionStorage.getItem('acq_vid') || (() => {
-    const v = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-    try { sessionStorage.setItem('acq_vid', v); } catch {}
-    return v;
-  })();
-
   async function refresh() {
     if (refreshing || document.hidden) return;
     refreshing = true;
     try {
-      const r = await fetch('/api/status?vid=' + encodeURIComponent(vid), { cache: 'no-store' });
+      const r = await fetch('/api/status', { cache: 'no-store' });
       if (!r.ok) throw Error('Không đọc được trạng thái QR');
       const s = await r.json();
       offset = s.server_now * 1000 - Date.now();
@@ -488,7 +510,7 @@
       $('qr-img').removeAttribute('src'); // không để lộ mã khi chưa mở / đã quét
       shownVer = null;
     }
-    pollEvery(s.auto_rotate && mode === 'open' ? 2000 : 4000);
+    scheduleStatusChange(s);
     if (mode === 'message') {
       const [icon, title, text, cls] = MSG[s.view];
       $('msg-icon').innerHTML = icon;
@@ -530,7 +552,6 @@
       setDigit('h', pad(Math.floor(left / 3600)));
       setDigit('m', pad(Math.floor(left % 3600 / 60)));
       setDigit('s', pad(left % 60));
-      if (left <= 0) refresh();
     }
     const closing = $('closing');
     if (status.view === 'open' && status.close_at) {
@@ -542,22 +563,21 @@
       const total = Math.max(1, status.close_at - start);
       $('close-meter').style.width = Math.max(0, Math.min(100, left / total * 100)) + '%';
       closing.classList.toggle('urgent', left <= 30);
-      if (left <= 0) refresh();
     } else {
       closing.hidden = true;
     }
   }
 
-  let pollTimer = 0, pollMs = 0;
-  function pollEvery(ms) {
-    if (ms === pollMs) return;
-    pollMs = ms; clearInterval(pollTimer); pollTimer = setInterval(refresh, ms);
+  let statusTimer;
+  function scheduleStatusChange(s) {
+    clearTimeout(statusTimer);
+    const boundary = s.view === 'scheduled' ? s.open_at : s.view === 'open' ? s.close_at : null;
+    if (boundary) statusTimer = setTimeout(refresh, Math.max(0, boundary * 1000 - now()) + 100);
   }
   const initialStatus = refresh();
   window.acvPageLoad?.track(initialStatus);
-  pollEvery(4000);
+  window.acvSubscribe?.('landing', () => refresh());
   setInterval(tick, 250);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
   /* ---------- thẻ thành viên: tự quay lại avatar sau 5s không tương tác ---------- */
   (function initTeamCards() {

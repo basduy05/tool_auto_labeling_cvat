@@ -706,7 +706,7 @@
         <button type="button" class="st-btn is-primary" data-pt-ok>${esc(okLabel || 'Tiếp tục →')}</button>
       </div>`;
     if (pop.querySelector('[data-pt-close]')) pop.querySelector('[data-pt-close]').onclick = stop;
-    pop.querySelector('[data-pt-ok]').onclick = finishStep;
+    pop.querySelector('[data-pt-ok]').onclick = o.interactiveClick ? () => target.click() : finishStep;
     if (o.interactiveClick) target.addEventListener('click', onLiveTargetClick);
     scrollToTarget(target);
     stopTrack = startTracker(() => document.querySelector(sel), layoutNow);

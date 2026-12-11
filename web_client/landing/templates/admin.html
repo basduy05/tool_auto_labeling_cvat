@@ -1174,7 +1174,7 @@
 
               <div>
                 <span class="label">Chương 1 — Thành viên Team A-005</span>
-                <p class="cms-ann-body">Tên và ảnh lấy từ mục Thành viên trên landing page. Bạn có thể sửa mã học viên tại đây.</p>
+                <p class="cms-ann-body">Danh sách, vị trí và mã học viên lấy từ tab Thành viên. Sửa các thông tin Chương 1 trong tab đó.</p>
                 <div id="cms-tr-members" style="display:grid;gap:7px"></div>
               </div>
 
@@ -1247,11 +1247,15 @@
 
         <!-- 5. Nhật ký thời gian đọc Popup Tri ân -->
         <div class="card">
-          <div class="card-title"><i data-ic="clock"></i> Nhật ký chi tiết từng lượt đọc Popup Tri ân <small>Ghi chi tiết thời gian đọc từng chương (C1 → C4) của mỗi lượt xem</small></div>
+          <div class="card-title"><i data-ic="clock"></i> Nhật ký chi tiết từng lượt đọc Popup Tri ân
+            <select class="input" id="tribute-log-scope" aria-label="Nguồn xem thư">
+              <option value="">Tất cả nguồn</option><option value="landing">Landing Page</option><option value="studio">Studio</option>
+            </select>
+          </div>
           <div class="log-wrap" style="max-height:320px">
             <table>
-              <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Lượt</th><th>Tổng thời gian</th><th>Từng chương (C1 · C2 · C3 · C4)</th><th>Trạng thái</th></tr></thead>
-              <tbody id="cms-tr-logs"><tr><td colspan="6" style="color:var(--muted-2)">Chưa có lượt đọc Tri ân nào được ghi nhận.</td></tr></tbody>
+              <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Nguồn xem</th><th>Lượt</th><th>Tổng thời gian</th><th>Từng chương (C1 · C2 · C3 · C4)</th><th>Trạng thái</th></tr></thead>
+              <tbody id="cms-tr-logs"><tr><td colspan="7" style="color:var(--muted-2)">Chưa có lượt đọc Tri ân nào được ghi nhận.</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -1472,7 +1476,8 @@
   <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Đóng</button>
 </div>
 <script src="/static/icons.js?v=2"></script>
-<script src="/static/screen-tips.js?v=7"></script>
+<script src="/static/screen-tips.js?v=8"></script>
+<script src="/static/updates.js?v=1"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -1522,6 +1527,8 @@
   const LOG_BODY = { studio: 'studio-ev-log', qr: 'log', landing: 'landing-log', audit: 'audit-log', tribute: 'cms-tr-logs', account: 'acclog-body' };
   const logRequests = new Map();
   let logAccount = null;
+  const logPages = new Map();
+  let stopAdminUpdates;
   let filterTimer;
   let pendingRoleTarget = null;
 
@@ -1530,6 +1537,7 @@
     if (kind === 'audit') return { action: auditActFilter, role: auditRoleFilter, search: auditSearchFilter };
     if (kind === 'landing') return { source: landingFilter === 'all' ? '' : landingFilter };
     if (kind === 'account') return { ...logAccount, field: $('acclog-field-filter').value };
+    if (kind === 'tribute') return { scope: $('tribute-log-scope').value };
     return {};
   }
 
@@ -1537,12 +1545,13 @@
     return '/api/admin/logs/' + kind + '?' + new URLSearchParams({ ...logParams(kind), ...options });
   }
 
-  function loadVisibleLog() {
+  function loadVisibleLog(changes) {
     if (current?.you_role !== 'owner') return;
     const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
     const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
     const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit' }[tab];
-    if (kind) loadLog(kind);
+    const topic = kind === 'qr' ? 'qr_log' : kind;
+    if (kind && (!changes || changes.has(topic))) loadLog(kind, changes ? logPages.get(kind) || 1 : 1);
   }
 
   function setLogOptions(id, options, all, selected, label = value => value) {
@@ -1554,6 +1563,7 @@
   }
 
   function renderLogPager(kind, data) {
+    logPages.set(kind, data.page);
     const table = $(LOG_BODY[kind]).closest('table');
     let pager = $('log-pages-' + kind);
     if (!pager) {
@@ -1941,7 +1951,7 @@
       lockBadge.textContent = effMode === 'maintenance' ? 'BẢO TRÌ' : 'ĐANG KHOÁ';
     }
     siteTick();
-    if (firstLoad && isOwner) loadVisibleLog();
+    if (firstLoad && isOwner && !window.EventSource) loadVisibleLog();
   }
 
   function renderQrLog(rows) {
@@ -2225,7 +2235,7 @@
       const durHtml = (ev.duration_ms !== undefined && ev.duration_ms !== null)
         ? `<span class="ms-pill ${ev.duration_ms >= 3000 ? 'is-slow' : ''}" title="${ev.duration_ms} ms">${(ev.duration_ms / 1000).toFixed(2)}s</span>`
         : '<span style="color:var(--muted-2)">—</span>';
-      return `<tr><td style="white-space:nowrap">${esc(ev.t)}</td><td>${uLabel}</td><td><span class="tag ${catCls}">${catLbl}</span></td><td><span class="tag ${actCls}">${esc(ev.action)}</span></td><td><span class="tag ${stCls}">${stTxt}</span></td><td style="white-space:nowrap">${durHtml}</td><td>${rtHtml}</td><td>${esc(ev.detail || '—')}</td></tr>`;
+      return `<tr><td style="white-space:nowrap">${esc(ev.t)}</td><td>${uLabel}</td><td><span class="tag ${catCls}">${catLbl}</span></td><td><span class="tag ${actCls}">${esc(ev.action)}</span></td><td><span class="tag ${stCls}">${stTxt}</span></td><td style="white-space:nowrap">${durHtml}</td><td>${rtHtml}</td><td>${esc(ev.detail || '—')}${ev.stage || ev.error_code ? `<div class="key-meta">${esc([ev.stage, ev.error_code, ev.outcome].filter(Boolean).join(' · '))}</div>` : ''}</td></tr>`;
     }).join('') : '<tr><td colspan="8" style="color:var(--muted-2)">Không có hoạt động nào phù hợp bộ lọc.</td></tr>';
   }
   const triggerAnalyticsFilter = () => { clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('studio'), 180); };
@@ -2248,11 +2258,16 @@
     triggerAnalyticsFilter();
   }));
   if ($('btn-export-studio')) $('btn-export-studio').onclick = async () => {
-    const rows = await exportLog('studio');
-    if (!rows.length) return toast('Chưa có dữ liệu hoạt động Studio');
-    const stLbl = { ok: 'Thành công', error: 'Thất bại', unknown: 'Không rõ' };
-    downloadCsv('autocvat_studio_events.csv', ['Thoi_gian', 'Nguoi_dung', 'Username', 'Phan_loai', 'Hoat_dong', 'Ket_qua', 'Phan_hoi_giay', 'Tuyen', 'Chi_tiet'],
-      rows.map(ev => [ev.t, ev.user || '', ev.username || '', (CAT_LABEL[classifyAction(ev.action)] || ['Chức năng'])[0], ev.action || '', stLbl[evStatus(ev)] || 'Thành công', ev.duration_ms != null ? (ev.duration_ms / 1000).toFixed(2) : '', ev.route || '', ev.detail || '']));
+    try {
+      const response = await fetch(logUrl('studio', { export: '1', format: 'csv' }), { headers: { 'X-Admin-Key': key }, cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'autocvat_studio_events.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { toast('Không xuất được nhật ký: ' + err.message); }
   };
   if ($('role-add-form')) $('role-add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2394,7 +2409,20 @@
     $('profile-menu').hidden = !on;
     if ($('presence-rail')) $('presence-rail').hidden = !on;
     if (!on && $('profile-dd')) $('profile-dd').hidden = true;
-    if (on) syncAdminPresence();
+    if (on) {
+      syncAdminPresence();
+      if (!stopAdminUpdates) stopAdminUpdates = window.acvSubscribe?.('admin', changes => {
+        if (!changes || ['state', 'team', 'cms', 'qr', 'landing', 'landing_presence'].some(topic => changes.has(topic))) refresh();
+        if (!changes || changes.has('presence')) syncAdminPresence();
+        loadVisibleLog(changes);
+        if (logAccount && !$('modal-account-log').hidden && (!changes || changes.has('account'))) loadLog('account', logPages.get('account') || 1);
+      });
+    } else {
+      stopAdminUpdates?.();
+      stopAdminUpdates = null;
+      current = null;
+      logPages.clear();
+    }
   }
   function showSetup() {
     $('panel').hidden = true; $('login').hidden = true; $('setup').hidden = false;
@@ -2898,7 +2926,7 @@
   let team = [], savedTeam = [], teamRev = '', teamHashes = {}, teamDirty = false, teamSaving = false;
   const expandedMembers = new Set();
   const draftHashes = new Map();
-  const memberFields = m => m && JSON.stringify([m.name, m.role, m.position, m.bio, m.tasks]);
+  const memberFields = m => m && JSON.stringify([m.name, m.role, m.position, m.bio, m.tasks, m.code || '']);
   const memberOrder = rows => rows.map(m => m.id).join(',');
   const isMemberDirty = m => memberFields(m) !== memberFields(savedTeam.find(s => s.id === m.id));
   function syncTeamButtons() {
@@ -2963,7 +2991,10 @@
               <label><small>Họ tên</small><input class="input" data-f="name" value="${esc(m.name || '')}" maxlength="60"></label>
               <label><small>Chức danh</small><select class="input" data-f="role"><option value="member">Member</option><option value="leader" ${m.role === 'leader' ? 'selected' : ''}>Leader</option></select></label>
             </div>
-            <label><small>Vị trí / chuyên môn</small><input class="input" data-f="position" value="${esc(m.position || '')}" maxlength="80"></label>
+            <div class="tm-top-row">
+              <label><small>Vị trí / chuyên môn</small><input class="input" data-f="position" value="${esc(m.position || '')}" maxlength="80"></label>
+              <label><small>Mã học viên</small><input class="input" data-f="code" value="${esc(m.code || '')}" maxlength="32"></label>
+            </div>
             <div class="tm-two-col">
               <label><small>Giới thiệu ngắn</small><textarea class="input" data-f="bio" maxlength="400">${esc(m.bio || '')}</textarea></label>
               <label><small>Đầu việc (mỗi dòng một ý, tối đa 8)</small><textarea class="input" data-f="tasks">${esc((m.tasks || []).join('\n'))}</textarea></label>
@@ -3184,14 +3215,6 @@
       $('cms-tr-badge').textContent = tr.enabled !== false ? 'Đang bật' : 'Đang tắt';
       $('cms-tr-badge').className = 'fold-sum ' + (tr.enabled !== false ? 'is-live' : 'is-over');
     }
-    const memBox = $('cms-tr-members');
-    if (memBox) {
-      const members = Array.isArray(tr.members) && tr.members.length ? tr.members : [];
-      memBox.innerHTML = members.map((m) => `<label class="cms-member-row" data-mid="${esc(m.id)}">
-        <span>${esc(m.name || '')}</span>
-        <input class="input" data-mf="code" value="${esc(m.code || '')}" placeholder="Mã học viên">
-      </label>`).join('');
-    }
     if ($('cms-tr-leader-title')) $('cms-tr-leader-title').value = tr.leader_title || '';
     if ($('cms-tr-leader-name')) $('cms-tr-leader-name').value = tr.leader_name || '';
     if ($('cms-tr-leader-body')) $('cms-tr-leader-body').value = tr.leader_msg || '';
@@ -3272,7 +3295,7 @@
     const tb = $('cms-tr-logs');
     if (!tb) return;
     if (!logs || !logs.length) {
-      tb.innerHTML = '<tr><td colspan="6" style="color:var(--muted-2)">Chưa có lượt đọc Tri ân nào được ghi nhận.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted-2)">Chưa có lượt đọc Tri ân nào được ghi nhận.</td></tr>';
       return;
     }
     const fmtS = (v) => Number(v || 0).toFixed(1) + 's';
@@ -3290,7 +3313,8 @@
       const vBadge = l.view_no ? `<span class="tag" style="background:#fef08a">Lần #${Number(l.view_no)}</span>` : '<span class="tag">—</span>';
       return `<tr>
         <td>${esc(l.t || '')}</td>
-        <td><b>${esc(l.user || l.name || 'Người dùng')}</b>${l.username ? ` <code style="font-size:11px">@${esc(l.username)}</code>` : ''} <span class="tag">${l.scope === 'landing' ? 'Landing' : 'Studio'}</span></td>
+        <td><b>${esc(l.user || l.name || 'Người dùng')}</b>${l.username ? ` <code style="font-size:11px">@${esc(l.username)}</code>` : ''}</td>
+        <td><span class="tag">${l.scope === 'landing' ? 'Landing Page' : 'Studio'}</span></td>
         <td>${vBadge}</td>
         <td><span class="ms-pill">${fmtS(totalS)}</span></td>
         <td style="font-size:12px">${chTxt}</td>
@@ -3302,6 +3326,10 @@
   function renderCmsPanel(s) {
     const cms = s.cms;
     if (cms) {
+      const members = cms.tribute?.members || [];
+      $('cms-tr-members').innerHTML = members.map(m => `<div class="cms-member-row">
+        <span><b>${esc(m.name || '')}</b><br><small>${esc(m.position || 'Chưa có vị trí')}</small></span>
+        <span>${esc(m.code || '—')}</span></div>`).join('');
       renderCmsAnnList(cms.announcements || []);
       if (!cmsHydrated) {
         cmsHydrated = true;
@@ -3370,15 +3398,9 @@
   if ($('cms-tr-form')) {
     $('cms-tr-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const members = [];
-      document.querySelectorAll('#cms-tr-members .cms-member-row').forEach(row => {
-        const code = (row.querySelector('[data-mf="code"]')?.value || '').trim();
-        if (row.dataset.mid) members.push({ id: row.dataset.mid, code });
-      });
       const tribute = {
         enabled: !!$('cms-tr-enabled')?.checked,
         require_setup: !!$('cms-tr-req-setup')?.checked,
-        members,
         leader_title: ($('cms-tr-leader-title')?.value || '').trim(),
         leader_name: ($('cms-tr-leader-name')?.value || '').trim(),
         leader_msg: ($('cms-tr-leader-body')?.value || '').trim(),
@@ -3550,7 +3572,7 @@
     return await initialTeam;
   }).catch(() => !$('login').hidden || !$('setup').hidden);
   window.acvPageLoad?.track(initialAdmin);
-  setInterval(() => { if (!document.hidden && !$('panel').hidden) { refresh(); syncAdminPresence(); } }, 10000);
+  $('tribute-log-scope').addEventListener('change', () => loadLog('tribute'));
 })();
 </script>
 </body>

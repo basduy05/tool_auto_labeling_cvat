@@ -10,44 +10,44 @@
   let forcedLogoutShown = false;
   let gifAvatars = [];
   let pickedAvatar = '';
+  let setupRequired = false;
+  let setupComplete;
 
   // Record AutoCVAT Studio visit + online presence ping
   if (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app')) {
     fetch('/api/studio-visit', { method: 'POST', keepalive: true }).catch(() => {});
   }
-  let vid = sessionStorage.getItem('acq_vid');
-  if (!vid) {
-    vid = 'ace_' + Math.random().toString(36).slice(2, 10);
-    sessionStorage.setItem('acq_vid', vid);
-  }
-  function pingOnline() {
-    fetch('/api/status?vid=' + encodeURIComponent(vid), { cache: 'no-store' }).catch(() => {});
-  }
-  pingOnline();
-  setInterval(() => { if (!document.hidden) pingOnline(); }, 8000);
-
   // Profile dropdown toggle
   const profMenu = $('profile-menu');
   const profBtn = $('profile-btn');
   const profDd = $('profile-dd');
-  function closeDropdown() {
-    if (profDd) profDd.hidden = true;
-    if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
+  function setProfileDropdown(open) {
+    if (profDd) profDd.hidden = !open;
+    if (profBtn) profBtn.setAttribute('aria-expanded', String(open));
+  }
+  function closeDropdown(force = false) {
+    if (!force && setupRequired && $('modal-user-settings')?.hidden) return;
+    setProfileDropdown(false);
+    if ($('studio-tribute-replay-note')) $('studio-tribute-replay-note').hidden = true;
   }
   if (profBtn && profDd) {
     profBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const willOpen = profDd.hidden;
-      profDd.hidden = !willOpen;
-      profBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (profDd.hidden) setProfileDropdown(true);
+      else closeDropdown();
     });
+    profDd.addEventListener('click', (event) => {
+      if (!setupRequired || event.target.closest('#btn-open-settings')) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
     document.addEventListener('click', (e) => {
       if (profMenu && !profMenu.contains(e.target)) closeDropdown();
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeDropdown();
-        if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
+        if (!setupRequired && $('modal-user-settings')) $('modal-user-settings').hidden = true;
       }
     });
   }
@@ -425,9 +425,11 @@
 
   const openSettingsBtn = $('btn-open-settings');
   const settingsModal = $('modal-user-settings');
+  const settingsForm = $('user-settings-form');
+  let savingSettings = false;
   if (openSettingsBtn && settingsModal) {
     openSettingsBtn.addEventListener('click', async () => {
-      closeDropdown();
+      closeDropdown(true);
       pickedAvatar = (meData && meData.user && meData.user.avatar) || '';
       if ($('u-display-name')) {
         $('u-display-name').value = meData?.user?.name || '';
@@ -440,6 +442,10 @@
       if ($('u-new-pw')) $('u-new-pw').value = '';
       if ($('u-avt-file')) $('u-avt-file').value = '';
       if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
+      $('btn-close-settings').hidden = setupRequired;
+      $('u-settings-required').hidden = !setupRequired;
+      settingsModal.hidden = false;
+      if (setupRequired) $('u-quote')?.focus();
       if (!gifAvatars.length) {
         try {
           const r = await fetch('/api/avatars', { cache: 'no-store' });
@@ -448,11 +454,10 @@
       }
       renderRecentAvatars();
       renderPicker();
-      settingsModal.hidden = false;
       if (window.acvTrack) window.acvTrack('Mở cài đặt tài khoản', 'Xem/sửa hồ sơ');
     });
-    if ($('btn-close-settings')) $('btn-close-settings').onclick = () => { settingsModal.hidden = true; };
-    settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) settingsModal.hidden = true; });
+    if ($('btn-close-settings')) $('btn-close-settings').onclick = () => { if (!setupRequired) settingsModal.hidden = true; };
+    settingsModal.addEventListener('click', (e) => { if (!setupRequired && e.target === settingsModal) settingsModal.hidden = true; });
     if ($('u-avt-file')) $('u-avt-file').onchange = async (e) => {
       const f = e.target.files && e.target.files[0];
       if (!f) return;
@@ -463,8 +468,9 @@
         if ($('u-settings-msg')) { $('u-settings-msg').style.color = '#b91c1c'; $('u-settings-msg').textContent = err.message; }
       }
     };
-    if ($('user-settings-form')) $('user-settings-form').addEventListener('submit', async (e) => {
+    if (settingsForm) settingsForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (savingSettings) return;
       const msg = $('u-settings-msg');
       const nameInput = $('u-display-name');
       const displayName = nameInput && !nameInput.readOnly ? nameInput.value.trim() : '';
@@ -474,6 +480,9 @@
       const curPw = $('u-cur-pw').value, newPw = $('u-new-pw').value;
       if (newPw && newPw.length < 6) { msg.style.color = '#b91c1c'; msg.textContent = 'Mật khẩu mới cần ít nhất 6 ký tự'; return; }
       if (newPw && !curPw) { msg.style.color = '#b91c1c'; msg.textContent = 'Cần nhập mật khẩu hiện tại để đổi mật khẩu'; return; }
+      const saveBtn = settingsForm.querySelector('button[type="submit"]');
+      savingSettings = true;
+      saveBtn.disabled = true;
       try {
         const key = sessionStorage.getItem(KEY_STORE) || '';
         const payload = { avatar: pickedAvatar, quote: quoteVal };
@@ -501,17 +510,30 @@
         await syncAuthBar();
         renderRecentAvatars();
         renderPicker();
-        await syncPresence();
-        if (window._acvOnboardingAwaitingSetup && d.changed) {
-          window._acvOnboardingAwaitingSetup = false;
-          if (window.acvScreenTips && window.acvScreenTips.stopHintBeacon) window.acvScreenTips.stopHintBeacon();
-          fetch('/api/me/onboarding-done', { method: 'POST' }).catch(() => {});
-          setTimeout(() => {
-            settingsModal.hidden = true;
-            if (window.acvTribute) window.acvTribute.launchOptionalStudioTips();
-          }, 550);
+        if (setupRequired) {
+          const setup = await fetch('/api/me/onboarding-done', { method: 'POST' });
+          if (!setup.ok) {
+            const failure = await setup.json().catch(() => ({}));
+            msg.style.color = '#b91c1c';
+            msg.textContent = failure.error || 'Chưa xác nhận được thiết lập. Vui lòng thử lại.';
+            return;
+          }
+          setupRequired = false;
+          if (meData?.user) meData.user.onboarding_done = true;
+          $('btn-close-settings').hidden = false;
+          $('u-settings-required').hidden = true;
+          settingsModal.hidden = true;
+          const afterSetup = setupComplete;
+          setupComplete = null;
+          afterSetup?.();
         }
-      } catch (_) { msg.style.color = '#b91c1c'; msg.textContent = 'Không kết nối được server'; }
+      } catch (_) {
+        msg.style.color = '#b91c1c';
+        msg.textContent = 'Không kết nối được server';
+      } finally {
+        savingSettings = false;
+        saveBtn.disabled = false;
+      }
     });
   }
 
@@ -756,9 +778,9 @@
   let tributeTriggered = false;
   let cmsCache = null;
 
-  async function loadCmsPublic() {
+  async function loadCmsPublic(force = false) {
     if (window.acvTribute && window.acvTribute.fetchCms) {
-      cmsCache = await window.acvTribute.fetchCms(false);
+      cmsCache = await window.acvTribute.fetchCms(force);
     } else {
       try { const r = await fetch('/api/cms/public', { cache: 'no-store' }); if (r.ok) cmsCache = await r.json(); } catch (_) {}
     }
@@ -803,47 +825,115 @@
     m.hidden = false;
   }
 
+  function showStudioReplay(user) {
+    const button = $('btn-replay-tribute');
+    const note = $('studio-tribute-replay-note');
+    if (!button || button.hidden || !note) return false;
+    try {
+      const key = 'acv_studio_letter_replay_hint_' + user.id;
+      if (localStorage.getItem(key)) return false;
+      localStorage.setItem(key, '1');
+    } catch (_) {}
+    setProfileDropdown(true);
+    note.hidden = false;
+    return true;
+  }
+
+  function requireStudioSetup(done) {
+    if (!settingsModal || !openSettingsBtn) return;
+    setupRequired = true;
+    setupComplete = done;
+    if (!settingsModal.hidden) {
+      $('btn-close-settings').hidden = true;
+      $('u-settings-required').hidden = false;
+      return;
+    }
+    setProfileDropdown(true);
+    const tips = window.acvScreenTips;
+    if (!tips) return openSettingsBtn.click();
+    tips.pointTo('#btn-open-settings', 'Thiết lập hồ sơ lần đầu',
+      'Mở Cài đặt tài khoản, đổi ảnh đại diện hoặc viết một câu Quote rồi lưu.',
+      'Mở Cài đặt', () => {}, { mandatory: true, interactiveClick: true, beaconLabel: 'Bấm Cài đặt tài khoản' });
+  }
+
   async function maybeStartFirstLoginTribute(d) {
-    if (tributeTriggered || !d || !d.authenticated || !d.user) return;
-    if (!(window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) return;
+    if (tributeTriggered || !d?.authenticated || !d.user || !$('btn-screen-tips')) return;
     tributeTriggered = true;
-    const resetEp = Number(d.user.tips_reset_epoch || 0);
-    const seenEpKey = 'acv_tips_epoch_' + (d.user.id || d.user.username || 'me');
+    const user = d.user;
+    const resetEp = Number(user.tips_reset_epoch || 0);
+    const seenEpKey = 'acv_tips_epoch_' + (user.id || user.username || 'me');
     const seenEp = Number(localStorage.getItem(seenEpKey) || 0);
-    const tipsNeedReplay = resetEp > 0 && resetEp > seenEp;
+    const tipsNeedReplay = resetEp > seenEp;
     const markTipsEpoch = () => {
-      if (resetEp > 0) {
-        try { localStorage.setItem(seenEpKey, String(resetEp)); } catch (_) {}
-      }
+      if (resetEp > 0) try { localStorage.setItem(seenEpKey, String(resetEp)); } catch (_) {}
+    };
+    const letter = window.acvTribute;
+    const [cms, visit] = await Promise.all([loadCmsPublic(), letter?.visitStatus()]);
+    const config = cms?.tribute;
+    if (!config) {
+      tributeTriggered = false;
+      return;
+    }
+    const viewed = user.tribute_seen || visit?.seen;
+    const supported = config.enabled !== false && letter?.available();
+    const requireSetup = config.enabled !== false && config.require_setup !== false && !user.onboarding_done;
+    const launchTips = () => {
+      markTipsEpoch();
+      letter?.launchOptionalStudioTips(tipsNeedReplay);
     };
 
-    if (!d.user.tribute_seen && window.acvTribute?.available()) {
-      const cms = await loadCmsPublic();
-      if (!(cms && cms.tribute && cms.tribute.enabled === false)) {
-        if (window.acvTribute && window.acvTribute.open) {
-          window.acvTribute.open({
-            userName: d.user.name || d.user.username || 'bạn',
-            replay: false,
-            onFinished: ({ requireSetup }) => {
-              if (meData && meData.user) meData.user.tribute_seen = true;
-              markTipsEpoch();
-              window.acvTribute.startPostTributeOnboarding(requireSetup && !(meData && meData.user && meData.user.onboarding_done));
-            },
-          });
-        }
-        return;
-      }
+    if (supported && !viewed) {
+      await letter.open({
+        userName: user.name || user.username,
+        onFinished: () => {
+          if (requireSetup) requireStudioSetup(launchTips);
+          else launchTips();
+        },
+      });
+      return;
     }
+    if (requireSetup) {
+      requireStudioSetup(() => {
+        if (!(supported && visit?.landing_seen && showStudioReplay(user))) launchTips();
+      });
+      return;
+    }
+    if (viewed && visit?.landing_seen && supported && showStudioReplay(user)) return;
+    if (tipsNeedReplay) launchTips();
+  }
 
-    if (tipsNeedReplay) {
-      markTipsEpoch();
-      await loadCmsPublic();
-      if (window.acvTribute && window.acvTribute.launchOptionalStudioTips) {
-        window.acvTribute.launchOptionalStudioTips(true);
-      } else if (window.acvScreenTips) {
-        window.acvScreenTips.start('studio');
-      }
+  const studioLog = $('modal-studio-log');
+  let studioLogPage = 1;
+  let studioLogRequest = 0;
+
+  async function loadStudioLog(page) {
+    const request = ++studioLogRequest;
+    try {
+      const response = await fetch('/api/me/studio-log?page=' + page, { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      if (request !== studioLogRequest) return;
+      studioLogPage = data.page;
+      $('studio-log-prev').disabled = data.page <= 1;
+      $('studio-log-next').disabled = data.page >= data.pages;
+      $('studio-log-page').textContent = `${data.total} dòng · Trang ${data.page}/${data.pages}`;
+      const status = { ok: 'Thành công', error: 'Thất bại', unknown: 'Không rõ' };
+      $('studio-log-list').innerHTML = data.rows.map(row => `<article class="studio-log-row">
+        <b>${esc(row.action)} · ${esc(status[row.status] || 'Không rõ')}</b>
+        <small>${esc([row.t, row.error_code, row.device, row.stage].filter(Boolean).join(' · '))}</small>
+        <span>${esc(row.detail || '—')}</span>
+      </article>`).join('') || '<p class="helper">Chưa có hoạt động nào được ghi nhận.</p>';
+    } catch (error) {
+      if (request === studioLogRequest) $('studio-log-list').textContent = 'Chưa tải được nhật ký · ' + error.message;
     }
+  }
+
+  if (studioLog) {
+    $('btn-open-studio-log').onclick = () => { closeDropdown(); studioLog.hidden = false; loadStudioLog(1); };
+    $('btn-close-studio-log').onclick = () => { studioLog.hidden = true; $('profile-btn')?.focus(); };
+    studioLog.addEventListener('click', (event) => { if (event.target === studioLog) studioLog.hidden = true; });
+    $('studio-log-prev').onclick = () => loadStudioLog(studioLogPage - 1);
+    $('studio-log-next').onclick = () => loadStudioLog(studioLogPage + 1);
   }
 
   function replayTribute() {
@@ -861,25 +951,24 @@
   if ($('btn-close-notifs')) $('btn-close-notifs').addEventListener('click', () => { $('modal-notifications').hidden = true; });
   if ($('modal-notifications')) $('modal-notifications').addEventListener('click', (e) => { if (e.target === $('modal-notifications')) $('modal-notifications').hidden = true; });
   if ($('btn-replay-tribute')) $('btn-replay-tribute').addEventListener('click', replayTribute);
-  if ($('btn-settings-tribute')) $('btn-settings-tribute').addEventListener('click', replayTribute);
-  if ($('btn-settings-tips')) $('btn-settings-tips').addEventListener('click', () => {
-    if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
-    if (window.acvScreenTips) window.acvScreenTips.start('studio');
-  });
-
   if ($('btn-open-quests')) $('btn-open-quests').addEventListener('click', openQuestsModal);
   if ($('btn-close-quests')) $('btn-close-quests').addEventListener('click', () => { $('modal-quests').hidden = true; });
   if ($('modal-quests')) $('modal-quests').addEventListener('click', (e) => { if (e.target === $('modal-quests')) $('modal-quests').hidden = true; });
   window.acvScreenTips?.bindMenu($('btn-screen-tips'), 'studio');
-  if (!window.acvTribute?.available()) {
-    for (const id of ['btn-replay-tribute', 'btn-settings-tribute']) if ($(id)) $(id).hidden = true;
-  }
+  if ($('btn-replay-tribute') && !window.acvTribute?.available()) $('btn-replay-tribute').hidden = true;
   window.acvOpenQuests = openQuestsModal;
   window.acvRefreshMe = () => { syncAuthBar(); syncPresence(); };
 
-  loadCmsPublic();
   const initialAccount = syncAuthBar();
   window.acvPageLoad?.track(initialAccount);
   syncPresence();
-  setInterval(() => { if (!document.hidden) { syncAuthBar(); syncPresence(); } }, 8000);
+  if ($('btn-screen-tips')) initialAccount.then(() => {
+    if (!meData?.authenticated) return;
+    window.acvSubscribe?.('studio', changes => {
+      if (!changes || changes.has('state')) syncAuthBar();
+      if (!changes || changes.has('presence')) syncPresence();
+      if (!changes || changes.has('cms')) loadCmsPublic(true);
+      if ((!changes || changes.has('personal')) && studioLog && !studioLog.hidden) loadStudioLog(studioLogPage);
+    });
+  });
 })();

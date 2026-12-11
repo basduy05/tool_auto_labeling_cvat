@@ -34,6 +34,14 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.studio-log-box { width: min(720px, calc(100vw - 28px)); }
+.studio-log-list { display: grid; gap: 8px; max-height: 56vh; overflow: auto; margin-block: 12px; }
+.studio-log-row { display: grid; gap: 4px; padding: 9px 10px; border: 1px solid var(--ink); border-radius: 4px; overflow-wrap: anywhere; }
+.studio-log-row small { color: var(--muted); }
+.studio-log-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.studio-log-actions span { margin-right: auto; font-size: 12px; }
+.studio-log-actions a { text-decoration: none; }
+#u-settings-required { padding: 7px 9px; margin: 4px 0 0; background: #fef3c7; border: 1px solid var(--ink); border-radius: 4px; }
 
 html, body {
   margin: 0;

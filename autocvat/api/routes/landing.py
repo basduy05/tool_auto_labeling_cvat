@@ -6,8 +6,10 @@ import io
 from typing import List, Tuple
 
 from fastapi import Request
+from fastapi.responses import Response, StreamingResponse
 
 from autocvat.services import landing_core as LC
+from autocvat.services import landing_updates as updates
 
 
 class _FastAPIAdapterHandler(LC.Handler):
@@ -55,6 +57,43 @@ def _dispatch(method: str, path: str, headers_list: List[Tuple[str, str]], body:
 
 def bind(_autocvat):
     app = _autocvat.app
+
+    @app.get('/api/updates/{scope}')
+    async def landing_change_stream(scope: str, request: Request):
+        if scope == 'landing':
+            device = request.cookies.get(LC.COOKIE_NAME) or ''
+            identity = ('landing', device) if LC.TRIBUTE_DEVICE.fullmatch(device) else None
+            device_name, loc, *_ = LC.parse_device_info(request.headers)
+            return StreamingResponse(updates.stream({'qr'}, identity, metadata={'dev': device_name, 'loc': loc}),
+                                     media_type='text/event-stream', headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+        if scope not in ('studio', 'admin'):
+            return Response(status_code=404)
+
+        def subscriber():
+            st = LC.STORE.load()
+            cookie = request.headers.get('cookie') or ''
+            user = LC.get_user_from_cookie(st, cookie)
+            admin = LC.get_admin_from_cookie(st, cookie)
+            admin_role = LC.user_admin_role(st, user) if user else None
+            if scope == 'admin' and not (admin or admin_role):
+                return None
+            if user and (scope == 'studio' or not admin):
+                return ('user', user['id']), user['username'], admin_role
+            if admin:
+                identity = ('admin', admin['id']) if admin['id'] != 'env' else None
+                return identity, LC._admin_username(admin), admin.get('role', 'editor')
+            return None
+
+        account = await _autocvat.run_in_threadpool(subscriber)
+        if account is None:
+            return Response(status_code=403)
+        identity, username, role = account
+        personal = 'userlog:' + username.lower()
+        topics = {'state', 'presence', 'cms', personal} if scope == 'studio' else {'state', 'presence', 'cms', 'team'}
+        if scope == 'admin' and role == 'owner':
+            topics.update({'studio', 'audit', 'account', 'qr', 'qr_log', 'landing', 'landing_presence', 'tribute'})
+        return StreamingResponse(updates.stream(topics, identity, personal), media_type='text/event-stream',
+                                 headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
 
     async def _handle(request: Request, override_path: str = ""):
         body = await request.body() if request.method == "POST" else b""
@@ -190,6 +229,10 @@ def bind(_autocvat):
 
     @app.get("/api/admin/logs/{kind}")
     async def landing_admin_logs(kind: str, request: Request):
+        return await _handle(request)
+
+    @app.get('/api/me/studio-log')
+    async def landing_personal_studio_log(request: Request):
         return await _handle(request)
 
     @app.post("/api/admin/{action}")

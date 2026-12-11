@@ -21,8 +21,8 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
-<link rel="stylesheet" href="/static/screen-tips.css?v=6">
-<link rel="stylesheet" href="/static/tribute-onboarding.css?v=9">
+<link rel="stylesheet" href="/static/screen-tips.css?v=7">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=10">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=3"></script>
 </head>
@@ -159,7 +159,13 @@
       <nav class="nav" aria-label="Điều hướng chính">
         <a class="btn btn-secondary btn-sm" href="#team" data-nav="team">Thành viên</a>
         <a class="btn btn-dark btn-sm" href="#qr" data-nav="qr">Quét QR</a>
-        <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tribute" hidden><svg class="ic"><use href="#ic-book"/></svg> Xem lại thư</button>
+        <div id="landing-tribute-menu" class="st-menu-wrap" hidden>
+          <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tribute" aria-expanded="false" aria-controls="landing-tribute-options"><svg class="ic"><use href="#ic-book"/></svg> Xem lại thư</button>
+          <div id="landing-tribute-options" class="st-menu" hidden>
+            <p class="st-replay-note">Bạn có thể xem lại thư tri ân tại đây.</p>
+            <button type="button" id="btn-open-landing-letter">Mở thư tri ân</button>
+          </div>
+        </div>
         <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tips" title="Hướng dẫn từng bước trên trang"><svg class="ic"><use href="#ic-sparkles"/></svg> Hướng dẫn</button>
         <a class="btn btn-secondary btn-sm studio-nav-btn" href="/studio">AutoCVAT<span class="studio-tag">STUDIO</span></a>
       </nav>
@@ -607,9 +613,10 @@
   </footer>
 </main>
 
-<script src="/static/screen-tips.js?v=7"></script>
-<script src="/static/tribute-onboarding.js?v=9"></script>
-<script src="/static/landing.js?v=37"></script>
+<script src="/static/screen-tips.js?v=8"></script>
+<script src="/static/tribute-onboarding.js?v=10"></script>
+<script src="/static/updates.js?v=1"></script>
+<script src="/static/landing.js?v=38"></script>
 <script src="/static/arch.js?v=37"></script>
 </body>
 </html>
