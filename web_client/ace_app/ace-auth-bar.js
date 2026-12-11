@@ -615,6 +615,7 @@
   let avatarSaveNotice = null;
   let questReminderAt = 0;
   let questRefreshTimer;
+  let questRows = '';
 
   function queueQuestReminder() {
     if (!meData?.pending_quests) return;
@@ -738,22 +739,25 @@
     const pct = Math.min(100, Math.max(4, Math.round((expIn / expNext) * 100)));
     const quests = d.quests || [];
     const doneCnt = quests.filter(q => q.done).length;
+    const nextIndex = quests.findIndex(q => !q.done);
+    const icon = window.acvIcon || (() => '');
     hero.innerHTML = `
       <div class="quests-hero-top">
-        <span class="quests-lvl-pill">${window.acvIcon ? window.acvIcon('crown') : ''} LV.${lvl} · ${esc(d.level_title || 'Tân binh')}</span>
+        <span class="quests-lvl-pill">${icon('crown')} LV.${lvl} · ${esc(d.level_title || 'Tân binh')}</span>
         <span class="quests-exp-txt">${expIn} / ${expNext} EXP (Tổng ${expTotal} · ${doneCnt}/${quests.length} nhiệm vụ)</span>
       </div>
       <div class="quests-bar"><i style="width:${pct}%"></i></div>
       ${doneCnt < quests.length ? '<p class="acv-qtoast-next">Hoàn thành toàn bộ nhiệm vụ để đạt ít nhất cấp 5.</p>' : ''}`;
-    list.innerHTML = quests.map(q => {
-      const ico = window.acvIcon ? window.acvIcon(q.icon || 'bolt') : '';
+    const rows = quests.map((q, index) => {
+      const next = index === nextIndex;
       const right = q.done
-        ? `<span class="quest-done-tag">${window.acvIcon ? window.acvIcon('check') : '✓'} Đã xong</span>`
-        : `<button type="button" class="quest-go-btn" data-qact="${esc(q.cta_action)}">${esc(q.cta_label || 'Làm ngay')} →</button>`;
-      return `<li class="quest-item ${q.done ? 'is-done' : ''}">
+        ? `<span class="quest-done-tag">${icon('check')} Đã xong</span>`
+        : `<button type="button" class="quest-go-btn" data-qact="${esc(q.cta_action)}">${esc(q.cta_label || 'Làm ngay')} ${icon('arrow-r')}</button>`;
+      return `<li class="quest-item${q.done ? ' is-done' : ''}${next ? ' is-next' : ''}" data-quest-id="${esc(q.id)}">
         <div class="quest-left">
-          <span class="quest-ico">${ico}</span>
+          <span class="quest-ico">${icon(q.icon || 'bolt')}</span>
           <div class="quest-info">
+            ${next ? `<span class="quest-next-tag">${icon('target')} Nhiệm vụ tiếp theo</span>` : ''}
             <div class="quest-title"><span>${esc(q.title)}</span><span class="quest-exp-pill">+${Number(q.exp || 0)} EXP</span></div>
             <div class="quest-desc">${esc(q.desc)}</div>
           </div>
@@ -761,9 +765,19 @@
         ${right}
       </li>`;
     }).join('');
+    if (questRows === rows) return;
+    const previousNext = list.querySelector('.is-next')?.dataset.questId;
+    questRows = rows;
+    list.innerHTML = rows;
     list.querySelectorAll('[data-qact]').forEach(btn => {
       btn.onclick = () => runQuestAction(btn.dataset.qact);
     });
+    if (quests[nextIndex]?.id !== previousNext) revealNextQuest();
+  }
+
+  function revealNextQuest() {
+    if ($('modal-quests')?.hidden) return;
+    $('quests-list')?.querySelector('.is-next')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
   }
 
   function openQuestsModal() {
@@ -772,7 +786,14 @@
     if (!m) return;
     if (meData && meData.authenticated) renderQuestsModal(meData);
     m.hidden = false;
+    $('btn-close-quests')?.focus({ preventScroll: true });
+    revealNextQuest();
     syncAuthBar();
+  }
+
+  function closeQuestsModal() {
+    $('modal-quests').hidden = true;
+    $('profile-btn')?.focus();
   }
   /* ---------- Announcements & First-Login Tribute Orchestration ---------- */
   let tributeTriggered = false;
@@ -952,8 +973,11 @@
   if ($('modal-notifications')) $('modal-notifications').addEventListener('click', (e) => { if (e.target === $('modal-notifications')) $('modal-notifications').hidden = true; });
   if ($('btn-replay-tribute')) $('btn-replay-tribute').addEventListener('click', replayTribute);
   if ($('btn-open-quests')) $('btn-open-quests').addEventListener('click', openQuestsModal);
-  if ($('btn-close-quests')) $('btn-close-quests').addEventListener('click', () => { $('modal-quests').hidden = true; });
-  if ($('modal-quests')) $('modal-quests').addEventListener('click', (e) => { if (e.target === $('modal-quests')) $('modal-quests').hidden = true; });
+  if ($('btn-close-quests')) $('btn-close-quests').addEventListener('click', closeQuestsModal);
+  if ($('modal-quests')) {
+    $('modal-quests').addEventListener('click', (e) => { if (e.target === $('modal-quests')) closeQuestsModal(); });
+    $('modal-quests').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeQuestsModal(); });
+  }
   window.acvScreenTips?.bindMenu($('btn-screen-tips'), 'studio');
   if ($('btn-replay-tribute') && !window.acvTribute?.available()) $('btn-replay-tribute').hidden = true;
   window.acvOpenQuests = openQuestsModal;
