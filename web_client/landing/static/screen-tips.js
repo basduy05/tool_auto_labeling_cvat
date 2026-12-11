@@ -683,7 +683,8 @@
       if (onDone) onDone();
     }
     function onLiveTargetClick() {
-      setTimeout(finishStep, 60);
+      if (o.mandatory) finishStep();
+      else setTimeout(finishStep, 60);
     }
     let stopTrack = null;
     function stop() {
@@ -706,18 +707,21 @@
         <button type="button" class="st-btn is-primary" data-pt-ok>${esc(okLabel || 'Tiếp tục →')}</button>
       </div>`;
     if (pop.querySelector('[data-pt-close]')) pop.querySelector('[data-pt-close]').onclick = stop;
-    pop.querySelector('[data-pt-ok]').onclick = o.interactiveClick ? () => target.click() : finishStep;
+    const confirm = pop.querySelector('[data-pt-ok]');
+    confirm.onclick = o.interactiveClick ? () => target.click() : finishStep;
     if (o.interactiveClick) target.addEventListener('click', onLiveTargetClick);
     scrollToTarget(target);
     stopTrack = startTracker(() => document.querySelector(sel), layoutNow);
-    activeTour = { stop };
+    activeTour = { stop, mandatory: o.mandatory };
+    o.onReady?.(pop);
+    if (o.mandatory) confirm.focus({ preventScroll: true });
   }
 
   function startScreenTips(mode, opts) {
     const o = opts || {};
     const isLanding = mode === 'landing';
     const scope = isLanding ? 'landing' : 'studio';
-    if (!document.getElementById(isLanding ? 'btn-landing-tips' : 'btn-screen-tips') || document.getElementById('modal-tribute')) return;
+    if (!document.getElementById(isLanding ? 'btn-landing-tips' : 'btn-screen-tips') || document.getElementById('modal-tribute') || activeTour?.mandatory) return;
     if (activeTour) activeTour.stop();
     stopHintBeacon();
     const steps = stepsFor(scope, o.section).filter(s => stepTarget(s));

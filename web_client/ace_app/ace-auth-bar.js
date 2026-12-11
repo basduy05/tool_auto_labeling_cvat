@@ -12,6 +12,38 @@
   let pickedAvatar = '';
   let setupRequired = false;
   let setupComplete;
+  let unlockStudioSetup = () => {};
+
+  function lockStudioSetup(...controls) {
+    unlockStudioSetup();
+    // Only the active controls and their branches can stay interactive.
+    const allowed = new Set();
+    const parents = new Set();
+    for (const control of controls) {
+      for (let node = control; node !== document.body; node = node.parentElement) {
+        allowed.add(node);
+        parents.add(node.parentElement);
+      }
+    }
+    const locked = new Set();
+    function lockSiblings() {
+      for (const parent of parents) {
+        for (const child of parent.children) {
+          if (!(child instanceof HTMLElement) || allowed.has(child) || child.inert) continue;
+          child.inert = true;
+          locked.add(child);
+        }
+      }
+    }
+    lockSiblings();
+    const observer = new MutationObserver(lockSiblings);
+    parents.forEach(parent => observer.observe(parent, { childList: true }));
+    unlockStudioSetup = () => {
+      observer.disconnect();
+      locked.forEach(child => { child.inert = false; });
+      unlockStudioSetup = () => {};
+    };
+  }
 
   // Record AutoCVAT Studio visit + online presence ping
   if (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app')) {
@@ -354,6 +386,12 @@
       } else {
         if (wasAuthenticated && !forcedLogoutShown && (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) {
           forcedLogoutShown = true;
+          if (setupRequired) {
+            setupRequired = false;
+            unlockStudioSetup();
+            window.acvScreenTips?.stop();
+            if (settingsModal) settingsModal.hidden = true;
+          }
           sessionStorage.removeItem(KEY_STORE);
           if (window.acvAlert) {
             await window.acvAlert('Tài khoản của bạn đã bị khoá hoặc phiên đăng nhập đã hết hiệu lực. Hệ thống sẽ đăng xuất ngay lập tức.', { title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Về trang đăng nhập', danger: true });
@@ -427,6 +465,14 @@
   const settingsModal = $('modal-user-settings');
   const settingsForm = $('user-settings-form');
   let savingSettings = false;
+
+  function lockToSettingsForm() {
+    $('btn-close-settings').hidden = true;
+    $('u-settings-required').hidden = false;
+    lockStudioSetup(settingsModal);
+    $('u-quote')?.focus();
+  }
+
   if (openSettingsBtn && settingsModal) {
     openSettingsBtn.addEventListener('click', async () => {
       closeDropdown(true);
@@ -442,10 +488,8 @@
       if ($('u-new-pw')) $('u-new-pw').value = '';
       if ($('u-avt-file')) $('u-avt-file').value = '';
       if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
-      $('btn-close-settings').hidden = setupRequired;
-      $('u-settings-required').hidden = !setupRequired;
       settingsModal.hidden = false;
-      if (setupRequired) $('u-quote')?.focus();
+      if (setupRequired) lockToSettingsForm();
       if (!gifAvatars.length) {
         try {
           const r = await fetch('/api/avatars', { cache: 'no-store' });
@@ -520,12 +564,15 @@
           }
           setupRequired = false;
           if (meData?.user) meData.user.onboarding_done = true;
+          unlockStudioSetup();
           $('btn-close-settings').hidden = false;
           $('u-settings-required').hidden = true;
           settingsModal.hidden = true;
+          profBtn?.focus();
           const afterSetup = setupComplete;
           setupComplete = null;
           afterSetup?.();
+          updateQuestBadgesAndCelebrate(meData);
         }
       } catch (_) {
         msg.style.color = '#b91c1c';
@@ -637,6 +684,7 @@
       ddBadge.hidden = pend <= 0;
       ddBadge.textContent = String(pend);
     }
+    if (setupRequired) return;
     if ($('modal-quests') && !$('modal-quests').hidden) {
       renderQuestsModal(d);
     }
@@ -865,8 +913,7 @@
     setupRequired = true;
     setupComplete = done;
     if (!settingsModal.hidden) {
-      $('btn-close-settings').hidden = true;
-      $('u-settings-required').hidden = false;
+      lockToSettingsForm();
       return;
     }
     setProfileDropdown(true);
@@ -874,7 +921,12 @@
     if (!tips) return openSettingsBtn.click();
     tips.pointTo('#btn-open-settings', 'Thiết lập hồ sơ lần đầu',
       'Mở Cài đặt tài khoản, đổi ảnh đại diện hoặc viết một câu Quote rồi lưu.',
-      'Mở Cài đặt', () => {}, { mandatory: true, interactiveClick: true, beaconLabel: 'Bấm Cài đặt tài khoản' });
+      'Mở Cài đặt', null, {
+        mandatory: true,
+        interactiveClick: true,
+        beaconLabel: 'Bấm Cài đặt tài khoản',
+        onReady: pop => lockStudioSetup(openSettingsBtn, pop),
+      });
   }
 
   async function maybeStartFirstLoginTribute(d) {

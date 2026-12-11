@@ -164,9 +164,9 @@
 
 <!-- MODAL: CÀI ĐẶT TÀI KHOẢN (2 cột gọn gàng, không cần scroll) -->
 <div class="modal-backdrop" id="modal-user-settings" hidden>
-  <div class="modal-box settings-modal-wide">
+  <div class="modal-box settings-modal-wide" role="dialog" aria-modal="true" aria-labelledby="user-settings-title">
     <div class="modal-head">
-      <h3><i data-ic="sliders"></i> Cài đặt tài khoản</h3>
+      <h3 id="user-settings-title"><i data-ic="sliders"></i> Cài đặt tài khoản</h3>
       <button class="btn-sm" type="button" id="btn-close-settings">Đóng</button>
     </div>
     <form class="modal-form" id="user-settings-form">
@@ -197,7 +197,7 @@
       </div>
       <div class="settings-foot">
         <div class="settings-foot-left">
-          <div class="settings-msg" id="u-settings-msg"></div>
+          <div class="settings-msg" id="u-settings-msg" role="status"></div>
           <p class="helper" id="u-settings-required" hidden>Đổi ảnh đại diện hoặc lưu một câu Quote để hoàn tất thiết lập.</p>
         </div>
         <button class="primary" type="submit" style="min-width:150px"><i data-ic="save"></i> Lưu cài đặt</button>
@@ -240,7 +240,7 @@
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-cancel-suggestions" type="button">Quay lại</button><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
 <script src="/static/icons.js?v=3"></script>
-<script src="/static/screen-tips.js?v=8"></script>
+<script src="/static/screen-tips.js?v=9"></script>
 <script src="/static/tribute-onboarding.js?v=10"></script>
 <script src="/static/updates.js?v=1"></script>
 <script src="/m31/ace/app/studio-telemetry.js?v=3"></script>
@@ -249,6 +249,6 @@
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <script src="/m31/ace/app/app.js?v=3"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=8"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=9"></script>
 </body>
 </html>
