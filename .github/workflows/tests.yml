@@ -102,6 +102,7 @@ jobs:
           tests/test_annotation_clc.py tests/test_annotation_review.py tests/test_annotation_reference.py tests/test_annotation_classes.py tests/test_prelabel_roles.py tests/test_ace_xml.py tests/test_ace_upload_flow.py tests/test_ace_review_ops.py tests/test_ace_ops_route.py
           tests/test_web_review_approval.py tests/test_ace_web_parity.py tests/test_effort_level.py tests/test_effort_sort.py
           tests/test_ace_runtime_install.py tests/test_deploy_access.py tests/test_deploy_bootstrap.py
+          tests/test_ace_suggestions.py tests/test_cvat_transfer_review.py tests/test_cvat_connection.py
           tests/test_bdd_to_yolo.py tests/test_p2_al.py
           tests/test_t09_api.py tests/test_t09_rules.py tests/test_targets.py
           tests/test_label_critic_and_temporal.py tests/test_embedding_slice_and_mining.py

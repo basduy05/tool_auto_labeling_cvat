@@ -8,6 +8,9 @@
   const origFetch = window.fetch.bind(window);
 
   function sendEvent(action, detail, route, durationMs, status) {
+    // Weighted actions become successful only after a completed API response, never on the initiating click.
+    if ((!status || status === 'ok') && durationMs == null && ['Gửi CVAT','Chấm toàn bộ','Lưu bản nháp','Tải dataset',
+        'Nhập từ CVAT','Chấm điểm ảnh','Xuất kết quả','Đối soát CVAT','Mở dataset','Kiểm tra CVAT','Kiểm tra cấu hình'].includes(action)) status = 'unknown';
     const payload = {
       action,
       detail: detail || '',
@@ -291,7 +294,7 @@
 
   // 5. Observe client-side status / error boxes (2s cooldown so repeated failures are always captured)
   function watchStatusBoxes() {
-    const ids = ['global-status', 'upload-status', 'import-cvat-status', 'draft-status', 'apply-status'];
+    const ids = ['global-status', 'upload-status', 'import-cvat-status', 'draft-status', 'draft-save-feedback', 'transfer-error', 'apply-status'];
     const lastSent = {};
     ids.forEach((id) => {
       const el = document.getElementById(id);
@@ -436,7 +439,7 @@
         const src = (reqBody && reqBody.source) || 'annotation';
         const imgId = decodeURIComponent((url.split('/item/')[1] || '').split('/')[0]);
         const sug = (resJson && (resJson.suggested_route || resJson.route)) || '';
-        const scored = !(resJson && resJson.stages?.scoring?.status === 'failed');
+        const scored = ['ok','no_detection'].includes(resJson?.stages?.scoring?.status);
         sendEvent('Chấm điểm ảnh', `Ảnh: ${imgId} · Nguồn: ${src}${sug ? ' → Gợi ý: ' + sug : ''}`, sug, ms, scored ? 'ok' : 'unknown');
       } else if (method === 'PUT' && url.includes('/draft')) {
         const rt = (reqBody && reqBody.route) || '';
@@ -453,18 +456,25 @@
         sendEvent('Xuất kết quả', `Loại: ${part}`, '', ms, 'ok');
       } else if (method === 'POST' && url.includes('/cvat/plan')) {
         const cnt = resJson && resJson.counts ? `${resJson.counts.boxes_to_send || 0} box` : '';
-        sendEvent('Kiểm tra CVAT', cnt ? `Dự kiến gửi ${cnt}` : 'Xem trước bản gửi CVAT', '', ms, 'ok');
+        sendEvent('Kiểm tra CVAT', cnt ? `Dự kiến gửi ${cnt}` : 'Xem trước bản gửi CVAT', '', ms, resJson?.ready === true ? 'ok' : 'unknown');
+      } else if (method === 'POST' && url.includes('/cvat/connect')) {
+        sendEvent('Kết nối CVAT', resJson?.username ? `Đã xác minh tài khoản · ${resJson.auth_scheme || ''}` : 'Chưa xác minh tài khoản', '', ms, resJson?.username ? 'ok' : 'unknown');
+      } else if (method === 'POST' && url.endsWith('/suggestions/approve')) {
+        const saved = Number(resJson?.saved || 0), requested = Number(resJson?.requested || 0);
+        sendEvent('Duyệt gợi ý PAL5', `Đã lưu ${saved}/${requested} ảnh`, '', ms, saved > 0 && saved === requested ? 'ok' : 'unknown');
+      } else if (method === 'POST' && url.endsWith('/suggestions')) {
+        sendEvent('Xem gợi ý PAL5', `Sẵn sàng: ${resJson?.ready_images || 0} ảnh`, '', ms, 'ok');
       } else if (method === 'POST' && url.includes('/cvat/apply')) {
         const ph = (resJson && resJson.phase) || '';
-        const st = ph === 'failed' ? 'error' : (ph === 'unknown' ? 'unknown' : 'ok');
+        const st = ph === 'failed' ? 'error' : (ph === 'verified' ? 'ok' : 'unknown');
         sendEvent('Gửi CVAT', `Xác nhận gửi nhãn sang CVAT${ph ? ' (' + ph + ')' : ''}`, '', ms, st);
       } else if (method === 'POST' && url.includes('/cvat/reconcile')) {
         const ph = (resJson && resJson.phase) || '';
-        const st = ph === 'failed' ? 'error' : (ph === 'unknown' ? 'unknown' : 'ok');
+        const st = ph === 'failed' ? 'error' : (['verified','undone'].includes(ph) ? 'ok' : 'unknown');
         sendEvent('Đối soát CVAT', ph ? `Trạng thái: ${ph}` : 'Kiểm tra kết quả gửi', '', ms, st);
       } else if (method === 'POST' && url.includes('/cvat/undo')) {
         const ph = (resJson && resJson.phase) || '';
-        const st = ph === 'failed' ? 'error' : (ph === 'unknown' ? 'unknown' : 'ok');
+        const st = ph === 'failed' ? 'error' : (ph === 'undone' ? 'ok' : 'unknown');
         sendEvent('Hoàn tác CVAT', 'Hoàn tác lần gửi CVAT', '', ms, st);
       }
     }).catch((err) => {

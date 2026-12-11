@@ -1,0 +1,140 @@
+"""Accepting PAL5 suggestions is explicit, snapshot-bound and changes drafts only."""
+import io
+
+from PIL import Image
+import pytest
+
+from test_prelabel_roles import roles  # noqa: F401
+from autocvat.services import ace_dataset as DS, ace_suggestions as S, annotation_reference as R
+
+
+@pytest.fixture
+def suggested(roles,monkeypatch):
+    rt,data,_,_=roles
+    refs=[{'class_name':'car','xyxy':xy,'conf':.9} for xy in
+          ([10,10,40,50],[70,10,90,40],[130,10,170,40],[170,55,195,90])]
+    calls=[]
+    def infer(info,*a,**kw):
+        calls.append(info['role'])
+        return {'prediction':refs,'model':{'checkpoint_sha256':info['sha256'],'name':info['name']}}
+    monkeypatch.setattr(R,'run',infer)
+    boxes='<box label="car" xtl="10" ytl="10" xbr="40" ybr="50"/>'
+    boxes+='<box label="truck" xtl="70" ytl="10" xbr="90" ybr="40"/>'
+    boxes+='<box label="car" xtl="120" ytl="10" xbr="160" ybr="40"/>'
+    boxes+='<box label="car" xtl="10" ytl="10" xbr="40" ybr="50"/>'
+    xml=('<annotations>'+''.join(f'<image name="{n}.png" width="200" height="100">{boxes}</image>' for n in ('one','two'))+'</annotations>').encode()
+    pixels=io.BytesIO();Image.new('RGB',(200,100),(50,60,70)).save(pixels,'PNG')
+    created=DS.create_dataset(rt.root,'fake',[('one.png',data),('two.png',pixels.getvalue()),('a.xml',xml)])
+    did=created['dataset']['dataset_id']
+    for iid in ('one','two'):DS.process_item(rt.root,did,iid,'annotation',scoring_method='annotation')
+    body={'source':'annotation','scoring_method':'annotation','image_ids':['one','two']}
+    return rt.root,did,body,calls
+
+
+def test_preview_then_approve_keeps_repairs_drops_duplicates_and_adds_without_touching_original(suggested):
+    root,did,body,calls=suggested
+    directory=DS.ds_dir(root,did);before=(directory/'annotations_original.json').read_bytes()
+    p=S.create_plan(root,did,body)
+    assert p['ready_images']==2 and p['blocked_images']==0
+    assert p['counts']=={'original':8,'keep':2,'edit_boxes':4,'relabel':2,'resize':2,'exclude':2,'add':2,'sent':8}
+    assert not (directory/'drafts').exists(),'Preview never approves drafts'
+    for row in p['items']:
+        assert row['body']['route']=='Hybrid' and len(row['boxes'])==4
+    with pytest.raises(DS.AR.ReviewError) as error:S.approve(root,did,{'plan_id':p['plan_id']})
+    assert error.value.code=='SUGGESTIONS_CONFIRM'
+    done=S.approve(root,did,{'plan_id':p['plan_id'],'confirm':True})
+    assert done['saved']==2 and done['CVAT_writes']==0
+    for iid in ('one','two'):
+        r=DS.get_item(root,did,iid)['results']['annotation']
+        assert r['draft']['saved'] and r['draft']['n_sent']==4
+        assert not r['draft']['pending_edit_box_ids']
+        assert sum(b.get('added',False) for b in r['draft']['sent_boxes'])==1
+        assert sum(b.get('edited',False) for b in r['draft']['sent_boxes'])==2
+    assert (directory/'annotations_original.json').read_bytes()==before
+    assert len(calls)==2,'Approving never runs inference'
+    with pytest.raises(DS.AR.ReviewError) as error:S.approve(root,did,{'plan_id':p['plan_id'],'confirm':True})
+    assert error.value.code=='SUGGESTIONS_ALREADY_APPROVED'
+
+
+def test_bulk_preserves_previously_reviewed_drafts(suggested):
+    root,did,body,_=suggested
+    result=DS.get_item(root,did,'one')['results']['annotation']
+    DS.save_draft(root,did,'one',{'source':'annotation','result_id':result['result_id'],'route':'Manual','override_reason':'My own decision'})
+    path=DS._draft_path(DS.ds_dir(root,did),'one','annotation');before=path.read_bytes()
+    p=S.create_plan(root,did,body)
+    assert p['ready_images']==1 and p['preserved_images']==1
+    S.approve(root,did,{'plan_id':p['plan_id'],'confirm':True})
+    assert path.read_bytes()==before
+
+
+@pytest.mark.parametrize('changed',['score','draft'])
+def test_changed_snapshot_blocks_entire_approval_before_any_write(suggested,changed):
+    root,did,body,_=suggested;p=S.create_plan(root,did,body)
+    directory=DS.ds_dir(root,did)
+    if changed=='score':
+        path=DS._result_path(directory,'two','annotation');r=DS._read(path);r['result_id']='new-score';DS._write(path,r)
+    else:
+        r=DS.get_item(root,did,'two')['results']['annotation']
+        DS.save_draft(root,did,'two',{'source':'annotation','result_id':r['result_id'],'route':'Manual','override_reason':'Changed after preview'})
+    with pytest.raises(DS.AR.ReviewError) as error:S.approve(root,did,{'plan_id':p['plan_id'],'confirm':True})
+    assert error.value.code=='SUGGESTIONS_STALE'
+    assert not DS._draft_path(directory,'one','annotation').exists()
+
+
+def test_manual_recommendation_does_not_prevent_human_accepting_useful_box_repairs(suggested):
+    root,did,body,_=suggested;directory=DS.ds_dir(root,did)
+    path=DS._result_path(directory,'one','annotation');r=DS._read(path);r['decision']['route']='Manual';DS._write(path,r)
+    p=S.create_plan(root,did,{**body,'image_ids':['one']})
+    assert p['ready_images']==1 and p['items'][0]['body']['route']=='Hybrid'
+    assert p['items'][0]['body']['override_reason']
+    assert S.approve(root,did,{'plan_id':p['plan_id'],'confirm':True})['saved']==1
+
+
+@pytest.mark.parametrize('case',['unknown','unscored','old_version','wrong_method','wrong_pipeline'])
+def test_unavailable_or_unresolved_suggestions_are_never_silently_accepted(suggested,case):
+    root,did,body,_=suggested;directory=DS.ds_dir(root,did)
+    body={**body,'image_ids':['one']};path=DS._result_path(directory,'one','annotation');r=DS._read(path)
+    if case=='unknown':r['decision']['boxes'][0]['suggested_action']='unknown'
+    if case=='unscored':r['stages']['scoring']['status']='unsupported'
+    if case=='old_version':r['decision']['repair_review_version']=0
+    if case=='wrong_method':body['scoring_method']='clc'
+    if case=='wrong_pipeline':body['source']='detector';body['prelabel_pipeline']='pal5_prelabel'
+    DS._write(path,r);p=S.create_plan(root,did,body)
+    assert p['ready_images']==0 and p['blocked_images']==1
+    with pytest.raises(DS.AR.ReviewError):S.approve(root,did,{'plan_id':p['plan_id'],'confirm':True})
+    assert not (directory/'drafts').exists()
+
+
+def test_partial_concurrent_failure_is_reported_as_partial_not_all_saved(suggested,monkeypatch):
+    root,did,body,_=suggested;p=S.create_plan(root,did,body);save=DS.save_draft
+    def save_one(root,did,iid,body):
+        if iid=='two':raise DS._err(409,'DS_STALE_RESULT','A concurrent rescore changed this image')
+        return save(root,did,iid,body)
+    monkeypatch.setattr(DS,'save_draft',save_one)
+    result=S.approve(root,did,{'plan_id':p['plan_id'],'confirm':True})
+    assert result['saved']==1 and result['requested']==2 and result['items'][-1]['status']=='failed'
+
+
+def test_manual_review_waiting_during_bulk_approval_is_not_lost(suggested,monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    root,did,body,_=suggested
+    p=S.create_plan(root,did,{**body,'image_ids':['one']})
+    save=DS.save_draft;entered,release,manual_done=Event(),Event(),Event()
+    def paused_save(root,did,iid,body):
+        entered.set();assert release.wait(5)
+        return save(root,did,iid,body)
+    monkeypatch.setattr(DS,'save_draft',paused_save)
+    r=DS.get_item(root,did,'one')['results']['annotation']
+    def choose_manual():
+        try:return save(root,did,'one',{'source':'annotation','result_id':r['result_id'],'route':'Manual','override_reason':'My later review'})
+        finally:manual_done.set()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        approval=pool.submit(S.approve,root,did,{'plan_id':p['plan_id'],'confirm':True})
+        assert entered.wait(5)
+        manual=pool.submit(choose_manual)
+        assert not manual_done.wait(.1),'Manual save must not interleave with an approval already in progress'
+        release.set();assert approval.result(timeout=5)['saved']==1
+        assert manual.result(timeout=5)['route']=='Manual'
+    final=DS.get_item(root,did,'one')['results']['annotation']['draft']
+    assert final['override_reason']=='My later review' and final['route']=='Manual'

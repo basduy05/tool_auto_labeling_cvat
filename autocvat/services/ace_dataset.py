@@ -35,7 +35,7 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 ANN_EXTS = {".json", ".xml", ".txt", ".jsonl"}
 SOURCES = ("annotation", "detector")
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
-_LOCKS: Dict[str, threading.Lock] = {}
+_LOCKS: Dict[str, Any] = {}
 
 
 def _now() -> str:
@@ -70,8 +70,9 @@ def ds_dir(root: Path, dataset_id: str) -> Path:
     return d
 
 
-def _lock(dataset_id: str) -> threading.Lock:
-    return _LOCKS.setdefault(dataset_id, threading.Lock())
+def _lock(dataset_id: str):
+    # Bulk approvals call save_draft inside the same dataset transaction.
+    return _LOCKS.setdefault(dataset_id, threading.RLock())
 
 
 def _safe_name(name: str) -> str:
@@ -566,8 +567,9 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         from autocvat.services.annotation_review import image_label_payload
         body = image_label_payload(body)
     body["result_id"] = _sha(json.dumps(body, sort_keys=True, default=str).encode())[:16]
-    _write(path, body)
-    return {**_read_result(path), "draft": _draft_state(d, image_id, source, body)}
+    with _lock(dataset_id):
+        _write(path, body)
+        return {**_read_result(path), "draft": _draft_state(d, image_id, source, body)}
 
 
 def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
@@ -633,6 +635,11 @@ def _draft_boxes(dec: Mapping[str, Any], dr: Mapping[str, Any]) -> Dict[str, Any
 
 
 def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, Any]) -> Dict[str, Any]:
+    with _lock(dataset_id):
+        return _save_draft(root,dataset_id,image_id,body)
+
+
+def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, Any]) -> Dict[str, Any]:
     d, ds, _ = _dataset(root, dataset_id)
     source = body.get("source")
     path = _result_path(d, image_id, source)
@@ -711,9 +718,10 @@ def reset_draft(root: Path, dataset_id: str, image_id: str, source: str) -> Dict
     if source not in SOURCES:
         raise _err(400, "DS_BAD_SOURCE", f"source phải thuộc {SOURCES}")
     p = _draft_path(d, image_id, source)
-    existed = p.is_file()
-    if existed:
-        p.unlink()
+    with _lock(dataset_id):
+        existed = p.is_file()
+        if existed:
+            p.unlink()
     return {"reset": existed}
 
 

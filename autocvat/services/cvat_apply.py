@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 import uuid
+from urllib.parse import quote, urlsplit
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
@@ -48,15 +50,43 @@ def _err(status: int, code: str, msg: str) -> AR.ReviewError:
 class Client:
     """Thin CVAT REST client. `http` defaults to requests.Session; tests inject a fake."""
 
-    def __init__(self, base_url: str, token: str, http=None, timeout: float = 45.0):
+    def __init__(self, base_url: str, token: str, http=None, timeout: float = 45.0, *, auth_type='token', organization=None):
         base = str(base_url or "").strip().rstrip("/")
-        if not base.startswith(("http://", "https://")):
-            raise _err(400, "CVAT_BAD_URL", "Địa chỉ CVAT phải bắt đầu bằng http:// hoặc https://")
+        try:
+            parsed = urlsplit(base)
+            valid = parsed.scheme in ('http','https') and parsed.hostname and parsed.port != 0
+        except ValueError:
+            valid = False
+        if not valid or parsed.username or parsed.password or parsed.query or parsed.fragment or any(c.isspace() for c in base):
+            raise _err(400, "CVAT_BAD_URL", "Nhập địa chỉ gốc CVAT, ví dụ http://localhost:8080 hoặc https://app.cvat.ai; không kèm tài khoản, query hay link Job.")
+        if re.search(r'/(api|tasks|jobs)(/|$)',parsed.path):
+            raise _err(400,'CVAT_BAD_URL','Nhập địa chỉ máy chủ CVAT, không nhập đường dẫn /api, Task hoặc Job.')
         if not str(token or "").strip():
             raise _err(400, "CVAT_NO_TOKEN", "Chưa nhập token CVAT")
         tok = str(token).strip()
+        auth_type = str(auth_type or 'auto').lower()
+        if auth_type not in ('auto','token','bearer'):
+            raise _err(400,'CVAT_BAD_AUTH_TYPE','Kiểu token phải là auto, bearer hoặc token.')
+        match = re.fullmatch(r'(Token|Bearer)\s+(\S+)',tok,re.IGNORECASE)
+        if match:
+            scheme,tok = match.group(1).title(),match.group(2)
+            candidates = [scheme]
+        elif any(c.isspace() for c in tok):
+            raise _err(400,'CVAT_BAD_TOKEN','Token có khoảng trắng hoặc xuống dòng. Dán lại giá trị token từ đúng máy chủ CVAT.')
+        elif auth_type == 'auto':
+            candidates = ['Bearer','Token'] if parsed.hostname == 'app.cvat.ai' else ['Token','Bearer']
+        else:
+            candidates = [auth_type.title()]
+        org = str(organization or '').strip()
+        if org and not re.fullmatch(r'[\w-]{1,64}',org,flags=re.ASCII):
+            raise _err(400,'CVAT_BAD_ORG','Nhập mã organization (slug), không nhập tên hiển thị hoặc URL.')
         self.base = base
-        self.headers = {"Authorization": tok if tok.lower().startswith("token ") else f"Token {tok}"}
+        self.organization = org
+        self.auth_type = auth_type
+        self._token,self._schemes,self._auth_verified = tok,candidates,False
+        self.headers = {"Authorization": f"{candidates[0]} {tok}"}
+        if org:
+            self.headers['X-Organization'] = org
         if http is None:
             import requests
             http = requests.Session()
@@ -64,19 +94,34 @@ class Client:
         self.timeout = timeout
 
     def req(self, method: str, path: str, *, write: bool = False, raw: bool = False, **kw) -> Any:
+        # Auto-detection only retries a GET. A POST/PATCH/DELETE is NEVER replayed for another auth scheme.
+        if write and self.auth_type == 'auto' and not self._auth_verified:
+            self.get('/api/users/self')
         url = self.base + path
-        try:
-            r = self.http.request(method, url, headers=self.headers, timeout=kw.pop("timeout", self.timeout), **kw)
-        except Exception as exc:  # timeout / connection reset
-            if write:
-                raise CvatUnknown(f"Mất phản hồi khi {method} {path}: {type(exc).__name__}") from exc
-            raise _err(502, "CVAT_UNREACHABLE", f"Không kết nối được CVAT ({type(exc).__name__}): {exc}") from exc
+        timeout = kw.pop('timeout',self.timeout)
+        schemes = self._schemes if method == 'GET' and not write and not self._auth_verified else [self.auth_scheme]
+        for scheme in schemes:
+            self.headers['Authorization'] = f'{scheme} {self._token}'
+            try:
+                r = self.http.request(method, url, headers=self.headers, timeout=timeout, **kw)
+            except Exception as exc:  # timeout / connection reset
+                if write:
+                    raise CvatUnknown(f"Mất phản hồi khi {method} {path}: {type(exc).__name__}") from exc
+                raise _err(502, "CVAT_UNREACHABLE", f"Không kết nối được {self.base}. Kiểm tra địa chỉ, mạng/VPN và CVAT đang chạy ({type(exc).__name__}).") from exc
+            if r.status_code != 401:
+                break
+        if r.status_code < 400:
+            self._auth_verified = True
         if r.status_code >= 400:
+            if r.status_code in (401,403):
+                text = self.auth_error(r.status_code)
+            else:
+                text = r.text.replace(self._token,'[token hidden]')[:200]
             if r.status_code in REJECT_STATUSES:
                 if write:
-                    raise CvatRejected(r.status_code, r.text)
+                    raise CvatRejected(r.status_code, text)
                 raise _err(502 if r.status_code >= 500 else r.status_code, "CVAT_HTTP_" + str(r.status_code),
-                           f"CVAT trả HTTP {r.status_code} cho {method} {path}: {r.text[:200]}")
+                           text if r.status_code in (401,403) else f"CVAT trả HTTP {r.status_code} cho {method} {path}: {text}")
             if write:
                 raise CvatUnknown(f"CVAT trả HTTP {r.status_code} sau khi gửi {method} {path}; có thể đã ghi")
             raise _err(502, "CVAT_HTTP_" + str(r.status_code), f"CVAT trả HTTP {r.status_code} cho {method} {path}")
@@ -85,7 +130,43 @@ class Client:
                 raise _err(413, 'CVAT_FRAME_SIZE', 'Ảnh CVAT vượt 25 MB.')
             return r.content
         txt = r.text or ""
-        return r.json() if txt.strip() else {}
+        try:
+            return r.json() if txt.strip() else {}
+        except ValueError as exc:
+            if write:
+                raise CvatUnknown('CVAT trả dữ liệu không phải JSON sau khi gửi; cần đối soát trước khi gửi lại.') from exc
+            raise _err(502,'CVAT_BAD_RESPONSE','Địa chỉ trả về trang web thay vì API JSON. Kiểm tra địa chỉ gốc CVAT và proxy đăng nhập.') from exc
+
+    @property
+    def auth_scheme(self):
+        return self.headers['Authorization'].split(' ',1)[0]
+
+    def auth_error(self, status):
+        if status == 401:
+            return (f'CVAT tại {self.base} không chấp nhận token (401). Dùng token tạo trên đúng máy chủ này; '
+                    'Personal Access Token dùng Bearer, token API cũ dùng Token. Token local và online không dùng chung; '
+                    'kiểm tra hạn dùng/thu hồi hoặc tạo token mới trong Profile → Security.')
+        return (f'CVAT tại {self.base} từ chối quyền truy cập (403). Kiểm tra quyền tài khoản với Job/Project/organization '
+                'và quyền Read/Write của token; kết nối được không đồng nghĩa có quyền ghi.')
+
+    def connection(self, *, require_write=False):
+        user = self.get('/api/users/self')
+        if not isinstance(user,dict) or not user.get('id') or not user.get('username'):
+            raise _err(502,'CVAT_BAD_RESPONSE','Không xác minh được tài khoản CVAT. Kiểm tra URL và proxy đăng nhập.')
+        read_only = None
+        if self.auth_scheme == 'Bearer':
+            try:
+                meta = self.get('/api/auth/access_tokens/self')
+                if isinstance(meta,dict) and isinstance(meta.get('read_only'),bool):
+                    read_only = meta['read_only']
+            except AR.ReviewError as exc:
+                if exc.status not in (403,404,405):
+                    raise
+        if require_write and read_only is True:
+            raise _err(403,'CVAT_READ_ONLY_TOKEN','Token hiện chỉ có quyền đọc. Tạo token Read/Write trên đúng CVAT rồi kiểm tra bản gửi lại; chưa tạo Task hay gửi nhãn.')
+        return {'cvat_url':self.base,'username':user['username'],'user_id':user['id'],
+                'auth_scheme':self.auth_scheme,'organization':self.organization or None,'read_only':read_only,
+                'message':'Đã xác minh tài khoản; chưa tạo Task hoặc ghi nhãn. Quyền ghi còn phụ thuộc Job/Project.'}
 
     def get(self, path: str, **kw):
         return self.req("GET", path, **kw)
@@ -151,6 +232,60 @@ def _dir(root: Path, dataset_id: str) -> Path:
     return d
 
 
+def job_frames(job, meta):
+    """Use explicit task frame numbers when available; never pick one duplicate basename."""
+    records = meta.get('frames') or []
+    included = meta.get('included_frames')
+    if included is not None and (len(included) != len(records) or len(set(included)) != len(included) or
+                                 any(type(i) is not int or i < 0 for i in included)):
+        raise _err(409,'CVAT_FRAME_MAPPING','CVAT trả danh sách số frame không khớp metadata; chưa thể ghép ảnh an toàn.')
+    frames, ambiguous = {}, set()
+    start = int(job.get('start_frame',0))
+    for k, record in enumerate(records):
+        name = str(record.get('name','')).replace('\\','/').rsplit('/',1)[-1]
+        if not name or name in frames:
+            ambiguous.add(name)
+        frames[name] = {**record,'frame':included[k] if included is not None else start+k}
+    return frames, ambiguous
+
+
+def inspect_target(body, client):
+    """A connection/target check is read-only and never stores the CVAT token."""
+    target = body.get('target') or {}
+    try:
+        job_id = int(target.get('job_id') or 0)
+    except (TypeError,ValueError):
+        job_id = 0
+    if job_id <= 0:
+        raise _err(400,'CVAT_BAD_JOB','Nhập Job ID hợp lệ để kiểm tra kết nối.')
+    job = client.get(f'/api/jobs/{job_id}')
+    meta = client.get(f'/api/jobs/{job_id}/data/meta')
+    frames, ambiguous = job_frames(job,meta)
+    labels = client.all_pages('/api/labels',{'job_id':job_id})
+    return {'job_id':job_id,'task_id':job.get('task_id'),'stage':job.get('stage'),'state':job.get('state'),
+            'n_frames':len(meta.get('frames') or []),'ambiguous_names':sorted(ambiguous),
+            'labels':[l['name'] for l in labels],'cvat_url':client.base,
+            'message':'Đã đọc Job và danh sách nhãn; chưa ghi annotation.',
+            'job_url':client.base+f'/tasks/{job.get("task_id")}/jobs/{job_id}'}
+
+
+def connect(body, client):
+    """Read-only account check for both new Task and existing Job, local or online."""
+    out = client.connection()
+    target = body.get('target') or {}
+    if target.get('mode') == 'existing_job':
+        out['job'] = inspect_target(body,client)
+    elif target.get('mode') == 'new_task' and target.get('project_id'):
+        try:
+            project_id = int(target['project_id'])
+            if project_id <= 0:raise ValueError()
+        except (TypeError,ValueError):
+            raise _err(400,'CVAT_BAD_PROJECT','Nhập Project ID hợp lệ.')
+        p = client.get(f'/api/projects/{project_id}')
+        out['project'] = {'id':p['id'],'name':p['name']}
+    return out
+
+
 def _save(path: Path, obj: Any) -> None:
     DS._write(path, obj)
 
@@ -169,16 +304,16 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
     target = body.get("target") or {}
     mode = target.get("mode")
     blocked, items = [], []
+    # The new-Task branch used to do no authenticated read, so an invalid token survived the plan.
+    connection = client.connection(require_write=True) if isinstance(client,Client) else None
     if mode == "existing_job":
         job_id = int(target.get("job_id") or 0)
         if job_id <= 0:
             raise _err(400, "CVAT_BAD_JOB", "Nhập Job ID hợp lệ")
         job = client.get(f"/api/jobs/{job_id}")
         meta = client.get(f"/api/jobs/{job_id}/data/meta")
-        start = int(job.get("start_frame", 0))
-        frames = {}
-        for k, f in enumerate(meta.get("frames") or []):
-            frames.setdefault(str(f.get("name", "")).replace("\\", "/").rsplit("/", 1)[-1], start + k)
+        frame_records, ambiguous_names = job_frames(job,meta)
+        frames = {name:record['frame'] for name,record in frame_records.items()}
         deleted = set(int(x) for x in meta.get("deleted_frames") or [])
         labels = client.all_pages("/api/labels", {"job_id": job_id})
         ann = client.get(f"/api/jobs/{job_id}/annotations/")
@@ -202,7 +337,8 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
     else:
         raise _err(400, "CVAT_BAD_MODE", "target.mode phải là existing_job hoặc new_task")
     by_label = {_norm(l["name"]): l for l in labels if l.get("type") in (None, "any", "rectangle")}
-    n_send = n_manual = 0
+    n_send = n_manual = n_skip = 0
+    skip_existing = body.get('skip_existing') is True
     for dr in drafts:
         it = {"image_id": dr["image_id"], "file_name": dr["file_name"], "route": dr["route"], "status": "ok", "problems": [],
               "boxes": [], 'result_id':dr.get('result_id'),'draft_digest':dr.get('draft_digest'),
@@ -215,36 +351,56 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
             it.update(status='blocked', problems=['Ảnh chưa được người dùng duyệt. Đồng ý và lưu bản nháp trước khi gửi.'])
         if frames is not None:
             fr = frames.get(dr["file_name"])
-            if fr is None or fr in deleted:
+            if dr['file_name'] in ambiguous_names:
+                it['status']='blocked';it['problems'].append('Tên ảnh khớp nhiều frame trong Job; không tự chọn một frame.')
+            elif fr is None or fr in deleted:
                 it["status"] = "blocked"; it["problems"].append("Không tìm thấy ảnh cùng tên trong Job (hoặc frame đã bị xóa)")
+            elif (frame_records[dr['file_name']].get('width') not in (None,dr.get('width')) or
+                  frame_records[dr['file_name']].get('height') not in (None,dr.get('height'))):
+                it['status']='blocked';it['problems'].append('Ảnh cùng tên nhưng kích thước khác Job; không gửi box.')
             it["frame"] = fr
+        seen_draft = set()
         for b in dr["boxes"]:
             lab = by_label.get(_norm(b["class_name"]))
-            prob = None
+            prob, operation, existing_id = None, 'add', None
+            key = (b['class_name'],tuple(b['xyxy']))
+            if key in seen_draft:
+                prob = 'Box trùng lớp và tọa độ ngay trong bản nháp; bỏ bản dư trước khi gửi.'
+            seen_draft.add(key)
             if lab is None:
                 prob = f"Lớp {b['class_name']} không có trong {'Job' if mode == 'existing_job' else 'project'}"
-            elif frames is not None and it.get("frame") is not None:
+            elif prob is None and frames is not None and it.get("frame") is not None:
                 dup = [s for s in existing if s.get("frame") == it["frame"] and s.get("type") == "rectangle"
                        and len(s.get("points") or []) == 4 and iou(s["points"], b["xyxy"]) >= DUP_IOU]
-                if dup:
+                exact = [s for s in dup if _matches(s,_shape(it['frame'],lab,b['xyxy'])) and
+                         not s.get('rotation',0) and not s.get('outside',False)]
+                if skip_existing and exact:
+                    operation, existing_id = 'skip_existing', exact[0]['id']
+                elif dup:
                     prob = f"Trùng (IoU ≥ {DUP_IOU}) với shape #{dup[0].get('id')} đã có; bỏ chọn box này"
-            it["boxes"].append({**b, "label_name": lab["name"] if lab else None, "problem": prob})
+            it["boxes"].append({**b, "label_name": lab["name"] if lab else None, "problem": prob,
+                                'operation':'blocked' if prob else operation,'existing_shape_id':existing_id})
             if prob:
                 it["status"] = "blocked"; it["problems"].append(f"{b['box_id']}: {prob}")
         if dr["route"] == "Manual":
             n_manual += 1
         if it["status"] == "ok":
-            n_send += len(it["boxes"])
+            n_send += sum(b['operation']=='add' for b in it['boxes'])
+            n_skip += sum(b['operation']=='skip_existing' for b in it['boxes'])
         else:
             blocked.append(it)
         items.append(it)
     plan_id = uuid.uuid4().hex[:12]
     out = {"schema_version": "m31.ace.cvat_plan.v1", "plan_id": plan_id, "dataset_id": dataset_id, "source": source,
            "created_at": _now(), "cvat_url": client.base, "target": target_desc, "base_digest": base_digest,
+           'organization':getattr(client,'organization','') or None,
+           'connection':connection,
            'scoring_method':body.get('scoring_method','clc') if source=='annotation' else body.get('scoring_method'),
            'prelabel_pipeline':body.get('prelabel_pipeline') if source=='detector' else None,
+           'skip_existing':skip_existing,
            "base_version": base_version, "items": items,
            "counts": {"images": len(items), "images_blocked": len(blocked), "images_manual": n_manual, "boxes_to_send": n_send,
+                      'boxes_already_present':n_skip,
                       "images_new_task_upload": len(items) if mode == "new_task" else 0},
            "ready": not blocked, "writes": "Chưa ghi gì. Bấm xác nhận để ghi.",
            "manual_images": [i["file_name"] for i in items if i["route"] == "Manual"],
@@ -275,8 +431,14 @@ def apply(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client, 
     pl = DS._read(pp)
     if pl["cvat_url"] != client.base:
         raise _err(409, "CVAT_URL_CHANGED", "Địa chỉ CVAT khác lúc lập kế hoạch")
+    if (pl.get('organization') or '') != (getattr(client,'organization','') or ''):
+        raise _err(409,'CVAT_ORG_CHANGED','Organization khác lúc kiểm tra bản gửi. Kiểm tra lại trước khi gửi.')
     if not pl["ready"]:
         raise _err(409, "CVAT_PLAN_BLOCKED", "Kế hoạch còn ảnh/box bị chặn; sửa bản nháp rồi lập kế hoạch lại")
+    if isinstance(client,Client):
+        current_user = client.connection(require_write=True)
+        if pl.get('connection') and pl['connection']['user_id'] != current_user['user_id']:
+            raise _err(409,'CVAT_ACCOUNT_CHANGED','Tài khoản CVAT khác lúc kiểm tra bản gửi. Kiểm tra bản gửi lại trước khi ghi.')
     with DS._lock(dataset_id):
         if jp.is_file():
             j = DS._read(jp)
@@ -293,6 +455,7 @@ def apply(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client, 
                [(b["box_id"], b["class_name"], b["xyxy"]) for b in now[it["image_id"]]["boxes"]] or it["route"] != now[it["image_id"]]["route"]:
                 raise _err(409, "CVAT_DRAFT_CHANGED", f"Bản nháp ảnh {it['image_id']} đã đổi sau khi lập kế hoạch; lập kế hoạch lại")
         j = {"schema_version": "m31.ace.cvat_apply.v1", "plan_id": plan_id, "dataset_id": dataset_id, "phase": "intent",
+             'cvat_url':client.base,'organization':getattr(client,'organization','') or None,
              "target": pl["target"], "started_at": _now(), "events": [{"at": _now(), "phase": "intent"}]}
         DS._write(jp, j)
     try:
@@ -319,6 +482,8 @@ def _requested(pl: Mapping[str, Any], labels: Mapping[str, dict], frame_of: Call
     req = []
     for it in pl["items"]:
         for b in it["boxes"]:
+            if b.get('operation') == 'skip_existing':
+                continue
             lab = labels.get(_norm(b["class_name"]))
             if lab is None:
                 raise _err(409, "CVAT_LABEL_MISSING", f"Lớp {b['class_name']} không còn trong CVAT")
@@ -353,12 +518,15 @@ def reconcile_journal(jp: Path, j: Dict[str, Any], client: Client) -> Dict[str, 
     for r in j["requested"]:
         k = next((i for i, s in enumerate(left) if _matches(s, r["shape"])), None)
         if k is not None:
-            mapping[r["box_id"]] = left.pop(k)
+            # Candidate ids such as reference:0 repeat on different images.
+            mapping[json.dumps([r.get('image_id'),r['box_id']],ensure_ascii=False)] = left.pop(k)
     if len(mapping) == len(j["requested"]):
         others = digest(after, {s["id"] for s in mapping.values()}) == j["before_digest"]
         _phase(jp, j, "verified", f"Đã thêm và đọc lại khớp {len(mapping)} shape." +
                ("" if others else " Có thay đổi khác trên CVAT trong lúc ghi; hãy kiểm tra."),
                box_to_shape={k: v["id"] for k, v in mapping.items()}, created=list(mapping.values()), others_unchanged=others)
+        j['counts']={'requested':len(j['requested']),'verified_new':len(mapping),'already_present':j.get('already_present',0)}
+        DS._write(jp,j)
     elif not mapping:
         _phase(jp, j, "unknown" if j["phase"] in ("pending", "unknown") else "failed",
                "Đọc lại không thấy shape nào của lần ghi. Nếu CVAT đã từ chối thì không có gì được ghi; không gửi lại tự động.")
@@ -377,6 +545,7 @@ def _apply_existing(root, pl, j, jp, client: Client) -> Dict[str, Any]:
         return j
     labels = _labels(client, job_id=job_id)
     req = _requested(pl, labels, lambda it: it["frame"])
+    j['already_present'] = pl['counts'].get('boxes_already_present',0)
     return _write_and_verify(jp, j, client, ann_path, before, req)
 
 
@@ -404,25 +573,33 @@ def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
         im = by_id[it["image_id"]]
         files.append((f"client_files[{k}]", (im["file_name"], (d / "images" / im["stored"]).read_bytes())))
     try:
-        client.req("POST", f"/api/tasks/{task_id}/data", write=True, files=files,
+        upload = client.req("POST", f"/api/tasks/{task_id}/data", write=True, files=files,
                    data={"image_quality": 95, "sorting_method": "natural"}, timeout=600)
     except (CvatRejected, CvatUnknown) as exc:
         _phase(jp, j, "unknown" if isinstance(exc, CvatUnknown) else "failed",
                f"Tải ảnh vào Task #{task_id} lỗi: {exc}. Task không bị xóa tự động.", task_id=task_id); return j
+    rq_id = upload.get('rq_id') if isinstance(upload,dict) else None
+    _phase(jp,j,'processing_images','CVAT đang xử lý ảnh; chưa gửi box.',request_id=rq_id)
+    previous_state = None
     for _ in range(240):
-        st = client.get(f"/api/tasks/{task_id}/status")
-        if str(st.get("state")) == "Failed":
+        st = client.get('/api/requests/'+quote(str(rq_id),safe='')) if rq_id else client.get(f"/api/tasks/{task_id}/status")
+        state = str(st.get('status') if rq_id else st.get('state')).lower()
+        if state == 'failed':
             _phase(jp, j, "failed", f"CVAT không nhập được ảnh: {st.get('message')}", task_id=task_id); return j
-        if str(st.get("state")) == "Finished":
+        if state == 'finished':
             break
+        if state != previous_state:
+            _phase(jp,j,'processing_images','CVAT đang '+('xếp hàng xử lý ảnh' if state=='queued' else 'xử lý ảnh')+'; chưa gửi box.',request_state=state)
+            previous_state = state
         sleep(0.5)
     else:
         _phase(jp, j, "unknown", "CVAT chưa xử lý xong ảnh; đối soát sau.", task_id=task_id); return j
     meta = client.get(f"/api/tasks/{task_id}/data/meta")
-    frames = {str(f.get("name", "")).replace("\\", "/").rsplit("/", 1)[-1]: k for k, f in enumerate(meta.get("frames") or [])}
+    records, ambiguous = job_frames({'start_frame':0},meta)
+    frames = {name:r['frame'] for name,r in records.items()}
     missing = [it["file_name"] for it in pl["items"] if it["file_name"] not in frames]
-    if missing:
-        _phase(jp, j, "failed", f"Không tìm thấy frame cho {missing[:5]} trong Task #{task_id}; không ghi box.", task_id=task_id); return j
+    if missing or ambiguous:
+        _phase(jp, j, "failed", f"Frame thiếu {missing[:5]} hoặc tên trùng {sorted(ambiguous)[:5]} trong Task #{task_id}; không ghi box.", task_id=task_id); return j
     jobs = client.all_pages("/api/jobs", {"task_id": task_id})
     labels = _labels(client, task_id=task_id)
     ann_path = f"/api/tasks/{task_id}/annotations"
@@ -433,11 +610,32 @@ def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
     return _write_and_verify(jp, j, client, ann_path, before, req)
 
 
+def _same_destination(j,client):
+    if j.get('cvat_url') and j['cvat_url'] != client.base:
+        raise _err(409,'CVAT_URL_CHANGED','Địa chỉ CVAT khác lần gửi. Chọn lại đúng máy chủ trước khi đối soát/hoàn tác.')
+    if (j.get('organization') or '') != (getattr(client,'organization','') or ''):
+        raise _err(409,'CVAT_ORG_CHANGED','Organization khác lần gửi. Chọn lại đúng organization trước khi đối soát/hoàn tác.')
+
+
 def reconcile(root: Path, dataset_id: str, plan_id: str, client: Client) -> Dict[str, Any]:
     jp = _journal_path(root, dataset_id, plan_id)
     if not jp.is_file():
         raise _err(404, "CVAT_NO_JOURNAL", "Chưa có lần áp dụng nào cho kế hoạch này")
     j = DS._read(jp)
+    _same_destination(j,client)
+    if j['phase'] == 'undone':
+        return j
+    if j['phase'] in ('undo_pending','undo_unknown'):
+        after = client.get(j['ann_path'])
+        by_id = {s['id']:s for s in after.get('shapes') or []}
+        remaining = [s for s in j.get('created') or [] if s['id'] in by_id]
+        if not remaining:
+            _phase(jp,j,'undone','Đối soát: các shape của lần gửi đã được xóa; không gửi lại yêu cầu xóa.')
+        elif len(remaining) == len(j.get('created') or []) and all(_content_key(by_id[s['id']]) == _content_key(s) for s in remaining):
+            _phase(jp,j,'verified','Đối soát: hoàn tác chưa có hiệu lực, các shape còn nguyên; có thể yêu cầu hoàn tác lại.')
+        else:
+            _phase(jp,j,'undo_unknown','Hoàn tác chỉ xong một phần hoặc shape đã đổi; kiểm tra CVAT, không tự xóa tiếp.')
+        return j
     if "ann_path" not in j:
         raise _err(409, "CVAT_NOTHING_TO_RECONCILE", f"Lần áp dụng dừng ở bước {j['phase']}: {j.get('message')}")
     return reconcile_journal(jp, j, client)
@@ -448,6 +646,7 @@ def undo(root: Path, dataset_id: str, plan_id: str, client: Client) -> Dict[str,
     if not jp.is_file():
         raise _err(404, "CVAT_NO_JOURNAL", "Chưa có lần áp dụng nào cho kế hoạch này")
     j = DS._read(jp)
+    _same_destination(j,client)
     if j["phase"] != "verified" or not j.get("created"):
         raise _err(409, "CVAT_UNDO_NOT_ALLOWED", f"Chỉ hoàn tác được lần áp dụng đã xác minh (hiện: {j['phase']})")
     cur = client.get(j["ann_path"])
