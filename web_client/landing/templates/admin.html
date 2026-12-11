@@ -566,7 +566,7 @@
   .cms-ann-title { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .cms-ann-body { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; line-height: 1.45; }
   .cms-member-row {
-    display: grid; grid-template-columns: 1.1fr .8fr 1.2fr; gap: 8px; align-items: center;
+    display: grid; grid-template-columns: 1.1fr .8fr; gap: 8px; align-items: center;
     padding: 8px; border: 1.5px solid #cbd5e1; border-radius: 4px; background: #fffdf7;
   }
   @media (max-width: 760px) { .cms-member-row { grid-template-columns: 1fr; } }
@@ -1170,7 +1170,8 @@
               </div>
 
               <div>
-                <span class="label">Chương 1 — 5 Thành viên Team A-005 (Họ tên · Mã học viên · Đường dẫn ảnh)</span>
+                <span class="label">Chương 1 — Thành viên Team A-005</span>
+                <p class="cms-ann-body">Tên và ảnh lấy từ mục Thành viên trên landing page. Bạn có thể sửa mã học viên tại đây.</p>
                 <div id="cms-tr-members" style="display:grid;gap:7px"></div>
               </div>
 
@@ -3110,11 +3111,10 @@
     const memBox = $('cms-tr-members');
     if (memBox) {
       const members = Array.isArray(tr.members) && tr.members.length ? tr.members : [];
-      memBox.innerHTML = members.map((m, i) => `<div class="cms-member-row" data-mi="${i}">
-        <input class="input" data-mf="name" value="${esc(m.name || '')}" placeholder="Họ và tên">
-        <input class="input" data-mf="code" value="${esc(m.code || m.student_id || '')}" placeholder="Mã học viên">
-        <input class="input" data-mf="photo" value="${esc(m.photo || '')}" placeholder="/static/team/...">
-      </div>`).join('');
+      memBox.innerHTML = members.map((m) => `<label class="cms-member-row" data-mid="${esc(m.id)}">
+        <span>${esc(m.name || '')}</span>
+        <input class="input" data-mf="code" value="${esc(m.code || '')}" placeholder="Mã học viên">
+      </label>`).join('');
     }
     if ($('cms-tr-leader-title')) $('cms-tr-leader-title').value = tr.leader_title || '';
     if ($('cms-tr-leader-name')) $('cms-tr-leader-name').value = tr.leader_name || '';
@@ -3298,10 +3298,8 @@
       e.preventDefault();
       const members = [];
       document.querySelectorAll('#cms-tr-members .cms-member-row').forEach(row => {
-        const name = (row.querySelector('[data-mf="name"]')?.value || '').trim();
         const code = (row.querySelector('[data-mf="code"]')?.value || '').trim();
-        const photo = (row.querySelector('[data-mf="photo"]')?.value || '').trim();
-        if (name) members.push({ name, code, photo });
+        if (row.dataset.mid) members.push({ id: row.dataset.mid, code });
       });
       const tribute = {
         enabled: !!$('cms-tr-enabled')?.checked,

@@ -4,6 +4,24 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const qrEntry = ['scan', 'qr'].includes(new URLSearchParams(location.search).get('from'));
   const mobileQrIntro = qrEntry && matchMedia('(max-width: 860px) and (pointer: coarse)').matches;
+  const cmsReady = window.acvTribute?.fetchCms(false) || Promise.resolve(null);
+  const LETTER_SEEN = 'acv_landing_tribute_seen';
+
+  function landingLetterSeen() {
+    try { return localStorage.getItem(LETTER_SEEN) === '1'; } catch { return false; }
+  }
+
+  async function showFirstLandingLetter() {
+    if (landingLetterSeen()) return;
+    const cms = await cmsReady;
+    if (!cms?.tribute || cms.tribute.enabled === false || landingLetterSeen()) return;
+    await new Promise((done) => {
+      window.acvTribute.open({ scope: 'landing', cms, onFinished: done }).then((opened) => {
+        if (!opened) return done();
+        try { localStorage.setItem(LETTER_SEEN, '1'); } catch {}
+      }, done);
+    });
+  }
 
   /* ---------- Haptic engine dùng chung (Android vibrate + iOS 17.4+ Taptic 2 công tắc độc lập) ---------- */
   const HAPTIC = (window.__m31Haptic = (() => {
@@ -68,15 +86,15 @@
   });
 
   /* ---------- Crack The Egg intro preloader (loading + chạm trứng đập nhanh + búa đập vỡ) ---------- */
-  (function runIntro() {
+  const landingIntroDone = new Promise((done) => {
     const splash = $('intro-splash');
-    if (!splash) return;
+    if (!splash) { done(); return; }
     const choices = $('intro-choices');
     function showQrChoices() {
       splash.classList.add('is-qr-entry');
       splash.setAttribute('aria-label', 'Điều hướng AutoCVAT');
       choices.hidden = false;
-      const dismiss = () => splash.remove();
+      const dismiss = () => { splash.remove(); done(); };
       const showSection = (id) => {
         dismiss();
         $(id)?.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' });
@@ -105,13 +123,39 @@
         });
       }
     }
-    if (qrEntry && choices && !mobileQrIntro) return showQrChoices();
-    const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    const isReload = (navEntry && navEntry.type === 'reload') || (performance.navigation && performance.navigation.type === 1);
-    if (!mobileQrIntro && (reduce || window.acvPageLoad?.entering || (!isReload && sessionStorage.getItem('acq_intro_seen') === '1'))) {
-      splash.remove();
+
+    function finishIntro() {
+      if (qrEntry && choices) splash.style.display = 'none';
+      else splash.remove();
+      showFirstLandingLetter().finally(() => {
+        if (qrEntry && choices) {
+          splash.classList.remove('is-done');
+          splash.style.removeProperty('display');
+          showQrChoices();
+        } else {
+          done();
+        }
+      });
+    }
+
+    if (qrEntry && choices && !mobileQrIntro && landingLetterSeen()) return showQrChoices();
+    if (window.acvPageLoad?.entering) {
+      splash.style.display = 'none';
+      document.addEventListener('DOMContentLoaded', () => {
+        const transition = document.querySelector('.acv-page-transition');
+        if (!transition) return finishIntro();
+        const observer = new MutationObserver(() => {
+          if (transition.isConnected) return;
+          observer.disconnect();
+          finishIntro();
+        });
+        observer.observe(document.body, { childList: true });
+      }, { once: true });
       return;
     }
+    const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    const isReload = (navEntry && navEntry.type === 'reload') || (performance.navigation && performance.navigation.type === 1);
+    if (!mobileQrIntro && (reduce || (!isReload && sessionStorage.getItem('acq_intro_seen') === '1'))) return finishIntro();
     sessionStorage.setItem('acq_intro_seen', '1');
     const fill = $('intro-fill'), pct = $('intro-pct'), msg = $('intro-msg');
     const runners = $('intro-runners'), pack = $('runner-pack');
@@ -142,9 +186,9 @@
     function close() {
       if (closed) return;
       closed = true;
-      if (mobileQrIntro && choices) return showQrChoices();
+      if (mobileQrIntro && choices && landingLetterSeen()) return showQrChoices();
       splash.classList.add('is-done');
-      setTimeout(() => splash.remove(), 400);
+      setTimeout(finishIntro, reduce ? 0 : 400);
     }
     const skip = $('intro-skip');
     if (skip) skip.addEventListener('click', () => { trackClick('Bỏ qua intro', true); close(); });
@@ -231,7 +275,7 @@
       }
     }
     requestAnimationFrame(step);
-  })();
+  });
 
   /* ---------- luôn cuộn về đầu trang khi load lại ---------- */
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -705,16 +749,6 @@
   })();
 
   /* ---------- Screen Tips button, Mobile First-Visit Auto-Tips & 3D Simulator Quest on Landing ---------- */
-  const loadLandingCms = async () => {
-    if (window.acvCmsData) return window.acvCmsData;
-    try {
-      const r = await fetch('/api/cms/public', { cache: 'no-store' });
-      const d = await r.json();
-      if (r.ok && d) window.acvCmsData = d.cms || d;
-    } catch {}
-    return window.acvCmsData || null;
-  };
-  const cmsReady = loadLandingCms();
   const tipsBtn = $('btn-landing-tips');
   if (tipsBtn) {
     tipsBtn.addEventListener('click', async () => {
@@ -727,33 +761,18 @@
   (function autoStartMobileLandingTips() {
     const isMobile = matchMedia('(max-width: 860px)').matches || matchMedia('(pointer: coarse)').matches;
     if (!isMobile) return;
-    let started = false;
-    const tryStart = async () => {
-      if (started) return;
-      if ($('intro-splash')) return; // chờ màn intro / lựa chọn QR đóng hoàn toàn
+    landingIntroDone.then(async () => {
       const cms = await cmsReady;
       const resetEp = Math.max(1, Number((cms && cms.tips_reset_epoch) || 0));
       const seenEp = Number(localStorage.getItem('acv_landing_mobile_tips_ep') || 0);
-      if (seenEp >= resetEp) { started = true; return; }
-      started = true;
+      if (seenEp >= resetEp) return;
       try { localStorage.setItem('acv_landing_mobile_tips_ep', String(resetEp)); } catch {}
       setTimeout(() => {
         if (window.acvScreenTips && !$('intro-splash')) {
           window.acvScreenTips.start('landing');
         }
       }, 480);
-    };
-    if (!$('intro-splash')) {
-      tryStart();
-    } else if ('MutationObserver' in window) {
-      const mo = new MutationObserver(() => {
-        if (!$('intro-splash')) {
-          mo.disconnect();
-          tryStart();
-        }
-      });
-      mo.observe(document.body, { childList: true });
-    }
+    });
   })();
   const qParam = new URLSearchParams(location.search).get('quest');
   const archEl = $('arch');

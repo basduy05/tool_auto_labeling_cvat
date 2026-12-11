@@ -14,6 +14,7 @@
   padding: 20px;
   font-family: Manrope, system-ui, -apple-system, sans-serif;
   overflow: auto;
+  overscroll-behavior: contain;
   animation: trbFadeIn .42s cubic-bezier(.22, 1, .36, 1);
 }
 .trb-backdrop.is-closing {
@@ -577,8 +578,10 @@
   box-shadow: 1.5px 1.5px 0 #000000;
 }
 .trb-member-img {
+  position: relative;
   width: 128px;
-  height: 128px;
+  max-width: 100%;
+  aspect-ratio: 1;
   margin: 0 auto 14px;
   border-radius: 9px;
   border: 2px solid #000000;
@@ -587,6 +590,8 @@
   background: #fef08a;
 }
 .trb-member-img img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -597,7 +602,7 @@
   font-weight: 800;
   color: #0f172a;
   line-height: 1.25;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   letter-spacing: -.2px;
 }
 .trb-member-code {
@@ -683,6 +688,7 @@
   gap: 12px;
 }
 .trb-sig-avt {
+  position: relative;
   width: 46px;
   height: 46px;
   border-radius: 7px;
@@ -691,7 +697,8 @@
   background: #fbbf24;
   flex: none;
 }
-.trb-sig-avt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trb-sig-avt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.trb-photo-initials { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; }
 .trb-sig-name { font-size: 15.5px; font-weight: 800; color: #0f172a; display: block; }
 .trb-sig-role { font-size: 13px; font-weight: 700; color: #64748b; display: block; }
 .trb-sig-pill {
@@ -812,12 +819,20 @@
 @media (max-width: 860px) {
   .trb-stage { padding: 18px 16px; }
   .trb-members { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .trb-member-img { width: 88px; height: 88px; }
+  .trb-member-img { width: 88px; }
   .trb-member-name { white-space: normal; font-size: 14px; }
-  .trb-member:last-child { grid-column: 1 / -1; max-width: 220px; margin: 0 auto; width: 100%; }
+  .trb-member:last-child:nth-child(odd) { grid-column: 1 / -1; max-width: 220px; margin: 0 auto; width: 100%; }
   .trb-partner-banner img { height: 84px; }
   .trb-env-partner img { height: 78px; }
   .trb-invite-partner-top img { height: 72px; }
   .trb-invite-team-foot img { height: 56px; }
   .trb-team-logo { width: 56px; height: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trb-backdrop, .trb-backdrop * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

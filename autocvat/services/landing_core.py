@@ -110,6 +110,13 @@ DEFAULT_TEAM = [
 
 
 _OLD_LEADER_MSG_PREFIX = "Thay mặt Team A-005 (Crack The Egg), tôi xin gửi lời cảm ơn chân thành nhất"
+DEFAULT_TRIBUTE_CODES = {
+    "duy": "2A202603192",
+    "nhatanh": "2A202603183",
+    "cuong": "2A202603040",
+    "hung": "2A202603240",
+    "kien": "2A202603216",
+}
 
 
 def _default_cms() -> dict:
@@ -127,13 +134,7 @@ def _default_cms() -> dict:
         "tribute": {
             "enabled": True,
             "require_setup": True,
-            "members": [
-                {"name": "Nguyễn Bá Duy", "code": "2A202603192", "photo": "/static/team/duy.jpg"},
-                {"name": "Hoàng Nhật Anh", "code": "2A202603183", "photo": "/static/team/nhatanh.jpg"},
-                {"name": "Nguyễn Đức Cường", "code": "2A202603040", "photo": "/static/team/cuong.jpg"},
-                {"name": "Phạm Mạnh Hùng", "code": "2A202603240", "photo": "/static/team/hung.jpg"},
-                {"name": "Đỗ Huy Kiên", "code": "2A202603216", "photo": "/static/team/kien.jpg"},
-            ],
+            "members": [{"id": mid, "code": code} for mid, code in DEFAULT_TRIBUTE_CODES.items()],
             "leader_name": "Nguyễn Bá Duy",
             "leader_title": "Đôi lời cảm ơn gửi Vingroup, VinUniversity & AI Thực Chiến",
             "leader_msg": "Thay mặt các bạn trong nhóm A-005 (Crack The Egg), em xin gửi lời cảm ơn chân thành tới Vingroup, Trường Đại học VinUniversity và chương trình AI Thực Chiến (AI in Action).\nTrước khi tham gia chương trình, tụi em chủ yếu mới dừng ở lý thuyết. Nhờ có cơ hội được chạm vào bài toán thật và dữ liệu thật, em cùng các bạn mới hiểu rõ hơn khi đưa AI ra thực tế sẽ vướng ở đâu và cần làm cẩn thận từ những điều nhỏ nhất như thế nào. AutoCVAT Studio vẫn còn nhiều điểm có thể hoàn thiện thêm, nhưng đó là toàn bộ tâm huyết mà 5 tụi em đã cố gắng hết sức trong suốt chặng đường vừa qua.",
@@ -1285,6 +1286,25 @@ def public_team(team: list[dict]) -> list[dict]:
             for m in team]
 
 
+def tribute_with_team(tribute: dict, team: list[dict]) -> dict:
+    names = {m["name"].casefold(): m["id"] for m in [*DEFAULT_TEAM, *team]}
+    codes = dict(DEFAULT_TRIBUTE_CODES)
+    for member in tribute.get("members") or []:
+        if not isinstance(member, dict):
+            continue
+        photo = str(member.get("photo") or "")
+        legacy_id = re.fullmatch(r"/static/team/([a-z0-9_-]{1,32})\.jpg", photo)
+        name = str(member.get("name") or "").strip().casefold()
+        mid = member.get("id") or names.get(name) or (legacy_id[1] if legacy_id else None)
+        if isinstance(mid, str):
+            codes[mid] = member.get("code", member.get("student_id", ""))
+    members = [
+        {k: m[k] for k in ("id", "name", "role")} | {"photo": photo_url(m), "code": codes.get(m["id"], "")}
+        for m in team
+    ]
+    return {**tribute, "members": members}
+
+
 def team_rev(team: list[dict]) -> str:
     raw = json.dumps(team, sort_keys=True, ensure_ascii=False).encode("utf-8")
     return hashlib.sha1(raw).hexdigest()[:12]
@@ -1777,10 +1797,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/cms/public":
             with _lock:
                 cms = load_cms()
+                tribute = tribute_with_team(cms["tribute"], load_team())
             active_anns = [a for a in (cms.get("announcements") or []) if a.get("active", True)]
             return self._json({
                 "announcements": active_anns,
-                "tribute": cms.get("tribute") or _default_cms()["tribute"],
+                "tribute": tribute,
                 "tips_overrides": cms.get("tips_overrides") or {},
             })
         if path == "/api/me":
@@ -1835,7 +1856,8 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 st = STORE.load()
                 online_list = get_online(now)
-                t_rev = team_rev(load_team())
+                team = load_team()
+                t_rev = team_rev(team)
             if not admin_configured(st):
                 return self._json({"error": "setup", "setup": True}, 401)
             who_info = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
@@ -1882,6 +1904,9 @@ class Handler(BaseHTTPRequestHandler):
                     item["secret"] = unseal_key(st, k["id"], k.get("secret"))
                 keys_out.append(item)
             t_logs_out = get_tribute_logs() if is_owner else []
+            cms_out = load_cms() if is_owner else {}
+            if cms_out:
+                cms_out["tribute"] = tribute_with_team(cms_out["tribute"], team)
             data = public_status(st)
             data.update(scan_url=f"{self.base()}/s/{st['code']}", target_url=st["target_url"],
                         scan_total=st["scan_total"], denied_total=st["denied_total"],
@@ -1899,7 +1924,7 @@ class Handler(BaseHTTPRequestHandler):
                         roles=all_roles(st),
                         studio_events=get_studio_analytics()[0] if is_owner else [],
                         studio_stats=get_studio_analytics()[1] if is_owner else {},
-                        cms=load_cms() if is_owner else {},
+                        cms=cms_out,
                         tribute_logs=t_logs_out,
                         tribute_user_stats=build_tribute_user_stats(st, t_logs_out) if is_owner else [],
                         you=who_info["label"], you_id=who_info["id"], you_username=_admin_username(who_info) if not who_info.get("is_user_admin") else (who_info.get("username") or ""), you_role=who_info.get("role", "editor"),
@@ -2355,19 +2380,25 @@ class Handler(BaseHTTPRequestHandler):
                             tr[fld] = str(src_t.get(fld) or "").strip()[:mx]
                     if isinstance(src_t.get("members"), list) and src_t["members"]:
                         clean_m = []
-                        for m in src_t["members"][:10]:
-                            if isinstance(m, dict) and str(m.get("name") or "").strip():
+                        for m in src_t["members"][:12]:
+                            if not isinstance(m, dict):
+                                continue
+                            mid = _clean_text(m.get("id"), 32).lower()
+                            code = _clean_text(m.get("code") or m.get("student_id"), 32)
+                            if re.fullmatch(r"[a-z0-9_-]{1,32}", mid):
+                                clean_m.append({"id": mid, "code": code})
+                            elif str(m.get("name") or "").strip():
                                 clean_m.append({
                                     "name": _clean_text(m.get("name"), 60),
-                                    "code": _clean_text(m.get("code") or m.get("student_id"), 32),
-                                    "photo": _clean_text(m.get("photo"), 180) or "/static/team/duy.jpg",
+                                    "code": code,
+                                    "photo": _clean_text(m.get("photo"), 180),
                                 })
                         if clean_m:
                             tr["members"] = clean_m
                     cms["tribute"] = tr
                     save_cms(cms)
                     append_audit(caller["label"], caller.get("role", "owner"), "Cập nhật nội dung Tri ân", f"Bật={tr['enabled']}, Setup={tr['require_setup']}", now)
-                    return self._json({"ok": True, "cms": cms})
+                    return self._json({"ok": True, "cms": dict(cms, tribute=tribute_with_team(tr, load_team()))})
                 if kind == "tips":
                     if isinstance(body.get("tips_overrides"), dict):
                         clean_t = {}
@@ -3118,7 +3149,7 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "text/javascript; charset=utf-8"
         body = p.read_bytes()
         total_len = len(body)
-        cacheable = (rel.startswith(f"{AVATAR_PREVIEWS}/") or rel.startswith("tribute/")
+        cacheable = (rel.startswith(f"{AVATAR_PREVIEWS}/") or rel.startswith(("tribute/", "team/"))
                      or (rel.startswith("fonts/") and p.suffix == ".woff2")
                      or rel in {"page-transition.css", "page-transition.js"})
         rng = self.headers.get("Range") or ""

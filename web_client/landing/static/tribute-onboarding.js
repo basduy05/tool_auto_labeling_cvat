@@ -5,20 +5,21 @@
   const TEAM_LOGO_URL = '/static/tribute/crack-the-egg-v1.webp';
   const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v1.webp';
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
-  const LEADER_PHOTO_URL = '/static/team/duy.jpg';
-  const THEME_AUDIO_URL = '/static/tribute/theme.mp3';
+  const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
 
   let cachedCms = null;
 
   async function fetchCms(force) {
     if (cachedCms && !force) return cachedCms;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 4000);
     try {
-      const r = await fetch('/api/cms/public', { cache: 'no-store' });
+      const r = await fetch('/api/cms/public', { cache: 'no-store', signal: request.signal });
       if (r.ok) {
         cachedCms = await r.json();
         window.acvCmsData = cachedCms;
       }
-    } catch (_) {}
+    } catch (_) {} finally { clearTimeout(timeout); }
     return cachedCms || {};
   }
 
@@ -67,25 +68,28 @@
       } catch (_) {}
     }
 
+    function preloadMusic() {
+      if (audioEl) return;
+      audioEl = new Audio();
+      audioEl.loop = true;
+      audioEl.preload = 'auto';
+      audioEl.src = THEME_AUDIO_URL;
+    }
+
     function startMusic() {
       try {
-        if (!audioEl) {
-          audioEl = new Audio(THEME_AUDIO_URL);
-          audioEl.loop = true;
-          audioEl.preload = 'auto';
-          audioEl.volume = 0.01;
-        }
-        const p = audioEl.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
+        preloadMusic();
+        const el = audioEl;
+        el.muted = muted;
+        el.volume = 0.12;
         clearInterval(fadeTimer);
-        if (muted) { audioEl.volume = 0; return; }
-        const target = 0.34;
-        fadeTimer = setInterval(() => {
-          if (!audioEl || muted) { clearInterval(fadeTimer); return; }
-          const next = Math.min(target, audioEl.volume + 0.022);
-          audioEl.volume = next;
-          if (next >= target) clearInterval(fadeTimer);
-        }, 110);
+        el.play().then(() => {
+          if (audioEl !== el || muted) return;
+          fadeTimer = setInterval(() => {
+            el.volume = Math.min(0.34, el.volume + 0.055);
+            if (el.volume >= 0.34) clearInterval(fadeTimer);
+          }, 80);
+        }).catch(() => {});
       } catch (_) {}
     }
 
@@ -93,7 +97,8 @@
       muted = !muted;
       clearInterval(fadeTimer);
       if (audioEl) {
-        audioEl.volume = muted ? 0 : 0.34;
+        audioEl.muted = muted;
+        audioEl.volume = 0.34;
         if (!muted && audioEl.paused) {
           const p = audioEl.play();
           if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -107,20 +112,30 @@
       if (!audioEl) return;
       const el = audioEl;
       audioEl = null;
+      const release = () => {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+      };
+      if (el.paused || el.muted) {
+        release();
+        return;
+      }
+      let volume = Math.min(el.volume, 0.34);
       const t = setInterval(() => {
         try {
-          if (el.volume <= 0.03) {
-            el.pause();
-            el.currentTime = 0;
+          if (volume <= 0.03) {
+            release();
             clearInterval(t);
           } else {
-            el.volume = Math.max(0, el.volume - 0.05);
+            volume = Math.max(0, volume - 0.05);
+            el.volume = volume;
           }
         } catch (_) { clearInterval(t); }
       }, 70);
     }
 
-    return { playChime, startMusic, toggleMute, stopSmooth, isMuted: () => muted };
+    return { playChime, preloadMusic, startMusic, toggleMute, stopSmooth, isMuted: () => muted };
   }
 
   function buildMotesHtml() {
@@ -166,14 +181,16 @@
 
   function openTribute(opts) {
     const o = opts || {};
-    if (document.getElementById('modal-tribute')) return;
+    if (document.getElementById('modal-tribute')) return Promise.resolve(false);
     const isReplay = Boolean(o.replay);
+    const isLanding = o.scope === 'landing';
+    const canDismiss = isReplay || isLanding;
     const userName = o.userName || 'bạn';
     const onFinished = typeof o.onFinished === 'function' ? o.onFinished : null;
     const preloadedImages = new Map();
 
     function preloadImage(url, priority = 'low') {
-      if (preloadedImages.has(url)) return;
+      if (!url || preloadedImages.has(url)) return;
       const img = new Image();
       img.fetchPriority = priority;
       img.src = url;
@@ -184,15 +201,12 @@
     preloadImage(PARTNER_LOGO_URL, 'high');
     preloadImage(TEAM_LOGO_URL, 'high');
 
-    fetchCms(true).then((cms) => {
+    return (o.cms ? Promise.resolve(o.cms) : fetchCms(true)).then((cms) => {
+      if (document.getElementById('modal-tribute')) return false;
       const tr = (cms && cms.tribute) || {};
-      const members = Array.isArray(tr.members) && tr.members.length ? tr.members : [
-        { name: 'Nguyễn Bá Duy', code: '2A202603192', photo: LEADER_PHOTO_URL },
-        { name: 'Hoàng Nhật Anh', code: '2A202603183', photo: '/static/team/nhatanh.jpg' },
-        { name: 'Nguyễn Đức Cường', code: '2A202603040', photo: '/static/team/cuong.jpg' },
-        { name: 'Phạm Mạnh Hùng', code: '2A202603240', photo: '/static/team/hung.jpg' },
-        { name: 'Đỗ Huy Kiên', code: '2A202603216', photo: '/static/team/kien.jpg' },
-      ];
+      const members = Array.isArray(tr.members) ? tr.members : [];
+      const leader = members.find((m) => m.role === 'leader');
+      const leaderName = tr.leader_name || leader?.name || 'Nguyễn Bá Duy';
       const fmtUser = (s) => String(s || '').replace(/\{user\}/g, userName);
       const audio = createAudioController();
 
@@ -206,6 +220,7 @@
       let chapter = 1;
       let chEnter = 0;
       let slideDir = 'next';
+      let closing = false;
       const chMs = { 1: 0, 2: 0, 3: 0, 4: 0 };
 
       function recordChapterTime() {
@@ -216,12 +231,14 @@
       }
 
       async function closeAndLog(completed) {
+        if (closing) return;
+        closing = true;
         recordChapterTime();
         const totalMs = startedAt ? Math.max(100, Math.round(performance.now() - startedAt)) : 0;
         audio.stopSmooth();
         bg.classList.add('is-closing');
-        setTimeout(() => bg.remove(), 340);
-        if (startedAt) {
+        const removed = new Promise((resolve) => setTimeout(() => { bg.remove(); resolve(); }, 340));
+        if (startedAt && !isLanding) {
           try {
             await fetch('/api/tribute/log', {
               method: 'POST',
@@ -235,7 +252,14 @@
             });
           } catch (_) {}
         }
+        await removed;
         if (onFinished) onFinished({ completed, totalMs, requireSetup: tr.require_setup !== false });
+      }
+
+      function portrait(member, name) {
+        const initials = name.trim().split(/\s+/).slice(-2).map((part) => part[0]).join('').toUpperCase();
+        const img = member?.photo ? `<img src="${esc(member.photo)}" alt="${esc(name)}" decoding="async" onerror="this.remove()">` : '';
+        return `<span class="trb-photo-initials" aria-hidden="true">${esc(initials)}</span>${img}`;
       }
 
       /* ---------- STAGE 0: NATURAL TEXTURED PAPER ENVELOPE ---------- */
@@ -298,7 +322,7 @@
               <button type="button" class="trb-open-btn" id="trb-open-letter-btn">Mở thư →</button>
             </div>
           </div>
-          ${isReplay ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-env-close">Đóng</button>` : ''}`;
+          ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-env-close">Đóng</button>` : ''}`;
 
         const wrap = bg.querySelector('#trb-env-wrap');
         setTimeout(() => { if (wrap && wrap.isConnected) wrap.classList.add('is-floating'); }, 980);
@@ -312,6 +336,7 @@
           audio.playChime('open');
           audio.startMusic();
           setTimeout(() => {
+            if (closing) return;
             startedAt = performance.now();
             chEnter = startedAt;
             chapter = 1;
@@ -337,18 +362,18 @@
               <div class="trb-team-logo"><img src="${TEAM_LOGO_URL}" width="256" height="256" decoding="async" alt="Crack The Egg"></div>
               <div>
                 <h2 class="trb-h1" style="margin-bottom:4px">Team A-005 · <mark>Crack The Egg</mark></h2>
-                <p class="trb-lead" style="margin-bottom:0">5 tụi em đã cùng nhau mày mò, thử sai rồi sửa lại từng chút một để làm nên AutoCVAT Studio.</p>
+                <p class="trb-lead" style="margin-bottom:0">Tụi em đã cùng nhau mày mò, thử sai rồi sửa lại từng chút một để làm nên AutoCVAT Studio.</p>
               </div>
             </div>
             <div class="trb-members">
-              ${members.map((m, i) => {
-                const isLead = m.role === 'leader' || i === 0;
+              ${members.map((m) => {
+                const isLead = m.role === 'leader';
                 return `
                 <div class="trb-member ${isLead ? 'is-leader' : ''}">
                   <span class="trb-member-role">${isLead ? 'Leader' : 'Member'}</span>
-                  <div class="trb-member-img"><img src="${esc(m.photo || LEADER_PHOTO_URL)}" decoding="async" alt="${esc(m.name)}"></div>
+                  <div class="trb-member-img">${portrait(m, m.name)}</div>
                   <div class="trb-member-name">${esc(m.name)}</div>
-                  <span class="trb-member-code">${esc(m.code || '')}</span>
+                  ${m.code ? `<span class="trb-member-code">${esc(m.code)}</span>` : ''}
                 </div>`;
               }).join('')}
             </div>`;
@@ -363,10 +388,10 @@
               <div class="trb-letter-body">${renderParagraphs(tr.leader_msg || '')}</div>
               <div class="trb-letter-sig">
                 <div class="trb-sig-who">
-                  <span class="trb-sig-avt"><img src="${LEADER_PHOTO_URL}" decoding="async" alt="${esc(tr.leader_name || 'Nguyễn Bá Duy')}"></span>
+                  <span class="trb-sig-avt">${portrait(leader, leaderName)}</span>
                   <span>
-                    <strong class="trb-sig-name">${esc(tr.leader_name || 'Nguyễn Bá Duy')}</strong>
-                    <small class="trb-sig-role">Leader · Team A-005 · 2A202603192</small>
+                    <strong class="trb-sig-name">${esc(leaderName)}</strong>
+                    <small class="trb-sig-role">Leader · Team A-005${leader?.code ? ` · ${esc(leader.code)}` : ''}</small>
                   </span>
                 </div>
                 <span class="trb-sig-pill">AI Thực Chiến · VinUniversity</span>
@@ -425,10 +450,10 @@
             <div class="trb-chapter ${slideDir === 'prev' ? 'dir-prev' : 'dir-next'}">${content}</div>
             <div class="trb-foot">
               <button type="button" class="trb-btn" id="trb-prev" ${chapter === 1 ? 'disabled' : ''}>← Quay lại</button>
-              <button type="button" class="trb-btn is-primary" id="trb-next">${chapter < 4 ? 'Tiếp tục →' : 'Bắt đầu khám phá Studio →'}</button>
+              <button type="button" class="trb-btn is-primary" id="trb-next">${chapter < 4 ? 'Tiếp tục →' : isLanding ? 'Khám phá trang giới thiệu →' : 'Bắt đầu khám phá Studio →'}</button>
             </div>
           </div>
-          ${isReplay ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-close-btn">Đóng</button>` : ''}`;
+          ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-close-btn">Đóng</button>` : ''}`;
 
         bg.querySelector('#trb-audio-toggle').onclick = () => {
           const m = audio.toggleMute();
@@ -465,8 +490,9 @@
 
       document.body.appendChild(bg);
       renderEnvelope();
-      members.forEach((member) => preloadImage(member.photo || LEADER_PHOTO_URL));
-      preloadImage(LEADER_PHOTO_URL);
+      members.forEach((member) => preloadImage(member.photo));
+      audio.preloadMusic();
+      return true;
     });
   }
 
