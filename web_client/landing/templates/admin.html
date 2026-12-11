@@ -167,6 +167,9 @@
   .sched-now b { font-size: 15px; font-variant-numeric: tabular-nums; }
   .sched-now.live { background: #dcfce7; } .sched-now.wait { background: #fef3c7; } .sched-now.over { background: #fee2e2; }
   .sched-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+  .sched-unlimited { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 800; }
+  .sched-unlimited input { accent-color: var(--ink); }
+  #duration:disabled { opacity: .5; }
 
   .keys { list-style: none; display: grid; gap: 6px; margin-bottom: 10px; }
   .account-scroll { max-height: min(474px, 65vh); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -875,10 +878,11 @@
                 <div class="sched-now" id="sched-now">Không có lịch — mở/đóng theo công tắc.</div>
                 <form class="sched-form" id="sched-form">
                   <label><span class="label">Chờ mở (phút)</span>
-                    <input class="input" id="delay" type="number" min="0" step="0.5" value="1"></label>
+                    <input class="input" id="delay" type="number" min="0" step="0.5" value="1" required></label>
                   <label><span class="label">Mở trong (phút)</span>
-                    <input class="input" id="duration" type="number" min="0" step="0.5" value="5"></label>
+                    <input class="input" id="duration" type="number" min="0.5" step="0.5" value="5" required></label>
                   <button class="btn btn-primary btn-sm" type="submit" style="height:38px">Bắt đầu</button>
+                  <label class="sched-unlimited"><input id="sched-unlimited" type="checkbox"> Mở vô hạn</label>
                 </form>
                 <div class="quick">
                   <button class="btn btn-secondary btn-sm" data-sched="0,3">Mở 3p</button>
@@ -1797,6 +1801,7 @@
     const firstLoad = current?.you_id !== s.you_id || current?.you_role !== s.you_role;
     if (firstLoad && !$('modal-key-info').hidden) closeKeyInfoModal();
     if (firstLoad) closeUserProfile();
+    if (firstLoad) setScheduleUnlimited(s.enabled && !s.close_at);
     current = s;
     const map = { open: ['online', 'Đang mở'], full: ['offline', 'Hết lượt'], closed: ['offline', 'Đã đóng'], scheduled: ['', 'Chờ mở'], expired: ['offline', 'Hết giờ'] };
     $('dot').className = 'status-dot ' + map[s.state][0];
@@ -1804,8 +1809,8 @@
     $('qr-frame').classList.toggle('is-off', s.state !== 'open');
     $('stamp').textContent = { full: 'HẾT LƯỢT', scheduled: 'CHỜ MỞ', expired: 'HẾT GIỜ' }[s.state] || 'ĐÃ ĐÓNG';
     $('enabled').checked = s.enabled;
-    $('enabled-hint').textContent = s.enabled
-      ? 'Đang bật — quét sẽ chuyển tới GitHub' + (s.state === 'full' ? ' (nhưng đã hết lượt)' : '')
+    $('enabled-hint').textContent = s.state === 'scheduled' ? 'Đang bật · Chờ đến giờ hẹn để cho phép quét'
+      : s.enabled ? 'Đang bật — quét sẽ chuyển tới GitHub' + (s.state === 'full' ? ' (nhưng đã hết lượt)' : '')
       : 'Đang tắt — quét sẽ thấy trang "Mã QR đang tạm đóng"';
     if (document.activeElement !== $('limit')) $('limit').value = s.limit;
     document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === s.count_mode);
@@ -2820,27 +2825,46 @@
 
   const pad = n => String(n).padStart(2, '0');
   const fmt = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s); };
+  let refreshedScheduleBoundary = '';
   function schedTick() {
     if (!current) return;
     const box = $('sched-now'), fSum = $('fold-sched-sum'), t = (Date.now() + offset) / 1000, s = current;
+    const waiting = s.open_at && t < s.open_at;
+    const expired = s.close_at && t >= s.close_at;
+    const full = s.limit > 0 && s.remaining === 0;
+    const unlimited = !s.close_at;
     box.className = 'sched-now';
-    if (fSum) fSum.className = 'fold-sum';
-    if (!s.open_at && !s.close_at) { box.textContent = 'Không có lịch — mã mở/đóng theo công tắc.'; if (fSum) fSum.textContent = 'Không có lịch'; return; }
-    if (s.open_at && t < s.open_at) {
+    fSum.className = 'fold-sum';
+    if (!s.enabled) {
+      box.textContent = 'QR đang tắt. Bật công tắc để cho phép quét.';
+      fSum.textContent = 'Đã tắt';
+      return;
+    }
+    if (waiting) {
+      const countdown = fmt(s.open_at - t);
       box.classList.add('wait');
-      box.innerHTML = `Mã sẽ hiện sau <b>${fmt(s.open_at - t)}</b>` + (s.close_at ? ` · mở trong ${fmt(s.close_at - s.open_at)}` : '');
-      if (fSum) { fSum.classList.add('is-wait'); fSum.textContent = `Chờ mở · ${fmt(s.open_at - t)}`; }
-      if (s.open_at - t < 0.3) refresh();
-    } else if (s.close_at && t < s.close_at) {
-      box.classList.add('live');
-      box.innerHTML = `Đang mở · tự đóng sau <b>${fmt(s.close_at - t)}</b>`;
-      if (fSum) { fSum.classList.add('is-live'); fSum.textContent = `Đang mở · ${fmt(s.close_at - t)}`; }
-      if (s.close_at - t < 0.3) refresh();
-    } else if (s.close_at) {
+      box.innerHTML = `Mã sẽ hiện sau <b>${countdown}</b>` + (unlimited ? ' · Sau đó mở vô hạn' : ` · mở trong ${fmt(s.close_at - s.open_at)}`);
+      fSum.classList.add('is-wait');
+      fSum.textContent = `Chờ mở · ${countdown}${unlimited ? ' · Vô hạn' : ''}`;
+    } else if (expired) {
       box.classList.add('over');
       box.textContent = 'Phiên quét đã kết thúc. Bấm "Bắt đầu" để mở phiên mới hoặc "Xoá lịch".';
-      if (fSum) { fSum.classList.add('is-over'); fSum.textContent = 'Đã hết giờ'; }
-    } else { box.classList.add('live'); box.textContent = 'Đang mở · không tự đóng.'; if (fSum) { fSum.classList.add('is-live'); fSum.textContent = 'Đang mở'; } }
+      fSum.classList.add('is-over');
+      fSum.textContent = 'Đã hết giờ';
+    } else {
+      const label = full ? 'Hết lượt quét' : 'Đang mở';
+      const duration = unlimited ? 'không hẹn giờ tự đóng' : `tự đóng sau <b>${fmt(s.close_at - t)}</b>`;
+      box.classList.add(full ? 'over' : 'live');
+      box.innerHTML = `${label} · ${duration}` + (unlimited && s.limit ? ` · Giới hạn ${s.limit} ${s.count_mode === 'device' ? 'thiết bị' : 'lượt quét'}` : '');
+      fSum.classList.add(full ? 'is-over' : 'is-live');
+      fSum.textContent = `${label} · ${unlimited ? 'Vô hạn' : fmt(s.close_at - t)}`;
+    }
+    const boundary = expired && s.state !== 'expired' ? `close:${s.close_at}`
+      : !waiting && s.state === 'scheduled' ? `open:${s.open_at}` : '';
+    if (boundary && boundary !== refreshedScheduleBoundary) {
+      refreshedScheduleBoundary = boundary;
+      refresh();
+    }
   }
   setInterval(schedTick, 500);
   function siteTick() {
@@ -2900,13 +2924,26 @@
   });
   $('btn-site-clear-timer').onclick = () => updateSite({ clear_timer: true }, 'Đã xoá đếm ngược');
   $('btn-site-open-now').onclick = () => updateSite({ site_mode: 'open', clear_timer: true }, 'Đã mở công khai Landing Page');
-  async function schedule(body, msg) {
-    try { await api('/api/admin/schedule', body); await refresh(); toast(msg); } catch (e) { toast('Lỗi: ' + e.message); }
+  function setScheduleUnlimited(unlimited) {
+    $('sched-unlimited').checked = unlimited;
+    $('duration').disabled = unlimited;
   }
+  async function schedule(body, msg) {
+    try {
+      const state = await api('/api/admin/schedule', body);
+      setScheduleUnlimited(state.enabled && !state.close_at);
+      await refresh();
+      toast(msg);
+    } catch (e) { toast('Lỗi: ' + e.message); }
+  }
+  $('sched-unlimited').addEventListener('change', (e) => setScheduleUnlimited(e.target.checked));
   $('sched-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const d = parseFloat($('delay').value) || 0, m = parseFloat($('duration').value) || 0;
-    schedule({ delay_min: d, duration_min: m }, d ? `Đếm ngược ${d} phút rồi mở` : 'Đã mở mã');
+    const delay = $('delay').valueAsNumber;
+    const unlimited = $('sched-unlimited').checked;
+    const duration = unlimited ? 0 : $('duration').valueAsNumber;
+    const timing = delay ? `Đã hẹn mở sau ${delay} phút` : 'Đã mở mã';
+    schedule({ delay_min: delay, duration_min: duration }, `${timing} · ${unlimited ? 'vô hạn' : `${duration} phút`}`);
   });
   document.querySelectorAll('[data-sched]').forEach(b => b.onclick = () => {
     const [d, m] = b.dataset.sched.split(',').map(Number);

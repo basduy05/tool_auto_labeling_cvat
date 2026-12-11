@@ -2987,7 +2987,7 @@ class Handler(BaseHTTPRequestHandler):
                         st["enabled"] = True
                         # Tạo phiên mới và tự đặt lại bộ đếm nhưng giữ nguyên lịch sử
                         sid = int(st.get("session_id") or 1) + 1
-                        dur_txt = f"{dur_min:g}p" if dur_min else "mở"
+                        dur_txt = f"{dur_min:g}p" if dur_min else "mở vô hạn"
                         delay_txt = f"chờ {delay_min:g}p · " if delay_min else ""
                         label = f"Phiên #{sid} · {vn_time(now)[11:16]} ({delay_txt}{dur_txt})"
                         st["session_id"] = sid
