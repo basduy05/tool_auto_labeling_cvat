@@ -2,9 +2,10 @@
 (function () {
   'use strict';
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const TEAM_LOGO_URL = '/static/tribute/crack-the-egg.png';
-  const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide.png?v=2';
-  const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action.png';
+  const TEAM_LOGO_URL = '/static/tribute/crack-the-egg-v1.webp';
+  const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v1.webp';
+  const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
+  const LEADER_PHOTO_URL = '/static/team/duy.jpg';
   const THEME_AUDIO_URL = '/static/tribute/theme.mp3';
 
   let cachedCms = null;
@@ -169,11 +170,24 @@
     const isReplay = Boolean(o.replay);
     const userName = o.userName || 'bạn';
     const onFinished = typeof o.onFinished === 'function' ? o.onFinished : null;
+    const preloadedImages = new Map();
+
+    function preloadImage(url, priority = 'low') {
+      if (preloadedImages.has(url)) return;
+      const img = new Image();
+      img.fetchPriority = priority;
+      img.src = url;
+      preloadedImages.set(url, img);
+      img.decode().catch(() => {});
+    }
+
+    preloadImage(PARTNER_LOGO_URL, 'high');
+    preloadImage(TEAM_LOGO_URL, 'high');
 
     fetchCms(true).then((cms) => {
       const tr = (cms && cms.tribute) || {};
       const members = Array.isArray(tr.members) && tr.members.length ? tr.members : [
-        { name: 'Nguyễn Bá Duy', code: '2A202603192', photo: '/static/team/duy.jpg' },
+        { name: 'Nguyễn Bá Duy', code: '2A202603192', photo: LEADER_PHOTO_URL },
         { name: 'Hoàng Nhật Anh', code: '2A202603183', photo: '/static/team/nhatanh.jpg' },
         { name: 'Nguyễn Đức Cường', code: '2A202603040', photo: '/static/team/cuong.jpg' },
         { name: 'Phạm Mạnh Hùng', code: '2A202603240', photo: '/static/team/hung.jpg' },
@@ -230,7 +244,7 @@
           ${buildMotesHtml()}
           <div class="trb-env-scene" id="trb-env-scene">
             <div class="trb-env-partner">
-              <img src="${PARTNER_LOGO_URL}" alt="Vingroup · VinUniversity · AI in Action">
+              <img src="${PARTNER_LOGO_URL}" width="1080" height="450" decoding="async" alt="Vingroup · VinUniversity · AI in Action">
             </div>
             <div class="trb-env-wrap" id="trb-env-wrap" role="button" tabindex="0" aria-label="Mở lá thư tri ân từ Team A-005">
               <div class="trb-envelope">
@@ -275,7 +289,7 @@
                   </svg>
                 </div>
                 <div class="trb-env-seal" title="Team A-005 · Crack The Egg">
-                  <img src="${TEAM_LOGO_URL}" alt="Crack The Egg">
+                  <img src="${TEAM_LOGO_URL}" width="256" height="256" decoding="async" alt="Crack The Egg">
                 </div>
               </div>
             </div>
@@ -320,7 +334,7 @@
           content = `
             <div class="trb-eyebrow">CHƯƠNG 01 / 04 · ĐỘI NGŨ PHÁT TRIỂN</div>
             <div class="trb-team-head">
-              <div class="trb-team-logo"><img src="${TEAM_LOGO_URL}" alt="Crack The Egg"></div>
+              <div class="trb-team-logo"><img src="${TEAM_LOGO_URL}" width="256" height="256" decoding="async" alt="Crack The Egg"></div>
               <div>
                 <h2 class="trb-h1" style="margin-bottom:4px">Team A-005 · <mark>Crack The Egg</mark></h2>
                 <p class="trb-lead" style="margin-bottom:0">5 tụi em đã cùng nhau mày mò, thử sai rồi sửa lại từng chút một để làm nên AutoCVAT Studio.</p>
@@ -332,7 +346,7 @@
                 return `
                 <div class="trb-member ${isLead ? 'is-leader' : ''}">
                   <span class="trb-member-role">${isLead ? 'Leader' : 'Member'}</span>
-                  <div class="trb-member-img"><img src="${esc(m.photo || '/static/team/duy.jpg')}" alt="${esc(m.name)}"></div>
+                  <div class="trb-member-img"><img src="${esc(m.photo || LEADER_PHOTO_URL)}" decoding="async" alt="${esc(m.name)}"></div>
                   <div class="trb-member-name">${esc(m.name)}</div>
                   <span class="trb-member-code">${esc(m.code || '')}</span>
                 </div>`;
@@ -342,14 +356,14 @@
           content = `
             <div class="trb-eyebrow">CHƯƠNG 02 / 04 · LỜI CẢM ƠN TỪ LEADER</div>
             <div class="trb-partner-banner">
-              <img src="${PARTNER_LOGO_URL}" alt="Vingroup · VinUniversity · AI in Action">
+              <img src="${PARTNER_LOGO_URL}" width="1080" height="450" decoding="async" alt="Vingroup · VinUniversity · AI in Action">
             </div>
             <h2 class="trb-h1" style="font-size:clamp(21px,2.3vw,27px)">${esc(tr.leader_title || 'Đôi lời cảm ơn gửi Vingroup, VinUniversity & AI Thực Chiến')}</h2>
             <div class="trb-letter">
               <div class="trb-letter-body">${renderParagraphs(tr.leader_msg || '')}</div>
               <div class="trb-letter-sig">
                 <div class="trb-sig-who">
-                  <span class="trb-sig-avt"><img src="/static/team/duy.jpg" alt="${esc(tr.leader_name || 'Nguyễn Bá Duy')}"></span>
+                  <span class="trb-sig-avt"><img src="${LEADER_PHOTO_URL}" decoding="async" alt="${esc(tr.leader_name || 'Nguyễn Bá Duy')}"></span>
                   <span>
                     <strong class="trb-sig-name">${esc(tr.leader_name || 'Nguyễn Bá Duy')}</strong>
                     <small class="trb-sig-role">Leader · Team A-005 · 2A202603192</small>
@@ -359,6 +373,7 @@
               </div>
             </div>`;
         } else if (chapter === 3) {
+          preloadImage(TEAM_LOGO_WIDE_URL);
           content = `
             <div class="trb-eyebrow">CHƯƠNG 03 / 04 · TRI ÂN NGƯỜI DẪN ĐƯỜNG</div>
             <h2 class="trb-h1">${esc(tr.mentor_title || 'Cảm ơn anh Mentor Doãn Thái Kiên')}</h2>
@@ -381,12 +396,12 @@
             <div class="trb-invite-box">
               ${buildConfettiHtml()}
               <div class="trb-invite-partner-top">
-                <img src="${PARTNER_LOGO_URL}" alt="Vingroup · VinUniversity · AI in Action">
+                <img src="${PARTNER_LOGO_URL}" width="1080" height="450" decoding="async" alt="Vingroup · VinUniversity · AI in Action">
               </div>
               <h2 class="trb-h1" style="margin-bottom:14px">${fmtTitleWithMark(tr.invite_title || 'Cảm ơn {user} đã ghé thăm AutoCVAT Studio', userName)}</h2>
               <p class="trb-invite-msg">${esc(fmtUser(tr.invite_msg || 'Mời {user} cùng tụi em bắt đầu khám phá nhé!'))}</p>
               <div class="trb-invite-team-foot">
-                <img src="${TEAM_LOGO_WIDE_URL}" alt="Crack The Egg · Team A-005">
+                <img src="${TEAM_LOGO_WIDE_URL}" width="850" height="272" decoding="async" alt="Crack The Egg · Team A-005">
               </div>
             </div>`;
         }
@@ -450,6 +465,8 @@
 
       document.body.appendChild(bg);
       renderEnvelope();
+      members.forEach((member) => preloadImage(member.photo || LEADER_PHOTO_URL));
+      preloadImage(LEADER_PHOTO_URL);
     });
   }
 
