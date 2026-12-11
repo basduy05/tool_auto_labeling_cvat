@@ -80,6 +80,8 @@
         const d = o.dec;
         renderReviewMetrics(element('ace-review-summary'), {quality:d.image?.quality_score,
             values:d.estimates?.values,components:d.estimates?.component_status,available:!d.auto_blocked});
+        appendEffortLabel(element('ace-review-summary'), {effortLabel:d.effort_label,
+            available:!d.auto_blocked, empty:d.image?.n_boxes === 0, stale:ace.image?.image_stale});
         const badge = element('ace-ops-badge');
         badge.textContent = aceRouteBadge(d); badge.dataset.route = d.route || 'none';
         element('ace-ops-why').textContent = aceRouteWhy(d);

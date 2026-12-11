@@ -4,6 +4,7 @@ Fake reference detections; no CVAT writes and no real checkpoint required.
 import base64
 import copy
 import io
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -66,6 +67,19 @@ def test_original_xml_frame_mapping_not_xml_id_no_cvat(env):
     assert len(calls) == 1
     assert (root / X.STORE / s["session_id"] / "original.xml").read_bytes() == body["xml_text"].encode()
     assert not list((root / OPS.STORE).rglob("log.jsonl")), "scoring does not confirm/apply"
+
+
+def test_reopening_old_reference_result_updates_effort_without_rerunning_detector(env):
+    root,_,b64,calls=env
+    session,result=process(env)
+    path=DS._result_path(DS.ds_dir(root,result['dataset_id']),result['image_id'],'annotation')
+    stored=json.loads(path.read_text(encoding='utf-8'))
+    stored['decision']['repair_review_version']=3
+    stored['decision'].pop('effort_label')
+    path.write_text(json.dumps(stored),encoding='utf-8')
+    reopened=X.process_frame(root,session['session_id'],{'job_id':'123','frame':7,'name':'one.png','image_base64':b64})
+    assert reopened['decision']['effort_label']['level']=='low'
+    assert len(calls)==1, 'cached reference detections suffice; no extra inference or CVAT write'
 
 
 def cvat_body(body):

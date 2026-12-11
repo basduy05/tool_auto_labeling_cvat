@@ -1,6 +1,7 @@
     // ---- Shared (widget + standalone app): one distinct message per business outcome / stage / component.
     // HTTP 200 never means "scored": only stages.scoring.status 'ok' | 'no_detection' does.
     const ACE_OUTCOME_VI = {
+        PAL5_PRELABEL_READY: 'PAL5 đã tạo pre-label. Chưa đánh giá; kiểm tra box trước khi xác nhận áp dụng.',
         ANNOTATION_STALE: 'Điểm cũ: cần chấm lại. Chưa đủ cơ sở để kết luận nhãn đúng.',
         SCORED: 'Đã chấm: có điểm từng box và ước lượng công sửa; xem tuyến đề xuất.',
         NO_DETECTION: 'Đã chấm: detector chạy thật và không có detection. Không coi là ảnh sạch, nên vẽ tay.',
@@ -19,7 +20,7 @@
         unsupported: 'chưa hỗ trợ', failed: 'lỗi', error: 'lỗi', not_applicable: 'không áp dụng', running: 'đang chạy'};
     const ACE_COMPONENT_VI = {detector: 'Detector của profile', extractor: 'Bộ trích pre_nms_count', scorer: 'Scorer CLC',
         correction: 'Correction estimator', ops_policy: 'Policy vận hành', annotation_review: 'Chấm annotation bằng CLC',
-        annotation_review_reference:'Đối chiếu model (tùy chọn thử nghiệm)'};
+        annotation_review_reference:'Đối chiếu model (tùy chọn thử nghiệm)', prelabel_generator:'Model tạo pre-label',annotation_evaluator:'Model đánh giá nhãn'};
     const ACE_COMP_STATUS_VI = {ok: 'sẵn sàng', missing: 'thiếu', mismatch: 'sai hash', incompatible: 'không tương thích',
         unavailable: 'chưa sẵn sàng', unknown: 'chưa kiểm tra được'};
     function aceIsScored(res) {
@@ -66,11 +67,42 @@
     const ACE_SCORE_HELP = 'Điểm cao: bộ chấm đánh giá box có khả năng dùng được hơn. Điểm này chưa phải độ chính xác đã đo.';
     const ACE_EFFORT_HELP = 'Một box cần đổi lớp và chỉnh vị trí tính là hai đơn vị sửa. Đây là ước lượng, không phải số phút.';
     const ACE_MODEL_WARNING = 'Đây là đề xuất của mô hình, bạn cần kiểm tra trước khi áp dụng.';
+    const ACE_EFFORT_LEVEL_VI = {low: 'Thấp', medium: 'Vừa', high: 'Cao'};
+    function appendEffortLabel(host, {effortLabel, available = true, empty = false, stale = false} = {}) {
+        if (!host) return;
+        const fmt = (value, digits) => Number(value).toFixed(digits);
+        // All modes use the server's shared total-edit-unit policy; never fall back to expected_fp or a ratio.
+        const valid = effortLabel?.schema_version === 'm31.effort.total_units_label.v1' &&
+            effortLabel.metric === 'total_edit_units' && effortLabel.status === 'available';
+        const level = valid ? effortLabel.level : null;
+        const label = available && !empty && !stale ? ACE_EFFORT_LEVEL_VI[level] : null;
+        const reason = stale ? 'Điểm cũ đã hết hiệu lực sau khi sửa nhãn; cần chấm lại.' :
+            empty ? 'Không có detection; cần kiểm tra toàn ảnh, không coi là công sửa thấp.' :
+            (effortLabel?.reason || 'Chưa đủ dữ liệu cho mức công sửa chung; cần chấm lại.');
+        const note = label ? `Theo tổng ≈ ${fmt(effortLabel.total_edit_units, 1)} thao tác trên nhãn gốc: xóa + đổi lớp + chỉnh vị trí + thêm box. ` +
+            `Ngưỡng chung: Thấp < ${fmt(effortLabel.thresholds.t50, 3)}; Cao ≥ ${fmt(effortLabel.thresholds.t85, 3)}; còn lại Vừa (ngưỡng hiển thị làm tròn). ` +
+            'Cùng đổi lớp và chỉnh vị trí tính 2 thao tác. Ngưỡng từ dự đoán Calib, chưa kiểm chứng bằng công sửa thực tế; không phải số phút. Mọi mức vẫn cần review.' : reason;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'ace-effort-label';
+        wrapper.setAttribute('style', 'grid-column: 1 / -1');
+        wrapper.setAttribute('data-effort-label', 'true');
+        wrapper.setAttribute('data-effort-level', label ? level : 'unavailable');
+        const badge = document.createElement('strong');
+        badge.textContent = 'Công sửa (proxy): ' + (label || 'Chưa có');
+        badge.title = note;
+        wrapper.appendChild(badge);
+        const explanation = document.createElement('div');
+        explanation.className = 'note';
+        explanation.textContent = note;
+        wrapper.appendChild(explanation);
+        if (host.prepend) host.prepend(wrapper);
+        else host.appendChild(wrapper);
+    }
     function renderReviewMetrics(host, {quality, values = {}, components = {}, available = true, reference = false}) {
         if (!host) return;
         host.replaceChildren();
         const items = [
-            ['total', reference ? 'Tổng thao tác gợi ý' : 'Tổng công sửa dự kiến', values.total_edit_units],
+            ['total', 'Tổng công sửa dự kiến', values.total_edit_units],
             ['quality', reference ? 'Điểm khớp model TB' : 'Điểm box trung bình', quality],
             ['delete_boxes', 'Xóa box', values.delete_boxes],
             ['relabel_operations', 'Đổi lớp', values.relabel_operations],

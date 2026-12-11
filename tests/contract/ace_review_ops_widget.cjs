@@ -42,6 +42,7 @@ function setup() {
     const ace = {evalId: 'e1', selection: new Map(), image: null, ops: null};
     const sandbox = {
         console, JSON, Math, Number, Set, Map, Promise, Object, Array, String, encodeURIComponent,
+        document: {createElement: tag => new Node(tag)},
         ace, element, CONFIG: {serverUrl: 'http://127.0.0.1:5000/'}, window: {open: (...a) => posts.push({open: a})},
         el: (tag, text, attrs = {}) => { const n = new Node(tag); if (text != null) n.textContent = text; for (const [k, v] of Object.entries(attrs)) { if (k === 'onclick') n.addEventListener('click', v); else n.setAttribute(k, v); } return n; },
         fmt: (x, n = 2) => x == null ? '—' : Number(x).toFixed(n), status: m => statuses.push(m),

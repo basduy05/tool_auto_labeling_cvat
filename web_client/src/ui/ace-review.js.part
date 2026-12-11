@@ -214,7 +214,7 @@
             `lỗi ${t.by_status.failed} · chưa có prediction ${t.by_status.missing} · ${t.boxes} box (${t.boxes_scored} có điểm). ${t.ops_note || ''}`;
         const table = el('table');
         const head = el('tr');
-        for (const h of ['Ảnh', 'Frame', 'Đề xuất', 'Bản nháp', 'Box', 'Chấm', 'Review']) head.appendChild(el('th', h));
+        for (const h of ['Ảnh', 'Frame', 'Đề xuất', 'Bản nháp', 'Box', 'Công sửa (proxy)', 'Chấm', 'Review']) head.appendChild(el('th', h));
         table.appendChild(head);
         const jobId = state.job?.id || getJobIdFromUrl();
         for (const r of q.rows) {
@@ -233,6 +233,10 @@
             tr.appendChild(el('td', !r.ops_chosen_route ? '—' : `${r.ops_chosen_route}${r.ops_draft_saved ? '' : ' (mặc định)'} · dùng ${r.ops_n_sent}`));
             tr.appendChild(el('td', `${r.n_boxes - (r.n_boxes_removed || 0)}` + (r.n_boxes_removed ? ` · ${r.n_boxes_removed} đã xóa` : '')));
             const scored = r.status === 'ok' || r.status === 'no_detection';
+            const effortCell = el('td');
+            appendEffortLabel(effortCell, {effortLabel:r.effort_label, available:scored,
+                empty:r.status === 'no_detection', stale:r.stale});
+            tr.appendChild(effortCell);
             tr.appendChild(el('td', (r.stale ? 'Đã sửa sau khi chấm' : scored ? (r.status === 'no_detection' ? 'Đã chấm · không có box' : 'Đã chấm') : 'Chưa chấm được') +
                 (r.ops_score_source === 'mismatch' ? ' · box trên Job khác box đã chấm' : ''),
                 {title: (r.error ? `${r.error.code}: ${r.error.message}` : '') + (r.route_proxy ? ` · route_proxy ${r.route_proxy}, expected_fp ${fmt(r.effort_score)}` : '')}));
@@ -353,6 +357,10 @@
             scored ? 'đã chấm' : 'chưa chấm được'} · ${c.current} box` + (c.added ? ` · ${c.added} box mới chưa có điểm` : '') +
             (c.deleted ? ` · ${c.deleted} đã xóa trên CVAT` : '') + (compareMode() ? ' · ĐANG ĐỐI CHIẾU TRƯỚC SỬA' : '');
         element('ace-image-title').title = `frame ${d.frame ?? '—'} · ${STATUS_VI[d.status] || d.status} · ${REVIEW_VI[d.review_status]}`;
+        const effort = element('ace-image-effort');
+        effort.replaceChildren();
+        appendEffortLabel(effort, {effortLabel:d.effort_label, available:scored,
+            empty:d.status === 'no_detection', stale:d.image_stale});
     }
     function renderBoxes() {
         renderImageTitle();

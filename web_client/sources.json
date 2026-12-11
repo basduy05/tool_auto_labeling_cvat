@@ -11,6 +11,7 @@
     "cvat/annotations.js.part",
     "api/pal-results.js.part",
     "shared/ace-status.js.part",
+    "shared/annotation-classes.js.part",
     "shared/box-choice.js.part",
     "shared/preview-viewport.js.part",
     "ui/ace-review.js.part",

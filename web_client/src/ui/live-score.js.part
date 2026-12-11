@@ -25,6 +25,8 @@
         const result = res.result;
         if (result?.score) {
             const s = result.score, a = s.ace || {};
+            appendEffortLabel(host, {effortLabel:result.effort_label, available:result.status === 'ok',
+                empty:result.status === 'no_detection'});
             host.appendChild(el('div', `Mức review (proxy): ${a.route_proxy || '—'} · effort_score ${fmt(a.effort_score)} · ` +
                 `chất lượng box TB ${fmt(s.quality_score)} · expected_fp ${fmt(s.expected_fp)}`));
             host.appendChild(el('div', `effort_validated = ${res.semantics?.effort_validated} · CLC chưa hiệu chỉnh: p_tp dùng để xếp hạng, ` +

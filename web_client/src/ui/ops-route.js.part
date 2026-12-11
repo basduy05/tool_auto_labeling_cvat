@@ -7,8 +7,30 @@
     const OPS_ACTION_VI = {Full: 'Áp dụng Full', Hybrid: 'Áp dụng Hybrid', Manual: 'Vẽ thủ công'};
     const OPS_DECISION_VI = {keep: 'GIỮ', review: 'XEM LẠI', exclude: 'KHÔNG GỬI'};
     const ops = {cur: null, stop: false};
+    const opsPlainPrelabel = cur => cur?.prelabelPipeline === 'pal5_prelabel';
+    const opsCanUseDraft = cur => !cur.decision.auto_blocked ||
+        (opsPlainPrelabel(cur) && cur.decision.unscored_send_allowed === true);
+    function opsPrelabelXML(cur) {
+        if(!cur || cur.xmlSessionId)throw new Error('Tạo pre-label một ảnh trước khi xuất XML.');
+        const escape=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;').replace(/>/g,'&gt;');
+        const lines=['<?xml version="1.0" encoding="utf-8"?>','<annotations><version>1.1</version>',
+            `<image id="0" name="${escape(cur.imageName)}" width="${cur.width}" height="${cur.height}">`];
+        for(const box of cur.decision.boxes) {
+            if(!previewRegionValid(box.xyxy,cur.width,cur.height))continue;
+            lines.push(`<box label="${escape(box.class_name)}" source="auto" occluded="0" xtl="${box.xyxy[0]}" ytl="${box.xyxy[1]}" xbr="${box.xyxy[2]}" ybr="${box.xyxy[3]}" z_order="0" />`);
+        }
+        return lines.concat('</image></annotations>').join('\n');
+    }
+    element('ops-export-xml').addEventListener('click',()=>{
+        try {
+            const data=opsPrelabelXML(ops.cur),url=URL.createObjectURL(new Blob([data],{type:'application/xml;charset=utf-8'}));
+            const link=document.createElement('a');link.href=url;link.download='prelabels_image.xml';link.click();
+            setTimeout(()=>URL.revokeObjectURL(url),1000);
+            opsFeedback('Đã xuất toàn bộ box pre-label gốc của ảnh này, trước khi lọc. Chưa ghi CVAT.');
+        } catch(error){opsFeedback(error.message,true);}
+    });
     const opsPreviewHome = element('ops-panel').parentNode;
-    EXCLUSIVE_IDS.push('ops-frame', 'ops-job', 'ops-apply', 'ops-recheck', 'ops-undo');
+    EXCLUSIVE_IDS.push('ops-frame', 'ops-job', 'ops-apply', 'ops-recheck', 'ops-undo', 'ops-pipeline');
 
     function opsLabelFor(className) {
         const norm = s => String(s || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
@@ -33,11 +55,30 @@
             throw error;
         }
         if (request!==ops.profileRequest) return st;
+        const roles=st.preflight?.prelabel_roles;
+        const choice=element('ops-pipeline');
+        if(!choice.value)choice.value='yolo11s_pal5';
         const det=st.preflight?.components?.detector;
         const model=Number.isInteger(det?.round_id) ? `PAL vòng ${det.round_id}` : 'detector của bộ chấm';
         badge.textContent=`Model tạo nhãn: ${model} — ${det?.status==='ok' ? 'Sẵn sàng' : 'Chưa sẵn sàng'}`;
         badge.dataset.state=det?.status==='ok' ? 'ready' : 'error';
+        if(choice.value==='yolo11s_pal5') {
+            const g=roles?.generator,e=roles?.evaluator;
+            badge.textContent=`Model tạo nhãn: ${g?.name || 'YOLO11s BDD100K'} — ${g?.status==='ok'?'Sẵn sàng':'Chưa sẵn sàng'}`;
+            badge.dataset.state=g?.status==='ok'?'ready':'error';
+            element('ops-evaluator-status').textContent=`Model đánh giá: ${e?.name || 'PAL5'} — ${e?.status==='ok'?'Sẵn sàng':e?.message || 'Chưa sẵn sàng'}. Điểm thử nghiệm theo đối chứng, không phải CLC.`;
+        } else if(choice.value==='pal5_prelabel') {
+            const p=roles?.evaluator;
+            badge.textContent=`Model tạo nhãn: PAL5 — ${p?.status==='ok'?'Sẵn sàng':p?.message || 'Chưa sẵn sàng'}`;
+            badge.dataset.state=p?.status==='ok'?'ready':'error';
+            element('ops-evaluator-status').textContent='Chỉ tạo pre-label, chưa đánh giá chất lượng; PAL5 không tự chấm nhãn của mình.';
+        } else element('ops-evaluator-status').textContent='Luồng cũ: PAL5 tạo nhãn; CLC và correction estimator chấm khi đủ đặc trưng.';
         element('ops-capability').textContent=aceCapabilityText(st.preflight);
+        if(choice.value==='yolo11s_pal5')element('ops-capability').textContent=
+            roles?.generator?.status==='ok' && roles?.evaluator?.status==='ok' ?
+            'Sẵn sàng: YOLO11s tạo nhãn; PAL5 kiểm tra. Xem bản nháp trước khi áp dụng vào CVAT.' :
+            [roles?.generator?.message,roles?.evaluator?.message].filter(Boolean).join(' · ') || 'Thiếu cấu hình hai model.';
+        if(choice.value==='pal5_prelabel')element('ops-capability').textContent='PAL5 tạo box để xem, xuất XML hoặc chọn áp dụng sau khi xác nhận. Không có điểm chất lượng/công sửa.';
         const p = st.policy, host = element('ops-policy');
         host.replaceChildren();
         host.appendChild(el('div', `Kiểm tra profile ${profileName()}: ${aceCapabilityText(st.preflight)}`));
@@ -50,6 +91,7 @@
     function opsRefreshProfile() { return opsPolicyInfo().catch(() => null); }
     tabHooks.prelabel=opsRefreshProfile;
     element('ops-check').addEventListener('click', opsRefreshProfile);
+    element('ops-pipeline').addEventListener('change',opsRefreshProfile);
     element('ace-profile').addEventListener('change', opsRefreshProfile);
 
     // ---------- B + C: render
@@ -79,8 +121,10 @@
     function opsRender() {
         const cur = ops.cur; if (!cur) return;
         const d = cur.decision;
-        const reference=cur.scoringMethod==='reference' || d.scorer?.score_kind==='reference_agreement';
-        element('ops-scoring-method').textContent=reference ?
+        const plainPrelabel=opsPlainPrelabel(cur);
+        const reference=cur.scoringMethod==='reference' || cur.scoringMethod==='annotation' || d.scorer?.score_kind==='reference_agreement';
+        element('ops-scoring-method').textContent=plainPrelabel ? 'PAL5 tạo pre-label — chưa đánh giá chất lượng. Kiểm tra box trước khi áp dụng.' : cur.scoringMethod==='annotation' ?
+            'PAL5 — đánh giá bằng ảnh và nhãn. Điểm theo model kiểm tra, chưa phải xác suất đúng.' : reference ?
             'Đối chiếu model — thử nghiệm. Điểm khớp và thao tác gợi ý, không phải CLC/correction estimator.' :
             'CLC theo kế hoạch · công sửa từ correction estimator PAL5 khi có đặc trưng hợp lệ.';
         element('ops-panel').hidden = false;
@@ -98,6 +142,9 @@
         const im = d.image, e = d.estimates, v = e.values || {}, cs = e.component_status || {};
         renderReviewMetrics(element('ops-scorecards'), {quality:im.quality_score,values:v,components:cs,
             available:aceIsScored(cur) && !d.auto_blocked,reference});
+        element('ops-scorecards').hidden=plainPrelabel;
+        appendEffortLabel(element('ops-scorecards'), {effortLabel:d.effort_label,
+            available:aceIsScored(cur) && !d.auto_blocked, empty:!reference && im.n_boxes === 0});
         const comp = k => v[k] == null ? '—' : fmt(v[k], 1);
         if (!aceIsScored(cur)) {
             // nothing was evaluated: never show 0/0 or effort numbers as if it were a result
@@ -108,13 +155,14 @@
             `(${im.n_keep}/${im.n_boxes}). ${e.label} [${e.status}]: tổng ${comp('total_edit_units')} · xóa ${comp('delete_boxes')} · ` +
             `đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · thêm ${comp('add_boxes')}` +
             (e.redraw_estimate != null ? ` · vẽ lại ước lượng ${fmt(e.redraw_estimate, 1)} (tỷ lệ sửa/vẽ ${fmt(e.edit_to_redraw_ratio, 2)})` : '') +
-            `. ${e.after_filter_note} Điểm trung bình cao không chứng minh không có vật bị bỏ sót.`;
+            `. ${e.after_filter_note} Điểm trung bình cao không chứng minh không có vật bị bỏ sót.` +
+            (!reference ? ` Proxy CLC theo expected_fp: ${d.route_proxy?.effort_proxy || '—'}; không dùng để xếp mức công sửa tổng.` : '');
         if (aceIsScored(cur)) element('ops-metrics').textContent =
             `Khớp model TB: ${fmt(im.quality_score, 1)}/100` + (im.n_scored != null ? ` (${im.n_scored}/${im.n_boxes} box có điểm)` : '') +
             (im.n_reusable != null ? ` · Tọa độ dùng lại: ${im.n_reusable}/${im.n_boxes}` : '') +
             ` · Cần xem: đổi lớp ${comp('relabel_operations')} · chỉnh vị trí ${comp('resize_operations')} · nghi thừa ${comp('delete_boxes')} · nghi thiếu ${comp('add_boxes')}.`;
         const sel = element('ops-route');
-        for (const opt of sel.options) opt.disabled = !d.allowed_routes[opt.value] || (d.auto_blocked && opt.value !== 'Manual');
+        for (const opt of sel.options) opt.disabled = !d.allowed_routes[opt.value] || (!opsCanUseDraft(cur) && opt.value !== 'Manual');
         sel.value = cur.route;
         opsRenderBoxes(); opsRenderCanvas();
         element('xml-save').hidden = !cur.xmlSessionId;
@@ -152,7 +200,7 @@
             head.appendChild(el('span', d.auto_blocked ? 'Chưa có điểm' : aceBoxScoreText(b), {className:'review-score'}));
             row.appendChild(head);
             row.appendChild(el('div', pendingRepair ? 'Giữ tọa độ · chờ duyệt sửa' : used ? 'Trong bản nháp' : 'Ngoài bản nháp', {className:'review-selection-label'}));
-            const canChoose = ['Full','Hybrid'].includes(cur.route) && !d.auto_blocked && sendable.has(b.box_id) && !!label;
+            const canChoose = ['Full','Hybrid'].includes(cur.route) && opsCanUseDraft(cur) && sendable.has(b.box_id) && !!label;
             row.appendChild(boxChoiceControl({boxId:b.box_id, value:used ? 'keep':'remove', disabled:!canChoose,
                 onKeep:()=> { cur.selected.add(b.box_id); opsRender(); },
                 onRemove:()=> {
@@ -165,7 +213,8 @@
             host.appendChild(row);
         }
         const n = chosen.size;
-        element('ops-counts').textContent = d.auto_blocked
+        element('ops-counts').textContent = opsPlainPrelabel(cur) ?
+            `Bản nháp PAL5: chọn ${n}/${d.boxes.length} box. Chưa đánh giá; chỉ ghi sau khi bạn kiểm tra và xác nhận.` : d.auto_blocked
             ? `Chưa chấm được: ${d.boxes.length} prediction chỉ để xem, gửi 0 box. Tuyến duy nhất được phép là Manual (vẽ tay); annotation đã có trên CVAT được giữ nguyên.`
             : `Bản nháp tuyến ${cur.route}: gửi ${n} box · không gửi ${d.boxes.length - n} ` +
               `(trong đó ${d.image.n_review} box cần xem lại, ${d.image.n_exclude} box không gửi vì điểm thấp/hình học lỗi). Annotation đã có trên CVAT được giữ nguyên.`;
@@ -257,9 +306,11 @@
             xmlSessionId: res.xml_session_id || null, profile: res.profile,
             annotationSource:res.annotation_source || (res.xml_session_id ? 'xml' : 'detector'),
             scoringMethod:res.scoring_method || 'clc',
+            prelabelPipeline:res.prelabel_pipeline,
             edits: dr?.edits || {}, reviewedOriginal: new Set(dr?.reviewed_original_ids || []),
             addedIds: new Set(dr?.added_candidate_ids || []), candidates: res.missing_candidates || [],
-            width: res.image_width, height: res.image_height, decision: d, route: dr?.route || d.route || 'Manual',
+            width: res.image_width, height: res.image_height, decision: d,
+            route: dr?.route || d.route || (res.prelabel_pipeline==='pal5_prelabel' && d.allowed_routes.Full ? 'Full' : 'Manual'),
             selected: new Set(dr?.selected_box_ids || d.draft.Hybrid), imageUrl: blob ? URL.createObjectURL(blob) : null,
             stages: res.stages, outcome: res.outcome,
             baseDigest: annotationDigest(annotations)};
@@ -280,11 +331,16 @@
         const f = frames.find(x => x.frame === frame);
         if (!f) throw new Error(`Frame ${frame} không thuộc Job hoặc đã bị xóa.`);
         const jobId = state.job.id;
+        const requestedProfile=profileName(),requestedPipeline=element('ops-pipeline').value || 'yolo11s_pal5';
         const annotations = await cvatJson(`/api/jobs/${jobId}/annotations/`);
         const image_base64 = await originalFrameBase64(jobId, f.frame);
         const res = await backendJson('/m31/ace/ops/frame', {method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({profile: profileName(), job_id: String(jobId), frame: f.frame, name: f.name, image_base64})});
+            body: JSON.stringify({profile: requestedProfile, job_id: String(jobId), frame: f.frame, name: f.name, image_base64,
+                prelabel_pipeline:requestedPipeline})});
         if (String(getJobIdFromUrl()) !== String(jobId)) throw new Error('Job đã thay đổi trong lúc chấm; bỏ kết quả.');
+        if(profileName()!==requestedProfile || (element('ops-pipeline').value || 'yolo11s_pal5')!==requestedPipeline)
+            throw new Error('Luồng hoặc profile đã đổi trong lúc xử lý; chấm lại để tránh dùng nhầm model.');
+        if(res.prelabel_pipeline!==requestedPipeline)throw new Error('Backend chưa xác nhận đúng luồng hai model. Khởi động lại backend mới.');
         if (!quiet) await opsShow(res, {jobId, blob: await frameBlob(jobId, f.frame), annotations});
         return res;
     }
@@ -371,7 +427,7 @@
             opsFeedback('Đã lưu lựa chọn review. Nhãn đã có trên CVAT; chưa xóa, thêm hoặc sửa box. Sửa trực tiếp trên CVAT rồi chấm lại.');
             return;
         }
-        if (cur.decision.auto_blocked && cur.route !== 'Manual')
+        if (!opsCanUseDraft(cur) && cur.route !== 'Manual')
             throw new Error('Pre-label chưa chấm được nên chưa có đề xuất: chỉ chọn được Manual (không gửi prediction); override không mở được Full/Hybrid.');
         const route = cur.route, override = opsIsOverride(cur);
         const reason = element('ops-override-reason').value.trim();
@@ -512,6 +568,11 @@
             `Full ${s.counts_by_route.Full} · Hybrid ${s.counts_by_route.Hybrid} · Manual ${s.counts_by_route.Manual} · ` +
             `chưa chấm được ${s.n_unscored}${s.n_frames_not_routed != null ? ' · chưa xử lý ' + s.n_frames_not_routed : ''}. ${s.note}`;
         const host = element('ops-list'); host.replaceChildren();
+        globalThis.AutoCVATClassReport.render(element('ops-class-report'),s.class_report,{onExample:async example=>{
+            const item=s.items.find(it=>it.frame===example.frame);if(!item)return;
+            if(typeof xmlCheckLeaving==='function' && !xmlCheckLeaving())return;
+            await opsOpenSnapshot(jobId,item);if(example.box_id)opsFocusBox(example.box_id);
+        },onError:error=>opsFeedback(error.message,true)});
         for (const it of s.items) {
             host.appendChild(el('button', `frame ${it.frame} · ${it.route}${it.scored ? '' : ' (chưa chấm)'} · giữ ${it.n_keep}/xem ${it.n_review}/loại ${it.n_exclude}` +
                 ` · công sửa ${fmt(it.total_edit_units, 1)}${it.applied ? ' · đã ' + (it.applied === 'manual' ? 'chọn Manual' : it.applied === 'undone' ? 'hoàn tác' : 'áp dụng ' + it.applied_route) : ''}`,
@@ -523,7 +584,8 @@
         await gotoFrame(it.frame);
         const annotations = await cvatJson(`/api/jobs/${jobId}/annotations/`);
         await opsShow({frame: snap.frame, image_name: snap.image_name, snapshot_id: snap.snapshot_id, image_width: snap.image_width,
-            image_height: snap.image_height, decision: snap.decision, stages: snap.stages, outcome: snap.outcome},
+            image_height: snap.image_height, decision: snap.decision, stages: snap.stages, outcome: snap.outcome,
+            scoring_method:snap.scoring_method,prelabel_pipeline:snap.prelabel_pipeline,missing_candidates:snap.missing_candidates || []},
             {jobId, blob: await frameBlob(jobId, snap.frame), annotations});
         element('ops-op').textContent = 'Mở lại snapshot đã chấm. Nếu annotation đã đổi từ lúc chấm, bản nháp sẽ bị từ chối khi ghi.';
     }

@@ -1,0 +1,59 @@
+{
+  "schema_version": "m31.ace.web_runtime.v1",
+  "repository": "basduy05/tool_auto_labeling_cvat",
+  "release_tag": "ace-web-v2.23.2",
+  "asset_name": "ACE_Web_Runtime_v2.23.2.zip",
+  "archive_sha256": "7e755a8c673db96f2c4a5a0a330614adc644310e314856b71b5a578ff076c6b9",
+  "archive_bytes": 43177256,
+  "files": [
+    {
+      "path": "runs/ace/clc_params.json",
+      "bytes": 4410,
+      "sha256": "6af5029b877d44f038299865d563c69052210539899bb5258f5ebaa5df4cf51e"
+    },
+    {
+      "path": "runs/ace_v2/effort_policy.json",
+      "bytes": 9938,
+      "sha256": "6406fb5d53e9f5a4eddb6bfbc3abdc50b77e41b631128bfc1e8f38b27947ceb3"
+    },
+    {
+      "path": "runs/correction_v1/estimator.json",
+      "bytes": 15863,
+      "sha256": "681620e18e77338eebae0145e6fc8b18f9cc02cfca0339be79865fad7d4e5399"
+    },
+    {
+      "path": "runs/ace_ops/ops_policy.json",
+      "bytes": 3243,
+      "sha256": "e76c1d6a958a8f9c2285059bca6d85372aac3780a6f61647b5a6742ac0c36b84"
+    },
+    {
+      "path": "runs/pal_v223_archive/round5/p1/contract_manifest.json",
+      "bytes": 944,
+      "sha256": "b5f9c02129a24fc5bbf0982005abbf2580c69bb717b64adbc13ce04c711f568c"
+    },
+    {
+      "path": "runs/pal_v223_archive/round5/p1/predictions.jsonl",
+      "bytes": 33431897,
+      "sha256": "ae9bab8cb432a5c3af25304a04ed5f2256da7a9301653a4f41351f44144c2717"
+    },
+    {
+      "path": "runs/pal_v223_archive/round5/checkpoint/last.pt",
+      "bytes": 19157594,
+      "sha256": "765f50fb64a1a32eb98d572a7858b83e071af6920253ac344f3fbec225394117"
+    },
+    {
+      "path": "runs/ace_generators/bdd100k_yolo11s.pt",
+      "bytes": 19199194,
+      "sha256": "a4747292648f37f68ab997bea65a36391c41356f35e309a9f3d2eb1d3ea8d8e3"
+    },
+    {
+      "path": "runs/ace_live/prenms_validation_round5.json",
+      "bytes": 17933,
+      "sha256": "4fb7715a4cc361c17f18718b8210c7c9c5bbbf9588c0eb4bade8e6a1e2b3f99a"
+    }
+  ],
+  "contains_images": false,
+  "contains_gt": false,
+  "contains_credentials": false,
+  "note": "Frozen runtime dependencies only. No existing datasets, CVAT journals or GT. YOLO11s source: https://huggingface.co/dronefreak/bdd100k-yolo11s; PAL5 is the group checkpoint."
+}

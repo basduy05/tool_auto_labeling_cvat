@@ -1,6 +1,6 @@
 {
   "schema_version": "m31.ace.profiles.v1",
-  "note": "Mặc định chấm bằng S1/đặc trưng PAL5 + CLC + correction estimator khi tương thích, không đọc GT/S3. Đối chiếu model là tùy chọn reference riêng do người dùng chọn, không tự fallback hoặc gộp điểm.",
+  "note": "Bổ sung YOLO11s BDD100K công khai tạo nhãn, PAL5 đánh giá ảnh + annotation không cần confidence nguồn. Giữ riêng CLC PAL5 và đối chiếu YOLOv8m cũ; không tự fallback, không trộn điểm, không đọc GT lúc chấm.",
   "profiles": [
     {
       "name": "bdd10_round5",
@@ -21,6 +21,29 @@
           "conf": 0.15,
           "iou": 0.5,
           "source_model": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8m.pt"
+        },
+        "annotation_detector": {
+          "name": "PAL vòng 5 (đánh giá)",
+          "weights": "runs/pal_v223_archive/round5/checkpoint/last.pt",
+          "sha256": "765f50fb64a1a32eb98d572a7858b83e071af6920253ac344f3fbec225394117",
+          "imgsz": 640,
+          "conf": 0.3,
+          "iou": 0.5,
+          "class_mapping": {
+            "pedestrian": "pedestrian",
+            "rider": "rider",
+            "car": "car",
+            "truck": "truck",
+            "bus": "bus",
+            "train": "train",
+            "motorcycle": "motorcycle",
+            "bicycle": "bicycle",
+            "traffic light": "traffic light",
+            "traffic sign": "traffic sign",
+            "person": "pedestrian",
+            "motor": "motorcycle",
+            "bike": "bicycle"
+          }
         }
       },
       "ops_policy": "runs/ace_ops/ops_policy.json",
@@ -41,7 +64,33 @@
           "purpose": "kiểm chứng độc lập",
           "path": "runs/ace_v2/test_eval.json"
         }
-      ]
+      ],
+      "prelabel_pipeline": "yolo11s_pal5",
+      "prelabel_detector": {
+        "name": "YOLO11s BDD100K",
+        "weights": "runs/ace_generators/bdd100k_yolo11s.pt",
+        "sha256": "a4747292648f37f68ab997bea65a36391c41356f35e309a9f3d2eb1d3ea8d8e3",
+        "imgsz": 960,
+        "conf": 0.25,
+        "iou": 0.5,
+        "class_mapping": {
+          "pedestrian": "pedestrian",
+          "rider": "rider",
+          "car": "car",
+          "truck": "truck",
+          "bus": "bus",
+          "train": "train",
+          "motorcycle": "motorcycle",
+          "bicycle": "bicycle",
+          "traffic light": "traffic light",
+          "traffic sign": "traffic sign",
+          "person": "pedestrian",
+          "motor": "motorcycle",
+          "bike": "bicycle"
+        },
+        "source_model": "https://huggingface.co/dronefreak/bdd100k-yolo11s",
+        "source_revision": "4d1c0088a4c4911c2b27b79223f14ef575523d3b"
+      }
     }
   ]
 }

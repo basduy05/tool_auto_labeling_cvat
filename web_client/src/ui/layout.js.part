@@ -54,10 +54,9 @@
                         </select></label>
                         <p id="autocvat-review-source-help" class="note">Ảnh và nhãn lấy từ Job CVAT đang mở.</p>
                         <label>2. Cách chấm <select id="autocvat-review-method">
-                            <option value="clc">CLC theo kế hoạch (mặc định)</option>
-                            <option value="reference">Đối chiếu model — thử nghiệm</option>
+                            <option value="annotation">PAL5</option>
                         </select></label>
-                        <p id="autocvat-review-method-help" class="note">CLC cần đặc trưng đúng box từ PAL5. Thiếu dữ liệu sẽ báo chưa chấm được.</p>
+                        <p id="autocvat-review-method-help" class="note">PAL5 kiểm tra ảnh, lớp đối tượng và tọa độ nhãn; các gợi ý cần bạn duyệt.</p>
                         <label id="autocvat-review-upload" hidden>Chọn annotation XML <input id="autocvat-xml-file" type="file" accept=".xml"></label>
                         <details class="autocvat-subcard"><summary>Bộ chấm &amp; cấu hình</summary>
                         <label>Profile / vòng model <select id="autocvat-ace-profile"><option value="">Chờ kết nối</option></select></label>
@@ -80,7 +79,10 @@
                             </details>
                             <p id="autocvat-xml-status" class="note" role="status" aria-live="polite"></p>
                             <div id="autocvat-review-dataset-summary"></div>
-                            <details class="autocvat-subcard"><summary>Danh sách ảnh</summary><div id="autocvat-xml-list" class="autocvat-scroll"></div></details>
+                            <div id="autocvat-review-class-report" class="autocvat-subcard"></div>
+                            <label>Sắp xếp ảnh <select id="autocvat-review-sort"><option value="total_effort_desc">Công sửa dự kiến (cao → thấp)</option><option value="frame">Thứ tự frame</option></select></label>
+                            <p class="note">Chấm cả Job để xếp đủ ảnh. Ảnh chưa chấm hoặc chưa đủ ước lượng công sửa nằm cuối danh sách.</p>
+                            <details class="autocvat-subcard" open><summary>Danh sách ảnh</summary><div id="autocvat-xml-list" class="autocvat-scroll"></div></details>
                             <div class="autocvat-btn-row">
                                 <button id="autocvat-review-prev" type="button">← Ảnh trước</button>
                                 <span id="autocvat-review-position" class="note"></span>
@@ -88,7 +90,7 @@
                             </div>
                             <div id="autocvat-xml-preview"></div>
                         </div>
-                        <details class="autocvat-subcard"><summary>PAL/CLC · tác vụ cũ</summary>
+                        <details class="autocvat-subcard" hidden><summary>PAL/CLC · tác vụ cũ</summary>
                         <button id="autocvat-ace-open-upload">Mở phiên XML đã lưu</button>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ace-legacy-job">Chấm prediction PAL cả Job</button>
@@ -110,7 +112,7 @@
                         </div>
                         </details>
                     </div>
-                    <details id="autocvat-review-legacy-results" class="autocvat-subcard"><summary>Kết quả PAL/CLC đã lưu</summary>
+                    <details id="autocvat-review-legacy-results" class="autocvat-subcard" hidden><summary>Kết quả PAL/CLC đã lưu</summary>
                     <p class="note">Lịch sử chấm prediction PAL trước đây. Chấm nhãn CVAT/XML bằng phần chính bên trên.</p>
                     <div id="autocvat-ace-queue-box" class="autocvat-card" hidden>
                         <div class="autocvat-card-head">
@@ -125,7 +127,7 @@
                         <div class="autocvat-row">
                             <label>Đề xuất <select id="autocvat-ace-f-route"><option value="">Tất cả</option><option value="Full">Full</option><option value="Hybrid">Hybrid</option><option value="Manual">Manual</option><option value="none">Chưa có đề xuất</option></select></label>
                             <label>Trạng thái <select id="autocvat-ace-f-review"><option value="">Tất cả</option><option value="unreviewed">Chưa review</option><option value="in_review">Đang review</option><option value="reviewed">Đã review</option></select></label>
-                            <label>Sắp xếp <select id="autocvat-ace-sort"><option value="risk">Cần kiểm tra trước</option><option value="effort">Rủi ro box (cao trước)</option><option value="quality">Chất lượng box TB (thấp trước)</option><option value="frame">Frame</option></select></label>
+                            <label>Sắp xếp <select id="autocvat-ace-sort"><option value="total_effort">Công sửa dự kiến (cao → thấp)</option><option value="risk">Cần kiểm tra trước</option><option value="effort">Rủi ro box (cao trước)</option><option value="quality">Chất lượng box TB (thấp trước)</option><option value="frame">Frame</option></select></label>
                         </div>
                         <div class="autocvat-btn-grid">
                             <button id="autocvat-ace-next-image" class="primary">Ảnh cần kiểm tra tiếp theo</button>
@@ -143,6 +145,7 @@
                         <div class="autocvat-card-head">
                             <h3 id="autocvat-ace-image-title"></h3>
                         </div>
+                        <div id="autocvat-ace-image-effort" aria-live="polite"></div>
                         <div class="review-workspace">
                             <section class="review-preview" aria-label="Preview ảnh và box">
                         <div class="autocvat-row autocvat-check autocvat-toolbar">
@@ -255,11 +258,17 @@
                             <p id="autocvat-ops-model-status" class="model-status" role="status" aria-live="polite">Model tạo nhãn: đang kiểm tra…</p>
                             <button id="autocvat-ops-check" type="button">Kiểm tra lại</button>
                         </div>
+                        <p id="autocvat-ops-evaluator-status" class="note"></p>
+                        <label>Luồng tạo nhãn <select id="autocvat-ops-pipeline">
+                            <option value="yolo11s_pal5">YOLO11s tạo nhãn → PAL5 đánh giá</option>
+                            <option value="pal5_prelabel">PAL5 tạo pre-label</option>
+                        </select></label>
                         <p id="autocvat-ops-capability" class="note" role="status"></p>
                         <details class="autocvat-subcard"><summary>Chi tiết cấu hình</summary>
                             <div id="autocvat-ops-policy" class="autocvat-subcard-body ops-preflight"></div>
                         </details>
                         <button id="autocvat-ops-frame" class="primary autocvat-btn-full">Tạo pre-label &amp; chấm ảnh</button>
+                        <button id="autocvat-ops-export-xml" type="button">Xuất XML ảnh vừa tạo nhãn</button>
                         <div class="autocvat-btn-row">
                             <button id="autocvat-ops-job">Chấm &amp; định tuyến cả Job</button>
                             <button id="autocvat-ops-stop" class="danger">Dừng</button>
@@ -333,6 +342,7 @@
                             <label>Lọc <select id="autocvat-ops-filter"><option value="">Tất cả</option><option value="Full">Full</option><option value="Hybrid">Hybrid</option><option value="Manual">Manual</option></select></label>
                         </div>
                         <p id="autocvat-ops-summary-text" class="note"></p>
+                        <div id="autocvat-ops-class-report"></div>
                         <div id="autocvat-ops-list" class="ops-list"></div>
                     </div>
 
@@ -1154,6 +1164,11 @@
         #autocvat-widget-root .review-metric[data-metric="total"] { background:#fff7ed; border-color:#fdba74; }
         #autocvat-widget-root .review-metric[data-metric="total"] strong { color:#9a3412; }
         #autocvat-widget-root .review-metrics-note { grid-column:1/-1; margin:0; font-weight:500; }
+        #autocvat-widget-root .annotation-class-table { width:100%;border-collapse:collapse;font-size:12px; }
+        #autocvat-widget-root .annotation-class-table th,
+        #autocvat-widget-root .annotation-class-table td { padding:8px;text-align:left;border-bottom:1px solid #d9e1eb;vertical-align:top; }
+        #autocvat-widget-root .annotation-class-table tr[data-status="needs_review"] { background:#fff7ed; }
+        #autocvat-widget-root .annotation-class-table tr[data-status="not_covered"] { color:#64748b; }
         #autocvat-widget-root[data-wide="true"] #autocvat-review-dataset-summary .review-metrics { grid-template-columns:repeat(6,minmax(0,1fr)); }
         #autocvat-widget-root .review-sidebar .review-box-card { padding:12px; border-radius:9px; margin:8px 0; }
         #autocvat-widget-root .review-sidebar .review-score { font-size:14px; }

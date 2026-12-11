@@ -1,5 +1,6 @@
 """No-GT tests of CLC feature binding, explicit method selection, and original burden."""
 import copy
+import base64
 import hashlib
 import io
 import json
@@ -12,6 +13,7 @@ from PIL import Image
 
 from autocvat.services import annotation_clc as C, annotation_review as REF, ace_dataset as DS
 from autocvat.services import ace_review as AR, ace_pipeline as PIPE, ops_route_service as OPS
+from autocvat.services import ace_xml as XML
 from autocvat.services.annotation_baseline import summarize
 from m31_core.pal import lius as L, scoring as PS
 from m31_core.guards import GroundTruthForbiddenError
@@ -40,9 +42,11 @@ def env(tmp_path,monkeypatch):
     calls=[]
     def score(runtime,rec,ident):
         calls.append(copy.deepcopy(rec));row=PS.score_record(runtime.model,rec)
-        row['ace']={'boxes':[{**b,**s,'review_hints':[]} for b,s in zip(rec['boxes'],row['boxes'])]}
-        return {'status':'ok','score':row,'correction':{'status':'available','estimates':{'total_edit_units':7.25,'add_boxes':2},
-            'component_status':{'total_edit_units':'available','add_boxes':'available'}}}
+        row['ace']={'boxes':[{**b,**s,'review_hints':[]} for b,s in zip(rec['boxes'],row['boxes'])],
+                    'effort_proxy':'medium','effort_validated':False}
+        values={'delete_boxes':1.25,'relabel_operations':1,'resize_operations':3,'add_boxes':2,'total_edit_units':7.25}
+        return {'status':'ok','score':row,'correction':{'status':'available','estimates':values,
+            'component_status':dict.fromkeys(values,'available')}}
     monkeypatch.setattr(AR,'_score_record',score)
     monkeypatch.setattr(DS,'STORE',tmp_path/'datasets')
     return rt,image,ann,source,data,calls
@@ -59,8 +63,34 @@ def test_uses_clc_of_actual_source_boxes_and_preserves_input_ids_geometry(env):
     assert [b['box_id'] for b in calls[0]['boxes']]==[b['box_id'] for b in ann['boxes']]
     assert calls[0]['boxes'][0]['conf']==.4 and calls[0]['boxes'][1]['conf']==.9,'never trust annotation confidence'
     assert result['correction']['estimates']['total_edit_units']==7.25
+    assert result['decision']['route_proxy']['effort_proxy']=='medium'
+    assert result['decision']['route_proxy']['effort_validated'] is False
+    assert result['decision']['effort_label']['metric']=='total_edit_units'
+    assert result['decision']['effort_label']['total_edit_units']==7.25
+    assert result['decision']['effort_label']['level']=='low', 'old CLC proxy stays technical, not the displayed level'
     assert result['feature_binding']['source']=='s1'
     assert ann['boxes'][0]['confidence']==.001
+
+
+def test_xml_reopens_old_clc_result_with_effort_label(env):
+    rt,_,ann,_,data,calls=env
+    xml='<annotations><image id="0" name="renamed.png" width="200" height="100">'
+    for b in ann['boxes']:
+        x1,y1,x2,y2=b['xyxy']
+        xml+=f'<box label="{b["class_name"]}" xtl="{x1}" ytl="{y1}" xbr="{x2}" ybr="{y2}" />'
+    xml+='</image></annotations>'
+    body={'profile':'p','job_id':'123','xml_text':xml,'filename':'mine.xml','scoring_method':'clc',
+          'frames':[{'frame':0,'name':'renamed.png','width':200,'height':100}]}
+    session=XML.create(rt.root,body)
+    request={'job_id':'123','frame':0,'name':'renamed.png','image_base64':base64.b64encode(data).decode()}
+    first=XML.process_frame(rt.root,session['session_id'],request)
+    path=DS._result_path(DS.ds_dir(rt.root,first['dataset_id']),first['image_id'],'annotation')
+    old=json.loads(path.read_text(encoding='utf-8'))
+    old['decision']['route_proxy'].pop('effort_proxy')
+    path.write_text(json.dumps(old),encoding='utf-8')
+    second=XML.process_frame(rt.root,session['session_id'],request)
+    assert second['decision']['route_proxy']['effort_proxy']=='medium'
+    assert len(calls)==2 and second['decision']['estimates']==first['decision']['estimates']
 
 
 @pytest.mark.parametrize('change',['label','geometry','duplicate','delete','add','rotation','hash','checkpoint','count'])

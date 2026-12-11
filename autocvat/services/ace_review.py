@@ -364,9 +364,11 @@ def _score_record(rt: Runtime, rec: Mapping[str, Any], ident: Dict[str, set]) ->
     conf = {b["box_id"]: b.get("conf") for b in rec.get("boxes", [])}
     for b in row["ace"]["boxes"]:
         b["conf"] = conf.get(b["box_id"])
+    from autocvat.services import effort_level as EL
+    correction = rt.correction.predict(rec)
     return {"image_id": image_id, "status": status, "image_width": rec.get("image_width"),
             "image_height": rec.get("image_height"), "score": row, "error": None,
-            "correction": rt.correction.predict(rec)}
+              "correction": correction, "effort_label": EL.classify(correction, available=status == 'ok')}
 
 
 # ---------------------------------------------------------------- evaluation store
@@ -642,6 +644,7 @@ def _priority(p_tp: Optional[float], params: Optional[Mapping[str, float]]) -> D
 
 
 def _image_row(r: Mapping[str, Any], review: Mapping[str, Any], stale: Mapping[str, Any]) -> Dict[str, Any]:
+    from autocvat.services import effort_level as EL
     ace = (r.get("score") or {}).get("ace") or {}
     boxes = ace.get("boxes") or []
     hints: Dict[str, int] = {}
@@ -655,6 +658,7 @@ def _image_row(r: Mapping[str, Any], review: Mapping[str, Any], stale: Mapping[s
             "classes": sorted({b["class_name"] for b in boxes}),
             "effort_score": ace.get("effort_score"), "expected_fp": score.get("expected_fp"),
             "quality_score": score.get("quality_score"), "effort_proxy": ace.get("effort_proxy"),
+            "effort_label": EL.classify(r.get('correction'), available=r.get('status') == 'ok' and not stale.get(r['image_id'])),
             "route_proxy": ace.get("route_proxy"), "reasons": ace.get("reasons", []),
             "region_hints": ace.get("region_hints", []), "hint_counts": hints,
             "n_review_boxes": len(ace.get("review_boxes") or []),
@@ -663,11 +667,16 @@ def _image_row(r: Mapping[str, Any], review: Mapping[str, Any], stale: Mapping[s
 
 
 def _sort_key(sort: str):
+    def total_effort(row):
+        label = row.get('effort_label') or {}
+        value = label.get('total_edit_units') if label.get('status') == 'available' and not row.get('stale') else None
+        return (value is None, -(value or 0.0), row['image_id'])
     def risk(row):
         no_score = row["effort_score"] is None
         return (ROUTE_RANK.get(row["route_proxy"], 0), 0 if no_score else 1,
                 -(row["effort_score"] or 0.0), row["image_id"])
     keys = {
+        "total_effort": total_effort,
         "risk": risk,
         "effort": lambda r: (r["effort_score"] is None, -(r["effort_score"] or 0.0), r["image_id"]),
         "quality": lambda r: (r["quality_score"] is None, r["quality_score"] or 0.0, r["image_id"]),
@@ -789,10 +798,13 @@ def image_detail(store: Store, eval_id: str, image_id: str) -> Dict[str, Any]:
         ops_draft, ops_error = OPSR.draft_state(review, ops, mapping), None
     except ReviewError as exc:   # e.g. the evaluation's profile is no longer configured: the rest stays readable
         ops, ops_draft, ops_error = None, None, {"code": exc.code, "message": "Chưa có đề xuất Full/Hybrid/Manual: " + exc.message}
+    from autocvat.services import effort_level as EL
     return {"eval_id": eval_id, "image_id": image_id, "frame": res.get("frame"), "status": res["status"],
             "ops": ops, "ops_draft": ops_draft, "ops_error": ops_error,
             "error": res.get("error"), "image_width": res.get("image_width"), "image_height": res.get("image_height"),
             "image_stale": image_stale,
+            "effort_proxy": None if image_stale else ace.get("effort_proxy"),
+            "effort_label": EL.classify(res.get('correction'), available=res.get('status') == 'ok' and not image_stale),
             "effort_score": None if image_stale else ace.get("effort_score"),
             "effort_score_before_edit": ace.get("effort_score") if image_stale else None,
             "quality_score": None if image_stale else (res.get("score") or {}).get("quality_score"),

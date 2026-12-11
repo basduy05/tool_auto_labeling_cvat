@@ -1,0 +1,74 @@
+// Shared extension/standalone view. Warnings describe model disagreement, not accuracy.
+(function (scope) {
+    const STATES = {not_covered:'Model chưa hỗ trợ', not_assessed:'Chưa có bằng chứng',
+        insufficient_sample:'Ít mẫu — cần xem thêm', needs_review:'Có dấu hiệu cần kiểm tra',
+        few_warnings:'Ít cảnh báo', mixed_checkpoints:'Khác model — chấm lại cùng cấu hình'};
+    const SIGNALS = {relabel:'Nghi sai lớp', resize:'Nghi lệch vị trí', relabel_resize:'Nghi sai lớp/vị trí',
+        review_delete:'Chưa có đối chứng', review_duplicate:'Nghi trùng', suspected_missing:'Nghi thiếu'};
+    const FIELDS = ['class_name','status','n_images','n_original','n_assessed','n_unknown','flagged_fraction',
+        'mean_agreement','n_flagged','n_relabel','n_resize','n_suspected_extra','n_suspected_duplicate',
+        'n_missing_candidates','sample_size','rank_eligible'];
+    function csv(report) {
+        const quote = value => {
+            let s = value == null ? '' : String(value);
+            if (/^[\s]*[=+@-]/.test(s) || /^[\t\r\n]/.test(s)) s = "'" + s;
+            return '"' + s.replace(/"/g,'""') + '"';
+        };
+        // Include interpretation/provenance in every row; a CSV cannot turn proxy into measured accuracy.
+        const fields = [...FIELDS,'scoring_method','validated','note'];
+        return '\uFEFF' + [fields, ...(report.classes || []).map(row => fields.map(k =>
+            k==='scoring_method' ? report.scoring_method : k==='validated' ? false : k==='note' ? report.note : row[k]))]
+            .map(row => row.map(quote).join(',')).join('\r\n');
+    }
+    function download(report, format) {
+        const blob = new Blob([format==='csv' ? csv(report) : JSON.stringify(report,null,2)],
+            {type:format==='csv' ? 'text/csv;charset=utf-8' : 'application/json;charset=utf-8'});
+        const url=URL.createObjectURL(blob), link=document.createElement('a');
+        link.href=url;link.download=`prelabel_class_warnings.${format}`;link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    function render(host, report, {onExample, onError}={}) {
+        host.replaceChildren();
+        if (!report || report.status==='not_applicable') return;
+        const node=(tag,text,parent=host)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.appendChild(n);return n;};
+        node('h3','Lớp pre-label cần kiểm tra');
+        if(report.detector_names?.length)node('p',`Model kiểm tra: ${report.detector_names.join(', ')}`).className='note';
+        node('p',`${report.n_processed}/${report.n_images} ảnh đã xử lý · ${report.n_scored_images} ảnh có bằng chứng. Cần ít nhất ${report.min_samples_for_ranking} mẫu để xếp ưu tiên.`).className='note';
+        node('p',report.note).className='note';
+        const tools=node('div');tools.className='autocvat-btn-row';
+        for(const [format,label] of [['csv','Xuất CSV'],['json','Xuất JSON']]) {
+            const b=node('button',label,tools);b.type='button';b.addEventListener('click',()=>download(report,format));
+        }
+        const wrap=node('div');wrap.style.overflowX='auto';
+        const table=node('table',null,wrap);table.className='annotation-class-table';
+        const head=node('tr',null,node('thead',null,table));
+        for(const label of ['Lớp','Đã chấm / có','Box cảnh báo','Đổi lớp','Vị trí','Thừa / trùng?','Thiếu?','Kết luận']) node('th',label,head);
+        const body=node('tbody',null,table);
+        for(const row of report.classes || []) {
+            const tr=node('tr',null,body);tr.dataset.status=row.status;
+            node('td',row.class_name,tr);
+            node('td',`${row.n_assessed}/${row.n_original}`,tr);
+            node('td',row.flagged_fraction==null ? '—' : `${row.n_flagged} (${Math.round(100*row.flagged_fraction)}%)`,tr);
+            node('td',row.n_assessed ? row.n_relabel : '—',tr);
+            node('td',row.n_assessed ? row.n_resize : '—',tr);
+            node('td',row.n_assessed ? `${row.n_suspected_extra} / ${row.n_suspected_duplicate}` : '—',tr);
+            node('td',row.n_covered_images && report.n_scored_images ? row.n_missing_candidates : '—',tr);
+            const status=node('td',STATES[row.status] || row.status,tr);
+            if(row.n_unknown)node('small',` · ${row.n_unknown} box chưa chấm`,status);
+            if(row.examples?.length) {
+                const details=node('details',null,status);node('summary','Xem ví dụ',details);
+                const targets=Object.entries(row.suggested_labels || {}).map(([name,n])=>`${name}: ${n}`).join(', ');
+                if(targets)node('p',`Gợi ý đổi sang: ${targets}`,details);
+                for(const example of row.examples) {
+                    const label=`${example.image_name || example.image_id} · ${SIGNALS[example.signal] || example.signal}`;
+                    if(onExample) {
+                        const b=node('button',label,details);b.type='button';
+                        b.addEventListener('click',async()=>{try{await onExample(example);}catch(error){if(onError)onError(error);}});
+                    } else node('p',label,details);
+                }
+            }
+        }
+    }
+    scope.AutoCVATClassReport={csv,render,download};
+    if(typeof module!=='undefined' && module.exports)module.exports=scope.AutoCVATClassReport;
+})(globalThis);

@@ -1,0 +1,4 @@
+# Web runtime; preserve the detector version used by the frozen model/extractor.
+-r pal.txt
+-r correction.txt
+ultralytics==8.4.208

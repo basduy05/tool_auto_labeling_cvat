@@ -96,9 +96,15 @@ def _decide_scored(rt: AR.Runtime, result: Mapping[str, Any], width, height) -> 
         pol = _manual_only_policy()
     binding = info["errors"] if info["status"] != "available" else []
     score = result.get("score") or {}
-    return OR.decide(image_id=result.get("image_id"), score_status=result.get("status", "failed"), score_row=score or None,
+    decision = OR.decide(image_id=result.get("image_id"), score_status=result.get("status", "failed"), score_row=score or None,
                      ace=score.get("ace"), correction=result.get("correction"), policy=pol,
                      classes=rt.manifest.get("class_names") or [], width=width, height=height, binding_errors=binding)
+    proxy = score.get("ace") or {}
+    decision["route_proxy"].update(effort_proxy=proxy.get("effort_proxy"),
+                                    effort_validated=bool(proxy.get("effort_validated", False)))
+    from autocvat.services import effort_level as EL
+    decision['effort_label'] = EL.classify(result.get('correction'), available=result.get('status') == 'ok')
+    return decision
 
 
 def _manual_only_policy() -> Dict[str, Any]:
@@ -144,19 +150,29 @@ def route_live_frame(rt: AR.Runtime, body: Mapping[str, Any], *, repo_root: Path
     image_id = AR.image_id_from_name(name) if isinstance(name, str) and name else "live_" + LP.sha256_bytes(data)[:16]
     if not re.fullmatch(r"[^\\/\x00]{1,200}", image_id):
         raise AR.ReviewError(400, "LIVE_BAD_NAME", "Tên ảnh không hợp lệ")
-    res = PIPE.prelabel_and_route(rt, data, image, image_id, loader=loader)
+    from autocvat.services import prelabel_roles as ROLES
+    try:
+        pipeline = ROLES.mode(rt, body.get('prelabel_pipeline'))
+    except ValueError as exc:
+        raise AR.ReviewError(400, 'PRELABEL_PIPELINE', str(exc)) from exc
+    res = ROLES.generate(rt, data, image, image_id, pipeline, loader=loader)
     decision = res["decision"]
     snap = _save_snapshot(repo_root, job_id, frame, {
-        "source": "profile_detector_live", "image_name": name, "image_sha256": res["image_sha256"],
+        "source": "profile_detector_live", "prelabel_pipeline":pipeline, 'scoring_method':res.get('scoring_method','clc'),
+        "image_name": name, "image_sha256": res["image_sha256"],
+        'assessment':res.get('assessment'), 'missing_candidates':res.get('missing_candidates',[]),
+        'reference_prediction':res.get('reference_prediction',[]),
         "image_width": res["image_width"], "image_height": res["image_height"],
         "model": {**res["model"], "extractor": res["extractor"]},
-        "scorer": {"estimator_id": rt.model.estimator_id, "clc_params_sha256": rt.clc_sha, "calibration_status": "uncalibrated",
+        "scorer": res.get('scorer') or {"estimator_id": rt.model.estimator_id, "clc_params_sha256": rt.clc_sha, "calibration_status": "uncalibrated",
                    "effort_policy_id": rt.policy.get("policy_id"), "correction": rt.correction.info.get("artifact_id")},
         "ops_policy": {"policy_id": decision["policy"]["policy_id"], "sha256": ops_policy(rt).get("policy_sha256"),
                        "status": decision["policy"]["status"]},
         "prediction": res["prediction"], "score": res["score"], "stages": res["stages"], "outcome": res["outcome"],
         "decision": decision})
     return {"snapshot_id": snap["snapshot_id"], "frame": frame, "image_name": name,
+            'prelabel_pipeline':pipeline, 'scoring_method':res.get('scoring_method','clc'),
+            'missing_candidates':res.get('missing_candidates',[]),
             "image_width": res["image_width"], "image_height": res["image_height"],
             "stages": res["stages"], "outcome": res["outcome"], "extractor": res["extractor"], "model": res["model"],
             "decision": decision, "prediction": res["prediction"]}
@@ -207,6 +223,9 @@ def load_snapshot(root: Path, job_id, snapshot_id: str) -> Dict[str, Any]:
         snap['outcome']='ANNOTATION_STALE'
         for b in snap['decision'].get('boxes',[]):
             b.update(box_score=None,p_tp=None,score_stale=True)
+    if snap.get('scoring_method') == 'annotation':
+        from autocvat.services.annotation_review import image_label_payload
+        snap = image_label_payload(snap)
     return snap
 
 
@@ -284,9 +303,12 @@ def job_summary(root: Path, job_id, n_frames: Optional[int] = None, route: Optio
         if r["event"] in ("verified", "manual", "undone"):
             applied[r["frame"]] = r
     items = []
+    annotation_results = []
     for frame, r in sorted(latest.items()):
         snap = AR._read_json(d / f"snap_{r['snapshot_id']}.json")
         dec = snap["decision"]
+        if snap.get('scoring_method') == 'annotation':
+            annotation_results.append({**snap,'image_id':snap.get('image_name')})
         items.append({"frame": frame, "image_name": snap.get("image_name"), "snapshot_id": r["snapshot_id"],
                       "source": snap["source"], "route": None if dec["auto_blocked"] else dec["route"], "scored": not dec["auto_blocked"],
                       "n_keep": dec["image"]["n_keep"], "n_review": dec["image"]["n_review"], "n_exclude": dec["image"]["n_exclude"],
@@ -301,4 +323,7 @@ def job_summary(root: Path, job_id, n_frames: Optional[int] = None, route: Optio
            "n_unscored": unscored, "counts_by_route": counts,
            "note": "Chỉ tính các frame của Job này đã được chấm/định tuyến; frame chưa chấm không được cộng vào tuyến nào.",
            "items": [i for i in items if route in (None, "", i["route"])]}
+    from autocvat.services.annotation_classes import report
+    classes = sorted({c for snap in annotation_results for c in ((snap.get('assessment') or {}).get('reference') or {}).get('supported_classes',[])})
+    out['class_report'] = report(annotation_results, classes, n_frames or len(latest), 'annotation' if annotation_results else None)
     return out

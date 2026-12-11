@@ -1,7 +1,7 @@
 # AutoCVAT · PAL / BBox
 
 <!-- autocvat-release:start -->
-**Phiên bản hiện tại** `v2.23.1` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.23.1.zip`
+**Phiên bản hiện tại** `v2.23.2` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.23.2.zip`
 <!-- autocvat-release:end -->
 
 Tool tập trung vào **pre-label BBox → preview → xác nhận ghi CVAT**, kiểm định dữ liệu/chất lượng và đầu ra PAL theo kế hoạch nhóm.
@@ -24,6 +24,31 @@ Quy ước version ở [docs/runbooks/Versioning.md](docs/runbooks/Versioning.md
 
 ## Chạy tool
 
+### Bạn cùng nhóm pull về và bật web trên Windows
+
+Yêu cầu Python 3.12 hoặc 3.13 và quyền đọc repo này trên GitHub.
+
+```powershell
+git pull --ff-only origin main
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/Setup_ACE_Web.ps1
+.\.venv-ace\Scripts\python.exe tools/start_ace_web.py
+```
+
+Mở **http://127.0.0.1:5001/m31/ace/app**. Bộ cài tạo `.venv-ace`, cài PyTorch CPU,
+dependency và tải gói model/runtime đúng phiên bản từ GitHub Releases (có kiểm SHA-256).
+Không cần npm, extension hay CVAT để upload ảnh/XML và đánh giá trên web.
+Nếu chưa tải được gói trong repo private, xem [hướng dẫn cài local](docs/runbooks/ACE_Local_Cho_Ban_Cung_Nhom.md).
+Không ghi đè model/cấu hình khác đã có trên máy bạn.
+
+Bản web localhost (upload ảnh/annotation → chấm → duyệt → xác nhận gửi CVAT):
+
+```powershell
+python tools/start_ace_web.py
+```
+
+Mở **http://127.0.0.1:5001/m31/ace/app**. Xem [hướng dẫn ACE Studio](docs/runbooks/ACE_Studio_Localhost.md).
+Web dùng cổng 5001 riêng; extension vẫn dùng server cổng 5000 như bên dưới.
+
 Trong environment Python của dự án:
 
 ```powershell
@@ -40,7 +65,11 @@ Tool chỉ PATCH thêm BBox mới, giữ annotation/tracks/tags có sẵn. Luồ
 
 Có schema/validator S1–S4, 20 ảnh giả lập và bảng đọc `assessments.jsonl` (S2). Widget hiển thị các trường difficulty, novelty, relevance, pal_score, quality_score, expected_fp, priority và effort đúng như file cung cấp. Không thay giá trị thiếu bằng 0, không coi fixture là số liệu thực nghiệm, không gán score nhập từ file cho prediction vừa chạy.
 
-**Thuật toán PAL mới, vòng active learning và model score/effort đã hiệu chỉnh chưa được triển khai trong đợt sắp xếp code này.** Core QA/đánh giá và các baseline nghiên cứu cần thiết vẫn được giữ. Confidence và quality score không phải accuracy.
+Web hiện có upload ảnh/annotation, chấm PAL5 theo ảnh và nhãn, công sửa trước lọc,
+duyệt Full/Hybrid/Manual, xem vùng nghi thiếu và gửi bản nháp đã xác nhận sang CVAT.
+CLC và các module nghiên cứu cũ được giữ trong code; giao diện hiện chỉ hiện PAL5.
+Điểm đối chiếu là mức đồng thuận với model, không phải accuracy; công sửa/ngưỡng
+chưa được coi là phép đo đã kiểm chứng. Xem [checklist web](docs/runbooks/ACE_Web_Extension_Checklist.md).
 
 Đã gỡ khỏi ứng dụng: face landmarks/pose/segmentation, SAM3–Colab, Cohere, Hub/mascot, Road guidance, camera 3D/LiDAR, auto-update/autostart và mining policy legacy. API cũ thuộc nhóm này trả `410 FEATURE_REMOVED`. Dữ liệu, GT, weights, artifacts và releases được giữ; một số source/notebook nghiên cứu lịch sử còn lại để tái lập baseline, không được nạp vào runtime.
 

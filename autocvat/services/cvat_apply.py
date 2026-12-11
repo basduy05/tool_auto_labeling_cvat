@@ -63,7 +63,7 @@ class Client:
         self.http = http
         self.timeout = timeout
 
-    def req(self, method: str, path: str, *, write: bool = False, **kw) -> Any:
+    def req(self, method: str, path: str, *, write: bool = False, raw: bool = False, **kw) -> Any:
         url = self.base + path
         try:
             r = self.http.request(method, url, headers=self.headers, timeout=kw.pop("timeout", self.timeout), **kw)
@@ -80,6 +80,10 @@ class Client:
             if write:
                 raise CvatUnknown(f"CVAT trả HTTP {r.status_code} sau khi gửi {method} {path}; có thể đã ghi")
             raise _err(502, "CVAT_HTTP_" + str(r.status_code), f"CVAT trả HTTP {r.status_code} cho {method} {path}")
+        if raw:
+            if len(r.content) > 25 * 1024 * 1024:
+                raise _err(413, 'CVAT_FRAME_SIZE', 'Ảnh CVAT vượt 25 MB.')
+            return r.content
         txt = r.text or ""
         return r.json() if txt.strip() else {}
 
@@ -156,7 +160,12 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
     source = body.get("source") or "detector"
     _, ds, _ = DS._dataset(root, dataset_id)
     image_ids = body.get("image_ids") or [i["image_id"] for i in ds["images"]]
-    drafts = DS.drafts_for_apply(root, dataset_id, image_ids, source,scoring_method=body.get('scoring_method','clc') if source=='annotation' else None)
+    if 'image_ids' in body and (not isinstance(body['image_ids'], list) or not body['image_ids'] or
+                               any(not isinstance(i,str) for i in body['image_ids']) or len(set(body['image_ids'])) != len(body['image_ids'])):
+        raise _err(400,'CVAT_EMPTY_SCOPE','Chọn ít nhất một ảnh, không trùng ID, để kiểm tra bản gửi.')
+    drafts = DS.drafts_for_apply(root, dataset_id, image_ids, source,
+        scoring_method=body.get('scoring_method', 'clc') if source == 'annotation' else body.get('scoring_method'),
+        prelabel_pipeline=body.get('prelabel_pipeline') if source == 'detector' else None)
     target = body.get("target") or {}
     mode = target.get("mode")
     blocked, items = [], []
@@ -196,11 +205,14 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
     n_send = n_manual = 0
     for dr in drafts:
         it = {"image_id": dr["image_id"], "file_name": dr["file_name"], "route": dr["route"], "status": "ok", "problems": [],
-              "boxes": []}
+              "boxes": [], 'result_id':dr.get('result_id'),'draft_digest':dr.get('draft_digest'),
+              'scoring_method':dr.get('scoring_method')}
         if dr["status"] != "ok":
             it.update(status="blocked", problems=["Còn box cần duyệt đổi lớp/chỉnh vị trí" if dr["status"] == "pending_repairs" else "Ảnh chưa được xử lý/định tuyến"])
         elif dr["route"] is None:
             it.update(status="blocked", problems=["Chưa có đề xuất tự động và bạn chưa chọn tuyến (chọn Manual nếu không muốn gửi box)"])
+        elif not dr.get('draft_saved'):
+            it.update(status='blocked', problems=['Ảnh chưa được người dùng duyệt. Đồng ý và lưu bản nháp trước khi gửi.'])
         if frames is not None:
             fr = frames.get(dr["file_name"])
             if fr is None or fr in deleted:
@@ -229,6 +241,8 @@ def plan(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client) -
     plan_id = uuid.uuid4().hex[:12]
     out = {"schema_version": "m31.ace.cvat_plan.v1", "plan_id": plan_id, "dataset_id": dataset_id, "source": source,
            "created_at": _now(), "cvat_url": client.base, "target": target_desc, "base_digest": base_digest,
+           'scoring_method':body.get('scoring_method','clc') if source=='annotation' else body.get('scoring_method'),
+           'prelabel_pipeline':body.get('prelabel_pipeline') if source=='detector' else None,
            "base_version": base_version, "items": items,
            "counts": {"images": len(items), "images_blocked": len(blocked), "images_manual": n_manual, "boxes_to_send": n_send,
                       "images_new_task_upload": len(items) if mode == "new_task" else 0},
@@ -269,8 +283,12 @@ def apply(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client, 
             raise _err(409, "CVAT_ALREADY_APPLIED", f"Kế hoạch này đã được áp dụng (trạng thái {j['phase']}); không gửi lại. "
                        "Dùng Đối soát hoặc lập kế hoạch mới.")
         # drafts must not have changed since the plan
-        now = {d["image_id"]: d for d in DS.drafts_for_apply(root, dataset_id, [i["image_id"] for i in pl["items"]], pl["source"])}
+        now = {d["image_id"]: d for d in DS.drafts_for_apply(root, dataset_id, [i["image_id"] for i in pl["items"]], pl["source"],scoring_method=pl.get('scoring_method'),prelabel_pipeline=pl.get('prelabel_pipeline'))}
         for it in pl["items"]:
+            current = now[it['image_id']]
+            if (current.get('status') != 'ok' or not current.get('draft_saved') or
+                    current.get('result_id') != it.get('result_id') or current.get('draft_digest') != it.get('draft_digest')):
+                raise _err(409,'CVAT_DRAFT_CHANGED','Kết quả hoặc xác nhận review đã đổi. Duyệt và lập bản gửi lại trước khi ghi CVAT.')
             if [(b["box_id"], b["class_name"], b["xyxy"]) for b in it["boxes"]] != \
                [(b["box_id"], b["class_name"], b["xyxy"]) for b in now[it["image_id"]]["boxes"]] or it["route"] != now[it["image_id"]]["route"]:
                 raise _err(409, "CVAT_DRAFT_CHANGED", f"Bản nháp ảnh {it['image_id']} đã đổi sau khi lập kế hoạch; lập kế hoạch lại")

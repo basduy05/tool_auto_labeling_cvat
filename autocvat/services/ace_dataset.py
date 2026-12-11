@@ -459,25 +459,47 @@ def _annotation_unscored(rt: AR.Runtime, image: Mapping[str, Any], ann: Optional
 def _read_result(p: Path) -> Dict[str, Any]:
     r = _read(p)
     r["decision"] = OR.normalize_decision(r["decision"])
-    if r.get('scorer', {}).get('score_kind') == 'reference_agreement' and r['decision'].get('repair_review_version', 0) < 3:
+    ace = (r.get('score') or {}).get('ace') or {}
+    if ace:
+        r['decision'].setdefault('route_proxy', {}).update(effort_proxy=ace.get('effort_proxy'),
+                                                        effort_validated=ace.get('effort_validated', False))
+    from autocvat.services.annotation_review import ASSESSMENT_VERSION
+    if (r.get('scorer', {}).get('score_kind') == 'reference_agreement' and
+            r.get('stages', {}).get('scoring', {}).get('status') == 'ok' and
+            r['decision'].get('repair_review_version', 0) < ASSESSMENT_VERSION):
         r['outcome']='ANNOTATION_STALE'
         r['result_id']='stale:'+r['result_id']
-        r['stages']['scoring']={'status':'stale','message':'Điểm đối chiếu cũ chưa tách model kiểm tra. Bấm chấm lại; không dùng để kết luận nhãn đúng.'}
+        r['stages']['scoring']={'status':'stale','message':'Kết quả đối chiếu cũ chưa có quy tắc đánh giá hiện hành. Bấm chấm lại để cập nhật điểm và mức công sửa.'}
+        # Old proposal coordinates remain on disk as evidence, but must not be
+        # offered for adding after the matching policy has changed.
+        r['missing_candidates']=[]
         r['decision'].update(route=None,auto_blocked=True, allowed_routes={'Full':False,'Hybrid':False,'Manual':True},
             recommendation={'status':'none','why':'Cần chấm lại với model kiểm tra và quy tắc mới.'})
         for b in r['decision'].get('boxes',[]):
             b.update(box_score=None,p_tp=None,score_stale=True)
+    from autocvat.services import effort_level as EL
+    r['decision']['effort_label'] = EL.classify(r.get('correction'), available=r.get('stages', {}).get('scoring', {}).get('status') == 'ok')
+    if r.get('scoring_method') == 'annotation':
+        from autocvat.services.annotation_review import image_label_payload
+        r = image_label_payload(r)
     return r
 
 
-def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None, scoring_method='clc') -> Dict[str, Any]:
+def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None, scoring_method='clc', prelabel_pipeline=None) -> Dict[str, Any]:
     from autocvat.services import annotation_clc as CLC
     selected_method = CLC.method(scoring_method)
+    if source not in SOURCES:
+        raise _err(400, 'DS_BAD_SOURCE', 'Nguồn nhãn phải là annotation hoặc detector.')
     d, ds, anns = _dataset(root, dataset_id)
     image = next((i for i in ds["images"] if i["image_id"] == image_id), None)
     if image is None:
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
     rt = AR.runtime_for(root, ds["profile"])
+    from autocvat.services import prelabel_roles as ROLES
+    try:
+        pipeline = ROLES.mode(rt, prelabel_pipeline) if source == 'detector' else None
+    except ValueError as exc:
+        raise _err(400, 'DS_BAD_PIPELINE', str(exc)) from exc
     path = _result_path(d, image_id, source)
     if source == "annotation":
         ann = anns.get(image_id)
@@ -494,7 +516,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         else:
             if ann is None:
                 why = ["ảnh không có annotation"]
-            elif selected_method == 'reference':
+            elif selected_method in ('reference', 'annotation'):
                 why = ['Đã chọn đối chiếu thử nghiệm nhưng bộ đối chiếu chưa trả kết quả hợp lệ.']
             elif rec is None:
                 missing_conf = sum(1 for b in ann["boxes"] if b.get("confidence") is None)
@@ -503,11 +525,12 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                 if missing_conf:
                     why.append(f"{missing_conf}/{len(ann['boxes'])} box thiếu confidence")
             res = None
-            if ann is not None and (selected_method == 'reference' or rec is None):
+            if ann is not None and (selected_method in ('reference', 'annotation') or rec is None):
                 try:
-                    if selected_method == 'reference':
+                    if selected_method in ('reference', 'annotation'):
                         from autocvat.services import annotation_review as ANN
-                        res = ANN.process(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
+                        evaluate = ANN.audit if selected_method == 'annotation' else ANN.process
+                        res = evaluate(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
                                           cache_path=d / "reference_cache" / (image_id + ".json"), loader=loader)
                     else:
                         res = CLC.process(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
@@ -516,7 +539,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                     why = why + [f"Bộ chấm {selected_method}: " + str(exc)]
             if res is None:
                 res = _annotation_unscored(rt, image, ann, why)
-                if selected_method == 'reference':
+                if selected_method in ('reference', 'annotation'):
                     res['scorer']={'estimator_id':'annotation_reference_iou_v1','score_kind':'reference_agreement',
                                    'clc_params_sha256':None,'calibration_status':'not_applicable','validated':False}
                     res['decision']['scorer']=dict(res['scorer'])
@@ -527,10 +550,11 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise _err(400, "DS_IMAGE_UNREADABLE", "Không giải mã được ảnh")
-        res = PIPE.prelabel_and_route(rt, data, img, image_id, loader=loader)
+        res = ROLES.generate(rt, data, img, image_id, pipeline, loader=loader)
+        res['prelabel_pipeline'] = pipeline
         res.pop("record", None)
     body = {"schema_version": "m31.ace.dataset_item.v1", "dataset_id": dataset_id, "image_id": image_id, "source": source,
-            'scoring_method': selected_method if source == 'annotation' else 'clc',
+            'scoring_method': selected_method if source == 'annotation' else res.get('scoring_method','clc'),
             "created_at": _now(), "profile": ds["profile"],
             "scorer": res.get("scorer") or {"estimator_id": rt.model.estimator_id, "clc_params_sha256": rt.clc_sha, "calibration_status": "uncalibrated"},
             **{k: v for k, v in res.items() if k != "record"}}
@@ -538,9 +562,12 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         body['scorer'].setdefault('score_kind','p_tp_clc' if selected_method == 'clc' else 'reference_agreement')
         from autocvat.services.annotation_baseline import before_tool
         body['before_tool'] = before_tool(body)
+    if body.get('scoring_method') == 'annotation':
+        from autocvat.services.annotation_review import image_label_payload
+        body = image_label_payload(body)
     body["result_id"] = _sha(json.dumps(body, sort_keys=True, default=str).encode())[:16]
     _write(path, body)
-    return {**body, "draft": _draft_state(d, image_id, source, body)}
+    return {**_read_result(path), "draft": _draft_state(d, image_id, source, body)}
 
 
 def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
@@ -553,7 +580,14 @@ def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
         p = _result_path(d, image_id, src)
         if p.is_file():
             r = _read_result(p)
-            out["results"][src] = {**r, "draft": _draft_state(d, image_id, src, r)}
+            view = {**r, "draft": _draft_state(d, image_id, src, r)}
+            if r.get('scoring_method') == 'annotation':
+                from autocvat.services.annotation_review import image_label_payload
+                view = image_label_payload(view)
+            out["results"][src] = view
+    if out['results'].get('annotation', {}).get('scoring_method') == 'annotation':
+        from autocvat.services.annotation_review import image_label_payload
+        out = image_label_payload(out)
     return out
 
 
@@ -684,12 +718,19 @@ def reset_draft(root: Path, dataset_id: str, image_id: str, source: str) -> Dict
 
 
 # ---------------------------------------------------------------- dataset level
-def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Optional[str] = None, scoring_method=None) -> Dict[str, Any]:
+def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Optional[str] = None, scoring_method=None, prelabel_pipeline=None) -> Dict[str, Any]:
     if scoring_method is not None:
         from autocvat.services.annotation_clc import method
         method(scoring_method)
     d, ds, anns = _dataset(root, dataset_id)
+    if prelabel_pipeline is not None:
+        from autocvat.services.prelabel_roles import MODES
+        if prelabel_pipeline not in MODES:
+            raise _err(400, 'DS_BAD_PIPELINE', 'Luồng tạo nhãn không hợp lệ.')
     items = []
+    annotation_results = []
+    detector_results = []
+    all_detector_results = []
     for im in ds["images"]:
         row = {"image_id": im["image_id"], "file_name": im["file_name"], "width": im["width"], "height": im["height"],
                "n_annotation_boxes": len((anns.get(im["image_id"]) or {}).get("boxes") or []) if im["image_id"] in anns else None,
@@ -700,9 +741,23 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
                 r = _read_result(p)
                 if src=='annotation' and scoring_method is not None and r.get('scoring_method')!=scoring_method:
                     continue
+                if src == 'detector' and prelabel_pipeline is not None and r.get('prelabel_pipeline') != prelabel_pipeline:
+                    continue
+                if src == 'annotation':
+                    annotation_results.append({**r, 'image_name': im['file_name']})
+                elif r.get('scoring_method') == 'annotation':
+                    detector_results.append({**r, 'image_name':im['file_name']})
+                if src == 'detector':
+                    all_detector_results.append(r)
                 dr = _draft_state(d, im["image_id"], src, r)
+                from autocvat.services.annotation_baseline import before_tool
+                baseline = before_tool(r)
                 row["sources"][src] = {"outcome": r["outcome"], "suggested_route": r["decision"]["route"],
                                        'scoring_method':r.get('scoring_method'),
+                                       'prelabel_pipeline':r.get('prelabel_pipeline'),
+                                       'before_tool':baseline, 'effort_label':r['decision'].get('effort_label'),
+                                       'classes':sorted({b.get('class_name') for b in r['decision'].get('boxes', []) if b.get('class_name')}),
+                                       'hints':sorted({b.get('suggested_action') or b.get('decision') for b in r['decision'].get('boxes', []) if b.get('suggested_action') or b.get('decision')}),
                                        "scored": PIPE_scored(r), "chosen_route": dr["route"], "n_sent": dr["n_sent"],
                                        "draft_saved": dr["saved"], "override": dr.get("override", False)}
         items.append(row)
@@ -716,7 +771,14 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
         items = [i for i in items if any(s in i["sources"] and i["sources"][s]["suggested_route"] is None for s in srcs)]
     elif route:
         items = [i for i in items if any(i["sources"].get(s, {}).get("suggested_route") == route for s in srcs)]
+    from autocvat.services.annotation_classes import report
+    from autocvat.services.annotation_baseline import summarize
+    class_report = report(annotation_results, ds['validation'].get('model_classes', []), len(ds['images']), scoring_method)
     return {"dataset": {k: ds[k] for k in ("dataset_id", "name", "profile", "created_at", "annotation", "validation", "note")},
+            'class_report': class_report,
+            'before_tool':summarize(annotation_results, len(ds['images'])),
+            'prelabel_before_tool':summarize(all_detector_results, len(ds['images'])),
+            'prelabel_class_report': report(detector_results, ds['validation'].get('model_classes', []), len(ds['images']), 'annotation'),
             "n_images": len(ds["images"]), "counts": counts,
             "coverage_note": "Số theo tuyến chỉ tính ảnh đã xử lý từ nguồn đó; ảnh chưa xử lý không được cộng vào tuyến nào.",
             "items": items}
@@ -726,7 +788,7 @@ def PIPE_scored(r: Mapping[str, Any]) -> bool:
     return (r.get("stages") or {}).get("scoring", {}).get("status") in ("ok", "no_detection")
 
 
-def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], source: str, scoring_method=None) -> List[Dict[str, Any]]:
+def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], source: str, scoring_method=None, prelabel_pipeline=None) -> List[Dict[str, Any]]:
     """Per image: the confirmed route and the exact boxes to send (after the user's edits)."""
     d, ds, _ = _dataset(root, dataset_id)
     by_id = {i["image_id"]: i for i in ds["images"]}
@@ -739,7 +801,8 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
             out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "not_processed", "route": None, "boxes": []})
             continue
         r = _read_result(p)
-        if source=='annotation' and scoring_method is not None and r.get('scoring_method')!=scoring_method:
+        if (scoring_method is not None and r.get('scoring_method')!=scoring_method or
+                prelabel_pipeline is not None and r.get('prelabel_pipeline') != prelabel_pipeline):
             out.append({'image_id':iid,'file_name':by_id[iid]['file_name'],'status':'wrong_scoring_method','route':None,'boxes':[]})
             continue
         dr = _draft_state(d, iid, source, r)
@@ -750,6 +813,7 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
         out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "ok", "route": dr["route"],
                     "suggested_route": r["decision"]["route"], "override": dr.get("override", False),
                     "override_reason": dr.get("override_reason"), "draft_saved": dr["saved"], "result_id": r["result_id"],
+                    'draft_digest': dr.get('draft_digest'), 'scoring_method':r.get('scoring_method'),
                     "boxes": dr["sent_boxes"], "n_not_sent": dr["n_not_sent"], "width": by_id[iid]["width"],
                     "height": by_id[iid]["height"]})
     return out

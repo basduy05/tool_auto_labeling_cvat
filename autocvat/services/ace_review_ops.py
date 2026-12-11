@@ -79,6 +79,10 @@ def decision(store, eval_id: str, res: Mapping[str, Any], mapping: Mapping[str, 
                     correction=res.get("correction"), policy=pol, classes=rt.manifest.get("class_names") or [],
                     width=res.get("image_width"), height=res.get("image_height"),
                     binding_errors=block + (pol_errs if status in ("ok", "no_detection") else []))
+    dec["route_proxy"].update(effort_proxy=ace.get("effort_proxy"),
+                              effort_validated=bool(ace.get("effort_validated", False)))
+    from autocvat.services import effort_level as EL
+    dec['effort_label'] = EL.classify(res.get('correction'), available=status == 'ok' and not block)
     if res.get("status") not in ("ok", "no_detection"):
         why = "chưa chấm được ảnh này: " + ((res.get("error") or {}).get("message") or ", ".join(score.get("reasons") or []) or res.get("status", ""))
     elif pol_errs:

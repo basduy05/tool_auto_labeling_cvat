@@ -53,9 +53,10 @@ def rt():
     from autocvat.services import ops_route_service as OPS
     r = AR.runtime_for(ROOT, PROFILE)
     AR.live_info(r); OPS.ops_policy(r)
-    saved = (r._live, r._ops)
+    saved = (r._live, r._ops, r.profile)
+    r.profile = {**r.profile, 'prelabel_pipeline':'pal5_clc'}  # these are the unchanged legacy pipeline cases
     yield r
-    r._live, r._ops = saved
+    r._live, r._ops, r.profile = saved
 
 
 @pytest.fixture
@@ -156,7 +157,7 @@ def test_class_mapping_error_reported(rt):
 def test_preflight_components_independent(rt, monkeypatch, tmp_path):
     from autocvat.services import ace_pipeline as P, ace_review as AR
     pf = P.preflight(ROOT, PROFILE)
-    assert set(pf["components"]) == {"detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review",'annotation_review_reference'}
+    assert set(pf["components"]) == {"detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review",'annotation_review_reference','prelabel_generator','annotation_evaluator'}
     assert all("status" in c and "message" in c for c in pf["components"].values())
     # missing ops policy + missing extractor report -> each named, capability derived, no blanket ready
     rt._ops = {"status": "unavailable", "policy": None, "errors": ["Thiếu file ops policy runs/ace_ops/ops_policy.json"]}
@@ -168,7 +169,8 @@ def test_preflight_components_independent(rt, monkeypatch, tmp_path):
     assert pf["capabilities"] == {"prelabel": pf["components"]["detector"]["status"] == "ok", "score": False,
                                   "route_full_hybrid": False,
                                   "score_uploaded_annotation": pf["components"]["annotation_review"]["status"] == "ok",
-                                  'score_uploaded_annotation_reference':pf['components']['annotation_review_reference']['status']=='ok'}
+                                  'score_uploaded_annotation_reference':pf['components']['annotation_review_reference']['status']=='ok',
+                                  'score_uploaded_annotation_audit':pf['components']['annotation_evaluator']['status']=='ok'}
 
 
 def test_preflight_profile_missing():

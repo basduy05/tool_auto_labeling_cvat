@@ -137,15 +137,18 @@ def summary(root, sid, job):
     for f in meta["frames"]:
         item = meta["items"].get(str(f["frame"]))
         row = {**f, "processed": False}
-        if item and meta.get('scoring_method') in ('clc','reference'):
+        if item and meta.get('scoring_method') in ('clc','reference','annotation'):
             r = DS.get_item(root, item["dataset_id"], item["image_id"])["results"].get("annotation")
             if r and r.get('scoring_method') == meta.get('scoring_method'):
                 baseline = before_tool(r)
                 row.update(processed=True, route=r["decision"]["route"], outcome=r["outcome"], draft=r["draft"], before_tool=baseline)
-                results.append(r)
+                results.append({**r, 'frame': f['frame'], 'image_name': f['name']})
         rows.append(row)
+    from autocvat.services.annotation_classes import report
+    classes = AR.runtime_for(root, meta['profile']).manifest.get('class_names', [])
     return {**{k: v for k, v in meta.items() if k not in ("frames", "items")}, "frames": rows,
-            'before_tool': summarize(results, len(rows)), 'requires_method_selection':meta.get('scoring_method') not in ('clc','reference')}
+            'class_report': report(results, classes, len(rows), meta.get('scoring_method')),
+            'before_tool': summarize(results, len(rows)), 'requires_method_selection':meta.get('scoring_method') not in ('clc','reference','annotation')}
 
 
 def create_cvat(root, body):
@@ -201,7 +204,7 @@ def process_frame(root, sid, body, *, loader=None):
     """
     with _LOCKS.setdefault(sid, threading.Lock()):
         d, meta = _load(root, sid, body.get("job_id"))
-        if meta.get('scoring_method') not in ('clc','reference'):
+        if meta.get('scoring_method') not in ('clc','reference','annotation'):
             raise _error('SCORING_METHOD_REQUIRED','Phiên cũ chưa ghi bộ chấm. Chọn CLC hoặc Đối chiếu thử nghiệm và tạo phiên mới.',409)
         if body.get('scoring_method',meta['scoring_method']) != meta['scoring_method']:
             raise _error('SCORING_METHOD_CHANGED','Bộ chấm đã đổi; tạo phiên mới để không trộn điểm.',409)
@@ -238,8 +241,12 @@ def process_frame(root, sid, body, *, loader=None):
             meta["items"][str(frame)] = item
             AR._write_json(d / "session.json", meta)
         res = DS.get_item(root, item["dataset_id"], item["image_id"])["results"].get("annotation")
-        if res is None or res.get('scoring_method') != meta['scoring_method'] or (res.get("scorer", {}).get("score_kind") == "reference_agreement" and
-                           res["decision"].get("repair_review_version", 0) < 3):
+        from autocvat.services.annotation_review import ASSESSMENT_VERSION
+        old_clc_transport = (res is not None and res.get('scoring_method') == 'clc' and
+                             res.get('stages', {}).get('scoring', {}).get('status') == 'ok' and
+                             'effort_proxy' not in res['decision'].get('route_proxy', {}))
+        if res is None or old_clc_transport or res.get('scoring_method') != meta['scoring_method'] or (res.get("scorer", {}).get("score_kind") == "reference_agreement" and
+                           res["decision"].get("repair_review_version", 0) < ASSESSMENT_VERSION):
             res = DS.process_item(root, item["dataset_id"], item["image_id"], "annotation", loader=loader,scoring_method=meta['scoring_method'])
         snap = OPS._save_snapshot(root, meta["job_id"], frame, {
             "source": "uploaded_xml", "xml_session_id": sid, "xml_sha256": meta["xml_sha256"],
@@ -257,7 +264,7 @@ def process_frame(root, sid, body, *, loader=None):
 def save_draft(root, sid, body):
     with _LOCKS.setdefault(sid, threading.Lock()):
         _, meta = _load(root, sid, body.get("job_id"))
-        if meta.get('scoring_method') not in ('clc','reference'):
+        if meta.get('scoring_method') not in ('clc','reference','annotation'):
             raise _error('SCORING_METHOD_REQUIRED','Phiên cũ chưa chọn bộ chấm; tạo phiên mới.',409)
         snap = OPS.load_snapshot(root, meta["job_id"], body.get("snapshot_id"))
         if snap.get('scoring_method') != meta['scoring_method']:

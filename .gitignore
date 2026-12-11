@@ -133,3 +133,11 @@ dist/kaggle_p3_kernel/
 # Repository runbook, not local runtime output.
 !docs/runbooks/Correction_Counts.txt
 !docs/runbooks/Annotation_Upload_Review.txt
+
+# Local ACE installations and test workspace; keep models/datasets outside Git.
+/.venv-ace/
+/.venv312/
+/.ace-bootstrap/
+/scratch/
+/deployment/package_manifest.json
+!deployment/requirements.txt

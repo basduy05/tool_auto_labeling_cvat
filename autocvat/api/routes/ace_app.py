@@ -14,6 +14,11 @@ APP_FILES = {"index.html": ("web_client/ace_app/index.html", "text/html; charset
              "app.js": ("web_client/ace_app/app.js", "application/javascript; charset=utf-8"),
              "app.css": ("web_client/ace_app/app.css", "text/css; charset=utf-8"),
              "ace-status.js": ("web_client/src/shared/ace-status.js.part", "application/javascript; charset=utf-8")}
+APP_FILES['annotation-classes.js'] = ('web_client/src/shared/annotation-classes.js.part', 'application/javascript; charset=utf-8')
+APP_FILES['preview-viewport.js'] = ('web_client/src/shared/preview-viewport.js.part', 'application/javascript; charset=utf-8')
+APP_FILES['box-choice.js'] = ('web_client/src/shared/box-choice.js.part', 'application/javascript; charset=utf-8')
+for _font in ('manrope-latin.woff2','manrope-vietnamese.woff2'):
+    APP_FILES[_font] = ('extension/fonts/' + _font, 'font/woff2')
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
 
 
@@ -98,14 +103,27 @@ def bind(_autocvat):
     async def ace_ds_list():
         return {"datasets": await call(DS.list_datasets, repo_root)}
 
+    @app.post('/m31/ace/ds/from-cvat')
+    async def ace_ds_from_cvat(request: _autocvat.Request):
+        from autocvat.services import ace_web_cvat as IMPORT
+        body = await body_of(request)
+        return await call(IMPORT.create, repo_root, body, client(request, body))
+
     @app.get("/m31/ace/ds/{dataset_id}")
-    async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None):
-        return await call(DS.summary, repo_root, dataset_id, route, source,scoring_method=scoring_method)
+    async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None, prelabel_pipeline: str = None):
+        return await call(DS.summary, repo_root, dataset_id, route, source,scoring_method=scoring_method, prelabel_pipeline=prelabel_pipeline)
 
     @app.get("/m31/ace/ds/{dataset_id}/image/{image_id}")
     async def ace_ds_image(dataset_id: str, image_id: str):
         path = await call(DS.image_file, repo_root, dataset_id, image_id)
         return _autocvat.FileResponse(str(path), headers=NO_CACHE)
+
+    @app.get('/m31/ace/ds/{dataset_id}/export')
+    async def ace_ds_export(dataset_id: str, source: str = 'annotation', scoring_method: str = 'annotation', part: str = 'scores', prelabel_pipeline: str = None):
+        from autocvat.services import ace_web_export as EXPORT
+        name, media, text = await call(EXPORT.export, repo_root, dataset_id, source=source, scoring_method=scoring_method, part=part, prelabel_pipeline=prelabel_pipeline)
+        return _autocvat.Response(content=text.encode('utf-8'), media_type=media,
+                                  headers={**NO_CACHE, 'Content-Disposition': f'attachment; filename="{name}"'})
 
     @app.get("/m31/ace/ds/{dataset_id}/item/{image_id}")
     async def ace_ds_item(dataset_id: str, image_id: str):
@@ -115,7 +133,7 @@ def bind(_autocvat):
     async def ace_ds_process(dataset_id: str, image_id: str, request: _autocvat.Request):
         """{source: 'annotation' | 'detector'}. Returns stages; HTTP 200 does not mean 'scored'."""
         body = await body_of(request)
-        return await call(DS.process_item, repo_root, dataset_id, image_id, body.get("source"),scoring_method=body.get('scoring_method','clc'))
+        return await call(DS.process_item, repo_root, dataset_id, image_id, body.get("source"),scoring_method=body.get('scoring_method','clc'), prelabel_pipeline=body.get('prelabel_pipeline'))
 
     @app.put("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
     async def ace_ds_draft(dataset_id: str, image_id: str, request: _autocvat.Request):

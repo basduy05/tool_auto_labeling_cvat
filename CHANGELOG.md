@@ -7,6 +7,14 @@ Tất cả những thay đổi quan trọng của dự án **AutoCVAT Assistant*
 
 
 
+
+## [2.23.2] - 2026-12-10
+
+### Cải Tiến / Sửa Lỗi
+- Add confidence-free PAL5 annotation audit, public YOLO11s prelabel and class warning exports
+- Add ACE Studio localhost web with separate image/annotation upload, review drafts,
+  CVAT transfer verification and exports; add Windows setup and verified runtime installer.
+
 ## [2.23.1] - 2026-12-10
 
 ### Cải Tiến / Sửa Lỗi

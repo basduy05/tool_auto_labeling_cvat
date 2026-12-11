@@ -8,6 +8,13 @@ vm.runInContext(fs.readFileSync('web_client/src/shared/ace-status.js.part', 'utf
     '\n;globalThis.S = {ACE_OUTCOME_VI, aceIsScored, aceOutcomeText, aceStageLines, acePreflightLines, aceCapabilityText, aceBoxTag, aceBoxPercent, aceEffortLines, aceRouteWhy, aceRouteBadge};', ctx);
 vm.runInContext(fs.readFileSync('web_client/ace_app/app.js', 'utf8'), ctx);
 const L = ctx.aceAppLogic, S = ctx.S;
+// Priority must use complete original effort, with unknowns last and stable ties.
+const priorityRow=(id,total,status='available')=>({image_id:id,file_name:id+'.jpg',sources:{annotation:{scored:true,
+    before_tool:{metrics:{total_edit_units:{value:total,status}},quality_score:total}}}});
+const priority=[priorityRow('unknown',null),priorityRow('z',8),priorityRow('a',8),priorityRow('partial',99,'partial'),priorityRow('zero',0)];
+assert.equal(L.ordered(priority,'annotation').map(i=>i.image_id).join(','),'a,z,zero,partial,unknown');
+assert.equal(priority[0].image_id,'unknown','Sorting must not mutate the source collection');
+assert.equal(L.effort(priorityRow('partial',99,'partial').sources.annotation),null,'Partial estimates cannot rank as complete effort');
 const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));   // values cross the vm realm
 
 const codes = {keep: ['high_p_tp'], review: ['mid_p_tp'], exclude: ['low_p_tp']};
@@ -75,6 +82,9 @@ assert.ok(ovb.length === 2 && ovb.every(o => o.tag.startsWith('CHƯA CÓ ĐIỂM
 const item = {annotation_original: {boxes: [{box_id: 'a0', xyxy: [1, 2, 3, 4], label_raw: 'car', confidence: null, issues: []},
     {box_id: 'a1', xyxy: [5, 5, 2, 9], label_raw: 'unicorn', issues: ['unsupported_class', 'invalid_geometry']}]}};
 const ovo = L.overlayItems(item, 'annotation', 'original', null, null);
+const labelsOnlyOverlay = L.overlayItems({}, 'detector', 'original', {scoring_method:'annotation',
+    prediction:[{class_name:'car',xyxy:[1,2,3,4]}]}, null);
+assert.equal(labelsOnlyOverlay[0].title,'car · nhãn gốc');
 same(ovo.map(o => o.tag), ['GỐC · car', 'LỖI: unsupported_class, invalid_geometry · unicorn']);
 same(ovo[0].xyxy, [1, 2, 3, 4]);
 
@@ -131,3 +141,17 @@ assert.ok(proxyEffort.lines[0].startsWith('Đối chiếu gợi ý'));
 assert.ok(proxyEffort.basis.includes('không phải công sửa đã đo'));
 assert.ok(S.aceOutcomeText({outcome: 'ANNOTATION_REVIEWED'}).includes('không đồng nghĩa nhãn đúng'));
 console.log('PASS: standalone ACE Review logic including reference-agreement scores, original geometry, proxy effort and existing CLC compatibility');
+// Web review: candidate-only Hybrid and unresolved repairs cannot be silently accepted.
+const webDecision=dec({boxes:[{...refBox,box_id:'repair',requires_edit_review:true,suggested_action:'relabel',
+    class_name:'truck',suggested_edit:{class_name:'car',xyxy:[1,2,3,4]}}],draft:{Full:['repair'],Hybrid:['repair'],Manual:[]}});
+const webResult={result_id:'r',decision:webDecision,missing_candidates:[{candidate_id:'missing-1'}]};
+const webDraft=L.draftFromServer(webResult);
+same(L.pendingRepairs(webResult,webDraft),['repair']);
+webDraft.edits.repair={class_name:'car'};same(L.pendingRepairs(webResult,webDraft),[]);
+webDraft.edits={};webDraft.reviewedOriginal.add('repair');same(L.pendingRepairs(webResult,webDraft),[]);
+webDraft.selected.clear();webDraft.addedIds.add('missing-1');webDraft.addedIds.add('not-current');
+same(L.candidateIds(webResult,webDraft),['missing-1']);
+const webBody=L.draftBody(webResult,webDraft,'annotation');
+same(webBody.added_candidate_ids,['missing-1']);same(webBody.reviewed_original_ids,[]);
+L.setRoute(webDecision,webDraft,'Manual');same(L.candidateIds(webResult,webDraft),[]);
+assert.equal(webDraft.addedIds.size,0);

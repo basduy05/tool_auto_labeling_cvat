@@ -2,14 +2,15 @@
     // JSON transport also works through the HTTPS extension bridge (no multipart loss).
     const xmlReview = {session: null, stop: false, errors:new Map()};
     EXCLUSIVE_IDS.push('xml-upload', 'xml-all', 'xml-save', 'ace-open-upload');
-    const reviewScoringMethod=()=>element('review-method').value || 'clc';
+    const reviewScoringMethod=()=>element('review-method').value || 'annotation';
     const xmlStorageKey = job => `autocvat_xml_review_${job}_${reviewScoringMethod()}`;
     function reviewSourceChanged() {
         if (!xmlCheckLeaving()) { element('review-source').value=xmlReview.session?.annotation_source || 'xml'; return false; }
         const source=element('review-source').value;
         element('review-upload').hidden=source!=='xml';
         element('ace-eval-job').textContent=source==='xml' ? '3. Chấm tất cả ảnh trong XML' : '3. Chấm cả Job';
-        element('review-method-help').textContent=reviewScoringMethod()==='reference' ?
+        element('review-method-help').textContent=reviewScoringMethod()==='annotation' ?
+            'PAL5 dùng ảnh, lớp và tọa độ nhãn để gợi ý đổi lớp, chỉnh vị trí, xóa hoặc thêm box. Cần bạn duyệt trước khi áp dụng.' : reviewScoringMethod()==='reference' ?
             'Thử nghiệm: điểm khớp với YOLOv8m, không phải p_tp CLC; công sửa là proxy đối chiếu, không phải estimator theo kế hoạch.' :
             'CLC cần confidence và pre_nms_count của đúng box PAL5. Không mượn điểm box khác, không tự chuyển sang đối chiếu khi thiếu dữ liệu.';
         element('review-source-help').textContent=source==='xml' ? 'Ảnh lấy từ CVAT; nhãn lấy đúng từ XML bạn tải lên. Chưa nhập nhãn vào CVAT.' :
@@ -18,6 +19,7 @@
         xmlReview.session=null; xmlReview.file=null; xmlReview.errors.clear();
         element('xml-panel').hidden=true;
         element('review-dataset-summary').replaceChildren(); element('xml-list').replaceChildren();
+        element('review-class-report').replaceChildren();
         return true;
     }
     async function reviewStart(scope) {
@@ -63,10 +65,19 @@
         xmlReview.session=fresh; xmlRenderList();
     }
     function reviewRenderSummary() {
+        const classHost=element('review-class-report'),classReport=xmlReview.session?.class_report;
+        globalThis.AutoCVATClassReport.render(classHost,classReport,{onExample:async example=>{
+            if(!xmlCheckLeaving())return;
+            const frame=xmlReview.session?.frames.find(f=>f.frame===example.frame);
+            if(!frame)throw new Error('Ảnh ví dụ không còn thuộc phiên hiện tại.');
+            await xmlOpenFrame(frame);
+            if(example.box_id)opsFocusBox(example.box_id);
+            element('ops-canvas').scrollIntoView?.({block:'nearest'});
+        },onError:error=>xmlMessage(error.message)});
         const host=element('review-dataset-summary');host.replaceChildren();
         const s=xmlReview.session,b=s?.before_tool;if(!b)return;
-        const reference=s.scoring_method==='reference';
-        host.appendChild(el('h3',reference?'Đối chiếu thử nghiệm — trước khi lọc':'CLC theo kế hoạch — công sửa trước lọc'));
+        const reference=s.scoring_method!=='clc';
+        host.appendChild(el('h3',s.scoring_method==='annotation'?'PAL5 — trước khi lọc':reference?'Đối chiếu thử nghiệm — trước khi lọc':'CLC theo kế hoạch — công sửa trước lọc'));
         host.appendChild(el('p',`Đã xử lý ${b.n_processed}/${b.n_images} ảnh · ${b.n_scored_boxes}/${b.n_boxes_processed} box có điểm.`,{className:'note'}));
         if(s.n_job_frames>s.frames.length)host.appendChild(el('p',`Nguồn nhãn có ${s.frames.length}/${s.n_job_frames} ảnh của Job; ảnh ngoài nguồn này chưa được đánh giá.`,{className:'note'}));
         const metrics=el('div',null,{className:'review-metrics'}),values={},components={};
@@ -183,16 +194,39 @@
         if (profileName() !== session.profile) throw new Error('Bộ chấm đã đổi. Chọn đúng profile của phiên XML hoặc đọc lại XML.');
         if(session.scoring_method!==reviewScoringMethod())throw new Error('Cách chấm đã đổi. Tạo phiên mới, không trộn kết quả hai phương pháp.');
     }
+    function xmlEffortValue(f) {
+        const metric = f.before_tool?.metrics?.total_edit_units;
+        return f.processed && metric?.status === 'available' && Number.isFinite(metric.value) && metric.value >= 0 ? metric.value : null;
+    }
+    function xmlOrderedFrames() {
+        const frames = [...(xmlReview.session?.frames || [])];
+        const byFrame = (a,b) => a.frame-b.frame || a.name.localeCompare(b.name);
+        if (element('review-sort').value === 'frame') return frames.sort(byFrame);
+        return frames.sort((a,b) => {
+            const av = xmlEffortValue(a), bv = xmlEffortValue(b);
+            if (av === null || bv === null) return av === bv ? byFrame(a,b) : av === null ? 1 : -1;
+            return bv-av || byFrame(a,b);
+        });
+    }
+    function xmlUpdatePosition() {
+        const frames = xmlOrderedFrames();
+        const index = frames.findIndex(f => f.frame === ops.cur?.frame);
+        element('review-position').textContent = index < 0 ? '' : `Ảnh ${index+1}/${frames.length}`;
+        element('review-prev').disabled = index <= 0;
+        element('review-next').disabled = index < 0 || index >= frames.length-1;
+    }
     function xmlRenderList() {
         const s = xmlReview.session, host = element('xml-list'); host.replaceChildren();
         if (!s) return;
         reviewRenderSummary();
         const done = s.frames.filter(f => f.processed).length;
         host.appendChild(el('p', `${s.filename} · ${s.frames.length} ảnh · đã chấm ${done}`, {className: 'note', title:s.note}));
-        for (const f of s.frames) {
-            const text = `${f.name} · ${f.n_boxes} box · ` +
-                (f.processed ? `điểm ${f.before_tool?.quality_score == null ? '—' : fmt(f.before_tool.quality_score,1)+'/100'} · công sửa ${f.before_tool?.metrics?.total_edit_units?.value == null ? '—' : '≈ '+fmt(f.before_tool.metrics.total_edit_units.value,1)} · ${f.route || 'chưa có tuyến'}${f.draft?.saved ? ' · đã lưu ' + f.draft.route : ''}` : 'chưa chấm');
-            host.appendChild(el('button', text, {type: 'button', onclick: () => exclusive(async () => {
+        xmlUpdatePosition();
+        for (const [index,f] of xmlOrderedFrames().entries()) {
+            const effort = xmlEffortValue(f);
+            const text = `#${index+1} · ${f.name} · ${f.n_boxes} box · ` +
+                (f.processed ? `điểm ${f.before_tool?.quality_score == null ? '—' : fmt(f.before_tool.quality_score,1)+'/100'} · công sửa ${effort === null ? 'chưa đủ dữ liệu' : '≈ '+fmt(effort,1)} · ${f.route || 'chưa có tuyến'}${f.draft?.saved ? ' · đã lưu ' + f.draft.route : ''}` : 'chưa chấm');
+            host.appendChild(el('button', text, {type: 'button', 'data-frame':f.frame, 'aria-current':String(f.frame===ops.cur?.frame), onclick: () => exclusive(async () => {
                 try { if (xmlCheckLeaving()) await xmlOpenFrame(f); }
                 catch (error) { xmlMessage(error.message); throw error; }
             })}));
@@ -256,9 +290,7 @@
         await opsShow(res, {jobId: xmlReview.session.job_id, blob: new Blob([bytes]), annotations});
         ops.cur.savedStamp = xmlStamp();
         await xmlRefreshSummary();
-        const index=xmlReview.session.frames.findIndex(v=>v.frame===f.frame);
-        element('review-position').textContent=`Ảnh ${index+1}/${xmlReview.session.frames.length}`;
-        element('review-prev').disabled=index<=0; element('review-next').disabled=index>=xmlReview.session.frames.length-1;
+        xmlUpdatePosition();
         xmlMessage(`${aceOutcomeText(res)} Chọn tuyến, xem bản nháp rồi xác nhận. Chưa ghi nhãn vào CVAT.`);
         element('ops-panel').scrollIntoView?.({block: 'nearest'});
     }
@@ -304,15 +336,20 @@
             try { await fn(); } catch (error) { xmlMessage(error.message); throw error; }
         }));
     element('review-source').value='cvat';
-    element('review-method').value='clc';
+    element('review-method').value='annotation';
     element('review-method').addEventListener('change',()=>{
-        const previous=xmlReview.session?.scoring_method || 'clc';
+        const previous=xmlReview.session?.scoring_method || 'annotation';
         if(!reviewSourceChanged())element('review-method').value=previous;
     });
     element('review-source').addEventListener('change', reviewSourceChanged);
+    element('review-sort').value = localStorage.getItem('autocvat_review_image_sort') === 'frame' ? 'frame' : 'total_effort_desc';
+    element('review-sort').addEventListener('change', () => {
+        localStorage.setItem('autocvat_review_image_sort', element('review-sort').value);
+        xmlRenderList();
+    });
     for(const [id,delta]of [['review-prev',-1],['review-next',1]])element(id).addEventListener('click',()=>exclusive(async()=>{
         const s=xmlReview.session;if(!s||!xmlCheckLeaving())return;
-        const i=s.frames.findIndex(f=>f.frame===ops.cur?.frame),f=s.frames[i+delta];
+        const frames=xmlOrderedFrames(),i=frames.findIndex(f=>f.frame===ops.cur?.frame),f=frames[i+delta];
         if(f)await xmlOpenFrame(f);
     }));
     element('xml-stop').addEventListener('click', () => { xmlReview.stop = true; xmlMessage('Sẽ dừng sau ảnh đang xử lý; chưa ghi CVAT.'); });

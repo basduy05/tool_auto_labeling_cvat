@@ -18,18 +18,41 @@ from scipy.optimize import linear_sum_assignment
 from autocvat.services import ace_pipeline as PIPE
 from autocvat.services import live_prelabel as LP
 from autocvat.services import annotation_reference as REF
+from autocvat.services import effort_level as EL
 from m31_core.ace import ops_route as OR
 from m31_core.guards import reject_ground_truth
 
 METHOD = "annotation_reference_iou_v1"
 SCORE_KIND = "reference_agreement"
-ASSESSMENT_VERSION = 3
+ASSESSMENT_VERSION = 6
 WARNING = ("Điểm đối chiếu là mức khớp với dự đoán của model kiểm tra, không phải xác suất đúng. "
            "Model có thể bỏ sót hoặc sai giống nhãn gốc; đây là đề xuất thử nghiệm, cần người duyệt.")
 
 
 def _digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+
+
+def image_label_payload(result):
+    """Project PAL5 review records to labels/scores, preserving detector configuration and original files."""
+    fields = {'conf', 'confidence', 'pre_nms_count', 're_nms_count', 'source_score'}
+
+    def clean(value):
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        if isinstance(value, dict):
+            # Confidence thresholds remain inference provenance, not input box features.
+            return {k:(v if k in ('config', 'inference_config') else clean(v))
+                    for k,v in value.items() if k not in fields}
+        return value
+
+    out = dict(result)
+    for key in ('prediction', 'reference_prediction', 'missing_candidates', 'draft', 'annotation_original'):
+        if key in out:
+            out[key] = clean(out[key])
+    if isinstance(out.get('decision'), dict):
+        out['decision'] = {**out['decision'], 'boxes':clean(out['decision'].get('boxes', []))}
+    return out
 
 
 def settings(rt):
@@ -46,13 +69,21 @@ def settings(rt):
             policy.get("score_kind") != SCORE_KIND or policy.get("validated") is not False or
             policy.get("status") != "experimental_unvalidated"):
         raise ValueError("Policy đối chiếu annotation không hợp lệ; không được tự nhận đã kiểm chứng")
-    keys = ("pair_iou", "keep_geometry_iou", "keep_min_score", "drop_max_score", "full_min_keep_fraction", "hybrid_min_reusable_fraction")
+    keys = ("pair_iou", "keep_geometry_iou", "keep_min_score", "drop_max_score", "full_min_keep_fraction",
+            "hybrid_min_reusable_fraction", "reference_duplicate_iou", "reference_fragment_min_coverage",
+            "reference_fragment_min_area_ratio", "reference_fragment_max_area_ratio", "reference_fragment_min_axis_ratio")
     for k in keys:
         v = policy.get(k)
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= 1:
             raise ValueError("Ngưỡng đối chiếu không hợp lệ: " + k)
     if not 0 < policy["pair_iou"] <= policy["keep_geometry_iou"] <= policy["keep_min_score"] <= 1:
         raise ValueError("Sai thứ tự ngưỡng IoU")
+    if policy["reference_duplicate_iou"] < policy["keep_geometry_iou"]:
+        raise ValueError("Ngưỡng trùng reference phải ít nhất bằng ngưỡng giữ hình học")
+    if not (policy['reference_fragment_min_coverage'] >= policy['reference_duplicate_iou'] and
+            0 < policy['reference_fragment_min_area_ratio'] < policy['reference_fragment_max_area_ratio'] < 1 and
+            policy['reference_fragment_min_axis_ratio'] >= policy['keep_geometry_iou']):
+        raise ValueError('Ngưỡng reference bị bao chứa không hợp lệ')
     if not policy["drop_max_score"] < policy["keep_min_score"]:
         raise ValueError("drop phải nhỏ hơn keep")
     for k in ("full_max_add_boxes", "full_max_edit_ratio", "manual_edit_to_redraw_ratio"):
@@ -85,6 +116,102 @@ def _geometry(box, width, height):
             0 <= xy[1] < xy[3] <= height and not box.get("rotation", 0))
 
 
+def _match_references(original, usable, refs, overlaps, ref_iou, config):
+    if not overlaps.size:
+        return {}
+    valid = overlaps >= config['pair_iou']
+    same = np.array([[original[i]['class_name'] == r['class_name'] for r in refs] for i in usable])
+    preferred = np.zeros_like(same)
+    classes = np.array([r['class_name'] for r in refs])
+    for j, reference in enumerate(refs):
+        alternatives = np.flatnonzero((ref_iou[j] >= config['reference_duplicate_iou']) &
+                                      (classes != reference['class_name']))
+        rows = np.flatnonzero(valid[:,j] & same[:,j])
+        if alternatives.size and rows.size:
+            preferred[rows,j] = valid[np.ix_(rows, alternatives)].any(axis=1)
+    # Maximize valid pairs, then same-class alternatives within near-duplicate
+    # class conflicts, then IoU. An ordinary neighboring object must not win
+    # merely because its class matches; unambiguous class errors still relabel.
+    n = min(overlaps.shape)
+    reward = valid * ((n + 1)**2 + (n + 1)*preferred + overlaps)
+    aa, rr = linear_sum_assignment(-reward)
+    return {usable[a]:(int(r),float(overlaps[a,r])) for a,r in zip(aa,rr) if valid[a,r]}
+
+
+def _contained_fragment(candidate, label, anchor, config):
+    """Identify an ambiguous same-class fragment, not proof that it is redundant.
+
+    Require containment in both the label and its well-matched reference, a
+    substantial area, and one similar axis. Small nested objects and other
+    classes remain missing candidates. The owning box must still be reviewed.
+    """
+    if not candidate['class_name'] == label['class_name'] == anchor['class_name']:
+        return None
+    xy = candidate['xyxy']
+    width, height = xy[2]-xy[0], xy[3]-xy[1]
+    area = width*height
+    coverages = []
+    area_ratio = None
+    for parent in (label, anchor):
+        p = parent['xyxy']
+        pw, ph = p[2]-p[0], p[3]-p[1]
+        intersection = max(0,min(xy[2],p[2])-max(xy[0],p[0])) * max(0,min(xy[3],p[3])-max(xy[1],p[1]))
+        coverage, ratio = intersection/area, area/(pw*ph)
+        if (coverage < config['reference_fragment_min_coverage'] or
+                not config['reference_fragment_min_area_ratio'] <= ratio <= config['reference_fragment_max_area_ratio'] or
+                max(width/pw,height/ph) < config['reference_fragment_min_axis_ratio']):
+            return None
+        coverages.append(coverage)
+        if area_ratio is None:
+            area_ratio = ratio
+    return {'annotation_coverage':coverages[0], 'reference_coverage':coverages[1],
+            'annotation_area_ratio':area_ratio}
+
+
+def _reference_duplicates(original, usable, refs, overlaps, ref_iou, assignments, config):
+    """Explain surplus, near-identical detections without deleting model evidence.
+
+    Only unmatched references can be duplicates. Distinct assigned objects keep
+    their own matches even in crowded scenes; ordinary overlap is not enough to
+    discard a missing candidate. Contained fragments are deferred for reviewing
+    the owning box, without claiming they are confirmed duplicate detections.
+    """
+    owners = {ref_index:index for index,(ref_index,_) in assignments.items()}
+    if not owners:
+        return []
+    matched = sorted(owners)
+    rows = {index:row for row,index in enumerate(usable)}
+    duplicates = []
+    for j, reference in enumerate(refs):
+        if j in owners:
+            continue
+        eligible = [anchor for anchor in matched
+                    if ref_iou[j,anchor] >= config['reference_duplicate_iou'] and
+                    overlaps[rows[owners[anchor]],j] >= config['pair_iou']]
+        details = {}
+        kind = 'near_duplicate'
+        if eligible:
+            anchor = max(eligible, key=lambda anchor:ref_iou[j,anchor])
+        else:
+            fragments = []
+            for anchor in matched:
+                index = owners[anchor]
+                if assignments[index][1] < config['keep_geometry_iou']:
+                    continue
+                fragment = _contained_fragment(reference, original[index], refs[anchor], config)
+                if fragment is not None:
+                    fragments.append((anchor,fragment))
+            if not fragments:
+                continue
+            anchor, details = max(fragments, key=lambda x:ref_iou[j,x[0]])
+            kind = 'contained_fragment'
+        duplicates.append({'reference_index':j, 'matched_reference_index':anchor,
+                           'box_id':original[owners[anchor]]['box_id'], 'iou':float(ref_iou[j,anchor]),
+                           'class_conflict':reference['class_name'] != refs[anchor]['class_name'],
+                           'kind':kind, **details})
+    return duplicates
+
+
 def assess(image, annotation, references, classes, config, reference_identity):
     """Pure one-to-one matching. No CLC scores/confidences are transferred to annotation."""
     reject_ground_truth(annotation)
@@ -101,15 +228,14 @@ def assess(image, annotation, references, classes, config, reference_identity):
     if len(refs) != len(references):
         raise ValueError("Detector đối chiếu xuất lớp/toạ độ ngoài phạm vi")
     overlaps = LP.iou_matrix([original[i]["xyxy"] for i in usable], [r["xyxy"] for r in refs])
-    assignments = {}
-    if overlaps.size:
-        valid = overlaps >= config["pair_iou"]
-        same = np.array([[original[i]["class_name"] == r["class_name"] for r in refs] for i in usable])
-        # Maximize cardinality first, then IoU (small same-class tie preference).
-        reward = valid * (min(overlaps.shape) + 2 + overlaps + 0.01 * same)
-        aa, rr = linear_sum_assignment(-reward)
-        assignments = {usable[a]: (int(r), float(overlaps[a, r])) for a, r in zip(aa, rr) if valid[a, r]}
+    ref_iou = LP.iou_matrix([r['xyxy'] for r in refs], [r['xyxy'] for r in refs])
+    assignments = _match_references(original, usable, refs, overlaps, ref_iou, config)
     matched_refs = {r for r, _ in assignments.values()}
+    duplicates = _reference_duplicates(original, usable, refs, overlaps, ref_iou, assignments, config)
+    duplicate_refs = {d['reference_index'] for d in duplicates}
+    ambiguous_boxes = {d['box_id'] for d in duplicates if d['class_conflict']}
+    fragment_boxes = {d['box_id'] for d in duplicates if d['kind'] == 'contained_fragment'}
+    n_effective_refs = len(refs) - len(duplicates)
     counts = dict.fromkeys(("keep", "delete", "relabel", "resize", "both"), 0)
     scored, pairs = [], []
     for index, b in enumerate(original):
@@ -133,6 +259,12 @@ def assess(image, annotation, references, classes, config, reference_identity):
                 hints.append({"type": "localization_mismatch"}); reason.append("reference_geometry")
             if not reason:
                 reason = ["reference_match"]
+            if b['box_id'] in ambiguous_boxes:
+                hints.append({'type':'class_conflict'})
+                reason.append('reference_class_ambiguous')
+            if b['box_id'] in fragment_boxes:
+                hints.append({'type':'suspected_duplicate', 'source':'reference'})
+                reason.append('reference_contained_fragment')
             pairs.append({"box_id": b["box_id"], "reference_index": ref_index, "iou": iou, "suggested_edit": kind})
         elif refs:
             # No model match is evidence to review, not a confirmed false object.
@@ -159,7 +291,8 @@ def assess(image, annotation, references, classes, config, reference_identity):
     missing = [{"candidate_id": f"reference:{j}", "xyxy": list(r["xyxy"]), "class_name": r["class_name"],
                 "source_score": r.get("conf"), "state": "unconfirmed", "source": METHOD,
                 "note": "Vùng model đề xuất nhưng annotation chưa có; chưa xác nhận, không phải GT."}
-               for j, r in enumerate(refs) if j not in matched_refs and j not in covered_by_unscored]
+               for j, r in enumerate(refs)
+               if j not in matched_refs and j not in covered_by_unscored and j not in duplicate_refs]
     d, r, s, both, add = (counts["delete"], counts["relabel"], counts["resize"], counts["both"], len(missing))
     values = {"delete_boxes": d, "edited_boxes": r+s+both, "relabel_operations": r+both,
               "resize_operations": s+both, "both_boxes": both, "add_boxes": add,
@@ -180,7 +313,7 @@ def assess(image, annotation, references, classes, config, reference_identity):
                       "review_hint_types": list(OR.SERIOUS_HINTS)},
               "full": {"min_keep_fraction": config["full_min_keep_fraction"],
                        "max_add_boxes": config["full_max_add_boxes"],
-                       "max_total_edit_units": config["full_max_edit_ratio"] * max(1,len(refs))},
+                       "max_total_edit_units": config["full_max_edit_ratio"] * max(1,n_effective_refs)},
               "manual": {"min_edit_to_redraw_ratio": config["manual_edit_to_redraw_ratio"]},
               "reference_policy_sha256": _digest(config), "provenance": config["provenance"]}
     policy["policy_id"] = OR.policy_id_of(policy)
@@ -218,7 +351,7 @@ def assess(image, annotation, references, classes, config, reference_identity):
     # Reference routing uses reusable locations, separately from same-class box score.
     # Edit units are not measured time: 30 relabels must not imply 30 redraws.
     reusable = [b["box_id"] for b in decision["boxes"] if b.get("reference_index") is not None]
-    fraction = len(reusable) / max(len(usable), len(refs), 1)
+    fraction = len(reusable) / max(len(usable), n_effective_refs, 1)
     if refs and original:
         if decision["route"] != "Full" or not reference_identity.get('full_auto_allowed', False):
             hybrid = bool(reusable) and fraction >= config["hybrid_min_reusable_fraction"]
@@ -232,6 +365,14 @@ def assess(image, annotation, references, classes, config, reference_identity):
             if hybrid and len(reusable)==len(original):
                 decision['reasons'].append({'code':'QUALITY_UNVALIDATED','text':'Model đồng thuận chưa chứng minh nhãn đúng; cần duyệt trước khi chọn Full.'})
         decision["draft"]["Hybrid"] = reusable
+    if ambiguous_boxes:
+        decision['reasons'].append({'code':'REFERENCE_CLASS_AMBIGUITY',
+            'text':'Model có dự đoán gần trùng nhưng khác lớp; giữ nhãn cùng lớp để đối chiếu và cần người duyệt, không tự đổi lớp hay thêm box.',
+            'value':len(ambiguous_boxes)})
+    if fragment_boxes:
+        decision['reasons'].append({'code':'REFERENCE_CONTAINED_FRAGMENT',
+            'text':'Model có box cùng lớp nằm gần trọn trong vùng đã được khoanh; cần kiểm tra box bao ngoài và vật thể bên trong trước khi thêm hoặc sửa nhãn.',
+            'value':len(fragment_boxes)})
     if original and not usable:
         decision.update(route=None, auto_blocked=True, recommendation={'status':'none','why':'Model kiểm tra chưa bao phủ lớp của các box này.'})
         decision['draft']['Hybrid']=[]
@@ -240,6 +381,7 @@ def assess(image, annotation, references, classes, config, reference_identity):
                              n_reusable=len(reusable), reusable_fraction=fraction)
     decision['image']['n_scored']=sum(b.get('box_score') is not None for b in decision['boxes'])
     decision["repair_review_version"] = ASSESSMENT_VERSION
+    decision['effort_label'] = EL.classify(correction, available=bool(refs))
     decision["routing_basis"] = {"rule": "reusable_geometry_v2", "min_fraction": config["hybrid_min_reusable_fraction"],
                                   "note": "Ngưỡng kỹ thuật thử nghiệm, chưa được kiểm chứng bằng thời gian sửa thực tế."}
     decision["assessment_warning"] = WARNING
@@ -252,21 +394,23 @@ def assess(image, annotation, references, classes, config, reference_identity):
             "assessment": {"method":METHOD, "score_kind":SCORE_KIND, "validated":False,
                            "reference":reference_identity, "policy_id":policy["policy_id"],
                            "n_supported_boxes":len(usable), "n_original_boxes":len(original),
+                           "reference_duplicates":duplicates, "n_effective_reference_boxes":n_effective_refs,
                            "matches":pairs, "note":WARNING}}
 
 
-def process(rt, image, annotation, data, *, cache_path=None, loader=None):
+def process(rt, image, annotation, data, *, cache_path=None, loader=None, reference_info=None):
     """Run/cache the reference pass; never turn reference CLC scores into annotation scores."""
     cfg = settings(rt)
     if cfg is None:
         return None
     original_digest = _digest(annotation)
-    reference = REF.status(rt)
+    reference = reference_info if reference_info is not None else REF.status(rt)
     det = PIPE.detector_status(rt) if reference is None else {'status':'ok','sha256':reference['sha256']}
     if det["status"] != "ok":
         raise ValueError(det["message"])
     signature = _digest({"image_sha256":LP.sha256_bytes(data), "checkpoint_sha256":det["sha256"],
                          "reference_detector":reference,
+                         "reference_code_sha256":LP._sha_file(Path(REF.__file__)),
                          "inference_config":rt.manifest.get("inference_config"),
                          "mapping":rt.manifest.get("extensions",{}).get("p1",{}).get("detector_class_mapping"),
                          "extractor_version":LP.EXTRACTOR_VERSION,
@@ -292,12 +436,14 @@ def process(rt, image, annotation, data, *, cache_path=None, loader=None):
             temp.write_text(json.dumps(cached,ensure_ascii=False,allow_nan=False),encoding='utf-8')
             temp.replace(cache_path)
     identity = {"checkpoint_sha256":det["sha256"], "round_id":rt.manifest.get("round_id"),
-                "full_auto_allowed":False, "different_profile_checkpoint":bool(reference),
+                "detector_name": reference['name'] if reference else 'Detector của profile',
+                "full_auto_allowed":False, "different_profile_checkpoint":det['sha256'] != rt.manifest.get('weights_sha256'),
                 "supported_classes": reference['supported_classes'] if reference else rt.manifest['class_names'],
                 "source_identity_known":False, "independent_accuracy_validated":False,
-                "inference_config":rt.manifest.get("inference_config"), "image_sha256":LP.sha256_bytes(data),
+                "inference_config": reference['config'] if reference else rt.manifest.get("inference_config"), "image_sha256":LP.sha256_bytes(data),
                 "cache_signature":signature, "reference_is_ground_truth":False}
     result = assess(image,annotation,cached["prediction"],rt.manifest["class_names"],cfg,identity)
+    result['assessment']['reference_policy_sha256'] = _digest(cfg)
     assert _digest(annotation) == original_digest, "Original annotation mutated"
     stages = PIPE.stages_blank()
     stages["input"] = PIPE._stage("ok",f"Đã nhận nguyên {len(annotation['boxes'])} box của người dùng.")
@@ -314,3 +460,27 @@ def process(rt, image, annotation, data, *, cache_path=None, loader=None):
             "stages":stages,"outcome":"ANNOTATION_REVIEWED" if supported else "ANNOTATION_REFERENCE_EMPTY",
             "scorer":{"estimator_id":METHOD,"score_kind":SCORE_KIND,"clc_params_sha256":None,
                       "calibration_status":"not_applicable","validated":False}}
+
+
+def audit(rt, image, annotation, data, *, cache_path=None, loader=None):
+    """Confidence-free entry point, using the existing image/reference evidence engine.
+
+    This is deliberately not CLC or a newly fitted probability model. The separate
+    mode prevents its reports/drafts from being mixed with either legacy method.
+    """
+    reject_ground_truth(annotation)
+    critic = REF.status(rt, role='annotation_detector')
+    if critic is None:
+        raise ValueError('Đánh giá ảnh + nhãn cần model kiểm tra riêng; không dùng lại detector của profile để tự xác nhận.')
+    source_sha = (annotation.get('source_model') or {}).get('checkpoint_sha256')
+    if source_sha == critic['sha256']:
+        raise ValueError('Model tạo nhãn và model đánh giá trùng nhau; không tự xác nhận nhãn.')
+    labels = image_label_payload({'annotation_original':annotation})['annotation_original']
+    result = process(rt, image, labels, data, cache_path=cache_path, loader=loader, reference_info=critic)
+    if result is not None:
+        result['assessment']['mode'] = 'annotation'
+        result['assessment']['source_confidence_required'] = False
+        result['assessment']['source_pre_nms_count_required'] = False
+        result['assessment']['reference']['source_identity_known'] = bool(source_sha)
+        result['assessment']['reference']['source_checkpoint_sha256'] = source_sha
+    return image_label_payload(result) if result is not None else None

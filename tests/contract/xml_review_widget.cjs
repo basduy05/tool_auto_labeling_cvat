@@ -11,6 +11,7 @@ function xmlSetup(opts = {}) {
             {frame: 0, name: 'a.jpg', width: 100, height: 100, n_boxes: 4, processed: false},
             {frame: 1, name: 'b.jpg', width: 100, height: 100, n_boxes: 4, processed: false}]};
     const d = opts.reviewDecision || decision({route: 'Full'}); d.scorer = {score_kind: 'reference_agreement'};
+    const baseline = frame => opts.efforts ? {metrics:{total_edit_units:{value:opts.efforts[frame],status:'available'}}} : undefined;
     d.boxes = d.boxes.map(b => ({...b, p_tp: null, box_score: b.box_score ?? b.p_tp, score_kind: 'reference_agreement'}));
     const oldBackend = ui.sandbox.backendJson;
     Object.assign(ui.sandbox, {
@@ -33,7 +34,7 @@ function xmlSetup(opts = {}) {
                     annotation_source:s.annotation_source || 'xml',
                     scoring_method:s.scoring_method,
                     outcome: 'ANNOTATION_REVIEWED', stages: {scoring: {status:'ok', message:'Đối chiếu XML'}},
-                    decision: currentDecision, missing_candidates:opts.candidates || [], draft: drafts.get(body.frame) || {route:d.route, saved:false}};
+                    decision: currentDecision, before_tool:baseline(body.frame), missing_candidates:opts.candidates || [], draft: drafts.get(body.frame) || {route:d.route, saved:false}};
                 stored.set(r.snapshot_id, body.frame); return r;
             }
             if (path.endsWith('/draft')) {
@@ -45,11 +46,11 @@ function xmlSetup(opts = {}) {
                 dr.sent_boxes.push(...(opts.candidates || []).filter(c=>body.added_candidate_ids.includes(c.candidate_id)).map(c=>({...c, box_id:c.candidate_id})));
                 drafts.set(stored.get(body.snapshot_id), dr); return dr;
             }
-            return {...structuredClone(s), frames:s.frames.map(f => ({...f, draft:drafts.get(f.frame), processed:[...stored.values()].includes(f.frame)}))};
+            return {...structuredClone(s), frames:s.frames.map(f => ({...f, before_tool:baseline(f.frame), draft:drafts.get(f.frame), processed:[...stored.values()].includes(f.frame)}))};
         },
     });
     vm.runInContext(fs.readFileSync('web_client/src/ui/xml-review.js.part', 'utf8') + `
-        globalThis.xmlApi = {xmlUpload, xmlProcessAll, xmlOpenFrame, xmlResume, xmlSaveCurrentDraft, xmlReview, reviewStart, reviewSourceChanged};`, ui.context);
+        globalThis.xmlApi = {xmlUpload, xmlProcessAll, xmlOpenFrame, xmlResume, xmlSaveCurrentDraft, xmlReview, reviewStart, reviewSourceChanged, xmlOrderedFrames, xmlRenderList};`, ui.context);
     ui.element('xml-file').files = [{name:'mine.xml', size:100, text:async () => '<annotations>original XML</annotations>'}];
     const defaultMethod=ui.element('review-method').value;
     ui.element('review-method').value=opts.method || 'reference'; // legacy comparison cases opt in explicitly
@@ -57,7 +58,43 @@ function xmlSetup(opts = {}) {
 }
 
 (async () => {
-    const chosen=xmlSetup({method:'clc'});assert.equal(chosen.defaultMethod,'clc');
+    // Exact totals drive rank: equal effort levels still sort 8 before 4; partial/unknown values never become zero.
+    const ranked=xmlSetup();
+    const rows=[4,8,0,null,99,8,100].map((value,frame)=>({frame,name:`${frame}.jpg`,n_boxes:4,processed:frame!==6,
+        before_tool:{metrics:{total_edit_units:{value,status:frame===4?'partial':value===null?'unavailable':'available'}}}}));
+    ranked.xml.xmlReview.session={frames:rows};
+    const originalOrder=JSON.stringify(rows);
+    ranked.xml.xmlRenderList();
+    assert.deepEqual(Array.from(ranked.xml.xmlOrderedFrames(),f=>f.frame),[1,5,0,2,3,4,6]);
+    const buttons=ranked.element('xml-list').children.filter(n=>n.tag==='button');
+    assert.deepEqual(buttons.map(n=>Number(n['data-frame'])),[1,5,0,2,3,4,6]);
+    assert.ok(buttons[0].textContent.startsWith('#1') && buttons[0].textContent.includes('≈ 8.0'));
+    assert.ok(buttons[5].textContent.includes('chưa đủ dữ liệu'));
+    ranked.element('review-sort').value='frame';ranked.element('review-sort').handlers.change();
+    assert.deepEqual(Array.from(ranked.xml.xmlOrderedFrames(),f=>f.frame),[0,1,2,3,4,5,6]);
+    assert.equal(JSON.stringify(rows),originalOrder,'sorting keeps original frame identities/order and annotations');
+    assert.equal(ranked.requests.length,0);assert.equal(ranked.patches.length,0);
+
+    // Previous/next and position use the sorted list, including after changing the sort while viewing an image.
+    const nav=xmlSetup({efforts:[4,8]});
+    await nav.xml.xmlUpload();await nav.xml.xmlProcessAll();
+    await nav.xml.xmlOpenFrame(nav.xml.xmlReview.session.frames[1]);
+    assert.equal(nav.element('review-position').textContent,'Ảnh 1/2');
+    assert.equal(nav.element('review-prev').disabled,true);assert.equal(nav.element('review-next').disabled,false);
+    await nav.element('review-next').handlers.click();
+    assert.equal(nav.api.ops.cur.frame,0);assert.equal(nav.element('review-position').textContent,'Ảnh 2/2');
+    await nav.element('review-prev').handlers.click();
+    assert.equal(nav.api.ops.cur.frame,1);
+    nav.element('review-sort').value='frame';nav.element('review-sort').handlers.change();
+    assert.equal(nav.element('review-position').textContent,'Ảnh 2/2');
+    assert.equal(nav.patches.length,0,'sorting/navigation never writes CVAT');
+
+    const audit=xmlSetup({method:'annotation'});await audit.xml.reviewStart('image');
+    assert.equal(audit.defaultMethod,'annotation','Image-conditioned audit is the current default on both clients');
+    assert.equal(audit.requests.find(r=>r.path==='/m31/ace/review/cvat').body.scoring_method,'annotation');
+    assert.ok(audit.element('ops-scoring-method').textContent.includes('PAL5 — đánh giá bằng ảnh và nhãn'));
+    assert.equal(audit.patches.length,0,'New mode only reads and scores, never auto-writes CVAT');
+    const chosen=xmlSetup({method:'clc'});assert.equal(chosen.defaultMethod,'annotation');
     await chosen.xml.reviewStart('image');
     assert.ok(chosen.requests.find(r=>r.path==='/m31/ace/review/cvat').body.scoring_method==='clc');
     assert.ok(chosen.element('ops-scoring-method').textContent.includes('CLC theo kế hoạch'));

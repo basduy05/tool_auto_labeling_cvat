@@ -96,7 +96,9 @@ window.postMessage = message => {
     if (ace) aceCalls.push(message.url);
     const data = message.url.endsWith('/health') ? health : message.url.endsWith('/m31/ace/profiles') ? {profiles: mockProfiles} :
         message.url.endsWith('/m31/ace/evaluations') ? {evaluations: []} : message.url.includes('/m31/ace/ops/status?') ?
-        {preflight:{components:{detector:{status:'ok',round_id:5}},capabilities:{prelabel:true,score:true,route_full_hybrid:true}}} : prediction;
+        {preflight:{components:{detector:{status:'ok',round_id:5}},prelabel_roles:{
+            generator:{name:'YOLO11s BDD100K',status:'ok'},evaluator:{name:'PAL5',status:'ok'}},
+            capabilities:{prelabel:true,score:true,route_full_hybrid:true}}} : prediction;
     if (ace) assert.ok(/\/m31\/ace\/(profiles|evaluations)$/.test(message.url) || message.url.includes('/m31/ace/ops/status?'), 'Passive startup/tab checks only read configuration');
     else if (message.url.endsWith('/predict')) {
         const body = JSON.parse(message.options.body);
@@ -154,7 +156,7 @@ const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(reso
     vm.runInContext(code,context);await settle();
     assert.equal(nodes.get('autocvat-widget-root').dataset.wide,'true');
     assert.equal(nodes.get('autocvat-widget-root').dataset.tab,'prelabel');
-    assert.equal(nodes.get('autocvat-ops-model-status').textContent,'Model tạo nhãn: PAL vòng 5 — Sẵn sàng');
+    assert.equal(nodes.get('autocvat-ops-model-status').textContent,'Model tạo nhãn: YOLO11s BDD100K — Sẵn sàng');
     const before=aceCalls.filter(u=>u.includes('/ops/status?')).length;
     await nodes.get('autocvat-tab-btn-prelabel').click();await settle();
     assert.equal(aceCalls.filter(u=>u.includes('/ops/status?')).length,before+1);

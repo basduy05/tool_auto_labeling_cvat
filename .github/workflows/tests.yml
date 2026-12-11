@@ -55,6 +55,8 @@ jobs:
           node tests/contract/preview_viewport_widget.cjs
           node tests/contract/review_workspace_widget.cjs
           node tests/contract/widget_window.cjs
+          node tests/contract/annotation_classes_widget.cjs
+          node tests/contract/pal5_only_choices.cjs
 
   pytest:
     name: Pytest (Windows, Python 3.12)
@@ -97,7 +99,9 @@ jobs:
         run: >-
           python -m pytest -q tests/contract tests/test_pal_data_contract.py
           tests/test_correction_counts.py
-          tests/test_annotation_clc.py tests/test_annotation_review.py tests/test_annotation_reference.py tests/test_ace_xml.py tests/test_ace_upload_flow.py tests/test_ace_review_ops.py tests/test_ace_ops_route.py
+          tests/test_annotation_clc.py tests/test_annotation_review.py tests/test_annotation_reference.py tests/test_annotation_classes.py tests/test_prelabel_roles.py tests/test_ace_xml.py tests/test_ace_upload_flow.py tests/test_ace_review_ops.py tests/test_ace_ops_route.py
+          tests/test_web_review_approval.py tests/test_ace_web_parity.py tests/test_effort_level.py tests/test_effort_sort.py
+          tests/test_ace_runtime_install.py tests/test_deploy_access.py tests/test_deploy_bootstrap.py
           tests/test_bdd_to_yolo.py tests/test_p2_al.py
           tests/test_t09_api.py tests/test_t09_rules.py tests/test_targets.py
           tests/test_label_critic_and_temporal.py tests/test_embedding_slice_and_mining.py

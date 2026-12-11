@@ -61,15 +61,19 @@ def preflight(repo_root: Path, profile: str) -> Dict[str, Any]:
         rt = AR.runtime_for(repo_root, profile)
     except AR.ReviewError as exc:
         msg = f"Không nạp được profile: {exc.message}"
-        for k in ("detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review"):
+        for k in ("detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review", 'annotation_review_reference','prelabel_generator','annotation_evaluator'):
             comps[k] = _comp("unknown", msg)
         comps["scorer"] = _comp("unavailable", msg, "Kiểm tra bundle/CLC/policy khai báo trong configs/ace_profiles.json.", code=exc.code)
         return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps,
                 "capabilities": {"prelabel": False, "score": False, "route_full_hybrid": False, "score_uploaded_annotation": False,
-                                 'score_uploaded_annotation_reference':False}}
+                                 'score_uploaded_annotation_reference':False,'score_uploaded_annotation_audit':False}}
     comps["detector"] = detector_status(rt)
     from autocvat.services import annotation_review as ANN
     comps["annotation_review_reference"] = ANN.info(rt)
+    from autocvat.services import prelabel_roles as ROLES
+    roles = ROLES.status(rt)
+    comps['prelabel_generator'] = roles['generator']
+    comps['annotation_evaluator'] = roles['evaluator']
     comps['annotation_review'] = _comp('ok','CLC theo kế hoạch: chỉ chấm annotation gắn được đúng đặc trưng S1/PAL5; thiếu đặc trưng thì báo chưa chấm, không tự đổi bộ chấm.',
                                      method='clc',requires_feature_binding=True)
     live = AR.live_info(rt)
@@ -112,7 +116,12 @@ def preflight(repo_root: Path, profile: str) -> Dict[str, Any]:
             "route_full_hybrid": ok("detector") and ok("extractor") and ok("scorer") and ok("correction") and ok("ops_policy"),
             "score_uploaded_annotation": ok("annotation_review"),
             "score_uploaded_annotation_reference":ok('annotation_review_reference')}
+    caps['score_uploaded_annotation_audit'] = roles['evaluator'].get('status') == 'ok'
+    if roles['default_pipeline'] == 'yolo11s_pal5':
+        caps['prelabel'] = roles['generator'].get('status') == 'ok'
+        caps['score'] = caps['route_full_hybrid'] = caps['prelabel'] and caps['score_uploaded_annotation_audit']
     return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps, "capabilities": caps,
+            'prelabel_roles':roles,
             "note": "Model trong catalog /predict khác weights của profile; chỉ detector của profile dùng được cho chấm ACE."}
 
 
@@ -264,4 +273,9 @@ def score_and_route(rt: AR.Runtime, record: Mapping[str, Any], out: Dict[str, An
     out["decision"] = _route(rt, stages, image_id=record["image_id"], score_status=result["status"], score_row=score,
                              ace_boxes=score["ace"]["boxes"], correction=result.get("correction"), width=w, height=h,
                              block_reasons=[])
+    # The routing core only receives boxes; carry the scored image's explicit effort proxy to the UI.
+    out['decision']['route_proxy'].update(effort_proxy=score['ace'].get('effort_proxy'),
+                                         effort_validated=score['ace'].get('effort_validated', False))
+    from autocvat.services import effort_level as EL
+    out['decision']['effort_label'] = EL.classify(result.get('correction'), available=result['status'] == 'ok')
     return {**out, "stages": stages, "outcome": outcome_of(stages)}
