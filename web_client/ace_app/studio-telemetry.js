@@ -94,7 +94,7 @@
     if (el.type === 'file') {
       const files = el.files;
       if (!files || !files.length) return;
-      if (el.id === 'image-files') sendEvent('Chọn tệp ảnh', summarizeFiles(files), '', undefined, 'ok');
+      if (el.id === 'dataset-files' || el.id === 'dataset-folder') sendEvent('Chọn tệp bộ dữ liệu', summarizeFiles(files), '', undefined, 'ok');
       else if (el.id === 'annotation-files') sendEvent('Chọn tệp nhãn', summarizeFiles(files), '', undefined, 'ok');
       else if (el.id !== 'u-avt-file') sendEvent('Chọn tệp', `${el.id || 'file'}: ${summarizeFiles(files)}`, '', undefined, 'ok');
       return;
@@ -119,11 +119,11 @@
 
   // 2. Track drag-and-drop onto image / annotation drop zones
   document.addEventListener('drop', (e) => {
-    const zone = e.target && e.target.closest ? e.target.closest('#image-drop-zone, #annotation-drop-zone') : null;
+    const zone = e.target && e.target.closest ? e.target.closest('#dataset-pick-panel, #annotation-drop-zone') : null;
     if (!zone) return;
     const files = e.dataTransfer && e.dataTransfer.files;
     if (!files || !files.length) return;
-    const kind = zone.id === 'image-drop-zone' ? 'Vùng ảnh' : 'Vùng nhãn';
+    const kind = zone.id === 'dataset-pick-panel' ? 'Bộ dữ liệu' : 'Vùng nhãn';
     sendEvent('Kéo thả tệp', `${kind} · ${summarizeFiles(files)}`, '', undefined, 'ok');
   }, true);
 
@@ -154,7 +154,7 @@
       return;
     }
     // Remove staged file chip
-    const remFile = t.closest('#selected-image-files button, #selected-annotation-files button');
+    const remFile = t.closest('#dataset-files-list .remove-preview');
     if (remFile) {
       sendEvent('Bỏ tệp đã chọn', describeEl(remFile), '', undefined, 'ok');
       return;
@@ -168,26 +168,25 @@
     // Navigation tabs
     const nav = t.closest('.nav-item[data-step]');
     if (nav && !nav.disabled) {
-      const map = { import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
+      const map = { datasets: 'Chọn dữ liệu', import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
       sendEvent('Chuyển bước', map[nav.dataset.step] || nav.dataset.step, '', undefined, 'ok');
       return;
     }
     // Upload button (Step 1)
     if (t.closest('#btn-upload')) {
-      const images = document.getElementById('image-file-count')?.textContent || '0';
-      const labels = document.getElementById('annotation-file-count')?.textContent || '0';
-      sendEvent('Bấm tải lên', `${images} ảnh · ${labels} tệp nhãn`, '', undefined, 'ok');
+      const images = document.getElementById('dataset-image-total')?.textContent || '0 ảnh';
+      const labels = document.getElementById('annotation-file-count')?.dataset.count || '0';
+      sendEvent('Bấm tải lên', `${images} · ${labels} tệp nhãn`, '', undefined, 'ok');
       return;
     }
     if (t.closest('#btn-check-models')) {
       sendEvent('Kiểm tra cấu hình', 'Yêu cầu kiểm tra cấu hình model', '', undefined, 'ok');
       return;
     }
-    // Open existing dataset (Step 1)
-    if (t.closest('#btn-open')) {
-      const sel = document.getElementById('ds-list');
-      const txt = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '';
-      sendEvent('Mở dataset', txt ? txt.slice(0, 90) : 'Chưa chọn dataset', '', undefined, txt ? 'ok' : 'error');
+    const datasetCard = t.closest('.dataset-library-card');
+    if (datasetCard) {
+      const title = datasetCard.querySelector('.dataset-library-caption strong')?.textContent || '';
+      sendEvent('Mở dataset', title.slice(0, 90), '', undefined, 'ok');
       return;
     }
     // Step 2: Process single image / Process all / Stop / Save draft / Reset draft / Export / Go to transfer

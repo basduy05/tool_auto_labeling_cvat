@@ -20,6 +20,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from autocvat.services import ace_pipeline as PIPE
@@ -113,7 +114,7 @@ def _parse_coco(doc: Mapping[str, Any]) -> Tuple[Dict[str, List[dict]], List[str
     return out, issues
 
 
-def _parse_cvat_xml(text: str) -> Tuple[Dict[str, List[dict]], List[str]]:
+def _parse_cvat_xml(text: str) -> Tuple[Dict[str, List[dict]], List[str], List[str]]:
     root = ET.fromstring(text)
     if root.tag != "annotations":
         raise ValueError("XML không phải CVAT for images (thẻ gốc phải là <annotations>)")
@@ -137,7 +138,8 @@ def _parse_cvat_xml(text: str) -> Tuple[Dict[str, List[dict]], List[str]]:
         if n_other:
             issues.append(f"{name}: bỏ qua {n_other} shape không phải box")
         out[name] = boxes
-    return out, issues
+    names = [name.text for name in root.findall(".//labels/label/name") if name.text]
+    return out, issues, names
 
 
 def _yolo_classes(files: Mapping[str, bytes]) -> Optional[List[str]]:
@@ -199,18 +201,21 @@ def _parse_m31_records(text: str) -> Tuple[Dict[str, dict], List[str]]:
 
 
 # ---------------------------------------------------------------- create
-def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]], name: str = "") -> Dict[str, Any]:
+def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]], name: str = "", *,
+                   strict_input=False, owner=None, demo_source=None, staging=None, retained_labels=None,
+                   preferred_images=None, retained_images=None) -> Dict[str, Any]:
     """files: (filename, bytes) — images, ZIPs, one annotation file (COCO json / CVAT XML / YOLO txt + classes.txt /
     m31 prediction jsonl). Annotation is optional (then the detector path is used)."""
     rt = AR.runtime_for(root, profile)
     classes = list(rt.manifest.get("class_names") or [])
-    if not files:
+    retained_images = retained_images or {}
+    if not files and not retained_images:
         raise _err(400, "DS_EMPTY", "Chưa chọn file nào")
     total = sum(len(b) for _, b in files)
     if total > MAX_UPLOAD_BYTES:
         raise _err(413, "DS_TOO_LARGE", "Tổng dung lượng upload quá lớn")
     ds_id = f"ds_{datetime.now().strftime('%Y%m%d-%H%M%S')}_{uuid.uuid4().hex[:6]}"
-    d = data_folder(root, STORE) / ds_id
+    d = staging if staging is not None else data_folder(root, STORE) / ds_id
     stage = d / "_upload"
     flat: Dict[str, bytes] = {}
     try:
@@ -234,7 +239,19 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
     images: Dict[str, dict] = {}
     seen_sha: Dict[str, str] = {}
     by_base: Dict[str, str] = {}
-    for key in sorted(k for k in flat if Path(k).suffix.lower() in IMAGE_EXTS):
+    preferred_images = preferred_images or {}
+    reserved_ids = set(preferred_images.values())
+    image_paths = set(retained_images) | {k for k in flat if Path(k).suffix.lower() in IMAGE_EXTS}
+    for key in sorted(image_paths):
+        if key in retained_images and key not in flat:
+            image = retained_images[key]
+            base = image["file_name"]
+            if base in by_base:
+                report["errors"].append(f"Hai ảnh trùng tên {base}; đổi tên rồi tải lại để ghép nhãn chính xác.")
+                continue
+            by_base[base] = key
+            images[image["image_id"]] = dict(image)
+            continue
         data = flat[key]
         base = key.rsplit("/", 1)[-1]
         try:
@@ -255,8 +272,10 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
         seen_sha.setdefault(sha, key)
         stem = Path(base).stem
         image_id = stem if re.fullmatch(r"[A-Za-z0-9._-]{1,120}", stem) else "img_" + sha[:16]
-        if image_id in images:
-            image_id = image_id + "_" + sha[:6]
+        if base in preferred_images:
+            image_id = preferred_images[base]
+        elif image_id in images or image_id in reserved_ids:
+            image_id = "img_" + _sha(base.encode())[:24]
         if orient not in (1, None):
             report["warnings"].append(f"{base}: có EXIF orientation={orient}; toạ độ được hiểu theo pixel gốc (CVAT cũng dùng pixel gốc)")
         dest = d / "images" / (image_id + Path(base).suffix.lower())
@@ -264,7 +283,7 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
         dest.write_bytes(data)
         by_base[base] = key
         images[image_id] = {"image_id": image_id, "file_name": base, "path_in_upload": key, "stored": dest.name,
-                            "sha256": sha, "width": int(w), "height": int(h)}
+                            "sha256": sha, "width": int(w), "height": int(h), "size": len(data)}
     if not images:
         shutil.rmtree(d, ignore_errors=True)
         raise _err(400, "DS_NO_IMAGES", "Không có ảnh hợp lệ (.jpg/.jpeg/.png/.bmp/.webp) trong upload"
@@ -283,24 +302,30 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
         report["errors"].append(f"Có nhiều định dạng annotation cùng lúc {present}; chỉ upload một định dạng để tránh mapping nhầm")
         present = []
     issues: List[str] = []
+    input_classes = set()
     try:
         if present == ["cvat_xml"]:
             fmt = "cvat_xml"
             for k, v in xmls.items():
-                part, iss = _parse_cvat_xml(v.decode("utf-8", "replace")); raw_by_name.update(part); issues += iss
+                part, iss, declared = _parse_cvat_xml(v.decode("utf-8", "replace"))
+                raw_by_name.update(part); issues += iss
+                input_classes.update(declared)
                 ann_meta.append({"file": k, "sha256": _sha(v)})
         elif present == ["coco_json"]:
             fmt = "coco_json"
             for k, v in jsons.items():
                 doc = json.loads(v.decode("utf-8", "replace"))
-                reject_ground_truth({k2: v2 for k2, v2 in doc.items() if k2 not in ("images", "annotations", "categories")})
                 if not isinstance(doc, dict) or "annotations" not in doc or "images" not in doc:
                     raise ValueError(f"{k} không phải COCO (cần images, annotations, categories)")
+                reject_ground_truth({k2: v2 for k2, v2 in doc.items() if k2 not in ("images", "annotations", "categories")})
+                input_classes.update(str(c["name"]) for c in doc.get("categories", []) if c.get("name"))
                 part, iss = _parse_coco(doc); raw_by_name.update(part); issues += iss
                 ann_meta.append({"file": k, "sha256": _sha(v)})
         elif present == ["yolo_txt"]:
             fmt = "yolo_txt"
-            part, iss = _parse_yolo(txts, images, _yolo_classes(flat)); raw_by_name.update(part); issues += iss
+            declared = _yolo_classes(flat)
+            part, iss = _parse_yolo(txts, images, declared); raw_by_name.update(part); issues += iss
+            input_classes.update(declared or [])
             ann_meta = [{"file": k, "sha256": _sha(v)} for k, v in txts.items()]
             stems = {Path(v["file_name"]).stem for v in images.values()}
             report["unmatched_annotation_entries"] += [k for k in txts if Path(k).stem not in stems]
@@ -339,6 +364,9 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
             annotations[iid] = {"boxes": [{"box_id": f"{iid}:ann:{k:04d}", "label_raw": b["label"], "xyxy": b["xyxy"],
                                            "confidence": b["confidence"], "pre_nms_count": None,
                                            "rotation": b.get("rotation", 0)} for k, b in enumerate(raw)]}
+    if retained_labels is not None:
+        fmt, ann_meta, old_labels_by_name = retained_labels
+        annotations.update({by_file[key]: value for key, value in old_labels_by_name.items() if key in by_file})
     n_boxes = n_invalid = n_unknown = n_no_conf = 0
     for iid, ann in annotations.items():
         W, H = images[iid]["width"], images[iid]["height"]
@@ -347,6 +375,8 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
             if b.get("rotation", 0):
                 b["issues"].append("unsupported_rotation")
             canon = _normalize_class_name(b.get("label_raw") or "")
+            if b.get("label_raw"):
+                input_classes.add(b["label_raw"])
             b["class_name"] = canon if canon in classes else None
             if b["class_name"] is None:
                 b["issues"].append("unsupported_class"); n_unknown += 1
@@ -362,16 +392,37 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
                   n_empty_annotation=sum(1 for a in annotations.values() if not a["boxes"]),
                   n_boxes=n_boxes, n_invalid_geometry=n_invalid, n_unsupported_class=n_unknown, n_missing_confidence=n_no_conf,
                   model_classes=classes)
+    if strict_input and (report["errors"] or report["bad_images"] or (ann_files and not annotations)):
+        issues = report["errors"] + [f'Ảnh không đọc được: {row["file"]}' for row in report["bad_images"]]
+        shutil.rmtree(d, ignore_errors=True)
+        raise _err(400, "DS_INVALID_INPUT", " · ".join(issues) or "Nhãn đã tải lên không khớp với ảnh trong bộ dữ liệu.")
+    input_files = []
+    for key, content in flat.items():
+        if key in ann_files or Path(key).name.lower() in ("classes.txt", "obj.names") or key.lower().endswith(".names"):
+            file_id = len(input_files)
+            folder = d / "input_annotations"
+            folder.mkdir(exist_ok=True)
+            (folder / str(file_id)).write_bytes(content)
+            input_files.append({"id": file_id, "name": key, "size": len(content)})
     ds = {"schema_version": SCHEMA, "dataset_id": ds_id, "name": name or ds_id, "profile": profile, "created_at": _now(),
           "annotation": {"format": fmt, "files": ann_meta}, "images": list(images.values()), "validation": report,
+          "input_files": input_files, "input_classes": sorted(input_classes),
           "note": "Dataset độc lập với CVAT; chưa có gì được gửi lên CVAT."}
+    if owner:
+        ds["owner"] = owner
+    if demo_source:
+        ds["demo_source"] = demo_source
+    if retained_labels is not None:
+        ds.pop("input_files")
     _write(d / "annotations_original.json", annotations)
     ds["annotation"]["original_sha256"] = _sha((d / "annotations_original.json").read_bytes())
+    if staging is not None:
+        return ds, annotations
     _write(d / "dataset.json", ds)
     return summary(root, ds_id)
 
 
-def list_datasets(root: Path) -> List[Dict[str, Any]]:
+def list_datasets(root: Path, *, owner=None) -> List[Dict[str, Any]]:
     base = data_folder(root, STORE)
     out = []
     for p in sorted(base.glob("ds_*/dataset.json"), reverse=True):
@@ -379,15 +430,19 @@ def list_datasets(root: Path) -> List[Dict[str, Any]]:
             ds = _read(p)
         except (OSError, ValueError):
             continue
+        owned = ds.get("owner")
         out.append({"dataset_id": ds["dataset_id"], "name": ds["name"], "created_at": ds["created_at"], "profile": ds["profile"],
-                    "n_images": len(ds["images"]), "annotation_format": ds["annotation"]["format"]})
+                    "n_images": len(ds["images"]), "annotation_format": ds["annotation"]["format"],
+                    "cover_image_id": next((image["image_id"] for image in ds["images"]), None),
+                    "revision": ds.get("inputs_revision", "original"),
+                    "scope": "mine" if owned and owned == owner else "existing", "demo_source": ds.get("demo_source")})
     return out
 
 
 def _dataset(root: Path, dataset_id: str) -> Tuple[Path, Dict[str, Any], Dict[str, Any]]:
     d = ds_dir(root, dataset_id)
     ds = _read(d / "dataset.json")
-    ann_path = d / "annotations_original.json"
+    ann_path = d / ds.get("annotations_file", "annotations_original.json")
     if _sha(ann_path.read_bytes()) != ds["annotation"]["original_sha256"]:
         raise _err(409, "DS_ORIGINAL_CHANGED", "annotations_original.json đã bị thay đổi ngoài tool; không dùng tiếp")
     return d, ds, _read(ann_path)
@@ -401,11 +456,129 @@ def image_file(root: Path, dataset_id: str, image_id: str) -> Path:
     return d / "images" / im["stored"]
 
 
+def _can_edit(dataset, owner, is_admin):
+    return is_admin or not dataset.get("owner") or dataset["owner"] == owner
+
+
+def input_details(root: Path, dataset_id: str, *, owner=None, is_admin=False) -> dict:
+    directory, dataset, annotations = _dataset(root, dataset_id)
+    classes = dataset.get("input_classes")
+    if classes is None:
+        classes = sorted({box.get("label_raw") or box.get("class_name") for row in annotations.values()
+                          for box in row["boxes"] if box.get("label_raw") or box.get("class_name")})
+    files = dataset.get("input_files")
+    if files is None:
+        files = [{"id": 0, "name": "annotations.xml", "reconstructed": True}] if annotations else []
+    images = [{**row, "has_annotation": row["image_id"] in annotations,
+               "size": row["size"] if "size" in row else (directory / "images" / row["stored"]).stat().st_size}
+              for row in dataset["images"]]
+    return {"dataset_id": dataset_id, "name": dataset["name"], "images": images,
+            "annotation_files": files, "input_classes": classes, "validation": dataset["validation"],
+            "demo_source": dataset.get("demo_source"), "revision": dataset.get("inputs_revision", "original"),
+            "can_edit": _can_edit(dataset, owner, is_admin)}
+
+
+def input_annotation(root: Path, dataset_id: str, file_id: int):
+    directory, dataset, _ = _dataset(root, dataset_id)
+    files = dataset.get("input_files")
+    if files is None and file_id == 0 and dataset["annotation"]["format"]:
+        from autocvat.services import ace_web_export
+
+        name, _, content = ace_web_export.export(root, dataset_id, part="original")
+        return name, content.encode("utf-8")
+    selected = next((item for item in files or [] if item["id"] == file_id), None)
+    if selected is None:
+        raise _err(404, "DS_INPUT_MISSING", "Không tìm thấy tệp nhãn")
+    raw_directory = dataset.get("input_annotation_dir", "input_annotations")
+    return selected["name"], (directory / raw_directory / str(file_id)).read_bytes()
+
+
+def update_inputs(root, dataset_id, name, files, keep_images, keep_labels, revision, *, owner, is_admin):
+    with _lock(dataset_id):
+        d, current, annotations = _dataset(root, dataset_id)
+        if not _can_edit(current, owner, is_admin):
+            raise _err(403, "DS_EDIT_FORBIDDEN", "Chỉ người tạo bộ dữ liệu hoặc quản trị viên được cập nhật.")
+        if revision != current.get("inputs_revision", "original"):
+            raise _err(409, "DS_STALE_INPUT", "Bộ dữ liệu đã được cập nhật. Mở lại bộ để lấy phiên bản mới nhất.")
+        old_images = {row["image_id"]: row for row in current["images"]}
+        old_files = current.get("input_files")
+        next_revision = uuid.uuid4().hex
+        name = name.strip()[:120]
+        if not name:
+            raise _err(400, "DS_NAME_REQUIRED", "Nhập tên bộ dữ liệu trước khi lưu.")
+        if not set(keep_images) <= old_images.keys():
+            raise _err(400, "DS_IMAGE_NOT_FOUND", "Ảnh cần giữ không còn trong bộ dữ liệu.")
+        all_label_ids = {row["id"] for row in old_files or []}
+        if old_files is None and annotations:
+            all_label_ids = {0}
+        if not set(keep_labels) <= all_label_ids:
+            raise _err(400, "DS_INPUT_MISSING", "Tệp nhãn cần giữ không còn trong bộ dữ liệu.")
+        updated = {**current, "name": name, "inputs_revision": next_revision}
+        if not files and set(keep_images) == old_images.keys() and set(keep_labels) == all_label_ids:
+            _write(d / "dataset.json", updated)
+            return {"changed_images": 0, "removed_images": 0}
+
+        retained_images = {old_images[iid]["path_in_upload"]: old_images[iid] for iid in keep_images}
+        retained = []
+        retained_labels = None
+        if old_files is None and keep_labels:
+            if any(Path(filename).suffix.lower() in ANN_EXTS | {".names", ".zip"} for filename, _ in files):
+                raise _err(400, "DS_REPLACE_LABELS", "Bỏ tệp nhãn cũ trước khi chọn định dạng nhãn mới.")
+            retained_labels = (current["annotation"]["format"], current["annotation"]["files"],
+                               {old_images[iid]["file_name"]: row for iid, row in annotations.items()})
+        else:
+            retained.extend(input_annotation(root, dataset_id, file_id) for file_id in keep_labels)
+        with TemporaryDirectory(prefix=".input-update-", dir=d) as temp:
+            stage = Path(temp)
+            staged, new_labels = create_dataset(root, current["profile"], [*retained, *files], name,
+                                                strict_input=True, staging=stage, retained_labels=retained_labels,
+                                                preferred_images={row["file_name"]: iid for iid, row in old_images.items()},
+                                                retained_images=retained_images)
+            versions = {}
+            changed = 0
+            for image in staged["images"]:
+                iid = image["image_id"]
+                old = old_images.get(iid)
+                same_pixels = old and old["sha256"] == image["sha256"] and old["file_name"] == image["file_name"]
+                if same_pixels:
+                    image["stored"] = old["stored"]
+                else:
+                    new_name = next_revision + "_" + image["stored"]
+                    (stage / "images" / image["stored"]).replace(d / "images" / new_name)
+                    image["stored"] = new_name
+                if not same_pixels or annotations.get(iid) != new_labels.get(iid):
+                    versions[iid] = next_revision
+                    changed += 1
+                elif iid in current.get("item_versions", {}):
+                    versions[iid] = current["item_versions"][iid]
+
+            annotation_path = "annotations_" + next_revision + ".json"
+            (stage / "annotations_original.json").replace(d / annotation_path)
+            raw_directory = "input_annotations_" + next_revision
+            if (stage / "input_annotations").is_dir():
+                (stage / "input_annotations").replace(d / raw_directory)
+            updated.update(images=staged["images"], annotation=staged["annotation"], validation=staged["validation"],
+                           annotations_file=annotation_path, input_annotation_dir=raw_directory, item_versions=versions,
+                           input_classes=staged["input_classes"])
+            updated.pop("input_files", None)
+            if "input_files" in staged:
+                updated["input_files"] = staged["input_files"]
+            _write(d / "dataset.json", updated)
+        return {"changed_images": changed, "removed_images": len(old_images.keys() - {row["image_id"] for row in staged["images"]})}
+
+
 # ---------------------------------------------------------------- per-image processing
-def _result_path(d: Path, image_id: str, source: str) -> Path:
+def _item_key(d, image_id, dataset=None):
+    if dataset is None:
+        dataset = _read(d / "dataset.json")
+    version = dataset.get("item_versions", {}).get(image_id)
+    return f"{image_id}__{version}" if version else image_id
+
+
+def _result_path(d: Path, image_id: str, source: str, dataset=None) -> Path:
     if source not in SOURCES:
         raise _err(400, "DS_BAD_SOURCE", f"source phải là {SOURCES}")
-    return d / "items" / f"{image_id}__{source}.json"
+    return d / "items" / f"{_item_key(d, image_id, dataset)}__{source}.json"
 
 
 def _annotation_scorable(rt: AR.Runtime, rec: Mapping[str, Any], image: Mapping[str, Any]) -> List[str]:
@@ -514,7 +687,8 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         pipeline = ROLES.mode(rt, prelabel_pipeline) if source == 'detector' else None
     except ValueError as exc:
         raise _err(400, 'DS_BAD_PIPELINE', str(exc)) from exc
-    path = _result_path(d, image_id, source)
+    path = _result_path(d, image_id, source, ds)
+    item_key = _item_key(d, image_id, ds)
     if source == "annotation":
         report_device(execution, 'cpu')
         ann = anns.get(image_id)
@@ -550,10 +724,10 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                         from autocvat.services import annotation_review as ANN
                         evaluate = ANN.audit if selected_method == 'annotation' else ANN.process
                         res = evaluate(rt, image, ann, pixels,
-                                          cache_path=d / "reference_cache" / (image_id + ".json"), loader=loader)
+                                          cache_path=d / "reference_cache" / (item_key + ".json"), loader=loader)
                     else:
                         res = CLC.process(rt, image, ann, pixels,
-                                          cache_path=d / 'clc_features' / (image_id + '.json'), loader=loader)
+                                          cache_path=d / 'clc_features' / (item_key + '.json'), loader=loader)
                 except (ValueError, OSError, RuntimeError, LP.LiveError) as exc:
                     if execution is not None:
                         execution["failure"] = exception_diagnostics(exc)
@@ -595,9 +769,12 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                            "elapsed_ms": round((time.perf_counter() - started) * 1000)}
     mark_stage("save_result")
     with _lock(dataset_id):
+        latest = _read(d / "dataset.json")
+        if item_key != _item_key(d, image_id, latest) or not any(i["image_id"] == image_id for i in latest["images"]):
+            raise _err(409, "DS_STALE_INPUT", "Ảnh hoặc nhãn đã thay đổi trong lúc chấm. Hãy chấm lại ảnh.")
         _write(path, body)
         mark_stage("load_draft")
-        return {**_read_result(path), "draft": _draft_state(d, image_id, source, body)}
+        return {**_read_result(path), "draft": _draft_state(d, image_id, source, body, ds)}
 
 
 def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
@@ -607,10 +784,10 @@ def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
     out = {"image": image, "annotation_original": anns.get(image_id), "results": {}}
     for src in SOURCES:
-        p = _result_path(d, image_id, src)
+        p = _result_path(d, image_id, src, ds)
         if p.is_file():
             r = _read_result(p)
-            view = {**r, "draft": _draft_state(d, image_id, src, r)}
+            view = {**r, "draft": _draft_state(d, image_id, src, r, ds)}
             if r.get('scoring_method') == 'annotation':
                 from autocvat.services.annotation_review import image_label_payload
                 view = image_label_payload(view)
@@ -622,12 +799,12 @@ def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------- drafts
-def _draft_path(d: Path, image_id: str, source: str) -> Path:
-    return d / "drafts" / f"{image_id}__{source}.json"
+def _draft_path(d: Path, image_id: str, source: str, dataset=None) -> Path:
+    return d / "drafts" / f"{_item_key(d, image_id, dataset)}__{source}.json"
 
 
-def _draft_state(d: Path, image_id: str, source: str, result: Mapping[str, Any]) -> Dict[str, Any]:
-    p = _draft_path(d, image_id, source)
+def _draft_state(d: Path, image_id: str, source: str, result: Mapping[str, Any], dataset=None) -> Dict[str, Any]:
+    p = _draft_path(d, image_id, source, dataset)
     dec = result["decision"]
     default = {"route": dec["route"], "selected_box_ids": None, "override": False, "override_reason": None, "edits": {},
                "saved": False}
@@ -676,14 +853,16 @@ def _check_draft_revision(path, result_id, expected):
 
 def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, Any]) -> Dict[str, Any]:
     d, ds, _ = _dataset(root, dataset_id)
+    if not any(image["image_id"] == image_id for image in ds["images"]):
+        raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
     source = body.get("source")
-    path = _result_path(d, image_id, source)
+    path = _result_path(d, image_id, source, ds)
     if not path.is_file():
         raise _err(409, "DS_NOT_PROCESSED", "Ảnh chưa được xử lý từ nguồn này")
     res = _read_result(path)
     if body.get("result_id") != res["result_id"]:
         raise _err(409, "DS_STALE_RESULT", "Kết quả đã được chấm lại; tải lại ảnh rồi sửa bản nháp")
-    draft_path = _draft_path(d, image_id, source)
+    draft_path = _draft_path(d, image_id, source, ds)
     if "expected_draft_digest" in body:
         _check_draft_revision(draft_path, res["result_id"], body["expected_draft_digest"])
     dec = res["decision"]
@@ -752,13 +931,15 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
 
 def reset_draft(root: Path, dataset_id: str, image_id: str, source: str, result_id=None, expected_draft_digest=None) -> Dict[str, Any]:
     """Back to the recommendation (or to 'no choice'); the original annotation and the result are untouched."""
-    d, _, _ = _dataset(root, dataset_id)
     if source not in SOURCES:
         raise _err(400, "DS_BAD_SOURCE", f"source phải thuộc {SOURCES}")
-    p = _draft_path(d, image_id, source)
     with _lock(dataset_id):
+        d, ds, _ = _dataset(root, dataset_id)
+        if not any(image["image_id"] == image_id for image in ds["images"]):
+            raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
+        p = _draft_path(d, image_id, source, ds)
         if result_id is not None:
-            result_path = _result_path(d, image_id, source)
+            result_path = _result_path(d, image_id, source, ds)
             if not result_path.is_file() or _read_result(result_path)["result_id"] != result_id:
                 raise _err(409, "DS_STALE_RESULT", "Kết quả đã được chấm lại; mở lại ảnh để xem bản mới nhất.")
             _check_draft_revision(p, result_id, expected_draft_digest)
@@ -787,13 +968,13 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
                "n_annotation_boxes": len((anns.get(im["image_id"]) or {}).get("boxes") or []) if im["image_id"] in anns else None,
                "sources": {}}
         for src in SOURCES:
-            p = _result_path(d, im["image_id"], src)
+            p = _result_path(d, im["image_id"], src, ds)
             if p.is_file():
                 r = _read_result(p)
                 wrong_method = src == 'annotation' and scoring_method is not None and r.get('scoring_method') != scoring_method
                 wrong_pipeline = src == 'detector' and prelabel_pipeline is not None and r.get('prelabel_pipeline') != prelabel_pipeline
                 if wrong_method or wrong_pipeline:
-                    if _draft_state(d, im["image_id"], src, r)["saved"]:
+                    if _draft_state(d, im["image_id"], src, r, ds)["saved"]:
                         row.setdefault("other_approved_sources", []).append(src)
                     continue
                 if src == 'annotation':
@@ -802,7 +983,7 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
                     detector_results.append({**r, 'image_name':im['file_name']})
                 if src == 'detector':
                     all_detector_results.append(r)
-                dr = _draft_state(d, im["image_id"], src, r)
+                dr = _draft_state(d, im["image_id"], src, r, ds)
                 from autocvat.services.annotation_baseline import before_tool
                 baseline = before_tool(r)
                 row["sources"][src] = {"outcome": r["outcome"], "suggested_route": r["decision"]["route"],
@@ -849,7 +1030,7 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
     for iid in image_ids:
         if iid not in by_id:
             raise _err(404, "DS_IMAGE_NOT_FOUND", f"Không có ảnh {iid}")
-        p = _result_path(d, iid, source)
+        p = _result_path(d, iid, source, ds)
         if not p.is_file():
             out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "not_processed", "route": None, "boxes": []})
             continue
@@ -858,7 +1039,7 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
                 prelabel_pipeline is not None and r.get('prelabel_pipeline') != prelabel_pipeline):
             out.append({'image_id':iid,'file_name':by_id[iid]['file_name'],'status':'wrong_scoring_method','route':None,'boxes':[]})
             continue
-        dr = _draft_state(d, iid, source, r)
+        dr = _draft_state(d, iid, source, r, ds)
         if dr.get("pending_edit_box_ids"):
             out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "pending_repairs",
                         "route": dr["route"], "boxes": [], "pending_edit_box_ids": dr["pending_edit_box_ids"]})

@@ -965,8 +965,7 @@
       if (revBtn && !revBtn.disabled) {
         revBtn.click();
       } else {
-        const saved = document.querySelector('.saved-card');
-        if (saved) saved.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.querySelector('.nav-item[data-step="datasets"]')?.click();
       }
     }
   }

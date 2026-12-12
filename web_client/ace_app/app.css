@@ -1072,6 +1072,35 @@ main { padding: 4px 0 24px; }
 .studio-step-head { padding: 24px 26px; }
 .studio-step-head .note, #transfer-dataset-title { margin: 5px 0 0; }
 .package-actions { margin-block: 0 16px; flex-wrap: wrap; }
+.dataset-library-filters { flex-wrap: wrap; margin: 0 0 14px; }
+.dataset-library-filters button[aria-pressed="true"] { background: var(--yellow); }
+.dataset-library-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
+.dataset-library-card { display: flex; flex-direction: column; text-align: left; width: 100%; min-width: 0; padding: 0; overflow: hidden; }
+.dataset-library-card:hover { background: var(--cream); }
+.dataset-library-photo { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #f1f5f9; border-bottom: 2px solid var(--ink); overflow: hidden; }
+.dataset-library-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dataset-library-photo span { position: absolute; inset: 8px 8px auto auto; padding: 3px 6px; background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 4px; }
+.dataset-library-photo .dataset-type { inset: 8px auto auto 8px; background: #fff; }
+.dataset-library-caption { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 10px; }
+.dataset-library-caption strong { overflow-wrap: anywhere; }
+.dataset-library-caption time { font-size: 11px; white-space: nowrap; color: var(--muted); }
+#dataset-pick-panel { min-height: 220px; cursor: default; }
+#dataset-pick-panel .package-actions { margin: 0; justify-content: center; }
+#dataset-input-summary { margin-top: 12px; }
+#dataset-input-summary.dataset-images-only { grid-template-columns: minmax(0, 1fr); }
+.dataset-input-card { min-height: 185px; position: relative; display: grid; place-items: center; isolation: isolate; overflow: hidden; background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; box-shadow: 3px 3px 0 var(--ink); padding: 16px 16px 45px; text-align: center; }
+.dataset-input-card.is-confirmed { border-color: #166534; background: #dcfce7; box-shadow: 3px 3px 0 #166534; }
+.dataset-input-card > img { position: absolute; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .24; filter: blur(3px); }
+.dataset-input-card.is-confirmed > img { opacity: .16; }
+.dataset-input-card strong { display: block; font-size: clamp(20px, 3vw, 32px); color: var(--ink); }
+.dataset-label-card .acv-ic { width: 27px; height: 27px; }
+.dataset-label-card span { color: var(--muted); font-size: 13px; font-weight: 700; }
+.dataset-view-button { position: absolute; inset: auto auto 9px 9px; padding: 5px 9px; font-size: 12px; background: #fff; }
+.dataset-input-checks { border: 1.5px solid var(--ink); border-radius: 4px; padding: 10px 12px; margin-top: 16px; background: #fff5d2; }
+.dataset-input-checks[data-valid="true"] { background: #e7faed; border-color: #166534; }
+.dataset-input-checks[data-valid="false"] { background: #fee2e2; border-color: #991b1b; }
+.dataset-input-checks p { margin: 3px 0; }
+.dataset-confirmed-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
 .upload-zone-wrap { position: relative; }
 .file-counter {
   position: absolute; inset: 10px 10px auto auto; z-index: 1;
@@ -1083,10 +1112,11 @@ main { padding: 4px 0 24px; }
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end;
   gap: 12px; padding-top: 16px; margin-top: 18px; border-top: 1px dashed #94a3b8;
 }
+.dataset-name-form:has(#btn-add-input:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
 .dataset-save-progress { grid-column: 1 / -1; }
 .dataset-save-progress progress { display: block; width: 100%; height: 13px; accent-color: var(--yellow); }
 .dataset-save-progress p { margin: 5px 0 0; }
-#dataset-files-dialog { width: min(670px, calc(100% - 32px)); }
+#dataset-files-dialog { width: min(920px, calc(100% - 32px)); }
 .dataset-files-list { overflow: auto; max-height: min(57vh, 500px); list-style: none; padding: 2px; margin: 0; }
 .dataset-files-list li {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start;
@@ -1094,10 +1124,23 @@ main { padding: 4px 0 24px; }
 }
 .dataset-file-meta { display: flex; gap: 10px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .dataset-file-thumb { width: 78px; height: 53px; object-fit: contain; background: #f1f5f9; border: 1px solid var(--ink); border-radius: 4px; }
+.dataset-files-list.is-gallery { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-content: start; gap: 10px; }
+.dataset-files-list.is-gallery li { display: block; position: relative; min-width: 0; padding: 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fff; }
+.dataset-files-list.is-gallery .dataset-file-meta { display: block; }
+.dataset-files-list.is-gallery .dataset-file-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.dataset-files-list.is-gallery strong { display: block; font-size: 11px; }
+.dataset-files-list.is-gallery .remove-preview { position: absolute; top: 9px; right: 9px; padding: 1px 5px; }
+.dataset-file-label-count { color: var(--ink); background: var(--yellow); }
+.dataset-file-fulltext { max-height: 240px; overflow: auto; margin-top: 6px; }
 .dataset-file-text { grid-column: 1 / -1; margin: 0; padding: 7px; background: var(--cream); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .dataset-files-pager { justify-content: flex-end; margin-top: 10px; }
 .workspace .review-empty .upload-icon { margin-inline: auto; }
-@media (max-width: 750px) { .dataset-name-form { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 980px) { .dataset-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 750px) {
+  .dataset-name-form { grid-template-columns: minmax(0, 1fr); }
+  .dataset-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dataset-files-list.is-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .drop-zone {
   border: 2px dashed #94a3b8;
   border-radius: 4px;

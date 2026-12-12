@@ -150,9 +150,9 @@
         body: 'Nhấn vào logo bất kỳ lúc nào để quay về Trang giới thiệu (Landing Page) xem tài liệu PAL, mã QR và mô phỏng 3D.',
       },
       {
-        sel: '.top-nav .nav-item[data-step="import"]',
-        title: 'Quy trình 3 bước khép kín',
-        body: 'AutoCVAT Studio chia công việc thành 3 bước rõ ràng: 01 Nhập dữ liệu → 02 Đánh giá & duyệt → 03 Gửi sang CVAT. Không bao giờ tự ghi CVAT khi bạn chưa xác nhận.',
+        sel: '.top-nav .nav-item[data-step="datasets"]',
+        title: 'Quy trình AutoCVAT Studio',
+        body: 'Bắt đầu ở Chọn dữ liệu, sau đó qua Nhập dữ liệu, Đánh giá & duyệt và Gửi sang CVAT. Studio chỉ ghi vào CVAT sau khi bạn xác nhận.',
       },
       {
         sel: '#profile-btn',
@@ -165,16 +165,16 @@
         title: 'Khung Member & Bảng xếp hạng EXP',
         body: 'Theo dõi ai đang trực tuyến hoặc chuyển sang tab BXH (EXP) để xem thứ hạng. Di chuột vào từng thành viên để xem thẻ hồ sơ động, câu quote và tiến độ EXP.',
       },
-      // STEP 01: IMPORT
+      // STEPS 00–01: LIBRARY AND IMPORT
       {
-        sel: '#image-drop-zone',
-        title: 'Bước 01 · Tải ảnh hoặc file ZIP ảnh',
-        body: 'Kéo thả hoặc chọn ảnh hay ZIP ảnh. Khi đã chọn đủ tệp, bấm Tiếp tục ở đầu khung để mở bộ dữ liệu và sang bước duyệt.',
+        sel: '#btn-create-dataset',
+        title: 'Bước 00 · Tạo bộ dữ liệu',
+        body: 'Bấm Create task, sau đó chọn tệp, thư mục hoặc ZIP chứa ảnh và nhãn. Studio sẽ tự nhận diện hai loại tệp sau khi bạn bấm Tải dữ liệu.',
       },
       {
-        sel: '#annotation-drop-zone',
-        title: 'Tải tệp Annotation (tuỳ chọn)',
-        body: 'Nếu đã có nhãn, thêm CVAT XML, COCO JSON, YOLO TXT/ZIP hoặc JSONL trước khi bấm Tiếp tục. Bạn cũng có thể tạo nhãn ở bước Đánh giá & duyệt.',
+        sel: '#sec-upload',
+        title: 'Bước 01 · Kiểm tra ảnh và nhãn',
+        body: 'Xem lại ảnh, tệp nhãn và kết quả kiểm tra, đặt tên rồi bấm Xác nhận dữ liệu. Nếu chưa có nhãn, bạn có thể bổ sung sau. Bấm Sang bước 2 khi đã sẵn sàng.',
       },
       // Keep the saved CMS override indexes for the remaining steps.
       null,
@@ -186,9 +186,9 @@
         before: (el) => { el.open = true; },
       },
       {
-        sel: '.saved-card',
+        sel: '#dataset-library-grid',
         title: 'Tiếp tục bộ dữ liệu đã lưu',
-        body: 'Mọi bộ dữ liệu, kết quả chấm điểm và bản nháp đều được lưu lại. Chọn lại từ danh sách và bấm "Mở bộ dữ liệu" để làm tiếp ngay.',
+        body: 'Chọn một thẻ để mở bộ đã lưu hoặc dùng bộ demo. Các bộ bạn tạo nằm trong mục Dataset của tôi.',
       },
       // STEP 02: REVIEW
       {

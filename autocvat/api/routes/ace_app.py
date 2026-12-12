@@ -1,10 +1,15 @@
 """Standalone upload -> score -> route -> draft -> confirm -> CVAT app (/m31/ace/app) and its API (/m31/ace/ds/...).
 Logic lives in autocvat.services.{ace_pipeline, ace_dataset, cvat_apply}; this file maps HTTP to it.
 The CVAT token travels in the X-CVAT-Token header of each request and is never stored."""
+import asyncio
 import os
 import re
+from collections import defaultdict
+from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from zipfile import ZipFile
 
 from autocvat.services import ace_dataset as DS
 from autocvat.services import ace_pipeline as PIPE
@@ -27,20 +32,47 @@ APP_FILES['annotation-classes.js'] = ('web_client/src/shared/annotation-classes.
 APP_FILES['preview-viewport.js'] = ('web_client/src/shared/preview-viewport.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['box-choice.js'] = ('web_client/src/shared/box-choice.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['fflate-0.8.4.js'] = ('web_client/ace_app/vendor/fflate-0.8.4.js', 'application/javascript; charset=utf-8')
-SAMPLE_FILES = {
-    "a": "A_Ban_ngay_10_anh.zip",
-    "b": "B_Chang_vang_10_anh.zip",
-    "c": "C_Ban_dem_10_anh.zip",
+SAMPLES = {
+    "bdd10": ("autocvat-bdd10-demo.zip", "AutoCVAT BDD10 · 20 ảnh", 20, "2026-12-11"),
+    "a": ("A_Ban_ngay_10_anh.zip", "A · Ban ngày", 10, "2026-12-12"),
+    "b": ("B_Chang_vang_10_anh.zip", "B · Chạng vạng", 10, "2026-12-12"),
+    "c": ("C_Ban_dem_10_anh.zip", "C · Ban đêm", 10, "2026-12-12"),
 }
+SAMPLE_DIR = Path("web_client/ace_app/samples")
 for _font in ('manrope-latin.woff2','manrope-vietnamese.woff2'):
     APP_FILES[_font] = ('web_client/landing/static/fonts/' + _font, 'font/woff2')
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
+
+
+def _thumbnail(source):
+    from PIL import Image, ImageOps
+
+    with Image.open(source) as image:
+        preview = ImageOps.exif_transpose(image)
+        preview.thumbnail((480, 300))
+        output = BytesIO()
+        preview.convert("RGB").save(output, format="JPEG", quality=78)
+    return output.getvalue()
+
+
+@lru_cache(maxsize=8)
+def _sample_preview(path):
+    def first_image(archive):
+        return next((name for name in sorted(archive.namelist()) if Path(name).suffix.lower() in DS.IMAGE_EXTS), None)
+
+    with ZipFile(path) as archive:
+        first = first_image(archive)
+        if first:
+            return _thumbnail(BytesIO(archive.read(first)))
+        with ZipFile(BytesIO(archive.read("images.zip"))) as images:
+            return _thumbnail(BytesIO(images.read(first_image(images))))
 
 
 def bind(_autocvat):
     repo_root = Path(_autocvat.ROOT)
     app = _autocvat.app
     queue = ScoringQueue(repo_root, _autocvat.run_in_threadpool)
+    input_locks = defaultdict(asyncio.Lock)
     app.state.scoring_queue = queue
 
     @app.middleware("http")
@@ -75,6 +107,24 @@ def bind(_autocvat):
             return await _autocvat.run_in_threadpool(lambda: fn(*args, **kw))
         except AR.ReviewError as err:
             fail(err)
+
+    async def dataset_identity(request):
+        cookie = request.headers.get("cookie") or ""
+        if not cookie:
+            return None, False
+
+        def resolve():
+            state = LC.STORE.load()
+            user = LC.get_user_from_cookie(state, cookie)
+            admin = LC.get_admin_from_cookie(state, cookie)
+            caller = LC.resolve_admin_caller(state, cookie)
+            owner = f"user:{user['id']}" if user else f"admin:{admin['id']}" if admin else None
+            return owner, bool(caller and caller["role"] == "owner")
+
+        return await _autocvat.run_in_threadpool(resolve)
+
+    async def submitted_files(form):
+        return [(upload.filename, await upload.read()) for upload in form.getlist("files") if hasattr(upload, "read")]
 
     def client(request, body) -> CA.Client:
         return CA.Client(body.get("cvat_url"), request.headers.get("x-cvat-token"),
@@ -133,8 +183,10 @@ def bind(_autocvat):
             if not isinstance(ids, list) or any(not isinstance(x, str) for x in ids):
                 raise _autocvat.HTTPException(400, "Danh sách ảnh không hợp lệ")
             ids = list(dict.fromkeys(ids))
+        dataset_id = str(body.get("dataset_id") or "")
         try:
-            return await queue.submit(owner, str(body.get("dataset_id") or ""), ids, body)
+            async with input_locks[dataset_id]:
+                return await queue.submit(owner, dataset_id, ids, body)
         except AR.ReviewError as error:
             fail(error)
 
@@ -244,22 +296,42 @@ def bind(_autocvat):
     async def ace_ds_create(request: _autocvat.Request):
         """multipart: profile, name, files (images, ZIP, one annotation file). Creates a CVAT-independent dataset."""
         form = await request.form()
-        files: List = []
-        for f in form.getlist("files"):
-            if hasattr(f, "read"):
-                files.append((f.filename, await f.read()))
-        return await call(DS.create_dataset, repo_root, str(form.get("profile") or ""), files, str(form.get("name") or ""))
+        files = await submitted_files(form)
+        profile, name = str(form.get("profile") or ""), str(form.get("name") or "")
+        owner, is_admin = await dataset_identity(request)
+        if form.get("validate_input") != "1":
+            return await call(DS.create_dataset, repo_root, profile, files, name, owner=owner)
+        demo_source = form.get("demo_source")
+        created = await call(DS.create_dataset, repo_root, profile, files, name, strict_input=True, owner=owner,
+                             demo_source=demo_source if demo_source in SAMPLES else None)
+        created["inputs"] = await call(DS.input_details, repo_root, created["dataset"]["dataset_id"], owner=owner, is_admin=is_admin)
+        return created
 
     @app.get("/m31/ace/ds")
-    async def ace_ds_list():
-        return {"datasets": await call(DS.list_datasets, repo_root)}
+    async def ace_ds_list(request: _autocvat.Request):
+        owner, _ = await dataset_identity(request)
+        return {"datasets": await call(DS.list_datasets, repo_root, owner=owner)}
+
+    @app.get("/m31/ace/ds/samples")
+    async def ace_ds_samples():
+        return {"samples": [{"key": key, "name": name, "n_images": count, "created_at": created}
+                            for key, (_, name, count, created) in SAMPLES.items()]}
+
+    @app.get("/m31/ace/ds/samples/{sample}/preview")
+    async def ace_ds_sample_preview(sample: str):
+        info = SAMPLES.get(sample)
+        if info is None:
+            raise _autocvat.HTTPException(404, "Không tìm thấy bộ dữ liệu mẫu")
+        content = await call(_sample_preview, repo_root / SAMPLE_DIR / info[0])
+        return _autocvat.Response(content=content, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
     @app.get("/m31/ace/ds/samples/{sample}")
     async def ace_ds_sample(sample: str):
-        filename = SAMPLE_FILES.get(sample)
-        if filename is None:
+        info = SAMPLES.get(sample)
+        if info is None:
             raise _autocvat.HTTPException(404, "Không tìm thấy bộ dữ liệu mẫu")
-        return _autocvat.FileResponse(repo_root / "web_client" / "ace_app" / "samples" / filename,
+        filename = info[0]
+        return _autocvat.FileResponse(repo_root / SAMPLE_DIR / filename,
                                      media_type="application/zip", filename=filename)
 
     @app.post('/m31/ace/ds/from-cvat')
@@ -272,9 +344,41 @@ def bind(_autocvat):
     async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None, prelabel_pipeline: str = None):
         return await call(DS.summary, repo_root, dataset_id, route, source,scoring_method=scoring_method, prelabel_pipeline=prelabel_pipeline)
 
+    @app.get("/m31/ace/ds/{dataset_id}/inputs")
+    async def ace_ds_inputs(dataset_id: str, request: _autocvat.Request):
+        owner, is_admin = await dataset_identity(request)
+        return await call(DS.input_details, repo_root, dataset_id, owner=owner, is_admin=is_admin)
+
+    @app.put("/m31/ace/ds/{dataset_id}/inputs")
+    async def ace_ds_update_inputs(dataset_id: str, request: _autocvat.Request):
+        form = await request.form()
+        owner, is_admin = await dataset_identity(request)
+        files = await submitted_files(form)
+        keep_images = list(dict.fromkeys(str(value) for value in form.getlist("keep_images")))
+        try:
+            keep_labels = list(dict.fromkeys(int(value) for value in form.getlist("keep_labels")))
+        except (ValueError, TypeError):
+            fail(DS._err(400, "DS_INPUT_MISSING", "Danh sách tệp nhãn cần giữ không hợp lệ."))
+        async with input_locks[dataset_id]:
+            if any(job["dataset_id"] == dataset_id and job["status"] in ACTIVE for job in queue.jobs.values()):
+                fail(DS._err(409, "DS_INPUT_BUSY", "Bộ dữ liệu đang có lượt chấm điểm. Chờ lượt chấm kết thúc hoặc hủy trước khi cập nhật."))
+            changes = await call(DS.update_inputs, repo_root, dataset_id, str(form.get("name") or ""), files,
+                                 keep_images, keep_labels, str(form.get("revision") or ""), owner=owner, is_admin=is_admin)
+            updated = await call(DS.summary, repo_root, dataset_id)
+            updated["inputs"] = {**await call(DS.input_details, repo_root, dataset_id, owner=owner, is_admin=is_admin), **changes}
+            return updated
+
+    @app.get("/m31/ace/ds/{dataset_id}/inputs/{file_id}")
+    async def ace_ds_input_annotation(dataset_id: str, file_id: int):
+        _, content = await call(DS.input_annotation, repo_root, dataset_id, file_id)
+        return _autocvat.Response(content=content, media_type="text/plain; charset=utf-8", headers=NO_CACHE)
+
     @app.get("/m31/ace/ds/{dataset_id}/image/{image_id}")
-    async def ace_ds_image(dataset_id: str, image_id: str):
+    async def ace_ds_image(dataset_id: str, image_id: str, thumbnail: bool = False):
         path = await call(DS.image_file, repo_root, dataset_id, image_id)
+        if thumbnail:
+            preview = await call(_thumbnail, path)
+            return _autocvat.Response(content=preview, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
         return _autocvat.FileResponse(str(path), headers=NO_CACHE)
 
     @app.get('/m31/ace/ds/{dataset_id}/export')

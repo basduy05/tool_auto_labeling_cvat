@@ -88,7 +88,8 @@ def test_turso_bootstraps_state_and_journal_once(store):
     assert turso.read_log(landing.AUDIT_KEY) == [{"event": "fixture"}, {"event": "new"}]
 
 
-def test_owner_zip_import_is_additive_and_retryable(store, tmp_path):
+@pytest.mark.parametrize("updated_dataset", [False, True])
+def test_owner_zip_import_is_additive_and_retryable(store, tmp_path, updated_dataset):
     client = TestClient(app, base_url="https://testserver")
     assert client.get("/api/admin/system/archive").status_code == 403
     assert client.post("/api/admin/login", json={"key": "fixture-owner-key"}).status_code == 200
@@ -102,21 +103,28 @@ def test_owner_zip_import_is_additive_and_retryable(store, tmp_path):
     snapshot["logs"][landing.FEEDBACK_LOG_KEY].append({"id": "two", "kind": "error"})
     snapshot["state"]["landing_log"].append({"device": "import-fixture"})
     original = tmp_path / "runs" / "ace_datasets" / "ds_test"
+    revision = "1" * 32
+    annotation_path = f"annotations_{revision}.json" if updated_dataset else "annotations_original.json"
+    manifest = {
+        "dataset_id": "ds_test", "name": "Fixture", "profile": "bdd10_round5", "created_at": "2026-12-12",
+        "annotation": {"original_sha256": hashlib.sha256(b"{}").hexdigest(), "format": "cvat_xml"},
+        "images": [{"stored": "example.jpg", "sha256": hashlib.sha256(b"fixture").hexdigest()}],
+    }
+    if updated_dataset:
+        manifest.update(annotations_file=annotation_path, input_annotation_dir=f"input_annotations_{revision}",
+                        item_versions={"example": revision})
     data = io.BytesIO()
     with ZipFile(data, "w") as archive:
         archive.writestr("manifest.json", meta)
         archive.writestr("database.json", json.dumps(snapshot))
-        archive.writestr("runs/ace_datasets/ds_test/dataset.json", json.dumps({
-            "dataset_id": "ds_test", "name": "Fixture", "profile": "bdd10_round5", "created_at": "2026-12-12",
-            "annotation": {"original_sha256": hashlib.sha256(b"{}").hexdigest(), "format": "cvat_xml"},
-            "images": [{"stored": "example.jpg", "sha256": hashlib.sha256(b"fixture").hexdigest()}],
-        }))
-        archive.writestr("runs/ace_datasets/ds_test/annotations_original.json", "{}")
+        archive.writestr("runs/ace_datasets/ds_test/dataset.json", json.dumps(manifest))
+        archive.writestr(f"runs/ace_datasets/ds_test/{annotation_path}", "{}")
         archive.writestr("runs/ace_datasets/ds_test/images/example.jpg", b"fixture")
     assert client.post("/api/admin/system/archive", content=data.getvalue()).json() == {
         "accounts": 0, "logs": 2, "data_groups": 1,
     }
     assert (original / "images" / "example.jpg").read_bytes() == b"fixture"
+    assert (original / annotation_path).read_bytes() == b"{}"
     assert client.post("/api/admin/system/archive", content=data.getvalue()).json() == {
         "accounts": 0, "logs": 0, "data_groups": 0,
     }

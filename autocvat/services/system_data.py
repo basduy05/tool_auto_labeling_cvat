@@ -69,7 +69,8 @@ def export_archive(root):
         for directory in DATA_FOLDERS:
             folder = storage / directory
             for entry in sorted(folder.rglob("*")):
-                if not entry.is_file() or entry.is_symlink() or entry.suffix == ".tmp":
+                if (not entry.is_file() or entry.is_symlink() or entry.suffix == ".tmp"
+                        or any(part.startswith(".input-update-") for part in entry.relative_to(folder).parts)):
                     continue
                 if not entry.resolve().is_relative_to(folder.resolve()):
                     continue
@@ -184,7 +185,20 @@ def import_archive(root, content, *, detailed=False):
             if (manifest["dataset_id"] != group[2] or not re.fullmatch(r"ds_[A-Za-z0-9_-]+", group[2]) or
                     not all(isinstance(manifest.get(key), str) for key in ("profile", "name", "created_at"))):
                 raise ValueError("Thông tin dataset trong bản sao không hợp lệ.")
-            annotation = (folder / "annotations_original.json").read_bytes()
+            annotation_name = manifest.get("annotations_file", "annotations_original.json")
+            raw_directory = manifest.get("input_annotation_dir", "input_annotations")
+            if (not isinstance(annotation_name, str)
+                    or not re.fullmatch(r"annotations_(?:original|[0-9a-f]{32})\.json", annotation_name)
+                    or not isinstance(raw_directory, str)
+                    or not re.fullmatch(r"input_annotations(?:_[0-9a-f]{32})?", raw_directory)):
+                raise ValueError("Đường dẫn nhãn trong bản sao không hợp lệ.")
+            item_versions = manifest.get("item_versions", {})
+            if not isinstance(item_versions, dict) or any(
+                not isinstance(version, str) or not re.fullmatch(r"[0-9a-f]{32}", version)
+                for version in item_versions.values()
+            ):
+                raise ValueError("Phiên bản ảnh trong bản sao không hợp lệ.")
+            annotation = (folder / annotation_name).read_bytes()
             if hashlib.sha256(annotation).hexdigest() != manifest["annotation"]["original_sha256"]:
                 raise ValueError("Annotation trong bản sao không khớp mã kiểm tra.")
             for image in manifest["images"]:

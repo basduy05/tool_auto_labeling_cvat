@@ -84,6 +84,31 @@ def test_stale_session_cannot_replace_or_reset_a_newer_draft(suggested):
     assert DS.reset_draft(root, dataset, "one", "annotation", result["result_id"], saved["draft_digest"]) == {"reset": True}
 
 
+def test_update_inputs_invalidates_only_affected_images(suggested):
+    root, dataset, body, _ = suggested
+    plan = S.create_plan(root, dataset, body)
+    S.approve(root, dataset, {"plan_id": plan["plan_id"], "confirm": True})
+    _, raw = DS.input_annotation(root, dataset, 0)
+    old_one = DS.get_item(root, dataset, "one")["results"]["annotation"]
+    old_two = DS.get_item(root, dataset, "two")["results"]["annotation"]
+    revised_xml = raw.replace(b'xbr="40"', b'xbr="41"', 1)
+    update = DS.update_inputs(root, dataset, "Tên mới", [("revised.xml", revised_xml)], ["one", "two"], [],
+                              "original", owner=None, is_admin=False)
+    assert update == {"changed_images": 1, "removed_images": 0}
+    assert DS.input_annotation(root, dataset, 0) == ("revised.xml", revised_xml)
+    assert DS.get_item(root, dataset, "one")["results"] == {}
+    assert DS.get_item(root, dataset, "two")["results"]["annotation"] == old_two
+    with pytest.raises(DS.AR.ReviewError) as error:
+        DS.save_draft(root, dataset, "one", {"source": "annotation", "result_id": old_one["result_id"]})
+    assert error.value.code == "DS_NOT_PROCESSED"
+    with pytest.raises(DS.AR.ReviewError) as error:
+        DS.update_inputs(root, dataset, "Tên cũ", [], ["one", "two"], [0], "original", owner=None, is_admin=False)
+    assert error.value.code == "DS_STALE_INPUT"
+    result = DS.process_item(root, dataset, "one", "annotation", scoring_method="annotation")
+    assert result["result_id"] != old_one["result_id"] and not result["draft"]["saved"]
+    assert DS.input_details(root, dataset)["name"] == "Tên mới"
+
+
 def test_review_summary_exposes_approval_from_another_scoring_method(suggested):
     root, did, _, _ = suggested
     result = DS.get_item(root, did, "one")["results"]["annotation"]
