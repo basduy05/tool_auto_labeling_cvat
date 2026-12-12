@@ -109,6 +109,18 @@ def test_update_inputs_invalidates_only_affected_images(suggested):
     assert DS.input_details(root, dataset)["name"] == "Tên mới"
 
 
+def test_invalid_replacement_leaves_saved_labels_and_revision_intact(suggested):
+    root, dataset, _, _ = suggested
+    original = DS.input_details(root, dataset)
+    raw = DS.input_annotation(root, dataset, 0)
+    with pytest.raises(DS.AR.ReviewError) as error:
+        DS.update_inputs(root, dataset, original["name"], [("empty.xml", b"<annotations/>")],
+                         ["one", "two"], [], original["revision"], owner=None, is_admin=False)
+    assert error.value.code == "DS_INVALID_LABEL"
+    assert DS.input_details(root, dataset) == original
+    assert DS.input_annotation(root, dataset, 0) == raw
+
+
 def test_review_summary_exposes_approval_from_another_scoring_method(suggested):
     root, did, _, _ = suggested
     result = DS.get_item(root, did, "one")["results"]["annotation"]

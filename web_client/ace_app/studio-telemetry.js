@@ -175,7 +175,7 @@
     // Upload button (Step 1)
     if (t.closest('#btn-upload')) {
       const images = document.getElementById('dataset-image-total')?.textContent || '0 ảnh';
-      const labels = document.getElementById('annotation-file-count')?.dataset.count || '0';
+      const labels = document.getElementById('dataset-label-card')?.dataset.count || '0';
       sendEvent('Bấm tải lên', `${images} · ${labels} tệp nhãn`, '', undefined, 'ok');
       return;
     }

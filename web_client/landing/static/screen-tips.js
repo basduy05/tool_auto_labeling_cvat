@@ -169,7 +169,7 @@
       {
         sel: '#btn-create-dataset',
         title: 'Bước 00 · Tạo bộ dữ liệu',
-        body: 'Bấm Create task, sau đó chọn tệp, thư mục hoặc ZIP chứa ảnh và nhãn. Studio sẽ tự nhận diện hai loại tệp sau khi bạn bấm Tải dữ liệu.',
+        body: 'Bấm Tạo dữ liệu, sau đó chọn tệp, thư mục hoặc ZIP chứa ảnh và nhãn. Studio sẽ tự nhận diện hai loại tệp sau khi bạn bấm Tải dữ liệu.',
       },
       {
         sel: '#sec-upload',

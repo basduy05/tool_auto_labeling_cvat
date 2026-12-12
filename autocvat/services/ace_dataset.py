@@ -298,8 +298,9 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
     jsonls = {k: v for k, v in ann_files.items() if k.lower().endswith(".jsonl")}
     txts = {k: v for k, v in ann_files.items() if k.lower().endswith(".txt")}
     present = [f for f, group in (("cvat_xml", xmls), ("coco_json", jsons), ("m31_prediction_jsonl", jsonls), ("yolo_txt", txts)) if group]
+    label_errors = []
     if len(present) > 1:
-        report["errors"].append(f"Có nhiều định dạng annotation cùng lúc {present}; chỉ upload một định dạng để tránh mapping nhầm")
+        label_errors.append(f"Có nhiều định dạng annotation cùng lúc {present}; chỉ upload một định dạng để tránh mapping nhầm")
         present = []
     issues: List[str] = []
     input_classes = set()
@@ -315,7 +316,7 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
             fmt = "coco_json"
             for k, v in jsons.items():
                 doc = json.loads(v.decode("utf-8", "replace"))
-                if not isinstance(doc, dict) or "annotations" not in doc or "images" not in doc:
+                if not isinstance(doc, dict) or not all(isinstance(doc.get(key), list) for key in ("annotations", "images")):
                     raise ValueError(f"{k} không phải COCO (cần images, annotations, categories)")
                 reject_ground_truth({k2: v2 for k2, v2 in doc.items() if k2 not in ("images", "annotations", "categories")})
                 input_classes.update(str(c["name"]) for c in doc.get("categories", []) if c.get("name"))
@@ -334,12 +335,12 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
             for k, v in jsonls.items():
                 part, iss = _parse_m31_records(v.decode("utf-8", "replace")); records.update(part); issues += iss
                 ann_meta.append({"file": k, "sha256": _sha(v)})
-    except (ValueError, ET.ParseError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-        report["errors"].append(f"Không đọc được annotation: {exc}")
-        fmt, raw_by_name, records = None, {}, {}
     except GroundTruthForbiddenError as exc:
         shutil.rmtree(d, ignore_errors=True)
         raise _err(400, "GROUND_TRUTH_FORBIDDEN", str(exc)) from exc
+    except (ValueError, ET.ParseError, TypeError, AttributeError) as exc:
+        label_errors.append(f"Không đọc được tệp nhãn: {exc}")
+        fmt, raw_by_name, records = None, {}, {}
     report["warnings"] += issues
 
     by_file = {v["file_name"]: k for k, v in images.items()}
@@ -388,14 +389,18 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
                 n_no_conf += 1
             n_boxes += 1
     report["images_without_annotation"] = sorted(set(images) - set(annotations)) if fmt else []
+    if ann_files and not annotations and not label_errors:
+        label_errors.append("Nhãn đã tải lên không khớp với ảnh trong bộ dữ liệu.")
+    image_errors = report["errors"] + [f'Ảnh không đọc được: {row["file"]}' for row in report["bad_images"]]
+    report["errors"].extend(label_errors)
+    report["label_errors"] = label_errors
     report.update(format=fmt, n_images=len(images), n_annotated=len(annotations),
                   n_empty_annotation=sum(1 for a in annotations.values() if not a["boxes"]),
                   n_boxes=n_boxes, n_invalid_geometry=n_invalid, n_unsupported_class=n_unknown, n_missing_confidence=n_no_conf,
                   model_classes=classes)
-    if strict_input and (report["errors"] or report["bad_images"] or (ann_files and not annotations)):
-        issues = report["errors"] + [f'Ảnh không đọc được: {row["file"]}' for row in report["bad_images"]]
+    if strict_input and (image_errors or label_errors):
         shutil.rmtree(d, ignore_errors=True)
-        raise _err(400, "DS_INVALID_INPUT", " · ".join(issues) or "Nhãn đã tải lên không khớp với ảnh trong bộ dữ liệu.")
+        raise _err(400, "DS_INVALID_INPUT" if image_errors else "DS_INVALID_LABEL", " · ".join(image_errors + label_errors))
     input_files = []
     for key, content in flat.items():
         if key in ann_files or Path(key).name.lower() in ("classes.txt", "obj.names") or key.lower().endswith(".names"):
