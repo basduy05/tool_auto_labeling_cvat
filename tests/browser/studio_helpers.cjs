@@ -6,7 +6,7 @@ async function signIn(page,base){
  assert.equal(r.status(),200,'Isolated Studio fixture account must sign in through the real login API');
 }
 async function confirmAction(page,action,accept=true){
- await action();const dialog=page.locator('.acv-dlg-bg');await dialog.waitFor({state:'visible'});
+ await action();const dialog=page.locator('.acv-dlg-box[open]');await dialog.waitFor({state:'visible'});
  const buttons=dialog.locator('.acv-dlg-foot button');await (accept?buttons.last():buttons.first()).click();
  await dialog.waitFor({state:'detached'});
 }

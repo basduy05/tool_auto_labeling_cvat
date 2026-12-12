@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=52">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=53">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -277,9 +277,6 @@
               <div id="image-list" class="image-list"><p class="empty-state">Chưa có ảnh</p></div>
             </div>
           </div>
-          <div class="row studio-step-head-actions">
-            <button id="btn-transfer" type="button" class="primary" hidden>Đến bước gửi CVAT <i data-ic="arrow-r"></i></button>
-          </div>
         </div>
         <div class="workspace review-workspace">
           <div class="review-left">
@@ -324,6 +321,7 @@
                 <div class="studio-menu-panel"><button id="btn-save-draft" data-action type="button">Chỉ lưu</button></div>
               </details>
             </div>
+            <button id="btn-transfer" type="button" class="primary" hidden>Đến bước gửi CVAT <i data-ic="arrow-r"></i></button>
           </div>
               <div id="review-frame-panel" class="review-panel card" hidden><div id="outcome" class="outcome" role="status"></div>
               <div class="review-sections" role="group" aria-label="Nội dung duyệt ảnh" hidden>
@@ -408,6 +406,7 @@
       <div class="studio-report-body" tabindex="0" role="region" aria-label="Nội dung báo cáo">
         <p id="studio-report-empty" class="note">Mở bộ dữ liệu ở Bước 2 để xem báo cáo.</p>
         <div id="studio-report-data" hidden>
+          <div class="studio-report-actions">
             <details class="studio-menu" id="export-menu" data-studio-menu hidden>
               <summary class="studio-menu-toggle"><i data-ic="download"></i> Xuất kết quả <span aria-hidden="true">▾</span></summary>
               <div class="studio-menu-panel" aria-label="Loại dữ liệu xuất">
@@ -415,15 +414,18 @@
                 <button type="button" data-action data-export-part="draft">XML bản nháp đã duyệt</button>
                 <button type="button" data-action data-export-part="scores">Điểm từng ảnh &amp; box (JSONL)</button>
                 <button type="button" data-action data-export-part="report">Báo cáo bộ dữ liệu (JSON)</button>
+                <button type="button" data-class-export="csv" hidden>Báo cáo theo lớp (CSV)</button>
+                <button type="button" data-class-export="json" hidden>Báo cáo theo lớp (JSON)</button>
               </div>
             </details>
+            <div class="studio-report-links dataset-report-links">
+              <button type="button" data-studio-report="effort" aria-haspopup="dialog" aria-controls="studio-report-dialog">Công sửa trên nhãn gốc</button>
+              <button type="button" id="class-report-panel" data-studio-report="classes" aria-haspopup="dialog" aria-controls="studio-report-dialog" hidden>Báo cáo theo lớp</button>
+            </div>
+          </div>
           <div id="review-data-summary">
             <div id="dataset-stats" class="dataset-stats"></div>
             <p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
-          </div>
-          <div class="studio-report-links dataset-report-links">
-            <button type="button" data-studio-report="effort" aria-haspopup="dialog" aria-controls="studio-report-dialog">Công sửa trên nhãn gốc</button>
-            <button type="button" id="class-report-panel" data-studio-report="classes" aria-haspopup="dialog" aria-controls="studio-report-dialog" hidden>Báo cáo theo lớp</button>
           </div>
           <section id="studio-report-image" hidden>
             <h3>Thông số ảnh đang mở</h3>
@@ -624,7 +626,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=32"></script>
+<script src="/m31/ace/app/app.js?v=33"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>
