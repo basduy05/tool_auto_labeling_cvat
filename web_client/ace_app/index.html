@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=57">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=58">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -433,7 +433,10 @@
             <p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
           </div>
           <section id="studio-report-image" hidden>
-            <h3>Thông số ảnh đang mở</h3>
+            <div class="studio-image-report-heading">
+              <h3>Thông số ảnh đang mở</h3>
+              <button type="button" class="studio-image-report-details" data-studio-report="image" aria-label="Chi tiết đánh giá ảnh" aria-haspopup="dialog" aria-controls="studio-report-dialog"><i data-ic="scroll"></i> Chi tiết</button>
+            </div>
             <div id="image-effort-level"></div>
             <div id="scorecards" class="scorecards"></div>
             <div class="image-recommendation">
@@ -441,9 +444,6 @@
               <p id="why"></p><p id="warning" class="helper"></p>
             </div>
             <p id="metrics" class="helper"></p>
-            <div class="studio-report-links">
-              <button type="button" data-studio-report="image" aria-haspopup="dialog" aria-controls="studio-report-dialog">Chi tiết đánh giá ảnh</button>
-            </div>
           </section>
         </div>
       </div>
@@ -564,13 +564,26 @@
     <div id="class-report" class="class-report"></div>
   </section>
   <section id="studio-report-content-image" hidden>
-    <p id="report-image-name" class="note"></p>
+    <p class="report-image-meta"><i data-ic="upload-img"></i><span id="report-image-name"></span></p>
     <div id="report-image-effort"></div>
-    <div id="stages"></div>
-    <p id="policy-label"></p>
-    <ul id="reasons"></ul>
-    <ul id="effort"></ul>
-    <p id="tech-effort"></p>
+    <div class="image-report-detail-grid">
+      <section class="image-report-card" aria-labelledby="report-stage-title">
+        <h3 id="report-stage-title">Các bước xử lý</h3>
+        <ol id="stages" class="report-stage-list"></ol>
+      </section>
+      <div class="image-report-secondary">
+        <section class="image-report-card" aria-labelledby="report-reason-title">
+          <h3 id="report-reason-title">Căn cứ gợi ý</h3>
+          <p id="policy-label" class="image-report-policy"></p>
+          <ul id="reasons"></ul>
+        </section>
+        <section class="image-report-card" aria-labelledby="report-effort-title">
+          <h3 id="report-effort-title">Ước lượng thao tác sửa</h3>
+          <ul id="effort"></ul>
+          <p id="tech-effort" class="note"></p>
+        </section>
+      </div>
+    </div>
   </section>
 </dialog>
 <dialog id="studio-feedback-dialog" class="review-dialog studio-feedback-dialog" aria-labelledby="studio-feedback-title">
@@ -644,7 +657,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=36"></script>
+<script src="/m31/ace/app/app.js?v=37"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>

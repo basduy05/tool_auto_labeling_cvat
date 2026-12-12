@@ -1442,8 +1442,18 @@
             $('notice').textContent=pending?pending+' box cần duyệt gợi ý sửa trước khi lưu.':dr.notice || '';
             $('draft-status').textContent=dr.dirty?'Bản nháp có thay đổi, chưa duyệt.':dr.saved?'✓ Đã duyệt và lưu. Chưa gửi CVAT.':'Kiểm tra rồi bấm Đồng ý & lưu bản nháp.';
             renderSaveFeedback();
-            $('stages').replaceChildren(...aceStageLines(r.stages).map(l=>el('div',l)));$('policy-label').textContent=d.policy.label;
+            const stages=r.stages||{};
+            $('stages').replaceChildren(...Object.entries(ACE_STAGE_VI).filter(([key])=>stages[key]).map(([key,label])=>{
+                const stage=stages[key],row=el('li');
+                const heading=el('div',null,{class:'report-stage-heading'});
+                heading.append(el('strong',label),el('span',ACE_STATUS_VI[stage.status]||stage.status,{class:'report-stage-status','data-status':stage.status}));
+                row.append(heading,el('p',stage.message));
+                if(stage.fix)row.append(el('p','Cách khắc phục: '+stage.fix,{class:'report-stage-fix'}));
+                return row;
+            }));
+            $('policy-label').textContent=d.policy.label;
             $('reasons').replaceChildren(...d.reasons.map(x=>el('li',x.text)));
+            $('reasons').hidden=!d.reasons.length;
             const eff=aceEffortLines(d.estimates);$('effort').replaceChildren(...eff.lines.map(l=>el('li',l)));$('tech-effort').textContent=eff.detail;
         }
         renderReviewSection();renderOverlay();syncTransferShortcut();}
@@ -2425,7 +2435,7 @@
         button.addEventListener('click',()=>{
             const sectionId='studio-report-content-'+button.dataset.studioReport;
             for(const section of reportSections)section.hidden=section.id!==sectionId;
-            $('studio-report-dialog-title').textContent=button.textContent.trim();
+            $('studio-report-dialog-title').textContent=button.getAttribute('aria-label')||button.textContent.trim();
             reportDialog.showModal();
             reportDialog.scrollTop=0;
         });

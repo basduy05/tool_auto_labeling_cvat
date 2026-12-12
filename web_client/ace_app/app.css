@@ -2346,7 +2346,13 @@ button.profile-presence[inert] { display: none; }
 .studio-report-links.dataset-report-links { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .dataset-report-links button { padding-inline: 6px; font-size: 12px; text-align: center; }
 .studio-report-body #studio-report-image { margin-top: 14px; padding-top: 10px; border-top: 1px dashed #94a3b8; }
-.studio-report-body #studio-report-image h3 { margin: 0 0 8px; font-size: 13px; }
+.studio-image-report-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.studio-image-report-heading h3 { margin: 0; font-size: 13px; }
+.studio-image-report-details {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 32px; padding: 4px 8px; background: var(--cream); font-size: 12px;
+}
+.studio-image-report-details .acv-ic { width: 15px; height: 15px; }
 #image-effort-level .ace-effort-label { padding: 7px 9px; font-size: 12px; }
 #image-effort-level .ace-effort-label .note { display: none; }
 .studio-report-body [data-tip]:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
@@ -2371,7 +2377,38 @@ button.profile-presence[inert] { display: none; }
 .review-original-box { display: flex; width: 100%; justify-content: space-between; gap: 6px; margin-block: 0 6px; padding: 6px 8px; text-align: left; }
 #canvas [data-kind="missing"] { stroke: #a855f7; stroke-dasharray: 7 4; fill: rgb(168 85 247 / 14%); }
 .studio-report-dialog { width: min(920px, calc(100% - 32px)); max-height: calc(100dvh - 40px); overscroll-behavior: contain; }
-.studio-report-dialog:not(:has(#studio-report-content-classes:not([hidden]))) { width: min(700px, calc(100% - 32px)); }
+.studio-report-dialog:has(#studio-report-content-effort:not([hidden])) { width: min(700px, calc(100% - 32px)); }
+.studio-report-dialog:has(#studio-report-content-image:not([hidden])) { width: min(840px, calc(100% - 32px)); }
+#studio-report-content-image { font-size: 13px; line-height: 1.45; }
+.report-image-meta {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 100%; margin: 0 0 10px; padding: 5px 9px;
+  border: 1px solid var(--ink); border-radius: 4px; background: var(--cream); font-weight: 800; overflow-wrap: anywhere;
+}
+.report-image-meta .acv-ic { flex-shrink: 0; }
+#report-image-effort .ace-effort-label .note { margin-top: 3px; font-size: 12px; }
+.image-report-detail-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; margin-top: 13px; align-items: start; }
+.image-report-secondary { display: grid; gap: 12px; min-width: 0; }
+.image-report-card {
+  min-width: 0; padding: 11px 12px; border: 1.5px solid var(--ink); border-radius: 4px;
+  box-shadow: 2px 2px 0 var(--ink); overflow-wrap: anywhere;
+}
+.image-report-card h3 { margin: 0 0 8px; font-size: 13px; }
+.image-report-card ul { margin: 0; padding-inline-start: 18px; }
+.image-report-card ul li + li { margin-top: 4px; }
+.report-stage-list { list-style: none; margin: 0; padding: 0; }
+.report-stage-list li + li { border-top: 1px dashed #cbd5e1; margin-top: 8px; padding-top: 8px; }
+.report-stage-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.report-stage-status {
+  padding: 2px 6px; border: 1px solid var(--ink); border-radius: 4px; background: #f1f5f9; font-size: 11px; font-weight: 800;
+}
+.report-stage-status[data-status="ok"] { background: #dcfce7; }
+.report-stage-status:is([data-status="blocked"], [data-status="failed"], [data-status="error"]) { background: #fee2e2; }
+.report-stage-list p, #tech-effort { margin: 4px 0 0; color: var(--muted); }
+.report-stage-list .report-stage-fix { padding-inline-start: 7px; border-inline-start: 3px solid var(--yellow); }
+.image-report-policy { margin: 0 0 7px; padding: 5px 7px; border-radius: 4px; background: var(--cream); font-weight: 800; }
+@media (max-width: 680px) {
+  .image-report-detail-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .studio-report-dialog .class-report { margin: 0; padding: 0; }
 .studio-report-dialog .class-report .autocvat-btn-row { display: none; }
 .studio-report-dialog .class-report-table-scroll {
