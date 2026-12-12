@@ -430,6 +430,7 @@
         const nameChanged=confirmed&&savedIntake.can_edit&&name!==savedIntake.name;
         $('btn-upload').hidden=confirmed&&!nameChanged;
         $('btn-upload').disabled=S.busy||!name||(!confirmed&&(!S.files.image.length||(!S.uploadProfile&&!editSource)));
+        $('btn-review-dataset').hidden=!confirmed||nameChanged;
         $('btn-review-dataset').disabled=S.busy||nameChanged;
         $('btn-prepare-dataset').disabled=S.busy||!chosenFiles.length;
     }
@@ -521,7 +522,7 @@
         $('dataset-name').readOnly=confirmed&&!savedIntake.can_edit;
         $('btn-change-input').hidden=confirmed;
         $('btn-change-input').textContent=editSource?'Bỏ thay đổi':'Chọn lại tệp';
-        $('dataset-confirmed-actions').hidden=!confirmed;
+        $('dataset-confirmed-actions').hidden=!reviewingInputs;
         $('btn-edit-images').hidden=confirmed&&!savedIntake.can_edit;
         $('btn-edit-labels').hidden=confirmed&&!savedIntake.can_edit;
         if(coverUrl){URL.revokeObjectURL(coverUrl);coverUrl=null;}
