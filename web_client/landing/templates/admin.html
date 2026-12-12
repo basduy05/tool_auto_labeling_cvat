@@ -630,11 +630,15 @@
   .cms-ann-info { flex: 1; min-width: 200px; }
   .cms-ann-title { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .cms-ann-body { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; line-height: 1.45; }
-  .system-detail { display: grid; gap: 12px; margin-top: 12px; }
+  .system-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .system-detail p { margin: 4px 0; }
-  .system-section { border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); overflow: hidden; }
-  .system-section > h4 { margin: 0; padding: 8px 12px; background: var(--cream); border-bottom: 1px solid var(--ink); font-size: 14px; }
-  .system-section-body { padding: 12px; }
+  .system-detail .card { min-width: 0; }
+  .system-detail .system-wide { grid-column: 1 / -1; }
+  .system-health-head { gap: 8px; flex-wrap: wrap; }
+  .system-health-head .card-title { margin: 0; }
+  .system-health-head [role="status"] { margin: 0; }
+  .system-backup-controls { margin-top: 8px; }
+  @media (max-width: 930px) { .system-detail { grid-template-columns: minmax(0, 1fr); } }
   .system-table-scroll { overflow: auto; margin-top: 8px; }
   .system-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin: 0; }
   .system-facts div { border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; padding: 7px 9px; }
@@ -1417,31 +1421,33 @@
 
     <div class="admin-pane" data-apane="system" hidden>
       <div class="stack">
-        <div class="card">
-          <div class="card-head-row">
-            <div class="card-title" style="margin:0"><i data-ic="bolt"></i> Sức khoẻ hệ thống</div>
-            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-probe">Kiểm tra nhanh</button>
+        <div class="card-head-row system-health-head">
+          <div>
+            <div class="card-title"><i data-ic="bolt"></i> Sức khoẻ hệ thống</div>
+            <p class="key-meta" id="system-probe-status" role="status"></p>
           </div>
-          <div class="an-kpis" aria-live="polite">
-            <div class="kpi"><b id="system-db-probe">—</b><span>Cơ sở dữ liệu</span></div>
-            <div class="kpi"><b id="system-server-probe">—</b><span>Máy chủ</span></div>
-            <div class="kpi"><b id="system-fe-probe">—</b><span>Trình duyệt · DOM sẵn sàng</span></div>
-            <div class="kpi"><b id="system-be-probe">—</b><span>API · Thời gian phản hồi</span></div>
-          </div>
-          <p class="key-meta" id="system-probe-status" role="status"></p>
-          <div class="system-detail" id="system-usage"></div>
+          <button class="btn btn-secondary btn-sm" type="button" id="btn-system-probe"><i data-ic="refresh"></i> Kiểm tra nhanh</button>
         </div>
+        <div class="an-kpis" aria-live="polite">
+          <div class="kpi"><b id="system-db-probe">—</b><span>Cơ sở dữ liệu</span></div>
+          <div class="kpi"><b id="system-server-probe">—</b><span>Máy chủ</span></div>
+          <div class="kpi"><b id="system-fe-probe">—</b><span>Trình duyệt · DOM sẵn sàng</span></div>
+          <div class="kpi"><b id="system-be-probe">—</b><span>API · Thời gian phản hồi</span></div>
+        </div>
+        <div class="system-detail" id="system-usage"></div>
         <div class="card">
           <div class="card-title"><i data-ic="download"></i> Sao lưu &amp; nhập dữ liệu</div>
           <p class="key-meta" id="system-backup-status"></p>
-          <div class="filter-inputs">
+          <div class="filter-inputs system-backup-controls">
             <button class="btn btn-secondary btn-sm" type="button" id="btn-system-download">Tạo bản ZIP</button>
             <button class="btn btn-secondary btn-sm" type="button" id="btn-system-backup" hidden>Chuẩn bị bản sao Upstash</button>
             <button class="btn btn-primary btn-sm" type="button" id="btn-system-import">Nhập dữ liệu ZIP</button>
             <input type="file" id="system-archive-file" accept=".zip,application/zip" hidden>
           </div>
           <p class="key-meta" id="system-archive-status" role="status">Nhập ZIP sẽ bổ sung tài khoản, nhật ký và nhóm dữ liệu chưa có.</p>
-          <div class="card-head-row" style="margin-top:12px">
+        </div>
+        <div class="card">
+          <div class="log-head">
             <div class="card-title" style="margin:0"><i data-ic="scroll"></i> Lịch sử xuất &amp; nhập ZIP</div>
             <button class="btn btn-secondary btn-sm" type="button" id="btn-archive-refresh">Tải lại</button>
           </div>
@@ -1820,9 +1826,13 @@
     return '/api/admin/logs/' + endpoint + '?' + new URLSearchParams({ ...logParams(kind), visit, session, ...options });
   }
 
+  function activeAdminTab() {
+    return document.querySelector('[data-atab].is-active')?.dataset.atab;
+  }
+
   function loadVisibleLog(changes) {
     if (current?.you_role !== 'owner') return;
-    const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
+    const tab = activeAdminTab();
     const activity = document.querySelector('[data-an-activity].is-active')?.dataset.anActivity;
     if (tab === 'analytics') {
       if (activity === 'queue') {
@@ -1872,10 +1882,17 @@
 
   async function loadLog(kind, page = 1) {
     if (current?.you_role !== 'owner' || (kind === 'account' && !logAccount)) return;
-    const request = (logRequests.get(kind) || 0) + 1;
+    const url = logUrl(kind, { page });
+    const existing = logRequests.get(kind);
+    if (existing?.url === url) {
+      existing.pending = true;
+      return;
+    }
+    existing?.abort.abort();
+    const request = { url, abort: new AbortController(), pending: false };
     logRequests.set(kind, request);
     try {
-      const data = await api(logUrl(kind, { page }));
+      const data = await api(url, undefined, request.abort.signal);
       if (logRequests.get(kind) !== request || current?.you_role !== 'owner') return;
       if (kind === 'studio') renderStudioAnalytics(data);
       if (kind === 'qr') renderQrLog(data.rows);
@@ -1902,9 +1919,30 @@
       }
       renderLogPager(kind, data);
     } catch (err) {
-      if (logRequests.get(kind) === request) toast('Không tải được nhật ký: ' + err.message);
+      if (err.name !== 'AbortError' && logRequests.get(kind) === request) toast('Không tải được nhật ký: ' + err.message);
+    } finally {
+      if (logRequests.get(kind) === request) {
+        logRequests.delete(kind);
+        if (request.pending && !document.hidden) loadLog(kind, page);
+      }
     }
   }
+
+  function pausePaneRequests() {
+    for (const [kind, request] of logRequests) {
+      if (kind !== 'account') {
+        logRequests.delete(kind);
+        request.abort.abort();
+      }
+    }
+    clearTimeout(filterTimer);
+    clearTimeout(archiveRefreshTimer);
+    ++archiveResponse;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pausePaneRequests();
+    else if (activeAdminTab() === 'system') void loadArchiveJobs();
+  });
 
   async function exportLog(kind) {
     try {
@@ -1973,9 +2011,14 @@
 
   /* ---------- tabs ---------- */
   function switchTab(name) {
+    const changed = name !== activeAdminTab();
+    if (changed) pausePaneRequests();
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('is-active', b.dataset.atab === name));
     document.querySelectorAll('[data-apane]').forEach(p => { p.hidden = p.dataset.apane !== name; });
     $('visit-filter').hidden = !(visitPrimaryFilter && ['analytics', 'qr'].includes(name) || sessionPrimaryFilter && name === 'analytics');
+    if (current && ['qr', 'keys', 'cms'].includes(name)) paint(current);
+    if (changed && current && ['qr', 'cms'].includes(name)) void refresh();
+    if (name === 'team') syncTeamTab();
     loadVisibleLog();
     if (name === 'system') { void refreshSystemHealth(); void loadArchiveJobs(); }
   }
@@ -2096,7 +2139,8 @@
     return minutes >= 60 ? `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`
       : minutes ? `${minutes} phút ${seconds % 60} giây` : `${seconds} giây`;
   };
-  const systemSection = (heading, body) => `<section class="system-section"><h4>${heading}</h4><div class="system-section-body">${body}</div></section>`;
+  const systemSection = (heading, icon, body, wide = false) =>
+    `<section class="card${wide ? ' system-wide' : ''}"><h4 class="card-title">${acvIcon(icon)} ${heading}</h4>${body}</section>`;
   const systemFacts = rows => `<dl class="system-facts">${rows.map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
 
   function paintUsage(data) {
@@ -2111,12 +2155,22 @@
       <p class="key-meta">Tỷ lệ phản hồi của tối đa 100 lượt gọi gần nhất ${available} · P95 ${fmtMetric(m.p95_ms)} ms · Ghi gần nhất ${lastWrite}</p>
       <p class="key-meta">Từ lúc máy chủ khởi động · Đọc ${fmtMetric(m.reads ?? 0)} · Ghi ${fmtMetric(m.writes ?? 0)} · ${['file', 'tmp'].includes(item.provider) ? 'Tổng thao tác' : 'Tổng lệnh'} ${fmtMetric(m.commands ?? 0)} · Lỗi ${fmtMetric(m.errors ?? 0)}</p>`;
     }).join('');
-    const quotas = data.usage.map(item => systemSection(esc(item.provider), `<p class="key-meta">${esc(item.scope || '')}${item.plan ? ' · ' + esc(item.plan) : ''}</p>
+    const quotas = data.usage.map(item => {
+      const isTurso = item.provider === 'Turso';
+      const role = isTurso
+        ? (data.database.provider === 'turso' ? 'DB chính' : data.turso_configured ? 'Đã cấu hình kết nối' : 'Chưa cấu hình kết nối')
+        : data.database.provider === 'redis' ? 'DB chính' : 'Kho sao lưu';
+      const configured = isTurso && !data.turso_configured
+        ? '<p class="key-meta"><code>TURSO_DATABASE_URL</code> và <code>TURSO_AUTH_TOKEN</code> dùng để kết nối DB.</p>' : '';
+      const source = [item.scope, item.plan, isTurso && !data.turso_usage_configured ? 'Chưa cấu hình Platform API' : ''].filter(Boolean);
+      return systemSection(esc(item.provider), 'sliders', `<span class="role-badge">${esc(role)}</span>
+      ${source.length ? `<p class="key-meta">${esc(source.join(' · '))}</p>` : ''}
       ${item.metrics.length ? `<div class="system-table-scroll"><table class="system-metrics"><thead><tr><th>Chỉ số</th><th>Đã dùng</th><th>Hạn mức</th><th>Còn lại</th></tr></thead><tbody>${item.metrics.map(metric => {
         const ratio = metric.limit && metric.used != null ? metric.used / metric.limit : 0;
         const level = ratio >= 0.95 ? 'at-limit' : ratio >= 0.8 ? 'near-limit' : '';
         return `<tr class="${level}"><td>${esc(metric.label)}${level ? ` <small>· ${ratio >= 0.95 ? 'Sắp hết hoặc đã hết' : 'Gần hạn mức'}</small>` : ''}</td><td>${fmtMetric(metric.used, metric.unit)}</td><td>${fmtMetric(metric.limit, metric.unit)}</td><td>${fmtMetric(metric.remaining, metric.unit)}</td></tr>`;
-      }).join('')}</tbody></table></div>` : ''}${item.note ? `<p class="key-meta">${esc(item.note)}</p>` : ''}`)).join('');
+      }).join('')}</tbody></table></div>` : ''}${item.note ? `<p class="key-meta">${esc(item.note)}</p>` : ''}${configured}`);
+    }).join('');
     const hf = data.hosting;
     const quota = hf.gpu_quota;
     const hosting = hf.configured ? `<p><b>Hugging Face Spaces</b> · ${esc(hf.stage || 'Chưa đọc được trạng thái')} · ${esc(hf.hardware || '—')}</p>
@@ -2152,12 +2206,12 @@
       ['Hàng đợi · đang chạy / chờ', queue ? `${queue.running} / ${queue.waiting}` : 'Chưa có số liệu'],
       ['Lượt chờ lâu nhất', fmtSessionDuration(queue?.oldest_wait_seconds)],
     ]);
-    $('system-usage').innerHTML = systemSection('Lưu lượng, độ trễ và lỗi API',
-      `<p class="key-meta">Cửa sổ mẫu ${fmtMetric(h.seconds)} giây${h.truncated ? ' · Đã chạm giới hạn bộ đệm' : ''}. Số liệu thu từ các yêu cầu đến được tiến trình hiện tại.</p>${metrics}${routes}`)
-      + systemSection('Tài nguyên và hàng đợi', capacity + (storage.bucket
+    $('system-usage').innerHTML = systemSection('Lưu lượng, độ trễ và lỗi API', 'bolt',
+      `<p class="key-meta">Cửa sổ mẫu ${fmtMetric(h.seconds)} giây${h.truncated ? ' · Đã chạm giới hạn bộ đệm' : ''}. Số liệu thu từ các yêu cầu đến được tiến trình hiện tại.</p>${metrics}${routes}`, true)
+      + systemSection('Tài nguyên và hàng đợi', 'clock', capacity + (storage.bucket
         ? '<p class="key-meta">Dung lượng Studio tính theo các tệp ảnh, nhãn và phiên xử lý. Hạn mức còn lại của bucket chưa có từ Hugging Face.</p>' : ''))
-      + systemSection('Khả dụng cơ sở dữ liệu', health)
-      + quotas + (hosting ? systemSection('Nền tảng triển khai', hosting) : '');
+      + systemSection('Khả dụng cơ sở dữ liệu', 'target', health)
+      + quotas + (hosting ? systemSection('Nền tảng triển khai', 'sliders', hosting, true) : '');
   }
 
   async function refreshSystemHealth() {
@@ -2217,7 +2271,7 @@
           ${summary}${job.error ? `<p class="key-meta">${esc(job.error)}</p>` : ''}</div>
           ${job.status === 'ready' ? `<button type="button" class="btn btn-primary btn-sm" data-archive-download="${esc(job.id)}">Tải ZIP</button>` : ''}</article>`;
       }).join('') || '<p class="key-meta">Chưa có yêu cầu nào.</p>';
-      if (data.active) archiveRefreshTimer = setTimeout(loadArchiveJobs, 5000);
+      if (data.active && !document.hidden) archiveRefreshTimer = setTimeout(loadArchiveJobs, 5000);
     } catch (error) {
       $('archive-page-label').textContent = error.message;
     }
@@ -2291,6 +2345,7 @@
   const activityButtons = document.querySelectorAll('[data-an-activity]');
   activityButtons.forEach(btn => btn.addEventListener('click', () => {
     if (btn.classList.contains('is-active')) return;
+    pausePaneRequests();
     const section = btn.dataset.anActivity;
     activityButtons.forEach(button => {
       const active = button === btn;
@@ -2317,8 +2372,8 @@
     clearTimeout(showTeamNotice.timer);
     showTeamNotice.timer = setTimeout(() => { $('tm-notice').hidden = true; }, 5000);
   }
-  async function api(path, body) {
-    const opt = { headers: {}, cache: 'no-store' };
+  async function api(path, body, signal) {
+    const opt = { headers: {}, cache: 'no-store', signal };
     if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     const r = await fetch(path, opt);
     const data = await r.json().catch(() => ({}));
@@ -2398,36 +2453,39 @@
     if (firstLoad) closeUserProfile();
     if (firstLoad) setScheduleUnlimited(s.enabled && !s.close_at);
     current = s;
-    const map = { open: ['online', 'Đang mở'], full: ['offline', 'Hết lượt'], closed: ['offline', 'Đã đóng'], scheduled: ['', 'Chờ mở'], expired: ['offline', 'Hết giờ'] };
-    $('dot').className = 'status-dot ' + map[s.state][0];
-    $('state-text').textContent = map[s.state][1];
-    $('qr-frame').classList.toggle('is-off', s.state !== 'open');
-    $('stamp').textContent = { full: 'HẾT LƯỢT', scheduled: 'CHỜ MỞ', expired: 'HẾT GIỜ' }[s.state] || 'ĐÃ ĐÓNG';
-    $('enabled').checked = s.enabled;
-    $('enabled-hint').textContent = s.state === 'scheduled' ? 'Đang bật · Chờ đến giờ hẹn để cho phép quét'
-      : s.enabled ? 'Đang bật — quét sẽ chuyển tới GitHub' + (s.state === 'full' ? ' (nhưng đã hết lượt)' : '')
-      : 'Đang tắt — quét sẽ thấy trang "Mã QR đang tạm đóng"';
-    if (document.activeElement !== $('limit')) $('limit').value = s.limit;
-    document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === s.count_mode);
-    const unit = s.count_mode === 'device' ? 'thiết bị' : 'lượt';
-    $('used-text').textContent = s.limit ? `${s.used} / ${s.limit} ${unit}` : `${s.used} ${unit}`;
-    $('remain-text').textContent = s.limit ? `Còn ${s.remaining}` : 'Không giới hạn';
-    if ($('fold-limit-sum')) $('fold-limit-sum').textContent = s.limit ? `${s.used} / ${s.limit} ${unit}` : `${s.used} ${unit} · ∞`;
-    $('meter').style.width = s.limit ? Math.min(100, s.used / s.limit * 100) + '%' : '100%';
-    if ($('scan-url').textContent !== s.scan_url) $('qr-img').src = '/qr.svg?v=' + s.qr_ver;
-    $('scan-url').textContent = s.scan_url;
-    $('auto-rotate').checked = !!s.auto_rotate;
-    $('target-url').textContent = s.target_url;
-    $('k-devices').textContent = s.devices;
-    $('k-scans').textContent = s.scan_total;
-    $('k-denied').textContent = s.denied_total;
-    $('k-remain').textContent = s.limit ? s.remaining : '∞';
-    const onl = s.online_list || [];
-    $('k-online').textContent = s.online_now || 0;
-    const onlHtml = onl.length
-      ? onl.map(o => `<li title="${esc(o.loc)}"><span>${esc(o.device_name)}</span><span>${esc(o.loc.split(' (')[0])}</span></li>`).join('')
-      : '<li style="border:0;color:var(--muted-2)">Chưa có ai đang mở trang.</li>';
-    $('online-list').innerHTML = onlHtml;
+    const activeTab = activeAdminTab();
+    if (activeTab === 'qr') {
+      const map = { open: ['online', 'Đang mở'], full: ['offline', 'Hết lượt'], closed: ['offline', 'Đã đóng'], scheduled: ['', 'Chờ mở'], expired: ['offline', 'Hết giờ'] };
+      $('dot').className = 'status-dot ' + map[s.state][0];
+      $('state-text').textContent = map[s.state][1];
+      $('qr-frame').classList.toggle('is-off', s.state !== 'open');
+      $('stamp').textContent = { full: 'HẾT LƯỢT', scheduled: 'CHỜ MỞ', expired: 'HẾT GIỜ' }[s.state] || 'ĐÃ ĐÓNG';
+      $('enabled').checked = s.enabled;
+      $('enabled-hint').textContent = s.state === 'scheduled' ? 'Đang bật · Chờ đến giờ hẹn để cho phép quét'
+        : s.enabled ? 'Đang bật — quét sẽ chuyển tới GitHub' + (s.state === 'full' ? ' (nhưng đã hết lượt)' : '')
+        : 'Đang tắt — quét sẽ thấy trang "Mã QR đang tạm đóng"';
+      if (document.activeElement !== $('limit')) $('limit').value = s.limit;
+      document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === s.count_mode);
+      const unit = s.count_mode === 'device' ? 'thiết bị' : 'lượt';
+      $('used-text').textContent = s.limit ? `${s.used} / ${s.limit} ${unit}` : `${s.used} ${unit}`;
+      $('remain-text').textContent = s.limit ? `Còn ${s.remaining}` : 'Không giới hạn';
+      if ($('fold-limit-sum')) $('fold-limit-sum').textContent = s.limit ? `${s.used} / ${s.limit} ${unit}` : `${s.used} ${unit} · ∞`;
+      $('meter').style.width = s.limit ? Math.min(100, s.used / s.limit * 100) + '%' : '100%';
+      if ($('scan-url').textContent !== s.scan_url) $('qr-img').src = '/qr.svg?v=' + s.qr_ver;
+      $('scan-url').textContent = s.scan_url;
+      $('auto-rotate').checked = !!s.auto_rotate;
+      $('target-url').textContent = s.target_url;
+      $('k-devices').textContent = s.devices;
+      $('k-scans').textContent = s.scan_total;
+      $('k-denied').textContent = s.denied_total;
+      $('k-remain').textContent = s.limit ? s.remaining : '∞';
+      const onl = s.online_list || [];
+      $('k-online').textContent = s.online_now || 0;
+      const onlHtml = onl.length
+        ? onl.map(o => `<li title="${esc(o.loc)}"><span>${esc(o.device_name)}</span><span>${esc(o.loc.split(' (')[0])}</span></li>`).join('')
+        : '<li style="border:0;color:var(--muted-2)">Chưa có ai đang mở trang.</li>';
+      $('online-list').innerHTML = onlHtml;
+    }
     $('store-warn').hidden = s.store !== 'tmp';
     offset = s.server_now * 1000 - Date.now();
     const isOwner = s.you_role === 'owner';
@@ -2451,6 +2509,36 @@
     const youHtml = `Bạn đang dùng: <b>${esc(s.you)}</b> <span class="role-badge ${isOwner ? 'owner' : ''}" style="margin-left:4px">${isOwner ? acvIcon('crown') + ' Toàn quyền' : acvIcon('edit') + ' Chỉ sửa Thành viên'}</span>`;
     $('you').innerHTML = youHtml;
     if ($('you-team')) $('you-team').innerHTML = isOwner ? '' : youHtml;
+    const pendingCount = (s.users || []).filter(user => user.status === 'pending').length;
+    const pBadge = $('tab-pending-badge');
+    pBadge.hidden = !isOwner || pendingCount === 0;
+    pBadge.textContent = pendingCount + ' chờ duyệt';
+    if (activeAdminTab() === 'keys') {
+      paintAccounts(s, pendingCount);
+    }
+    if (isOwner && activeAdminTab() === 'cms') renderCmsPanel(s);
+    if (lastNoticeTs === null) lastNoticeTs = s.team_notice?.ts || 0;
+    else showTeamNotice(s.team_notice);
+    if (activeAdminTab() === 'team' && s.team_rev !== teamRev) syncTeamTab();
+    schedTick();
+    const effMode = s.site_mode || 'open';
+    if (activeTab === 'qr') {
+      $('cur-sess').textContent = s.session_label || 'Phiên #1';
+      $('landing-qr-url').textContent = s.landing_qr_url || '';
+      $('k-landing').textContent = s.landing_scans || 0;
+      document.querySelectorAll('input[name="site-mode"]').forEach(r => r.checked = r.value === effMode);
+      if (document.activeElement !== $('site-note')) $('site-note').value = s.site_note || '';
+    }
+    const lockBadge = $('tab-lock-badge');
+    if (lockBadge) {
+      lockBadge.hidden = !s.site_locked;
+      lockBadge.textContent = effMode === 'maintenance' ? 'BẢO TRÌ' : 'ĐANG KHOÁ';
+    }
+    siteTick();
+  }
+
+  function paintAccounts(s, pendingCount) {
+    const isOwner = s.you_role === 'owner';
     const fmtAgo = (sec) => {
       sec = Math.max(0, Math.floor(sec));
       if (sec < 60) return `${sec} giây`;
@@ -2601,17 +2689,11 @@
       }
       const ulist = s.users || [];
       const usersById = refreshRoleOptions(rolesList, ulist);
-      const pendingCount = ulist.filter(u => u.status === 'pending').length;
       countFilters('ufilter', {
         all: ulist.length, pending: pendingCount,
         approved: ulist.filter(u => u.status === 'approved').length,
         rejected: ulist.filter(u => u.status === 'rejected').length,
       });
-      const pBadge = $('tab-pending-badge');
-      if (pBadge) {
-        pBadge.hidden = pendingCount === 0;
-        pBadge.textContent = pendingCount + ' chờ duyệt';
-      }
       const stMap = { pending: [acvIcon('hourglass') + ' Chờ duyệt', 'already'], approved: [acvIcon('check') + ' Đã duyệt', 'ok'], rejected: [acvIcon('x-circle') + ' Từ chối/Khoá', 'full'] };
       const usersBusy = (ae && $('studio-users').contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'));
       userRowsPending = usersBusy;
@@ -2729,29 +2811,7 @@
         });
       }
 
-      renderCmsPanel(s);
     }
-    if (lastNoticeTs === null) lastNoticeTs = s.team_notice?.ts || 0;
-    else showTeamNotice(s.team_notice);
-    if (s.team_rev && teamRev && s.team_rev !== teamRev) {
-      if (!teamDirty && !teamSaving) {
-        loadTeam();
-      }
-    }
-    schedTick();
-    $('cur-sess').textContent = s.session_label || 'Phiên #1';
-    $('landing-qr-url').textContent = s.landing_qr_url || '';
-    $('k-landing').textContent = s.landing_scans || 0;
-    const effMode = s.site_mode || 'open';
-    document.querySelectorAll('input[name="site-mode"]').forEach(r => r.checked = r.value === effMode);
-    if (document.activeElement !== $('site-note')) $('site-note').value = s.site_note || '';
-    const lockBadge = $('tab-lock-badge');
-    if (lockBadge) {
-      lockBadge.hidden = !s.site_locked;
-      lockBadge.textContent = effMode === 'maintenance' ? 'BẢO TRÌ' : 'ĐANG KHOÁ';
-    }
-    siteTick();
-    if (firstLoad && isOwner && !window.EventSource) loadVisibleLog();
   }
 
   $('studio-users').addEventListener('focusout', () => queueMicrotask(() => {
@@ -2808,6 +2868,7 @@
     if ($('qr-box-landing')) $('qr-box-landing').hidden = mode !== 'landing';
   }));
   document.querySelectorAll('[data-sublog]').forEach(btn => btn.addEventListener('click', () => {
+    pausePaneRequests();
     const mode = btn.dataset.sublog;
     document.querySelectorAll('[data-sublog]').forEach(b => b.classList.toggle('is-active', b === btn));
     if ($('sublog-pane-landing')) $('sublog-pane-landing').hidden = mode !== 'landing';
@@ -3380,6 +3441,19 @@
   let adminStateRefresh = null;
   let adminStateVersion = 0;
   let adminStateDirty = false;
+  let visibleLogTimer;
+  let pendingLogTopics = new Set();
+
+  function scheduleVisibleLog(changes) {
+    changes.forEach(topic => pendingLogTopics.add(topic));
+    if (visibleLogTimer) return;
+    visibleLogTimer = setTimeout(() => {
+      visibleLogTimer = null;
+      const topics = pendingLogTopics;
+      pendingLogTopics = new Set();
+      if (!document.hidden) loadVisibleLog(topics);
+    }, 900);
+  }
   function applyUserUpdate(user) {
     if (!current || !user) return;
     adminStateVersion++;
@@ -3394,7 +3468,7 @@
     adminStateDirty = false;
     const version = adminStateVersion;
     adminStateRefresh = api('/api/admin/state?view=compact').then(state => {
-      if (version === adminStateVersion) paint(state);
+      if (current && version === adminStateVersion) paint(state);
     }).catch(() => {}).finally(() => {
       adminStateRefresh = null;
       if ((adminStateDirty || version !== adminStateVersion) && current) void refresh();
@@ -3402,8 +3476,18 @@
     return adminStateRefresh;
   }
   async function update(body, msg) {
-    try { await api('/api/admin/state?view=compact', body); toast(msg); void refresh(); }
+    try {
+      const result = await api('/api/admin/state?view=compact', body);
+      applyQrUpdate(result);
+      toast(msg);
+    }
     catch (e) { toast('Lỗi: ' + e.message); refresh(); }
+  }
+
+  function applyQrUpdate(state) {
+    if (!current) return;
+    adminStateVersion++;
+    paint({ ...current, ...state });
   }
 
   function showPanel(on) {
@@ -3413,25 +3497,49 @@
     if (!on && $('profile-dd')) $('profile-dd').hidden = true;
     if (on) {
       syncAdminPresence();
-      if (!stopAdminUpdates) stopAdminUpdates = window.acvSubscribe?.('admin', changes => {
-        if (changes?.has('session_revoked')) {
-          if (!$('btn-logout').disabled) endAdminSession();
-          return;
-        }
-        if (!changes || ['state', 'roles', 'team', 'cms', 'qr', 'landing', 'landing_presence'].some(topic => changes.has(topic))) {
-          adminStateDirty = true;
-          void refresh();
-        }
-        if (!changes || changes.has('presence')) syncAdminPresence();
-        loadVisibleLog(changes);
-        if (logAccount && !$('modal-account-log').hidden && (!changes || changes.has('account'))) loadLog('account', logPages.get('account') || 1);
-      });
+      if (!stopAdminUpdates) {
+        let connecting = true;
+        loadVisibleLog();
+        stopAdminUpdates = window.acvSubscribe?.('admin', changes => {
+          if (changes?.has('session_revoked')) {
+            if (!$('btn-logout').disabled) endAdminSession();
+            return;
+          }
+          if (!changes) {
+            if (connecting) connecting = false;
+            else {
+              adminStateDirty = true;
+              void refresh();
+              syncAdminPresence();
+              loadVisibleLog();
+            }
+            return;
+          }
+          const tab = activeAdminTab();
+          if (changes.has('state') || changes.has('roles') || changes.has('team') ||
+              (tab === 'cms' && changes.has('cms')) ||
+              changes.has('qr') || (tab === 'qr' && ['landing', 'landing_presence'].some(topic => changes.has(topic)))) {
+            adminStateDirty = true;
+            void refresh();
+          }
+          if (changes.has('presence')) scheduleAdminPresence();
+          scheduleVisibleLog(changes);
+          if (logAccount && !$('modal-account-log').hidden && changes.has('account')) loadLog('account', logPages.get('account') || 1);
+        });
+      }
     } else {
       void window.acvOfferGuestLink();
       closeKeyInfoModal();
       closeUserProfile();
+      pausePaneRequests();
+      clearTimeout(visibleLogTimer);
+      visibleLogTimer = null;
+      pendingLogTopics.clear();
+      clearTimeout(presenceRefreshTimer);
+      presenceRefreshTimer = null;
       stopAdminUpdates?.();
       stopAdminUpdates = null;
+      adminStateVersion++;
       current = null;
       logPages.clear();
     }
@@ -3505,7 +3613,7 @@
     }).then(() => $('key').focus());
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && current) refresh();
+    if (!document.hidden && current && !stopAdminUpdates) refresh();
   });
   async function confirmLogout() {
     const button = $('btn-logout');
@@ -3613,7 +3721,7 @@
   const fmt = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s); };
   let refreshedScheduleBoundary = '';
   function schedTick() {
-    if (!current) return;
+    if (!current || document.hidden || activeAdminTab() !== 'qr') return;
     const box = $('sched-now'), fSum = $('fold-sched-sum'), t = (Date.now() + offset) / 1000, s = current;
     const waiting = s.open_at && t < s.open_at;
     const expired = s.close_at && t >= s.close_at;
@@ -3652,11 +3760,17 @@
       refresh();
     }
   }
-  setInterval(schedTick, 500);
+  setInterval(schedTick, 1000);
+  let refreshedSiteBoundary = 0;
   function siteTick() {
-    if (!current) return;
+    if (!current || document.hidden) return;
     const box = $('site-now'), fSum = $('fold-site-sum'), t = (Date.now() + offset) / 1000;
     const eff = current.site_mode || 'open', openAt = current.site_open_at;
+    if (openAt && t >= openAt && refreshedSiteBoundary !== openAt) {
+      refreshedSiteBoundary = openAt;
+      void refresh();
+    }
+    if (activeAdminTab() !== 'qr') return;
     box.className = 'sched-now';
     if (fSum) fSum.className = 'fold-sum';
     if (eff === 'open') {
@@ -3674,16 +3788,19 @@
       box.classList.add('wait');
       box.innerHTML = `${label} · tự động công khai sau <b>${d ? d + ' ngày ' : ''}${rest}</b>`;
       if (fSum) { fSum.classList.add('is-wait'); fSum.textContent = `${shortLbl} · ${d ? d + 'n ' : ''}${rest}`; }
-      if (openAt - t < 0.4) refresh();
     } else {
       box.classList.add('over');
       box.innerHTML = `${label} — không có hẹn giờ tự mở (chờ admin mở lại).`;
       if (fSum) { fSum.classList.add('is-over'); fSum.textContent = shortLbl; }
     }
   }
-  setInterval(siteTick, 500);
+  setInterval(siteTick, 1000);
   async function updateSite(body, msg) {
-    try { await api('/api/admin/site', body); await refresh(); toast(msg); }
+    try {
+      const result = await api('/api/admin/site', body);
+      applyQrUpdate(result);
+      toast(msg);
+    }
     catch (e) { toast('Lỗi: ' + e.message); refresh(); }
   }
   document.querySelectorAll('input[name="site-mode"]').forEach(r => r.addEventListener('change', () => {
@@ -3718,7 +3835,7 @@
     try {
       const state = await api('/api/admin/schedule', body);
       setScheduleUnlimited(state.enabled && !state.close_at);
-      await refresh();
+      applyQrUpdate(state);
       toast(msg);
     } catch (e) { toast('Lỗi: ' + e.message); }
   }
@@ -4391,7 +4508,11 @@
   if ($('tm-add-top')) $('tm-add-top').onclick = doAddTm;
   if ($('tm-save-top')) $('tm-save-top').onclick = doSaveTm;
   window.addEventListener('beforeunload', (e) => { if (teamDirty) { e.preventDefault(); e.returnValue = ''; } });
-  const initialTeam = loadTeam();
+  let teamTabRequest;
+  function syncTeamTab() {
+    if (!current || teamDirty || teamSaving || teamTabRequest || (teamRev && teamRev === current.team_rev)) return;
+    teamTabRequest = loadTeam().finally(() => { teamTabRequest = null; });
+  }
 
   /* ---------- CMS: Thông báo, Tri ân & Screen Tips ---------- */
   let cmsHydrated = false;
@@ -4807,9 +4928,22 @@
       renderAdmPresenceList();
     });
   });
-  async function syncAdminPresence() {
+  let presenceRefreshTimer;
+  let presenceRequest;
+  function scheduleAdminPresence() {
+    if (presenceRefreshTimer) return;
+    presenceRefreshTimer = setTimeout(() => {
+      presenceRefreshTimer = null;
+      if (presenceRequest) scheduleAdminPresence();
+      else void syncAdminPresence();
+    }, 1500);
+  }
+  function syncAdminPresence() {
     const list = $('presence-list');
-    if (!list || $('panel').hidden) return;
+    if (!list || $('panel').hidden || document.hidden || presenceRequest) return;
+    presenceRequest = loadAdminPresence().finally(() => { presenceRequest = null; });
+  }
+  async function loadAdminPresence() {
     try {
       const r = await fetch('/api/presence?scope=admin', { cache: 'no-store' });
       const d = await r.json();
@@ -4822,9 +4956,9 @@
     } catch (_) {}
   }
 
-  const initialAdmin = api('/api/admin/state?view=compact').then(async s => {
+  const initialAdmin = api('/api/admin/state?view=compact').then(s => {
     paint(s); showPanel(true);
-    return await initialTeam;
+    return true;
   }).catch(() => !$('login').hidden || !$('setup').hidden);
   window.acvPageLoad?.track(initialAdmin);
   $('tribute-log-scope').addEventListener('change', () => loadLog('tribute'));

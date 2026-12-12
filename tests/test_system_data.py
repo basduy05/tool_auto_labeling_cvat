@@ -28,6 +28,31 @@ def test_space_bucket_uses_file_sizes_instead_of_virtual_disk_quota(tmp_path, mo
                       "complete": True, "free_bytes": None, "total_bytes": None}
 
 
+def test_redis_admin_metadata_reads_uncached_keys_in_one_command(monkeypatch):
+    redis = landing.RedisStore("https://fixture.example", "fixture")
+    commands = []
+    redis._cset("cached", '{"count": 1}')
+
+    def command(*parts):
+        commands.append(parts)
+        return ['{"count": 2}', None]
+
+    monkeypatch.setattr(redis, "_cmd", command)
+    expected = {"cached": {"count": 1}, "uncached": {"count": 2}, "absent": None}
+    assert redis.get_many(expected) == expected
+    assert redis.get_many(expected) == expected
+    assert commands == [("MGET", "uncached", "absent")]
+
+
+def test_turso_card_shows_without_turso_database(store, monkeypatch):
+    monkeypatch.delenv("TURSO_PLATFORM_API_TOKEN", raising=False)
+    monkeypatch.delenv("TURSO_ORGANIZATION", raising=False)
+    data, _ = service_health.collect(landing.STORE, None)
+    turso = next(item for item in data if item["provider"] == "Turso")
+    assert turso["metrics"] == []
+    assert "TURSO_PLATFORM_API_TOKEN" in turso["note"]
+
+
 class SQLiteTurso(TursoStore):
     def __init__(self, previous):
         super().__init__("libsql://fixture.example", "test", previous, landing._merge)

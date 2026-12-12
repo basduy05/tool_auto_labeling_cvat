@@ -63,6 +63,7 @@ USER_ONLINE_KEY = "autocvat_qr:user_online"
 AUDIT_KEY = "autocvat_qr:audit"
 STUDIO_EVENTS_KEY = "autocvat_qr:studio_events"
 TEAM_NOTICE_KEY = "autocvat_qr:team_notice"
+_NOT_LOADED = object()
 CMS_KEY = "autocvat_qr:cms"
 TRIBUTE_LOG_KEY = "autocvat_qr:tribute_logs"
 FEEDBACK_LOG_KEY = "autocvat_qr:feedback"
@@ -165,9 +166,10 @@ def _default_cms() -> dict:
     }
 
 
-def load_cms() -> dict:
+def load_cms(raw=_NOT_LOADED) -> dict:
     base = _default_cms()
-    raw = STORE.get(CMS_KEY)
+    if raw is _NOT_LOADED:
+        raw = STORE.get(CMS_KEY)
     if not isinstance(raw, dict):
         return base
     if isinstance(raw.get("announcements"), list):
@@ -505,6 +507,22 @@ class RedisStore:
             raw = self._cmd("GET", key)
             self._cset(key, raw)
         return None if raw is None else json.loads(raw)
+
+    def get_many(self, keys):
+        cached = {key: self._cget(key) for key in keys}
+        pending = [key for key, (hit, _) in cached.items() if not hit]
+        if pending:
+            started = time.monotonic()
+            values = self._cmd("MGET", *pending) if len(pending) > 1 else [self._cmd("GET", pending[0])]
+            with self._clock:
+                for key, raw in zip(pending, values, strict=True):
+                    newer = self._cache.get(key)
+                    if newer is not None and newer[0] >= started:
+                        raw = newer[1]
+                    else:
+                        self._cache[key] = (time.monotonic(), raw)
+                    cached[key] = (True, raw)
+        return {key: json.loads(raw) if raw is not None else None for key, (_, raw) in cached.items()}
 
     def put(self, key: str, value) -> None:
         raw = json.dumps(value, ensure_ascii=False)
@@ -1516,7 +1534,7 @@ def check_admin_info(st: dict, key: str) -> dict | None:
     return None
 
 
-def append_audit(who: str, role: str, action: str, detail: str, now: float | None = None) -> None:
+def append_audit(who: str, role: str, action: str, detail: str, now: float | None = None, *, state_changed=True) -> None:
     try:
         STORE.append_log(AUDIT_KEY, {
             "t": vn_time(now),
@@ -1525,7 +1543,8 @@ def append_audit(who: str, role: str, action: str, detail: str, now: float | Non
             "action": _clean_text(action, 32),
             "detail": _clean_text(detail, 180),
         })
-        updates.publish("audit", "state", "account", "presence")
+        topics = ("audit", "state", "account", "presence") if state_changed else ("audit",)
+        updates.publish(*topics)
     except Exception:
         pass
 
@@ -1774,8 +1793,11 @@ def mark_user_offline(uid: str, now: float) -> None:
 
 
 def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> list[dict]:
-    adm_pres = updates.online('admin', STORE.get(ADMIN_ONLINE_KEY), now)
-    usr_pres = updates.online('user', STORE.get(USER_ONLINE_KEY), now)
+    keys = (ADMIN_ONLINE_KEY, USER_ONLINE_KEY)
+    records = (STORE.get_many(keys) if isinstance(STORE, RedisStore)
+               else {key: STORE.get(key) for key in keys})
+    adm_pres = updates.online('admin', records[ADMIN_ONLINE_KEY], now)
+    usr_pres = updates.online('user', records[USER_ONLINE_KEY], now)
     evs = _log_rows(STUDIO_EVENTS_KEY)
     ev_by_user: dict[str, dict] = {}
     for ev in evs:
@@ -1922,12 +1944,13 @@ def mark_admin_offline(kid: str, now: float) -> None:
         pass
 
 
-def load_team() -> list[dict]:
-    team = STORE.get(TEAM_KEY)
+def load_team(team=_NOT_LOADED, cms=_NOT_LOADED) -> list[dict]:
+    if team is _NOT_LOADED:
+        team = STORE.get(TEAM_KEY)
     if not isinstance(team, list) or not team:
         team = [dict(m, photo_ver=None) for m in DEFAULT_TEAM]
     if any("code" not in m for m in team):
-        legacy = _legacy_tribute_codes(load_cms()["tribute"], team)
+        legacy = _legacy_tribute_codes(load_cms(cms)["tribute"], team)
         team = [dict(m, code=m.get("code", legacy.get(m["id"], ""))) for m in team]
     return team
 
@@ -2272,9 +2295,11 @@ def touch_online(vid: str, device_name: str, loc: str, now: float) -> int:
         return 0
 
 
-def get_online(now: float) -> list[dict]:
+def get_online(now: float, records=_NOT_LOADED) -> list[dict]:
     try:
-        cur = updates.online('landing', _prune_online(STORE.get(ONLINE_KEY), now), now)
+        if records is _NOT_LOADED:
+            records = STORE.get(ONLINE_KEY)
+        cur = updates.online('landing', _prune_online(records, now), now)
         items = sorted(cur.items(), key=lambda kv: kv[1]["ts"], reverse=True)
         return [{"id": k[:6], "device_name": v.get("dev") or "—",
                  "loc": v.get("loc") or "—", "ago": max(0, int(now - float(v.get("ts") or now)))}
@@ -2490,7 +2515,8 @@ class Handler(BaseHTTPRequestHandler):
             if not own:
                 _record_session(_session_log_row(st, token, record, field))
                 append_audit(display, account.get("role") if admin else "user", "Đăng nhập Studio",
-                             f"@{login_name} " + ("đã chuyển phiên sang thiết bị mới" if body.get("switch_session") and not multi_device else "đã đăng nhập"), now)
+                             f"@{login_name} " + ("đã chuyển phiên sang thiết bị mới" if body.get("switch_session") and not multi_device else "đã đăng nhập"),
+                             now, state_changed=False)
             for old_token, details in alert_targets:
                 updates.publish_login(old_token, details)
             for old_token in revoked:
@@ -2674,8 +2700,8 @@ class Handler(BaseHTTPRequestHandler):
             scope = (qs_p.get("scope", ["studio"])[0] or "studio").lower()
             with _lock:
                 st_p = STORE.load()
-                include_all_adm = (scope == "admin")
-                people = get_all_presence(st_p, now, include_all_admins=include_all_adm)
+            include_all_adm = scope == "admin"
+            people = get_all_presence(st_p, now, include_all_admins=include_all_adm)
             return self._json({"server_now": now, "people": people, "online_count": sum(1 for x in people if x["online"])})
         if path == "/api/cms/public":
             with _lock:
@@ -2840,11 +2866,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not admin_configured(st):
                     return self._json({"error": "setup", "setup": True}, 401)
                 return self._json({"error": "Sai admin key"}, 401)
-            online_list = get_online(now)
-            team = load_team()
-            t_rev = team_rev(team)
-            adm_pres = updates.online("admin", STORE.get(ADMIN_ONLINE_KEY), now)
             is_owner = who_info.get("role") == "owner"
+            linked = [(u, role) for u in st.get("users") or [] if (role := user_admin_role(st, u))]
+            metadata_keys = [TEAM_KEY, TEAM_NOTICE_KEY, ADMIN_ONLINE_KEY, ONLINE_KEY]
+            if linked:
+                metadata_keys.append(USER_ONLINE_KEY)
+            if is_owner:
+                metadata_keys.append(CMS_KEY)
+            metadata = (STORE.get_many(metadata_keys) if isinstance(STORE, RedisStore)
+                        else {key: STORE.get(key) for key in metadata_keys})
+            online_list = get_online(now, metadata[ONLINE_KEY])
+            team = load_team(metadata[TEAM_KEY], metadata.get(CMS_KEY, _NOT_LOADED))
+            t_rev = team_rev(team)
+            adm_pres = updates.online("admin", metadata[ADMIN_ONLINE_KEY], now)
             keys_out = []
             for k in st["admin_keys"]:
                 pr = adm_pres.get(k["id"]) if isinstance(adm_pres.get(k["id"]), dict) else None
@@ -2869,12 +2903,9 @@ class Handler(BaseHTTPRequestHandler):
                 }
                 item["can_view_key"] = k["id"] == who_info["id"] or who_info["id"] == "env"
                 keys_out.append(item)
-            linked = [(u, user_admin_role(st, u)) for u in st.get("users") or []]
-            if any(role for _, role in linked):
-                usr_pres = updates.online("user", STORE.get(USER_ONLINE_KEY), now)
+            if linked:
+                usr_pres = updates.online("user", metadata[USER_ONLINE_KEY], now)
                 for u, role in linked:
-                    if not role:
-                        continue
                     presence = usr_pres.get(u["id"]) or {}
                     last = float(presence.get("last") or 0)
                     is_online = bool(last and now - last <= ONLINE_TTL)
@@ -2889,8 +2920,8 @@ class Handler(BaseHTTPRequestHandler):
             include_logs = is_owner and not compact
             t_logs_out = get_tribute_logs() if include_logs else []
             studio_events, studio_stats = get_studio_analytics() if include_logs else ([], {})
-            cms_out = load_cms() if is_owner else {}
-            notice = STORE.get(TEAM_NOTICE_KEY)
+            cms_out = load_cms(metadata[CMS_KEY]) if is_owner else {}
+            notice = metadata[TEAM_NOTICE_KEY]
             if cms_out:
                 cms_out["tribute"] = tribute_with_team(cms_out["tribute"], team)
             data = public_status(st)
@@ -4028,6 +4059,8 @@ class Handler(BaseHTTPRequestHandler):
                 updates.publish("site")
             if action in ("state", "schedule", "site", "reset", "rotate"):
                 updates.publish("qr")
+            if action == "site":
+                return self._json({"ok": True, **public_status(st), "site_note": st.get("site_note", "")})
             return self._json({"ok": True, **public_status(st)})
 
     # -- features --

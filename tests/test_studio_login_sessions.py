@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,6 +95,30 @@ def test_shared_account_notices_and_member_log_remain_session_scoped(accounts):
     assert recorded[a]["features"] == [["Mở dataset", 1]]
     rows = owner.get("/api/admin/logs/studio", params={"session": b}).json()["rows"]
     assert [row["detail"] for row in rows] == ["Phiên B"]
+
+
+def test_slow_member_presence_does_not_block_an_admin_save(accounts, monkeypatch):
+    owner = accounts("Chrome/143.0")
+    assert owner.post("/api/admin/login", json={"key": "env-fixture-key"}).is_success
+    visitor = accounts("Firefox/145.0")
+    started, resume = Event(), Event()
+
+    def slow_presence(*args, **kwargs):
+        started.set()
+        assert resume.wait(timeout=10)
+        return []
+
+    monkeypatch.setattr(landing, "get_all_presence", slow_presence)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        presence = pool.submit(visitor.get, "/api/presence?scope=admin")
+        try:
+            assert started.wait(timeout=5)
+            update = pool.submit(owner.post, "/api/admin/user-update",
+                                 json={"id": "studio-id", "name": "Updated name"})
+            assert update.result(timeout=5).json()["user"]["name"] == "Updated name"
+        finally:
+            resume.set()
+        assert presence.result().is_success
 
 
 def test_qr_access_and_studio_events_link_only_after_confirmed_browser_visit(accounts):

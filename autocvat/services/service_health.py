@@ -223,6 +223,9 @@ def turso_usage(store):
             _metric("Dung lượng toàn tổ chức", usage.get("storage_bytes"), 5_000_000_000, "bytes"),
             _metric("Dữ liệu đồng bộ", usage.get("bytes_synced"), 3_000_000_000, "bytes"),
         ]}
+    if store is None:
+        return {"provider": "Turso", "metrics": [],
+                "note": "Thêm TURSO_ORGANIZATION và TURSO_PLATFORM_API_TOKEN để xem số hàng đọc, ghi và dung lượng trong kỳ."}
     try:
         pages, size = store._run([("PRAGMA page_count", ()), ("PRAGMA page_size", ())])
         local_size = int(pages[0][0]) * int(size[0][0])
@@ -293,5 +296,7 @@ def collect(primary, backup):
             fetch = upstash_usage if store.name == "redis" else turso_usage
             pending.append(POOL.submit(_cached_usage, store, lambda store=store, fetch=fetch: fetch(store),
                                        "Upstash Redis" if store.name == "redis" else "Turso"))
+    if primary.name != "turso":
+        pending.append(POOL.submit(_cached_usage, "turso-usage", lambda: turso_usage(None), "Turso"))
     hf = POOL.submit(_cached_usage, "huggingface", huggingface_usage, "Hugging Face")
     return [item.result() for item in pending], hf.result()

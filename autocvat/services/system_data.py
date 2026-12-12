@@ -356,4 +356,5 @@ def diagnostics(root):
             "diagnostic_ms": round((time.perf_counter() - started) * 1000),
             "http": service_health.http_snapshot(), "process": service_health.process_snapshot(),
             "usage": usage, "hosting": hosting, "studio_storage": _storage_health(root, volumes, time.monotonic()),
-            "turso_configured": bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN"))}
+            "turso_configured": bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN")),
+            "turso_usage_configured": bool(os.environ.get("TURSO_ORGANIZATION") and os.environ.get("TURSO_PLATFORM_API_TOKEN"))}
