@@ -1,4 +1,4 @@
-const {signIn,confirmAction,openStudio}=require('./studio_helpers.cjs');
+const {signIn,confirmAction,confirmDraft,openStudio}=require('./studio_helpers.cjs');
 // Headless localhost smoke. Real uploaded pixels/PAL5 scoring; CVAT transfer is MOCKED.
 // Never authenticates to or writes a real CVAT. Run from repo root after starting :5001.
 const {chromium}=require(require('node:path').resolve(process.env.ACE_PLAYWRIGHT_MODULE || 'scratch/ace_web_browser/node_modules/playwright-core'));
@@ -49,10 +49,9 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
    await page.getByRole('button',{name:'Thêm vào nháp',exact:true}).first().click();
  }
  await page.locator('[data-review-section="draft"]').click();
- await page.locator('#override-reason').fill('E2E fixture: đã xem gợi ý, duyệt nhãn thử nghiệm.');
  await page.locator('#zoom-reset').click();
  await page.screenshot({path:'scratch/ace_studio_review.png',fullPage:true});
- await confirmAction(page,()=>page.locator('#btn-save-next').click());
+ await confirmDraft(page,()=>page.locator('#btn-save-next').click(),'E2E fixture: đã xem gợi ý, duyệt nhãn thử nghiệm.');
  await page.waitForFunction(()=>document.body.getAttribute('aria-busy')!=='true');
  assert.ok((await page.locator('#draft-status').innerText()).includes('Đã duyệt'));
  assert.equal(requests.filter(r=>r.url.includes('/cvat/')).length,0,'Saving approval is local only');

@@ -1,4 +1,4 @@
-const {signIn,confirmAction,openStudio}=require('./studio_helpers.cjs');
+const {signIn,confirmAction,confirmDraft,openStudio}=require('./studio_helpers.cjs');
 // Real local images + uploaded XML + PAL5; all CVAT target/write endpoints mocked.
 // Fixture: scratch/ace_review_fixture/{images/*.jpg,annotations.xml} (2 local demo images).
 const {chromium}=require(require('node:path').resolve(process.env.ACE_PLAYWRIGHT_MODULE || 'scratch/ace_web_browser/node_modules/playwright-core'));
@@ -41,7 +41,7 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
   await page.locator('.segmented label').filter({hasText:'Bản nháp'}).click();assert.equal(await page.locator('#canvas rect[data-box-id]').count(),13);
   assert.equal((await getItem(iid)).draft.saved,false,'Inspecting a proposed draft does not save it');
   await page.screenshot({path:'scratch/pal5_suggestions_draft.png',fullPage:true});
-  await confirmAction(page,()=>page.locator('#btn-save-next').click());await idle();assert.ok((await page.locator('#img-title').innerText()).includes('162813cf'));
+  await confirmDraft(page,()=>page.locator('#btn-save-next').click());await idle();assert.ok((await page.locator('#img-title').innerText()).includes('162813cf'));
   assert.equal((await getItem(iid)).draft.n_sent,13);
   await page.locator('.segmented label').filter({hasText:'Nhãn gốc'}).click();
   await page.locator('#suggestions-scope').selectOption('all');

@@ -1,4 +1,4 @@
-const {signIn,confirmAction,openStudio}=require('./studio_helpers.cjs');
+const {signIn,confirmAction,confirmDraft,openStudio}=require('./studio_helpers.cjs');
 // Replay an existing PAL5 assessment on an isolated COPY; no inference or CVAT writes.
 // ACE_SAVE_FIXTURE_DATASET=ds_... must contain the reported image and a completed assessment.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
@@ -47,23 +47,25 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
   assert.equal(await page.locator('#route').inputValue(),'Hybrid');assert.ok((await page.locator('#preview-caption').innerText()).includes('1 box sẽ gửi'));
   assert.ok(await page.locator('#btn-save-draft').isEnabled());assert.ok(await page.locator('#btn-save-next').isEnabled());
   // A validation failure stays on the image and is actionable next to BOTH save buttons.
-  await page.locator('#btn-save-next').click();await idle();assert.equal(writes.length,0);
-  assert.ok((await page.locator('#img-title').innerText()).includes(iid));assert.ok(await page.locator('#draft-save-feedback').isVisible());
-  assert.ok((await page.locator('#draft-save-error').innerText()).includes('Ghi chú'));
-  assert.equal(await page.locator('#override-reason').getAttribute('aria-invalid'),'true');
-  await page.locator('#override-reason').fill('Đã xem và chọn thêm vùng nghi thiếu, không dùng các box gốc.');
-  await confirmAction(page,()=>page.locator('#btn-save-draft').click());await idle();assert.equal(writes.length,1);
+  const noteDialog=page.locator('#save-draft-dialog');
+  await page.locator('#btn-save-next').click();await noteDialog.waitFor();
+  await noteDialog.locator('button[value="save"]').click();
+  assert.equal(writes.length,0);
+  assert.ok(await noteDialog.isVisible());
+  assert.equal(await noteDialog.locator('#override-reason').evaluate(input=>input.validity.valueMissing),true);
+  await noteDialog.locator('button[value="cancel"]').click();await idle();
+  await confirmDraft(page,()=>page.locator('#btn-save-draft').click(),'Đã xem và chọn thêm vùng nghi thiếu, không dùng các box gốc.');await idle();assert.equal(writes.length,1);
   assert.deepEqual(writes[0].selected_box_ids,[]);assert.deepEqual(writes[0].added_candidate_ids,[candidates[0].candidate_id]);
   assert.ok((await page.locator('#draft-status').innerText()).includes('Đã duyệt'));assert.equal((await get()).draft.n_sent,1);
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.body.dataset.aceReady==='true');await idle();await open();
   await missing.click();
   assert.equal(await page.locator('#missing-candidates').getByRole('button',{name:'Bỏ chọn thêm',exact:true}).count(),1);
-  await add(candidates[1].candidate_id);await confirmAction(page,()=>page.locator('#btn-save-next').click());await idle();
+  await add(candidates[1].candidate_id);await confirmDraft(page,()=>page.locator('#btn-save-next').click());await idle();
   assert.ok(!(await page.locator('#img-title').innerText()).includes(iid));assert.equal((await get()).draft.n_sent,2);
   await open();
   // Explicitly choose the policy Hybrid defaults: pending repairs MUST still prevent saving.
   await page.locator('button[data-route="Manual"]').click();await page.locator('button[data-route="Hybrid"]').click();
-  await add(candidates[0].candidate_id);await page.locator('#override-reason').fill('Duyệt riêng từng gợi ý sửa.');
+  await add(candidates[0].candidate_id);
   const before=writes.length;await page.locator('#btn-save-next').click();await idle();assert.equal(writes.length,before);
   assert.ok((await page.locator('#draft-save-error').innerText()).includes('chưa duyệt'));
   assert.ok((await page.locator('#img-title').innerText()).includes(iid));await page.locator('#btn-review-pending').click();
@@ -72,9 +74,9 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
   for(const b of repairs)await confirmAction(page,()=>page.locator(`[data-box-id="${b.box_id}"].brow`).getByRole('button',{name:'Dùng gợi ý sửa',exact:true}).click());
   // API failures are also shown at the footer, retain all choices, and allow retry.
   await page.route('**/item/*/draft',route=>route.fulfill({status:503,json:{detail:{message:'TEST: máy chủ tạm thời bận'}}}),{times:1});
-  await confirmAction(page,()=>page.locator('#btn-save-draft').click());await idle();assert.ok((await page.locator('#draft-save-error').innerText()).includes('máy chủ tạm thời bận'));
+  await confirmDraft(page,()=>page.locator('#btn-save-draft').click(),'Duyệt riêng từng gợi ý sửa.');await idle();assert.ok((await page.locator('#draft-save-error').innerText()).includes('máy chủ tạm thời bận'));
   assert.ok(await page.locator('#btn-save-draft').isEnabled());await page.screenshot({path:'scratch/ace_save_missing_error.png',fullPage:true});
-  await confirmAction(page,()=>page.locator('#btn-save-draft').click());await idle();assert.ok((await page.locator('#draft-status').innerText()).includes('Đã duyệt'));
+  await confirmDraft(page,()=>page.locator('#btn-save-draft').click());await idle();assert.ok((await page.locator('#draft-status').innerText()).includes('Đã duyệt'));
   const final=await get();assert.equal(final.draft.pending_edit_box_ids.length,0);assert.equal(final.draft.n_added,1);
   await page.screenshot({path:'scratch/ace_save_missing_success.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});await page.locator('#btn-save-draft').scrollIntoViewIfNeeded();

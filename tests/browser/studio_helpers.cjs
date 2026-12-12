@@ -10,9 +10,17 @@ async function confirmAction(page,action,accept=true){
  const buttons=dialog.locator('.acv-dlg-foot button');await (accept?buttons.last():buttons.first()).click();
  await dialog.waitFor({state:'detached'});
 }
+async function confirmDraft(page,action,reason){
+ await action();
+ const dialog=page.locator('#save-draft-dialog');
+ await dialog.waitFor({state:'visible'});
+ if(reason!==undefined)await dialog.locator('#override-reason').fill(reason);
+ await dialog.locator('button[value="save"]').click();
+ await dialog.waitFor({state:'hidden'});
+}
 async function openStudio(page,base){
  await page.goto(base+'/m31/ace/app',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!document.body.dataset.aceReady);
  assert.equal(await page.locator('body').getAttribute('data-ace-ready'),'true',await page.locator('#global-status').textContent());
 }
-module.exports={signIn,confirmAction,openStudio};
+module.exports={signIn,confirmAction,confirmDraft,openStudio};

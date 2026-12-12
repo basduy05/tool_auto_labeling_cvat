@@ -78,7 +78,7 @@
             const ids = logic.pendingRepairs(result,draft);
             if (ids.length) return {kind:'repairs',ids,message:ids.length+' box đang giữ còn gợi ý sửa chưa duyệt. Dùng gợi ý sửa hoặc xác nhận giữ nhãn gốc trước khi lưu.'};
             if ((logic.needsReason(result.decision,draft) || draft.reviewedOriginal.size) && !draft.reason.trim())
-                return {kind:'reason',message:'Bạn đã thay đổi gợi ý hoặc giữ box bị cảnh báo. Ghi chú quyết định ngay bên dưới rồi bấm lưu lại.'};
+                return {kind:'reason',message:'Ghi rõ vì sao bạn thay đổi gợi ý hoặc giữ box bị cảnh báo.'};
             return null;
         },
         // Giữ / Chọn loại. Leaving a box out of Full turns the draft into Hybrid (never "Full" with a part).
@@ -1354,7 +1354,6 @@
             message('Kết quả chấm hoặc bản nháp đã thay đổi. Studio đã mở bản hiện tại.',true);
         }
         $('sec-image').hidden=false;$('img-title').textContent=item.image.file_name;
-        $('override-reason').value=S.cur.draft?.reason || '';
         syncFrameSelection();
         const host=$('image-list');
         host.querySelector('[data-active="true"]')?.setAttribute('data-active','false');
@@ -1508,8 +1507,6 @@
         const issue=cur.saveIssue,host=$('draft-save-feedback');host.hidden=!issue;
         $('draft-save-error').textContent=issue?.message || '';
         $('btn-review-pending').hidden=issue?.kind!=='repairs';
-        $('override-reason').setAttribute('aria-invalid',String(issue?.kind==='reason'));
-        $('draft-reason-field').hidden=!(logic.needsReason(cur.result.decision,dr)||dr.reviewedOriginal.size||dr.reason);
     }
     function viewMode(){return document.querySelector('input[name="view"]:checked').value;}
     let activePreviewUrl;
@@ -1584,8 +1581,8 @@
         cur.draft.edits[b.box_id]=structuredClone(b.suggested_edit);cur.draft.reviewedOriginal.delete(b.box_id);touch();
     }
     function keepOriginal(b){if(S.busy)return;selectBox(b,true);delete S.cur.draft.edits[b.box_id];S.cur.draft.reviewedOriginal.add(b.box_id);
-        if(!$('override-reason').value.trim())$('override-reason').value='Đã kiểm tra và chọn giữ nguyên box đang bị cảnh báo.';
-        S.cur.draft.reason=$('override-reason').value;touch();}
+        if(!S.cur.draft.reason.trim())S.cur.draft.reason='Đã kiểm tra và chọn giữ nguyên box đang bị cảnh báo.';
+        touch();}
     function renderBoxes(){const host=$('boxes');host.replaceChildren();const cur=S.cur;if(!cur?.result)return;const d=cur.result.decision,dr=cur.draft;
         if(dr.route==='Manual'&&!dr.showOriginal)return;const sent=logic.sentIds(d,dr);
         for(const [index,b] of d.boxes.entries()){
@@ -1818,17 +1815,48 @@
         if(S.stop&&queueActive(job))await cancelScoring();
         await followScoring(job);
     }
+    const saveDraftDialog=$('save-draft-dialog'), decisionNote=$('override-reason');
+    decisionNote.addEventListener('input',()=>decisionNote.setCustomValidity(''));
+    saveDraftDialog.querySelector('form').addEventListener('submit',event=>{
+        if(event.submitter?.value==='save'&&decisionNote.required&&!decisionNote.value.trim()){
+            event.preventDefault();
+            decisionNote.setCustomValidity('Nhập ghi chú quyết định trước khi lưu.');
+            decisionNote.reportValidity();
+        }
+    });
+    function confirmDraftSave(cur){
+        const dr=cur.draft;
+        const required=Boolean(logic.needsReason(cur.result.decision,dr)||dr.reviewedOriginal.size);
+        $('save-draft-context').textContent=cur.item.image.file_name+' · '+dr.route;
+        $('save-draft-reason-state').textContent=required?'(bắt buộc)':'(tùy chọn)';
+        const help=$('save-draft-reason-help');
+        help.hidden=!required;
+        help.textContent=required?'Ghi rõ vì sao bạn thay đổi gợi ý hoặc giữ box bị cảnh báo.':'';
+        decisionNote.required=required;
+        decisionNote.value=dr.reason;
+        decisionNote.setCustomValidity('');
+        return new Promise(resolve=>{
+            saveDraftDialog.returnValue='cancel';
+            saveDraftDialog.addEventListener('close',()=>{
+                resolve(saveDraftDialog.returnValue==='save'?decisionNote.value.trim():null);
+            },{once:true});
+            saveDraftDialog.showModal();
+            if(required&&!dr.reason.trim())decisionNote.focus();
+        });
+    }
     async function saveDraft(){const cur=S.cur;if(!cur?.result)throw Error('Chấm ảnh trước khi duyệt.');const dr=cur.draft;
-        try{dr.reason=$('override-reason').value.trim();cur.saveIssue=logic.saveIssue(cur.result,dr);
-            if(cur.saveIssue){renderSaveFeedback();
-                if(cur.saveIssue.kind==='reason')$('override-reason').focus();
-                else $('draft-save-feedback').scrollIntoView({block:'nearest'});
+        try{
+            const issue=logic.saveIssue(cur.result,dr);
+            cur.saveIssue=issue?.kind==='reason'?null:issue;
+            renderSaveFeedback();
+            if(cur.saveIssue){
+                $('draft-save-feedback').scrollIntoView({block:'nearest'});
                 throw Error(cur.saveIssue.message);}
-            const accepted=await window.acvConfirm('Xác nhận lưu bản nháp đã duyệt của ảnh này. Bạn sẽ kiểm tra đích ở bước Gửi sang CVAT.',{
-                title:'Lưu bản nháp',okText:'Lưu bản nháp',safeFocus:true,
-                details:[['Ảnh',cur.item.image.file_name],['Tuyến duyệt',dr.route]],
-            });
-            if(!accepted)return false;
+            const reason=await confirmDraftSave(cur);
+            if(reason===null)return false;
+            if(reason!==dr.reason){
+                dr.reason=reason;dr.dirty=true;dr.saved=false;rememberReview();invalidatePlan();
+            }
             const saved=await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(cur.image_id)+'/draft',json('PUT',logic.draftBody(cur.result,dr,source())));
             cur.result.draft=saved;
             if(saved.pending_edit_box_ids?.length)throw Error('Bản nháp vẫn còn box cần xử lý gợi ý sửa.');
@@ -1858,7 +1886,7 @@
                 if(S.cur.result?.result_id!==row.body.result_id)throw Error('Ảnh đã chấm lại, mở gợi ý lại.');
                 S.cur.draft=logic.draftFromServer({...S.cur.result,draft:{...row.body,saved:false}});
                 S.cur.draft.dirty=true;S.cur.active=null;S.cur.view=null;S.cur.reviewSection='draft';
-                $('override-reason').value=row.body.override_reason;document.querySelector('input[name=view][value=draft]').checked=true;
+                document.querySelector('input[name=view][value=draft]').checked=true;
                 $('suggestions-dialog').close();invalidatePlan();renderImage();
                 message('Đang xem bản nháp theo gợi ý PAL5. Kiểm tra rồi bấm Đồng ý & lưu; chưa ghi CVAT.');
             })}));
@@ -2047,9 +2075,32 @@
             if(event.key==='Escape'&&menu.open){event.preventDefault();menu.open=false;summary.focus();}
         });
     }
-    document.addEventListener('click',event=>{if(!event.target.closest('[data-studio-menu]'))closeStudioMenus();});
+    document.addEventListener('click',event=>{if(!event.target.closest('[data-studio-menu]'))closeStudioMenus();},true);
     window.addEventListener('resize',()=>studioMenus.forEach(fitStudioMenu));
     let previousChoice=[source(),selectedMethod(),pipeline()];
+    function scoringConfigTip(){
+        if(!S.dsId)return 'Mở một bộ dữ liệu để xem cấu hình chấm điểm đang dùng.';
+        const [labelSource,method,configuredPipeline]=previousChoice;
+        const roles=S.preflight?.prelabel_roles;
+        const evaluator=roles?.evaluator;
+        const label=value=>value?.status==='ok'?'Sẵn sàng':'Chưa sẵn sàng';
+        const config=['Cấu hình: '+S.profile];
+        if(labelSource==='annotation'){
+            config.push('Nguồn nhãn: XML có sẵn',
+                'Model đánh giá: '+(evaluator?.name||METHODS[method]||'PAL5')+' · '+label(evaluator));
+        }else{
+            config.push('Nguồn nhãn: Pre-label');
+            if(configuredPipeline==='yolo11s_pal5'){
+                config.push('Model tạo nhãn: '+(roles?.generator?.name||'YOLO11s')+' · '+label(roles?.generator),
+                    'Model đánh giá: '+(evaluator?.name||'PAL5')+' · '+label(evaluator));
+            }else if(configuredPipeline==='pal5_prelabel'){
+                config.push('Model tạo nhãn: '+(evaluator?.name||'PAL5')+' · '+label(evaluator),'Chế độ chỉ tạo nhãn.');
+            }else{
+                config.push('Model tạo nhãn: PAL vòng 5','Phương pháp chấm: '+(METHODS[method]||method));
+            }
+        }
+        return config.join('\n');
+    }
     const scoringConfigMenu=$('scoring-config-menu'), saveScoringConfigBtn=$('btn-save-scoring-config');
     if(scoringConfigMenu && saveScoringConfigBtn){
         $('source').addEventListener('change',()=>syncPipeline());
@@ -2406,9 +2457,6 @@
         queueControlTip(b);
     });
     $('route').addEventListener('change',()=>{if(S.cur&&!S.busy){logic.setRoute(S.cur.result.decision,S.cur.draft,$('route').value);touch();}});
-    $('override-reason').addEventListener('input',()=>{if(S.cur?.draft&&!S.busy){S.cur.draft.reason=$('override-reason').value;S.cur.draft.dirty=true;S.cur.draft.saved=false;
-        if(S.cur.saveIssue?.kind==='reason'&&S.cur.draft.reason.trim())S.cur.saveIssue=null;
-        rememberReview();invalidatePlan();renderSaveFeedback();syncTransferShortcut();$('draft-status').textContent='Bản nháp có thay đổi, chưa duyệt.';}});
     $('btn-reset-draft').addEventListener('click',()=>run(async()=>{if(!S.cur?.result)return;
         if(!(await window.acvConfirm('Bỏ các thay đổi trong bản nháp ảnh này và khôi phục gợi ý? Nhãn gốc vẫn được giữ.', { title: 'Khôi phục gợi ý', okText: 'Khôi phục', danger: true })))return;
         const result=S.cur.result;
@@ -2447,7 +2495,7 @@
         'frame-position':'Kéo thanh để chuyển nhanh đến vị trí ảnh trong bộ.',
         'frame-play':'Phát lần lượt các ảnh hoặc tạm dừng phát.',
         'nav-admin':'Mở trang quản lý tài khoản, nhật ký và cấu hình hệ thống.',
-        'scoring-config-menu':'Chọn nguồn nhãn hoặc cách tạo pre-label trước khi chấm.',
+        'scoring-config-menu':scoringConfigTip,
         'scoring-history':'Xem trạng thái và thời gian các lượt chấm của bộ đang mở.',
         'score-menu':'Chọn chấm ảnh đang mở, ảnh chưa xử lý hoặc chấm lại cả bộ.',
         'suggestions-menu':'Xem trước các box PAL5 đề nghị giữ, sửa, bỏ hoặc thêm.',
@@ -2498,7 +2546,8 @@
         if(!control||control===tipTarget||window.acvScreenTips?.isTourActive())return;
         hideControlTip();
         const owner=control.matches('summary')?control.parentElement:control;
-        const description=control.dataset.tip||controlTips[control.id]||controlTips[owner.id]||
+        const help=controlTips[control.id]||controlTips[owner.id];
+        const description=control.dataset.tip||(typeof help==='function'?help():help)||
             stepTips[control.dataset.step]||routeTips[control.dataset.route]||
             reviewSectionTips[control.dataset.reviewSection]||control.getAttribute('aria-label')||
             control.title||control.textContent.trim().replace(/\s+/g,' ');

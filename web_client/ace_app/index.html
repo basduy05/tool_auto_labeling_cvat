@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=56">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=57">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -209,12 +209,15 @@
           <div class="estimator-brand"><span class="step-label">BƯỚC 02</span><h2>Estimator</h2><p id="ds-title" class="note" hidden>Chưa chọn bộ dữ liệu</p></div>
           <div class="review-transport card">
             <div class="review-transport-main">
-              <details id="scoring-history" class="history-icon-menu">
-                <summary title="Lịch sử chấm" aria-label="Lịch sử chấm"><i data-ic="history"></i></summary>
-                <div id="scoring-history-list" role="status"></div>
+              <details id="scoring-history" class="studio-menu" data-studio-menu>
+                <summary class="studio-menu-toggle" aria-label="Lịch sử chấm"><i data-ic="history"></i></summary>
+                <div class="studio-menu-panel scoring-history-panel" role="region" aria-labelledby="scoring-history-title">
+                  <h3 id="scoring-history-title">Lịch sử chấm</h3>
+                  <div id="scoring-history-list" role="status"></div>
+                </div>
               </details>
               <details id="scoring-config-menu" class="scoring-config-menu">
-                <summary class="scoring-config-btn" title="Cấu hình chấm điểm" aria-label="Cấu hình chấm điểm"><i data-ic="sliders"></i><span>Cấu hình</span></summary>
+                <summary class="scoring-config-btn" aria-label="Cấu hình chấm điểm"><i data-ic="sliders"></i><span>Cấu hình</span></summary>
                 <div class="scoring-config-panel" role="dialog" aria-label="Cấu hình chấm điểm">
                   <div class="scoring-config-head"><i data-ic="sliders"></i><strong>Cấu hình chấm điểm</strong></div>
                   <label class="scoring-config-field" aria-label="Nguồn nhãn"><span>Nguồn nhãn</span><select id="source" disabled><option value="annotation">XML</option><option value="detector">Pre-label</option></select></label>
@@ -339,7 +342,7 @@
                 <div id="missing-candidates" class="missing-candidates" hidden></div>
                 <div id="review-original" class="boxes" hidden></div>
               </div>
-              <div class="review-save" id="review-save-feedback" hidden><span id="draft-status" class="note" role="status"></span><div id="draft-save-feedback" class="draft-save-feedback" role="alert" hidden><p id="draft-save-error"></p><button id="btn-review-pending" type="button" hidden>Duyệt box cần sửa</button></div><label id="draft-reason-field" class="reason-label" hidden>Ghi chú quyết định<input id="override-reason" type="text" maxlength="300" placeholder="Vì sao bạn chọn khác gợi ý?" aria-describedby="draft-save-error"></label></div>
+              <div class="review-save" id="review-save-feedback" hidden><span id="draft-status" class="note" role="status"></span><div id="draft-save-feedback" class="draft-save-feedback" role="alert" hidden><p id="draft-save-error"></p><button id="btn-review-pending" type="button" hidden>Duyệt box cần sửa</button></div></div>
               </div>
           </aside>
         </div>
@@ -535,6 +538,19 @@
   </div>
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
+<dialog id="save-draft-dialog" class="review-dialog save-draft-dialog" aria-labelledby="save-draft-title">
+  <form method="dialog">
+    <div class="section-heading"><h2 id="save-draft-title"><i data-ic="save"></i> Lưu bản nháp</h2></div>
+    <p id="save-draft-context" class="note"></p>
+    <label for="override-reason">Ghi chú quyết định <span id="save-draft-reason-state" class="note"></span></label>
+    <p id="save-draft-reason-help" class="helper" hidden></p>
+    <textarea id="override-reason" rows="4" maxlength="300" placeholder="Ghi lý do cho lựa chọn của bạn…" aria-describedby="save-draft-reason-help"></textarea>
+    <div class="dialog-actions">
+      <button type="submit" value="cancel" formnovalidate autofocus>Hủy</button>
+      <button type="submit" value="save" class="primary">Lưu bản nháp</button>
+    </div>
+  </form>
+</dialog>
 <script src="/static/icons.js?v=10"></script>
 <dialog id="studio-report-dialog" class="review-dialog studio-report-dialog" aria-labelledby="studio-report-dialog-title">
   <div class="section-heading">
@@ -628,7 +644,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=35"></script>
+<script src="/m31/ace/app/app.js?v=36"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>
