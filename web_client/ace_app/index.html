@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=50">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=51">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -238,7 +238,7 @@
                 </div>
                 <div class="frame-timeline-meta">
                   <div class="frame-name-combo">
-                    <input id="frame-name" type="text" readonly tabindex="-1" aria-label="Tên khung ảnh" placeholder="Tên khung ảnh"><datalist id="frame-names"></datalist>
+                    <button id="frame-name" type="button" aria-expanded="false" aria-controls="image-list-popover">Tên khung ảnh</button>
                     <button id="btn-frame-list-toggle" type="button" class="frame-list-toggle" title="Mở danh sách ảnh" aria-label="Mở danh sách ảnh" aria-expanded="false" aria-controls="image-list-popover"><i data-ic="chev-d"></i></button>
                   </div>
                   <div class="timeline-route-legend" aria-hidden="true">
@@ -288,7 +288,12 @@
           </div>
           <section id="sec-image" class="review-area" hidden>
             <div class="image-heading"><div><h2 id="img-title" hidden></h2><span id="image-position" class="note" hidden></span></div></div>
-              <div class="viewer card"><div class="viewer-toolbar"><div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div><div class="row"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div></div><div id="canvas-wrap"><div id="canvas"></div></div><div class="viewer-footer"><label><input id="show-labels" type="checkbox"> Hiện điểm</label><label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label><label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label><button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button></div><p id="preview-caption" class="preview-note"></p><div class="legend"><span class="send"><i data-ic="dot-green"></i> Giữ</span><span class="review"><i data-ic="dot-amber"></i> Cần xem</span><span class="exclude"><i data-ic="dot-red"></i> Không dùng</span><span class="missing"><i data-ic="box-dashed"></i> Nghi thiếu</span></div><p class="helper">Lăn chuột để zoom · kéo để di chuyển · chọn box bên phải để xem riêng.</p></div>
+              <div class="viewer card">
+                <div id="canvas-wrap"><div id="canvas"></div></div>
+                <div class="viewer-toolbar"><div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div><div class="row"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div></div>
+                <div class="viewer-footer"><label><input id="show-labels" type="checkbox"> Hiện điểm</label><label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label><label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label><button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button></div>
+                <p id="preview-caption" class="preview-note"></p><div class="legend"><span class="send"><i data-ic="dot-green"></i> Giữ</span><span class="review"><i data-ic="dot-amber"></i> Cần xem</span><span class="exclude"><i data-ic="dot-red"></i> Không dùng</span><span class="missing"><i data-ic="box-dashed"></i> Nghi thiếu</span></div><p class="helper">Lăn chuột để zoom · kéo để di chuyển · chọn box bên phải để xem riêng.</p>
+              </div>
           </section>
           </div>
           <aside class="review-side">
@@ -559,6 +564,18 @@
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
+<dialog id="review-resume-dialog" class="review-dialog review-resume-dialog" aria-labelledby="review-resume-title">
+  <form method="dialog">
+    <div class="section-heading"><h2 id="review-resume-title"><i data-ic="history"></i> Tiến trình chưa hoàn thành</h2></div>
+    <p id="review-resume-detail"></p>
+    <p class="helper">Bắt đầu lại sẽ mở ảnh đầu tiên. Các bản nháp đã duyệt vẫn được giữ.</p>
+    <div class="dialog-actions">
+      <button type="submit" value="cancel">Hủy</button>
+      <button type="submit" value="restart">Bắt đầu lại</button>
+      <button type="submit" value="continue" class="primary" autofocus>Tiếp tục</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dataset-files-dialog" class="review-dialog" aria-labelledby="dataset-files-title">
   <div class="section-heading dataset-preview-heading">
     <h2 id="dataset-files-title">Tệp đã chọn</h2>
@@ -589,7 +606,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=30"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
+<script src="/m31/ace/app/app.js?v=31"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>

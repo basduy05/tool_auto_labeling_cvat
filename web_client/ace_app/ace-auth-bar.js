@@ -482,6 +482,9 @@
       if (request < authApplied) return false;
       authApplied = request;
       meData = d;
+      window.dispatchEvent(new CustomEvent('acv:studio-account', {
+        detail: d.authenticated && d.user?.id != null ? `${d.account_type}:${d.user.id}` : null,
+      }));
       window.acvSetStudioTracking?.(d.authenticated && d.tracking_enabled !== false, d.session_id);
       if (d.authenticated && d.user) {
         wasAuthenticated = true;
