@@ -399,7 +399,7 @@
         grid.replaceChildren();
         const progress=readReviewProgress();
         const rows=libraryRows.filter(row=>libraryFilter==='all'||libraryFilter===row.scope)
-            .sort((a,b)=>(progress[b.dataset_id]?.updatedAt||0)-(progress[a.dataset_id]?.updatedAt||0));
+            .sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
         const pages=Math.max(1,Math.ceil(rows.length/libraryPageSize));
         libraryPage=Math.min(libraryPage,pages-1);
         $('dataset-library-pager').hidden=pages===1;
