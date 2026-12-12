@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=44">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=45">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -87,16 +87,15 @@
         <span id="studio-error-summary" role="alert"></span>
         <button type="button" id="btn-report-detected">Báo lỗi</button>
       </div>
-    </aside>
     <div id="scoring-queue-progress" class="scoring-progress" hidden>
       <div class="row scoring-progress-head">
         <span id="scoring-status" role="status"></span>
-        <button id="btn-stop" type="button" class="subtle danger" hidden>Dừng</button>
         <button id="btn-resume-queue" data-action type="button" hidden>Xem lại tiến trình</button>
       </div>
       <progress aria-label="Tiến trình chấm điểm"></progress>
       <details id="scoring-errors" hidden><summary>Ảnh gặp lỗi</summary><ul></ul></details>
     </div>
+    </aside>
     <div id="page-datasets" class="page">
       <section class="card upload-card dataset-step-card dataset-library" aria-labelledby="dataset-library-title">
         <div class="section-heading">
@@ -256,10 +255,6 @@
                 <div id="scoring-history-list" role="status"></div>
               </details>
             </div>
-            <div id="timeline-scoring-row" class="timeline-scoring-row" hidden>
-              <span id="timeline-scoring-text" role="status"></span>
-              <button id="btn-timeline-stop" type="button" class="subtle danger" hidden>Dừng</button>
-            </div>
             <div id="image-list-popover" class="image-list-popover" role="region" aria-label="Danh sách ảnh duyệt nhanh" hidden>
               <div class="review-tools" hidden>
                 <label class="popover-search-field"><span class="sr-lbl">Tìm</span><input id="image-search" type="search" placeholder="Tìm tên ảnh…" disabled></label>
@@ -287,20 +282,21 @@
             <button type="button" data-open-import>Về bước Chọn dữ liệu <i data-ic="arrow-r"></i></button>
           </div>
           <section id="sec-image" class="review-area" hidden>
-            <div class="image-heading"><div><h2 id="img-title" hidden></h2><span id="image-position" class="note" hidden></span><p id="image-compute" class="note compute-status" role="status" hidden></p></div></div>
+            <div class="image-heading"><div><h2 id="img-title" hidden></h2><span id="image-position" class="note" hidden></span></div></div>
               <div class="viewer card"><div class="viewer-toolbar"><div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div><div class="row"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div></div><div id="canvas-wrap"><div id="canvas"></div></div><div class="viewer-footer"><label><input id="show-labels" type="checkbox"> Hiện điểm</label><label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label><label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label><button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button></div><p id="preview-caption" class="preview-note"></p><div class="legend"><span class="send"><i data-ic="dot-green"></i> Giữ</span><span class="review"><i data-ic="dot-amber"></i> Cần xem</span><span class="exclude"><i data-ic="dot-red"></i> Không dùng</span><span class="missing"><i data-ic="box-dashed"></i> Nghi thiếu</span></div><p class="helper">Lăn chuột để zoom · kéo để di chuyển · chọn box bên phải để xem riêng.</p></div>
           </section>
           </div>
           <aside class="review-side">
           <div class="row review-toolbar">
             <details class="studio-menu" id="score-menu" data-studio-menu inert>
-              <summary class="primary studio-menu-toggle">Chấm điểm <span aria-hidden="true">▾</span></summary>
+              <summary class="primary studio-menu-toggle"><span id="score-action-label">Chấm điểm</span> <span aria-hidden="true">▾</span></summary>
               <div class="studio-menu-panel">
                 <button id="btn-process" data-action type="button">Ảnh đang mở</button>
                 <button id="btn-process-pending" data-action type="button">Ảnh chưa xử lý</button>
                 <button id="btn-process-all" data-action type="button">Chấm lại cả bộ</button>
               </div>
             </details>
+        <button id="btn-stop" type="button" class="subtle danger" hidden>Dừng</button>
             <details class="studio-menu" id="suggestions-menu" data-studio-menu hidden>
               <summary class="studio-menu-toggle">Xem gợi ý PAL5 <span aria-hidden="true">▾</span></summary>
               <div class="studio-menu-panel">
@@ -309,26 +305,12 @@
                 <button id="btn-all-suggestions" data-action type="button">Tất cả ảnh chưa duyệt</button>
               </div>
             </details>
-            <details class="studio-menu" id="export-menu" data-studio-menu hidden>
-              <summary class="studio-menu-toggle"><i data-ic="download"></i> Xuất kết quả <span aria-hidden="true">▾</span></summary>
-              <div class="studio-menu-panel" aria-label="Loại dữ liệu xuất">
-                <button type="button" data-action data-export-part="original">XML nhãn gốc / pre-label</button>
-                <button type="button" data-action data-export-part="draft">XML bản nháp đã duyệt</button>
-                <button type="button" data-action data-export-part="scores">Điểm từng ảnh &amp; box (JSONL)</button>
-                <button type="button" data-action data-export-part="report">Báo cáo bộ dữ liệu (JSON)</button>
-              </div>
-            </details>
           </div>
-        <div id="review-data-summary">
-          <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
-          <div id="dataset-effort" class="card dataset-effort"><strong>Công sửa trên nhãn gốc</strong><p>Chưa có ước lượng.</p></div>
-        </div>
-              <div id="review-frame-panel" class="review-panel card" hidden><div id="outcome" class="outcome" role="status"></div><div id="sec-draft"><div class="recommendation"><span class="note">Gợi ý cho ảnh này</span><span id="badge" class="badge"></span></div><p id="why"></p><p id="warning" class="helper"></p><div id="scorecards" class="scorecards"></div><p id="metrics" class="helper"></p>
+              <div id="review-frame-panel" class="review-panel card" hidden><div id="outcome" class="outcome" role="status"></div><div id="sec-draft"><div class="recommendation"><span class="note">Gợi ý cho ảnh này</span><span id="badge" class="badge"></span></div><p id="why"></p><p id="warning" class="helper"></p>
 
                 <h3>Chọn cách sử dụng nhãn</h3><div id="route-cards" class="route-cards"><button data-route="Full" type="button"><b>Full</b><small>Dùng toàn bộ</small></button><button data-route="Hybrid" type="button"><b>Hybrid</b><small>Chọn &amp; sửa box</small></button><button data-route="Manual" type="button"><b>Manual</b><small>Vẽ lại trên CVAT</small></button></div><select id="route" hidden aria-label="Tuyến bản nháp"><option value="">Chưa chọn</option><option>Full</option><option>Hybrid</option><option>Manual</option></select>
                 <p id="draft-counts" class="draft-counts"></p><p id="notice" class="notice" aria-live="polite"></p><p id="manual-note" class="manual" hidden>Bản nháp không dùng box nào. Nhãn gốc vẫn được giữ.<button id="btn-show-original" type="button">Xem nhãn gốc</button></p>
                 <div class="box-list-heading"><h3>Duyệt từng box</h3><button id="btn-reset-draft" class="text-button" type="button">Khôi phục gợi ý</button></div><div class="row box-tools"><select id="box-filter" aria-label="Lọc box"><option value="">Tất cả box</option><option value="__flagged">Có cảnh báo</option><option value="__kept">Box đang giữ</option><option value="__excluded">Chưa chọn gửi</option></select><button id="btn-next-box" type="button">Box cần xem tiếp <i data-ic="arrow-r"></i></button></div><div id="boxes" class="boxes"></div><div id="missing-candidates" class="missing-candidates"></div>
-                <details class="advanced"><summary>Chi tiết đánh giá</summary><div id="stages"></div><p id="policy-label"></p><ul id="reasons"></ul><ul id="effort"></ul><p id="tech-effort"></p></details>
                </div><div class="review-save" id="review-save" hidden><span id="draft-status" class="note" role="status"></span><div id="draft-save-feedback" class="draft-save-feedback" role="alert" hidden><p id="draft-save-error"></p><button id="btn-review-pending" type="button" hidden>Duyệt box cần sửa</button></div><label id="draft-reason-field" class="reason-label" hidden>Ghi chú quyết định<input id="override-reason" type="text" maxlength="300" placeholder="Vì sao bạn chọn khác gợi ý?" aria-describedby="draft-save-error"></label><div class="save-actions">
                    <button id="btn-save-next" data-action type="button" class="primary"><i data-ic="check"></i> <span>Lưu &amp; sang ảnh tiếp</span></button>
                    <details class="studio-menu save-menu" id="save-menu" data-studio-menu>
@@ -338,10 +320,6 @@
                  </div></div></div>
           </aside>
         </div>
-        <details id="class-report-panel" class="advanced class-report-panel" hidden>
-          <summary>Báo cáo theo lớp</summary>
-          <section id="class-report" class="class-report"></section>
-        </details>
       </section>
     </div>
 
@@ -402,6 +380,35 @@
         </section>
       </section>
     </div>
+    <aside id="studio-report-rail" class="studio-report-rail" aria-labelledby="studio-report-title" hidden>
+      <div class="presence-head"><h2 id="studio-report-title"><i data-ic="scroll"></i> Báo cáo &amp; thông số</h2></div>
+      <div class="studio-report-body">
+        <p id="studio-report-empty" class="note">Mở bộ dữ liệu ở Bước 2 để xem báo cáo.</p>
+        <div id="studio-report-data" hidden>
+            <details class="studio-menu" id="export-menu" data-studio-menu hidden>
+              <summary class="studio-menu-toggle"><i data-ic="download"></i> Xuất kết quả <span aria-hidden="true">▾</span></summary>
+              <div class="studio-menu-panel" aria-label="Loại dữ liệu xuất">
+                <button type="button" data-action data-export-part="original">XML nhãn gốc / pre-label</button>
+                <button type="button" data-action data-export-part="draft">XML bản nháp đã duyệt</button>
+                <button type="button" data-action data-export-part="scores">Điểm từng ảnh &amp; box (JSONL)</button>
+                <button type="button" data-action data-export-part="report">Báo cáo bộ dữ liệu (JSON)</button>
+              </div>
+            </details>
+        <div id="review-data-summary">
+          <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
+          <div id="dataset-effort" class="card dataset-effort"><strong>Công sửa trên nhãn gốc</strong><p>Chưa có ước lượng.</p></div>
+        </div>
+        <details id="class-report-panel" class="advanced class-report-panel" hidden>
+          <summary>Báo cáo theo lớp</summary>
+          <section id="class-report" class="class-report"></section>
+        </details>
+          <section id="studio-report-image" hidden>
+            <h3>Thông số ảnh đang mở</h3>
+<div id="scorecards" class="scorecards"></div><p id="metrics" class="helper"></p>                <details class="advanced"><summary>Chi tiết đánh giá</summary><div id="stages"></div><p id="policy-label"></p><ul id="reasons"></ul><ul id="effort"></ul><p id="tech-effort"></p></details>
+          </section>
+        </div>
+      </div>
+    </aside>
   </main>
 
   <footer>
@@ -552,7 +559,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=27"></script>
+<script src="/m31/ace/app/app.js?v=28"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
 </body>
 </html>

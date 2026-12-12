@@ -1765,20 +1765,6 @@ main { padding: 4px 0 24px; }
   white-space: nowrap;
 }
 
-.timeline-scoring-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 10px;
-  background: var(--cream);
-  border: 1.5px solid var(--ink);
-  border-radius: 5px;
-  font-size: 12px;
-  font-weight: 800;
-}
-.timeline-scoring-row[hidden] { display: none; }
-
 .review-library { grid-template-columns: minmax(0, 1fr); }
 .review-library > details > summary { display: inline-flex; align-items: center; gap: 7px; }
 
@@ -1809,7 +1795,6 @@ main { padding: 4px 0 24px; }
   .studio-step-card > .studio-step-head.review-top-header { flex-wrap: wrap; }
   .review-top-header .review-transport { flex: 1 1 100%; }
 }
-.image-heading:has(#image-compute[hidden]) { display: none; margin: 0; }
 .review-transport { position: relative; }
 .frame-name-combo {
   display: inline-flex;
@@ -2300,3 +2285,22 @@ footer {
 #dataset-files-list .dataset-file-fulltext { padding: 8px; background: #f8fafc; border: 0; }
 #dataset-name-form > .row { align-items: stretch; }
 #dataset-name-form :is(input, button) { min-height: 44px; }
+
+main:has(> .studio-report-rail:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) minmax(255px,300px); gap: 14px; align-items: start; }
+main:has(> .studio-report-rail:not([hidden])) > .page { min-width: 0; }
+button.profile-presence[inert] { display: none; }
+.studio-report-rail { grid-column: 2; grid-row: 1; position: sticky; top: 94px; min-width: 0; max-height: calc(100dvh - 118px); display: flex; flex-direction: column; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 4px 4px 0 var(--ink); background: #fff; }
+.studio-report-rail h2 { margin: 0; font-size: 15px; }
+.studio-report-body { overflow: auto; padding: 10px; }
+.studio-report-body .dataset-stats, .studio-report-body .scorecards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.studio-report-body .dataset-effort, .studio-report-body .class-report { padding: 8px; }
+.studio-report-body #export-menu .studio-menu-panel { inset-inline: 0 auto; }
+.studio-report-body .class-report { overflow-x: auto; }
+.studio-report-body #studio-report-image h3 { margin-bottom: 8px; }
+#scoring-queue-progress { margin: 0; }
+.scoring-progress { min-width: 0; overflow-wrap: anywhere; box-shadow: 3px 3px 0 var(--ink); }
+.image-heading { display: none; }
+@media (max-width: 1150px) {
+  main:has(> .studio-report-rail:not([hidden])) { grid-template-columns: minmax(0,1fr); }
+  .studio-report-rail { grid-column: 1; grid-row: auto; position: static; max-height: none; }
+}

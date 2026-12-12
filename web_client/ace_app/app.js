@@ -264,6 +264,10 @@
             const active=b.dataset.step===step;b.classList.toggle('active',active);
             if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
         }
+        const showReport=step==='import'||step==='review';
+        $('presence-rail').hidden=showReport;
+        document.querySelector('button.profile-presence')?.toggleAttribute('inert',showReport);
+        $('studio-report-rail').hidden=!showReport;
         closeStudioMenus();
         syncReviewActions();
         $('page-title').textContent={datasets:'Chọn bộ dữ liệu',import:'Nhập dữ liệu',review:'Đánh giá & duyệt',transfer:'Gửi sang CVAT'}[step];
@@ -1021,6 +1025,10 @@
         $('review-empty').hidden=Boolean(S.cur);
         $('review-empty-label').textContent=hasData?'Chọn ảnh trong danh sách để bắt đầu duyệt.':'Chọn bộ dữ liệu để xem ảnh và duyệt nhãn';
         $('review-empty').querySelector('[data-open-import]').hidden=hasData;
+        const reportAvailable=hasData && (S.step==='review'||savedIntake?.dataset_id===S.dsId);
+        $('studio-report-data').hidden=!reportAvailable;
+        $('studio-report-empty').hidden=reportAvailable;
+        $('studio-report-image').hidden=!reportAvailable||!S.cur?.result;
         $('class-report-panel').hidden=!hasData;
         $('export-menu').hidden=false;
         if(!hasData && !$('dataset-stats').childElementCount)renderDatasetStats();
@@ -1028,7 +1036,9 @@
         $('source').disabled=!hasData||S.busy;
         $('btn-transfer').hidden=!approved;
         const pending=items.filter(isUnprocessed).length;
-        $('score-menu').inert=S.busy||!items.length||Boolean(scoringJob);
+        syncScoreControl();
+        const scoredBefore=items.some(item=>!isUnprocessed(item))||lastScoredContext===contextKey();
+        $('score-action-label').textContent=scoredBefore?'Chấm lại':'Chấm điểm';
         $('score-menu').classList.toggle('is-disabled',$('score-menu').inert);
         $('btn-process').disabled=S.busy||!S.cur;
         $('btn-process-pending').disabled=S.busy||!pending;
@@ -1235,7 +1245,6 @@
         for(const [label,val,unit,k] of fields){const available=scored&&val!=null&&!(states[k]==='unavailable');
             const c=el('div',null,{class:'score-card','data-metric':k});c.append(el('span',label),el('strong',available?(k==='quality'?'':'≈ ')+value(val)+(k==='quality'?'/100':''):'—'),el('small',available?unit:'Chưa có ước lượng'));host.appendChild(c);}}
     function renderImage(){const cur=S.cur;if(!cur)return;const r=cur.result;
-        setImageCompute(r?.compute ? computeText(r.compute) : '');
         $('image-position').textContent='Ảnh '+(S.order.indexOf(cur.image_id)+1)+' / '+S.order.length+' · '+cur.item.image.width+' × '+cur.item.image.height;
         $('review-frame-panel').hidden=false;
         $('outcome').dataset.outcome=r?.outcome || '';$('outcome').textContent=r?
@@ -1251,7 +1260,7 @@
             const geometryKeys=new Set(d.boxes.map(b=>JSON.stringify([b.class_name,b.xyxy]))),duplicates=d.boxes.length-geometryKeys.size;
             $('why').textContent=aceRouteWhy(d);$('warning').textContent=(duplicates?
                 'Nhãn gốc có '+duplicates+' box trùng lớp và tọa độ, chồng khít nên khó thấy trên ảnh. ':'')+
-                'Điểm và công sửa bên dưới thuộc nhãn gốc trước khi sửa/lọc; model có thể sai hoặc bỏ sót.';
+                'Báo cáo điểm và công sửa thuộc nhãn gốc trước khi sửa/lọc; model có thể sai hoặc bỏ sót.';
             renderCards(r);appendEffortLabel($('scorecards'),{effortLabel:d.effort_label,available:aceIsScored(r)&&!d.auto_blocked,empty:!d.boxes.length});$('metrics').textContent=logic.metricsText(r);
             for(const n of document.querySelectorAll('#route-cards [data-route]')){n.disabled=!d.allowed_routes[n.dataset.route];n.dataset.selected=String(dr.route===n.dataset.route);n.setAttribute('aria-pressed',String(dr.route===n.dataset.route));}
             $('route').value=dr.route || '';$('manual-note').hidden=dr.route!=='Manual';$('btn-show-original').textContent=dr.showOriginal?'Ẩn nhãn gốc':'Xem nhãn gốc';
@@ -1360,53 +1369,40 @@
         if (/^(cuda|mps|xpu|\d)/i.test(device)) return 'GPU';
         return '';
     }
-    function computeText(compute) {
-        const hardware = computeDevice(compute.device) || 'Thiết bị chưa ghi nhận';
-        const time = Number.isFinite(compute.elapsed_ms) ? ` · ${compute.elapsed_ms.toLocaleString('vi-VN')} ms` : '';
-        return (compute.fallback ? 'GPU → CPU' : hardware) + time;
-    }
-    function setImageCompute(text) {
-        const output = $('image-compute');
-        output.textContent = text;
-        output.hidden = !text;
-    }
     const queueUrl = '/api/scoring-queue';
     let scoringJob = null;
     let submittingScore = false;
     let stoppingScore = false;
+    let lastScoredContext;
     const queueActive = job => ['queued','running','cancelling'].includes(job.status);
 
-    function syncTimelineScoring(text, job, active){
-        const tl=$('frame-timeline'), row=$('timeline-scoring-row'), txt=$('timeline-scoring-text'), tStop=$('btn-timeline-stop');
-        if(!tl)return;
-        if(active && job){
-            const pct=job.total>0?Math.max(6,Math.min(100,Math.round((job.done/job.total)*100))):15;
-            tl.classList.add('is-scoring');
-            tl.style.setProperty('--score-pct', pct+'%');
-        }else{
-            tl.classList.remove('is-scoring');
-            tl.style.removeProperty('--score-pct');
-        }
-        if(row && txt){
-            row.hidden=!text;
-            if(txt.textContent!==text)txt.textContent=text||'';
-        }
-        if(tStop){
-            tStop.hidden=!active;
-            tStop.disabled=!!(job && (job.status==='cancelling'||stoppingScore||S.stop));
-            tStop.textContent=(job && job.status==='queued')?'Huỷ lượt chờ':'Dừng';
-        }
+    let queueNoticeTimer;
+    function syncScoreControl(active=Boolean(scoringJob||submittingScore)){
+        const menu=$('score-menu'),stop=$('btn-stop');
+        if(active)menu.open=false;
+        menu.hidden=active;
+        menu.inert=S.busy||!reviewItems().length;
+        stop.hidden=!active;
+        stop.disabled=active&&(stoppingScore||S.stop);
     }
-    if($('btn-timeline-stop'))$('btn-timeline-stop').onclick=()=>stopScoring().catch(report);
+    function syncTimelineScoring(job,active){
+        const tl=$('frame-timeline');
+        tl.classList.toggle('is-scoring',active&&!!job);
+        if(active&&job)tl.style.setProperty('--score-pct',(job.total?Math.round(job.done/job.total*100):0)+'%');
+        else tl.style.removeProperty('--score-pct');
+    }
 
     function queuePanel(text,job){
         const panel=$('scoring-queue-progress'),bar=panel.querySelector('progress');
-        const active=!!(job && queueActive(job));
-        const onReview=(S.step==='review');
-        panel.hidden=onReview;
+        const active=job?queueActive(job):Boolean(scoringJob||submittingScore);
+        clearTimeout(queueNoticeTimer);
+        panel.hidden=false;
         if($('scoring-status').textContent!==text)$('scoring-status').textContent=text;
+        bar.hidden=Boolean(job&&!active);
         if(job){bar.max=job.total;bar.value=job.done;}else bar.removeAttribute('value');
-        syncTimelineScoring(text, job, active);
+        syncTimelineScoring(job,active);
+        syncScoreControl(active);
+        if(job&&!active&&!job.first_error)queueNoticeTimer=setTimeout(()=>{panel.hidden=true;},6500);
     }
 
     function renderScoringJob(job){
@@ -1428,7 +1424,7 @@
         const stop=$('btn-stop');
         stop.hidden=!active;
         stop.disabled=job.status==='cancelling'||stoppingScore||S.stop;
-        stop.textContent=job.status==='queued'?'Huỷ lượt chờ':'Dừng';
+        stop.textContent=job.status==='cancelling'?'Đang dừng…':'Dừng';
     }
 
     async function stopScoring(){
@@ -1448,7 +1444,7 @@
         }catch(error){
             S.stop=false;
             if(scoringJob===request){$('btn-stop').disabled=false;report(error);}
-        }finally{stoppingScore=false;}
+        }finally{stoppingScore=false;syncScoreControl();}
     }
 
     async function followScoring(job){
@@ -1474,6 +1470,7 @@
             throw error;
         }
         scoringJob=null;
+        if(job.done>0)lastScoredContext=request.context;
         $('btn-stop').hidden=true;
         const error=job.first_error;
         const sample=error || job.last;
@@ -1499,8 +1496,7 @@
                 error_code:error.error_code || 'SCORING_FAILED',
                 outcome:error.outcome,detail:error.detail || $('scoring-status').textContent,
             });
-        }else if(job.status==='completed')message('Đã xử lý '+job.done+'/'+job.total+' ảnh · '+(job.done-job.unscored)+' ảnh có điểm.');
-        else if(job.status==='cancelled')message('Đã dừng lượt chấm.');
+        }
         if(contextKey()===request.context){
             await reloadSummary();
             if(S.cur&&!S.cur.draft?.dirty)await openImage(S.cur.image_id,true);
@@ -1534,7 +1530,7 @@
             }));
         }catch(error){
             $('scoring-queue-progress').hidden=true;
-            syncTimelineScoring('',null,false);
+            syncTimelineScoring(null,false);
             stop.hidden=true;
             throw error;
         }finally{submittingScore=false;}
