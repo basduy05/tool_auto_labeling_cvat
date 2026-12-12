@@ -42,11 +42,13 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
  await page.locator('#route-cards [data-route="Hybrid"]').click();
  const repairs=await page.getByRole('button',{name:'Dùng gợi ý sửa',exact:true}).count();
  for(let i=0;i<repairs;i++)await page.getByRole('button',{name:'Dùng gợi ý sửa',exact:true}).nth(i).click();
+ await page.locator('[data-review-section="missing"]').click();
  if(await page.getByRole('button',{name:'Thêm vào nháp',exact:true}).count()){
    await page.getByRole('button',{name:'Xem vùng',exact:true}).first().click();
    assert.equal(await page.locator('#canvas rect[data-box-id]').count(),1);
    await page.getByRole('button',{name:'Thêm vào nháp',exact:true}).first().click();
  }
+ await page.locator('[data-review-section="draft"]').click();
  await page.locator('#override-reason').fill('E2E fixture: đã xem gợi ý, duyệt nhãn thử nghiệm.');
  await page.locator('#zoom-reset').click();
  await page.screenshot({path:'scratch/ace_studio_review.png',fullPage:true});

@@ -557,17 +557,20 @@ def _dataset(root: Path, dataset_id: str) -> Tuple[Path, Dict[str, Any], Dict[st
     inputs = _input_dir(root, dataset_id, d)
     ds = _read(inputs / "dataset.json")
     ann_path = inputs / ds.get("annotations_file", "annotations_original.json")
-    if _sha(ann_path.read_bytes()) != ds["annotation"]["original_sha256"]:
+    annotations = ann_path.read_bytes()
+    if _sha(annotations) != ds["annotation"]["original_sha256"]:
         raise _err(409, "DS_ORIGINAL_CHANGED", "annotations_original.json đã bị thay đổi ngoài tool; không dùng tiếp")
-    return d, ds, _read(ann_path)
+    return d, ds, json.loads(annotations)
 
 
 def image_file(root: Path, dataset_id: str, image_id: str) -> Path:
-    d, ds, _ = _dataset(root, dataset_id)
+    d = ds_dir(root, dataset_id)
+    inputs = _input_dir(root, dataset_id, d)
+    ds = _read(inputs / "dataset.json")
     im = next((i for i in ds["images"] if i["image_id"] == image_id), None)
     if im is None:
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
-    return _image_path(root, dataset_id, im, d)
+    return inputs / "images" / im["stored"]
 
 
 def _can_edit(dataset, owner, is_admin):
