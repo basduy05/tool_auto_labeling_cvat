@@ -1369,6 +1369,12 @@ main { padding: 4px 0 24px; }
 .studio-menu-panel button:focus-visible { outline-offset: -2px; }
 #studio-step-toggle { background: var(--navy); color: var(--yellow); font-size: 14px; white-space: nowrap; }
 #studio-step-toggle:hover, #studio-step-menu[open] > #studio-step-toggle { background: var(--ink); }
+.studio-control-tooltip {
+  position: fixed; z-index: 1100; pointer-events: none;
+  width: max-content; max-width: min(270px, calc(100vw - 16px)); padding: 7px 10px;
+  border: 1.5px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink);
+  background: var(--navy); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4;
+}
 #studio-step-menu .nav-item[aria-current="page"] { background: var(--navy); color: var(--yellow); transform: none; }
 .save-actions { display: flex; align-items: stretch; }
 .save-actions > button { width: auto; flex: 1; }

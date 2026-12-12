@@ -414,7 +414,8 @@
                 if(row.created_at.includes('T'))when.append(el('span',libraryClock.format(created)));
                 caption.append(when);
             }
-            const button=el('button',null,{type:'button',class:'dataset-library-card',onclick:()=>{
+            const button=el('button',null,{type:'button',class:'dataset-library-card','data-tip':'Mở '+row.name+' · '+row.n_images+' ảnh.',
+                'data-dataset-scope':row.scope,onclick:()=>{
                 void run(()=>chooseLibraryDataset(row),'Mở bộ dữ liệu');
             }});
             const entry=el('div',null,{class:'dataset-library-entry'});
@@ -452,10 +453,10 @@
             $('dataset-library-status').textContent=error.message;
         }
     }
-    async function chooseLibraryDataset(row){
+    async function chooseLibraryDataset(row,{guided=false}={}){
         const progress=readReviewProgress()[row.dataset_id];
         let action;
-        if(progress){
+        if(progress&&!guided){
             const dialog=$('review-resume-dialog');
             $('review-resume-detail').textContent=row.name+' · Ảnh đang làm: '+progress.fileName;
             action=await new Promise(resolve=>{
@@ -2396,6 +2397,110 @@
         if(id==='scope'){S.omittedTransfer.clear();renderTransferScope();}
         if(['cvat-url','cvat-token','cvat-auth-type','cvat-org','job-id','project-id'].includes(id))$('cvat-connection').textContent='';});
     window.addEventListener('beforeunload',e=>{if(S.cur?.draft?.dirty&&!rememberReview()){e.preventDefault();e.returnValue='';}});
+    const controlTips={
+        'btn-create-dataset':'Tạo bộ dữ liệu mới từ ảnh, nhãn, thư mục hoặc ZIP.',
+        'btn-edit-images':'Mở danh sách ảnh để xem, thêm hoặc xóa ảnh trong bộ.',
+        'btn-edit-labels':'Mở phần xem trước nhãn để kiểm tra hoặc thay tệp.',
+        'btn-review-dataset':'Mở bộ dữ liệu đã nạp trong bước Đánh giá & duyệt.',
+        'profile-btn':'Mở hồ sơ, thông báo, nhiệm vụ và tùy chọn đăng xuất.',
+        'btn-screen-tips':'Mở hướng dẫn sử dụng từng bước ngay trên giao diện.',
+        'frame-name':'Mở danh sách ảnh để tìm và chuyển đến ảnh khác.',
+        'btn-frame-list-toggle':'Mở hoặc đóng danh sách ảnh trong bộ dữ liệu.',
+        'frame-position':'Kéo thanh để chuyển nhanh đến vị trí ảnh trong bộ.',
+        'frame-play':'Phát lần lượt các ảnh hoặc tạm dừng phát.',
+        'nav-admin':'Mở trang quản lý tài khoản, nhật ký và cấu hình hệ thống.',
+        'scoring-config-menu':'Chọn nguồn nhãn hoặc cách tạo pre-label trước khi chấm.',
+        'scoring-history':'Xem trạng thái và thời gian các lượt chấm của bộ đang mở.',
+        'score-menu':'Chọn chấm ảnh đang mở, ảnh chưa xử lý hoặc chấm lại cả bộ.',
+        'suggestions-menu':'Xem trước các box PAL5 đề nghị giữ, sửa, bỏ hoặc thêm.',
+        'btn-approve-suggestions':'Áp dụng gợi ý vào các bản nháp đủ điều kiện sau khi bạn xác nhận.',
+        'btn-save-next':'Lưu ảnh đang duyệt và chuyển đến ảnh tiếp theo nếu có.',
+        'save-menu':'Mở tùy chọn chỉ lưu bản nháp và ở lại ảnh hiện tại.',
+        'btn-transfer':'Mở bước chọn đích gửi CVAT sau khi toàn bộ ảnh đã được duyệt và lưu.',
+        'btn-plan':'Kiểm tra đích và xem trước ảnh, box sẽ gửi sang CVAT.',
+        'btn-apply':'Gửi các nhãn đã duyệt tới đích CVAT sau khi xác nhận.',
+        'export-menu':'Tải nhãn, điểm hoặc báo cáo của bộ dữ liệu đang mở.',
+        'zoom-reset':'Đưa khung xem về toàn ảnh và bỏ vùng đang phóng to.',
+        'btn-next-box':'Chuyển vùng xem đến box cảnh báo tiếp theo.',
+        'clear-focus':'Bỏ chọn box để xem lại các box của ảnh.',
+    };
+    const stepTips={
+        datasets:'Xem các bộ demo và bộ dữ liệu đã nạp.',
+        import:'Nạp và kiểm tra ảnh cùng các tệp nhãn.',
+        review:'Chấm điểm ảnh và duyệt nhãn trước khi gửi.',
+        transfer:'Chọn máy chủ, Job hoặc Task để gửi nhãn đã duyệt.',
+    };
+    const routeTips={
+        Full:'Dùng toàn bộ các box đủ điều kiện của ảnh.',
+        Hybrid:'Chọn box cần giữ và chỉnh sửa từng box.',
+        Manual:'Duyệt theo tuyến vẽ lại nhãn thủ công trên CVAT.',
+    };
+    const reviewSectionTips={
+        draft:'Chọn tuyến, kiểm tra và sửa các box trong bản nháp của ảnh.',
+        missing:'Xem các vùng model nghi thiếu và chọn vùng cần bổ sung.',
+        original:'Đối chiếu các box nhãn gốc trên ảnh.',
+    };
+    const tooltip=document.createElement('div');
+    tooltip.id='studio-control-tooltip';
+    tooltip.className='studio-control-tooltip';
+    tooltip.setAttribute('role','tooltip');
+    tooltip.hidden=true;
+    let tipTarget,tipTimer,tipDescription;
+    const tipControl=target=>target.closest?.('button, summary, a[href], input[type="range"], select, [data-tip]');
+    function hideControlTip(){
+        clearTimeout(tipTimer);
+        tooltip.hidden=true;
+        if(tipTarget){
+            if(tipDescription)tipTarget.setAttribute('aria-describedby',tipDescription);
+            else tipTarget.removeAttribute('aria-describedby');
+        }
+        tipTarget=null;
+    }
+    function queueControlTip(control){
+        if(!control||control===tipTarget||window.acvScreenTips?.isTourActive())return;
+        hideControlTip();
+        const owner=control.matches('summary')?control.parentElement:control;
+        const description=control.dataset.tip||controlTips[control.id]||controlTips[owner.id]||
+            stepTips[control.dataset.step]||routeTips[control.dataset.route]||
+            reviewSectionTips[control.dataset.reviewSection]||control.getAttribute('aria-label')||
+            control.title||control.textContent.trim().replace(/\s+/g,' ');
+        if(!description)return;
+        tipTarget=control;
+        tipDescription=control.getAttribute('aria-describedby');
+        tipTimer=setTimeout(()=>{
+            if(!control.isConnected||!control.getClientRects().length||window.acvScreenTips?.isTourActive())return;
+            const dialog=control.closest('dialog[open]');
+            (dialog||document.body).append(tooltip);
+            tooltip.textContent=description;
+            tooltip.hidden=false;
+            const rect=control.getBoundingClientRect(),tip=tooltip.getBoundingClientRect();
+            tooltip.style.left=Math.max(8,Math.min(innerWidth-tip.width-8,rect.left+(rect.width-tip.width)/2))+'px';
+            tooltip.style.top=(rect.bottom+tip.height+16<innerHeight?rect.bottom+8:Math.max(8,rect.top-tip.height-8))+'px';
+            control.setAttribute('aria-describedby',[tipDescription,tooltip.id].filter(Boolean).join(' '));
+        },360);
+    }
+    document.addEventListener('pointerover',event=>{if(event.pointerType==='mouse')queueControlTip(tipControl(event.target));});
+    document.addEventListener('pointerout',event=>{
+        if(tipTarget?.contains(event.target)&&!tipTarget.contains(event.relatedTarget))hideControlTip();
+    });
+    document.addEventListener('focusin',event=>queueControlTip(tipControl(event.target)));
+    document.addEventListener('focusout',hideControlTip);
+    document.addEventListener('click',hideControlTip,true);
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')hideControlTip();});
+    window.addEventListener('scroll',hideControlTip,true);
+    window.addEventListener('resize',hideControlTip);
     const initialStudio = boot().then(()=>{document.body.dataset.aceReady='true';}).catch(error=>{document.body.dataset.aceReady='error';report(error);return false;});
+    window.acvStudioTourDemo=async step=>{
+        await initialStudio;
+        if(S.busy||S.cur?.draft?.dirty||pendingIntakeId||chosenFiles.length||editSource||intakeStage==='check')return;
+        if(step==='review'&&S.dsId)return;
+        await run(async()=>{
+            if(!savedIntake){
+                const demo=libraryRows.find(row=>row.scope==='demo');
+                if(demo)await chooseLibraryDataset(demo,{guided:true});
+            }
+            if(step==='review'&&savedIntake&&intakeStage==='saved')await advanceIntake();
+        },'Mở bộ dữ liệu hướng dẫn');
+    };
     window.acvPageLoad?.track(initialStudio);
 })(typeof window!=='undefined'?window:globalThis);

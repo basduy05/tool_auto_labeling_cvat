@@ -173,35 +173,37 @@
       },
       {
         sel: '#sec-upload',
+        prepare: () => window.acvStudioTourDemo?.('import'),
         title: 'Bước 01 · Kiểm tra ảnh và nhãn',
-        body: 'Xem lại ảnh, tệp nhãn và kết quả kiểm tra, đặt tên rồi bấm Xác nhận dữ liệu. Nếu chưa có nhãn, bạn có thể bổ sung sau. Bấm Sang bước 2 khi đã sẵn sàng.',
+        body: 'Xem số ảnh, tệp nhãn và kết quả kiểm tra. Khi nhập dữ liệu riêng, hãy đặt tên rồi bấm Xác nhận dữ liệu. Với bộ demo đã nạp sẵn, bấm Sang bước 2 để mở Estimator.',
       },
       // Keep the saved CMS override indexes for the remaining steps.
       null,
       null,
       {
-        sel: '#scoring-model-status',
-        title: 'Trạng thái model',
-        body: 'Bấm Kiểm tra lại model để xem cấu hình đang dùng và hoàn thành nhiệm vụ Kiểm tra cấu hình Model AI.',
-        before: (el) => { el.open = true; },
+        sel: '#scoring-config-menu > summary',
+        prepare: () => window.acvStudioTourDemo?.('review'),
+        title: 'Cấu hình chấm điểm',
+        body: 'Mở Cấu hình để chọn XML có sẵn hoặc luồng tạo pre-label. Bấm Lưu cấu hình để áp dụng.',
       },
       {
         sel: '#dataset-library-grid',
-        title: 'Tiếp tục bộ dữ liệu đã lưu',
-        body: 'Chọn một thẻ để mở bộ đã lưu hoặc dùng bộ demo. Các bộ bạn tạo nằm trong mục Dataset của tôi.',
+        title: 'Thử với một bộ dữ liệu demo',
+        body: 'Chọn một thẻ trong mục Demo hoặc bấm Mở demo và tiếp tục để Studio chọn một bộ mẫu. Bạn có thể tìm các bộ đã tạo trong mục Của tôi.',
+        nextLabel: 'Mở demo và tiếp tục →',
       },
       // STEP 02: REVIEW
       {
-        sel: '#page-review .scoring-bar',
+        sel: '#page-review .review-toolbar',
         emptyTarget: '#review-empty',
         emptyBody: 'Mở hoặc tải lên một bộ dữ liệu. Sau đó quay lại đây để chấm điểm và duyệt từng ảnh.',
         title: 'Bước 02 · Chấm điểm tự động (PAL5 / YOLO11s)',
-        body: 'Chọn nhãn có sẵn hoặc luồng tạo nhãn. Mở Chấm điểm để chọn ảnh đang mở, ảnh chưa xử lý hoặc chấm lại cả bộ. Khi có lượt trong hàng đợi, nút Dừng nằm ngay trên thanh tiến trình.',
+        body: 'Mở Chấm điểm để chọn phạm vi. Trạng thái hàng đợi hiển thị ở góc dưới. Cụm này cũng có Xem gợi ý PAL5 và Lưu bản nháp. Khi duyệt xong toàn bộ ảnh, nút Đến bước gửi CVAT sẽ xuất hiện cùng hàng.',
       },
       {
-        sel: '#page-review .review-tools',
-        title: 'Tìm kiếm, Lọc lớp & Sắp xếp theo công sửa',
-        body: 'Tìm ảnh theo tên hoặc trạng thái ngay trong danh sách. Mở Bộ lọc để chọn lớp, tuyến, loại gợi ý và thứ tự công sửa.',
+        sel: '#frame-name',
+        title: 'Timeline và danh sách ảnh',
+        body: 'Bấm tên ảnh hoặc mũi tên cạnh tên để mở danh sách. Kéo timeline hoặc dùng cụm điều hướng bên phải để chuyển ảnh.',
       },
       {
         sel: '#suggestions-menu',
@@ -211,12 +213,14 @@
       {
         sel: '#page-review .viewer',
         title: 'Khung xem ảnh & So sánh Bản nháp / Nhãn gốc',
-        body: 'Chuyển nhanh giữa Bản nháp và Nhãn gốc, lăn chuột để zoom, kéo để di chuyển, bật "Hiện điểm" hoặc "Chỉ box đang chọn" để soi chi tiết từng box.',
+        body: 'Bản nháp, Nhãn gốc và nút zoom nằm dưới ảnh. Lăn chuột để phóng to, kéo để di chuyển và bật Hiện điểm để xem chi tiết từng box.',
       },
       {
-        sel: '#page-review .route-cards',
-        title: 'Chọn tuyến xử lý: Full / Hybrid / Manual',
-        body: 'Full dùng toàn bộ nhãn, Hybrid cho phép chọn và chỉnh từng box, Manual để vẽ lại trên CVAT. Bấm Lưu & sang ảnh tiếp hoặc chọn Chỉ lưu.',
+        sel: '#page-review .review-sections',
+        emptyTarget: '#review-frame-panel',
+        emptyBody: 'Chấm ảnh trước để mở các thao tác duyệt bản nháp và kiểm tra vùng nghi thiếu.',
+        title: 'Duyệt ảnh, Nghi thiếu và Xem nhãn gốc',
+        body: 'Sau khi chấm, chọn Full để dùng toàn bộ, Hybrid để chỉnh từng box hoặc Manual để vẽ lại trên CVAT. Dùng ba nút để chuyển nội dung, rồi xác nhận lưu ở thanh phía trên.',
       },
       // STEP 03: TRANSFER (only shown when #page-transfer is visible)
       {
@@ -228,6 +232,11 @@
         sel: '#transfer-selection',
         title: 'Kiểm soát an toàn trước khi ghi CVAT',
         body: 'Chọn ảnh đã duyệt, bấm Xem trước bản gửi và đối chiếu nội dung trước khi xác nhận gửi. Nếu cần, mở Lần gửi gần nhất để đối soát hoặc hoàn tác.',
+      },
+      {
+        sel: '#studio-report-rail',
+        title: 'Báo cáo và thông số',
+        body: 'Khung báo cáo cuộn riêng. Bấm Báo cáo theo lớp để mở bảng hoặc Chi tiết đánh giá ảnh để xem ảnh đang mở. Dùng Xuất kết quả để tải nhãn, điểm hoặc báo cáo.',
       },
     ];
     return steps;
@@ -310,8 +319,8 @@
     ],
     studio: [
       ['overview', 'Tổng quan và hồ sơ', [0, 1, 2, 3]],
-      ['import', 'Nhập dữ liệu', [4, 5, 9]],
-      ['review', 'Chấm điểm và duyệt nhãn', [8, 10, 11, 12, 13, 14]],
+      ['import', 'Nhập dữ liệu', [4, 9, 5]],
+      ['review', 'Chấm điểm và duyệt nhãn', [8, 10, 11, 12, 13, 14, 17]],
       ['transfer', 'Gửi sang CVAT', [15, 16]],
     ],
   };
@@ -758,7 +767,7 @@
         || document.querySelector('#modal-first-terms, #modal-tribute') || activeTour?.mandatory) return;
     if (activeTour) activeTour.stop();
     stopHintBeacon();
-    const steps = stepsFor(scope, o.section).filter(s => stepTarget(s));
+    const steps = stepsFor(scope, o.section).filter(s => isLanding ? stepTarget(s) : document.querySelector(s.sel));
     if (!steps.length) return;
 
     const mask = createMaskSet();
@@ -775,6 +784,8 @@
     let nearby = null;
     let hoverTimer;
     let nearFrame;
+    let renderId=0;
+    let preparing=false;
     const nearNext = document.createElement('button');
     nearNext.className = 'st-btn is-primary st-nearby-next';
     nearNext.type = 'button';
@@ -820,12 +831,21 @@
       if (!steps[idx].dock) placeTourCard(pop, targetEl, sr);
     }
 
-    function render(direction = 1) {
+    async function render(direction = 1) {
       clearTimeout(hoverTimer);
       cancelAnimationFrame(nearFrame);
       nearby = null;
       nearNext.hidden = true;
       const s = steps[idx];
+      const request=++renderId;
+      if(s.prepare&&direction>0){
+        preparing=true;
+        const nextButton=pop.querySelector('[data-st-next]');
+        if(nextButton){nextButton.disabled=true;nextButton.textContent='Đang mở dữ liệu…';}
+        try{await s.prepare();}
+        finally{if(request===renderId)preparing=false;}
+        if(request!==renderId)return;
+      }
       const target = stepTarget(s, true);
       if (target && typeof s.before === 'function') s.before(target);
       if (!target || !isVisible(target)) {
@@ -866,11 +886,11 @@
         <div class="st-foot">
           <button type="button" class="st-btn" data-st-prev ${idx === 0 ? 'disabled' : ''}>← Trước</button>
           <div class="st-foot-r">
-            <button type="button" class="st-btn is-primary" data-st-next>${isLast ? 'Hoàn thành ✓' : 'Tiếp theo →'}</button>
+            <button type="button" class="st-btn is-primary" data-st-next>${esc(isLast ? 'Hoàn thành ✓' : s.nextLabel || 'Tiếp theo →')}</button>
           </div>
         </div>`;
       pop.querySelector('[data-st-close]').onclick = skip;
-      pop.querySelector('[data-st-prev]').onclick = () => { if (idx > 0) { idx--; render(-1); } };
+      pop.querySelector('[data-st-prev]').onclick = () => { if (idx > 0&&!preparing) { idx--; render(-1); } };
       pop.querySelector('[data-st-next]').onclick = () => {
         if (isLast) finish(true);
         else { idx++; render(); }
@@ -887,6 +907,7 @@
 
     function onKey(e) {
       if (e.key === 'Escape') skip();
+      else if(preparing)return;
       else if (e.key === 'ArrowRight' && pop.contains(e.target)) {
         if (idx === steps.length - 1) finish(true);
         else { idx++; render(); }
@@ -896,6 +917,7 @@
     }
     let stopTrack = null;
     function stop() {
+      renderId++;
       if (stopTrack) stopTrack();
       clearTimeout(hoverTimer);
       cancelAnimationFrame(nearFrame);

@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=54">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=55">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -32,7 +32,7 @@
       </div>
       <nav class="top-nav" aria-label="Điều hướng chính">
         <details class="studio-menu" id="studio-step-menu" data-studio-menu>
-          <summary class="nav-link studio-menu-toggle" id="studio-step-toggle">Studio <span aria-hidden="true">▾</span></summary>
+          <summary class="nav-link studio-menu-toggle" id="studio-step-toggle" data-tip="Mở menu chọn dữ liệu, nhập dữ liệu, đánh giá và gửi nhãn sang CVAT.">Studio</summary>
           <div class="studio-menu-panel" role="group" aria-label="Các bước Studio">
             <button class="nav-item active" type="button" data-step="datasets" aria-current="page">Chọn dữ liệu</button>
             <button class="nav-item" type="button" data-step="import">Nhập dữ liệu</button>
@@ -573,7 +573,7 @@
     <div class="dialog-actions"><button id="studio-feedback-cancel" type="button">Huỷ</button><button type="submit" class="primary" id="studio-feedback-submit">Gửi</button></div>
   </form>
 </dialog>
-<script src="/static/screen-tips.js?v=19"></script>
+<script src="/static/screen-tips.js?v=20"></script>
 <script src="/static/tribute-onboarding.js?v=22"></script>
 <script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=7"></script>
@@ -626,7 +626,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=33"></script>
+<script src="/m31/ace/app/app.js?v=34"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>
