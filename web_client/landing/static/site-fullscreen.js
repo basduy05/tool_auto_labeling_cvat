@@ -17,7 +17,7 @@
   if (available) document.body.appendChild(button);
   document.body.appendChild(status);
 
-  const buttonHint = 'Bấm nút ở góc trên bên trái để bật toàn màn hình.';
+  const buttonHint = 'Bấm nút ở góc trên bên phải để bật toàn màn hình.';
   const browserHint = 'Mở menu trình duyệt và chọn Toàn màn hình nếu có.';
 
   function readPreference() {

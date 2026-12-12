@@ -1,6 +1,6 @@
 .acv-fullscreen-toggle {
   position: fixed;
-  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   top: max(12px, env(safe-area-inset-top));
   z-index: 900;
   display: grid;
@@ -20,7 +20,7 @@
 }
 .acv-fullscreen-toggle:hover { background: #fef3c7; }
 .acv-fullscreen-toggle:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) {
+@media (any-hover: hover) {
   .acv-fullscreen-toggle { opacity: 0; transition: opacity .15s ease; }
   .acv-fullscreen-toggle:is(:hover, :focus-visible) { opacity: 1; }
 }
@@ -38,7 +38,7 @@
 }
 .acv-fullscreen-status:not(:empty) {
   position: fixed;
-  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   top: calc(max(12px, env(safe-area-inset-top)) + 48px);
   z-index: 900;
   box-sizing: border-box;
@@ -54,6 +54,6 @@
 }
 @media (max-width: 1440px) {
   body:has(.acv-fullscreen-toggle) :is(header.topbar .topbar-inner, .app-shell > header.topbar-wrap, .wrap > header.header) {
-    margin-inline-start: max(0px, calc(60px - 2vw));
+    margin-inline-end: max(0px, calc(60px - 2vw));
   }
 }
