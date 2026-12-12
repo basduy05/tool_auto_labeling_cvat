@@ -2414,10 +2414,11 @@ button.profile-presence[inert] { display: none; }
 .review-count[data-state="ready"] { background: #dbeafe; }
 .review-count[data-state="done"] { background: #bbf7d0; }
 .review-original-box {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; text-align: left; column-gap: 9px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; text-align: left; gap: 4px 10px;
 }
-.review-original-box .box-card-head { grid-column: 1; }
-.review-original-box .box-reason { grid-column: 1; margin-bottom: 0; }
+.review-original-box .box-card-head { grid-area: 1 / 1; }
+.review-original-box .box-reason { grid-area: 2 / 1; margin: 0; }
+.box-preview-icon .acv-ic { width: 19px; height: 19px; }
 .box-preview-icon {
   grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 28px; height: 28px;
   border: 1px solid var(--ink); border-radius: 4px; background: var(--cream);

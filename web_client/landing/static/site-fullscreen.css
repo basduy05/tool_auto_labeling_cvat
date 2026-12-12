@@ -20,6 +20,13 @@
 }
 .acv-fullscreen-toggle:hover { background: #fef3c7; }
 .acv-fullscreen-toggle:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .acv-fullscreen-toggle { opacity: 0; transition: opacity .15s ease; }
+  .acv-fullscreen-toggle:is(:hover, :focus-visible) { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acv-fullscreen-toggle { transition: none; }
+}
 .acv-fullscreen-toggle svg {
   width: 20px;
   height: 20px;
