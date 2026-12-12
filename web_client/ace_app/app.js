@@ -383,7 +383,7 @@
         $('review-empty').hidden=Boolean(S.cur);
         $('review-empty-label').textContent=hasData?'Chọn ảnh trong danh sách để bắt đầu duyệt.':'Chọn bộ dữ liệu để xem ảnh và duyệt nhãn';
         $('review-empty').querySelector('[data-open-import]').hidden=hasData;
-        for(const id of ['review-data-summary','class-report','export-menu'])$(id).hidden=!hasData;
+        for(const id of ['review-data-summary','class-report-panel','export-menu'])$(id).hidden=!hasData;
         for(const id of ['image-search','filter','route-filter','class-filter','hint-filter','image-sort'])$(id).disabled=!hasData;
         $('source').disabled=!hasData||S.busy;
         $('btn-transfer').hidden=!approved;
@@ -406,7 +406,7 @@
     }
     function renderDataset(){if(!S.summary)return;const src=source(),c=S.summary.counts[src],n=S.summary.n_images;
         const approved=S.summary.items.filter(i=>i.sources[src]?.draft_saved).length;
-        $('counts').textContent='Đã xử lý '+c.processed+'/'+n+' ảnh · '+c.scored+' có điểm · '+c.unscored+' chưa có điểm · '+approved+' đã duyệt.';
+        $('counts').textContent='Đã xử lý '+c.processed+'/'+n+' ảnh · '+c.unscored+' ảnh đã xử lý chưa có điểm.';
         const stats=$('dataset-stats');stats.replaceChildren();
         for(const [number,label] of [[n,'Tổng số ảnh'],[c.scored,'Ảnh có điểm'],[approved,'Đã duyệt'],[c.Full,'Gợi ý Full'],[c.Hybrid,'Gợi ý Hybrid'],[c.Manual,'Gợi ý Manual']]){
             const card=el('div',null,{class:'dataset-stat'});card.append(el('strong',number),el('span',label));stats.appendChild(card);}
@@ -463,7 +463,8 @@
         $('image-position').textContent='Ảnh '+(S.order.indexOf(cur.image_id)+1)+' / '+S.order.length+' · '+cur.item.image.width+' × '+cur.item.image.height;
         $('btn-prev').disabled=S.order.indexOf(cur.image_id)<=0;$('btn-next').disabled=S.order.indexOf(cur.image_id)>=S.order.length-1;
         $('outcome').dataset.outcome=r?.outcome || '';$('outcome').textContent=r?
-            (METHODS[r.scoring_method] || 'Đánh giá')+' · '+aceOutcomeText(r):'Chưa có điểm. Bấm Chấm ảnh này để đánh giá.';
+            (METHODS[r.scoring_method] || 'Đánh giá')+' · '+aceOutcomeText(r):'Chưa xử lý ảnh này. Mở Chấm điểm và chọn Ảnh đang mở.';
+        $('review-save').hidden=!r;
         $('sec-draft').hidden=!r;$('btn-save-draft').disabled=!r||!cur.draft?.route||S.busy;
         $('btn-save-next').disabled=$('btn-save-draft').disabled;
         const hasNext=Boolean(nextReviewImage());

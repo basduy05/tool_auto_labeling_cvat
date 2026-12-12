@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=21">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=22">
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
 <link rel="stylesheet" href="/static/interface-controls.css?v=7">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=16">
@@ -197,7 +197,7 @@
                 <p id="draft-counts" class="draft-counts"></p><p id="notice" class="notice" aria-live="polite"></p><p id="manual-note" class="manual" hidden>Bản nháp không dùng box nào. Nhãn gốc vẫn được giữ.<button id="btn-show-original" type="button">Xem nhãn gốc</button></p>
                 <div class="box-list-heading"><h3>Duyệt từng box</h3><button id="btn-reset-draft" class="text-button" type="button">Khôi phục gợi ý</button></div><div class="row box-tools"><select id="box-filter" aria-label="Lọc box"><option value="">Tất cả box</option><option value="__flagged">Có cảnh báo</option><option value="__kept">Box đang giữ</option><option value="__excluded">Chưa chọn gửi</option></select><button id="btn-next-box" type="button">Box cần xem tiếp <i data-ic="arrow-r"></i></button></div><div id="boxes" class="boxes"></div><div id="missing-candidates" class="missing-candidates"></div>
                 <details class="advanced"><summary>Chi tiết đánh giá</summary><div id="stages"></div><p id="policy-label"></p><ul id="reasons"></ul><ul id="effort"></ul><p id="tech-effort"></p></details>
-              </div><div class="review-save"><span id="draft-status" class="note" role="status"></span><div id="draft-save-feedback" class="draft-save-feedback" role="alert" hidden><p id="draft-save-error"></p><button id="btn-review-pending" type="button" hidden>Duyệt box cần sửa</button></div><label id="draft-reason-field" class="reason-label" hidden>Ghi chú quyết định<input id="override-reason" type="text" maxlength="300" placeholder="Vì sao bạn chọn khác gợi ý?" aria-describedby="draft-save-error"></label><div class="save-actions">
+               </div><div class="review-save" id="review-save" hidden><span id="draft-status" class="note" role="status"></span><div id="draft-save-feedback" class="draft-save-feedback" role="alert" hidden><p id="draft-save-error"></p><button id="btn-review-pending" type="button" hidden>Duyệt box cần sửa</button></div><label id="draft-reason-field" class="reason-label" hidden>Ghi chú quyết định<input id="override-reason" type="text" maxlength="300" placeholder="Vì sao bạn chọn khác gợi ý?" aria-describedby="draft-save-error"></label><div class="save-actions">
                    <button id="btn-save-next" data-action type="button" class="primary"><i data-ic="check"></i> <span>Lưu &amp; sang ảnh tiếp</span></button>
                    <details class="studio-menu save-menu" id="save-menu" data-studio-menu>
                      <summary class="primary studio-menu-toggle" aria-label="Lựa chọn lưu"><span aria-hidden="true">▾</span></summary>
@@ -207,7 +207,10 @@
             </div>
           </section>
         </div>
-        <section id="class-report" class="card class-report" hidden></section>
+        <details id="class-report-panel" class="advanced class-report-panel" hidden>
+          <summary>Báo cáo theo lớp</summary>
+          <section id="class-report" class="class-report"></section>
+        </details>
       </section>
     </div>
 
@@ -382,7 +385,7 @@
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js?v=7"></script>
+<script src="/m31/ace/app/app.js?v=8"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=24"></script>
 </body>
 </html>

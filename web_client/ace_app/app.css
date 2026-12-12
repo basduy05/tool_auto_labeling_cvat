@@ -1161,7 +1161,13 @@ main { padding: 4px 0 24px; }
 .score-model .advanced, .transfer-config { margin-bottom: 0; }
 .score-model [role=status] { margin: 6px 0; font-size: 12px; color: var(--muted); }
 .score-model button { margin-top: 4px; font-size: 12px; }
-.review-toolbar { align-self: center; min-width: 0; }
+.review-toolbar { align-self: end; min-width: 0; }
+@supports (appearance: base-select) {
+  :is(#page-review, #page-transfer) label select:not([multiple]):not([size]) {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 42px; min-width: 0;
+  }
+}
 .studio-menu { position: relative; min-width: 0; }
 .studio-menu.is-disabled { opacity: .48; }
 .studio-menu-toggle {
@@ -1206,6 +1212,7 @@ main { padding: 4px 0 24px; }
 .dataset-details { margin-bottom: 18px; }
 
 .workspace { display: grid; grid-template-columns: 205px minmax(0, 1fr); gap: 16px; align-items: start; }
+.class-report-panel { margin-top: 16px; }
 .workspace .review-empty { min-height: 180px; align-content: center; justify-content: center; text-align: center; }
 .workspace .review-empty strong { flex-basis: 100%; }
 .image-rail { padding: 0; overflow: hidden; position: sticky; top: 120px; }
