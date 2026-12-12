@@ -142,3 +142,36 @@ def test_summary_and_exports_preserve_original_and_require_saved_drafts(roles):
     assert json.loads(scores)['scoring_method']=='annotation'
     with pytest.raises(AR.ReviewError):EXPORT.export(rt.root,ds,part='scores',scoring_method='clc')
     assert (DS.ds_dir(rt.root,ds)/'annotations_original.json').read_bytes()==original
+
+
+def test_pending_intake_is_private_until_continued_and_cancellation_cannot_remove_published_data(roles, monkeypatch):
+    runtime, image, _, _ = roles
+    monkeypatch.setattr(DS, "INTAKE_STORE", runtime.root / "intake")
+    xml = b'<annotations><image name="one.png"/></annotations>'
+    files = [("one.png", image), ("labels.xml", xml)]
+
+    token = DS.intake_owner.set("user:creator")
+    try:
+        first = DS.create_dataset(runtime.root, "fake", files, "To cancel", owner="user:creator", pending_intake=True)
+        second = DS.create_dataset(runtime.root, "fake", files, "To publish", owner="user:creator", pending_intake=True)
+        cancel_id = first["dataset"]["dataset_id"]
+        publish_id = second["dataset"]["dataset_id"]
+        assert DS.input_details(runtime.root, cancel_id, owner="user:creator")["can_edit"]
+        assert DS.list_datasets(runtime.root, owner="user:creator") == []
+    finally:
+        DS.intake_owner.reset(token)
+
+    with pytest.raises(AR.ReviewError) as denied:
+        DS.summary(runtime.root, cancel_id)
+    assert denied.value.status == 404
+    with pytest.raises(AR.ReviewError):
+        DS.cancel_intake(runtime.root, cancel_id, "user:someone-else")
+    DS.cancel_intake(runtime.root, cancel_id, "user:creator")
+    assert not (DS.INTAKE_STORE / cancel_id).exists()
+
+    DS.finish_intake(runtime.root, publish_id, "user:creator")
+    DS.finish_intake(runtime.root, publish_id, "user:creator")
+    assert DS.summary(runtime.root, publish_id)["n_images"] == 1
+    with pytest.raises(AR.ReviewError):
+        DS.cancel_intake(runtime.root, publish_id, "user:creator")
+    assert DS.input_annotation(runtime.root, publish_id, 0) == ("labels.xml", xml)

@@ -18,6 +18,7 @@ import threading
 import time
 import uuid
 import xml.etree.ElementTree as ET
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -35,6 +36,8 @@ from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.zip_ingest import _normalize_class_name, extract_zip_safely
 
 STORE = Path("runs") / "ace_datasets"
+INTAKE_STORE = Path("runs") / "ace_dataset_intake"
+intake_owner = ContextVar("ace_dataset_intake_owner", default=None)
 SCHEMA = "m31.ace.dataset.v1"
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 ANN_EXTS = {".json", ".xml", ".txt", ".jsonl"}
@@ -66,13 +69,45 @@ def _read(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def ds_dir(root: Path, dataset_id: str) -> Path:
+def _check_dataset_id(dataset_id):
     if not re.fullmatch(r"ds_[0-9]{8}-[0-9]{6}_[0-9a-f]{6}", str(dataset_id or "")):
         raise _err(400, "DS_BAD_ID", "dataset_id không hợp lệ")
-    d = data_folder(root, STORE) / dataset_id
-    if not (d / "dataset.json").is_file():
-        raise _err(404, "DS_NOT_FOUND", "Không có dataset này (có thể đã bị xóa khỏi máy chạy backend)")
-    return d
+
+
+def ds_dir(root: Path, dataset_id: str) -> Path:
+    _check_dataset_id(dataset_id)
+    directory = data_folder(root, STORE) / dataset_id
+    if (directory / "dataset.json").is_file():
+        return directory
+    pending = data_folder(root, INTAKE_STORE) / dataset_id
+    actor = intake_owner.get()
+    if actor and (pending / "dataset.json").is_file() and _read(pending / "dataset.json").get("owner") == actor:
+        return pending
+    raise _err(404, "DS_NOT_FOUND", "Không có dataset này (có thể đã bị xóa khỏi máy chạy backend)")
+
+
+def finish_intake(root: Path, dataset_id: str, owner: str):
+    _check_dataset_id(dataset_id)
+    with _lock(dataset_id):
+        pending = data_folder(root, INTAKE_STORE) / dataset_id
+        target = data_folder(root, STORE) / dataset_id
+        if (target / "dataset.json").is_file() and _read(target / "dataset.json").get("owner") == owner:
+            return
+        if not (pending / "dataset.json").is_file() or _read(pending / "dataset.json").get("owner") != owner:
+            raise _err(404, "DS_NOT_FOUND", "Không tìm thấy bộ dữ liệu đang nạp.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        pending.rename(target)
+
+
+def cancel_intake(root: Path, dataset_id: str, owner: str):
+    _check_dataset_id(dataset_id)
+    with _lock(dataset_id):
+        pending = data_folder(root, INTAKE_STORE) / dataset_id
+        if not (pending / "dataset.json").is_file() or _read(pending / "dataset.json").get("owner") != owner:
+            raise _err(404, "DS_NOT_FOUND", "Không tìm thấy bộ dữ liệu đang nạp.")
+        discarded = pending.with_name(".cancelled-" + dataset_id)
+        pending.rename(discarded)
+        shutil.rmtree(discarded)
 
 
 def _lock(dataset_id: str):
@@ -203,7 +238,7 @@ def _parse_m31_records(text: str) -> Tuple[Dict[str, dict], List[str]]:
 # ---------------------------------------------------------------- create
 def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]], name: str = "", *,
                    strict_input=False, owner=None, demo_source=None, staging=None, retained_labels=None,
-                   preferred_images=None, retained_images=None) -> Dict[str, Any]:
+                   preferred_images=None, retained_images=None, pending_intake=False) -> Dict[str, Any]:
     """files: (filename, bytes) — images, ZIPs, one annotation file (COCO json / CVAT XML / YOLO txt + classes.txt /
     m31 prediction jsonl). Annotation is optional (then the detector path is used)."""
     rt = AR.runtime_for(root, profile)
@@ -215,7 +250,7 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
     if total > MAX_UPLOAD_BYTES:
         raise _err(413, "DS_TOO_LARGE", "Tổng dung lượng upload quá lớn")
     ds_id = f"ds_{datetime.now().strftime('%Y%m%d-%H%M%S')}_{uuid.uuid4().hex[:6]}"
-    d = staging if staging is not None else data_folder(root, STORE) / ds_id
+    d = staging if staging is not None else data_folder(root, INTAKE_STORE if pending_intake else STORE) / ds_id
     stage = d / "_upload"
     flat: Dict[str, bytes] = {}
     try:
