@@ -1,6 +1,7 @@
 """Single-worker FIFO for Studio scoring. Durable history uses the existing journal store."""
 import asyncio
 import logging
+import math
 import secrets
 import time
 from collections.abc import Mapping
@@ -149,6 +150,8 @@ class ScoringQueue:
                         model = result.get("model") or {}
                         scorer = result.get("scorer") or {}
                         reference = (result.get("assessment") or {}).get("reference") or {}
+                        score = (result.get("decision", {}).get("image") or {}).get("quality_score")
+                        score = score if state == "ok" and isinstance(score, (int, float)) and math.isfinite(score) else None
                         diagnostic = {
                             "stages": stages, "box_count": raw_stages.get("n_boxes"),
                             "result_id": result.get("result_id"),
@@ -161,7 +164,7 @@ class ScoringQueue:
                                  "detail": safe_text(info.get("message"), 800),
                                  "checkpoint": model.get("checkpoint_sha256") or model.get("weights_sha256") or model.get("sha256"),
                                  "detector": model.get("name") or model.get("detector_id"),
-                                 "estimator": scorer.get("estimator_id")}
+                                 "estimator": scorer.get("estimator_id"), "quality_score": score}
                     except AR.ReviewError as error:
                         diagnostic = {**exception_diagnostics(error), "http_status": error.status}
                         entry = {**image, "status": "error", "stage": execution["stage"],
@@ -284,6 +287,21 @@ class ScoringQueue:
             if key not in self.jobs and job["status"] in ACTIVE:
                 job["status"] = "interrupted"
         return jobs
+
+    def dataset_history(self, user, dataset_id):
+        jobs = self.history()
+        jobs.update(self.jobs)
+        rows = []
+        matching = [job for job in jobs.values()
+                    if job["dataset_id"] == dataset_id and job["status"] in ("completed", "partial", "failed")
+                    and (job["owner"]["kind"], job["owner"]["id"]) == (user["kind"], user["id"])]
+        for job in sorted(matching, key=lambda job: job["finished_at"], reverse=True)[:20]:
+            scores = [row["quality_score"] for row in job["results"] if row.get("quality_score") is not None]
+            rows.append({"status": job["status"], "finished_at": job["finished_at"], "elapsed_ms": job["elapsed_ms"],
+                         "total": job["total"], "scored": job["done"] - job["failed"] - job["unscored"],
+                         "quality_score": round(sum(scores) / len(scores), 1) if scores else None,
+                         "model": job["model"]})
+        return {"rows": rows}
 
     def list(self, user, admin, page, jobs, *, status="", model="", search="", visit="", session=""):
         jobs.update(self.jobs)

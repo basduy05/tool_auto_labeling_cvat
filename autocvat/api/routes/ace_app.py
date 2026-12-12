@@ -215,6 +215,11 @@ def bind(_autocvat):
         return queue.list(user, admin, page, history, status=status[:40], model=model[:180], search=search[:180],
                           visit=visit[:40] if admin else "", session=session[:40] if admin else "")
 
+    @app.get("/api/scoring-queue/history/{dataset_id}")
+    async def ace_dataset_scoring_history(dataset_id: str, request: _autocvat.Request):
+        identity = await queue_identity(request)
+        return await _autocvat.run_in_threadpool(queue.dataset_history, identity, dataset_id)
+
     @app.get("/api/scoring-queue/{job_id}")
     @app.get("/api/admin/scoring-queue/{job_id}")
     async def scoring_queue_detail(request: _autocvat.Request, job_id: str, summary: bool = False):

@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=34">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=35">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -134,19 +134,15 @@
           <button type="button" data-open-import>Mở thư viện</button>
           <button id="btn-create-from-intake" type="button" class="primary"><i data-ic="plus"></i> Tạo dữ liệu</button>
         </div>
-        <div id="dataset-pick-panel" class="drop-zone">
-          <span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span>
-          <strong>Kéo thả tệp, ZIP hoặc thư mục vào đây</strong>
+        <div id="dataset-pick-panel" class="drop-zone" role="button" tabindex="0" aria-label="Browse · Chọn tệp dữ liệu">
           <input id="dataset-files" type="file" multiple accept=".jpg,.jpeg,.png,.bmp,.webp,.zip,.xml,.json,.txt,.jsonl,.names" hidden>
-          <input id="dataset-folder" type="file" webkitdirectory multiple hidden>
-          <details id="dataset-browse" class="studio-menu dataset-browse" data-studio-menu>
-            <summary class="studio-menu-toggle"><i data-ic="folder-files"></i> Browse</summary>
-            <div class="studio-menu-panel" aria-label="Nguồn dữ liệu">
-              <button id="btn-pick-files" data-action type="button">Tệp hoặc ZIP</button>
-              <button id="btn-pick-folder" data-action type="button">Thư mục</button>
-            </div>
-          </details>
-          <small id="dataset-pick-count">Chưa chọn tệp</small>
+          <span class="upload-icon intake-browse"><i data-ic="folder-files"></i> Browse</span>
+          <div id="intake-file-art" aria-hidden="true"></div>
+          <div class="intake-file-info">
+            <strong id="intake-file-name">Kéo thả tệp, ZIP hoặc thư mục vào đây</strong>
+            <span id="intake-file-format"></span>
+            <small id="dataset-pick-count">Chưa chọn tệp</small>
+          </div>
         </div>
         <div id="dataset-pick-actions" class="row dataset-pick-actions">
           <button id="btn-prepare-dataset" type="button" class="primary" data-action disabled><i data-ic="upload"></i> Tải dữ liệu</button>
@@ -206,7 +202,25 @@
           <div><span class="step-label">BƯỚC 02</span><h2>Đánh giá &amp; duyệt</h2><p id="ds-title" class="note">Chưa chọn bộ dữ liệu</p></div>
           <button id="btn-transfer" type="button" hidden>Đến bước gửi CVAT <i data-ic="arrow-r"></i></button>
         </div>
-        <div class="scoring-bar card">
+        <div class="review-library card">
+          <details class="image-rail" id="image-strip"><summary>Danh sách ảnh</summary>
+            <div class="review-tools">
+              <label>Tìm ảnh<input id="image-search" type="search" placeholder="Tên ảnh…" disabled></label>
+              <label>Trạng thái<select id="filter" disabled><option value="">Tất cả ảnh</option><option value="__none">Chưa chấm</option><option value="__pending">Chưa duyệt</option><option value="__reviewed">Đã duyệt</option></select></label>
+              <details class="advanced"><summary>Bộ lọc</summary>
+                <label>Tuyến đề xuất<select id="route-filter" disabled><option value="">Tất cả tuyến</option><option>Full</option><option>Hybrid</option><option>Manual</option><option value="none">Chưa có đề xuất</option></select></label>
+                <label>Lớp nhãn<select id="class-filter" disabled><option value="">Tất cả lớp</option></select></label>
+                <label>Gợi ý box<select id="hint-filter" disabled><option value="">Tất cả gợi ý</option><option value="keep">Có thể giữ</option><option value="relabel">Đổi lớp</option><option value="resize">Chỉnh vị trí</option><option value="relabel_resize">Đổi lớp &amp; vị trí</option><option value="review_delete">Nghi thừa</option><option value="review_duplicate">Nghi trùng</option><option value="__missing">Nghi thiếu</option></select></label>
+                <label>Sắp xếp<select id="image-sort" disabled><option value="name">Tên ảnh</option><option value="total_effort_desc">Công sửa cao trước</option><option value="quality_asc">Điểm thấp trước</option></select></label>
+              </details>
+              <button id="btn-next-review" type="button" hidden>Ảnh cần duyệt tiếp theo <i data-ic="arrow-r"></i></button>
+            </div>
+            <div id="image-list" class="image-list"><p class="empty-state">Chưa có ảnh</p></div>
+          </details>
+          <details id="scoring-history"><summary>Lịch sử chấm</summary><div id="scoring-history-list" role="status"></div></details>
+        </div>
+        <div class="review-transport card">
+        <div class="scoring-bar review-source">
           <label>Nguồn nhãn<select id="source" disabled><option value="annotation">Nhãn có sẵn</option><option value="detector">Tạo nhãn trước</option></select></label>
           <select id="scoring-method" aria-label="Cách chấm" hidden><option value="annotation" selected>PAL5</option></select>
           <label id="generator-controls" hidden>Luồng tạo nhãn<select id="prelabel-pipeline"><option value="yolo11s_pal5">YOLO11s tạo nhãn · PAL5 đánh giá</option><option value="pal5_prelabel">PAL5 chỉ tạo nhãn</option></select></label>
@@ -217,6 +231,32 @@
               <button id="btn-check-models" data-action type="button">Kiểm tra lại model</button>
             </details>
           </div>
+          </div>
+          <div class="row review-playback" aria-label="Điều hướng khung ảnh">
+            <button id="frame-play" type="button" title="Phát ảnh" aria-label="Phát ảnh" aria-pressed="false">▶</button>
+            <button id="frame-first" type="button" title="Ảnh đầu" aria-label="Ảnh đầu">|‹</button>
+            <button id="frame-back-five" type="button" title="Lùi 5 ảnh" aria-label="Lùi 5 ảnh">−5</button>
+            <button id="btn-prev" type="button" aria-label="Ảnh trước"><i data-ic="arrow-l"></i></button>
+            <button id="btn-next" type="button" aria-label="Ảnh tiếp theo"><i data-ic="arrow-r"></i></button>
+            <button id="frame-next-five" type="button" title="Tiến 5 ảnh" aria-label="Tiến 5 ảnh">+5</button>
+            <button id="frame-last" type="button" title="Ảnh cuối" aria-label="Ảnh cuối">›|</button>
+          </div>
+          <div class="frame-timeline"><div id="frame-colors" aria-hidden="true"></div><input id="frame-position" type="range" min="0" max="0" value="0" aria-label="Vị trí ảnh"></div>
+          <input id="frame-name" type="text" list="frame-names" aria-label="Tên khung ảnh" placeholder="Tên khung ảnh"><datalist id="frame-names"></datalist>
+        </div>
+        <div class="workspace review-workspace">
+          <div class="review-left">
+          <div class="card studio-empty review-empty" id="review-empty">
+            <span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span>
+            <strong id="review-empty-label">Chưa có ảnh để xem</strong>
+            <button type="button" data-open-import>Về bước Chọn dữ liệu <i data-ic="arrow-r"></i></button>
+          </div>
+          <section id="sec-image" class="review-area" hidden>
+            <div class="image-heading"><div><h2 id="img-title"></h2><span id="image-position" class="note"></span><p id="image-compute" class="note compute-status" role="status" hidden></p></div></div>
+              <div class="viewer card"><div class="viewer-toolbar"><div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div><div class="row"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div></div><div id="canvas-wrap"><div id="canvas"></div></div><div class="viewer-footer"><label><input id="show-labels" type="checkbox"> Hiện điểm</label><label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label><label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label><button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button></div><p id="preview-caption" class="preview-note"></p><div class="legend"><span class="send"><i data-ic="dot-green"></i> Giữ</span><span class="review"><i data-ic="dot-amber"></i> Cần xem</span><span class="exclude"><i data-ic="dot-red"></i> Không dùng</span><span class="missing"><i data-ic="box-dashed"></i> Nghi thiếu</span></div><p class="helper">Lăn chuột để zoom · kéo để di chuyển · chọn box bên phải để xem riêng.</p></div>
+          </section>
+          </div>
+          <aside class="review-side">
           <div class="row review-toolbar">
             <details class="studio-menu" id="score-menu" data-studio-menu inert>
               <summary class="primary studio-menu-toggle">Chấm điểm <span aria-hidden="true">▾</span></summary>
@@ -244,38 +284,11 @@
               </div>
             </details>
           </div>
-        </div>
         <div id="review-data-summary">
           <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
           <div id="dataset-effort" class="card dataset-effort"><strong>Công sửa trên nhãn gốc</strong><p>Chưa có ước lượng.</p></div>
-          <details class="advanced dataset-details"><summary>Kiểm tra dữ liệu đầu vào</summary><div id="validation" class="box">Chưa có bộ dữ liệu để kiểm tra.</div></details>
         </div>
-        <div class="workspace">
-          <aside class="image-rail card">
-            <div class="rail-heading"><h3>Danh sách ảnh</h3></div>
-            <div class="review-tools">
-              <label>Tìm ảnh<input id="image-search" type="search" placeholder="Tên ảnh…" disabled></label>
-              <label>Trạng thái<select id="filter" disabled><option value="">Tất cả ảnh</option><option value="__none">Chưa chấm</option><option value="__pending">Chưa duyệt</option><option value="__reviewed">Đã duyệt</option></select></label>
-              <details class="advanced"><summary>Bộ lọc</summary>
-                <label>Tuyến đề xuất<select id="route-filter" disabled><option value="">Tất cả tuyến</option><option>Full</option><option>Hybrid</option><option>Manual</option><option value="none">Chưa có đề xuất</option></select></label>
-                <label>Lớp nhãn<select id="class-filter" disabled><option value="">Tất cả lớp</option></select></label>
-                <label>Gợi ý box<select id="hint-filter" disabled><option value="">Tất cả gợi ý</option><option value="keep">Có thể giữ</option><option value="relabel">Đổi lớp</option><option value="resize">Chỉnh vị trí</option><option value="relabel_resize">Đổi lớp &amp; vị trí</option><option value="review_delete">Nghi thừa</option><option value="review_duplicate">Nghi trùng</option><option value="__missing">Nghi thiếu</option></select></label>
-                <label>Sắp xếp<select id="image-sort" disabled><option value="total_effort_desc">Công sửa cao trước</option><option value="quality_asc">Điểm thấp trước</option><option value="name">Tên ảnh</option></select></label>
-              </details>
-              <button id="btn-next-review" type="button" hidden>Ảnh cần duyệt tiếp theo <i data-ic="arrow-r"></i></button>
-            </div>
-            <div id="image-list" class="image-list"><p class="empty-state">Chưa có ảnh</p></div>
-          </aside>
-          <div class="card studio-empty review-empty" id="review-empty">
-            <span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span>
-            <strong id="review-empty-label">Chưa có ảnh để xem</strong>
-            <button type="button" data-open-import>Về bước Chọn dữ liệu <i data-ic="arrow-r"></i></button>
-          </div>
-          <section id="sec-image" class="review-area" hidden>
-            <div class="image-heading"><div><h2 id="img-title"></h2><span id="image-position" class="note"></span><p id="image-compute" class="note compute-status" role="status" hidden></p></div><div class="row"><button id="btn-prev" type="button" aria-label="Ảnh trước"><i data-ic="arrow-l"></i></button><button id="btn-next" type="button" aria-label="Ảnh tiếp theo"><i data-ic="arrow-r"></i></button></div></div>
-            <div class="review-grid">
-              <div class="viewer card"><div class="viewer-toolbar"><div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div><div class="row"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div></div><div id="canvas-wrap"><div id="canvas"></div></div><div class="viewer-footer"><label><input id="show-labels" type="checkbox"> Hiện điểm</label><label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label><label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label><button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button></div><p id="preview-caption" class="preview-note"></p><div class="legend"><span class="send"><i data-ic="dot-green"></i> Giữ</span><span class="review"><i data-ic="dot-amber"></i> Cần xem</span><span class="exclude"><i data-ic="dot-red"></i> Không dùng</span><span class="missing"><i data-ic="box-dashed"></i> Nghi thiếu</span></div><p class="helper">Lăn chuột để zoom · kéo để di chuyển · chọn box bên phải để xem riêng.</p></div>
-              <div class="review-panel card"><div id="outcome" class="outcome" role="status"></div><div id="sec-draft"><div class="recommendation"><span class="note">Gợi ý cho ảnh này</span><span id="badge" class="badge"></span></div><p id="why"></p><p id="warning" class="helper"></p><div id="scorecards" class="scorecards"></div><p id="metrics" class="helper"></p>
+              <div id="review-frame-panel" class="review-panel card" hidden><div id="outcome" class="outcome" role="status"></div><div id="sec-draft"><div class="recommendation"><span class="note">Gợi ý cho ảnh này</span><span id="badge" class="badge"></span></div><p id="why"></p><p id="warning" class="helper"></p><div id="scorecards" class="scorecards"></div><p id="metrics" class="helper"></p>
 
                 <h3>Chọn cách sử dụng nhãn</h3><div id="route-cards" class="route-cards"><button data-route="Full" type="button"><b>Full</b><small>Dùng toàn bộ</small></button><button data-route="Hybrid" type="button"><b>Hybrid</b><small>Chọn &amp; sửa box</small></button><button data-route="Manual" type="button"><b>Manual</b><small>Vẽ lại trên CVAT</small></button></div><select id="route" hidden aria-label="Tuyến bản nháp"><option value="">Chưa chọn</option><option>Full</option><option>Hybrid</option><option>Manual</option></select>
                 <p id="draft-counts" class="draft-counts"></p><p id="notice" class="notice" aria-live="polite"></p><p id="manual-note" class="manual" hidden>Bản nháp không dùng box nào. Nhãn gốc vẫn được giữ.<button id="btn-show-original" type="button">Xem nhãn gốc</button></p>
@@ -288,8 +301,7 @@
                      <div class="studio-menu-panel"><button id="btn-save-draft" data-action type="button">Chỉ lưu</button></div>
                    </details>
                  </div></div></div>
-            </div>
-          </section>
+          </aside>
         </div>
         <details id="class-report-panel" class="advanced class-report-panel" hidden>
           <summary>Báo cáo theo lớp</summary>
@@ -496,7 +508,7 @@
   <p><mark id="dataset-preview-label-totals" class="dataset-file-label-count" hidden></mark></p>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=18"></script>
+<script src="/m31/ace/app/app.js?v=19"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
 </body>
 </html>

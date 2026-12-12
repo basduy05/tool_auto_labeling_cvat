@@ -36,6 +36,22 @@ def test_pal5_box_count_is_not_a_failed_stage(suggested, monkeypatch):
         assert image["diagnostics"]["evaluator"]
 
 
+def test_dataset_history_keeps_aggregate_for_the_account_across_sessions(suggested, monkeypatch):
+    root, dataset_id, _, _ = suggested
+    job = run_scoring(root, dataset_id, monkeypatch)
+    queue = ScoringQueue(root, run_in_threadpool)
+    owner = {"id": "tester", "kind": "user", "session_id": "another-session"}
+
+    rows = queue.dataset_history(owner, dataset_id)["rows"]
+    assert len(rows) == 1
+    scores = [image["quality_score"] for image in job["images"]]
+    assert rows[0]["quality_score"] == round(sum(scores) / len(scores), 1)
+    assert rows[0]["scored"] == rows[0]["total"] == 2
+    assert rows[0]["elapsed_ms"] == job["elapsed_ms"]
+    assert queue.dataset_history(owner | {"id": "other"}, dataset_id)["rows"] == []
+    assert queue.dataset_history(owner, "other-dataset")["rows"] == []
+
+
 def test_failed_image_journals_stage_exception_and_device(suggested, monkeypatch, caplog):
     root, dataset_id, _, _ = suggested
     process = ScoringQueue._process

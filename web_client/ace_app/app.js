@@ -249,6 +249,7 @@
     function goStep(step,{fromHistory=false}={}){
         if(!fromHistory&&history.state?.studioStep!==step)history.pushState({studioStep:step},'');
         if(step==='import')paintIntake();
+        if(step!=='review')stopFramePlayback();
         S.step=step;for(const k of ['datasets','import','review','transfer'])$('page-'+k).hidden=k!==step;
         for(const b of document.querySelectorAll('[data-step]')){
             const active=b.dataset.step===step;b.classList.toggle('active',active);
@@ -410,8 +411,10 @@
             invalidatePlan();
             $('ds-title').textContent='Chưa chọn bộ dữ liệu';
             $('sec-image').hidden=true;
+        $('review-frame-panel').hidden=true;
             $('image-list').replaceChildren();
-            $('validation').replaceChildren();
+            resetReviewHistory();
+            renderFrameTimeline([]);
             $('counts').textContent='';
             $('dataset-effort').replaceChildren();
             $('plan').replaceChildren();
@@ -447,6 +450,7 @@
 
     function resetIntake(stage='idle'){
         chosenFiles=[];
+        paintChosenFileArt([]);
         S.files={image:[],annotation:[]};
         intakeStage=stage;savedIntake=null;editSource=null;
         intakeCheck=null;annotationSummary=null;intakeValidationShown=false;pendingIntakeId=null;
@@ -916,6 +920,7 @@
     async function openDataset(id,{discardConfirmed=false,activate=true}={}){
         if(!id)throw Error('Chưa chọn bộ dữ liệu.');
         if(!discardConfirmed&&!(await dirtyAllowed()))return;
+        stopFramePlayback();resetReviewHistory();
         const summary=await api('/m31/ace/ds/'+id+'?'+summaryQuery());
         S.cur?.viewport?.destroy();S.cur=null;S.dsId=id;S.pageEpoch++;S.plan=null;S.transfer=null;S.journal=null;
         S.omittedTransfer.clear();S.suggestionPlan=null;$('plan').replaceChildren();$('apply-status').replaceChildren();
@@ -924,12 +929,13 @@
         S.profile=S.summary.dataset.profile;
         $('ds-title').textContent=S.summary.dataset.name;
         $('sec-image').hidden=true;
+        $('review-frame-panel').hidden=true;
         $('source').value=S.summary.dataset.annotation?'annotation':'detector';
         if(!S.summary.dataset.validation.n_annotated)$('source').value='detector';
         syncPipeline();await preflight();
         S.summary=await api('/m31/ace/ds/'+id+'?'+summaryQuery());
         previousChoice=[source(),selectedMethod(),pipeline()];
-        renderValidation();renderDataset();
+        resetReviewHistory();renderDataset();
         if(activate)goStep('review');
         const stored=localStorage.getItem('ace_web_transfer_'+id);
         if(stored){try{S.transfer=JSON.parse(stored);
@@ -941,12 +947,6 @@
             catch(error){message('Có thông tin lần gửi trước; hãy đối soát trước khi gửi tiếp.',true);}}
         if(S.order.length)await openImage(S.order[0],true);
     }
-    function renderValidation(){const v=S.summary.dataset.validation,host=$('validation');host.replaceChildren();
-        for(const text of [v.n_images+' ảnh · '+v.n_annotated+' ảnh có annotation · '+v.n_boxes+' box',
-            'Định dạng: '+(v.format || 'không có annotation')])host.appendChild(el('div',text));
-        for(const [key,label] of [['unknown_labels','Lớp chưa hỗ trợ'],['unmatched_annotation_entries','Annotation chưa khớp ảnh'],['images_without_annotation','Ảnh chưa có annotation']])
-            if(v[key]?.length)host.appendChild(el('div',label+': '+v[key].join(', '),{class:'err'}));
-        for(const im of v.bad_images || [])host.appendChild(el('div',im.file+': '+im.error,{class:'err'}));}
     async function reloadSummary(){const key=contextKey();const r=await api('/m31/ace/ds/'+S.dsId+'?'+summaryQuery());
         if(contextKey()!==key)return;S.summary=r;renderDataset();}
     const reviewItems=()=>S.summary?.items || [];
@@ -1024,9 +1024,9 @@
             if(filter==='__none')return !r;if(filter==='__reviewed')return !!r?.draft_saved;
             return filter!=='__pending'||Boolean(r&&!r.draft_saved);
         }),src,$('image-sort').value);
-        S.order=items.map(i=>i.image_id);const host=$('image-list');host.replaceChildren();
+        S.order=items.map(i=>i.image_id);renderFrameTimeline(items);const host=$('image-list');host.replaceChildren();
         for(const it of items){const r=it.sources[src],b=el('button',null,{type:'button',class:'image-tile','data-active':String(S.cur?.image_id===it.image_id)});
-            const img=el('img',null,{src:'/m31/ace/ds/'+S.dsId+'/image/'+encodeURIComponent(it.image_id),alt:'',loading:'lazy'});
+            const img=el('img',null,{src:datasetImage(S.dsId,it.image_id,true),alt:'',loading:'lazy'});
             const text=el('div');text.append(el('strong',it.file_name,{title:it.file_name}),el('small',r?(r.draft_saved?'✓ Đã duyệt · ':'')+(r.suggested_route || 'Chưa có tuyến'):'Chưa chấm'));
             if(r){const e=logic.effort(r);text.appendChild(el('small','Công sửa '+(e==null?'chưa có':'≈ '+value(e))+' · '+
                 (ACE_EFFORT_LEVEL_VI[r.effort_label?.level] || 'Chưa xếp mức')));}
@@ -1035,6 +1035,94 @@
         global.AutoCVATClassReport.render($('class-report'),src==='annotation'?S.summary.class_report:S.summary.prelabel_class_report,
             {onExample:async ex=>{if(S.busy)return;const opened=await openImage(ex.image_id);if(opened!==false&&ex.box_id)focusBox(ex.box_id,ex.xyxy);},onError:report});
         syncReviewActions();renderTransferScope();}
+    let frameTimer;
+    function stopFramePlayback(){
+        clearTimeout(frameTimer);
+        frameTimer=null;
+        $('frame-play').textContent='▶';
+        $('frame-play').setAttribute('aria-pressed','false');
+    }
+    function renderFrameTimeline(items){
+        const rail=$('frame-colors'), slider=$('frame-position');
+        const active=items.findIndex(item=>item.image_id===S.cur?.image_id);
+        rail.replaceChildren(...items.map(item=>{
+            const result=resultFor(item);
+            return el('span',null,{class:result?.scored?result.suggested_route||'neutral':'neutral'});
+        }));
+        slider.max=Math.max(0,items.length-1);
+        slider.value=Math.max(0,active);
+        slider.disabled=items.length<2;
+        const activeItem=items[active];
+        const route=activeItem&&resultFor(activeItem)?.scored&&resultFor(activeItem)?.suggested_route;
+        slider.setAttribute('aria-valuetext',activeItem?activeItem.file_name+(route?' · '+route:''):'Chưa chọn khung ảnh');
+        $('frame-name').value=S.cur?.item.image.file_name||'';
+        $('frame-name').disabled=!items.length;
+        $('frame-names').replaceChildren(...items.map(item=>el('option',null,{value:item.file_name})));
+        for(const id of ['frame-first','frame-back-five','btn-prev'])$(id).disabled=active<=0;
+        for(const id of ['frame-last','frame-next-five','btn-next','frame-play'])$(id).disabled=!items.length||active>=items.length-1;
+    }
+    async function seekFrame(index){
+        const id=S.order[Math.max(0,Math.min(index,S.order.length-1))];
+        if(!S.busy&&id&&id!==S.cur?.image_id)return openImage(id);
+    }
+    for(const [id,delta] of [['frame-first',-Infinity],['frame-back-five',-5],['btn-prev',-1],['btn-next',1],['frame-next-five',5],['frame-last',Infinity]]){
+        $(id).onclick=()=>{stopFramePlayback();seekFrame(S.order.indexOf(S.cur?.image_id)+delta).catch(report);};
+    }
+    $('frame-position').onchange=event=>{
+        stopFramePlayback();
+        seekFrame(Number(event.target.value)).finally(()=>{
+            event.target.value=Math.max(0,S.order.indexOf(S.cur?.image_id));
+        }).catch(report);
+    };
+    $('frame-name').onchange=event=>{
+        stopFramePlayback();
+        const value=event.target.value.trim().toLowerCase();
+        const index=S.order.findIndex(id=>S.summary.items.some(item=>item.image_id===id&&item.file_name.toLowerCase()===value));
+        event.target.value=S.cur?.item.image.file_name||'';
+        if(index>=0)seekFrame(index).catch(report);
+        else message('Không tìm thấy ảnh trong danh sách hiện tại.',true);
+    };
+    $('frame-name').onkeydown=event=>{
+        if(event.key==='Enter')event.target.blur();
+    };
+    $('frame-play').onclick=()=>{
+        if(frameTimer){stopFramePlayback();return;}
+        $('frame-play').textContent='Ⅱ';
+        $('frame-play').setAttribute('aria-pressed','true');
+        const tick=async()=>{
+            if(S.step!=='review'||S.busy||S.cur?.draft?.dirty){stopFramePlayback();return;}
+            const index=S.order.indexOf(S.cur?.image_id)+1;
+            if(index>=S.order.length){stopFramePlayback();return;}
+            try{await seekFrame(index);}
+            catch(error){stopFramePlayback();report(error);return;}
+            if(frameTimer)frameTimer=setTimeout(tick,850);
+        };
+        frameTimer=setTimeout(tick,0);
+    };
+    renderFrameTimeline([]);
+    function resetReviewHistory(){
+        $('scoring-history').open=false;
+        $('scoring-history-list').replaceChildren();
+    }
+    $('scoring-history').ontoggle=async()=>{
+        const panel=$('scoring-history'), host=$('scoring-history-list'), id=S.dsId;
+        if(!panel.open)return;
+        host.textContent=id?'Đang tải lịch sử…':'Chưa chọn bộ dữ liệu.';
+        if(!id)return;
+        try{
+            const {rows}=await api(queueUrl+'/history/'+encodeURIComponent(id));
+            if(id!==S.dsId||!panel.open)return;
+            if(!rows.length){host.textContent='Chưa có lượt chấm hoàn tất.';return;}
+            host.replaceChildren(...rows.map(row=>{
+                const date=new Date(row.finished_at*1000).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
+                const entry=el('div',null,{class:'history-entry'});
+                entry.append(el('strong',row.quality_score==null?row.scored+'/'+row.total+' ảnh có điểm':'Điểm TB '+value(row.quality_score)+'/100'),
+                    el('small',date+' · '+value(row.elapsed_ms)+' ms'),
+                    el('small',window.acvScoringQueue.label(row.status)+' · '+row.model));
+                return entry;
+            }));
+        }catch(error){if(id===S.dsId&&panel.open)host.textContent=error.message;}
+    };
     async function openImage(id,force=false){if(!force&&!(await dirtyAllowed()))return false;const key=contextKey(),epoch=++S.pageEpoch;
         const item=await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(id));
         if(key!==contextKey()||epoch!==S.pageEpoch)return false;
@@ -1054,7 +1142,7 @@
     function renderImage(){const cur=S.cur;if(!cur)return;const r=cur.result;
         setImageCompute(r?.compute ? computeText(r.compute) : '');
         $('image-position').textContent='Ảnh '+(S.order.indexOf(cur.image_id)+1)+' / '+S.order.length+' · '+cur.item.image.width+' × '+cur.item.image.height;
-        $('btn-prev').disabled=S.order.indexOf(cur.image_id)<=0;$('btn-next').disabled=S.order.indexOf(cur.image_id)>=S.order.length-1;
+        $('review-frame-panel').hidden=false;
         $('outcome').dataset.outcome=r?.outcome || '';$('outcome').textContent=r?
             (METHODS[r.scoring_method] || 'Đánh giá')+' · '+aceOutcomeText(r):'Chưa xử lý ảnh này. Mở Chấm điểm và chọn Ảnh đang mở.';
         $('review-save').hidden=!r;
@@ -1634,10 +1722,31 @@
             else choose([...e.dataTransfer.files]);
         });
     }
+    function paintChosenFileArt(files){
+        const panel=$('dataset-pick-panel'), art=$('intake-file-art');
+        panel.classList.toggle('has-files',files.length>0);
+        $('intake-file-name').textContent=files.length?filename(files[0]):'Kéo thả tệp, ZIP hoặc thư mục vào đây';
+        const formats=[...new Set(files.map(file=>filename(file).split('.').at(-1).toUpperCase()))];
+        $('intake-file-format').textContent=formats.join(' · ');
+        art.replaceChildren();
+        if(!files.length)return;
+        for(let i=0;i<5;i++){
+            const format=formats[i%formats.length];
+            const tile=el('span',null,{class:'intake-art-file'});
+            const icon=/^(JPE?G|PNG|BMP|WEBP)$/.test(format)?'upload-img':format==='ZIP'?'folder-files':'annotation';
+            tile.innerHTML=window.acvIcon(icon);
+            tile.append(el('small',format));
+            tile.style.setProperty('--art-x',(i?12+i*17+Math.random()*8:52)+'%');
+            tile.style.setProperty('--art-y',(i?16+Math.random()*62:42)+'%');
+            tile.style.setProperty('--art-angle',(Math.random()*36-18)+'deg');
+            art.append(tile);
+        }
+    }
     const queueIntakeFiles=files=>{
         if(!files.length)return;
         chosenFiles=files;
         paintIntake();
+        paintChosenFileArt(files);
     };
     bindIntakeDrop($('dataset-pick-panel'),queueIntakeFiles,{folders:true});
     const annotationInput=$('annotation-files');
@@ -1723,15 +1832,17 @@
         });
     }
     previewDialog.addEventListener('close',releasePreviews);
-    for(const mode of ['folder','files']){
-        const input=$('dataset-'+mode);
-        $('btn-pick-'+mode).onclick=()=>input.click();
-        input.addEventListener('change',()=>{
-            const files=[...input.files];input.value='';
-            if(editSource&&files.length)void run(()=>addFiles(null,files),'Nhận diện tệp mới');
-            else queueIntakeFiles(files);
-        });
-    }
+    const browsePanel=$('dataset-pick-panel'), datasetFiles=$('dataset-files');
+    const browse=()=>{if(!S.busy)datasetFiles.click();};
+    browsePanel.onclick=event=>{if(event.target!==datasetFiles)browse();};
+    browsePanel.onkeydown=event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();browse();}
+    };
+    datasetFiles.onchange=()=>{
+        const files=[...datasetFiles.files];
+        datasetFiles.value='';
+        queueIntakeFiles(files);
+    };
     for(const button of document.querySelectorAll('[data-library-filter]')){
         button.onclick=()=>{
             libraryFilter=button.dataset.libraryFilter;
@@ -1784,7 +1895,7 @@
         if(editSource){
             editSource=null;intakeStage='saved';S.files={image:[],annotation:[]};
         }else{
-            chosenFiles=[];intakeStage='pick';S.files={image:[],annotation:[]};
+            chosenFiles=[];paintChosenFileArt([]);intakeStage='pick';S.files={image:[],annotation:[]};
         }
         if(savedIntake&&intakeStage==='saved')$('dataset-name').value=savedIntake.name;
         paintIntake();
@@ -1845,7 +1956,7 @@
         await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(S.cur.image_id)+'/draft?'+params,{method:'DELETE'});
         invalidatePlan();await openImage(S.cur.image_id,true);await reloadSummary();}));
     $('btn-show-original').addEventListener('click',()=>{if(S.cur?.draft){S.cur.draft.showOriginal=!S.cur.draft.showOriginal;renderImage();}});
-    for(const [id,delta] of [['btn-prev',-1],['btn-next',1]])$(id).addEventListener('click',()=>{if(S.busy)return;const idx=S.order.indexOf(S.cur?.image_id),next=S.order[idx+delta];if(next)openImage(next).catch(report);});
+
     for(const n of document.querySelectorAll('input[name="view"]'))n.addEventListener('change',renderOverlay);
     for(const id of ['show-labels','focus-only','show-excluded'])$(id).addEventListener('change',renderOverlay);
     $('clear-focus').addEventListener('click',()=>{if(S.cur){S.cur.active=null;renderOverlay();}});
