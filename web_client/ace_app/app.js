@@ -9,12 +9,22 @@
             const metric = row?.before_tool?.metrics?.total_edit_units;
             return metric?.status === 'available' && Number.isFinite(metric.value) && metric.value >= 0 ? metric.value : null;
         },
-        ordered(items, src, order='total_effort_desc') {
+        ordered(items, src, order='route_priority') {
+            const ROUTE_RANK = { Manual: 0, Hybrid: 1, Full: 2 };
+            const routeRank = i => {
+                const r = i.sources?.[src];
+                return (r?.scored && r.suggested_route && ROUTE_RANK[r.suggested_route] !== undefined)
+                    ? ROUTE_RANK[r.suggested_route] : 3;
+            };
             const metric = i => order === 'quality_asc' ?
                 (i.sources[src]?.scored ? i.sources[src]?.before_tool?.quality_score ?? null : null) : logic.effort(i.sources[src]);
             return [...items].sort((a,b) => {
                 const name=()=>a.file_name.localeCompare(b.file_name, 'vi') || a.image_id.localeCompare(b.image_id);
                 if(order==='name')return name();
+                if(order==='route_priority'){
+                    const ar=routeRank(a), br=routeRank(b);
+                    if(ar!==br)return ar-br;
+                }
                 const av=metric(a),bv=metric(b);
                 if(av==null || bv==null)return av===bv?name():av==null?1:-1;
                 return (order==='quality_asc'?av-bv:bv-av) || name();
@@ -1066,38 +1076,56 @@
             return filter!=='__pending'||Boolean(r&&!r.draft_saved);
         }),src,$('image-sort').value);
         S.order=items.map(i=>i.image_id);renderFrameTimeline(items);const host=$('image-list');host.replaceChildren();
-        for(const it of items){const r=it.sources[src],b=el('button',null,{type:'button',class:'image-tile','data-active':String(S.cur?.image_id===it.image_id)});
+        for(const it of items){
+            const r=it.sources[src];
+            const approved=hasApprovedDraft(it);
+            const route=(r?.scored && r.suggested_route)?r.suggested_route:'neutral';
+            const state=approved?'Approved':route;
+            const b=el('button',null,{type:'button',class:'image-tile','data-active':String(S.cur?.image_id===it.image_id),'data-state':state});
             const img=el('img',null,{src:datasetImage(S.dsId,it.image_id,true),alt:'',loading:'lazy'});
-            const text=el('div');text.append(el('strong',it.file_name,{title:it.file_name}),el('small',r?(r.draft_saved?'✓ Đã duyệt · ':'')+(r.suggested_route || 'Chưa có tuyến'):'Chưa chấm'));
+            const text=el('div');text.append(el('strong',it.file_name,{title:it.file_name}),el('small',approved?('✓ Đã duyệt'+(route!=='neutral'?' · '+route:'')):(r?(r.suggested_route || 'Chưa có tuyến'):'Chưa chấm')));
             if(r){const e=logic.effort(r);text.appendChild(el('small','Công sửa '+(e==null?'chưa có':'≈ '+value(e))+' · '+
                 (ACE_EFFORT_LEVEL_VI[r.effort_label?.level] || 'Chưa xếp mức')));}
-            b.append(img,text);b.addEventListener('click',()=>{if(!S.busy)openImage(it.image_id).catch(report);});host.appendChild(b);}
+            b.append(img,text);b.addEventListener('click',()=>{setFrameListOpen(false);if(!S.busy)openImage(it.image_id).catch(report);});host.appendChild(b);}
         if(!items.length)host.appendChild(el('p','Không có ảnh trong bộ lọc này.',{class:'empty-state'}));
         global.AutoCVATClassReport.render($('class-report'),src==='annotation'?S.summary.class_report:S.summary.prelabel_class_report,
             {onExample:async ex=>{if(S.busy)return;const opened=await openImage(ex.image_id);if(opened!==false&&ex.box_id)focusBox(ex.box_id,ex.xyxy);},onError:report});
         syncReviewActions();renderTransferScope();}
     let frameTimer;
+    function setPlayButtonIcon(playing){
+        const btn=$('frame-play');
+        if(!btn)return;
+        btn.innerHTML=window.acvIcon?window.acvIcon(playing?'pause':'play'):(playing?'❚❚':'▶');
+        btn.setAttribute('aria-pressed',playing?'true':'false');
+        btn.setAttribute('aria-label',playing?'Tạm dừng phát':'Phát ảnh');
+    }
     function stopFramePlayback(){
         clearTimeout(frameTimer);
         frameTimer=null;
-        $('frame-play').textContent='▶';
-        $('frame-play').setAttribute('aria-pressed','false');
+        setPlayButtonIcon(false);
     }
     function renderFrameTimeline(items){
-        const rail=$('frame-colors'), slider=$('frame-position');
+        const rail=$('frame-colors'), slider=$('frame-position'), counter=$('frame-counter');
         const active=items.findIndex(item=>item.image_id===S.cur?.image_id);
-        rail.replaceChildren(...items.map(item=>{
+        rail.replaceChildren(...items.map((item, idx)=>{
             const result=resultFor(item);
-            return el('span',null,{class:result?.scored?result.suggested_route||'neutral':'neutral'});
+            const approved=hasApprovedDraft(item);
+            const route=(result?.scored && result.suggested_route) ? result.suggested_route : 'neutral';
+            const cls=approved ? 'Approved' : route;
+            const lbl=approved ? (`Đã duyệt${route!=='neutral'?' ('+route+')':''}`) : (route==='neutral'?'Chưa chấm':route);
+            return el('span',null,{class:cls,title:`#${idx+1} · ${item.file_name} · ${lbl}`});
         }));
         slider.max=Math.max(0,items.length-1);
         slider.value=Math.max(0,active);
         slider.disabled=items.length<2;
+        if(counter)counter.textContent=items.length?`${active>=0?active+1:1} / ${items.length}`:'0 / 0';
         const activeItem=items[active];
         const route=activeItem&&resultFor(activeItem)?.scored&&resultFor(activeItem)?.suggested_route;
         slider.setAttribute('aria-valuetext',activeItem?activeItem.file_name+(route?' · '+route:''):'Chưa chọn khung ảnh');
         $('frame-name').value=S.cur?.item.image.file_name||'';
         $('frame-name').disabled=!items.length;
+        const listToggle=$('btn-frame-list-toggle');
+        if(listToggle)listToggle.disabled=!items.length;
         $('frame-names').replaceChildren(...items.map(item=>el('option',null,{value:item.file_name})));
         for(const id of ['frame-first','frame-back-five','btn-prev'])$(id).disabled=active<=0;
         for(const id of ['frame-last','frame-next-five','btn-next','frame-play'])$(id).disabled=!items.length||active>=items.length-1;
@@ -1126,10 +1154,36 @@
     $('frame-name').onkeydown=event=>{
         if(event.key==='Enter')event.target.blur();
     };
+    function setFrameListOpen(open){
+        const pop=$('image-list-popover'), btn=$('btn-frame-list-toggle');
+        if(!pop||!btn)return;
+        pop.hidden=!open;
+        btn.setAttribute('aria-expanded',open?'true':'false');
+        if(open){
+            const act=pop.querySelector('.image-tile[data-active="true"]');
+            if(act&&typeof act.scrollIntoView==='function')act.scrollIntoView({block:'nearest',inline:'center'});
+        }
+    }
+    const frameListBtn=$('btn-frame-list-toggle');
+    if(frameListBtn){
+        frameListBtn.onclick=event=>{
+            event.stopPropagation();
+            const pop=$('image-list-popover');
+            if(pop)setFrameListOpen(pop.hidden);
+        };
+    }
+    document.addEventListener('click',event=>{
+        const pop=$('image-list-popover'), btn=$('btn-frame-list-toggle');
+        if(!pop||pop.hidden)return;
+        if(pop.contains(event.target)||(btn&&btn.contains(event.target)))return;
+        setFrameListOpen(false);
+    });
+    document.addEventListener('keydown',event=>{
+        if(event.key==='Escape')setFrameListOpen(false);
+    });
     $('frame-play').onclick=()=>{
         if(frameTimer){stopFramePlayback();return;}
-        $('frame-play').textContent='Ⅱ';
-        $('frame-play').setAttribute('aria-pressed','true');
+        setPlayButtonIcon(true);
         const tick=async()=>{
             if(S.step!=='review'||S.busy||S.cur?.draft?.dirty){stopFramePlayback();return;}
             const index=S.order.indexOf(S.cur?.image_id)+1;
@@ -1322,11 +1376,37 @@
     let stoppingScore = false;
     const queueActive = job => ['queued','running','cancelling'].includes(job.status);
 
+    function syncTimelineScoring(text, job, active){
+        const tl=$('frame-timeline'), row=$('timeline-scoring-row'), txt=$('timeline-scoring-text'), tStop=$('btn-timeline-stop');
+        if(!tl)return;
+        if(active && job){
+            const pct=job.total>0?Math.max(6,Math.min(100,Math.round((job.done/job.total)*100))):15;
+            tl.classList.add('is-scoring');
+            tl.style.setProperty('--score-pct', pct+'%');
+        }else{
+            tl.classList.remove('is-scoring');
+            tl.style.removeProperty('--score-pct');
+        }
+        if(row && txt){
+            row.hidden=!text;
+            if(txt.textContent!==text)txt.textContent=text||'';
+        }
+        if(tStop){
+            tStop.hidden=!active;
+            tStop.disabled=!!(job && (job.status==='cancelling'||stoppingScore||S.stop));
+            tStop.textContent=(job && job.status==='queued')?'Huỷ lượt chờ':'Dừng';
+        }
+    }
+    if($('btn-timeline-stop'))$('btn-timeline-stop').onclick=()=>stopScoring().catch(report);
+
     function queuePanel(text,job){
         const panel=$('scoring-queue-progress'),bar=panel.querySelector('progress');
-        panel.hidden=false;
+        const active=!!(job && queueActive(job));
+        const onReview=(S.step==='review');
+        panel.hidden=onReview;
         if($('scoring-status').textContent!==text)$('scoring-status').textContent=text;
         if(job){bar.max=job.total;bar.value=job.done;}else bar.removeAttribute('value');
+        syncTimelineScoring(text, job, active);
     }
 
     function renderScoringJob(job){
@@ -1377,10 +1457,15 @@
         try{
             job ||= await api(queueUrl+'/'+request.id+'?summary=true');
             renderScoringJob(job);
+            let lastSyncedDone=job.done||0;
             while(queueActive(job)){
                 await new Promise(resolve=>setTimeout(resolve,850));
                 job=await api(queueUrl+'/'+job.id+'?summary=true');
                 renderScoringJob(job);
+                if((job.done||0)>lastSyncedDone && contextKey()===request.context){
+                    lastSyncedDone=job.done||0;
+                    reloadSummary().catch(()=>{});
+                }
             }
         }catch(error){
             $('btn-resume-queue').hidden=false;
@@ -1449,6 +1534,7 @@
             }));
         }catch(error){
             $('scoring-queue-progress').hidden=true;
+            syncTimelineScoring('',null,false);
             stop.hidden=true;
             throw error;
         }finally{submittingScore=false;}
@@ -1679,7 +1765,24 @@
     document.addEventListener('click',event=>{if(!event.target.closest('[data-studio-menu]'))closeStudioMenus();});
     window.addEventListener('resize',()=>studioMenus.forEach(fitStudioMenu));
     let previousChoice=[source(),selectedMethod(),pipeline()];
-    for(const id of ['source','scoring-method','prelabel-pipeline'])$(id).addEventListener('change',()=>run(async()=>{await changeSourceOrMethod(previousChoice);previousChoice=[source(),selectedMethod(),pipeline()];}));
+    const scoringConfigMenu=$('scoring-config-menu'), saveScoringConfigBtn=$('btn-save-scoring-config');
+    if(scoringConfigMenu && saveScoringConfigBtn){
+        $('source').addEventListener('change',()=>syncPipeline());
+        saveScoringConfigBtn.addEventListener('click',()=>{
+            scoringConfigMenu.open=false;
+            if(source()===previousChoice[0] && selectedMethod()===previousChoice[1] && pipeline()===previousChoice[2])return;
+            run(async()=>{await changeSourceOrMethod(previousChoice);previousChoice=[source(),selectedMethod(),pipeline()];});
+        });
+        document.addEventListener('click',event=>{
+            if(!scoringConfigMenu.open)return;
+            if(scoringConfigMenu.contains(event.target))return;
+            $('source').value=previousChoice[0];$('scoring-method').value=previousChoice[1];$('prelabel-pipeline').value=previousChoice[2];
+            syncPipeline();
+            scoringConfigMenu.open=false;
+        });
+    }else{
+        for(const id of ['source','scoring-method','prelabel-pipeline'])$(id).addEventListener('change',()=>run(async()=>{await changeSourceOrMethod(previousChoice);previousChoice=[source(),selectedMethod(),pipeline()];}));
+    }
     history.replaceState({...history.state,studioStep:S.step},'');
     async function navigateStudio(step){
         if(step===S.step)return;

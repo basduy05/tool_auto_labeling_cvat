@@ -61,6 +61,19 @@
     'sparkles': '<path d="M12 2.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2 2-5.5z" fill="#fbbf24" stroke="#000" stroke-width="1.9" stroke-linejoin="round"/><path d="M18.5 15l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" fill="#93c5fd" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>',
     'book': '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 21.5V5.5z" fill="#fef08a" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 1.5V5.5z" fill="#dbeafe" stroke="#000" stroke-width="2" stroke-linejoin="round"/>',
     'logout': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" fill="#fee2e2" stroke="#991b1b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><polyline points="15 17 20 12 15 7" fill="none" stroke="#991b1b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="20" y1="12" x2="9" y2="12" stroke="#991b1b" stroke-width="2.2" stroke-linecap="round"/>',
+
+    /* Playback & Review Controls (CVAT-style crisp SVG) */
+    'skip-start': '<rect x="4" y="5" width="2.8" height="14" rx="1" fill="currentColor"/><polygon points="19 5.5 9.5 12 19 18.5" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
+    'rewind': '<polyline points="12.5 6 6.5 12 12.5 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><polyline points="18.5 6 12.5 12 18.5 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    'chev-l': '<polyline points="15.5 5.5 8.5 12 15.5 18.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    'play': '<polygon points="6.5 4.5 19.5 12 6.5 19.5" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+    'pause': '<rect x="6" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"/>',
+    'chev-r': '<polyline points="8.5 5.5 15.5 12 8.5 18.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    'chev-d': '<polyline points="5.5 8.5 12 15.5 18.5 8.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    'fast-fwd': '<polyline points="5.5 6 11.5 12 5.5 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><polyline points="11.5 6 17.5 12 11.5 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    'skip-end': '<polygon points="5 5.5 14.5 12 5 18.5" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><rect x="17.2" y="5" width="2.8" height="14" rx="1" fill="currentColor"/>',
+    'history': '<path d="M3.5 12a8.5 8.5 0 1 0 2.3-5.8" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round"/><polyline points="3.5 4 3.5 8.5 8 8.5" fill="#fef08a" stroke="#000" stroke-width="1.9" stroke-linejoin="round"/><polyline points="12 7.5 12 12 15.2 13.8" fill="none" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+    'filter': '<polygon points="3 4.5 21 4.5 14 12.5 14 19 10 20.5 10 12.5 3 4.5" fill="#dbeafe" stroke="#000" stroke-width="2" stroke-linejoin="round"/>',
   };
 
   function ensureSprite() {
