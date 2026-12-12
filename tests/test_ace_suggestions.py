@@ -1,5 +1,6 @@
 """Accepting PAL5 suggestions is explicit, snapshot-bound and changes drafts only."""
 import io
+from zipfile import ZipFile
 
 from PIL import Image
 import pytest
@@ -119,6 +120,53 @@ def test_invalid_replacement_leaves_saved_labels_and_revision_intact(suggested):
     assert error.value.code == "DS_INVALID_LABEL"
     assert DS.input_details(root, dataset) == original
     assert DS.input_annotation(root, dataset, 0) == raw
+
+
+def test_demo_inputs_are_reused_and_review_results_are_private(roles, monkeypatch):
+    runtime, image, _, _ = roles
+    root = runtime.root
+    sample_dir = root / DS.SAMPLE_DIR
+    sample_dir.mkdir(parents=True)
+    monkeypatch.setattr(DS, "DEMO_WORK", root / "demo-work")
+    labels = b'<annotations><image name="sample.png"><box label="car" xtl="10" ytl="10" xbr="40" ybr="50"/></image></annotations>'
+    with ZipFile(sample_dir / DS.SAMPLES["a"][0], "w") as archive:
+        archive.writestr("sample.png", image)
+        archive.writestr("annotations.xml", labels)
+    token = DS.demo_actor.set("user:first")
+    try:
+        first = DS.input_details(root, "demo_a", owner="user:first", is_admin=True)
+        assert first["dataset_id"] == "demo_a" and not first["can_edit"]
+        assert first == DS.input_details(root, "demo_a", owner="user:first", is_admin=True)
+        assert DS.list_datasets(root, owner="user:first") == []
+        assert not DS.ds_dir(root, "demo_a").exists()
+        result = DS.process_item(root, "demo_a", "sample", "annotation", scoring_method="annotation")
+        first_image = DS.image_file(root, "demo_a", "sample")
+        assert result["result_id"]
+    finally:
+        DS.demo_actor.reset(token)
+    token = DS.demo_actor.set("user:second")
+    try:
+        assert DS.get_item(root, "demo_a", "sample")["results"] == {}
+        assert DS.image_file(root, "demo_a", "sample") == first_image
+    finally:
+        DS.demo_actor.reset(token)
+
+
+def test_dataset_delete_checks_ownership_and_never_removes_demo(roles, monkeypatch):
+    runtime, image, _, _ = roles
+    monkeypatch.setattr(DS, "TRASH", runtime.root / "trash")
+    result = DS.create_dataset(runtime.root, "bdd10_round5", [("sample.png", image)], owner="user:one")
+    dataset = result["dataset"]["dataset_id"]
+    assert DS.list_datasets(runtime.root, owner="user:one")[0]["can_delete"]
+    assert not DS.list_datasets(runtime.root, owner="user:two")[0]["can_delete"]
+    for dataset_id, actor in [(dataset, "user:two"), ("demo_a", "user:one")]:
+        with pytest.raises(DS.AR.ReviewError) as error:
+            DS.delete_owned(runtime.root, dataset_id, actor)
+        assert error.value.code == "DS_DELETE_FORBIDDEN"
+    DS.delete_owned(runtime.root, dataset, "user:one")
+    DS.delete_owned(runtime.root, dataset, "user:one")
+    assert DS.list_datasets(runtime.root, owner="user:one") == []
+    assert (DS.TRASH / dataset / "images" / "sample.png").read_bytes() == image
 
 
 def test_review_summary_exposes_approval_from_another_scoring_method(suggested):

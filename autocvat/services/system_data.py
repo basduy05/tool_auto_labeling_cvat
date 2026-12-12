@@ -24,7 +24,7 @@ MAX_ZIP_BYTES = 64 * 1024 * 1024
 MAX_EXPANDED_BYTES = 256 * 1024 * 1024
 BACKUP_SECONDS = 2 * 60 * 60
 BACKUP_POINTER = "autocvat:backup:current"
-DATA_FOLDERS = ("ace_datasets", "ace_xml_sessions", "ace_ops_sessions")
+DATA_FOLDERS = ("ace_datasets", "ace_xml_sessions", "ace_ops_sessions", "ace_demo_work", "ace_dataset_trash")
 VALID_KEY = re.compile(r"autocvat_qr:[a-zA-Z0-9_:-]{1,160}")
 backing_up = threading.Lock()
 
@@ -178,7 +178,7 @@ def import_archive(root, content, *, detailed=False):
             groups.add(parts[:3])
         snapshot = _checked_database(archive)
         for group in groups:
-            if group[1] != "ace_datasets":
+            if group[1] not in ("ace_datasets", "ace_dataset_trash"):
                 continue
             folder = Path(staging, *group)
             manifest = json.loads((folder / "dataset.json").read_text(encoding="utf-8"))

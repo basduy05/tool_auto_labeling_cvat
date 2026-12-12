@@ -32,14 +32,6 @@ APP_FILES['annotation-classes.js'] = ('web_client/src/shared/annotation-classes.
 APP_FILES['preview-viewport.js'] = ('web_client/src/shared/preview-viewport.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['box-choice.js'] = ('web_client/src/shared/box-choice.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['fflate-0.8.4.js'] = ('web_client/ace_app/vendor/fflate-0.8.4.js', 'application/javascript; charset=utf-8')
-# Use each sample's packaged annotation timestamp, recorded in Vietnam time.
-SAMPLES = {
-    "bdd10": ("autocvat-bdd10-demo.zip", "AutoCVAT BDD10 · 20 ảnh", 20, "2026-12-11T16:09:08+07:00"),
-    "a": ("A_Ban_ngay_10_anh.zip", "A · Ban ngày", 10, "2026-12-12T19:19:26+07:00"),
-    "b": ("B_Chang_vang_10_anh.zip", "B · Chạng vạng", 10, "2026-12-12T19:19:26+07:00"),
-    "c": ("C_Ban_dem_10_anh.zip", "C · Ban đêm", 10, "2026-12-12T19:19:26+07:00"),
-}
-SAMPLE_DIR = Path("web_client/ace_app/samples")
 for _font in ('manrope-latin.woff2','manrope-vietnamese.woff2'):
     APP_FILES[_font] = ('web_client/landing/static/fonts/' + _font, 'font/woff2')
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
@@ -89,6 +81,14 @@ def bind(_autocvat):
             if not await _autocvat.run_in_threadpool(LC.has_studio_access, cookie):
                 return _autocvat.JSONResponse({"detail": {"error_code": "SESSION_ENDED",
                     "message": "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại."}}, status_code=401)
+        if path.startswith("/m31/ace/ds/demo_"):
+            identity = await dataset_identity(request)
+            request.state.dataset_identity = identity
+            token = DS.demo_actor.set(identity[0] or "local")
+            try:
+                return await call_next(request)
+            finally:
+                DS.demo_actor.reset(token)
         return await call_next(request)
 
     def fail(err: AR.ReviewError):
@@ -110,9 +110,12 @@ def bind(_autocvat):
             fail(err)
 
     async def dataset_identity(request):
+        if hasattr(request.state, "dataset_identity"):
+            return request.state.dataset_identity
         cookie = request.headers.get("cookie") or ""
-        if not cookie:
-            return None, False
+        if not (LC.USER_COOKIE in request.cookies or LC.ADMIN_COOKIE in request.cookies):
+            hosted = os.environ.get("SPACE_ID") or os.environ.get("HF_SPACE_ID")
+            return (None if hosted else "local"), False
 
         def resolve():
             state = LC.STORE.load()
@@ -185,11 +188,14 @@ def bind(_autocvat):
                 raise _autocvat.HTTPException(400, "Danh sách ảnh không hợp lệ")
             ids = list(dict.fromkeys(ids))
         dataset_id = str(body.get("dataset_id") or "")
+        token = DS.demo_actor.set(f"{owner['kind']}:{owner['id']}")
         try:
             async with input_locks[dataset_id]:
                 return await queue.submit(owner, dataset_id, ids, body)
         except AR.ReviewError as error:
             fail(error)
+        finally:
+            DS.demo_actor.reset(token)
 
     @app.get("/api/scoring-queue")
     @app.get("/api/admin/scoring-queue")
@@ -304,7 +310,7 @@ def bind(_autocvat):
             return await call(DS.create_dataset, repo_root, profile, files, name, owner=owner)
         demo_source = form.get("demo_source")
         created = await call(DS.create_dataset, repo_root, profile, files, name, strict_input=True, owner=owner,
-                             demo_source=demo_source if demo_source in SAMPLES else None)
+                             demo_source=demo_source if demo_source in DS.SAMPLES else None)
         created["inputs"] = await call(DS.input_details, repo_root, created["dataset"]["dataset_id"], owner=owner, is_admin=is_admin)
         return created
 
@@ -315,24 +321,24 @@ def bind(_autocvat):
 
     @app.get("/m31/ace/ds/samples")
     async def ace_ds_samples():
-        return {"samples": [{"key": key, "name": name, "n_images": count, "created_at": created}
-                            for key, (_, name, count, created) in SAMPLES.items()]}
+        return {"samples": [{"key": key, "dataset_id": f"demo_{key}", "name": name, "n_images": count, "created_at": created}
+                            for key, (_, name, count, created) in DS.SAMPLES.items()]}
 
     @app.get("/m31/ace/ds/samples/{sample}/preview")
     async def ace_ds_sample_preview(sample: str):
-        info = SAMPLES.get(sample)
+        info = DS.SAMPLES.get(sample)
         if info is None:
             raise _autocvat.HTTPException(404, "Không tìm thấy bộ dữ liệu mẫu")
-        content = await call(_sample_preview, repo_root / SAMPLE_DIR / info[0])
+        content = await call(_sample_preview, repo_root / DS.SAMPLE_DIR / info[0])
         return _autocvat.Response(content=content, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
     @app.get("/m31/ace/ds/samples/{sample}")
     async def ace_ds_sample(sample: str):
-        info = SAMPLES.get(sample)
+        info = DS.SAMPLES.get(sample)
         if info is None:
             raise _autocvat.HTTPException(404, "Không tìm thấy bộ dữ liệu mẫu")
         filename = info[0]
-        return _autocvat.FileResponse(repo_root / SAMPLE_DIR / filename,
+        return _autocvat.FileResponse(repo_root / DS.SAMPLE_DIR / filename,
                                      media_type="application/zip", filename=filename)
 
     @app.post('/m31/ace/ds/from-cvat')
@@ -344,6 +350,15 @@ def bind(_autocvat):
     @app.get("/m31/ace/ds/{dataset_id}")
     async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None, prelabel_pipeline: str = None):
         return await call(DS.summary, repo_root, dataset_id, route, source,scoring_method=scoring_method, prelabel_pipeline=prelabel_pipeline)
+
+    @app.delete("/m31/ace/ds/{dataset_id}", status_code=204)
+    async def ace_ds_delete(dataset_id: str, request: _autocvat.Request):
+        owner, _ = await dataset_identity(request)
+        async with input_locks[dataset_id]:
+            if any(job["dataset_id"] == dataset_id and job["status"] in ACTIVE for job in queue.jobs.values()):
+                fail(DS._err(409, "DS_INPUT_BUSY", "Chờ hoặc dừng lượt chấm của bộ dữ liệu trước khi xóa."))
+            await call(DS.delete_owned, repo_root, dataset_id, owner)
+        return _autocvat.Response(status_code=204)
 
     @app.get("/m31/ace/ds/{dataset_id}/inputs")
     async def ace_ds_inputs(dataset_id: str, request: _autocvat.Request):
@@ -421,7 +436,7 @@ def bind(_autocvat):
                 request_device.reset(token)
             return result
 
-        async with queue.slot:
+        async with input_locks[dataset_id], queue.slot:
             return await call(process)
 
     @app.put("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")

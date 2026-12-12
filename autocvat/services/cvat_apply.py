@@ -564,11 +564,13 @@ def _apply_existing(root, pl, j, jp, client: Client) -> Dict[str, Any]:
 
 def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
     t = pl["target"]
+    dataset_id = pl["dataset_id"]
+    directory, dataset, _ = DS._dataset(root, dataset_id)
     body: Dict[str, Any] = {"name": t["task_name"]}
     if t.get("project_id"):
         body["project_id"] = t["project_id"]
     else:
-        rt = AR.runtime_for(root, DS._read(DS.ds_dir(root, pl["dataset_id"]) / "dataset.json")["profile"])
+        rt = AR.runtime_for(root, dataset["profile"])
         body["labels"] = [{"name": c, "type": "rectangle"} for c in rt.manifest.get("class_names") or []]
     try:
         task = client.req("POST", "/api/tasks", write=True, json=body)
@@ -579,13 +581,11 @@ def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
                error_code=exc.code, error_stage="create_task"); return j
     task_id = int(task["id"])
     _phase(jp, j, "task_created", f"Đã tạo Task #{task_id}; đang tải ảnh lên.", task_id=task_id)
-    d = DS.ds_dir(root, pl["dataset_id"])
-    ds = DS._read(d / "dataset.json")
-    by_id = {i["image_id"]: i for i in ds["images"]}
+    by_id = {i["image_id"]: i for i in dataset["images"]}
     files = []
     for k, it in enumerate(pl["items"]):
         im = by_id[it["image_id"]]
-        files.append((f"client_files[{k}]", (im["file_name"], (d / "images" / im["stored"]).read_bytes())))
+        files.append((f"client_files[{k}]", (im["file_name"], DS._image_path(root, dataset_id, im, directory).read_bytes())))
     try:
         upload = client.req("POST", f"/api/tasks/{task_id}/data", write=True, files=files,
                    data={"image_quality": 95, "sorting_method": "natural"}, timeout=600)

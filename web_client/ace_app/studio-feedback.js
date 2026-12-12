@@ -10,7 +10,7 @@
   const cancel = $('studio-feedback-cancel');
   const templateButton = $('studio-feedback-template');
   const banner = $('studio-error-report');
-  const tabs = { import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
+  const tabs = { datasets: 'Chọn dữ liệu', import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
   let submission, lastError, sending = false, claiming = false;
   const reportPrompts = {
     QUEUE_SCORING_ERROR: 'Lượt chấm: [Ảnh đầu tiên bị lỗi, nguồn nhãn và số ảnh bị ảnh hưởng]',
@@ -127,6 +127,7 @@
   $('btn-studio-feedback').onclick = () => manual('feedback');
   $('btn-studio-report').onclick = () => manual('error');
   $('btn-report-detected').onclick = () => { if (lastError) open('error', lastError); };
+  $('btn-dismiss-detected').onclick = () => { banner.hidden = true; };
   templateButton.onclick = () => {
     if (sending || submission?.kind !== 'error') return;
     const template = reportTemplate(submission.context);

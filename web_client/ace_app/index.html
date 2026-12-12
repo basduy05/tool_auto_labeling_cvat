@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=31">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=32">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -79,7 +79,17 @@
 
   <main>
     <span id="page-title" hidden>Nhập dữ liệu</span><span id="server" hidden></span>
-    <div id="global-status" class="global-status" role="status" aria-live="polite" hidden></div>
+    <aside class="studio-toasts" aria-label="Thông báo Studio">
+      <div id="global-status" class="global-status" hidden>
+        <span id="global-status-text" role="status" aria-live="polite"></span>
+        <button id="btn-dismiss-status" type="button" aria-label="Đóng thông báo"><i data-ic="x-circle"></i></button>
+      </div>
+      <div id="studio-error-report" class="studio-error-report" hidden>
+        <span id="studio-error-summary" role="alert"></span>
+        <button type="button" id="btn-report-detected">Báo lỗi</button>
+        <button type="button" id="btn-dismiss-detected" aria-label="Đóng báo lỗi"><i data-ic="x-circle"></i></button>
+      </div>
+    </aside>
     <div id="scoring-queue-progress" class="scoring-progress" hidden>
       <div class="row scoring-progress-head">
         <span id="scoring-status" role="status"></span>
@@ -89,10 +99,6 @@
       <progress aria-label="Tiến trình chấm điểm"></progress>
       <details id="scoring-errors" hidden><summary>Ảnh gặp lỗi</summary><ul></ul></details>
     </div>
-    <div id="studio-error-report" class="studio-error-report" role="alert" hidden>
-      <span id="studio-error-summary"></span><button type="button" id="btn-report-detected">Báo lỗi</button>
-    </div>
-
     <div id="page-datasets" class="page">
       <section class="card upload-card dataset-step-card dataset-library" aria-labelledby="dataset-library-title">
         <div class="section-heading">
@@ -122,6 +128,10 @@
           <div><span class="step-label">BƯỚC 01</span><h2>Thêm bộ dữ liệu của bạn</h2></div>
           <button id="btn-cancel-intake" type="button" data-action><i data-ic="x-circle"></i> Hủy</button>
         </div>
+        <div id="dataset-intake-empty" class="row" hidden>
+          <button type="button" data-open-import>Mở thư viện</button>
+          <button id="btn-create-from-intake" type="button" class="primary"><i data-ic="plus"></i> Tạo dữ liệu</button>
+        </div>
         <div id="dataset-pick-panel" class="drop-zone">
           <span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span>
           <strong>Kéo thả tệp, ZIP hoặc thư mục vào đây</strong>
@@ -139,7 +149,6 @@
         <div id="dataset-pick-actions" class="row dataset-pick-actions">
           <button id="btn-prepare-dataset" type="button" class="primary" data-action disabled><i data-ic="upload"></i> Tải dữ liệu</button>
         </div>
-        <p id="upload-status" class="note" role="status" hidden></p>
         <form id="dataset-name-form" class="dataset-name-form" hidden>
           <label>Tên bộ dữ liệu<input id="dataset-name" type="text" maxlength="120" placeholder="Nhập tên bộ dữ liệu" required></label>
           <div class="row">
@@ -149,11 +158,14 @@
             <button id="btn-change-labels" data-action type="button" hidden>Thay tệp nhãn</button>
             <button id="btn-upload" data-action type="submit" class="primary" disabled><i data-ic="check"></i> Xác nhận dữ liệu</button>
           </div>
-          <div class="dataset-save-progress" id="dataset-save-progress" hidden>
-            <progress id="upload-progress" max="100" aria-label="Tiến trình lưu bộ dữ liệu"></progress>
-            <p id="upload-progress-label" class="note" role="status"></p>
-          </div>
         </form>
+        <div class="dataset-save-progress" id="dataset-save-progress" hidden>
+          <div class="dataset-progress-row">
+            <progress id="upload-progress" max="100" aria-label="Tiến trình nạp dữ liệu"></progress>
+            <span id="upload-progress-percent" aria-hidden="true">0%</span>
+          </div>
+          <p id="upload-progress-label" class="note" role="status"></p>
+        </div>
         <div id="dataset-input-summary" class="upload-inputs" hidden>
           <section class="upload-input"><h3>1. Image <span>Ảnh</span></h3>
             <button id="dataset-image-card" class="dataset-input-card" type="button" aria-haspopup="dialog" disabled>
@@ -325,7 +337,6 @@
             </div>
           </div>
         </div>
-        <p id="transfer-error" class="transfer-error" role="alert" hidden></p>
         <div id="plan" class="transfer-plan"></div>
         <div class="transfer-confirm" hidden>
           <button id="btn-apply" data-action type="button" class="primary" disabled>Xác nhận gửi sang CVAT</button>
@@ -430,7 +441,7 @@
   </div>
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
-<script src="/static/icons.js?v=7"></script>
+<script src="/static/icons.js?v=8"></script>
 <dialog id="studio-feedback-dialog" class="review-dialog studio-feedback-dialog" aria-labelledby="studio-feedback-title">
   <form id="studio-feedback-form">
     <div class="section-heading"><h2 id="studio-feedback-title">Góp ý</h2></div>
@@ -454,8 +465,8 @@
 <script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=7"></script>
 <script src="/static/scoring-queue.js?v=4"></script>
-<script src="/m31/ace/app/studio-telemetry.js?v=11"></script>
-<script src="/m31/ace/app/studio-feedback.js?v=4"></script>
+<script src="/m31/ace/app/studio-telemetry.js?v=12"></script>
+<script src="/m31/ace/app/studio-feedback.js?v=5"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
@@ -465,7 +476,7 @@
   <p><mark id="dataset-preview-label-totals" class="dataset-file-label-count" hidden></mark></p>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=15"></script>
+<script src="/m31/ace/app/app.js?v=16"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
 </body>
 </html>

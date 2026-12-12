@@ -296,7 +296,7 @@
 
   // 5. Observe client-side status / error boxes (2s cooldown so repeated failures are always captured)
   function watchStatusBoxes() {
-    const ids = ['global-status', 'upload-status', 'draft-status', 'draft-save-feedback', 'transfer-error', 'apply-status'];
+    const ids = ['global-status', 'studio-error-report', 'dataset-label-error', 'draft-status', 'draft-save-feedback', 'apply-status'];
     const lastSent = {};
     ids.forEach((id) => {
       const el = document.getElementById(id);

@@ -23,8 +23,7 @@ class ScoringQueue:
         self.tasks = {}
 
     def _metadata(self, dataset_id, ids, options):
-        directory = DS.ds_dir(self.root, dataset_id)
-        dataset = DS._read(directory / "dataset.json")
+        _, dataset, _ = DS._dataset(self.root, dataset_id)
         images = {i["image_id"]: {"id": i["image_id"], "name": i["file_name"],
                                   "width": i.get("width"), "height": i.get("height")} for i in dataset["images"]}
         pending = list(images) if ids is None else ids

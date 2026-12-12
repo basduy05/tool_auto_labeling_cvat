@@ -18,10 +18,12 @@ import threading
 import time
 import uuid
 import xml.etree.ElementTree as ET
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from zipfile import ZipFile
 
 from autocvat.services import ace_pipeline as PIPE
 from autocvat.services import ace_review as AR
@@ -35,12 +37,24 @@ from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.zip_ingest import _normalize_class_name, extract_zip_safely
 
 STORE = Path("runs") / "ace_datasets"
+TRASH = Path("runs") / "ace_dataset_trash"
+DEMO_WORK = Path("runs") / "ace_demo_work"
+SAMPLE_DIR = Path("web_client/ace_app/samples")
+# Sample times come from the packaged annotations, recorded in Vietnam time.
+SAMPLES = {
+    "bdd10": ("autocvat-bdd10-demo.zip", "AutoCVAT BDD10 · 20 ảnh", 20, "2026-12-11T16:09:08+07:00"),
+    "a": ("A_Ban_ngay_10_anh.zip", "A · Ban ngày", 10, "2026-12-12T19:19:26+07:00"),
+    "b": ("B_Chang_vang_10_anh.zip", "B · Chạng vạng", 10, "2026-12-12T19:19:26+07:00"),
+    "c": ("C_Ban_dem_10_anh.zip", "C · Ban đêm", 10, "2026-12-12T19:19:26+07:00"),
+}
+demo_actor = ContextVar("ace_demo_actor", default="local")
 SCHEMA = "m31.ace.dataset.v1"
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 ANN_EXTS = {".json", ".xml", ".txt", ".jsonl"}
 SOURCES = ("annotation", "detector")
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
 _LOCKS: Dict[str, Any] = {}
+_DEMO_INPUT_CACHE = TemporaryDirectory(prefix="autocvat-demo-inputs-")
 
 
 def _now() -> str:
@@ -67,6 +81,9 @@ def _read(path: Path) -> Any:
 
 
 def ds_dir(root: Path, dataset_id: str) -> Path:
+    if is_demo(dataset_id):
+        actor = _sha(demo_actor.get().encode())[:32]
+        return data_folder(root, DEMO_WORK) / actor / dataset_id
     if not re.fullmatch(r"ds_[0-9]{8}-[0-9]{6}_[0-9a-f]{6}", str(dataset_id or "")):
         raise _err(400, "DS_BAD_ID", "dataset_id không hợp lệ")
     d = data_folder(root, STORE) / dataset_id
@@ -78,6 +95,42 @@ def ds_dir(root: Path, dataset_id: str) -> Path:
 def _lock(dataset_id: str):
     # Bulk approvals call save_draft inside the same dataset transaction.
     return _LOCKS.setdefault(dataset_id, threading.RLock())
+
+
+def is_demo(dataset_id: str) -> bool:
+    return isinstance(dataset_id, str) and dataset_id.startswith("demo_") and dataset_id[5:] in SAMPLES
+
+
+def _input_dir(root: Path, dataset_id: str, work: Path) -> Path:
+    if not is_demo(dataset_id):
+        return work
+    source, name, _, created = SAMPLES[dataset_id[5:]]
+    base = Path(_DEMO_INPUT_CACHE.name) / _sha(str(root.resolve()).encode())[:20]
+    directory = base / dataset_id
+    if (directory / "dataset.json").is_file():
+        return directory
+    with _lock("sample:" + dataset_id):
+        if (directory / "dataset.json").is_file():
+            return directory
+        base.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix=".sample-", dir=base) as tmp:
+            stage = Path(tmp) / "inputs"
+            with ZipFile(root / SAMPLE_DIR / source) as archive:
+                files = [(item.filename, archive.read(item)) for item in archive.infolist() if not item.is_dir()
+                         and Path(item.filename).suffix.lower() in IMAGE_EXTS | {".xml", ".zip"}]
+            dataset, _ = create_dataset(root, "bdd10_round5", files, name, strict_input=True, staging=stage)
+            dataset.update(dataset_id=dataset_id, created_at=created, demo_source=dataset_id[5:])
+            _write(stage / "dataset.json", dataset)
+            try:
+                stage.rename(directory)
+            except OSError:
+                if not (directory / "dataset.json").is_file():
+                    raise
+    return directory
+
+
+def _image_path(root: Path, dataset_id: str, image: dict, work: Path) -> Path:
+    return _input_dir(root, dataset_id, work) / "images" / image["stored"]
 
 
 def _safe_name(name: str) -> str:
@@ -440,14 +493,36 @@ def list_datasets(root: Path, *, owner=None) -> List[Dict[str, Any]]:
                     "n_images": len(ds["images"]), "annotation_format": ds["annotation"]["format"],
                     "cover_image_id": next((image["image_id"] for image in ds["images"]), None),
                     "revision": ds.get("inputs_revision", "original"),
+                    "can_delete": bool(owned and owned == owner),
                     "scope": "mine" if owned and owned == owner else "existing", "demo_source": ds.get("demo_source")})
     return out
 
 
+def delete_owned(root: Path, dataset_id: str, owner: Optional[str]) -> None:
+    with _lock(dataset_id):
+        if is_demo(dataset_id):
+            raise _err(403, "DS_DELETE_FORBIDDEN", "Chỉ được xóa bộ dữ liệu do chính bạn tạo.")
+        trash = data_folder(root, TRASH)
+        try:
+            directory = ds_dir(root, dataset_id)
+        except AR.ReviewError as error:
+            if error.code == "DS_NOT_FOUND":
+                archived = trash / dataset_id / "dataset.json"
+                if archived.is_file() and owner and _read(archived).get("owner") == owner:
+                    return
+            raise
+        stored_owner = _read(directory / "dataset.json").get("owner")
+        if not owner or stored_owner != owner:
+            raise _err(403, "DS_DELETE_FORBIDDEN", "Chỉ được xóa bộ dữ liệu do chính bạn tạo.")
+        trash.mkdir(parents=True, exist_ok=True)
+        directory.rename(trash / dataset_id)
+
+
 def _dataset(root: Path, dataset_id: str) -> Tuple[Path, Dict[str, Any], Dict[str, Any]]:
     d = ds_dir(root, dataset_id)
-    ds = _read(d / "dataset.json")
-    ann_path = d / ds.get("annotations_file", "annotations_original.json")
+    inputs = _input_dir(root, dataset_id, d)
+    ds = _read(inputs / "dataset.json")
+    ann_path = inputs / ds.get("annotations_file", "annotations_original.json")
     if _sha(ann_path.read_bytes()) != ds["annotation"]["original_sha256"]:
         raise _err(409, "DS_ORIGINAL_CHANGED", "annotations_original.json đã bị thay đổi ngoài tool; không dùng tiếp")
     return d, ds, _read(ann_path)
@@ -458,11 +533,11 @@ def image_file(root: Path, dataset_id: str, image_id: str) -> Path:
     im = next((i for i in ds["images"] if i["image_id"] == image_id), None)
     if im is None:
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
-    return d / "images" / im["stored"]
+    return _image_path(root, dataset_id, im, d)
 
 
 def _can_edit(dataset, owner, is_admin):
-    return is_admin or not dataset.get("owner") or dataset["owner"] == owner
+    return not is_demo(dataset["dataset_id"]) and (is_admin or not dataset.get("owner") or dataset["owner"] == owner)
 
 
 def input_details(root: Path, dataset_id: str, *, owner=None, is_admin=False) -> dict:
@@ -475,7 +550,7 @@ def input_details(root: Path, dataset_id: str, *, owner=None, is_admin=False) ->
     if files is None:
         files = [{"id": 0, "name": "annotations.xml", "reconstructed": True}] if annotations else []
     images = [{**row, "has_annotation": row["image_id"] in annotations,
-               "size": row["size"] if "size" in row else (directory / "images" / row["stored"]).stat().st_size}
+               "size": row["size"] if "size" in row else _image_path(root, dataset_id, row, directory).stat().st_size}
               for row in dataset["images"]]
     return {"dataset_id": dataset_id, "name": dataset["name"], "images": images,
             "annotation_files": files, "input_classes": classes, "validation": dataset["validation"],
@@ -495,7 +570,7 @@ def input_annotation(root: Path, dataset_id: str, file_id: int):
     if selected is None:
         raise _err(404, "DS_INPUT_MISSING", "Không tìm thấy tệp nhãn")
     raw_directory = dataset.get("input_annotation_dir", "input_annotations")
-    return selected["name"], (directory / raw_directory / str(file_id)).read_bytes()
+    return selected["name"], (_input_dir(root, dataset_id, directory) / raw_directory / str(file_id)).read_bytes()
 
 
 def update_inputs(root, dataset_id, name, files, keep_images, keep_labels, revision, *, owner, is_admin):
@@ -575,6 +650,8 @@ def update_inputs(root, dataset_id, name, files, keep_images, keep_labels, revis
 # ---------------------------------------------------------------- per-image processing
 def _item_key(d, image_id, dataset=None):
     if dataset is None:
+        if is_demo(d.name):
+            return image_id
         dataset = _read(d / "dataset.json")
     version = dataset.get("item_versions", {}).get(image_id)
     return f"{image_id}__{version}" if version else image_id
@@ -723,7 +800,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
             if ann is not None and (selected_method in ('reference', 'annotation') or rec is None):
                 try:
                     mark_stage("read_image")
-                    pixels = (d / "images" / image["stored"]).read_bytes()
+                    pixels = _image_path(root, dataset_id, image, d).read_bytes()
                     mark_stage("score_annotation")
                     if selected_method in ('reference', 'annotation'):
                         from autocvat.services import annotation_review as ANN
@@ -747,7 +824,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         mark_stage("decode_image")
         import cv2
         import numpy as np
-        data = (d / "images" / image["stored"]).read_bytes()
+        data = _image_path(root, dataset_id, image, d).read_bytes()
         img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise _err(400, "DS_IMAGE_UNREADABLE", "Không giải mã được ảnh")
@@ -774,7 +851,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                            "elapsed_ms": round((time.perf_counter() - started) * 1000)}
     mark_stage("save_result")
     with _lock(dataset_id):
-        latest = _read(d / "dataset.json")
+        latest = ds if is_demo(dataset_id) else _read(d / "dataset.json")
         if item_key != _item_key(d, image_id, latest) or not any(i["image_id"] == image_id for i in latest["images"]):
             raise _err(409, "DS_STALE_INPUT", "Ảnh hoặc nhãn đã thay đổi trong lúc chấm. Hãy chấm lại ảnh.")
         _write(path, body)
