@@ -1081,7 +1081,7 @@ main { padding: 4px 0 24px; }
 .studio-step-head { padding: 24px 26px; }
 .studio-step-head .note, #transfer-dataset-title { margin: 5px 0 0; }
 .package-actions { margin-block: 0 16px; flex-wrap: wrap; }
-.dataset-library-filters { flex-wrap: wrap; margin: 0 0 14px; }
+.dataset-library-toolbar { margin-bottom: 14px; }
 .dataset-library-filters button[aria-pressed="true"] { background: var(--yellow); }
 .dataset-library-grid { --dataset-columns: 4; display: grid; grid-template-columns: repeat(var(--dataset-columns), minmax(0, 1fr)); gap: 15px; }
 .dataset-library-entry { position: relative; min-width: 0; }
@@ -1096,7 +1096,7 @@ main { padding: 4px 0 24px; }
 .dataset-library-caption { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 10px; }
 .dataset-library-caption strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .dataset-library-caption time { display: grid; gap: 2px; font-size: 11px; white-space: nowrap; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-.dataset-library-pager { justify-content: flex-end; margin-top: 16px; }
+.dataset-library-pager { justify-content: flex-end; margin-inline-start: auto; }
 .dataset-library-pager button { min-width: 40px; }
 .dataset-library-pager span { min-width: 86px; text-align: center; font-variant-numeric: tabular-nums; }
 #dataset-pick-panel { min-height: 220px; cursor: default; }

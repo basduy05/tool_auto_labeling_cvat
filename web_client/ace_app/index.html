@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=33">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=34">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -105,20 +105,22 @@
           <div><span class="step-label">BƯỚC 00</span><h2 id="dataset-library-title">Chọn bộ dữ liệu</h2></div>
           <button id="btn-create-dataset" type="button" class="primary"><i data-ic="plus"></i> Tạo dữ liệu</button>
         </div>
-        <div class="row dataset-library-filters" role="group" aria-label="Phân loại bộ dữ liệu">
-          <button type="button" data-library-filter="all" aria-pressed="true">Tất cả</button>
-          <button type="button" data-library-filter="demo" aria-pressed="false">Demo dataset</button>
-          <button type="button" data-library-filter="mine" aria-pressed="false">Dataset của tôi</button>
+        <div class="row dataset-library-toolbar">
+          <div class="row dataset-library-filters" role="group" aria-label="Phân loại bộ dữ liệu">
+            <button type="button" data-library-filter="all" aria-pressed="true">Tất cả</button>
+            <button type="button" data-library-filter="demo" aria-pressed="false">Demo</button>
+            <button type="button" data-library-filter="mine" aria-pressed="false">Của tôi</button>
+          </div>
+          <nav id="dataset-library-pager" class="row dataset-library-pager" aria-label="Phân trang bộ dữ liệu" hidden>
+            <button id="dataset-library-prev" type="button" aria-label="Trang trước" aria-controls="dataset-library-grid"><i data-ic="arrow-l"></i></button>
+            <span id="dataset-library-page" class="note" aria-live="polite"></span>
+            <button id="dataset-library-next" type="button" aria-label="Trang sau" aria-controls="dataset-library-grid"><i data-ic="arrow-r"></i></button>
+          </nav>
         </div>
         <div class="dataset-library-content">
           <p id="dataset-library-status" class="note" role="status"></p>
           <div id="dataset-library-grid" class="dataset-library-grid"></div>
         </div>
-        <nav id="dataset-library-pager" class="row dataset-library-pager" aria-label="Phân trang bộ dữ liệu" hidden>
-          <button id="dataset-library-prev" type="button" aria-label="Trang trước" aria-controls="dataset-library-grid"><i data-ic="arrow-l"></i></button>
-          <span id="dataset-library-page" class="note" aria-live="polite"></span>
-          <button id="dataset-library-next" type="button" aria-label="Trang sau" aria-controls="dataset-library-grid"><i data-ic="arrow-r"></i></button>
-        </nav>
       </section>
     </div>
 
@@ -494,7 +496,7 @@
   <p><mark id="dataset-preview-label-totals" class="dataset-file-label-count" hidden></mark></p>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=17"></script>
+<script src="/m31/ace/app/app.js?v=18"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
 </body>
 </html>

@@ -321,7 +321,7 @@
         return DS_API+'/'+encodeURIComponent(id)+'/image/'+encodeURIComponent(image)+
             (thumbnail?'?thumbnail=true&rev='+encodeURIComponent(revision):'');
     }
-    function renderDatasetLibrary(){
+    function renderDatasetLibrary({fromTop=false}={}){
         const grid=$('dataset-library-grid');
         grid.replaceChildren();
         const rows=libraryRows.filter(row=>libraryFilter==='all'||libraryFilter===row.scope);
@@ -365,6 +365,7 @@
             }
             grid.append(entry);
         }
+        if(fromTop)grid.parentElement.scrollTop=0;
     }
     function fitDatasetLibrary(){
         const count=Number(getComputedStyle($('dataset-library-grid')).getPropertyValue('--dataset-columns'));
@@ -867,6 +868,7 @@
             await editInputs();
             $('dataset-name').value=name;
         }
+        if(intakeStage!=='check')return;
         const {image,annotation}=S.files;
         if(!name||(!S.uploadProfile&&!editSource)||!(await dirtyAllowed()))return;
         intakeValidationShown=true;
@@ -1735,13 +1737,13 @@
             libraryFilter=button.dataset.libraryFilter;
             libraryPage=0;
             document.querySelectorAll('[data-library-filter]').forEach(control=>control.setAttribute('aria-pressed',String(control===button)));
-            renderDatasetLibrary();
+            renderDatasetLibrary({fromTop:true});
         };
     }
     for(const [suffix,amount] of [['prev',-1],['next',1]]){
         $('dataset-library-'+suffix).onclick=()=>{
             libraryPage+=amount;
-            renderDatasetLibrary();
+            renderDatasetLibrary({fromTop:true});
         };
     }
     window.addEventListener('resize',fitDatasetLibrary);
