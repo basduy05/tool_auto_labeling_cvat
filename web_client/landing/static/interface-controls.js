@@ -24,13 +24,14 @@
   const profileMenu = memberTrigger.closest('.profile-dd');
   let openBeforeDialog = false;
   let manualOpen = null;
+  let automaticStarted = false;
   function setOpen(open) {
     rail.classList.toggle('is-compact', !open);
     button.setAttribute('aria-expanded', String(open));
     button.title = open ? 'Thu gọn Member' : 'Hiển thị toàn bộ Member';
     button.setAttribute('aria-label', button.title);
   }
-  setOpen(false);
+  setOpen(true);
   rail.addEventListener('pointerover', event => {
     if (!dialog.open && manualOpen === null && event.pointerType === 'mouse' && !button.contains(event.target)
         && rail.classList.contains('is-compact')) setOpen(true);
@@ -44,7 +45,12 @@
     setOpen(manualOpen);
   });
   document.addEventListener('click', event => {
-    if (!dialog.open && manualOpen === null && !rail.contains(event.target)) setOpen(false);
+    if (!event.isTrusted || rail.hidden || dialog.open || manualOpen !== null || rail.contains(event.target)) return;
+    if (!automaticStarted && (window.acvScreenTips?.isTourActive?.() || event.target.closest(
+      '.st-menu-wrap, .st-popover, .st-nearby-next, .st-hint-float, #modal-tribute, #modal-first-terms, .acv-page-transition'
+    ))) return;
+    automaticStarted = true;
+    setOpen(false);
   });
 
   memberTrigger.addEventListener('click', () => {

@@ -936,6 +936,7 @@
     bindMenu: bindTipsMenu,
     seen: seenTour,
     isActive: () => !!(activeTour || activeHint),
+    isTourActive: () => !!activeTour,
     stop: () => { activeTour?.stop(); stopHintBeacon(); },
     pointTo,
     hintBeacon,

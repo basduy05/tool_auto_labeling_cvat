@@ -278,6 +278,7 @@ def _default_state() -> dict:
         "users": [],             # [{id, username, name, hash, status: pending|approved|rejected, created_at, reviewed_by}]
         "user_sessions": {},     # token -> {uid, username, name, created}
         "admin_sessions": {},
+        "multi_device_login": False,
         "custom_roles": [],      # [{id, name, is_admin}]
         "scanners": {},          # device_id -> {first, last, hits, ua}
         "scan_total": 0,
@@ -635,10 +636,24 @@ def _session_from_cookie(st: dict, cookie_header: str, cookie_name: str) -> dict
         return None
     sessions = st[SESSION_FIELDS[cookie_name]]
     record = sessions.get(cookie.value)
-    if not isinstance(record, dict):
+    now = time.time()
+    if not isinstance(record, dict) or _session_expires(record) <= now:
         return None
-    token, active = _active_session(sessions, record["uid"], time.time())
+    if st.get("multi_device_login"):
+        return record
+    token, active = _active_session(sessions, record["uid"], now)
     return active if token == cookie.value else None
+
+
+def _retain_one_session(sessions: dict, preferred: str, now: float) -> dict:
+    ranked = sorted(sessions.items(), key=lambda item: (
+        item[0] == preferred, float(item[1].get("created") or 0), item[0],
+    ), reverse=True)
+    kept = {}
+    for token, record in ranked:
+        if _session_expires(record) > now:
+            kept.setdefault(record["uid"], (token, record))
+    return dict(kept.values())
 
 
 def _switch_proof(token: str, expires: int) -> str:
@@ -2090,7 +2105,12 @@ class Handler(BaseHTTPRequestHandler):
             cookie_name = ADMIN_COOKIE if admin else USER_COOKIE
             other = USER_COOKIE if admin else ADMIN_COOKIE
             field = SESSION_FIELDS[cookie_name]
-            token, record = _active_session(st[field], account["id"], now)
+            multi_device = st.get("multi_device_login", False)
+            if multi_device:
+                current = _session_from_cookie(st, cookie_header, cookie_name)
+                token, record = (cookies[cookie_name].value, current) if current and current["uid"] == account["id"] else ("", {})
+            else:
+                token, record = _active_session(st[field], account["id"], now)
             if admin and account["id"] == "env" and record and record.get("key_version") != hash_key(st, password):
                 token, record = "", {}
             own = token and cookie_name in cookies and cookies[cookie_name].value == token
@@ -2113,17 +2133,21 @@ class Handler(BaseHTTPRequestHandler):
                           "device": device, "ip": ip, "location": location}
                 if admin and account["id"] == "env":
                     record["key_version"] = hash_key(st, password)
-                if token:
-                    revoked.append(token)
                 token = secrets.token_urlsafe(32)
-            st[field] = {key: value for key, value in st[field].items()
-                         if value.get("uid") != account["id"] and _session_expires(value) > now}
+            for key, value in list(st[field].items()):
+                expired = _session_expires(value) <= now
+                superseded = not multi_device or value.get("key_version") != record.get("key_version")
+                if expired or (key != token and value["uid"] == account["id"] and superseded):
+                    del st[field][key]
+                    revoked.append(key)
             st[field][token] = record | {"remember": remember}
 
             if prior := _session_from_cookie(st, cookie_header, other):
                 other_token = cookies[other].value
-                del st[SESSION_FIELDS[other]][other_token]
-                (mark_user_offline if admin else mark_admin_offline)(prior["uid"], now)
+                sessions = st[SESSION_FIELDS[other]]
+                del sessions[other_token]
+                if not _active_session(sessions, prior["uid"], now)[0]:
+                    (mark_user_offline if admin else mark_admin_offline)(prior["uid"], now)
                 revoked.append(other_token)
 
             STORE.save(st)
@@ -2133,7 +2157,7 @@ class Handler(BaseHTTPRequestHandler):
             login_name = _admin_username(account) if admin else user["username"]
             if not own:
                 append_audit(display, account.get("role") if admin else "user", "Đăng nhập Studio",
-                             f"@{login_name} " + ("đã chuyển phiên sang thiết bị mới" if revoked else "đã đăng nhập"), now)
+                             f"@{login_name} " + ("đã chuyển phiên sang thiết bị mới" if body.get("switch_session") and not multi_device else "đã đăng nhập"), now)
             for old_token in revoked:
                 updates.publish(updates.session_topic(old_token))
 
@@ -2151,6 +2175,7 @@ class Handler(BaseHTTPRequestHandler):
         cookies = SimpleCookie(cookie_header)
         with _lock:
             st = STORE.load()
+            now = time.time()
             revoked = []
             for name in names:
                 if name not in cookies:
@@ -2160,10 +2185,12 @@ class Handler(BaseHTTPRequestHandler):
                 if st[SESSION_FIELDS[name]].pop(cookie, None):
                     revoked.append(cookie)
                     if active:
-                        sessions = st[SESSION_FIELDS[name]]
-                        st[SESSION_FIELDS[name]] = {key: value for key, value in sessions.items()
-                                                   if value.get("uid") != active["uid"]}
-                        (mark_admin_offline if name == ADMIN_COOKIE else mark_user_offline)(active["uid"], time.time())
+                        field = SESSION_FIELDS[name]
+                        if not st.get("multi_device_login"):
+                            st[field] = {key: value for key, value in st[field].items()
+                                         if value["uid"] != active["uid"]}
+                        if not _active_session(st[field], active["uid"], now)[0]:
+                            (mark_admin_offline if name == ADMIN_COOKIE else mark_user_offline)(active["uid"], now)
             if revoked:
                 STORE.save(st)
                 for token in revoked:
@@ -2506,6 +2533,7 @@ class Handler(BaseHTTPRequestHandler):
                         studio_events=studio_events,
                         studio_stats=studio_stats,
                         studio_tracking=st.get("studio_tracking", True),
+                        multi_device_login=st.get("multi_device_login", False),
                         cms=cms_out,
                         tribute_logs=t_logs_out,
                         tribute_user_stats=build_tribute_user_stats(st, t_logs_out) if include_logs else [],
@@ -2930,7 +2958,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps({"key": secret}).encode("utf-8"),
                                   "application/json; charset=utf-8", {"Cache-Control": "no-store"})
             is_owner = caller.get("role") == "owner"
-            owner_only = ("state", "tracking", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "user-purge", "cms-save")
+            owner_only = ("state", "tracking", "multi-device-login", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "user-purge", "cms-save")
             if action in owner_only and not is_owner:
                 return self._json({"error": "Bạn chỉ có quyền chỉnh sửa mục Thành viên"}, 403)
 
@@ -3122,6 +3150,26 @@ class Handler(BaseHTTPRequestHandler):
                     append_audit(caller["label"], caller.get("role", "owner"), act_lbl, f"{target_lbl} ({affected} tài khoản)", now)
                     return self._json({"ok": True, "affected": affected, "tips_reset_epoch": ep, "cms": cms})
                 return self._json({"error": "Loại cập nhật CMS không hợp lệ"}, 400)
+            if action == "multi-device-login":
+                enabled = body.get("enabled")
+                if not isinstance(enabled, bool):
+                    return self._json({"error": "Chế độ đăng nhập không hợp lệ."}, 400)
+                if enabled != st.get("multi_device_login", False):
+                    cookies = SimpleCookie(self.headers.get("Cookie") or "")
+                    caller_cookie = USER_COOKIE if caller.get("is_user_admin") else ADMIN_COOKIE
+                    preferred = cookies[caller_cookie].value
+                    revoked = []
+                    for field in SESSION_FIELDS.values():
+                        sessions = st[field]
+                        retained = _retain_one_session(sessions, preferred, now)
+                        revoked.extend(sessions.keys() - retained.keys())
+                        st[field] = retained
+                    st["multi_device_login"] = enabled
+                    STORE.save(st)
+                    append_audit(caller["label"], caller["role"], "Đăng nhập nhiều thiết bị",
+                                 "Bật đăng nhập nhiều thiết bị" if enabled else "Giữ một phiên cho mỗi tài khoản", now)
+                    updates.publish("state", *(updates.session_topic(token) for token in revoked))
+                return self._json({"ok": True, "multi_device_login": enabled})
             if action == "tracking":
                 tracking = body.get("enabled")
                 if not isinstance(tracking, bool):

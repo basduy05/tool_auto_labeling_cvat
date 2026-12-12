@@ -1196,7 +1196,9 @@
               <button class="filter-pill" type="button" data-ufilter="rejected">Từ chối / Khoá <span class="filter-count">0</span></button>
             </div>
             <div class="filter-inputs">
-              <label class="studio-vis-chk"><input id="studio-tracking" type="checkbox"> Ghi hoạt động toàn Studio</label>
+              <button class="btn btn-secondary btn-sm" type="button" id="multi-device-login" data-owner-only="1"
+                aria-label="Cho phép đăng nhập nhiều thiết bị" aria-pressed="false" title="Cho phép đăng nhập nhiều thiết bị"><i data-ic="devices"></i></button>
+              <label class="studio-vis-chk" title="Ghi hoạt động toàn Studio"><input id="studio-tracking" type="checkbox" aria-label="Ghi hoạt động toàn Studio"> Ghi HD toàn Studio</label>
               <select class="input" id="user-role-filter" title="Lọc theo vai trò">
                 <option value="">Tất cả vai trò</option>
               </select>
@@ -1398,7 +1400,7 @@
 </div>
 
 <!-- RIGHT SIDE RAIL (Gộp Thành viên + Bảng xếp hạng EXP/Level, y hệt Studio) -->
-<aside class="presence-rail is-compact" id="presence-rail" aria-label="Member & Bảng xếp hạng" hidden>
+<aside class="presence-rail" id="presence-rail" aria-label="Member & Bảng xếp hạng" hidden>
   <div class="presence-head">
     <span><i data-ic="users"></i> Member</span>
     <span class="presence-count" id="presence-count" data-presence-count>0 online</span>
@@ -1616,11 +1618,11 @@
   <span id="tm-notice-msg" role="status" aria-live="polite"></span>
   <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Đóng</button>
 </div>
-<script src="/static/icons.js?v=4"></script>
+<script src="/static/icons.js?v=5"></script>
 <script src="/static/session-login.js?v=1"></script>
-<script src="/static/screen-tips.js?v=15"></script>
+<script src="/static/screen-tips.js?v=16"></script>
 <script src="/static/updates.js?v=3"></script>
-<script src="/static/interface-controls.js?v=6"></script>
+<script src="/static/interface-controls.js?v=7"></script>
 <script src="/static/scoring-queue.js?v=4"></script>
 <script>
 (function () {
@@ -2005,6 +2007,7 @@
     if ($('btn-open-add-key')) $('btn-open-add-key').hidden = !isOwner;
     if ($('btn-open-add-user')) $('btn-open-add-user').hidden = !isOwner;
     if (!$('studio-tracking').disabled) $('studio-tracking').checked = s.studio_tracking !== false;
+    paintMultiDeviceLogin(Boolean(s.multi_device_login));
     document.querySelectorAll('[data-owner-only]').forEach(b => { b.hidden = !isOwner; });
     const activeBtn = document.querySelector('.admin-tab.is-active');
     if (!isOwner && (!activeBtn || activeBtn.hidden)) switchTab('team');
@@ -2185,7 +2188,7 @@
                 </select>
                 <button class="btn btn-secondary btn-sm" type="button" data-uview="${esc(u.id)}" aria-label="Xem hồ sơ ${esc(u.name)}" title="Xem hồ sơ">${acvIcon('eye')}</button>
                 <div class="account-log-actions" role="group" aria-label="Nhật ký hoạt động của ${esc(u.name)}">
-                  <label class="studio-vis-chk"><input type="checkbox" data-track-account="${esc(u.id)}" ${u.tracking_enabled !== false ? 'checked' : ''} ${s.studio_tracking === false ? 'disabled' : ''}> Ghi hoạt động</label>
+                  <label class="studio-vis-chk" title="Ghi hoạt động"><input type="checkbox" data-track-account="${esc(u.id)}" aria-label="Ghi hoạt động của ${esc(u.name)}" ${u.tracking_enabled !== false ? 'checked' : ''} ${s.studio_tracking === false ? 'disabled' : ''}> Ghi HD</label>
                   <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
                 </div>
                 <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}">${acvIcon('edit')} Sửa</button>
@@ -2837,6 +2840,29 @@
     }
   }
   $('studio-tracking').onchange = event => saveTracking(event.target);
+  function paintMultiDeviceLogin(enabled) {
+    const button = $('multi-device-login');
+    button.setAttribute('aria-pressed', String(enabled));
+    button.title = enabled ? 'Đang cho phép nhiều thiết bị. Bấm để giữ một phiên mỗi tài khoản.'
+      : 'Mỗi tài khoản chỉ có một phiên. Bấm để cho phép nhiều thiết bị.';
+    button.classList.toggle('btn-primary', enabled);
+    button.classList.toggle('btn-secondary', !enabled);
+  }
+  $('multi-device-login').onclick = async event => {
+    const button = event.currentTarget;
+    const enabled = button.getAttribute('aria-pressed') !== 'true';
+    button.disabled = true;
+    try {
+      const result = await api('/api/admin/multi-device-login', { enabled });
+      paintMultiDeviceLogin(result.multi_device_login);
+      toast(enabled ? 'Đã cho phép đăng nhập nhiều thiết bị' : 'Đã giới hạn một phiên cho mỗi tài khoản');
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      await refresh();
+      button.disabled = false;
+    }
+  };
   $('studio-users').addEventListener('change', event => {
     const id = event.target.dataset.trackAccount;
     if (id) saveTracking(event.target, id);

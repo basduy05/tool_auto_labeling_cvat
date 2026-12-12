@@ -17,7 +17,9 @@ def accounts(monkeypatch, tmp_path):
     state["users"] = [{"id": "studio-id", "username": "reviewer", "name": "Reviewer", "role": "annotator",
                        "status": "approved", "terms_accepted_at": "fixture", "hash": landing.hash_key(state, "fixture-pass")}]
     state["admin_keys"] = [{"id": "fixture-admin", "username": "owner", "label": "Owner", "role": "owner",
-                            "hash": landing.hash_key(state, "fixture-admin-key")}]
+                            "hash": landing.hash_key(state, "fixture-admin-key")},
+                           {"id": "fixture-editor", "username": "editor", "label": "Editor", "role": "editor",
+                            "hash": landing.hash_key(state, "fixture-editor-key")}]
     landing.STORE.save(state)
 
     def browser(agent):
@@ -97,3 +99,39 @@ def test_legacy_user_tokens_choose_latest_and_logout_does_not_restore_older_toke
     assert second.get("/api/me").json()["authenticated"]
     assert second.post("/api/logout").status_code == 200
     assert not first.get("/api/me").json()["authenticated"]
+
+
+def test_owner_can_allow_many_devices_and_turn_off_without_losing_own_session(accounts):
+    owner, other_admin, editor, first, second = [accounts(f"Chrome/{140 + index}.0") for index in range(5)]
+    route = "/api/admin/multi-device-login"
+    env_key = {"key": "env-fixture-key"}
+    credentials = {"username": "reviewer", "password": "fixture-pass"}
+    assert first.post(route, json={"enabled": True}).status_code == 401
+    assert first.post("/api/login", json=credentials).status_code == 200
+    assert first.post(route, json={"enabled": True}).status_code == 401
+    assert editor.post("/api/admin/login", json={"key": "fixture-editor-key"}).status_code == 200
+    assert editor.post(route, json={"enabled": True}).status_code == 403
+    assert owner.post("/api/admin/login", json=env_key).status_code == 200
+    assert owner.get("/api/admin/state?view=compact").json()["multi_device_login"] is False
+    assert owner.post(route, json={"enabled": "true"}).status_code == 400
+    assert owner.post(route, json={"enabled": True}).json()["multi_device_login"] is True
+    assert other_admin.post("/api/admin/login", json=env_key).status_code == 200
+    assert second.post("/api/login", json=credentials).status_code == 200
+    assert first.get("/api/me").json()["authenticated"]
+    assert second.get("/api/me").json()["authenticated"]
+    first_token = first.cookies[landing.USER_COOKIE]
+    assert first.post("/api/login", json=credentials).status_code == 200
+    assert first.cookies[landing.USER_COOKIE] == first_token
+    assert second.post("/api/logout").status_code == 200
+    assert first.get("/api/me").json()["authenticated"]
+    assert not second.get("/api/me").json()["authenticated"]
+    assert second.post("/api/login", json=credentials).status_code == 200
+    assert owner.post(route, json={"enabled": False}).json()["multi_device_login"] is False
+    assert owner.get("/api/admin/state?view=compact").status_code == 200
+    assert other_admin.get("/api/admin/state?view=compact").status_code == 401
+    assert not first.get("/api/me").json()["authenticated"]
+    assert second.get("/api/me").json()["authenticated"]
+    assert first.post("/api/login", json=credentials).json()["code"] == "SESSION_CONFLICT"
+    assert owner.post(route, json={"enabled": True}).status_code == 200
+    assert not first.get("/api/me").json()["authenticated"]
+    assert other_admin.get("/api/admin/state").status_code == 401
