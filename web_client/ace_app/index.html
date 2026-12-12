@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=61">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=62">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -355,7 +355,13 @@
               <div id="review-section-scroll" class="review-section-scroll" role="region" aria-label="Chi tiết duyệt ảnh" tabindex="0" hidden>
                 <div id="sec-draft">
 
-                  <h3>Chọn cách sử dụng nhãn</h3><div id="route-cards" class="route-cards"><button data-route="Full" type="button"><b>Full</b><small>Dùng toàn bộ</small></button><button data-route="Hybrid" type="button"><b>Hybrid</b><small>Chọn &amp; sửa box</small></button><button data-route="Manual" type="button"><b>Manual</b><small>Vẽ lại trên CVAT</small></button></div><select id="route" hidden aria-label="Tuyến bản nháp"><option value="">Chưa chọn</option><option>Full</option><option>Hybrid</option><option>Manual</option></select>
+                  <h3>Chọn cách sử dụng nhãn</h3>
+                  <div id="route-cards" class="route-cards">
+                    <button data-route="Full" type="button">Full</button>
+                    <button data-route="Hybrid" type="button">Hybrid</button>
+                    <button data-route="Manual" type="button">Manual</button>
+                  </div>
+                  <select id="route" hidden aria-label="Tuyến bản nháp"><option value="">Chưa chọn</option><option>Full</option><option>Hybrid</option><option>Manual</option></select>
                   <p id="notice" class="notice" aria-live="polite"></p><p id="manual-note" class="manual" hidden>Bản nháp không dùng box nào. Nhãn gốc vẫn được giữ.</p>
                   <div class="box-list-heading"><h3>Duyệt từng box</h3><button id="btn-reset-draft" class="text-button" type="button">Khôi phục gợi ý</button></div><div class="row box-tools"><select id="box-filter" aria-label="Lọc box"><option value="">Tất cả box</option><option value="__flagged">Có cảnh báo</option><option value="__kept">Box đang giữ</option><option value="__excluded">Chưa chọn gửi</option></select><button id="btn-next-box" type="button">Box cần xem tiếp <i data-ic="arrow-r"></i></button></div><div id="boxes" class="boxes"></div>
                 </div>
