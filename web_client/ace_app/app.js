@@ -443,6 +443,29 @@
     let previewKind;
     let previewSelecting=false;
     const previewSelection=new Set();
+    const PREVIEW_PAGE_SIZE=30, LABEL_PREVIEW_BYTES=8192, LABEL_PREVIEW_LINES=40;
+    let previewPage=0;
+    const thumbnailCache=new WeakMap();
+    let thumbnailQueue=Promise.resolve();
+
+    function localThumbnail(file){
+        if(!thumbnailCache.has(file)){
+            const task=thumbnailQueue.then(async()=>{
+                const bitmap=await createImageBitmap(file);
+                try{
+                    const scale=Math.min(1,320/bitmap.width,180/bitmap.height);
+                    const canvas=document.createElement('canvas');
+                    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+                    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+                    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+                    return await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.76));
+                }finally{bitmap.close();}
+            }).catch(()=>null);
+            thumbnailCache.set(file,task);
+            thumbnailQueue=task;
+        }
+        return thumbnailCache.get(file);
+    }
     let previewUrls=[];
 
     function resetIntake(stage='idle'){
@@ -467,10 +490,10 @@
         await checkInputs();
     }
 
-    function previewImage(file, confirmed){
+    function previewImage(file, confirmed, thumbnail=false){
         if(confirmed||file.serverImageId){
             const saved=confirmed?savedIntake:editSource;
-            return datasetImage(saved.dataset_id,file.image_id,true,saved.revision);
+            return datasetImage(saved.dataset_id,file.image_id,thumbnail,saved.revision);
         }
         return URL.createObjectURL(file);
     }
@@ -565,19 +588,36 @@
         totals.hidden=gallery;
         const classCount=confirmed?savedIntake.input_classes.length:annotationSummary?.classes.length||0;
         const labelCount=confirmed?savedIntake.validation.n_boxes:annotationSummary?.count||0;
-        totals.textContent=classCount+' lớp · '+labelCount+' nhãn';
+        $('preview-label-classes').textContent=classCount;
+        $('preview-label-boxes').textContent=labelCount;
+        $('preview-label-count').textContent=files.length;
+        const pages=gallery?Math.max(1,Math.ceil(files.length/PREVIEW_PAGE_SIZE)):1;
+        previewPage=Math.min(previewPage,pages-1);
+        const start=previewPage*PREVIEW_PAGE_SIZE;
+        $('dataset-preview-pager').hidden=pages<2;
+        $('dataset-preview-page').textContent='Trang '+(previewPage+1)+' / '+pages;
+        $('dataset-preview-prev').disabled=previewPage===0;
+        $('dataset-preview-next').disabled=previewPage===pages-1;
         const canEdit=!confirmed||savedIntake.can_edit;
-        $('dataset-preview-add').hidden=!canEdit;
+        $('dataset-preview-add').hidden=!gallery||!canEdit;
         $('dataset-preview-add-folder').hidden=!gallery;
         $('dataset-preview-select').hidden=!gallery||!canEdit;
         refreshPreviewSelection();
-        for(const [offset,file] of files.entries()){
+        const visibleFiles=gallery?files.slice(start,start+PREVIEW_PAGE_SIZE):files;
+        for(const [i,file] of visibleFiles.entries()){
+            const offset=start+i;
             const row=el('li'), meta=el('div',null,{class:'dataset-file-meta'});
             const name=confirmed?(gallery?file.file_name:file.name):filename(file);
             if(gallery){
-                const url=previewImage(file,confirmed);
-                if(!confirmed&&!file.serverImageId)previewUrls.push(url);
-                meta.append(el('img',null,{class:'dataset-file-thumb',src:url,alt:'',loading:'lazy',decoding:'async'}));
+                const img=el('img',null,{class:'dataset-file-thumb',alt:'',loading:'lazy',decoding:'async'});
+                if(confirmed||file.serverImageId)img.src=previewImage(file,confirmed,true);
+                else void localThumbnail(file).then(blob=>{
+                    if(!blob||!img.isConnected)return;
+                    const url=URL.createObjectURL(blob);
+                    previewUrls.push(url);
+                    img.src=url;
+                });
+                meta.append(img);
             }
             const description=el('div');
             description.append(el('strong',(offset+1)+'. '+name));
@@ -599,7 +639,7 @@
                     const change=previewIconButton('refresh','Thay '+name,()=>choosePreviewFiles('files',offset));
                     actions.append(change);
                 }
-                const remove=previewIconButton('x','Xóa '+name,()=>removePreviewFiles([offset]));
+                const remove=previewIconButton(gallery?'trash':'x','Xóa '+name,()=>removePreviewFiles([offset]));
                 remove.classList.add('remove-preview');
                 actions.append(remove);
                 row.append(actions);
@@ -614,18 +654,15 @@
                     try{
                         let content=file;
                         const persisted=confirmed?savedIntake:file.serverLabelId!=null?editSource:null;
-                        const url=persisted?DS_API+'/'+persisted.dataset_id+'/inputs/'+file.id:'';
+                        const url=persisted?DS_API+'/'+persisted.dataset_id+'/inputs/'+file.id+'?preview=true':'';
                         if(persisted){
                             const response=await fetch(url);
                             if(!response.ok)throw Error('Không đọc được tệp.');
                             content=await response.blob();
                         }
-                        pre.textContent=await content.slice(0,512*1024).text();
-                        if(content.size>512*1024){
-                            const href=url||URL.createObjectURL(content);
-                            if(!url)previewUrls.push(href);
-                            detail.append(el('a','Tải tệp để xem toàn bộ',{href,download:name}));
-                        }
+                        const excerpt=(await content.slice(0,LABEL_PREVIEW_BYTES+1).text()).split(/\r?\n/);
+                        const clipped=content.size>LABEL_PREVIEW_BYTES||excerpt.length>LABEL_PREVIEW_LINES;
+                        pre.textContent=excerpt.slice(0,LABEL_PREVIEW_LINES).join('\n')+(clipped?'\n…':'');
                     }catch(error){pre.textContent=error.message;delete detail.dataset.loaded;}
                 });
                 row.append(detail);
@@ -1678,9 +1715,18 @@
         if(previewSelecting)$('dataset-files-list').querySelector('input')?.focus();
     };
     $('dataset-preview-delete').onclick=()=>removePreviewFiles([...previewSelection]);
+    for(const [id,delta] of [['dataset-preview-prev',-1],['dataset-preview-next',1]]){
+        $(id).onclick=()=>{
+            if(S.busy)return;
+            previewPage+=delta;
+            renderFilePreview();
+            $('dataset-files-list').scrollTop=0;
+        };
+    }
     function showPreview(kind){
         if(S.busy)return;
         previewKind=kind;
+        previewPage=0;
         previewSelection.clear();
         previewSelecting=false;
         renderFilePreview();
