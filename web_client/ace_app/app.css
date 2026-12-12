@@ -2242,7 +2242,12 @@ footer {
 .draft-save-feedback button { width: auto; font-size: 12px; padding: 5px 10px; }
 .save-draft-dialog { width: min(510px, calc(100% - 32px)); }
 .save-draft-dialog h2, .save-draft-dialog p { margin: 0 0 8px; }
-.save-draft-dialog textarea { width: 100%; margin-top: 6px; min-height: 90px; resize: vertical; }
+.save-draft-note-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+.save-draft-note-heading button { min-height: 32px; padding: 5px 10px; }
+.save-draft-dialog textarea {
+  width: 100%; margin-top: 6px; min-height: 90px; resize: vertical;
+  font: inherit; padding: 10px; border: 2px solid var(--ink); border-radius: 4px;
+}
 #cvat-connection { overflow-wrap: anywhere; }
 .review-dialog {
   border: 2.5px solid var(--ink); border-radius: 6px; padding: 22px 24px;
