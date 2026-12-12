@@ -11,6 +11,7 @@ from autocvat.services import ace_review as AR
 from autocvat.services import cvat_apply as CA
 from autocvat.services import ace_xml as XML
 from autocvat.services import landing_core as LC
+from autocvat.services.scoring_queue import ScoringQueue, ACTIVE
 
 APP_FILES = {"index.html": ("web_client/ace_app/index.html", "text/html; charset=utf-8"),
              "login.html": ("web_client/ace_app/login.html", "text/html; charset=utf-8"),
@@ -32,6 +33,7 @@ NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "n
 def bind(_autocvat):
     repo_root = Path(_autocvat.ROOT)
     app = _autocvat.app
+    queue = ScoringQueue(repo_root, _autocvat.run_in_threadpool)
 
     def fail(err: AR.ReviewError):
         raise _autocvat.HTTPException(status_code=err.status, detail={"error_code": err.code, "message": err.message})
@@ -61,6 +63,79 @@ def bind(_autocvat):
         if request.headers.get("sec-ch-ua-mobile") == "?1" or re.search(r"\b(iPhone|iPod|Android|Mobile|Windows Phone)\b", ua, re.I):
             return _autocvat.Response(status_code=307, headers={"Location": "/home?studio=desktop", **NO_CACHE})
         return None
+
+    async def queue_identity(request, owner_only=False):
+        def resolve():
+            st = LC.STORE.load()
+            cookie = request.headers.get("cookie") or ""
+            user = LC.get_user_from_cookie(st, cookie)
+            admin = LC.get_admin_from_cookie(st, cookie)
+            if owner_only:
+                caller = LC.resolve_admin_caller(st, request.headers.get("x-admin-key", ""), cookie)
+                if not caller and request.cookies.get(LC.ADMIN_COOKIE, "").count(":") == 3:
+                    caller = admin
+                return {"id": caller["id"], "kind": "admin"} if caller and caller["role"] == "owner" else None
+            if user:
+                return {"id": user["id"], "kind": "user", "name": user["name"], "username": user["username"]}
+            if admin:
+                return {"id": admin["id"], "kind": "admin", "name": admin["label"], "username": LC._admin_username(admin)}
+            return None
+        identity = await _autocvat.run_in_threadpool(resolve)
+        if identity is None:
+            raise _autocvat.HTTPException(403 if owner_only else 401, "Cần quyền để xem hàng đợi chấm điểm")
+        return identity
+
+    async def queue_job(request, job_id, admin):
+        identity = await queue_identity(request, admin)
+        job = queue.jobs.get(job_id) or (await _autocvat.run_in_threadpool(queue.history)).get(job_id)
+        if not job or not queue.visible(job, identity, admin):
+            raise _autocvat.HTTPException(404, "Không tìm thấy lượt chấm")
+        return job
+
+    def in_admin(request):
+        return request.url.path.startswith("/api/admin/")
+
+    @app.post("/api/scoring-queue", status_code=202)
+    async def submit_scoring_queue(request: _autocvat.Request):
+        owner = await queue_identity(request)
+        body = await body_of(request)
+        ids = body.get("image_ids")
+        if ids is not None:
+            if not isinstance(ids, list) or any(not isinstance(x, str) for x in ids):
+                raise _autocvat.HTTPException(400, "Danh sách ảnh không hợp lệ")
+            ids = list(dict.fromkeys(ids))
+        try:
+            return await queue.submit(owner, str(body.get("dataset_id") or ""), ids, body)
+        except AR.ReviewError as error:
+            fail(error)
+
+    @app.get("/api/scoring-queue")
+    @app.get("/api/admin/scoring-queue")
+    async def scoring_queue_list(request: _autocvat.Request, page: int = 1):
+        admin = in_admin(request)
+        user = await queue_identity(request, admin)
+        history = await _autocvat.run_in_threadpool(queue.history)
+        return queue.list(user, admin, page, history)
+
+    @app.get("/api/scoring-queue/{job_id}")
+    @app.get("/api/admin/scoring-queue/{job_id}")
+    async def scoring_queue_detail(request: _autocvat.Request, job_id: str, summary: bool = False):
+        return queue.public(await queue_job(request, job_id, in_admin(request)), not summary)
+
+    @app.post("/api/scoring-queue/{job_id}/cancel")
+    @app.post("/api/admin/scoring-queue/{job_id}/cancel")
+    async def cancel_scoring_queue(request: _autocvat.Request, job_id: str):
+        job = await queue_job(request, job_id, in_admin(request))
+        return await queue.cancel(job) if job["status"] in ACTIVE else queue.public(job, False)
+
+    @app.get("/api/scoring-queue/{job_id}/image/{image_id}")
+    @app.get("/api/admin/scoring-queue/{job_id}/image/{image_id}")
+    async def scoring_queue_image(request: _autocvat.Request, job_id: str, image_id: str):
+        job = await queue_job(request, job_id, in_admin(request))
+        if not any(image["id"] == image_id for image in job["images"]):
+            raise _autocvat.HTTPException(404, "Ảnh không thuộc lượt chấm này")
+        path = await call(DS.image_file, repo_root, job["dataset_id"], image_id)
+        return _autocvat.FileResponse(str(path), headers=NO_CACHE)
 
     @app.get("/studio")
     @app.get("/studio/")
@@ -203,7 +278,8 @@ def bind(_autocvat):
                 request_device.reset(token)
             return result
 
-        return await call(process)
+        async with queue.slot:
+            return await call(process)
 
     @app.put("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
     async def ace_ds_draft(dataset_id: str, image_id: str, request: _autocvat.Request):

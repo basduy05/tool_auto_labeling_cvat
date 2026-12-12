@@ -1028,6 +1028,7 @@
   }
 
   const studioLog = $('modal-studio-log');
+  const studioQueue = studioLog && window.acvScoringQueue?.mount($('studio-queue-panel'));
   let studioLogPage = 1;
   let studioLogRequest = 0;
 
@@ -1054,7 +1055,17 @@
   }
 
   if (studioLog) {
-    $('btn-open-studio-log').onclick = () => { closeDropdown(); studioLog.hidden = false; loadStudioLog(1); };
+    function selectStudioLog(queue) {
+      $('studio-log-tab').setAttribute('aria-pressed', String(!queue));
+      $('studio-queue-tab').setAttribute('aria-pressed', String(queue));
+      $('studio-log-panel').hidden = queue;
+      $('studio-queue-panel').hidden = !queue;
+      if (queue) studioQueue?.refresh();
+      else loadStudioLog(1);
+    }
+    $('btn-open-studio-log').onclick = () => { closeDropdown(); studioLog.hidden = false; selectStudioLog(false); };
+    $('studio-log-tab').onclick = () => selectStudioLog(false);
+    $('studio-queue-tab').onclick = () => selectStudioLog(true);
     $('btn-close-studio-log').onclick = () => { studioLog.hidden = true; $('profile-btn')?.focus(); };
     studioLog.addEventListener('click', (event) => { if (event.target === studioLog) studioLog.hidden = true; });
     $('studio-log-prev').onclick = () => loadStudioLog(studioLogPage - 1);
@@ -1096,7 +1107,10 @@
       if (!changes || changes.has('state') || changes.has('quest')) syncAuthBar();
       if (!changes || changes.has('presence')) syncPresence();
       if (!changes || changes.has('cms')) loadCmsPublic(true);
-      if ((!changes || changes.has('personal')) && studioLog && !studioLog.hidden) loadStudioLog(studioLogPage);
+      if (studioLog && !studioLog.hidden) {
+        if ((!changes || changes.has('personal')) && !$('studio-log-panel').hidden) loadStudioLog(studioLogPage);
+        if ((!changes || changes.has('scoring_queue')) && !$('studio-queue-panel').hidden) studioQueue?.refresh();
+      }
     });
   });
 })();

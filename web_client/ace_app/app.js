@@ -515,10 +515,6 @@
                 if(S.busy)return;logic.toggleCandidate(cur.result,cur.draft,c.candidate_id);touch();}});
             add.disabled=!cur.result.decision.allowed_routes.Hybrid||!previewRegionValid(c.xyxy,cur.item.image.width,cur.item.image.height);tools.appendChild(add);card.appendChild(tools);host.appendChild(card);}
     }
-    function processingFailed(result){
-        return ['TECHNICAL_ERROR','INPUT_ERROR'].includes(result.outcome)
-            || Object.values(result.stages || {}).some(stage=>['failed','error'].includes(stage?.status));
-    }
     function computeDevice(device) {
         if (!device) return '';
         if (device === 'cpu') return 'CPU';
@@ -535,103 +531,66 @@
         output.textContent = text;
         output.hidden = !text;
     }
-    async function processImageRequest(dataset, image, body, onProgress) {
-        const run = crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        const started = performance.now();
-        let lastProgress = {};
-        function progress(event) {
-            if (event.detail?.run !== run) return;
-            lastProgress = event.detail;
-            const {device, fallback} = lastProgress;
-            onProgress(device === 'gpu_wait' ? 'Đang chờ GPU' : (fallback ? 'GPU không khả dụng · Đang xử lý bằng CPU' : `Đang xử lý bằng ${computeDevice(device) || 'thiết bị đã chọn'}`));
+    const queueUrl = '/api/scoring-queue';
+    let scoringJob = null;
+    let submittingScore = false;
+    const queueActive = job => ['queued','running','cancelling'].includes(job.status);
+    function renderScoringJob(job, single) {
+        let label = job.status === 'queued' ? `Đang đợi · vị trí ${job.position ?? '—'}` :
+            job.status === 'cancelling' ? 'Sẽ dừng sau ảnh đang xử lý' : window.acvScoringQueue.label(job.status);
+        if (job.status === 'running') {
+            if (job.device === 'gpu_wait') label += ' · Đang chờ GPU';
+            else if (job.fallback) label += ' · GPU không khả dụng · Đang xử lý bằng CPU';
+            else if (job.device) label += ' · Đang xử lý bằng ' + (computeDevice(job.device) || job.device);
+            if (job.current) label += ' · ' + job.current.name;
         }
-        window.addEventListener('acv:compute', progress);
-        onProgress('Đang chuẩn bị ảnh');
-        try {
-            const result = await api('/m31/ace/ds/' + dataset + '/item/' + encodeURIComponent(image) + '/process',
-                json('POST', {...body, progress_id: run}));
-            return result;
-        } catch (error) {
-            const elapsed = Math.round(performance.now() - started);
-            const measured = `${elapsed} ms${computeDevice(lastProgress.device) ? ' · ' + computeText(lastProgress) : ''}`;
-            onProgress(`Yêu cầu lỗi · ${measured}`);
-            error.message += ` (${measured})`;
-            throw error;
-        } finally {
-            window.removeEventListener('acv:compute', progress);
-        }
+        const text = `${label} · ${job.done}/${job.total} ảnh`;
+        const progress = $('scoring-queue-progress');
+        progress.hidden = !queueActive(job);
+        progress.querySelector('progress').max = job.total;
+        progress.querySelector('progress').value = job.done;
+        progress.querySelector('span').textContent = text;
+        if (single) setImageCompute(text);
+        else ok('batch-status', text);
     }
-    function processingMessage(result) {
-        const stage = Object.values(result.stages || {}).find(item => ['failed','error'].includes(item?.status));
-        return stage?.message || result.stages?.scoring?.message || aceOutcomeText(result);
-    }
-    function scoringFailure(result) {
-        const [stage, failed] = Object.entries(result.stages || {}).find(([, item]) => ['failed','error'].includes(item?.status)) || [];
-        return { stage: stage || 'scoring', error_code: failed?.code || result.outcome || 'SCORING_FAILED',
-            outcome: result.outcome, detail: processingMessage(result) };
-    }
-    async function processCurrent() {
-        if (!S.cur) throw Error('Chọn ảnh trước.');
-        const id = S.cur.image_id, key = contextKey();
+    async function enqueueScoring(single) {
+        if (!S.summary || (single && !S.cur)) throw Error('Mở bộ dữ liệu và chọn ảnh để chấm.');
         if (!(await dirtyAllowed())) return;
-        message('Đang chấm ảnh…');
-        const processed = await processImageRequest(S.dsId, id, processBody(), setImageCompute);
-        if (contextKey() !== key) return;
-        invalidatePlan();
-        await openImage(id, true);
-        await reloadSummary();
-        if (processed.compute) setImageCompute(computeText(processed.compute));
-        message(aceIsScored(processed) ? 'Đã xử lý ảnh. Hãy kiểm tra điểm và duyệt bản nháp.' : processingMessage(processed),
-            processingFailed(processed));
-        if (processingFailed(processed)) window.acvStudioFeedback?.detected(feedbackContext({
-            ...scoringFailure(processed), feature: 'Chấm ảnh này', image_id: id,
-        }));
-    }
-    async function processAll() {
-        if (!S.summary) throw Error('Mở bộ dữ liệu trước.');
-        if (!(await dirtyAllowed())) return;
+        const id = S.cur?.image_id;
+        const feature = single ? 'Chấm ảnh này' : 'Chấm toàn bộ';
+        submittingScore = true;
+        $('btn-stop').disabled = false;
         S.stop = false;
-        const items = S.summary.items, key = contextKey(), ds = S.dsId, body = processBody();
-        const started = performance.now(), devices = new Map();
-        let done = 0, failed = 0, unscored = 0, last = '', sampleFailure = null;
-        for (const item of items) {
-            if (S.stop || contextKey() !== key) break;
-            const name = item.file_name || item.image_id;
-            const prefix = `Ảnh ${done + 1}/${items.length} · ${name}`;
-            try {
-                const result = await processImageRequest(ds, item.image_id, body, text => ok('batch-status', `${prefix} · ${text}`));
-                if (result.compute) {
-                    last = `${name} · ${computeText(result.compute)}`;
-                    const device = computeDevice(result.compute.device);
-                    if (device) devices.set(device, (devices.get(device) || 0) + 1);
-                    if (result.compute.fallback) body.compute_device = 'cpu';
-                }
-                if (processingFailed(result)) {
-                    failed++;
-                    sampleFailure ||= { ...scoringFailure(result), image_id: item.image_id };
-                    message(`Không chấm được ${name}: ${processingMessage(result)}`, true);
-                } else if (!aceIsScored(result)) unscored++;
-            } catch (error) {
-                failed++;
-                sampleFailure ||= { stage: 'scoring', image_id: item.image_id, error_code: error.code || 'SCORING_FAILED', detail: error.message };
-                message(`Không chấm được ${name}: ${error.message}`, true);
+        try {
+            let job = await api(queueUrl, json('POST', { dataset_id:S.dsId, image_ids:single ? [id] : null, ...processBody() }));
+            submittingScore = false;
+            scoringJob = job.id;
+            renderScoringJob(job, single);
+            if (S.stop && queueActive(job)) await api(queueUrl+'/'+job.id+'/cancel', { method:'POST' });
+            while (queueActive(job)) {
+                await new Promise(resolve => setTimeout(resolve, 850));
+                job = await api(queueUrl+'/'+job.id+'?summary=true');
+                renderScoringJob(job, single);
             }
-            done++;
+            invalidatePlan();
+            if (id) await openImage(id, true);
+            await reloadSummary();
+            if (single && job.last) setImageCompute(computeText(job.last));
+            const label = `Đã xử lý ${job.done}/${job.total} ảnh · lỗi ${job.failed}${job.unscored ? ' · chưa có điểm '+job.unscored : ''} · ${job.elapsed_ms.toLocaleString('vi-VN')} ms`;
+            ok('batch-status', label + (job.status === 'cancelled' ? ' · đã dừng' : '') + ' · Chưa gửi CVAT.');
+            if (job.done) window.acvTrack?.(single ? 'Chấm điểm ảnh' : feature, label, '', job.elapsed_ms,
+                job.failed === job.done ? 'error' : job.done > job.failed + job.unscored ? 'ok' : 'unknown');
+            const error = job.first_error;
+            if (error) window.acvStudioFeedback?.detected(feedbackContext({
+                feature, image_id:error.id, stage:error.stage, error_code:error.error_code || 'SCORING_FAILED',
+                outcome:error.outcome, detail:error.detail || label,
+            }));
+        } finally {
+            submittingScore = false;
+            scoringJob = null;
+            $('scoring-queue-progress').hidden = true;
+            $('btn-stop').disabled = true;
         }
-        const total = Math.round(performance.now() - started);
-        if (contextKey() !== key) return;
-        invalidatePlan();
-        await reloadSummary();
-        if (S.cur) await openImage(S.cur.image_id, true);
-        const counts = [...devices].map(([device, count]) => `${device} ${count} ảnh`).join(' · ');
-        ok('batch-status', [
-            `Đã xử lý ${done}/${items.length} ảnh`, `lỗi ${failed}`, unscored ? `chưa có điểm ${unscored}` : '',
-            counts, `Tổng ${total.toLocaleString('vi-VN')} ms`, last ? `Lần cuối có số đo: ${last}` : '',
-            S.stop ? 'đã dừng' : '', 'Chưa gửi CVAT.',
-        ].filter(Boolean).join(' · '));
-        if (sampleFailure) window.acvStudioFeedback?.detected(feedbackContext({
-            ...sampleFailure, feature: 'Chấm toàn bộ', detail: `${failed}/${done} ảnh lỗi. Lỗi đầu tiên: ${sampleFailure.detail}`,
-        }));
     }
     async function saveDraft(){const cur=S.cur;if(!cur?.result)throw Error('Chấm ảnh trước khi duyệt.');const dr=cur.draft;
         try{dr.reason=$('override-reason').value.trim();cur.saveIssue=logic.saveIssue(cur.result,dr);
@@ -822,7 +781,7 @@
         const url=URL.createObjectURL(await r.blob()),a=el('a',null,{href:url,download:r.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'ace_export'});
         a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
-    guard('btn-process',processCurrent);guard('btn-process-all',processAll);guard('btn-save-draft',saveDraft);
+    guard('btn-process',()=>enqueueScoring(true));guard('btn-process-all',()=>enqueueScoring(false));guard('btn-save-draft',saveDraft);
     guard('btn-suggestions',()=>previewSuggestions(false));guard('btn-batch-suggestions',()=>previewSuggestions(true));
     guard('btn-approve-suggestions',approveSuggestions);guard('btn-check-cvat',checkCvat);
     for(const id of ['btn-close-suggestions','btn-cancel-suggestions'])$(id).addEventListener('click',()=>{if(!S.busy)$('suggestions-dialog').close();});
@@ -830,7 +789,13 @@
     guard('btn-save-next',async()=>{await saveDraft();const index=S.order.indexOf(S.cur.image_id),next=S.order[index+1];
         if(next)await openImage(next,true);else message('Đã lưu ảnh cuối trong danh sách. Bạn có thể chuyển sang bước gửi CVAT.');});
     guard('btn-plan',makePlan);guard('btn-apply',applyPlan);guard('btn-reconcile',reconcile);guard('btn-undo',undo);
-    $('btn-stop').addEventListener('click',()=>{S.stop=true;message('Sẽ dừng sau ảnh đang xử lý.');});
+    $('btn-stop').addEventListener('click',async()=>{
+        if (!scoringJob && !submittingScore) return;
+        S.stop=true;
+        if (!scoringJob) return;
+        try { await api(queueUrl+'/'+scoringJob+'/cancel',{method:'POST'}); }
+        catch(error) { report(error); }
+    });
     $('filter').addEventListener('change',()=>{renderDataset();invalidatePlan();});
     for(const id of ['image-search','class-filter','hint-filter','image-sort'])$(id).addEventListener(id==='image-search'?'input':'change',()=>{renderDataset();invalidatePlan();if(S.cur)renderImage();});
     $('box-filter').addEventListener('change',renderBoxes);

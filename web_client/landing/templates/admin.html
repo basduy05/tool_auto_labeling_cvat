@@ -166,9 +166,10 @@
   .sched-now { font-size: 12px; font-weight: 800; background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; padding: 6px 9px; margin-bottom: 8px; }
   .sched-now b { font-size: 15px; font-variant-numeric: tabular-nums; }
   .sched-now.live { background: #dcfce7; } .sched-now.wait { background: #fef3c7; } .sched-now.over { background: #fee2e2; }
-  .sched-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
-  .sched-unlimited { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 800; }
-  .sched-unlimited input { accent-color: var(--ink); }
+  .sched-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 8px; align-items: end; }
+  .sched-field { grid-row: span 2; }
+  .sched-unlimited { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; font-weight: 800; }
+  .sched-submit { grid-column: 3; grid-row: 2; min-height: 38px; }
   #duration:disabled { opacity: .5; }
 
   .keys { list-style: none; display: grid; gap: 6px; margin-bottom: 10px; }
@@ -726,6 +727,7 @@
     .tm-body { grid-template-columns: 1fr; } .tm-top-row, .tm-two-col { grid-template-columns: 1fr; }
     .tm-photo { grid-template-columns: 108px 1fr; align-items: start; }
     .sched-form, .key-form { grid-template-columns: 1fr; }
+  .sched-field, .sched-unlimited, .sched-submit { grid-column: auto; grid-row: auto; }
     .kpis { grid-template-columns: repeat(2, 1fr); }
   }
   @media (max-width: 520px) {
@@ -739,6 +741,7 @@
     .pie-svg { max-width: 240px; height: 186px; }
   }
 </style>
+<link rel="stylesheet" href="/static/interface-controls.css?v=1">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=5"></script>
 </head>
@@ -810,6 +813,7 @@
       <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1"><i data-ic="sparkles"></i> Thông báo &amp; Screen Tips</button>
       <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1"><i data-ic="scroll"></i> Audit Log</button>
       <button class="admin-tab" type="button" data-atab="feedback" data-owner-only="1"><i data-ic="edit"></i> Góp ý &amp; Báo lỗi</button>
+      <button class="admin-tab" type="button" data-atab="scoring-queue" data-owner-only="1"><i data-ic="clock"></i> Hàng đợi chấm điểm</button>
     </div>
 
     <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
@@ -902,12 +906,12 @@
               <div class="fold-body">
                 <div class="sched-now" id="sched-now">Không có lịch — mở/đóng theo công tắc.</div>
                 <form class="sched-form" id="sched-form">
-                  <label><span class="label">Chờ mở (phút)</span>
+                  <label class="sched-field"><span class="label">Chờ mở (phút)</span>
                     <input class="input" id="delay" type="number" min="0" step="0.5" value="1" required></label>
-                  <label><span class="label">Mở trong (phút)</span>
+                  <label class="sched-field"><span class="label">Mở trong (phút)</span>
                     <input class="input" id="duration" type="number" min="0.5" step="0.5" value="5" required></label>
-                  <button class="btn btn-primary btn-sm" type="submit" style="height:38px">Bắt đầu</button>
                   <label class="sched-unlimited"><input id="sched-unlimited" type="checkbox"> Mở vô hạn</label>
+                  <button class="btn btn-primary btn-sm sched-submit" type="submit">Bắt đầu</button>
                 </form>
                 <div class="quick">
                   <button class="btn btn-secondary btn-sm" data-sched="0,3">Mở 3p</button>
@@ -1326,6 +1330,12 @@
     </div>
 
     <!-- TAB 4: AUDIT LOG -->
+    <div class="admin-pane" data-apane="scoring-queue" hidden>
+      <div class="card">
+        <h2 class="card-title">Hàng đợi chấm điểm Studio</h2>
+        <div id="admin-scoring-queue"></div>
+      </div>
+    </div>
     <div class="admin-pane" data-apane="feedback" hidden>
       <div class="card">
         <div class="log-head">
@@ -1378,7 +1388,7 @@
 </div>
 
 <!-- RIGHT SIDE RAIL (Gộp Thành viên + Bảng xếp hạng EXP/Level, y hệt Studio) -->
-<aside class="presence-rail" id="presence-rail" aria-label="Member & Bảng xếp hạng" hidden>
+<aside class="presence-rail is-compact" id="presence-rail" aria-label="Member & Bảng xếp hạng" hidden>
   <div class="presence-head">
     <span><i data-ic="users"></i> Member</span>
     <span class="presence-count" id="presence-count">0 online</span>
@@ -1599,12 +1609,17 @@
 <script src="/static/icons.js?v=2"></script>
 <script src="/static/screen-tips.js?v=8"></script>
 <script src="/static/updates.js?v=1"></script>
+<script src="/static/interface-controls.js?v=1"></script>
+<script src="/static/scoring-queue.js?v=1"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const KEY_STORE = 'autocvat_qr_admin_key';
   let key = sessionStorage.getItem(KEY_STORE) || '';
   let current = null;
+  const adminScoringQueue = window.acvScoringQueue.mount($('admin-scoring-queue'), {
+    base: '/api/admin/scoring-queue', fetchData: (path, method) => api(path, method === 'POST' ? {} : undefined),
+  });
   const RESULT = { ok: 'Thành công', closed: 'QR đóng', full: 'Hết lượt', invalid: 'Mã cũ', already: 'Đã quét rồi', scheduled: 'Chưa mở', expired: 'Hết giờ', reset: 'Đặt lại phiên', session: 'Mở phiên mới' };
   const AUDIT_ACT = {
     'Sửa Thành viên': ['Sửa Thành viên', 'ok'],
@@ -1673,6 +1688,10 @@
   function loadVisibleLog(changes) {
     if (current?.you_role !== 'owner') return;
     const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
+    if (tab === 'scoring-queue') {
+      if (!changes || changes.has('scoring_queue')) adminScoringQueue.refresh();
+      return;
+    }
     const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
     const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit', feedback: 'feedback' }[tab];
     const topic = kind === 'qr' ? 'qr_log' : kind;

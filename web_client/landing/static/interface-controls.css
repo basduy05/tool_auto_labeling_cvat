@@ -1,0 +1,68 @@
+/* Shared checkbox, select and Member controls. */
+input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24 !important; }
+
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
+  select:not([multiple]):not([size])::picker(select) {
+    margin-block-start: 5px; padding: 4px; border: 2px solid #0f172a; border-radius: 5px;
+    background: #fffbeb; color: #0f172a; box-shadow: 4px 4px 0 #0f172a;
+  }
+  select:not([multiple]):not([size])::picker-icon {
+    color: #0f172a; transition: transform .16s ease; margin-inline-start: auto;
+  }
+  select:open::picker-icon { transform: rotate(180deg); }
+  select:not([multiple]):not([size]) option { padding: 7px 9px; border-radius: 3px; }
+  select:not([multiple]):not([size]) option:is(:checked, :hover, :focus-visible) { background: #fde68a; color: #0f172a; }
+  select:not([multiple]):not([size]) option::checkmark { color: #0f172a; }
+}
+.fold-right .fold-caret { font-size: 0; width: 16px; height: 16px; display: inline-grid; place-items: center; }
+.fold-right .fold-caret::before { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+
+.presence-toggle {
+  display: inline-grid; place-items: center; background: #fff; color: #0f172a; font: inherit;
+  width: 27px; height: 27px; padding: 0; flex: none; cursor: pointer;
+  border: 1.5px solid #0f172a; border-radius: 4px; box-shadow: 2px 2px 0 #0f172a;
+}
+.presence-toggle::before {
+  content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(-135deg) translate(-1px, -1px); transition: transform .16s ease;
+}
+.presence-toggle[aria-expanded="false"]::before { transform: rotate(45deg) translate(-1px, -1px); }
+.presence-rail .presence-count { margin-inline-start: auto; }
+.presence-rail.is-compact .presence-head { justify-content: center; gap: 0; }
+.presence-rail.is-compact .presence-head > :not(.presence-toggle),
+.presence-rail.is-compact .presence-mode-bar,
+.presence-rail.is-compact .presence-info { display: none; }
+.presence-rail.is-compact .presence-list { gap: 5px; padding: 6px; }
+.presence-rail.is-compact .presence-item { justify-content: center; min-width: 0; padding: 4px; }
+.presence-rail.is-compact .presence-empty { font-size: 0; padding: 3px; }
+@media (min-width: 1441px) {
+  .presence-rail.is-compact { width: 66px; left: auto; right: 16px; }
+}
+@media (min-width: 1441px) and (max-width: 1880px) {
+  body:has(#presence-rail:not([hidden]):not(.is-pinned)) :is(.app-shell, .wrap) {
+    max-width: min(1324px, calc(100% - 90px)); margin-inline: auto 90px;
+  }
+}
+@media (max-width: 1440px) {
+  .presence-rail.is-compact { max-height: none; }
+  .presence-rail.is-compact .presence-list { display: flex; flex-wrap: wrap; }
+}
+
+.queue-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.queue-tabs [aria-pressed="true"] { background: #fbbf24; }
+.queue-job { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-bottom: 1px dashed #cbd5e1; }
+.queue-job > div { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.queue-job small { display: block; }
+.queue-job p, .queue-detail p { margin: 4px 0; }
+.queue-jobs, .queue-images { max-height: 350px; overflow: auto; overscroll-behavior: contain; }
+.queue-detail { margin-top: 12px; overflow-wrap: anywhere; }
+.queue-images details { border-bottom: 1px dashed #cbd5e1; padding: 6px 0; }
+.queue-images summary { cursor: pointer; font-weight: 800; }
+.queue-images img { display: block; max-width: min(100%, 560px); max-height: 360px; object-fit: contain; }
+.scoring-progress { display: grid; gap: 4px; margin-top: 8px; font-size: 13px; font-weight: 800; }
+.scoring-progress progress, .queue-job progress { width: 100%; accent-color: #fbbf24; }
+[hidden].scoring-progress { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  select:not([multiple]):not([size])::picker-icon, .presence-toggle::before, .fold-right .fold-caret { transition: none; }
+}

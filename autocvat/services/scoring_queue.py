@@ -1,0 +1,218 @@
+"""Single-worker FIFO for Studio scoring. Durable history uses the existing journal store."""
+import asyncio
+import logging
+import secrets
+import time
+
+from autocvat.services import ace_dataset as DS, ace_review as AR, landing_core as LC, landing_updates as updates
+from autocvat.services.detector_execution import request_device
+
+QUEUE_LOG = "autocvat_qr:scoring_queue"
+ACTIVE = {"queued", "running", "cancelling"}
+log = logging.getLogger(__name__)
+
+
+class ScoringQueue:
+    def __init__(self, root, run_in_threadpool):
+        self.root = root
+        self.call = run_in_threadpool
+        self.slot = asyncio.Lock()
+        self.jobs = {}
+        self.tasks = {}
+
+    def _metadata(self, dataset_id, ids, options):
+        directory = DS.ds_dir(self.root, dataset_id)
+        dataset = DS._read(directory / "dataset.json")
+        images = {i["image_id"]: i["file_name"] for i in dataset["images"]}
+        pending = list(images) if ids is None else ids
+        if not pending or any(image_id not in images for image_id in pending):
+            raise AR.ReviewError(400, "QUEUE_IMAGES_INVALID", "Chọn ảnh có trong bộ dữ liệu để chấm.")
+        source = options.get("source")
+        if source not in DS.SOURCES:
+            raise AR.ReviewError(400, "DS_BAD_SOURCE", "Nguồn nhãn không hợp lệ.")
+        method = options.get("scoring_method") or "clc"
+        pipeline = options.get("prelabel_pipeline") if source == "detector" else None
+        from autocvat.services import annotation_clc as clc, prelabel_roles
+        method = clc.method(method)
+        profile = dataset["profile"]
+        if source == "detector":
+            try:
+                pipeline = prelabel_roles.mode(AR.runtime_for(self.root, profile), pipeline)
+            except ValueError as error:
+                raise AR.ReviewError(400, "DS_BAD_PIPELINE", "Luồng tạo nhãn không hợp lệ.") from error
+        model = {"yolo11s_pal5": "YOLO11s → PAL5", "pal5_prelabel": "PAL5 tạo nhãn",
+                 "pal5_clc": "PAL5 → CLC"}.get(pipeline)
+        if not model:
+            model = {"annotation": "PAL5 · đối chiếu ảnh và nhãn", "reference": "YOLOv8m · đối chiếu nhãn",
+                     "clc": "CLC · annotation đã có"}.get(method, method)
+        return {
+            "dataset_id": dataset_id, "dataset": dataset.get("name") or dataset_id, "profile": profile,
+            "source": source, "scoring_method": method, "prelabel_pipeline": pipeline, "model": model,
+            "images": [{"id": image_id, "name": images[image_id]} for image_id in pending],
+        }
+
+    async def submit(self, owner, dataset_id, ids, options):
+        settings = await self.call(self._metadata, dataset_id, ids, options)
+        job_id = secrets.token_hex(12)
+        now = time.time()
+        job = {
+            **settings, "id": job_id, "owner": owner, "created_at": now, "status": "queued",
+            "total": len(settings["images"]), "done": 0, "failed": 0, "unscored": 0,
+            "elapsed_ms": 0, "results": [], "started_at": None,
+        }
+        await self.call(self._write, job_id, "create", {k: v for k, v in job.items() if k != "results"})
+        # Each task keeps the submitting request's context for ZeroGPU.
+        self.jobs[job_id] = job
+        self.tasks[job_id] = asyncio.create_task(self._run(job))
+        self._prune(now)
+        updates.publish("scoring_queue")
+        return self.public(job, False)
+
+    def _prune(self, now):
+        for job_id, job in list(self.jobs.items()):
+            if job["status"] not in ACTIVE and now - job.get("finished_at", now) > 900:
+                del self.jobs[job_id]
+
+    @staticmethod
+    def _write(job_id, kind, data):
+        LC.STORE.append_log(QUEUE_LOG, {"id": job_id, "kind": kind, "data": data})
+
+    async def _journal(self, job, kind, data):
+        try:
+            await self.call(self._write, job["id"], kind, data)
+        except Exception:
+            log.exception("Could not write scoring queue %s (%s)", job["id"], kind)
+
+    def _process(self, job, image, prefer_cpu, notify):
+        execution = {"prefer_cpu": prefer_cpu, "fallback": False, "device": None, "notify": notify}
+        token = request_device.set(execution)
+        try:
+            return DS.process_item(self.root, job["dataset_id"], image["id"], job["source"],
+                                   scoring_method=job["scoring_method"], prelabel_pipeline=job["prelabel_pipeline"])
+        finally:
+            request_device.reset(token)
+
+    async def _run(self, job):
+        loop = asyncio.get_running_loop()
+        prefer_cpu = False
+        try:
+            async with self.slot:
+                if job["status"] != "queued":
+                    return
+                job.update(status="running", started_at=time.time(), wait_ms=round((time.time() - job["created_at"]) * 1000))
+                await self._journal(job, "start", {k: job[k] for k in ("status", "started_at", "wait_ms")})
+                for image in job["images"]:
+                    if job["status"] != "running":
+                        break
+                    job.update(current=image, device=None, fallback=False, image_started_at=time.time())
+                    updates.publish("scoring_queue")
+                    start = time.perf_counter()
+
+                    def update_device(device, fallback):
+                        job.update(device=device, fallback=fallback)
+                        updates.publish("scoring_queue")
+
+                    try:
+                        result = await self.call(self._process, job, image, prefer_cpu,
+                                                 lambda device, fallback: loop.call_soon_threadsafe(update_device, device, fallback))
+                        compute = result.get("compute") or {}
+                        prefer_cpu = prefer_cpu or bool(compute.get("fallback"))
+                        stages = result.get("stages") or {}
+                        failure = next(((stage, item) for stage, item in stages.items()
+                                        if item.get("status") in ("failed", "error")), None)
+                        outcome = result.get("outcome")
+                        state = "error" if failure or outcome in ("TECHNICAL_ERROR", "INPUT_ERROR") else (
+                            "ok" if stages.get("scoring", {}).get("status") in ("ok", "no_detection") else "unscored")
+                        stage, info = failure or ("scoring", stages.get("scoring") or {})
+                        model = result.get("model") or {}
+                        scorer = result.get("scorer") or {}
+                        entry = {**image, "status": state, "outcome": outcome, "stage": stage,
+                                 "error_code": (info.get("code") or outcome or "SCORING_FAILED") if state == "error" else None,
+                                 "detail": LC._clean_text(info.get("message"), 800),
+                                 "device": compute.get("device"), "fallback": compute.get("fallback", False),
+                                 "checkpoint": model.get("checkpoint_sha256") or model.get("weights_sha256") or model.get("sha256"),
+                                 "detector": model.get("name") or model.get("detector_id"),
+                                 "estimator": scorer.get("estimator_id")}
+                    except AR.ReviewError as error:
+                        entry = {**image, "status": "error", "error_code": error.code, "detail": str(error)}
+                    except Exception:
+                        log.exception("Scoring failed for %s (%s)", job["id"], image["id"])
+                        entry = {**image, "status": "error", "error_code": "QUEUE_SCORING_ERROR",
+                                 "detail": "Không chấm được ảnh. Xem nhật ký máy chủ để kiểm tra."}
+                    entry["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
+                    job["results"].append(entry)
+                    job["done"] += 1
+                    job["failed"] += entry["status"] == "error"
+                    job["unscored"] += entry["status"] == "unscored"
+                    job["elapsed_ms"] += entry["elapsed_ms"]
+                    await self._journal(job, "image", entry)
+                status = "cancelled" if job["status"] == "cancelling" else (
+                    "failed" if job["failed"] == job["total"] else "partial" if job["failed"] else "completed")
+                await self._finish(job, status)
+        finally:
+            self.tasks.pop(job["id"], None)
+
+    async def _finish(self, job, status):
+        job.update(status=status, finished_at=time.time(), current=None)
+        job.setdefault("wait_ms", round((job["finished_at"] - job["created_at"]) * 1000))
+        await self._journal(job, "finish", {k: job.get(k) for k in
+                            ("status", "finished_at", "current", "done", "failed", "unscored", "elapsed_ms", "wait_ms")})
+        updates.publish("scoring_queue")
+
+    async def cancel(self, job):
+        if job["status"] == "queued":
+            await self._finish(job, "cancelled")
+            task = self.tasks.get(job["id"])
+            if task and not task.done():
+                task.cancel()
+                self.tasks.pop(job["id"], None)
+        elif job["status"] == "running":
+            job["status"] = "cancelling"
+            updates.publish("scoring_queue")
+        return self.public(job, False)
+
+    @staticmethod
+    def visible(job, user, admin):
+        return admin or job["owner"]["id"] == user["id"] and job["owner"]["kind"] == user["kind"]
+
+    def public(self, job, detail):
+        data = {key: value for key, value in job.items() if key not in ("images", "results")}
+        if job["status"] == "queued":
+            ids = [item["id"] for item in self.jobs.values() if item["status"] == "queued"]
+            data["position"] = ids.index(job["id"]) + 1 if job["id"] in ids else None
+        if detail:
+            results = {item["id"]: item for item in job["results"]}
+            data["images"] = [results.get(item["id"], item) for item in job["images"]]
+        elif job["results"]:
+            data["last"] = job["results"][-1]
+            data["first_error"] = next((item for item in job["results"] if item["status"] == "error"), None)
+        return data
+
+    def history(self):
+        jobs = {}
+        for event in LC._log_rows(QUEUE_LOG):
+            key, kind, data = event["id"], event["kind"], event["data"]
+            if kind == "create":
+                jobs[key] = {**data, "results": []}
+            elif key in jobs:
+                job = jobs[key]
+                if kind == "image":
+                    job["results"].append(data)
+                    job["done"] += 1
+                    job["failed"] += data["status"] == "error"
+                    job["unscored"] += data["status"] == "unscored"
+                    job["elapsed_ms"] += data["elapsed_ms"]
+                else:
+                    job.update(data)
+        for key, job in jobs.items():
+            if key not in self.jobs and job["status"] in ACTIVE:
+                job["status"] = "interrupted"
+        return jobs
+
+    def list(self, user, admin, page, jobs):
+        jobs.update(self.jobs)
+        rows = [job for job in reversed(jobs.values()) if self.visible(job, user, admin)]
+        pages = max(1, (len(rows) + 19) // 20)
+        page = min(max(1, page), pages)
+        return {"rows": [self.public(job, False) for job in rows[(page - 1) * 20:page * 20]],
+                "page": page, "pages": pages, "total": len(rows)}

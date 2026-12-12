@@ -10,6 +10,7 @@
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/m31/ace/app/app.css?v=14">
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
+<link rel="stylesheet" href="/static/interface-controls.css?v=1">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=13">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=5"></script>
@@ -107,7 +108,8 @@
       <div class="card studio-empty" id="review-empty"><p>Chưa có bộ dữ liệu để đánh giá.</p><button type="button" data-open-import>Nhập hoặc mở bộ dữ liệu</button></div>
       <section id="sec-dataset" hidden>
         <div class="section-heading"><div><p class="eyebrow">BƯỚC 02 · ĐÁNH GIÁ &amp; DUYỆT</p><h1 id="ds-title">Bộ dữ liệu</h1></div><button id="btn-transfer" type="button" class="primary">Đến bước gửi CVAT <i data-ic="arrow-r"></i></button></div>
-        <div class="scoring-bar card"><label>Nhãn cần đánh giá<select id="source"><option value="annotation">Annotation đã tải lên</option><option value="detector">Tạo pre-label bằng YOLO11s</option></select></label><label>Cách chấm<select id="scoring-method"><option value="annotation" selected>PAL5</option></select></label><button id="btn-process-all" data-action type="button" class="primary">Chấm toàn bộ</button><button id="btn-stop" type="button" class="subtle danger">Dừng</button></div>
+        <div class="scoring-bar card"><label>Nhãn cần đánh giá<select id="source"><option value="annotation">Annotation đã tải lên</option><option value="detector">Tạo pre-label bằng YOLO11s</option></select></label><label>Cách chấm<select id="scoring-method"><option value="annotation" selected>PAL5</option></select></label><button id="btn-process-all" data-action type="button" class="primary">Chấm toàn bộ</button><button id="btn-stop" type="button" class="subtle danger" disabled>Dừng</button></div>
+        <div id="scoring-queue-progress" class="scoring-progress" role="status" hidden><span></span><progress aria-label="Tiến trình chấm điểm"></progress></div>
         <p id="batch-status" class="note" role="status"></p>
         <div id="generator-controls" class="card generator-controls" hidden><label>Luồng tạo nhãn<select id="prelabel-pipeline"><option value="yolo11s_pal5">YOLO11s tạo nhãn / PAL5 đánh giá</option><option value="pal5_prelabel">PAL5 tạo pre-label</option></select></label><div id="generator-ready" role="status"></div><button id="btn-check-models" data-action type="button">Kiểm tra model</button></div>
         <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note"></p>
@@ -158,7 +160,7 @@
 </div>
 
 <!-- RIGHT SIDE RAIL (Gộp Thành viên + Bảng xếp hạng EXP/Level) -->
-<aside class="presence-rail" id="presence-rail" aria-label="Member & Bảng xếp hạng">
+<aside class="presence-rail is-compact" id="presence-rail" aria-label="Member & Bảng xếp hạng">
   <div class="presence-head">
     <span><i data-ic="users"></i> Member</span>
     <span class="presence-count" id="presence-count">0 online</span>
@@ -218,6 +220,11 @@
 <div class="modal-backdrop" id="modal-studio-log" hidden>
   <section class="modal-box studio-log-box" role="dialog" aria-modal="true" aria-labelledby="studio-log-title">
     <div class="modal-head"><h3 id="studio-log-title">Nhật ký Studio</h3><button class="btn-sm" type="button" id="btn-close-studio-log">Đóng</button></div>
+    <div class="queue-tabs" aria-label="Nhật ký hoạt động Studio">
+      <button type="button" id="studio-log-tab" aria-pressed="true">Nhật ký</button>
+      <button type="button" id="studio-queue-tab" aria-pressed="false">Hàng đợi</button>
+    </div>
+    <div id="studio-log-panel">
     <div class="studio-log-list" id="studio-log-list" aria-live="polite"></div>
     <div class="studio-log-actions">
       <span id="studio-log-page" role="status"></span>
@@ -225,6 +232,8 @@
       <button class="btn-sm" type="button" id="studio-log-next">Sau</button>
       <a class="btn-sm" href="/api/me/studio-log?export=1" download>Tải CSV</a>
     </div>
+    </div>
+    <div id="studio-queue-panel" hidden></div>
   </section>
 </div>
 <!-- MODAL: THÔNG BÁO HỆ THỐNG -->
@@ -264,13 +273,15 @@
 <script src="/static/screen-tips.js?v=11"></script>
 <script src="/static/tribute-onboarding.js?v=15"></script>
 <script src="/static/updates.js?v=2"></script>
+<script src="/static/interface-controls.js?v=1"></script>
+<script src="/static/scoring-queue.js?v=1"></script>
 <script src="/m31/ace/app/studio-telemetry.js?v=5"></script>
 <script src="/m31/ace/app/studio-feedback.js?v=1"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js?v=5"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=14"></script>
+<script src="/m31/ace/app/app.js?v=6"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=15"></script>
 </body>
 </html>

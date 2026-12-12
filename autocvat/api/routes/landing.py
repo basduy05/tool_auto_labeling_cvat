@@ -92,6 +92,7 @@ def bind(_autocvat):
         aliases = {}
         topics = {'state', 'presence', 'cms'}
         if scope == 'studio':
+            topics.add('scoring_queue')
             aliases = {'userlog:' + username.lower(): 'personal', 'quest:' + username.lower(): 'quest'}
             topics.update(aliases)
             session = request.cookies.get(LC.USER_COOKIE if identity and identity[0] == 'user' else LC.ADMIN_COOKIE)
@@ -100,7 +101,7 @@ def bind(_autocvat):
         else:
             topics.add('team')
         if scope == 'admin' and role == 'owner':
-            topics.update({'roles', 'studio', 'audit', 'account', 'qr', 'qr_log', 'landing', 'landing_presence', 'tribute', 'feedback'})
+            topics.update({'roles', 'studio', 'audit', 'account', 'qr', 'qr_log', 'landing', 'landing_presence', 'tribute', 'feedback', 'scoring_queue'})
         return StreamingResponse(updates.stream(topics, identity, aliases), media_type='text/event-stream',
                                  headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
 
