@@ -32,11 +32,12 @@ APP_FILES['annotation-classes.js'] = ('web_client/src/shared/annotation-classes.
 APP_FILES['preview-viewport.js'] = ('web_client/src/shared/preview-viewport.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['box-choice.js'] = ('web_client/src/shared/box-choice.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['fflate-0.8.4.js'] = ('web_client/ace_app/vendor/fflate-0.8.4.js', 'application/javascript; charset=utf-8')
+# Use each sample's packaged annotation timestamp, recorded in Vietnam time.
 SAMPLES = {
-    "bdd10": ("autocvat-bdd10-demo.zip", "AutoCVAT BDD10 · 20 ảnh", 20, "2026-12-11"),
-    "a": ("A_Ban_ngay_10_anh.zip", "A · Ban ngày", 10, "2026-12-12"),
-    "b": ("B_Chang_vang_10_anh.zip", "B · Chạng vạng", 10, "2026-12-12"),
-    "c": ("C_Ban_dem_10_anh.zip", "C · Ban đêm", 10, "2026-12-12"),
+    "bdd10": ("autocvat-bdd10-demo.zip", "AutoCVAT BDD10 · 20 ảnh", 20, "2026-12-11T16:09:08+07:00"),
+    "a": ("A_Ban_ngay_10_anh.zip", "A · Ban ngày", 10, "2026-12-12T19:19:26+07:00"),
+    "b": ("B_Chang_vang_10_anh.zip", "B · Chạng vạng", 10, "2026-12-12T19:19:26+07:00"),
+    "c": ("C_Ban_dem_10_anh.zip", "C · Ban đêm", 10, "2026-12-12T19:19:26+07:00"),
 }
 SAMPLE_DIR = Path("web_client/ace_app/samples")
 for _font in ('manrope-latin.woff2','manrope-vietnamese.woff2'):

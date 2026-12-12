@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=29">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=30">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -103,10 +103,14 @@
           <button type="button" data-library-filter="all" aria-pressed="true">Tất cả</button>
           <button type="button" data-library-filter="demo" aria-pressed="false">Demo dataset</button>
           <button type="button" data-library-filter="mine" aria-pressed="false">Dataset của tôi</button>
-          <button type="button" data-library-filter="existing" aria-pressed="false">Bộ dữ liệu đã có</button>
         </div>
         <p id="dataset-library-status" class="note" role="status"></p>
         <div id="dataset-library-grid" class="dataset-library-grid"></div>
+        <nav id="dataset-library-pager" class="row dataset-library-pager" aria-label="Phân trang bộ dữ liệu" hidden>
+          <button id="dataset-library-prev" type="button" aria-label="Trang trước" aria-controls="dataset-library-grid"><i data-ic="arrow-l"></i></button>
+          <span id="dataset-library-page" class="note" aria-live="polite"></span>
+          <button id="dataset-library-next" type="button" aria-label="Trang sau" aria-controls="dataset-library-grid"><i data-ic="arrow-r"></i></button>
+        </nav>
       </section>
     </div>
 
@@ -114,19 +118,24 @@
       <section id="sec-upload" class="card upload-card">
         <div class="section-heading">
           <div><span class="step-label">BƯỚC 01</span><h2>Thêm bộ dữ liệu của bạn</h2></div>
-          <button type="button" data-open-library><i data-ic="arrow-l"></i> Chọn dữ liệu</button>
+          <button id="btn-cancel-intake" type="button" data-action><i data-ic="x-circle"></i> Hủy</button>
         </div>
         <div id="dataset-pick-panel" class="drop-zone">
           <span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span>
-          <strong>Kéo thả ảnh, nhãn hoặc ZIP vào đây</strong>
+          <strong>Kéo thả tệp, ZIP hoặc thư mục vào đây</strong>
           <input id="dataset-files" type="file" multiple accept=".jpg,.jpeg,.png,.bmp,.webp,.zip,.xml,.json,.txt,.jsonl,.names" hidden>
           <input id="dataset-folder" type="file" webkitdirectory multiple hidden>
-          <div class="row package-actions">
-            <button id="btn-pick-files" data-action type="button">Chọn tệp / ZIP</button>
-            <button id="btn-pick-folder" data-action type="button">Chọn thư mục</button>
-          </div>
+          <details id="dataset-browse" class="studio-menu dataset-browse" data-studio-menu>
+            <summary class="studio-menu-toggle"><i data-ic="folder-files"></i> Browse</summary>
+            <div class="studio-menu-panel" aria-label="Nguồn dữ liệu">
+              <button id="btn-pick-files" data-action type="button">Tệp hoặc ZIP</button>
+              <button id="btn-pick-folder" data-action type="button">Thư mục</button>
+            </div>
+          </details>
           <small id="dataset-pick-count">Chưa chọn tệp</small>
-          <button id="btn-prepare-dataset" type="button" class="primary" data-action disabled><i data-ic="upload-img"></i> Tải dữ liệu</button>
+        </div>
+        <div id="dataset-pick-actions" class="row dataset-pick-actions">
+          <button id="btn-prepare-dataset" type="button" class="primary" data-action disabled><i data-ic="upload"></i> Tải dữ liệu</button>
         </div>
         <p id="upload-status" class="note" role="status" hidden></p>
         <div id="dataset-input-summary" class="upload-inputs" hidden>
@@ -415,7 +424,7 @@
   </div>
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
-<script src="/static/icons.js?v=5"></script>
+<script src="/static/icons.js?v=7"></script>
 <dialog id="studio-feedback-dialog" class="review-dialog studio-feedback-dialog" aria-labelledby="studio-feedback-title">
   <form id="studio-feedback-form">
     <div class="section-heading"><h2 id="studio-feedback-title">Góp ý</h2></div>
@@ -455,7 +464,7 @@
     <button id="dataset-files-next" type="button">Sau</button>
   </div>
 </dialog>
-<script src="/m31/ace/app/app.js?v=13"></script>
+<script src="/m31/ace/app/app.js?v=14"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
 </body>
 </html>

@@ -288,9 +288,13 @@
         }
     }
     const DS_API='/m31/ace/ds';
-    const libraryLabels={demo:'Demo',mine:'Của tôi',existing:'Đã có'};
+    const libraryLabels={demo:'Demo',mine:'Của tôi'};
     let libraryFilter='all';
     let libraryRows=[];
+    let libraryPage=0;
+    let libraryPageSize=8;
+    const libraryClock=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const libraryDate=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric'});
     let sampleList;
     let intakeStage='pick';
     let chosenFiles=[];
@@ -309,24 +313,46 @@
         const grid=$('dataset-library-grid');
         grid.replaceChildren();
         const rows=libraryRows.filter(row=>libraryFilter==='all'||libraryFilter===row.scope);
+        const pages=Math.max(1,Math.ceil(rows.length/libraryPageSize));
+        libraryPage=Math.min(libraryPage,pages-1);
+        $('dataset-library-pager').hidden=pages===1;
+        $('dataset-library-prev').disabled=libraryPage===0;
+        $('dataset-library-next').disabled=libraryPage===pages-1;
+        $('dataset-library-page').textContent='Trang '+(libraryPage+1)+' / '+pages;
         $('dataset-library-status').textContent=rows.length?'':'Chưa có bộ dữ liệu trong mục này.';
-        for(const row of rows){
+        const start=libraryPage*libraryPageSize;
+        for(const row of rows.slice(start,start+libraryPageSize)){
             const photo=el('div',null,{class:'dataset-library-photo'});
             const src=row.scope==='demo'?DS_API+'/samples/'+row.key+'/preview':
                 row.cover_image_id?datasetImage(row.dataset_id,row.cover_image_id,true,row.revision):'';
             if(src)photo.append(el('img',null,{src,alt:'',loading:'lazy',decoding:'async'}));
-            photo.append(el('span',libraryLabels[row.scope]||libraryLabels.existing,{class:'dataset-type'}),el('span',row.n_images+' ảnh'));
+            if(libraryLabels[row.scope])photo.append(el('span',libraryLabels[row.scope],{class:'dataset-type'}));
+            photo.append(el('span',row.n_images+' ảnh'));
             const caption=el('div',null,{class:'dataset-library-caption'});
-            const created=row.created_at?new Date(row.created_at):null;
-            const when=created&&!isNaN(created)?created.toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
-            caption.append(el('strong',row.name),el('time',when,{datetime:row.created_at||''}));
+            caption.append(el('strong',row.name));
+            const created=new Date(row.created_at||'');
+            if(Number.isFinite(created.getTime())){
+                const when=el('time',null,{datetime:row.created_at});
+                when.append(el('span',libraryDate.format(created)));
+                if(row.created_at.includes('T'))when.append(el('span',libraryClock.format(created)));
+                caption.append(when);
+            }
             const button=el('button',null,{type:'button',class:'dataset-library-card',onclick:()=>{
                 void run(()=>chooseLibraryDataset(row),'Mở bộ dữ liệu');
             }});
             button.append(photo,caption);grid.append(button);
         }
     }
+    function fitDatasetLibrary(){
+        const count=Number(getComputedStyle($('dataset-library-grid')).getPropertyValue('--dataset-columns'));
+        const size=count*2;
+        if(!size||size===libraryPageSize)return;
+        libraryPage=Math.floor(libraryPage*libraryPageSize/size);
+        libraryPageSize=size;
+        if(libraryRows.length)renderDatasetLibrary();
+    }
     async function refreshDatasetList(){
+        fitDatasetLibrary();
         $('dataset-library-status').textContent='Đang tải danh sách bộ dữ liệu…';
         try{
             sampleList ||= api(DS_API+'/samples').catch(error=>{sampleList=null;throw error;});
@@ -404,6 +430,7 @@
     function paintIntake(){
         const confirmed=intakeStage==='saved';
         $('dataset-pick-panel').hidden=intakeStage!=='pick';
+        $('dataset-pick-actions').hidden=intakeStage!=='pick';
         $('dataset-pick-count').textContent=chosenFiles.length?chosenFiles.length+' tệp đã chọn':'Chưa chọn tệp';
         $('dataset-input-summary').hidden=intakeStage==='pick';
         $('dataset-input-checks').hidden=intakeStage==='pick';
@@ -1375,22 +1402,52 @@
     let previousChoice=[source(),selectedMethod(),pipeline()];
     for(const id of ['source','scoring-method','prelabel-pipeline'])$(id).addEventListener('change',()=>run(async()=>{await changeSourceOrMethod(previousChoice);previousChoice=[source(),selectedMethod(),pipeline()];}));
     for(const b of document.querySelectorAll('[data-step]'))b.addEventListener('click',()=>goStep(b.dataset.step));
-    for(const b of document.querySelectorAll('[data-open-import],[data-open-library]'))b.addEventListener('click',()=>goStep('datasets'));
+    for(const b of document.querySelectorAll('[data-open-import]'))b.addEventListener('click',()=>goStep('datasets'));
     $('btn-transfer').addEventListener('click',()=>goStep('transfer'));$('btn-back-review').addEventListener('click',()=>goStep('review'));
-    function bindIntakeDrop(zone,choose){
+    async function readDroppedFiles(transfer){
+        const files=[...transfer.files];
+        const entries=[...transfer.items].filter(item=>item.kind==='file').map(item=>item.webkitGetAsEntry?.());
+        if(!entries.some(entry=>entry?.isDirectory))return files;
+        const selected=[];
+        let visited=0;
+        async function collect(entry,parent=''){
+            if(++visited>10000)throw Error('Thư mục chứa quá nhiều mục.');
+            if(entry.name.startsWith('.')||entry.name==='__MACOSX')return;
+            if(entry.isFile){
+                if(![IMAGE_FILE,LABEL_FILE,ZIP_FILE].some(pattern=>pattern.test(entry.name)))return;
+                const file=await new Promise((resolve,reject)=>entry.file(resolve,reject));
+                selected.push(parent?new File([file],parent+file.name,{type:file.type,lastModified:file.lastModified}):file);
+                if(selected.length>MAX_SELECTED_FILES)throw Error('Mỗi bộ hỗ trợ tối đa 1.000 tệp ảnh và nhãn.');
+                return;
+            }
+            const reader=entry.createReader();
+            for(;;){
+                const children=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
+                if(!children.length)break;
+                for(const child of children)await collect(child,parent+entry.name+'/');
+            }
+        }
+        for(const entry of entries){
+            if(entry)await collect(entry);
+        }
+        return selected;
+    }
+    function bindIntakeDrop(zone,choose,{folders=false}={}){
         for(const type of ['dragenter','dragover'])zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add('drag-over');});
         zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));
         zone.addEventListener('drop',e=>{
             e.preventDefault();zone.classList.remove('drag-over');
-            choose([...e.dataTransfer.files]);
+            if(S.busy)return;
+            if(folders)void run(async()=>choose(await readDroppedFiles(e.dataTransfer)),'Đọc tệp đã thả');
+            else choose([...e.dataTransfer.files]);
         });
     }
     const queueIntakeFiles=files=>{
-        if(S.busy||!files.length)return;
+        if(!files.length)return;
         chosenFiles=files;
         paintIntake();
     };
-    bindIntakeDrop($('dataset-pick-panel'),queueIntakeFiles);
+    bindIntakeDrop($('dataset-pick-panel'),queueIntakeFiles,{folders:true});
     const annotationInput=$('annotation-files');
     let replaceLabels=false;
     const chooseLabels=files=>{
@@ -1426,11 +1483,20 @@
     for(const button of document.querySelectorAll('[data-library-filter]')){
         button.onclick=()=>{
             libraryFilter=button.dataset.libraryFilter;
+            libraryPage=0;
             document.querySelectorAll('[data-library-filter]').forEach(control=>control.setAttribute('aria-pressed',String(control===button)));
             renderDatasetLibrary();
         };
     }
+    for(const [suffix,amount] of [['prev',-1],['next',1]]){
+        $('dataset-library-'+suffix).onclick=()=>{
+            libraryPage+=amount;
+            renderDatasetLibrary();
+        };
+    }
+    window.addEventListener('resize',fitDatasetLibrary);
     $('btn-create-dataset').onclick=()=>{if(!S.busy){resetIntake();goStep('import');}};
+    $('btn-cancel-intake').onclick=()=>{if(!S.busy){resetIntake();goStep('datasets');}};
     $('btn-change-input').onclick=()=>{
         if(editSource){
             editSource=null;intakeStage='saved';S.files={image:[],annotation:[]};
