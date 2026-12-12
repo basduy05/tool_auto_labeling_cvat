@@ -1,19 +1,24 @@
 (() => {
   const root = document.documentElement;
-  if (!document.fullscreenEnabled || !root.requestFullscreen) return;
+  const available = document.fullscreenEnabled && typeof root.requestFullscreen === 'function';
 
   const preferenceKey = 'acv_fullscreen_windowed';
   let windowed = false;
   let enteredThisPage = false;
   let leaving = false;
   let attempting = false;
+  let automaticBlocked = false;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'acv-fullscreen-toggle';
   const status = document.createElement('span');
   status.className = 'acv-fullscreen-status';
   status.setAttribute('role', 'status');
-  document.body.append(button, status);
+  if (available) document.body.appendChild(button);
+  document.body.appendChild(status);
+
+  const buttonHint = 'Bấm nút ở góc trên bên trái để bật toàn màn hình.';
+  const browserHint = 'Mở menu trình duyệt và chọn Toàn màn hình nếu có.';
 
   function readPreference() {
     try { windowed = sessionStorage.getItem(preferenceKey) === '1'; }
@@ -48,14 +53,15 @@
       enteredThisPage = true;
       if (manual) setWindowed(false);
     } catch {
-      if (manual) status.textContent = 'Trình duyệt chưa cho phép bật toàn màn hình.';
+      automaticBlocked = true;
+      status.textContent = manual ? browserHint : buttonHint;
     } finally {
       attempting = false;
     }
   }
 
   function autoEnter(event) {
-    if (!event.isTrusted || windowed || enteredThisPage || !navigator.userActivation?.isActive) return;
+    if (!event.isTrusted || windowed || enteredThisPage || automaticBlocked || navigator.userActivation?.isActive === false) return;
     if (event.type === 'keydown' &&
         (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
          !['Enter', ' '].includes(event.key) ||
@@ -64,7 +70,8 @@
     // Keep the activation available to the clicked control first (for example, a file picker).
     // Capture still notices controls that stop the event before it reaches window on bubble.
     setTimeout(() => {
-      if (!leaving && !windowed && !enteredThisPage && navigator.userActivation?.isActive) void enterFullscreen();
+      if (!leaving && !windowed && !enteredThisPage && !automaticBlocked &&
+          navigator.userActivation?.isActive !== false) void enterFullscreen();
     }, 0);
   }
 
@@ -82,17 +89,27 @@
     }
   });
 
-  document.addEventListener('fullscreenchange', updateButton);
+  function syncOpeningHint() {
+    updateButton();
+    status.textContent = windowed || enteredThisPage || document.fullscreenElement
+      ? '' : available ? buttonHint : browserHint;
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement === root) enteredThisPage = true;
+    syncOpeningHint();
+  });
   window.addEventListener('pagehide', () => { leaving = true; });
   window.addEventListener('pageshow', event => {
     leaving = false;
     readPreference();
     if (event.persisted) enteredThisPage = document.fullscreenElement === root;
-    updateButton();
+    syncOpeningHint();
   });
 
   readPreference();
-  updateButton();
+  syncOpeningHint();
+  if (!available) return;
   window.addEventListener('click', autoEnter, true);
   window.addEventListener('keydown', autoEnter, true);
   if (!windowed && navigator.userActivation?.isActive) void enterFullscreen();

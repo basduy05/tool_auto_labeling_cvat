@@ -34,7 +34,8 @@
   left: max(12px, env(safe-area-inset-left));
   top: calc(max(12px, env(safe-area-inset-top)) + 48px);
   z-index: 900;
-  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  max-width: min(300px, calc(100vw - 24px));
   padding: 8px 12px;
   color: #0f172a;
   background: #fffbeb;
@@ -42,6 +43,7 @@
   border-radius: 5px;
   box-shadow: 2px 2px 0 #0f172a;
   font: 700 13px/1.4 system-ui, sans-serif;
+  pointer-events: none;
 }
 @media (max-width: 1440px) {
   body:has(.acv-fullscreen-toggle) :is(header.topbar .topbar-inner, .app-shell > header.topbar-wrap, .wrap > header.header) {
