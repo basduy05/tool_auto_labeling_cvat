@@ -2074,10 +2074,11 @@ main { padding: 4px 0 24px; }
   padding: 8px 10px; border-top: 1.5px dashed #94a3b8; background: #fff;
 }
 .viewer-recommendation-scroll {
-  max-height: 104px; overflow: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable;
-  padding: 2px 8px 2px 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere;
+  max-height: 116px; overflow: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable;
+  padding: 2px 8px 2px 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere;
 }
 .viewer-recommendation-scroll .recommendation { justify-content: flex-start; flex-wrap: wrap; gap: 4px 8px; }
+#viewer-recommendation-title { font-size: 14px; }
 .viewer-recommendation-scroll p { margin: 6px 0 0; color: var(--muted); font-size: inherit; }
 .viewer-recommendation-scroll .badge { font-size: 11px; }
 
@@ -2425,7 +2426,7 @@ button.profile-presence[inert] { display: none; }
 .review-sections, .route-cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; }
 .review-sections { margin-bottom: 12px; }
 .review-sections button, .route-cards button { min-width: 0; height: 42px; padding: 3px 4px; font-size: 12px; text-align: center; }
-.route-cards button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: clamp(12px, 1vw, 16px); }
+.route-cards button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 38px; font-size: 13px; }
 .route-cards .review-count { background: #fff; margin-inline-start: 0; flex: none; }
 .review-sections button[aria-pressed="true"] { background: var(--yellow); }
 .review-section-scroll {
