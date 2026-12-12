@@ -1220,9 +1220,24 @@ main { padding: 4px 0 24px; }
 .dataset-save-progress progress::-webkit-progress-value { background: repeating-linear-gradient(45deg, #fbbf24 0 10px, #f59e0b 10px 20px); }
 .dataset-save-progress progress::-moz-progress-bar { background: repeating-linear-gradient(45deg, #fbbf24 0 10px, #f59e0b 10px 20px); }
 .dataset-save-progress p { margin: 5px 0 0; }
-#review-opening-dialog .dataset-save-progress { margin-top: 10px; }
+#review-opening-dialog { width: min(480px, calc(100% - 32px)); }
 #review-opening-dialog h2 { margin: 0; }
-#review-opening-dialog progress:indeterminate { appearance: auto; accent-color: var(--yellow); }
+#review-opening-dataset { margin: 0; overflow-wrap: anywhere; }
+.review-opening-progress { display: grid; gap: 8px; margin-top: 12px; }
+.review-opening-progress p { margin: 0; }
+.review-opening-track {
+  overflow: hidden; height: 14px; border: 2px solid var(--ink); border-radius: 4px;
+  background: var(--cream); box-shadow: 2px 2px 0 var(--ink);
+}
+.review-opening-track::before {
+  content: ""; display: block; width: 40%; height: 100%;
+  background: repeating-linear-gradient(45deg, #fbbf24 0 8px, #f59e0b 8px 16px);
+  animation: review-opening-slide 1.3s ease-in-out infinite alternate;
+}
+@keyframes review-opening-slide { to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) {
+  .review-opening-track::before { width: 100%; animation: none; }
+}
 #dataset-files-dialog { width: min(920px, calc(100% - 32px)); }
 .dataset-files-list { overflow: auto; max-height: min(57vh, 500px); list-style: none; padding: 2px; margin: 0; }
 .dataset-files-list li {
