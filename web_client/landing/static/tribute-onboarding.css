@@ -20,6 +20,11 @@
 .trb-backdrop.is-closing {
   animation: trbFadeOut .36s ease forwards;
 }
+.trb-backdrop.is-reading {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(14px, 3dvh, 28px) clamp(16px, 3vw, 40px);
+  overflow: hidden;
+}
 @keyframes trbFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes trbFadeOut { from { opacity: 1; } to { opacity: 0; } }
 
@@ -310,9 +315,10 @@
 .trb-stage {
   position: relative;
   z-index: 2;
-  width: min(1220px, 95vw);
-  max-height: 92vh;
-  overflow: auto;
+  width: min(1220px, 100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background-color: #fffdf5;
   background-image: radial-gradient(#d6d3d1 1.1px, transparent 1.1px);
   background-size: 18px 18px;
@@ -413,6 +419,11 @@
   border-radius: 6px;
   box-shadow: 3px 3px 0 #000000;
 }
+.trb-chapter-close { display: none; }
+@media (max-width: 1450px) {
+  .trb-backdrop.is-reading .trb-env-close-fixed { display: none; }
+  .trb-chapter-close { display: inline-flex; }
+}
 .trb-studio-tag {
   display: inline-flex;
   align-items: center;
@@ -436,6 +447,14 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+.trb-reading-area {
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: safe center;
+  margin-inline: -8px;
+  padding: 0 8px 8px;
+  overflow-wrap: anywhere;
 }
 .trb-chapter.dir-next { animation: trbSlideNext .44s cubic-bezier(.22, 1, .36, 1); }
 .trb-chapter.dir-prev { animation: trbSlidePrev .44s cubic-bezier(.22, 1, .36, 1); }
@@ -772,7 +791,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 22px;
+  margin-top: 14px;
   padding-top: 15px;
   border-top: 2px dashed #cbd5e1;
 }
@@ -795,6 +814,52 @@
 .trb-btn:disabled { opacity: .4; cursor: not-allowed; }
 .trb-btn.is-primary { background: #fbbf24; }
 .trb-btn.is-primary:hover { background: #f59e0b; }
+
+@media (max-height: 840px) {
+  .trb-stage { min-height: min(100%, 680px); padding: 22px clamp(22px, 3vw, 38px) 18px; }
+  .trb-chapter { min-height: 0; }
+  .trb-top { margin-bottom: 12px; }
+  .trb-foot { margin-top: 8px; padding-top: 10px; }
+  .trb-btn { padding-block: 9px; }
+  .trb-partner-banner { margin-bottom: 10px; }
+  .trb-partner-banner img { height: clamp(70px, 15dvh, 120px); }
+  .trb-letter, .trb-invite-box { padding: 18px 24px; }
+  .trb-para, .trb-invite-msg { line-height: 1.56; }
+  .trb-invite-team-foot { margin-top: 14px; padding-top: 12px; }
+}
+
+@media (max-height: 660px), (max-width: 1100px) {
+  .trb-stage { padding: 14px clamp(16px, 2.4vw, 28px) 12px; }
+  .trb-top, .trb-team-head { margin-bottom: 8px; }
+  .trb-h1 { font-size: clamp(23px, 3vw, 32px); }
+  .trb-lead, .trb-para, .trb-invite-msg { font-size: 16px; line-height: 1.5; }
+  .trb-team-logo { width: 60px; height: 60px; }
+  .trb-members { gap: 10px; }
+  .trb-member { padding: 9px 6px; }
+  .trb-member-img { width: 88px; margin-bottom: 8px; }
+  .trb-member-role { margin-bottom: 6px; }
+  .trb-member-code { margin-top: 6px; font-size: 12px; padding-inline: 5px; }
+  .trb-partner-banner img, .trb-invite-partner-top img { height: clamp(54px, 12dvh, 80px); }
+  .trb-letter, .trb-invite-box { padding: 12px 16px; }
+  .trb-letter-body { gap: 8px; margin-bottom: 10px; }
+  .trb-letter-sig { padding-top: 8px; }
+  .trb-invite-team-foot img { height: 62px; }
+}
+
+@media (max-height: 565px) {
+  .trb-stage { padding: clamp(6px, calc(5dvh - 16px), 10px) 16px; }
+  .trb-top { margin-bottom: 4px; }
+  .trb-eyebrow, .trb-h1 { margin-bottom: 6px; }
+  .trb-partner-banner, .trb-invite-partner-top { margin: 0 auto 6px; }
+  .trb-partner-banner img, .trb-invite-partner-top img { height: clamp(32px, calc(20dvh - 60px), 46px); }
+  .trb-letter, .trb-invite-box { padding: 10px 12px; }
+  .trb-letter-body { margin-bottom: 6px; }
+  .trb-letter-sig { padding-top: 5px; }
+  .trb-para, .trb-invite-msg { font-size: 15.5px; line-height: 1.4; }
+  .trb-sig-avt { width: 36px; height: 36px; }
+  .trb-foot { margin-top: 4px; padding-top: 6px; }
+  .trb-btn { padding-block: 7px; }
+}
 
 @media (max-width: 860px) {
   .trb-stage { padding: 18px 16px; }

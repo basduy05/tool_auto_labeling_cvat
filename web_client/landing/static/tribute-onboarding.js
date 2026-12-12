@@ -456,6 +456,7 @@
 
         const dots = [1, 2, 3, 4].map(i => `<span class="trb-dot ${i === chapter ? 'is-active' : (i < chapter ? 'is-done' : '')}"></span>`).join('');
         const isMuted = audio.isMuted();
+        bg.classList.add('is-reading');
         bg.innerHTML = `
           ${buildMotesHtml()}
           <div class="trb-stage">
@@ -468,15 +469,18 @@
                   ${speakerIcon(isMuted)}
                 </button>
                 <span style="font-size:13.5px;font-weight:800;color:#64748b">${chapter} / 4</span>
+                ${canDismiss ? '<button type="button" class="trb-close trb-chapter-close" data-trb-close>Đóng</button>' : ''}
               </div>
             </div>
-            <div class="trb-chapter ${slideDir === 'prev' ? 'dir-prev' : 'dir-next'}">${content}</div>
+            <div class="trb-reading-area">
+              <div class="trb-chapter ${slideDir === 'prev' ? 'dir-prev' : 'dir-next'}">${content}</div>
+            </div>
             <div class="trb-foot">
               <button type="button" class="trb-btn" id="trb-prev" ${chapter === 1 ? 'disabled' : ''}>← Quay lại</button>
               <button type="button" class="trb-btn is-primary" id="trb-next">${chapter < 4 ? 'Tiếp tục →' : isLanding ? 'Khám phá trang giới thiệu →' : 'Bắt đầu khám phá Studio →'}</button>
             </div>
           </div>
-          ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-close-btn">Đóng</button>` : ''}`;
+          ${canDismiss ? '<button type="button" class="trb-close trb-env-close-fixed" id="trb-close-btn" data-trb-close>Đóng</button>' : ''}`;
 
         bg.querySelector('#trb-audio-toggle').onclick = event => {
           const muted = audio.toggleMute();
@@ -486,9 +490,9 @@
           btn.title = muted ? 'Bật nhạc nền' : 'Tắt nhạc nền';
           btn.innerHTML = speakerIcon(muted);
         };
-        if (bg.querySelector('#trb-close-btn')) {
-          bg.querySelector('#trb-close-btn').onclick = () => closeAndLog(chapter === 4);
-        }
+        bg.querySelectorAll('[data-trb-close]').forEach(button => {
+          button.onclick = () => closeAndLog(chapter === 4);
+        });
         bg.querySelector('#trb-prev').onclick = () => {
           if (chapter > 1) {
             recordChapterTime();

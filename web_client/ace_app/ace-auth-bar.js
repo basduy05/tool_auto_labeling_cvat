@@ -156,7 +156,7 @@
       const metaLeft = presenceMode === 'rank'
         ? `LV.${Number(p.level || 1)} · ${esc(p.level_title || 'Tân binh')}`
         : (p.online ? `${esc(p.role_label)} · Online` : `${esc(p.role_label)} · ${p.last_seen ? fmtAgo(presenceNowS - p.last_seen) : 'Offline'}`);
-      return `<li class="presence-item ${p.online ? 'is-on' : 'is-off'}" data-oidx="${idx}" tabindex="0">
+      return `<li class="presence-item ${p.online ? 'is-on' : 'is-off'}" data-oidx="${idx}" tabindex="0" aria-label="${esc(p.name)} · ${p.online ? 'Đang trực tuyến' : 'Ngoại tuyến'}">
         <span class="avt-rank-wrap"><span class="avt-rank-badge ${rCls}">#${rank}</span>${avtInner}</span>
         <div class="presence-info">
           <span class="presence-name"><span class="status-dot ${dotCls}"></span><span class="mq-box"><span class="mq-txt">${esc(p.name)}</span></span></span>

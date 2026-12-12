@@ -10,7 +10,6 @@
   let pinned = false;
   function setOpen(open) {
     rail.classList.toggle('is-compact', !open);
-    rail.classList.toggle('is-pinned', pinned && open);
     button.setAttribute('aria-expanded', String(open));
     button.title = open ? 'Thu gọn Member' : 'Hiển thị toàn bộ Member';
     button.setAttribute('aria-label', button.title);

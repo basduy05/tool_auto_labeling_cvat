@@ -551,12 +551,6 @@ a { color: inherit; text-decoration: none; }
 @media (max-height: 700px) { .settings-modal-wide { overflow: auto !important; } }
 
 .presence-rail {
-  position: fixed;
-  top: 86px;
-  left: calc(50% + 660px);
-  right: auto;
-  width: 244px;
-  max-height: calc(100vh - 106px);
   display: flex;
   flex-direction: column;
   background: #fff;
@@ -794,26 +788,8 @@ a { color: inherit; text-decoration: none; }
   background: var(--cream); border: 1.5px solid #e2e8f0; border-radius: 4px; padding: 5px 8px;
 }
 .phc-last b { color: var(--ink); }
-@media (max-width: 1880px) and (min-width: 1441px) {
-  .presence-rail { left: auto; right: 16px; }
-  body:has(#presence-rail:not([hidden])) .app-shell {
-    max-width: min(1324px, calc(100% - 276px));
-    margin-left: auto;
-    margin-right: 276px;
-    padding-left: clamp(14px, 2vw, 28px);
-    padding-right: 0;
-  }
-}
-@media (max-width: 1440px) {
+@media (width < 1600px) {
   .app-shell { min-height: auto; padding-bottom: 18px; }
-  .presence-rail {
-    position: static;
-    width: min(calc(100% - 2 * clamp(14px, 3vw, 36px)), 1288px);
-    max-width: none;
-    margin: 0 auto 28px;
-    max-height: 260px;
-  }
-  .presence-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 }
 
 @media (max-width: 1280px) {
@@ -1370,7 +1346,6 @@ footer {
   .image-list { display: flex; max-height: 135px; overflow-x: auto; }
   .image-tile { min-width: 150px; flex-direction: column; align-items: start; border-right: 2px solid #e2e8f0; border-bottom: 0; }
   .image-tile img { width: 100%; height: 55px; }
-  .presence-rail { margin: 0 12px 24px; }
   .phc-card { max-width: calc(100vw - 24px); }
 }
 @media (max-width: 560px) {

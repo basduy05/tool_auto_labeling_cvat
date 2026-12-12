@@ -477,7 +477,6 @@
 
   /* Admin Side Rail (Gộp Thành viên + Bảng xếp hạng EXP/Level, y hệt Studio) */
   .presence-rail {
-    position: fixed; top: 86px; left: calc(50% + 660px); right: auto; width: 244px; max-height: calc(100vh - 106px);
     display: flex; flex-direction: column; background: #fff;
     border: 2px solid var(--ink); border-radius: 4px; box-shadow: 4px 4px 0 var(--ink);
     z-index: 25; overflow: hidden;
@@ -534,26 +533,6 @@
   .presence-meta-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
   .presence-item.is-on .presence-meta { color: #047857; }
   .presence-empty { font-size: 12px; color: var(--muted-2); text-align: center; padding: 10px 4px; }
-  @media (max-width: 1880px) and (min-width: 1441px) {
-    .presence-rail { left: auto; right: 16px; }
-    body:has(#presence-rail:not([hidden])) .wrap {
-      max-width: min(1324px, calc(100% - 276px));
-      margin-left: auto;
-      margin-right: 276px;
-      padding-left: clamp(14px, 2vw, 28px);
-      padding-right: 0;
-    }
-  }
-  @media (max-width: 1440px) {
-    .presence-rail {
-      position: static;
-      width: min(calc(100% - 2 * clamp(14px, 3vw, 36px)), 1288px);
-      max-width: none;
-      margin: 0 auto 28px;
-      max-height: 260px;
-    }
-    .presence-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-  }
   .phc-card {
     position: fixed; z-index: 95; width: 286px; background: #fff;
     border: 2.5px solid var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--ink);
@@ -721,7 +700,6 @@
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .key-row, .user-row { flex-direction: column; align-items: stretch; gap: 10px; }
     .key-actions, .user-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
-    .presence-rail { margin: 0 12px 24px; }
     .phc-card { max-width: calc(100vw - 24px); }
     .qr-card .qr-frame { box-shadow: 0 3px 0 var(--ink); }
     .tm-body { grid-template-columns: 1fr; } .tm-top-row, .tm-two-col { grid-template-columns: 1fr; }
@@ -741,7 +719,7 @@
     .pie-svg { max-width: 240px; height: 186px; }
   }
 </style>
-<link rel="stylesheet" href="/static/interface-controls.css?v=1">
+<link rel="stylesheet" href="/static/interface-controls.css?v=2">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=5"></script>
 </head>
@@ -1609,7 +1587,7 @@
 <script src="/static/icons.js?v=2"></script>
 <script src="/static/screen-tips.js?v=8"></script>
 <script src="/static/updates.js?v=1"></script>
-<script src="/static/interface-controls.js?v=1"></script>
+<script src="/static/interface-controls.js?v=2"></script>
 <script src="/static/scoring-queue.js?v=1"></script>
 <script>
 (function () {
@@ -4070,7 +4048,7 @@
       const metaLeft = admPresMode === 'rank'
         ? `LV.${Number(p.level || 1)} · ${esc(p.level_title || 'Tân binh')}`
         : (p.online ? `${esc(p.role_label)} · Online` : `${esc(p.role_label)} · ${p.last_seen ? pFmtAgo(admPresNow - p.last_seen) : 'Offline'}`);
-      return `<li class="presence-item ${p.online ? 'is-on' : 'is-off'}" data-oidx="${idx}" tabindex="0"><span class="avt-rank-wrap"><span class="avt-rank-badge ${rCls}">#${rank}</span>${avtInner}</span><div class="presence-info"><span class="presence-name"><span class="status-dot ${dotCls}"></span><span class="mq-box"><span class="mq-txt">${esc(p.name)}</span></span></span><span class="presence-meta"><span class="presence-meta-txt">${metaLeft}</span><span class="lb-exp">${Number(p.exp || 0)} EXP</span></span></div></li>`;
+      return `<li class="presence-item ${p.online ? 'is-on' : 'is-off'}" data-oidx="${idx}" tabindex="0" aria-label="${esc(p.name)} · ${p.online ? 'Đang trực tuyến' : 'Ngoại tuyến'}"><span class="avt-rank-wrap"><span class="avt-rank-badge ${rCls}">#${rank}</span>${avtInner}</span><div class="presence-info"><span class="presence-name"><span class="status-dot ${dotCls}"></span><span class="mq-box"><span class="mq-txt">${esc(p.name)}</span></span></span><span class="presence-meta"><span class="presence-meta-txt">${metaLeft}</span><span class="lb-exp">${Number(p.exp || 0)} EXP</span></span></div></li>`;
     }).join('');
     list.querySelectorAll('.presence-item').forEach(el => {
       const p = ordered[Number(el.dataset.oidx)]; if (!p) return;

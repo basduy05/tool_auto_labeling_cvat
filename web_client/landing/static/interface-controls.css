@@ -25,9 +25,16 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
 }
 .presence-toggle::before {
   content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
-  transform: rotate(-135deg) translate(-1px, -1px); transition: transform .16s ease;
+  transform: rotate(-45deg) translate(-1px, -1px); transition: transform .16s ease;
 }
-.presence-toggle[aria-expanded="false"]::before { transform: rotate(45deg) translate(-1px, -1px); }
+.presence-toggle[aria-expanded="false"]::before { transform: rotate(135deg) translate(-1px, -1px); }
+.presence-rail {
+  position: static;
+  width: min(calc(100% - 2 * clamp(14px, 3vw, 36px)), 1288px);
+  max-height: 260px;
+  margin: 0 auto 28px;
+}
+.presence-rail .presence-list { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
 .presence-rail .presence-count { margin-inline-start: auto; }
 .presence-rail.is-compact .presence-head { justify-content: center; gap: 0; }
 .presence-rail.is-compact .presence-head > :not(.presence-toggle),
@@ -36,15 +43,33 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
 .presence-rail.is-compact .presence-list { gap: 5px; padding: 6px; }
 .presence-rail.is-compact .presence-item { justify-content: center; min-width: 0; padding: 4px; }
 .presence-rail.is-compact .presence-empty { font-size: 0; padding: 3px; }
-@media (min-width: 1441px) {
-  .presence-rail.is-compact { width: 66px; left: auto; right: 16px; }
+.presence-rail.is-compact .avt-rank-wrap::after {
+  content: ''; position: absolute; inset: auto -3px -3px auto; z-index: 2;
+  width: 11px; height: 11px; border: 1px solid var(--ink); border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 1px #fff;
 }
-@media (min-width: 1441px) and (max-width: 1880px) {
-  body:has(#presence-rail:not([hidden]):not(.is-pinned)) :is(.app-shell, .wrap) {
-    max-width: min(1324px, calc(100% - 90px)); margin-inline: auto 90px;
+.presence-rail.is-compact .is-on .avt-rank-wrap::after { background: var(--green); }
+@media (min-width: 1600px) {
+  body:has(#presence-rail:not([hidden])) {
+    --presence-rail-width: 244px;
+    --presence-gutter: calc(var(--presence-rail-width) + 32px);
   }
+  body:has(#presence-rail:not([hidden])) :is(.app-shell, .wrap) {
+    width: calc(100% - 2 * var(--presence-gutter));
+    margin-inline: auto;
+  }
+  .presence-rail {
+    position: fixed;
+    top: 86px;
+    right: max(16px, calc(50% - 696px - var(--presence-rail-width)));
+    width: var(--presence-rail-width);
+    max-height: calc(100dvh - 106px);
+    margin: 0;
+  }
+  .presence-rail .presence-list { grid-template-columns: minmax(0, 1fr); }
+  .presence-rail.is-compact { width: 66px; }
 }
-@media (max-width: 1440px) {
+@media (width < 1600px) {
   .presence-rail.is-compact { max-height: none; }
   .presence-rail.is-compact .presence-list { display: flex; flex-wrap: wrap; }
 }
