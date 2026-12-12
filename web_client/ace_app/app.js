@@ -127,12 +127,12 @@
                         const bad = (b.issues || []).length > 0;
                         if (!Array.isArray(b.xyxy)) continue;
                         const judged = assessed.get(b.box_id), score = aceScore100(aceBoxScore(judged));
-                        out.push({box_id: b.box_id, xyxy: b.xyxy, kind: bad ? 'bad' : 'raw',
+                        out.push({box_id: b.box_id, xyxy: b.xyxy, kind: bad ? 'bad' : 'raw', label: b.label_raw,
                             tag: (bad ? 'LỖI: ' + b.issues.join(', ') : 'GỐC') + ` · ${b.label_raw}` + (score == null ? '' : ` · ${judged?.score_kind === 'reference_agreement' ? 'khớp ' : ''}${score}/100`),
                             title: judged ? logic.boxLine(result.decision, judged) : `${b.label_raw} · chưa có điểm`});
                     }
                 } else {
-                    for (const b of result?.prediction || []) out.push({box_id: b.box_id, xyxy: b.xyxy, kind: 'raw', tag: 'GỐC',
+                    for (const b of result?.prediction || []) out.push({box_id: b.box_id, xyxy: b.xyxy, kind: 'raw', tag: 'GỐC', label: b.class_name,
                         title: result.scoring_method === 'annotation' ? `${b.class_name} · nhãn gốc` :
                             `${b.class_name} · confidence detector ${Number(b.conf).toFixed(2)}`});
                 }
@@ -1493,9 +1493,29 @@
         if(section==='original'){
             const host=$('review-original');
             const labels=logic.overlayItems(cur.item,source(),'original',r,cur.draft);
-            host.replaceChildren(...labels.map((box,index)=>el('button',(index+1)+'. '+box.title,{
-                type:'button',class:'review-original-box',onclick:()=>focusBox(box.box_id,box.xyxy),
-            })));
+            const assessed=new Map((r?.decision.boxes||[]).map(box=>[box.box_id,box]));
+            const canFocus=box=>previewRegionValid(box.xyxy,cur.item.image.width,cur.item.image.height);
+            host.replaceChildren(...labels.map((box,index)=>{
+                const judged=assessed.get(box.box_id);
+                const invalid=!canFocus(box);
+                const verdict=invalid?'Tọa độ không hợp lệ':box.kind==='bad'?'Cần kiểm tra nhãn':aceVerdict(judged,r?.decision.auto_blocked);
+                const state=invalid||box.kind==='bad'?'review':boxTone(judged,verdict);
+                const button=el('button',null,{
+                    type:'button',class:'review-original-box','data-review-box-id':box.box_id,'data-tip':box.title,
+                    'aria-pressed':String(box.box_id===cur.active),
+                    onclick:()=>focusBox(box.box_id,box.xyxy),
+                });
+                button.disabled=invalid;
+                const head=boxCardHeading(index,box.label,boxScoreLabel(judged),state);
+                const note=el('span',verdict||'Chưa có điểm',{class:'box-reason'});
+                button.append(head,note);
+                if(!invalid){
+                    const icon=el('span',null,{class:'box-preview-icon','aria-hidden':'true'});
+                    icon.innerHTML=window.acvIcon('eye');
+                    button.append(icon);
+                }
+                return button;
+            }));
             if(!labels.length)host.append(el('p','Ảnh này chưa có nhãn gốc.',{class:'note'}));
         }
         syncReviewSectionCounts();
@@ -1566,7 +1586,15 @@
                 text.setAttribute('class','preview-caption');text.setAttribute('data-preview-label','true');text.setAttribute('data-preview-x',x);text.setAttribute('data-preview-y',y);svg.appendChild(text);}
         }
         cur.viewport=previewViewport(svg,{width:im.width,height:im.height,initial:cur.view,
-            onChange:(v,percent)=>{cur.view=v;$('zoom-label').textContent=percent+'%';}});}
+            onChange:(v,percent)=>{cur.view=v;$('zoom-label').textContent=percent+'%';}});
+        document.querySelector('#boxes .brow[data-active="true"]')?.setAttribute('data-active','false');
+        document.querySelector('#review-original .review-original-box[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+        if(cur.active){
+            const active=CSS.escape(cur.active);
+            document.querySelector('#boxes .brow[data-box-id="'+active+'"]')?.setAttribute('data-active','true');
+            document.querySelector('#review-original [data-review-box-id="'+active+'"]')?.setAttribute('aria-pressed','true');
+        }
+    }
     function focusBox(id,xyxy){const cur=S.cur;if(!cur)return;cur.active=id;
         if(cur.reviewSection==='missing'&&cur.result?.missing_candidates?.some(candidate=>candidate.candidate_id===id)){
             cur.seenMissing.add(id);syncReviewSectionCounts();
@@ -1574,7 +1602,7 @@
         const b=cur.result?.decision.boxes.find(b=>b.box_id===id) || cur.item.annotation_original?.boxes.find(b=>b.box_id===id);
         const region=xyxy || b?.xyxy;if(previewRegionValid(region,cur.item.image.width,cur.item.image.height))
             cur.view=previewBoxView(region,cur.item.image.width,cur.item.image.height);
-        renderOverlay();for(const n of document.querySelectorAll('.brow'))n.dataset.active=String(n.dataset.boxId===id);}
+        renderOverlay();}
     function selectBox(b,keep){if(S.busy)return;const {decision:d}=S.cur.result,dr=S.cur.draft;
         if(!d.allowed_routes.Hybrid)return;if(dr.route==='Full'&&!keep){dr.route='Hybrid';dr.selected=new Set(d.draft.Full);}
         else if(dr.route!=='Full'&&dr.route!=='Hybrid'){dr.route='Hybrid';dr.selected=new Set();}
@@ -1593,23 +1621,44 @@
     function keepOriginal(b){if(S.busy)return;selectBox(b,true);delete S.cur.draft.edits[b.box_id];S.cur.draft.reviewedOriginal.add(b.box_id);
         if(!S.cur.draft.reason.trim())S.cur.draft.reason='Đã kiểm tra và chọn giữ nguyên box đang bị cảnh báo.';
         touch();}
+    function boxTone(box,verdict){
+        return !box||verdict==='Chưa có điểm'?'neutral':box.decision;
+    }
+    function boxScoreLabel(box){
+        const score=aceBoxScore(box);
+        return score==null?'Chưa có điểm':value(100*score)+'/100';
+    }
+    function boxCardHeading(index,label,score,tone){
+        const head=el('span',null,{class:'box-card-head'});
+        const identity=el('span',null,{class:'box-identity'});
+        identity.append(el('span','#'+(index+1),{class:'box-index'}),el('strong',label));
+        head.append(identity,el('span',score,{class:'box-score','data-tone':tone}));
+        return head;
+    }
     function renderBoxes(){const host=$('boxes');host.replaceChildren();const cur=S.cur;if(!cur?.result)return;const d=cur.result.decision,dr=cur.draft;
         if(dr.route==='Manual'&&!dr.showOriginal)return;const sent=logic.sentIds(d,dr);
+        const filter=$('box-filter').value;
         for(const [index,b] of d.boxes.entries()){
-            const filter=$('box-filter').value;
             if(filter==='__kept'&&!sent.has(b.box_id)||filter==='__excluded'&&sent.has(b.box_id)||
                 filter==='__flagged'&&b.decision==='keep'&&!b.requires_edit_review)continue;
             const row=el('article',null,{class:'brow','data-box-id':b.box_id,'data-active':String(cur.active===b.box_id)});
-            const head=el('div',null,{class:'box-card-head'});head.append(el('strong','#'+(index+1)+' · '+(dr.edits[b.box_id]?.class_name || b.class_name)),
-                el('span',dr.edits[b.box_id]?'Đã sửa · chưa chấm lại':aceBoxScore(b)==null?'Chưa có điểm':value(100*aceBoxScore(b))+'/100',{class:'box-score'}));row.appendChild(head);
-            row.appendChild(el('p',dr.edits[b.box_id]?'Đã sửa trong bản nháp · điểm hiển thị là trước sửa':ACTIONS[b.suggested_action] || aceReasonPlain(b.reason_codes),{class:'box-reason'}));
-            const tools=el('div',null,{class:'box-tools'});tools.appendChild(el('button','Xem box',{type:'button',onclick:()=>focusBox(b.box_id,dr.edits[b.box_id]?.xyxy || b.xyxy)}));row.appendChild(tools);
+            const edited=dr.edits[b.box_id];
+            row.append(boxCardHeading(index,edited?.class_name||b.class_name,edited?'Chưa chấm lại':boxScoreLabel(b),
+                edited?'neutral':boxTone(b,aceVerdict(b,d.auto_blocked))));
+            row.appendChild(el('p',edited?'Box đã sửa trong bản nháp':ACTIONS[b.suggested_action] || aceReasonPlain(b.reason_codes),{class:'box-reason'}));
+            const actions=el('div',null,{class:'box-review-actions'});
+            const viewBox=el('button','Xem box',{type:'button',class:'box-preview-button',onclick:()=>focusBox(b.box_id,edited?.xyxy || b.xyxy)});
+            viewBox.insertAdjacentHTML('afterbegin',window.acvIcon('eye'));
+            actions.append(viewBox);row.append(actions);
             if(['Full','Hybrid'].includes(dr.route)&&d.allowed_routes[dr.route]&&d.draft.Full.includes(b.box_id)){
-                row.appendChild(boxChoiceControl({boxId:b.box_id,value:sent.has(b.box_id)?'keep':'remove',disabled:S.busy,
+                actions.appendChild(boxChoiceControl({boxId:b.box_id,value:sent.has(b.box_id)?'keep':'remove',disabled:S.busy,
                     onKeep:()=>selectBox(b,true),onRemove:()=>selectBox(b,false)}));}
             if(b.requires_edit_review&&sent.has(b.box_id)&&dr.route!=='Manual'){
+                const tools=el('div',null,{class:'box-tools'});
                 tools.appendChild(el('button','Dùng gợi ý sửa',{type:'button',onclick:()=>applySuggestion(b)}));
-                tools.appendChild(el('button',dr.reviewedOriginal.has(b.box_id)?'✓ Đã duyệt giữ nguyên':'Giữ nhãn gốc',{type:'button',onclick:()=>keepOriginal(b)}));}
+                tools.appendChild(el('button',dr.reviewedOriginal.has(b.box_id)?'✓ Đã duyệt giữ nguyên':'Giữ nhãn gốc',{type:'button',onclick:()=>keepOriginal(b)}));
+                row.append(tools);
+            }
             if(sent.has(b.box_id)&&dr.route!=='Manual'){
                 const details=el('details');
                 details.append(el('summary','Sửa lớp / tọa độ'));
