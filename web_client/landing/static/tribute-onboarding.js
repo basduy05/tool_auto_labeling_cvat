@@ -341,7 +341,7 @@
             </div>
             <div class="trb-env-caption">
               <p class="trb-env-title">Nhóm A-005 gửi <mark>${esc(userName)}</mark> một lá thư nhỏ</p>
-              <button type="button" class="trb-open-btn" id="trb-open-letter-btn">Mở thư →</button>
+              <button type="button" class="trb-open-btn" id="trb-open-letter-btn"><svg class="trb-letter-icon" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg> Mở thư →</button>
             </div>
           </div>
           ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-env-close">Đóng</button>` : ''}`;

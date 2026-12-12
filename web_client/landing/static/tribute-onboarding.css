@@ -295,6 +295,7 @@
   cursor: pointer;
   transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
 }
+.trb-letter-icon { width: 1.2em; height: 1.2em; flex: none; }
 .trb-open-btn:hover {
   background: #f59e0b;
   transform: translate(-1.5px, -1.5px);

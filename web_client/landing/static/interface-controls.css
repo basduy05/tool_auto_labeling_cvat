@@ -28,13 +28,16 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   transform: rotate(-45deg) translate(-1px, -1px); transition: transform .16s ease;
 }
 .presence-toggle[aria-expanded="false"]::before { transform: rotate(135deg) translate(-1px, -1px); }
-.presence-rail {
-  position: static;
-  width: min(calc(100% - 2 * clamp(14px, 3vw, 36px)), 1288px);
-  max-height: 260px;
-  margin: 0 auto 28px;
+.profile-presence {
+  display: none; align-items: center; gap: 8px; min-height: 36px; padding: 6px 9px;
+  border: 1.5px solid var(--ink); border-radius: 4px; background: var(--cream);
+  color: var(--ink); font-size: 13.5px; font-weight: 800;
 }
-.presence-rail .presence-list { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.profile-presence .presence-count {
+  margin-inline-start: auto; background: #dcfce7; color: #065f46;
+  border: 1px solid var(--ink); border-radius: 3px; padding: 1px 6px;
+  font-size: 11px; font-weight: 800; white-space: nowrap;
+}
 .presence-rail .presence-count { margin-inline-start: auto; }
 .presence-rail.is-compact .presence-head { justify-content: center; gap: 0; }
 .presence-rail.is-compact .presence-head > :not(.presence-toggle),
@@ -49,19 +52,13 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   background: var(--red); box-shadow: 0 0 0 1px #fff;
 }
 .presence-rail.is-compact .is-on .avt-rank-wrap::after { background: var(--green); }
-@media (min-width: 1600px) {
-  body:has(#presence-rail:not([hidden])) {
-    --presence-rail-width: 244px;
-    --presence-gutter: calc(var(--presence-rail-width) + 32px);
-  }
-  body:has(#presence-rail:not([hidden])) :is(.app-shell, .wrap) {
-    width: calc(100% - 2 * var(--presence-gutter));
-    margin-inline: auto;
-  }
+/* 1288px of centered content plus two 276px gutters for a 244px rail and its margins. */
+@media (min-width: 1840px) {
   .presence-rail {
+    --presence-rail-width: 244px;
     position: fixed;
     top: 86px;
-    right: max(16px, calc(50% - 696px - var(--presence-rail-width)));
+    right: max(16px, calc(50% - 660px - var(--presence-rail-width)));
     width: var(--presence-rail-width);
     max-height: calc(100dvh - 106px);
     margin: 0;
@@ -69,9 +66,13 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   .presence-rail .presence-list { grid-template-columns: minmax(0, 1fr); }
   .presence-rail.is-compact { width: 66px; }
 }
-@media (width < 1600px) {
-  .presence-rail.is-compact { max-height: none; }
-  .presence-rail.is-compact .presence-list { display: flex; flex-wrap: wrap; }
+@media (width < 1840px) {
+  .presence-rail, .phc-card { display: none; }
+  .profile-presence { display: flex; }
+  .profile-dd:has(.profile-presence) {
+    max-block-size: min(75dvh, calc(100dvh - 156px), 640px);
+    overflow-y: auto; overscroll-behavior: contain;
+  }
 }
 
 .queue-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }

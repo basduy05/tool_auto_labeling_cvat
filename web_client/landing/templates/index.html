@@ -10,7 +10,7 @@
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css?v=5">
 <link rel="stylesheet" href="/static/landing.css?v=37">
-<link rel="stylesheet" href="/static/interface-controls.css?v=3">
+<link rel="stylesheet" href="/static/interface-controls.css?v=4">
 <script>
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -23,7 +23,7 @@
 } }
 </script>
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
-<link rel="stylesheet" href="/static/tribute-onboarding.css?v=15">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=16">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=6"></script>
 </head>
@@ -161,10 +161,10 @@
         <a class="btn btn-secondary btn-sm" href="#team" data-nav="team">Thành viên</a>
         <a class="btn btn-dark btn-sm" href="#qr" data-nav="qr">Quét QR</a>
         <div id="landing-tribute-menu" class="st-menu-wrap" hidden>
-          <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tribute" aria-expanded="false" aria-controls="landing-tribute-options"><svg class="ic"><use href="#ic-book"/></svg> Xem lại thư</button>
+          <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tribute" aria-expanded="false" aria-controls="landing-tribute-options"><svg class="ic" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg> Xem lại thư</button>
           <div id="landing-tribute-options" class="st-menu" hidden>
             <p class="st-replay-note" id="landing-tribute-note">Bạn có thể mở lại thư tri ân của Team A-005.</p>
-            <button type="button" id="btn-open-landing-letter">Mở thư tri ân</button>
+            <button type="button" id="btn-open-landing-letter"><svg class="ic" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg> Mở thư tri ân</button>
           </div>
         </div>
         <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tips" title="Hướng dẫn từng bước trên trang"><svg class="ic"><use href="#ic-sparkles"/></svg> Hướng dẫn</button>
@@ -620,7 +620,7 @@
   <form method="dialog"><button class="btn btn-primary" type="submit">Đóng</button></form>
 </dialog>
 <script src="/static/screen-tips.js?v=11"></script>
-<script src="/static/tribute-onboarding.js?v=17"></script>
+<script src="/static/tribute-onboarding.js?v=18"></script>
 <script src="/static/updates.js?v=1"></script>
 <script src="/static/landing.js?v=43"></script>
 <script src="/static/arch.js?v=37"></script>

@@ -8,10 +8,10 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=16">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=17">
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
-<link rel="stylesheet" href="/static/interface-controls.css?v=3">
-<link rel="stylesheet" href="/static/tribute-onboarding.css?v=15">
+<link rel="stylesheet" href="/static/interface-controls.css?v=4">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=16">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=6"></script>
 </head>
@@ -47,6 +47,9 @@
               <strong id="profile-name">—</strong>
               <small id="profile-role">—</small>
             </div>
+            <div class="profile-presence">
+              <i data-ic="users"></i><span>Member</span><span class="presence-count" data-presence-count role="status">0 online</span>
+            </div>
             <button class="btn-settings" type="button" id="btn-open-notifs">
               <i data-ic="bell"></i><span>Thông báo</span>
               <span class="notif-dd-badge" id="notif-dd-badge" hidden>0</span>
@@ -60,7 +63,7 @@
             <button class="btn-settings" type="button" id="btn-studio-feedback"><i data-ic="edit"></i><span>Góp ý</span></button>
             <button class="btn-settings" type="button" id="btn-studio-report"><i data-ic="alert"></i><span>Báo lỗi</span></button>
             <p class="st-replay-note" id="studio-tribute-replay-note" hidden>Bạn có thể xem lại thư tri ân tại đây.</p>
-            <button class="btn-settings" type="button" id="btn-replay-tribute"><i data-ic="scroll"></i><span>Xem lại tri ân</span></button>
+            <button class="btn-settings" type="button" id="btn-replay-tribute"><svg class="acv-ic" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg><span>Xem lại tri ân</span></button>
             <button class="btn-logout" type="button" id="nav-logout"><i data-ic="logout"></i><span>Đăng xuất</span></button>
           </div>
         </div>
@@ -163,7 +166,7 @@
 <aside class="presence-rail is-compact" id="presence-rail" aria-label="Member & Bảng xếp hạng">
   <div class="presence-head">
     <span><i data-ic="users"></i> Member</span>
-    <span class="presence-count" id="presence-count">0 online</span>
+    <span class="presence-count" id="presence-count" data-presence-count>0 online</span>
   </div>
   <div class="presence-mode-bar" role="tablist">
     <button type="button" class="pm-btn is-active" data-pmode="online">Trực tuyến</button>
@@ -271,7 +274,7 @@
   </form>
 </dialog>
 <script src="/static/screen-tips.js?v=11"></script>
-<script src="/static/tribute-onboarding.js?v=17"></script>
+<script src="/static/tribute-onboarding.js?v=18"></script>
 <script src="/static/updates.js?v=2"></script>
 <script src="/static/interface-controls.js?v=3"></script>
 <script src="/static/scoring-queue.js?v=2"></script>
@@ -282,6 +285,6 @@
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <script src="/m31/ace/app/app.js?v=6"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=17"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=18"></script>
 </body>
 </html>

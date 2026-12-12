@@ -342,7 +342,10 @@
       const d = await r.json();
       presencePeople = d.people || [];
       presenceNowS = d.server_now || (Date.now() / 1000);
-      if ($('presence-count')) $('presence-count').textContent = `${d.online_count || 0} online`;
+      const count = `${d.online_count || 0} online`;
+      document.querySelectorAll('[data-presence-count]').forEach(el => {
+        if (el.textContent !== count) el.textContent = count;
+      });
       renderPresenceList();
     } catch (_) {}
   }

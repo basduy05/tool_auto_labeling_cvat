@@ -798,10 +798,6 @@ a { color: inherit; text-decoration: none; }
   background: var(--cream); border: 1.5px solid #e2e8f0; border-radius: 4px; padding: 5px 8px;
 }
 .phc-last b { color: var(--ink); }
-@media (width < 1600px) {
-  .app-shell { min-height: auto; padding-bottom: 18px; }
-}
-
 @media (max-width: 1280px) {
   .app-shell { padding-inline: clamp(12px, 2vw, 24px); }
   .topbar { gap: 10px; padding-inline: 12px; }
