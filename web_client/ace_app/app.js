@@ -209,9 +209,8 @@
         status.hidden=!text;
         $('global-status-text').textContent=text;
         status.classList.toggle('error',error);
-        if(text&&!error&&!persist)statusTimer=setTimeout(()=>message(''),5500);
+        if(text&&!persist)statusTimer=setTimeout(()=>message(''),error?12000:5500);
     }
-    $('btn-dismiss-status').onclick=()=>message('');
     function feedbackContext(extra = {}) {
         return {tab: S.step, dataset_id: S.dsId || '', image_id: S.step === 'review' ? S.cur?.image_id || '' : '', ...extra};
     }
@@ -517,7 +516,7 @@
         $('dataset-pick-count').textContent=chosenFiles.length?chosenFiles.length+' tệp đã chọn':'Chưa chọn tệp';
         const reviewingInputs=confirmed||intakeStage==='check';
         $('dataset-input-summary').hidden=!reviewingInputs;
-        $('dataset-input-checks').hidden=!confirmed&&(intakeStage!=='check'||!intakeValidationShown);
+        $('dataset-input-checks').hidden=!$('dataset-save-progress').hidden||(!confirmed&&(intakeStage!=='check'||!intakeValidationShown));
         $('dataset-name-form').hidden=!reviewingInputs;
         $('dataset-name').readOnly=confirmed&&!savedIntake.can_edit;
         $('btn-change-input').hidden=confirmed;
@@ -839,6 +838,7 @@
     }
 
     function intakeProgress(percent,text){
+        $('dataset-input-checks').hidden=true;
         $('dataset-save-progress').hidden=false;
         $('upload-progress').value=percent;
         $('upload-progress-percent').textContent=percent+'%';
@@ -851,7 +851,10 @@
         const label='Đang nhận diện ảnh và tệp nhãn…';
         intakeProgress(0,label);
         const found=await classifyFiles(files,kind,percent=>intakeProgress(percent,label))
-            .finally(()=>{$('dataset-save-progress').hidden=true;});
+            .finally(()=>{
+                $('dataset-save-progress').hidden=true;
+                paintIntake();
+            });
         if(!found.image.length&&!found.annotation.length)throw Error('Không tìm thấy tệp ảnh hoặc tệp nhãn phù hợp.');
         if(replaceIndex!==null){
             if(found.annotation.length!==1)throw Error('Chọn một tệp nhãn để thay thế.');

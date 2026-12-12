@@ -97,6 +97,15 @@
     }
   }
 
+  let bannerTimer;
+  function scheduleBannerDismissal() {
+    clearTimeout(bannerTimer);
+    if (banner.hidden || dialog.open || banner.matches(':hover, :focus-within')) return;
+    bannerTimer = setTimeout(() => {
+      if (!dialog.open && !banner.matches(':hover, :focus-within')) banner.hidden = true;
+    }, 12000);
+  }
+
   function detected(context) {
     const signature = JSON.stringify(context);
     const repeat = lastError && JSON.stringify(lastError) === signature;
@@ -104,6 +113,7 @@
     banner.hidden = false;
     $('studio-error-summary').textContent = [context.feature, context.error_code, context.detail].filter(Boolean).join(' · ');
     if (!repeat) open('error', context);
+    scheduleBannerDismissal();
   }
 
   async function offer(context) {
@@ -127,7 +137,9 @@
   $('btn-studio-feedback').onclick = () => manual('feedback');
   $('btn-studio-report').onclick = () => manual('error');
   $('btn-report-detected').onclick = () => { if (lastError) open('error', lastError); };
-  $('btn-dismiss-detected').onclick = () => { banner.hidden = true; };
+  dialog.addEventListener('close', scheduleBannerDismissal);
+  banner.addEventListener('pointerleave', scheduleBannerDismissal);
+  banner.addEventListener('focusout', () => requestAnimationFrame(scheduleBannerDismissal));
   templateButton.onclick = () => {
     if (sending || submission?.kind !== 'error') return;
     const template = reportTemplate(submission.context);
