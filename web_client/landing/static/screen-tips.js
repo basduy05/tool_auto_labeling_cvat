@@ -726,7 +726,8 @@
     const o = opts || {};
     const isLanding = mode === 'landing';
     const scope = isLanding ? 'landing' : 'studio';
-    if (!document.getElementById(isLanding ? 'btn-landing-tips' : 'btn-screen-tips') || document.getElementById('modal-tribute') || activeTour?.mandatory) return;
+    if (!document.getElementById(isLanding ? 'btn-landing-tips' : 'btn-screen-tips')
+        || document.querySelector('#modal-first-terms, #modal-tribute') || activeTour?.mandatory) return;
     if (activeTour) activeTour.stop();
     stopHintBeacon();
     const steps = stepsFor(scope, o.section).filter(s => stepTarget(s));

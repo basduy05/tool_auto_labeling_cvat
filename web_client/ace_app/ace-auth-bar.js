@@ -991,12 +991,19 @@
   }
 
   async function maybeStartFirstLoginTribute(d) {
-    if (tributeTriggered || !d?.authenticated || !d.user || !$('btn-screen-tips')) return;
+    if (tributeTriggered || !d?.authenticated || !d.user || !$('btn-screen-tips') || $('modal-first-terms')) return;
+    if (d.account_type === 'user' && !d.user.terms_accepted) return;
     tributeTriggered = true;
     const user = d.user;
     const resetEp = Number(user.tips_reset_epoch || 0);
     const seenEpKey = 'acv_tips_epoch_' + (user.id || user.username || 'me');
-    const seenEp = Number(localStorage.getItem(seenEpKey) || 0);
+    const firstTipsKey = 'acv_studio_tips_started_' + user.id;
+    let seenEp = 0;
+    let needsFirstTips = user.created_by_admin && !d.quests?.some(quest => quest.id === 'tips' && quest.done);
+    try {
+      seenEp = Number(localStorage.getItem(seenEpKey) || 0);
+      if (needsFirstTips) needsFirstTips = localStorage.getItem(firstTipsKey) !== '1';
+    } catch (_) {}
     const tipsNeedReplay = resetEp > seenEp;
     const markTipsEpoch = () => {
       if (resetEp > 0) try { localStorage.setItem(seenEpKey, String(resetEp)); } catch (_) {}
@@ -1008,16 +1015,22 @@
       tributeTriggered = false;
       return;
     }
-    const viewed = user.tribute_seen || visit?.seen;
-    const supported = config.enabled !== false && letter?.available();
+    const viewed = user.created_by_admin ? user.studio_tribute_seen || visit?.studio_seen : user.tribute_seen || visit?.seen;
+    const scope = user.created_by_admin ? 'studio' : undefined;
+    const supported = config.enabled !== false && letter?.available(scope);
     const requireSetup = config.enabled !== false && config.require_setup !== false && !user.onboarding_done;
+    const replayLandingLetter = supported && visit?.landing_seen && !user.created_by_admin;
     const launchTips = () => {
       markTipsEpoch();
-      letter?.launchOptionalStudioTips(tipsNeedReplay);
+      if (letter?.launchOptionalStudioTips(tipsNeedReplay || needsFirstTips) && needsFirstTips) {
+        try { localStorage.setItem(firstTipsKey, '1'); } catch (_) {}
+      }
     };
 
     if (supported && !viewed) {
       await letter.open({
+        cms,
+        scope,
         userName: user.name || user.username,
         onFinished: () => {
           if (requireSetup) requireStudioSetup(launchTips);
@@ -1028,15 +1041,16 @@
     }
     if (requireSetup) {
       requireStudioSetup(() => {
-        if (!(supported && visit?.landing_seen && showStudioReplay(user))) launchTips();
+        if (!(replayLandingLetter && showStudioReplay(user))) launchTips();
       });
       return;
     }
-    if (viewed && visit?.landing_seen && supported && showStudioReplay(user)) return;
-    if (tipsNeedReplay) launchTips();
+    if (viewed && replayLandingLetter && showStudioReplay(user)) return;
+    if (tipsNeedReplay || (viewed && needsFirstTips)) launchTips();
   }
 
   function replayTribute() {
+    if ($('modal-first-terms')) return;
     closeDropdown();
     if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
     if (window.acvTribute && window.acvTribute.open) {

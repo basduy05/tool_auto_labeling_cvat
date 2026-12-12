@@ -6,7 +6,9 @@
   const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v2.webp';
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
-  const available = () => !matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+  const available = scope => !matchMedia(scope === 'studio'
+    ? '(pointer: coarse) and (hover: none)'
+    : '(max-width: 860px), (pointer: coarse)').matches;
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const speakerIcon = muted => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M11 5 6 9H3v6h3l5 4z" fill="#fde68a"/>
@@ -199,7 +201,7 @@
 
   function openTribute(opts) {
     const o = opts || {};
-    if (!available() || document.getElementById('modal-tribute')) return Promise.resolve(false);
+    if (!available(o.scope) || document.getElementById('modal-tribute')) return Promise.resolve(false);
     const isReplay = Boolean(o.replay);
     const isLanding = o.scope === 'landing';
     const canDismiss = isReplay;
@@ -526,7 +528,9 @@
 
   function launchOptionalStudioTips(force = false) {
     const tips = window.acvScreenTips;
-    if (tips && !tips.isActive() && (force || !tips.seen('studio'))) tips.start('studio');
+    if (!tips || tips.isActive() || (!force && tips.seen('studio'))) return false;
+    tips.start('studio');
+    return tips.isActive();
   }
 
   window.acvTribute = {

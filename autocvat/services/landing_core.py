@@ -2199,7 +2199,8 @@ class Handler(BaseHTTPRequestHandler):
                     rinfo = role_info(st_m, urole)
                     q_meta = compute_user_quests_and_level(usr, usr.get("username") or "", usr.get("name") or "")
                     _save_quest_progress(st_m, usr, q_meta)
-                    seen_letter = tribute_seen(st_m, usr, None)["seen"]
+                    seen_letter = tribute_seen(st_m, usr, None)
+                    created_by_admin = _admin_created_user(usr)
                     return self._json({
                         "authenticated": True,
                         "is_admin": bool(user_admin_role(st_m, usr)),
@@ -2207,7 +2208,16 @@ class Handler(BaseHTTPRequestHandler):
                         "account_type": "user",
                         "tracking_enabled": studio_tracking_enabled(st_m, usr),
                         **q_meta,
-                        "user": {"id": usr["id"], "name": usr["name"], "username": usr["username"], "can_edit_name": not _admin_created_user(usr), "role": urole, "role_name": rinfo["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or "", "terms_accepted": bool(usr.get("terms_accepted_at")), "tribute_seen": seen_letter, "tribute_views": int(usr.get("tribute_views") or 0), "onboarding_done": bool(usr.get("onboarding_done_at")), "tips_reset_epoch": tips_ep},
+                        "user": {
+                            "id": usr["id"], "name": usr["name"], "username": usr["username"],
+                            "created_by_admin": created_by_admin, "can_edit_name": not created_by_admin,
+                            "role": urole, "role_name": rinfo["name"], "avatar": usr.get("avatar") or "",
+                            "recent_avatars": list(usr.get("recent_avatars") or [])[:5],
+                            "quote": usr.get("quote") or "", "terms_accepted": bool(usr.get("terms_accepted_at")),
+                            "tribute_seen": seen_letter["seen"], "studio_tribute_seen": seen_letter["studio_seen"],
+                            "tribute_views": int(usr.get("tribute_views") or 0),
+                            "onboarding_done": bool(usr.get("onboarding_done_at")), "tips_reset_epoch": tips_ep,
+                        },
                     })
                 if adm:
                     if adm.get("id") and adm.get("id") != "env":
@@ -2433,7 +2443,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not (usr or adm):
                         who = "Khách · " + hashlib.sha256(device.encode()).hexdigest()[:8]
                 elif usr:
-                    if not usr.get("tribute_seen_at"):
+                    finished_letter = completed and bool(usr.get("terms_accepted_at"))
+                    if not usr.get("tribute_seen_at") and (finished_letter or not _admin_created_user(usr)):
                         usr["tribute_seen_at"] = vn_time(now)
                     usr["tribute_views"] = int(usr.get("tribute_views") or 0) + 1
                     usr["tribute_last_at"] = vn_time(now)
