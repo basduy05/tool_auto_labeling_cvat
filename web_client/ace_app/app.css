@@ -2031,10 +2031,13 @@ main { padding: 4px 0 24px; }
 .viewer { padding: 0; overflow: hidden; position: sticky; top: 120px; }
 .viewer-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; gap: 7px; flex-wrap: wrap; background: var(--cream); border-top: 2px solid var(--ink); }
 .viewer-toolbar button { font-size: 11px; padding: 5px 9px; }
-.viewer-options { display: flex; flex: 1 1 270px; justify-content: center; align-items: center; flex-wrap: wrap; gap: 3px 8px; min-width: 0; }
-.viewer-options label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
+.viewer-options {
+  display: flex; flex: 1 0 100%; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-width: 0;
+  padding-top: 5px; border-top: 1px dashed var(--line, #cbd5e1);
+}
+.viewer-options label { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; font-size: 11px; cursor: pointer; }
 .viewer-options input { margin: 0; }
-.viewer-options .text-button { padding: 3px 0; white-space: nowrap; }
+.viewer-options .text-button { margin-inline-start: auto; padding: 3px 0; white-space: nowrap; }
 .viewer-zoom { flex-wrap: nowrap; margin-inline-start: auto; gap: 5px; }
 .viewer-status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 6px 10px; background: #ecfdf5; border-bottom: 2px solid var(--ink); }
 .viewer-status-summary { display: flex; flex: 1 1 250px; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }

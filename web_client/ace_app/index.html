@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=71">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=72">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -302,13 +302,13 @@
                 <div id="canvas-wrap"><div id="canvas"></div></div>
                 <div class="viewer-toolbar">
                   <div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div>
+                  <div class="row viewer-zoom"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div>
                   <div class="viewer-options" role="group" aria-label="Hiển thị box">
                     <label><input id="show-labels" type="checkbox"> Hiện điểm</label>
                     <label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label>
-                    <label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label>
+                    <label><input id="show-excluded" type="checkbox"> Hiện box không gửi</label>
                     <button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button>
                   </div>
-                  <div class="row viewer-zoom"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div>
                 </div>
                 <div id="viewer-recommendation" class="viewer-recommendation" hidden>
                   <div id="viewer-recommendation-scroll" class="viewer-recommendation-scroll" role="region" aria-labelledby="viewer-recommendation-title" tabindex="0">
