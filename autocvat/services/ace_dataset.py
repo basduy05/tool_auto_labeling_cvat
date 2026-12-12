@@ -667,6 +667,13 @@ def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, An
         return _save_draft(root,dataset_id,image_id,body)
 
 
+def _check_draft_revision(path, result_id, expected):
+    draft = _read(path) if path.is_file() else {}
+    actual = draft.get("draft_digest") if draft.get("result_id") == result_id else None
+    if (expected or None) != actual:
+        raise _err(409, "DS_DRAFT_CONFLICT", "Bản nháp đã thay đổi trong một phiên khác. Mở lại ảnh để xem bản mới nhất.")
+
+
 def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, Any]) -> Dict[str, Any]:
     d, ds, _ = _dataset(root, dataset_id)
     source = body.get("source")
@@ -676,6 +683,9 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
     res = _read_result(path)
     if body.get("result_id") != res["result_id"]:
         raise _err(409, "DS_STALE_RESULT", "Kết quả đã được chấm lại; tải lại ảnh rồi sửa bản nháp")
+    draft_path = _draft_path(d, image_id, source)
+    if "expected_draft_digest" in body:
+        _check_draft_revision(draft_path, res["result_id"], body["expected_draft_digest"])
     dec = res["decision"]
     route = body.get("route")
     sel = body.get("selected_box_ids")
@@ -736,17 +746,22 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
           "user_choice_without_recommendation": dec["route"] is None,
           "suggested_route": dec["route"]}
     dr["draft_digest"] = _sha(json.dumps(dr, sort_keys=True, ensure_ascii=False).encode())
-    _write(_draft_path(d, image_id, source), dr)
+    _write(draft_path, dr)
     return {**dr, "saved": True, **_draft_boxes(dec, dr)}
 
 
-def reset_draft(root: Path, dataset_id: str, image_id: str, source: str) -> Dict[str, Any]:
+def reset_draft(root: Path, dataset_id: str, image_id: str, source: str, result_id=None, expected_draft_digest=None) -> Dict[str, Any]:
     """Back to the recommendation (or to 'no choice'); the original annotation and the result are untouched."""
     d, _, _ = _dataset(root, dataset_id)
     if source not in SOURCES:
         raise _err(400, "DS_BAD_SOURCE", f"source phải thuộc {SOURCES}")
     p = _draft_path(d, image_id, source)
     with _lock(dataset_id):
+        if result_id is not None:
+            result_path = _result_path(d, image_id, source)
+            if not result_path.is_file() or _read_result(result_path)["result_id"] != result_id:
+                raise _err(409, "DS_STALE_RESULT", "Kết quả đã được chấm lại; mở lại ảnh để xem bản mới nhất.")
+            _check_draft_revision(p, result_id, expected_draft_digest)
         existed = p.is_file()
         if existed:
             p.unlink()

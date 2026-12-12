@@ -3,8 +3,10 @@ import base64
 from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 import json
+from functools import wraps
 import math
 import os
+from pathlib import Path
 from threading import Lock
 import time
 from urllib.parse import quote
@@ -16,6 +18,116 @@ POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="health")
 LOCK = Lock()
 CACHE_SECONDS = 120
 CACHE = {}
+
+
+class RequestMetrics:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if (scope["type"] != "http" or
+            not path.startswith(("/api/", "/m31/ace/ds")) or
+            path.startswith(("/api/updates/", "/api/admin/system/health"))):
+            await self.app(scope, receive, send)
+            return
+        start = time.monotonic()
+        recorded = False
+
+        def record(status):
+            nonlocal recorded
+            recorded = True
+            route = getattr(scope.get("route"), "path", None) or "(chưa định tuyến)"
+            now = time.monotonic()
+            with HTTP_LOCK:
+                HTTP_SAMPLES.append((now, f'{scope["method"]} {route}', status, round((now - start) * 1000, 1)))
+
+        async def timed_send(message):
+            if message["type"] == "http.response.start":
+                record(message["status"])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, timed_send)
+        except Exception:
+            if not recorded:
+                record(500)
+            raise
+
+
+HTTP_LOCK = Lock()
+HTTP_STARTED = time.monotonic()
+HTTP_WINDOW = 900
+HTTP_SAMPLES = deque(maxlen=20_000)
+
+
+def _percentile(values, quantile):
+    return values[math.ceil(len(values) * quantile) - 1] if values else None
+
+
+def http_snapshot():
+    now = time.monotonic()
+    with HTTP_LOCK:
+        while HTTP_SAMPLES and HTTP_SAMPLES[0][0] < now - HTTP_WINDOW:
+            HTTP_SAMPLES.popleft()
+        rows = list(HTTP_SAMPLES)
+        truncated = len(rows) == HTTP_SAMPLES.maxlen
+    elapsed = min(HTTP_WINDOW, now - HTTP_STARTED)
+    if truncated:
+        elapsed = min(elapsed, now - rows[0][0])
+    groups = {}
+    for _, route, status, ms in rows:
+        groups.setdefault(route, []).append((status, ms))
+    routes = []
+    for route, items in groups.items():
+        times = sorted(ms for _, ms in items)
+        routes.append({"route": route, "count": len(items), "errors": sum(status >= 500 for status, _ in items),
+                       "p95_ms": _percentile(times, .95)})
+    timings = sorted(row[3] for row in rows)
+    n = len(rows)
+    server_errors = sum(row[2] >= 500 for row in rows)
+    return {
+        "seconds": round(elapsed), "truncated": truncated, "requests": n,
+        "per_minute": round(n * 60 / max(elapsed, 1), 1) if n else 0,
+        "errors_4xx": sum(400 <= row[2] < 500 for row in rows), "errors_5xx": server_errors,
+        "response_rate": round((n - server_errors) * 100 / n, 2) if n else None,
+        "p50_ms": _percentile(timings, .50), "p95_ms": _percentile(timings, .95),
+        "p99_ms": _percentile(timings, .99),
+        "routes": sorted(routes, key=lambda row: (row["errors"], row["p95_ms"]), reverse=True)[:6],
+    }
+
+
+def process_snapshot():
+    import psutil
+
+    process = psutil.Process()
+    memory_limit = memory_used = None
+    try:
+        cgroup = Path("/sys/fs/cgroup")
+        memory_limit = int((cgroup / "memory.max").read_text().strip())
+        memory_used = int((cgroup / "memory.current").read_text().strip())
+    except (OSError, ValueError):
+        pass
+    cpu_times = process.cpu_times()
+    cpu_cores = (cpu_times.user + cpu_times.system) / max(time.time() - process.create_time(), 1)
+    return {"rss_bytes": process.memory_info().rss, "threads": process.num_threads(), "average_cpu_cores": round(cpu_cores, 2),
+            "memory_limit_bytes": memory_limit, "memory_used_bytes": memory_used}
+
+
+def meter_file_operation(*, write=False):
+    def decorate(operation):
+        @wraps(operation)
+        def measured(store, *args, **kwargs):
+            started = time.perf_counter()
+            success = False
+            try:
+                result = operation(store, *args, **kwargs)
+                success = True
+                return result
+            finally:
+                store.meter.record(int(not write), int(write), 1, started, success)
+        return measured
+    return decorate
 
 
 class StoreMeter:

@@ -35,6 +35,7 @@ def bind(_autocvat):
     repo_root = Path(_autocvat.ROOT)
     app = _autocvat.app
     queue = ScoringQueue(repo_root, _autocvat.run_in_threadpool)
+    app.state.scoring_queue = queue
 
     @app.middleware("http")
     async def require_studio_session(request, call_next):
@@ -89,11 +90,18 @@ def bind(_autocvat):
             if owner_only:
                 caller = LC.resolve_admin_caller(st, cookie)
                 return {"id": caller["id"], "kind": "admin"} if caller and caller["role"] == "owner" else None
-            visit_id = LC.authenticated_visit(st, cookie)
+            record, session_id = LC.authenticated_session(st, cookie)
+            account = user or admin
+            if not account:
+                return None
+            common = {"visit_id": record.get("visit_id") or session_id, "session_id": session_id,
+                      "tracking": LC.studio_tracking_enabled(st, account)}
             if user:
-                return {"id": user["id"], "kind": "user", "name": user["name"], "username": user["username"], "visit_id": visit_id}
+                return {**common, "id": user["id"], "kind": "user", "name": user["name"], "username": user["username"],
+                        "role": LC.role_info(st, user.get("role") or "annotator")["name"]}
             if admin:
-                return {"id": admin["id"], "kind": "admin", "name": admin["label"], "username": LC._admin_username(admin), "visit_id": visit_id}
+                return {**common, "id": admin["id"], "kind": "admin", "name": admin["label"],
+                        "username": LC._admin_username(admin), "role": "Quản trị viên"}
             return None
         identity = await _autocvat.run_in_threadpool(resolve)
         if identity is None:
@@ -126,11 +134,12 @@ def bind(_autocvat):
 
     @app.get("/api/scoring-queue")
     @app.get("/api/admin/scoring-queue")
-    async def scoring_queue_list(request: _autocvat.Request, page: int = 1, status: str = "", model: str = "", search: str = "", visit: str = ""):
+    async def scoring_queue_list(request: _autocvat.Request, page: int = 1, status: str = "", model: str = "", search: str = "", visit: str = "", session: str = ""):
         admin = in_admin(request)
         user = await queue_identity(request, admin)
         history = await _autocvat.run_in_threadpool(queue.history)
-        return queue.list(user, admin, page, history, status=status[:40], model=model[:180], search=search[:180], visit=visit[:40] if admin else "")
+        return queue.list(user, admin, page, history, status=status[:40], model=model[:180], search=search[:180],
+                          visit=visit[:40] if admin else "", session=session[:40] if admin else "")
 
     @app.get("/api/scoring-queue/{job_id}")
     @app.get("/api/admin/scoring-queue/{job_id}")
@@ -301,8 +310,9 @@ def bind(_autocvat):
         return await call(DS.save_draft, repo_root, dataset_id, image_id, await body_of(request))
 
     @app.delete("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
-    async def ace_ds_draft_reset(dataset_id: str, image_id: str, source: str = ""):
-        return await call(DS.reset_draft, repo_root, dataset_id, image_id, source)
+    async def ace_ds_draft_reset(dataset_id: str, image_id: str, source: str = "",
+                                 result_id: str | None = None, expected_draft_digest: str | None = None):
+        return await call(DS.reset_draft, repo_root, dataset_id, image_id, source, result_id, expected_draft_digest)
 
     @app.post("/m31/ace/ds/{dataset_id}/cvat/plan")
     async def ace_ds_cvat_plan(dataset_id: str, request: _autocvat.Request):

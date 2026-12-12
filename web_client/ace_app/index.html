@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=26">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=27">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -60,7 +60,11 @@
               <i data-ic="clipboard"></i><span>Nhiệm vụ</span>
               <span class="notif-dd-badge is-quest" id="quest-dd-badge" hidden>0</span>
             </button>
-            <button class="btn-settings" type="button" id="btn-open-settings"><i data-ic="sliders"></i><span>Cài đặt tài khoản</span></button>
+            <button class="btn-settings" type="button" id="btn-open-settings"><i data-ic="user"></i><span>Hồ sơ</span></button>
+            <button class="btn-settings" type="button" id="btn-profile-devices" aria-pressed="false" hidden>
+              <i data-ic="devices"></i><span>Đăng nhập nhiều thiết bị</span><span class="profile-device-state"></span>
+            </button>
+            <p class="profile-login-notice" id="profile-login-notice" role="status" hidden></p>
             <button class="btn-settings" type="button" id="btn-studio-feedback"><i data-ic="edit"></i><span>Góp ý</span></button>
             <button class="btn-settings" type="button" id="btn-studio-report"><i data-ic="alert"></i><span>Báo lỗi</span></button>
             <p class="st-replay-note" id="studio-tribute-replay-note" hidden>Bạn có thể xem lại thư tri ân tại đây.</p>
@@ -292,7 +296,7 @@
 <div class="modal-backdrop" id="modal-user-settings" hidden>
   <div class="modal-box settings-modal-wide" role="dialog" aria-modal="true" aria-labelledby="user-settings-title">
     <div class="modal-head">
-      <h3 id="user-settings-title"><i data-ic="sliders"></i> Cài đặt tài khoản</h3>
+      <h3 id="user-settings-title"><i data-ic="user"></i> Hồ sơ</h3>
       <button class="btn-sm" type="button" id="btn-close-settings">Đóng</button>
     </div>
     <form class="modal-form" id="user-settings-form">
@@ -310,8 +314,6 @@
           </div>
           <label>Mật khẩu hiện tại (khi đổi mật khẩu)<input id="u-cur-pw" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu hiện tại"></label>
           <label>Mật khẩu mới (≥ 6 ký tự)<input id="u-new-pw" type="password" autocomplete="new-password" placeholder="Để trống nếu không đổi"></label>
-          <label class="account-device-option" id="u-device-option" hidden><input id="u-multi-device" type="checkbox"> Cho phép đăng nhập nhiều thiết bị</label>
-          <small class="muted" id="u-device-managed" hidden></small>
         </div>
         <div class="settings-col settings-quest-group" id="u-avatar-group">
           <div class="settings-quest-heading"><span><i data-ic="camera"></i> Ảnh đại diện</span></div>
@@ -380,16 +382,16 @@
 </dialog>
 <script src="/static/screen-tips.js?v=16"></script>
 <script src="/static/tribute-onboarding.js?v=22"></script>
-<script src="/static/updates.js?v=3"></script>
+<script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=7"></script>
 <script src="/static/scoring-queue.js?v=4"></script>
-<script src="/m31/ace/app/studio-telemetry.js?v=7"></script>
+<script src="/m31/ace/app/studio-telemetry.js?v=8"></script>
 <script src="/m31/ace/app/studio-feedback.js?v=4"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js?v=10"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=29"></script>
+<script src="/m31/ace/app/app.js?v=11"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=30"></script>
 </body>
 </html>

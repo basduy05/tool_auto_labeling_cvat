@@ -61,3 +61,29 @@ def test_failed_image_journals_stage_exception_and_device(suggested, monkeypatch
     for value in ("super-secret", "/app/scratch", "sensitive"):
         assert value not in diagnostics["technical_detail"]
         assert value not in caplog.text
+
+
+def test_same_account_jobs_keep_their_source_session_and_finish_once(suggested, monkeypatch):
+    root, dataset_id, _, _ = suggested
+    monkeypatch.setattr(LC, "DATA", root)
+    monkeypatch.setattr(LC, "STORE", LC.FileStore())
+    owner = {"id": "member", "kind": "user", "name": "Member", "username": "member", "role": "Member", "tracking": True}
+    options = {"source": "annotation", "scoring_method": "annotation", "scope": "current"}
+
+    async def run():
+        queue = ScoringQueue(root, run_in_threadpool)
+        a, b = await asyncio.gather(
+            queue.submit(owner | {"session_id": "session-a"}, dataset_id, ["one"], options),
+            queue.submit(owner | {"session_id": "session-b"}, dataset_id, ["one"], options),
+        )
+        await asyncio.gather(*queue.tasks.values())
+        assert not queue.visible(a, owner | {"session_id": "session-b"}, False)
+        assert queue.visible(a, owner | {"session_id": "session-a"}, False)
+        scoped = queue.list(owner, True, 1, queue.history(), session="session-b")
+        assert [row["id"] for row in scoped["rows"]] == [b["id"]]
+        assert not queue.slot.locked()
+
+    asyncio.run(run())
+    rows = LC._log_rows(LC.STUDIO_EVENTS_KEY)
+    assert {row["session_id"] for row in rows} == {"session-a", "session-b"}
+    assert len(rows) == 2 and all(row["action"] == "Chấm điểm ảnh" for row in rows)

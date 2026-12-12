@@ -37,18 +37,26 @@ def session_topic(session):
 
 
 def publish_compute(topics, progress):
+    _publish_event(topics, "compute", progress["run"], progress)
+
+
+def publish_login(session, notice):
+    _publish_event({session_topic(session)}, "login_notice", notice["id"], notice)
+
+
+def _publish_event(topics, event, event_id, data):
     with _lock:
         subscribers = list(_listeners.values())
     for loop, wake, _, allowed, events in subscribers:
         if not allowed.isdisjoint(topics):
             try:
-                loop.call_soon_threadsafe(_enqueue_compute, wake, events, progress)
+                loop.call_soon_threadsafe(_enqueue_event, wake, events, event, event_id, data)
             except RuntimeError:
                 pass
 
 
-def _enqueue_compute(wake, events, progress):
-    events[progress["run"]] = progress
+def _enqueue_event(wake, events, event, event_id, data):
+    events[event, event_id] = data
     wake.set()
 
 
@@ -96,15 +104,15 @@ async def stream(topics, identity=None, aliases=None, metadata=None):
                 if not pending and not events:
                     yield ': keepalive\n\n'
             wake.clear()
+            buffered = list(events.items())
+            events.clear()
+            for (event_name, _), data in buffered:
+                yield 'event: ' + event_name + '\ndata: ' + json.dumps(data) + '\n\n'
             if any(aliases.get(topic) == "session_revoked" for topic in pending):
                 yield 'data: ["session_revoked"]\n\n'
                 return
             if pending and deliver_changes_at is None:
                 deliver_changes_at = loop.time() + .75
-            progress = list(events.values())
-            events.clear()
-            for event in progress:
-                yield 'event: compute\ndata: ' + json.dumps(event) + '\n\n'
             if deliver_changes_at is not None and loop.time() >= deliver_changes_at:
                 payload = sorted(aliases.get(topic, topic) for topic in pending)
                 pending.clear()

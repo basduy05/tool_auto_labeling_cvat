@@ -465,8 +465,30 @@ a { color: inherit; text-decoration: none; }
   [data-required-setup] .settings-quest-group.is-pending { animation: quest-next-pulse .8s ease-in-out 2; }
 }
 .setup-field-hint { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 12px; font-weight: 800; }
-.account-device-option { display: flex; align-items: center; gap: 8px; }
-.account-device-option input { width: auto; }
+.profile-dd #btn-profile-devices { font-size: 12px; }
+.profile-device-state { margin-left: auto; color: var(--muted); }
+.profile-dd #btn-profile-devices[aria-pressed="true"] .profile-device-state {
+  color: var(--ink);
+  background: var(--accent, #fbbf24);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+.profile-login-notice { margin: 0; color: #92400e; font-size: 12px; font-weight: 700; }
+.login-notice-toast {
+  position: fixed;
+  z-index: 130;
+  right: 18px;
+  bottom: 18px;
+  max-width: min(340px, calc(100vw - 36px));
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: #fff5cf;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 13px;
+}
+.login-notice-toast b, .login-notice-toast span { display: block; }
 .notif-dot-badge {
   display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px;
   border-radius: 999px; background: #ef4444; color: #ffffff; border: 1.5px solid #000000;

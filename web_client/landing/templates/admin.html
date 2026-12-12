@@ -217,6 +217,11 @@
     box-sizing: border-box;
   }
   .keys .role-sel { width: auto; padding: 0 10px; box-shadow: 2px 2px 0 var(--ink); }
+  .keys .device-select { position: relative; min-width: 36px; cursor: pointer; }
+  .keys .device-select[data-multi="true"] { background: var(--yellow-soft); }
+  .keys .device-select:focus-within { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+  .keys .device-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 14px; }
+  .keys .device-select select:disabled { cursor: wait; }
   .keys .key-actions .tag { border-width: 2px; border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); }
   .role-badge { display: inline-block; padding: 2px 7px; border: 1.5px solid var(--ink); border-radius: 3px; font-size: 11px; font-weight: 800; background: #f1f5f9; white-space: nowrap; }
   .role-badge.owner { background: #fef08a; }
@@ -627,6 +632,17 @@
   .cms-ann-body { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; line-height: 1.45; }
   .system-detail { display: grid; gap: 12px; margin-top: 12px; }
   .system-detail p { margin: 4px 0; }
+  .system-section { border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); overflow: hidden; }
+  .system-section > h4 { margin: 0; padding: 8px 12px; background: var(--cream); border-bottom: 1px solid var(--ink); font-size: 14px; }
+  .system-section-body { padding: 12px; }
+  .system-table-scroll { overflow: auto; margin-top: 8px; }
+  .system-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin: 0; }
+  .system-facts div { border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; padding: 7px 9px; }
+  .system-facts dt { font-size: 11px; font-weight: 750; color: var(--muted); }
+  .system-facts dd { margin: 2px 0 0; font-weight: 850; overflow-wrap: anywhere; }
+  .profile-session-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+  .profile-session-row small { display: block; overflow-wrap: anywhere; }
+  .profile-session-features { margin-top: 3px; }
   .system-metrics { border-collapse: collapse; width: 100%; }
   .system-metrics :is(td, th) { padding: 6px 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
   .system-metrics .near-limit { background: #fef3c7; font-weight: 800; }
@@ -797,7 +813,7 @@
           <button class="btn btn-secondary btn-sm btn-block profile-presence" type="button" aria-haspopup="dialog" aria-controls="presence-dialog">
               <i data-ic="users"></i><span>Member</span> <span class="presence-count" data-presence-count role="status">0 online</span>
           </button>
-          <button class="btn btn-secondary btn-sm btn-block" type="button" id="btn-open-settings" style="justify-content:flex-start;gap:8px"><i data-ic="sliders"></i> Cài đặt tài khoản</button>
+          <button class="btn btn-secondary btn-sm btn-block" type="button" id="btn-open-settings" style="justify-content:flex-start;gap:8px"><i data-ic="user"></i> Hồ sơ</button>
           <button class="btn btn-danger btn-sm btn-block" type="button" id="btn-logout" style="justify-content:flex-start;gap:8px"><i data-ic="logout"></i> Đăng xuất</button>
         </div>
       </div>
@@ -844,7 +860,7 @@
       <button class="admin-tab" type="button" data-atab="system" data-owner-only="1"><i data-ic="sliders"></i> Cấu hình</button>
     </div>
     <div class="card visit-filter" id="visit-filter" hidden>
-      <b>Đang lọc theo lượt truy cập <code id="visit-filter-id"></code></b>
+      <b><span id="visit-filter-label">Đang lọc theo lượt truy cập</span> <code id="visit-filter-id"></code></b>
       <button type="button" class="btn btn-secondary btn-sm" id="visit-filter-clear">Bỏ lọc</button>
     </div>
 
@@ -1582,7 +1598,7 @@
 <div class="modal-backdrop" id="modal-settings" hidden>
   <div class="modal-box settings-modal-wide">
     <div class="modal-head">
-      <h3><i data-ic="sliders"></i> Cài đặt tài khoản của bạn</h3>
+      <h3><i data-ic="user"></i> Hồ sơ của bạn</h3>
       <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-settings">Đóng</button>
     </div>
     <form class="modal-form" id="adm-settings-form">
@@ -1717,7 +1733,7 @@
 <script src="/static/icons.js?v=6"></script>
 <script src="/static/session-login.js?v=3"></script>
 <script src="/static/screen-tips.js?v=16"></script>
-<script src="/static/updates.js?v=3"></script>
+<script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=7"></script>
 <script src="/static/scoring-queue.js?v=5"></script>
 <script>
@@ -1727,10 +1743,11 @@
   sessionStorage.removeItem(KEY_STORE);
   let current = null;
   let visitPrimaryFilter = '';
+  let sessionPrimaryFilter = '';
   const adminScoringQueue = window.acvScoringQueue.mount($('admin-scoring-queue'), {
     base: '/api/admin/scoring-queue', filters: true,
-    fetchData: (path, method) => api(visitPrimaryFilter && path.startsWith('/api/admin/scoring-queue?')
-      ? path + '&visit=' + encodeURIComponent(visitPrimaryFilter) : path, method === 'POST' ? {} : undefined),
+    fetchData: (path, method) => api(path.startsWith('/api/admin/scoring-queue?') && (visitPrimaryFilter || sessionPrimaryFilter)
+      ? path + '&' + new URLSearchParams({ visit: visitPrimaryFilter, session: sessionPrimaryFilter }) : path, method === 'POST' ? {} : undefined),
     onVisit: job => openVisitDetail(job, 'queue'),
   });
   const RESULT = { ok: 'Thành công', closed: 'QR đóng', full: 'Hết lượt', invalid: 'Mã cũ', already: 'Đã quét rồi', scheduled: 'Chưa mở', expired: 'Hết giờ', reset: 'Đặt lại phiên', session: 'Mở phiên mới' };
@@ -1799,7 +1816,8 @@
   function logUrl(kind, options) {
     const endpoint = REPORTS[kind] ? 'feedback' : kind;
     const visit = ['studio', 'qr', 'landing', 'feedback', 'error'].includes(kind) ? visitPrimaryFilter : '';
-    return '/api/admin/logs/' + endpoint + '?' + new URLSearchParams({ ...logParams(kind), visit, ...options });
+    const session = ['studio', 'feedback', 'error'].includes(kind) ? sessionPrimaryFilter : '';
+    return '/api/admin/logs/' + endpoint + '?' + new URLSearchParams({ ...logParams(kind), visit, session, ...options });
   }
 
   function loadVisibleLog(changes) {
@@ -1957,7 +1975,7 @@
   function switchTab(name) {
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('is-active', b.dataset.atab === name));
     document.querySelectorAll('[data-apane]').forEach(p => { p.hidden = p.dataset.apane !== name; });
-    $('visit-filter').hidden = !visitPrimaryFilter || !['analytics', 'qr'].includes(name);
+    $('visit-filter').hidden = !(visitPrimaryFilter && ['analytics', 'qr'].includes(name) || sessionPrimaryFilter && name === 'analytics');
     loadVisibleLog();
     if (name === 'system') { void refreshSystemHealth(); void loadArchiveJobs(); }
   }
@@ -2047,6 +2065,8 @@
     const button = event.target.closest('[data-visit-jump]');
     if (!button) return;
     visitPrimaryFilter = selectedVisit;
+    sessionPrimaryFilter = '';
+    $('visit-filter-label').textContent = 'Đang lọc theo lượt truy cập';
     $('visit-filter-id').textContent = visitPrimaryFilter.slice(0, 8);
     visitDialog.close();
     switchTab(button.dataset.visitJump);
@@ -2056,6 +2076,7 @@
   };
   $('visit-filter-clear').onclick = () => {
     visitPrimaryFilter = '';
+    sessionPrimaryFilter = '';
     $('visit-filter').hidden = true;
     loadVisibleLog();
   };
@@ -2069,6 +2090,14 @@
     return `${numberText.format(value / level)} ${suffix[level]}`;
   };
   const fmtStamp = value => value ? new Date(value * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';
+  const fmtSessionDuration = seconds => {
+    if (seconds == null) return 'Chưa rõ';
+    const minutes = Math.floor(seconds / 60);
+    return minutes >= 60 ? `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`
+      : minutes ? `${minutes} phút ${seconds % 60} giây` : `${seconds} giây`;
+  };
+  const systemSection = (heading, body) => `<section class="system-section"><h4>${heading}</h4><div class="system-section-body">${body}</div></section>`;
+  const systemFacts = rows => `<dl class="system-facts">${rows.map(([name, value]) => `<div><dt>${esc(name)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
 
   function paintUsage(data) {
     const storeName = { redis: 'Upstash Redis', turso: 'Turso', file: 'Tệp cục bộ', tmp: 'Tệp tạm' };
@@ -2080,21 +2109,51 @@
       const lastWrite = m.last_write ? `${m.last_write.status === 'ok' ? 'thành công' : 'lỗi'} lúc ${fmtStamp(m.last_write.time)}` : 'chưa quan sát';
       return `<p><b>${esc(storeName[item.provider] || item.provider)}</b> · ${item.status === 'ok' ? 'Đang phản hồi' : 'Gián đoạn'}</p>
       <p class="key-meta">Tỷ lệ phản hồi của tối đa 100 lượt gọi gần nhất ${available} · P95 ${fmtMetric(m.p95_ms)} ms · Ghi gần nhất ${lastWrite}</p>
-      <p class="key-meta">Từ lúc máy chủ khởi động · Đọc ${fmtMetric(m.reads)} · Ghi ${fmtMetric(m.writes)} · Tổng lệnh ${fmtMetric(m.commands)} · Lỗi ${fmtMetric(m.errors)}</p>`;
+      <p class="key-meta">Từ lúc máy chủ khởi động · Đọc ${fmtMetric(m.reads ?? 0)} · Ghi ${fmtMetric(m.writes ?? 0)} · ${['file', 'tmp'].includes(item.provider) ? 'Tổng thao tác' : 'Tổng lệnh'} ${fmtMetric(m.commands ?? 0)} · Lỗi ${fmtMetric(m.errors ?? 0)}</p>`;
     }).join('');
-    const quotas = data.usage.map(item => `<section><b>${esc(item.provider)}</b> <small class="key-meta">${esc(item.scope || '')}${item.plan ? ' · ' + esc(item.plan) : ''}</small>
-      ${item.metrics.length ? `<table class="system-metrics"><thead><tr><th>Chỉ số</th><th>Đã dùng</th><th>Hạn mức</th><th>Còn lại</th></tr></thead><tbody>${item.metrics.map(metric => {
+    const quotas = data.usage.map(item => systemSection(esc(item.provider), `<p class="key-meta">${esc(item.scope || '')}${item.plan ? ' · ' + esc(item.plan) : ''}</p>
+      ${item.metrics.length ? `<div class="system-table-scroll"><table class="system-metrics"><thead><tr><th>Chỉ số</th><th>Đã dùng</th><th>Hạn mức</th><th>Còn lại</th></tr></thead><tbody>${item.metrics.map(metric => {
         const ratio = metric.limit && metric.used != null ? metric.used / metric.limit : 0;
         const level = ratio >= 0.95 ? 'at-limit' : ratio >= 0.8 ? 'near-limit' : '';
         return `<tr class="${level}"><td>${esc(metric.label)}${level ? ` <small>· ${ratio >= 0.95 ? 'Sắp hết hoặc đã hết' : 'Gần hạn mức'}</small>` : ''}</td><td>${fmtMetric(metric.used, metric.unit)}</td><td>${fmtMetric(metric.limit, metric.unit)}</td><td>${fmtMetric(metric.remaining, metric.unit)}</td></tr>`;
-      }).join('')}</tbody></table>` : ''}${item.note ? `<p class="key-meta">${esc(item.note)}</p>` : ''}</section>`).join('');
+      }).join('')}</tbody></table></div>` : ''}${item.note ? `<p class="key-meta">${esc(item.note)}</p>` : ''}`)).join('');
     const hf = data.hosting;
     const quota = hf.gpu_quota;
     const hosting = hf.configured ? `<p><b>Hugging Face Spaces</b> · ${esc(hf.stage || 'Chưa đọc được trạng thái')} · ${esc(hf.hardware || '—')}</p>
       <p class="key-meta">${quota ? `ZeroGPU của tài khoản dùng token kiểm tra · còn ${fmtMetric(quota.remaining)} / ${fmtMetric(quota.limit)} giây${quota.resets_at ? ` · đặt lại ${fmtStamp(Date.parse(quota.resets_at) / 1000)}` : ''}${quota.remaining <= quota.limit * 0.2 ? ' · Gần hạn mức' : ''}`
       : hf.metrics_error ? 'Chưa đọc được hạn mức từ Hugging Face. Kiểm tra kết nối và quyền của HF_USAGE_TOKEN.'
       : 'Chưa có số dư ZeroGPU của tài khoản. Thiết lập HF_USAGE_TOKEN nếu muốn đọc chỉ số này.'}</p>` : '';
-    $('system-usage').innerHTML = `<section>${health}</section>${quotas}${hosting ? `<section>${hosting}</section>` : ''}`;
+    const h = data.http;
+    const metrics = systemFacts([
+      ['Yêu cầu đã đo', fmtMetric(h.requests)],
+      ['Yêu cầu/phút', fmtMetric(h.per_minute)],
+      ['Phản hồi dưới HTTP 500', h.response_rate == null ? 'Chưa có mẫu' : fmtMetric(h.response_rate) + '%'],
+      ['Lỗi phía máy chủ · 5xx', fmtMetric(h.errors_5xx)],
+      ['Lỗi phía yêu cầu · 4xx', fmtMetric(h.errors_4xx)],
+      ['P50 / P95 / P99 đến header', h.p95_ms == null ? 'Chưa có mẫu' : [h.p50_ms, h.p95_ms, h.p99_ms].map(x => fmtMetric(x)).join(' / ') + ' ms'],
+    ]);
+    const routes = h.routes.length ? `<div class="system-table-scroll"><table class="system-metrics"><thead>
+      <tr><th>Tuyến có nhiều lỗi hoặc phản hồi chậm</th><th>Yêu cầu</th><th>5xx</th><th>P95</th></tr></thead><tbody>
+      ${h.routes.map(row => `<tr><td><code>${esc(row.route)}</code></td><td>${fmtMetric(row.count)}</td><td>${fmtMetric(row.errors)}</td><td>${fmtMetric(row.p95_ms)} ms</td></tr>`).join('')}
+      </tbody></table></div>` : '';
+    const queue = data.scoring;
+    const capacity = systemFacts([
+      ['CPU logic máy chủ', fmtMetric(data.server.cpu_count)],
+      ['CPU tiến trình trung bình', fmtMetric(data.process.average_cpu_cores) + ' lõi'],
+      ['RAM tiến trình (RSS)', fmtMetric(data.process.rss_bytes, 'bytes')],
+      ['Luồng của tiến trình', fmtMetric(data.process.threads)],
+      ['RAM container đang dùng / hạn mức', data.process.memory_limit_bytes == null ? 'Chưa có số liệu'
+        : fmtMetric(data.process.memory_used_bytes, 'bytes') + ' / ' + fmtMetric(data.process.memory_limit_bytes, 'bytes')],
+      ['Ổ chứa ứng dụng · còn trống / tổng', fmtMetric(data.server.free_bytes, 'bytes') + ' / ' + fmtMetric(data.server.total_bytes, 'bytes')],
+      ['Ổ dữ liệu Studio · còn trống / tổng', fmtMetric(data.studio_storage.free_bytes, 'bytes') + ' / ' + fmtMetric(data.studio_storage.total_bytes, 'bytes')],
+      ['Hàng đợi · đang chạy / chờ', queue ? `${queue.running} / ${queue.waiting}` : 'Chưa có số liệu'],
+      ['Lượt chờ lâu nhất', fmtSessionDuration(queue?.oldest_wait_seconds)],
+    ]);
+    $('system-usage').innerHTML = systemSection('Lưu lượng, độ trễ và lỗi API',
+      `<p class="key-meta">Cửa sổ mẫu ${fmtMetric(h.seconds)} giây${h.truncated ? ' · Đã chạm giới hạn bộ đệm' : ''}. Số liệu thu từ các yêu cầu đến được tiến trình hiện tại.</p>${metrics}${routes}`)
+      + systemSection('Tài nguyên và hàng đợi', capacity)
+      + systemSection('Khả dụng cơ sở dữ liệu', health)
+      + quotas + (hosting ? systemSection('Nền tảng triển khai', hosting) : '');
   }
 
   async function refreshSystemHealth() {
@@ -2110,8 +2169,7 @@
       $('system-server-probe').textContent = 'Đang chạy · ' + fmtMetric(data.server.uptime_seconds / 60) + ' phút';
       $('system-fe-probe').textContent = nav?.domContentLoadedEventEnd ? Math.round(nav.domContentLoadedEventEnd) + ' ms' : '—';
       $('system-be-probe').textContent = 'HTTP 200 · ' + Math.round(performance.now() - started) + ' ms';
-      $('system-probe-status').textContent = `Phân vùng ổ đĩa chứa thư mục AutoCVAT trên máy chủ · Trống ${fmtMetric(data.server.free_bytes, 'bytes')} / ${fmtMetric(data.server.total_bytes, 'bytes')} · Máy chủ báo ${data.server.cpu_count ?? '—'} CPU logic`;
-      $('system-probe-status').textContent += data.studio_storage?.mounted ? ' · Studio lưu trên volume gắn ngoài' : ' · Studio lưu trên ổ đĩa máy chủ';
+      $('system-probe-status').textContent = `Đo lúc ${fmtStamp(data.database.checked_at)} · ${data.studio_storage.mounted ? 'Studio lưu trên volume gắn ngoài' : 'Studio lưu trên ổ đĩa máy chủ'}`;
       $('system-backup-status').textContent = data.backup.last_at
         ? 'Upstash · Sao lưu gần nhất ' + new Date(data.backup.last_at * 1000).toLocaleString('vi-VN')
         : data.turso_configured ? 'Turso đang là DB chính. Chưa có bản sao Upstash.' : 'Chưa cấu hình Turso. Hệ thống đang dùng ' + data.database.provider + ' làm DB chính.';
@@ -2434,11 +2492,13 @@
         const logBtn = isOwner ? `<button class="btn btn-secondary btn-sm" type="button" data-klog="${esc(k.id)}">${acvIcon('scroll')} Log</button>` : '';
         const studioChk = isOwner && !k.user_id ? `<label class="studio-vis-chk" title="Hiện Admin này trong cột Thành viên ở Studio"><input type="checkbox" data-kstudio="${esc(k.id)}" ${k.show_in_studio ? 'checked' : ''}> Studio</label>` : '';
         const deviceMode = k.multi_device_admin === true ? 'allow' : k.multi_device_admin === false ? 'single' : 'default';
-        const devices = isOwner ? `<select class="input role-sel" data-kdevices="${esc(k.id)}" data-mode="${deviceMode}" aria-label="Số thiết bị đăng nhập của ${esc(k.label)}" title="Thiết bị đăng nhập">
+        const devices = isOwner ? `<label class="btn btn-secondary btn-sm device-select" data-multi="${!!k.multi_device_login}">
+          ${acvIcon('devices')}<select data-kdevices="${esc(k.id)}" data-mode="${deviceMode}"
+          aria-label="Thiết bị đăng nhập của ${esc(k.label)}" title="Thiết bị đăng nhập · ${k.multi_device_login ? 'Nhiều thiết bị' : 'Một thiết bị'}">
           <option value="default" ${deviceMode === 'default' ? 'selected' : ''}>${k.multi_device_login ? 'Mặc định · Nhiều thiết bị' : 'Mặc định · Một thiết bị'}</option>
           <option value="allow" ${deviceMode === 'allow' ? 'selected' : ''}>Nhiều thiết bị</option>
           <option value="single" ${deviceMode === 'single' ? 'selected' : ''}>Một thiết bị</option>
-        </select>` : '';
+        </select></label>` : '';
         const avtHtml = k.avatar
           ? `<span class="avt"><img src="${esc(k.avatar)}" alt=""></span>`
           : `<span class="avt">${esc((k.label || 'A').slice(0, 2).toUpperCase())}</span>`;
@@ -2480,6 +2540,8 @@
           const key = current?.keys.find(row => row.id === select.dataset.kdevices);
           if (key) Object.assign(key, result);
           select.dataset.mode = mode;
+          select.closest('.device-select').dataset.multi = String(result.multi_device_login);
+          select.title = 'Thiết bị đăng nhập · ' + (result.multi_device_login ? 'Nhiều thiết bị' : 'Một thiết bị');
           select.options[0].text = result.multi_device_login && mode === 'default' ? 'Mặc định · Nhiều thiết bị' : 'Theo mặc định';
           select.blur();
           toast('Đã lưu tuỳ chọn đăng nhập');
@@ -3175,14 +3237,40 @@
         ${profile.quote ? `<div class="phc-quote">${P_QUOTE_IC}<span>${esc(profile.quote)}</span></div>` : ''}
         <dl class="profile-facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value || '—')}</dd></div>`).join('')}</dl>
         <div class="phc-stats">${stats.map(([label, value]) => `<div class="phc-stat"><b>${esc(value)}</b><span>${label}</span></div>`).join('')}</div>
-        <h4 class="phc-last">Hoạt động Studio gần đây</h4>
-        ${profile.recent_events.length ? `<ul class="profile-events">${profile.recent_events.map(event => `<li><b>${esc(event.action || 'Thao tác Studio')}</b><small>${esc(event.t || '—')} · ${esc(eventStatuses[event.status] || 'Không rõ')}${event.duration_ms == null ? '' : ' · ' + esc(event.duration_ms) + ' ms'}</small></li>`).join('')}</ul>` : '<p>Chưa có hoạt động Studio.</p>'}
+        <h4 class="phc-last">Phiên đăng nhập gần đây</h4>
+        ${profile.sessions?.length ? `<ul class="profile-events">${profile.sessions.map(session => `
+          <li class="profile-session-row">
+            <div>
+              <b>${esc(session.device || 'Thiết bị chưa xác định')}</b>
+              <span class="tag">${session.active ? 'Còn hiệu lực' : 'Đã kết thúc'}</span>
+              <small>${esc(fmtStamp(session.created))} · ${esc(fmtSessionDuration(session.duration_seconds))}</small>
+              <small>${esc(session.location || 'Chưa xác định vị trí')}${session.ip ? ' · IP ' + esc(session.ip) : ''}</small>
+              <small>${session.last_action_at ? 'Hoạt động cuối ' + esc(session.last_action_at) + ' · ' : ''}${esc(session.event_count)} hoạt động đã ghi</small>
+              <small class="profile-session-features">${session.features.length ? session.features.map(([name, count]) => esc(name) + ' × ' + esc(count)).join(' · ') : 'Chưa ghi nhận chức năng nào trong phiên'}</small>
+            </div>
+            <button class="btn btn-secondary btn-sm" type="button" data-session-log="${esc(session.session_id)}"
+              aria-label="Lọc Nhật ký theo phiên ${esc(fmtStamp(session.created))}" title="Lọc Nhật ký theo phiên">${acvIcon('arrow-ur')}</button>
+          </li>`).join('')}</ul>` : '<p class="key-meta">Chưa có dữ liệu phiên đăng nhập.</p>'}
+        ${profile.recent_events.length ? `<details class="profile-recent-events"><summary>Hoạt động Studio gần đây</summary><ul class="profile-events">${profile.recent_events.map(event => `<li><b>${esc(event.action || 'Thao tác Studio')}</b><small>${esc(event.t || '—')} · ${esc(eventStatuses[event.status] || 'Không rõ')}${event.duration_ms == null ? '' : ' · ' + esc(event.duration_ms) + ' ms'}</small></li>`).join('')}</ul></details>` : ''}
         <div class="profile-actions"><button class="btn btn-secondary btn-sm" type="button" id="profile-account-log">${acvIcon('scroll')} Lịch sử tài khoản</button></div>
       </div>`;
     $('profile-account-log').onclick = () => {
       closeUserProfile();
       openAccountLogModal(`${profile.name} (@${profile.username})`, 'user', profile.id);
     };
+    content.querySelectorAll('[data-session-log]').forEach(button => button.onclick = () => {
+      sessionPrimaryFilter = button.dataset.sessionLog;
+      visitPrimaryFilter = '';
+      $('visit-filter-label').textContent = 'Đang lọc theo phiên đăng nhập';
+      $('visit-filter-id').textContent = sessionPrimaryFilter.slice(0, 8);
+      $('btn-an-clear-filter').click();
+      logPages.set('studio', 1);
+      closeUserProfile();
+      switchTab('analytics');
+      document.querySelector('[data-an-activity="log"]').click();
+      $('an-activity-card').scrollIntoView({ block: 'start' });
+      $('visit-filter-clear').focus({ preventScroll: true });
+    });
   }
 
   async function openUserProfile(id, fromAdminKeys = false) {
@@ -3388,13 +3476,28 @@
     $('profile-btn').setAttribute('aria-expanded', 'false');
     showPanel(false);
   }
-  function endAdminSession() {
+  let adminSwitchNotice;
+  window.addEventListener('acv:login-notice', ({ detail: notice }) => {
+    if (!current) return;
+    if (notice.switched) adminSwitchNotice = notice;
+    else void window.acvAlert('Tài khoản của bạn vừa được đăng nhập từ thiết bị khác.', {
+      title: 'Thông báo đăng nhập', icon: 'devices', details: window.acvLoginNoticeDetails(notice),
+    });
+  });
+  async function endAdminSession() {
     if (!current) return;
     document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
     document.querySelectorAll('.modal-backdrop:not([hidden])').forEach(backdrop => { backdrop.hidden = true; });
     resetAdminSession();
-    window.acvAlert('Phiên đăng nhập đã hết hiệu lực hoặc đã được chuyển sang thiết bị khác.', {
+    let notice = adminSwitchNotice;
+    adminSwitchNotice = null;
+    if (!notice) {
+      try { notice = (await api('/api/me')).switch_notice; } catch (_) {}
+    }
+    window.acvAlert(notice ? 'Một thiết bị khác đã đăng nhập và tiếp tục phiên của tài khoản này.'
+      : 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.', {
       title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Đăng nhập lại',
+      details: notice ? window.acvLoginNoticeDetails(notice) : [],
     }).then(() => $('key').focus());
   }
   document.addEventListener('visibilitychange', () => {

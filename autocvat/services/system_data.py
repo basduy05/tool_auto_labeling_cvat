@@ -37,6 +37,7 @@ def database_snapshot(store, *, strip_sessions=True):
     state = store.load()
     if strip_sessions:
         state = state | {"user_sessions": {}, "admin_sessions": {}}
+        state.pop("session_switch_notices", None)
     skipped = {LC.REDIS_KEY, LC.ONLINE_KEY, LC.USER_ONLINE_KEY, LC.ADMIN_ONLINE_KEY}
     kv = {key: store.get(key) for key in sorted(store.keys()) if key not in skipped and VALID_KEY.fullmatch(key)}
     if strip_sessions and "autocvat_qr:archive_jobs_history" in kv:
@@ -301,10 +302,14 @@ def diagnostics(root):
                 backup_state["status"] = "error"
             backup_state |= {"last_at": last.get("time"), "size": last.get("size")}
     volumes = shutil.disk_usage(root)
+    studio = data_root(root)
+    studio_disk = shutil.disk_usage(studio) if studio.exists() else volumes
     usage, hosting = service_health.collect(LC.STORE, redis if getattr(redis, "name", "") == "redis" else None)
     return {"database": primary, "backup": backup_state, "backup_interval_seconds": BACKUP_SECONDS,
             "server": {"cpu_count": os.cpu_count(), "free_bytes": volumes.free, "used_bytes": volumes.used,
                        "total_bytes": volumes.total, "uptime_seconds": max(0, round(time.time() - service_health.STARTED))},
             "diagnostic_ms": round((time.perf_counter() - started) * 1000),
-            "usage": usage, "hosting": hosting, "studio_storage": {"mounted": configured_root() is not None},
+            "http": service_health.http_snapshot(), "process": service_health.process_snapshot(),
+            "usage": usage, "hosting": hosting, "studio_storage": {"mounted": configured_root() is not None,
+                "free_bytes": studio_disk.free, "total_bytes": studio_disk.total},
             "turso_configured": bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN"))}

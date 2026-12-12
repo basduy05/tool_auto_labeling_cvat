@@ -53,10 +53,47 @@ def test_studio_switch_is_confirmed_and_old_session_cannot_act(accounts):
     assert not second.get("/api/me").json()["authenticated"]
     assert second.post("/api/login", json=credentials | {"switch_session": "invalid"}).status_code == 409
     assert second.post("/api/login", json=credentials | {"switch_session": conflict.json()["switch_session"]}).status_code == 200
-    assert not first.get("/api/me").json()["authenticated"]
+    rejected = first.get("/api/me").json()
+    assert not rejected["authenticated"]
+    assert rejected["switch_notice"]["switched"]
+    assert "Firefox" in rejected["switch_notice"]["device"]
     assert first.get("/m31/ace/ds").status_code == 401
     assert first.post("/api/logout").status_code == 200
     assert second.get("/api/me").json()["authenticated"]
+
+
+def test_shared_account_notices_and_member_log_remain_session_scoped(accounts):
+    owner, first, second, stranger = [accounts(agent) for agent in (
+        "Chrome/143.0", "Chrome/144.0", "Firefox/145.0", "Firefox/146.0")]
+    assert owner.post("/api/admin/login", json={"key": "env-fixture-key"}).is_success
+    assert owner.post("/api/admin/multi-device-login", json={"enabled": True}).is_success
+    credentials = {"username": "reviewer", "password": "fixture-pass"}
+    assert first.post("/api/login", json=credentials).is_success
+    a = first.get("/api/me").json()["session_id"]
+    assert second.post("/api/login", json=credentials, headers={
+        "X-Forwarded-For": "8.8.4.4", "X-Vercel-IP-City": "Da%20Nang", "X-Vercel-IP-Country": "VN",
+    }).is_success
+    b = second.get("/api/me").json()["session_id"]
+    assert a != b
+    notice, = first.get("/api/me").json()["login_notices"]
+    assert (notice["id"], notice["ip"], notice["location"]) == (b, "8.8.4.4", "Da Nang, VN")
+    assert second.get("/api/me").json()["login_notices"] == []
+    assert stranger.get("/api/me").json()["switch_notice"] is None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writes = [pool.submit(browser.post, "/api/studio/event", json={
+            "session_id": session_id, "action": "Mở dataset", "detail": detail, "duration_ms": 45})
+            for browser, session_id, detail in ((first, a, "Phiên A"), (second, b, "Phiên B"))]
+        assert all(future.result().is_success for future in writes)
+    assert not first.post("/api/studio/event", json={"session_id": b, "detail": "Phiên cũ"}).json()["tracked"]
+    assert second.post("/api/logout").is_success
+    profile = owner.get("/api/admin/user-profile", params={"id": "studio-id"}).json()
+    recorded = {row["session_id"]: row for row in profile["sessions"]}
+    assert recorded[a]["active"] and not recorded[b]["active"]
+    assert recorded[b]["location"] == "Da Nang, VN"
+    assert recorded[b]["duration_seconds"] is not None
+    assert recorded[a]["features"] == [["Mở dataset", 1]]
+    rows = owner.get("/api/admin/logs/studio", params={"session": b}).json()["rows"]
+    assert [row["detail"] for row in rows] == ["Phiên B"]
 
 
 def test_qr_access_and_studio_events_link_only_after_confirmed_browser_visit(accounts):

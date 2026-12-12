@@ -40,7 +40,7 @@ from http.server import BaseHTTPRequestHandler
 from autocvat.services import landing_updates as updates
 from autocvat.services import visit_context as visits
 from autocvat.services.scoring_diagnostics import clean_diagnostics, safe_text
-from autocvat.services.service_health import StoreMeter
+from autocvat.services.service_health import StoreMeter, meter_file_operation
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
@@ -334,6 +334,7 @@ class FileStore:
             self.name = "tmp"
         self.folder = folder
         self.path = folder / "state.json"
+        self.meter = StoreMeter()
 
     def _kpath(self, key: str) -> Path:
         return self.folder / (re.sub(r"[^a-zA-Z0-9_-]", "_", key) + ".json")
@@ -356,34 +357,45 @@ class FileStore:
         with closing(sqlite3.connect(path)) as db:
             return [key for (key,) in db.execute("SELECT DISTINCT kind FROM entries")]
 
+    @meter_file_operation()
     def ping(self):
-        with closing(sqlite3.connect(":memory:")) as db:
-            db.execute("SELECT 1").fetchone()
+        self.folder.stat()
+        if self.path.is_file():
+            json.loads(self.path.read_text(encoding="utf-8"))
+        path = self.folder / "journal.sqlite3"
+        if path.is_file():
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+                db.execute("SELECT id FROM entries LIMIT 1").fetchone()
 
+    @meter_file_operation()
     def get(self, key: str):
         try:
             return json.loads(self._kpath(key).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return None
 
+    @meter_file_operation(write=True)
     def put(self, key: str, value) -> None:
         p = self._kpath(key)
         tmp = p.with_suffix(".tmp")
         tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, p)
 
+    @meter_file_operation(write=True)
     def delete(self, key: str) -> None:
         try:
             self._kpath(key).unlink()
         except OSError:
             pass
 
+    @meter_file_operation(write=True)
     def append_log(self, key: str, row: dict) -> None:
         with closing(sqlite3.connect(self.folder / "journal.sqlite3")) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, body TEXT)")
             db.execute("CREATE INDEX IF NOT EXISTS entries_kind_id ON entries(kind, id)")
             db.execute("INSERT INTO entries(kind, body) VALUES (?, ?)", (key, json.dumps(row, ensure_ascii=False)))
 
+    @meter_file_operation()
     def read_log(self, key: str) -> list[dict]:
         path = self.folder / "journal.sqlite3"
         if not path.is_file():
@@ -391,6 +403,7 @@ class FileStore:
         with closing(sqlite3.connect(path)) as db:
             return [json.loads(row[0]) for row in db.execute("SELECT body FROM entries WHERE kind = ? ORDER BY id", (key,))]
 
+    @meter_file_operation()
     def load(self) -> dict:
         try:
             return _merge(json.loads(self.path.read_text(encoding="utf-8")))
@@ -399,6 +412,7 @@ class FileStore:
             self.save(st)
             return st
 
+    @meter_file_operation(write=True)
     def save(self, st: dict) -> None:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -682,6 +696,7 @@ def _remember_admin_key(st: dict, key: dict, raw: str) -> bool:
 
 
 SESSION_FIELDS = {USER_COOKIE: "user_sessions", ADMIN_COOKIE: "admin_sessions"}
+SESSION_LOG = "autocvat_qr:login_sessions"
 
 
 def _session_expires(session: dict) -> float:
@@ -715,14 +730,79 @@ def _session_from_cookie(st: dict, cookie_header: str, cookie_name: str) -> dict
     return active if token == cookie.value else None
 
 
-def authenticated_visit(st, cookie_header):
+def authenticated_session(st, cookie_header):
     cookies = SimpleCookie(cookie_header)
     for cookie_name in (USER_COOKIE, ADMIN_COOKIE):
-        if _session_from_cookie(st, cookie_header, cookie_name):
-            token = cookies[cookie_name].value
-            record = st[SESSION_FIELDS[cookie_name]][token]
-            return record.get("visit_id") or visits.legacy_session_id(st["admin_salt"], token)
-    return ""
+        if record := _session_from_cookie(st, cookie_header, cookie_name):
+            opaque_id = visits.legacy_session_id(st["admin_salt"], cookies[cookie_name].value)
+            return record, opaque_id
+    return {}, ""
+
+
+def authenticated_visit(st, cookie_header):
+    record, session_id = authenticated_session(st, cookie_header)
+    return record.get("visit_id") or session_id
+
+
+def _session_log_row(st, token, record, field):
+    return {
+        "session_id": visits.legacy_session_id(st["admin_salt"], token),
+        "user_id": record["uid"], "account_kind": field,
+        **{key: record.get(key) for key in ("visit_id", "created", "device", "ip", "location", "time_zone")},
+        "expires_at": _session_expires(record),
+    }
+
+
+def _record_session(row):
+    try:
+        STORE.append_log(SESSION_LOG, row)
+    except Exception:
+        logger.exception("Could not record login session history")
+
+
+def session_descriptor(st, session_id):
+    row = next((row for row in reversed(_log_rows(SESSION_LOG)) if row["session_id"] == session_id), None)
+    if row is not None:
+        return row
+    for field in SESSION_FIELDS.values():
+        for token, record in st[field].items():
+            row = _session_log_row(st, token, record, field)
+            if row["session_id"] == session_id:
+                return row
+    return {}
+
+
+def _member_sessions(st, uid, events, now):
+    from collections import Counter
+
+    history = {row["session_id"]: row for row in _log_rows(SESSION_LOG)
+               if row.get("account_kind") == "user_sessions" and row.get("user_id") == uid}
+    active = {}
+    for token, record in st["user_sessions"].items():
+        if record["uid"] == uid:
+            row = _session_log_row(st, token, record, "user_sessions")
+            history.setdefault(row["session_id"], row)
+            active[row["session_id"]] = _session_expires(record) > now
+    recent = sorted(history.values(), key=lambda row: row.get("created") or 0, reverse=True)[:10]
+    groups = {row["session_id"]: [] for row in recent}
+    legacy = {row.get("visit_id") or row["session_id"]: row["session_id"] for row in recent}
+    for event in events:
+        key = event.get("session_id") or legacy.get(event.get("visit_id"))
+        if key in groups:
+            groups[key].append(event)
+    for row in recent:
+        key = row["session_id"]
+        rows = groups[key]
+        used = Counter(ev["action"] for ev in rows if ev.get("action") and
+                       ev["action"] not in LOG_NAV_ACTIONS and ev["action"] not in LOG_INTERACTION_ACTIONS)
+        started = row.get("created") or 0
+        expired = row["expires_at"] <= now
+        live = active.get(key, False)
+        end = row.get("ended_at") or (now if live else row["expires_at"] if expired else None)
+        row.update(active=live, duration_seconds=max(0, round(end - started)) if end and started else None,
+                   last_action_at=rows[-1].get("t") if rows else None,
+                   active_until=end, event_count=len(rows), features=used.most_common())
+    return recent
 
 
 def _visit_claims():
@@ -913,7 +993,7 @@ def render_locked_if_needed(cookie_header: str) -> bytes | None:
     )
 
 
-def append_studio_event(user: str, role: str, action: str, detail: str = "", route: str = "", now: float | None = None, username: str = "", duration_ms: int | None = None, status: str = "", diagnosis=None, *, user_id: str = "", visit_id: str = "") -> bool:
+def append_studio_event(user: str, role: str, action: str, detail: str = "", route: str = "", now: float | None = None, username: str = "", duration_ms: int | None = None, status: str = "", diagnosis=None, *, user_id: str = "", visit_id: str = "", session_id: str = "") -> bool:
     try:
         ts = now or time.time()
         act_clean = _clean_text(action, 44)
@@ -935,6 +1015,8 @@ def append_studio_event(user: str, role: str, action: str, detail: str = "", rou
             ev_obj["user_id"] = user_id
         if visit_id:
             ev_obj["visit_id"] = visit_id
+        if session_id:
+            ev_obj["session_id"] = session_id
         if isinstance(diagnosis, dict):
             for key in ("error_code", "stage", "outcome", "device"):
                 if value := safe_text(diagnosis.get(key), 80):
@@ -1397,6 +1479,22 @@ STUDIO_QUEST_MILESTONES = {
 }
 
 
+def record_untracked_milestone(st, account, action):
+    milestone = STUDIO_QUEST_MILESTONES.get(action) if account else None
+    if not milestone:
+        return False
+    target, field = (st, "env_quest_progress") if account["id"] == "env" else (account, "quest_progress")
+    progress = target.get(field) or {}
+    done = progress.get("done") or []
+    if milestone in done:
+        return False
+    target[field] = {**progress, "done": [*done, milestone]}
+    STORE.save(st)
+    username = account.get("username") or _admin_username(account)
+    updates.publish("quest:" + username.lower(), "presence")
+    return True
+
+
 def check_admin(st: dict, key: str) -> str | None:
     """Tra ve ten (label) cua key neu hop le, nguoc lai None."""
     info = check_admin_info(st, key)
@@ -1498,6 +1596,7 @@ def admin_user_profile(st: dict, user: dict, now: float) -> dict:
         "quests_done": len(level["quests"]) - level["pending_quests"],
         "quests_total": len(level["quests"]),
         "stats": {key: stats[0][key] for key in ("count", "drafts", "cvat", "scores")},
+        "sessions": _member_sessions(st, uid, events, now),
         "recent_events": [{
             "t": ev.get("t"), "action": ev.get("action"), "status": _event_status(ev),
             "duration_ms": ev.get("duration_ms"),
@@ -1535,6 +1634,13 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
     visit = param("visit")
     if visit:
         rows = [row for row in rows if row.get("visit_id") == visit] if visits.VISIT_ID.fullmatch(visit) else []
+    session = param("session")
+    if session:
+        descriptor = session_descriptor(st, session) if visits.VISIT_ID.fullmatch(session) else {}
+        old_visit = descriptor.get("visit_id") or session
+        rows = [row for row in rows if row.get("session_id") == session or
+                (not row.get("session_id") and row.get("visit_id") == old_visit and
+                 (not descriptor or row.get("user_id") == descriptor["user_id"]))] if visits.VISIT_ID.fullmatch(session) else []
     if kind in ("qr", "landing", "access") and rows and any(row.get("visit_id") and not row.get("account_user") for row in rows):
         claims = _visit_claims()
         rows = [_visit_account(row, claims) for row in rows]
@@ -2313,6 +2419,8 @@ class Handler(BaseHTTPRequestHandler):
             if account["id"] != "env" and not account.get("first_login_at"):
                 account["first_login_at"] = vn_time(now)
             revoked = []
+            closed = []
+            alert_targets = []
             linked_visit = False
             if not own:
                 device, *_ = parse_device_info(self.headers)
@@ -2336,30 +2444,55 @@ class Handler(BaseHTTPRequestHandler):
                 if admin and account["id"] == "env":
                     record["key_version"] = hash_key(st, password)
                 token = secrets.token_urlsafe(32)
+            notice = {"id": visits.legacy_session_id(st["admin_salt"], token), "at": vn_time(now),
+                      **{key: record.get(key) for key in ("device", "ip", "location", "time_zone")}}
             for key, value in list(st[field].items()):
                 expired = _session_expires(value) <= now
                 superseded = not multi_device or value.get("key_version") != record.get("key_version")
+                if not own and not expired and value["uid"] == account["id"]:
+                    details = notice | {"switched": superseded}
+                    alert_targets.append((key, details))
+                    if superseded:
+                        st.setdefault("session_switch_notices", {})[updates.session_topic(key)] = {
+                            "expires": min(now + 86400, _session_expires(value)), "notice": details,
+                        }
+                    if not superseded:
+                        value["login_notices"] = [*value.get("login_notices", [])[-19:], notice]
                 if expired or (key != token and value["uid"] == account["id"] and superseded):
                     del st[field][key]
                     revoked.append(key)
+                    closed.append(_session_log_row(st, key, value, field) | {
+                        "ended_at": min(now, _session_expires(value)),
+                        "end_reason": "expired" if expired else "switched",
+                    })
             st[field][token] = record | {"remember": remember}
 
             if prior := _session_from_cookie(st, cookie_header, other):
                 other_token = cookies[other].value
                 sessions = st[SESSION_FIELDS[other]]
                 del sessions[other_token]
+                closed.append(_session_log_row(st, other_token, prior, SESSION_FIELDS[other]) |
+                              {"ended_at": now, "end_reason": "signed_out"})
                 if not _active_session(sessions, prior["uid"], now)[0]:
                     (mark_user_offline if admin else mark_admin_offline)(prior["uid"], now)
                 revoked.append(other_token)
 
+            if "session_switch_notices" in st:
+                st["session_switch_notices"] = {key: obj for key, obj in st["session_switch_notices"].items()
+                                                if obj["expires"] > now}
             STORE.save(st)
+            for row in closed:
+                _record_session(row)
             if admin and account["id"] != "env":
                 touch_admin_online(account["id"], now)
             display = account["label"] if admin else user["name"]
             login_name = _admin_username(account) if admin else user["username"]
             if not own:
+                _record_session(_session_log_row(st, token, record, field))
                 append_audit(display, account.get("role") if admin else "user", "Đăng nhập Studio",
                              f"@{login_name} " + ("đã chuyển phiên sang thiết bị mới" if body.get("switch_session") and not multi_device else "đã đăng nhập"), now)
+            for old_token, details in alert_targets:
+                updates.publish_login(old_token, details)
             for old_token in revoked:
                 updates.publish(updates.session_topic(old_token))
 
@@ -2380,22 +2513,32 @@ class Handler(BaseHTTPRequestHandler):
             st = STORE.load()
             now = time.time()
             revoked = []
+            closed = []
             for name in names:
                 if name not in cookies:
                     continue
                 cookie = cookies[name].value
                 active = _session_from_cookie(st, cookie_header, name)
-                if st[SESSION_FIELDS[name]].pop(cookie, None):
+                field = SESSION_FIELDS[name]
+                if record := st[field].pop(cookie, None):
                     revoked.append(cookie)
+                    closed.append(_session_log_row(st, cookie, record, field) |
+                                  {"ended_at": min(now, _session_expires(record)), "end_reason": "signed_out"})
                     if active:
-                        field = SESSION_FIELDS[name]
                         if not _multi_device_allowed(st, name, active["uid"]):
+                            for key, value in st[field].items():
+                                if value["uid"] == active["uid"]:
+                                    revoked.append(key)
+                                    closed.append(_session_log_row(st, key, value, field) |
+                                                  {"ended_at": min(now, _session_expires(value)), "end_reason": "signed_out"})
                             st[field] = {key: value for key, value in st[field].items()
                                          if value["uid"] != active["uid"]}
                         if not _active_session(st[field], active["uid"], now)[0]:
                             (mark_admin_offline if name == ADMIN_COOKIE else mark_user_offline)(active["uid"], now)
             if revoked:
                 STORE.save(st)
+                for row in closed:
+                    _record_session(row)
                 for token in revoked:
                     updates.publish(updates.session_topic(token))
         return self._session_response({"ok": True}, *(self._session_cookie(name, max_age=0) for name in (*names, visits.COOKIE)))
@@ -2579,6 +2722,8 @@ class Handler(BaseHTTPRequestHandler):
                 adm = get_admin_from_cookie(st_m, ck)
                 usr = get_user_from_cookie(st_m, ck)
                 configured = admin_configured(st_m)
+                session, session_id = authenticated_session(st_m, ck)
+                login_notices = session.get("login_notices", [])
                 if usr:
                     if not usr.get("first_login_at"):
                         usr["first_login_at"] = vn_time(now)
@@ -2596,6 +2741,8 @@ class Handler(BaseHTTPRequestHandler):
                         "is_admin": bool(user_admin_role(st_m, usr)),
                         "configured": configured,
                         "account_type": "user",
+                        "login_notices": login_notices,
+                        "session_id": session_id,
                         "tracking_enabled": studio_tracking_enabled(st_m, usr),
                         **q_meta,
                         "user": {
@@ -2632,11 +2779,24 @@ class Handler(BaseHTTPRequestHandler):
                         "is_admin": True,
                         "configured": configured,
                         "account_type": "admin_key",
+                        "login_notices": login_notices,
+                        "session_id": session_id,
                         "tracking_enabled": studio_tracking_enabled(st_m, adm),
                         **q_meta,
                         "user": {"id": adm.get("id", ""), "name": adm_nm, "username": adm_un, "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True, "tribute_seen": seen_letter, "tribute_views": int(adm.get("tribute_views") or 0), "onboarding_done": setup_done, "tips_reset_epoch": tips_ep, "setup_progress": _profile_setup_progress(adm)},
                     })
-            return self._json({"authenticated": False, "is_admin": False, "configured": configured, "user": None})
+            recent_switches = st_m.get("session_switch_notices", {})
+            browser_cookies = SimpleCookie(ck)
+            for name in SESSION_FIELDS:
+                if name in browser_cookies:
+                    item = recent_switches.get(updates.session_topic(browser_cookies[name].value), {})
+                    if item.get("expires", 0) > now:
+                        switch_notice = item["notice"]
+                        break
+            else:
+                switch_notice = None
+            return self._json({"authenticated": False, "is_admin": False, "configured": configured,
+                               "user": None, "switch_notice": switch_notice})
         if path == "/api/visit/context":
             st = STORE.load()
             ck = self.headers.get("Cookie") or ""
@@ -2862,7 +3022,7 @@ class Handler(BaseHTTPRequestHandler):
                     **({"user_id": usr["id"]} if usr else {}),
                 })
                 if scope == "studio" and studio_tracking_enabled(st_t, usr or adm):
-                    append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown", user_id=usr["id"] if usr else "", visit_id=authenticated_visit(st_t, ck))
+                    append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown", user_id=usr["id"] if usr else "", visit_id=authenticated_visit(st_t, ck), session_id=authenticated_session(st_t, ck)[1])
             data = json.dumps({"ok": True, "view_no": view_no}).encode()
             return self._send(200, data, "application/json; charset=utf-8", headers)
         if path == "/api/me/onboarding-done":
@@ -2911,7 +3071,7 @@ class Handler(BaseHTTPRequestHandler):
                     if (action == "Hoàn thành hướng dẫn" and q["id"] == "tips") or (action == "Xem mô phỏng 3D" and q["id"] == "sim3d")
                 )
                 if not already_done:
-                    append_studio_event(who, role, action, detail or action, "studio" if action == "Hoàn thành hướng dẫn" else "landing", now, username=uname, status="ok", user_id=usr["id"] if usr else "", visit_id=authenticated_visit(st_q, ck))
+                    append_studio_event(who, role, action, detail or action, "studio" if action == "Hoàn thành hướng dẫn" else "landing", now, username=uname, status="ok", user_id=usr["id"] if usr else "", visit_id=authenticated_visit(st_q, ck), session_id=authenticated_session(st_q, ck)[1])
                 after = compute_user_quests_and_level(acc, uname, who)
                 _save_quest_progress(st_q, acc, after)
             return self._json({
@@ -2934,25 +3094,17 @@ class Handler(BaseHTTPRequestHandler):
                 st_ev = STORE.load()
                 usr = get_user_from_cookie(st_ev, ck)
                 adm = get_admin_from_cookie(st_ev, ck)
-                if not (usr or adm) or not studio_tracking_enabled(st_ev, usr or adm):
-                    account = usr or adm
-                    action = _clean_text(body.get("action"), 44)
-                    milestone = STUDIO_QUEST_MILESTONES.get(action) if account and body.get("status") == "ok" else None
-                    if milestone:
-                        target, field = (st_ev, "env_quest_progress") if account["id"] == "env" else (account, "quest_progress")
-                        progress = target.get(field) or {}
-                        done = progress.get("done") or []
-                        if milestone not in done:
-                            target[field] = {**progress, "done": [*done, milestone]}
-                            STORE.save(st_ev)
-                            username = account.get("username") or _admin_username(account)
-                            updates.publish("quest:" + username.lower(), "presence")
-                            return self._json({"ok": True, "tracked": False, "quest_updated": True})
+                record, session_id = authenticated_session(st_ev, ck)
+                if body.get("session_id") and body["session_id"] != session_id:
                     return self._json({"ok": True, "tracked": False})
+                if not (usr or adm) or not studio_tracking_enabled(st_ev, usr or adm):
+                    updated = body.get("status") == "ok" and record_untracked_milestone(
+                        st_ev, usr or adm, _clean_text(body.get("action"), 44))
+                    return self._json({"ok": True, "tracked": False, "quest_updated": updated})
                 who = usr["name"] if usr else (adm.get("label") if adm else "Khách")
                 uname = usr.get("username", "") if usr else (_admin_username(adm) if adm else "")
                 role = (role_info(st_ev, usr.get("role") or "annotator")["name"] if usr else ("Quản trị viên" if adm else "Khách"))
-                written = append_studio_event(who, role, body.get("action") or "Thao tác", body.get("detail") or "", body.get("route") or "", now, username=uname, duration_ms=body.get("duration_ms"), status=body.get("status") or "", diagnosis=body.get("diagnosis"), user_id=(usr or adm)["id"], visit_id=authenticated_visit(st_ev, ck))
+                written = append_studio_event(who, role, body.get("action") or "Thao tác", body.get("detail") or "", body.get("route") or "", now, username=uname, duration_ms=body.get("duration_ms"), status=body.get("status") or "", diagnosis=body.get("diagnosis"), user_id=(usr or adm)["id"], visit_id=record.get("visit_id") or session_id, session_id=session_id)
             return self._json({"ok": True, "tracked": True}) if written else self._json({"error": "Chưa ghi được nhật ký Studio"}, 503)
         if path == "/api/register":
             body = self._read_json()
@@ -3101,6 +3253,7 @@ class Handler(BaseHTTPRequestHandler):
                         changes.append("đổi mật khẩu")
                     profile_changed = bool(changes)
                     revoked = []
+                    ended = []
                     if "multi_device_login" in body:
                         enabled = body["multi_device_login"]
                         previous = _multi_device_allowed(st, USER_COOKIE, usr["id"])
@@ -3113,16 +3266,20 @@ class Handler(BaseHTTPRequestHandler):
                                     if session["uid"] == usr["id"] and token != current_token:
                                         del st["user_sessions"][token]
                                         revoked.append(token)
+                                        ended.append(_session_log_row(st, token, session, "user_sessions"))
                             changes.append("đăng nhập nhiều thiết bị" if enabled else "đăng nhập một thiết bị")
                     if changes:
                         STORE.save(st)
                     if revoked:
+                        for row in ended:
+                            _record_session(row | {"ended_at": min(now, row["expires_at"]), "end_reason": "policy"})
                         updates.publish(*(updates.session_topic(token) for token in revoked))
                     if changes:
                         r_lbl = role_info(st, usr.get("role") or "annotator")["name"]
                         append_audit(usr["name"], usr.get("role", "annotator"), "Cài đặt tài khoản", ", ".join(changes), now)
                         if profile_changed:
-                            append_studio_event(usr["name"], r_lbl, "Cập nhật hồ sơ", ", ".join(changes), "", now, username=usr.get("username") or "", status="ok", user_id=usr["id"])
+                            append_studio_event(usr["name"], r_lbl, "Cập nhật hồ sơ", ", ".join(changes), "", now, username=usr.get("username") or "", status="ok", user_id=usr["id"],
+                                                visit_id=authenticated_visit(st, ck), session_id=authenticated_session(st, ck)[1])
                     return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if profile_changed else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or "", "multi_device_login": _multi_device_allowed(st, USER_COOKIE, usr["id"])}})
                 if adm and adm.get("id") != "env":
                     target = next((k for k in st["admin_keys"] if k["id"] == adm["id"]), None)
@@ -3169,7 +3326,8 @@ class Handler(BaseHTTPRequestHandler):
                     if changes:
                         STORE.save(st)
                         append_audit(target["label"], target.get("role", "owner"), "Cài đặt tài khoản", ", ".join(changes), now)
-                        append_studio_event(target["label"], "Quản trị viên", "Cập nhật hồ sơ", ", ".join(changes), "", now, username=_admin_username(target), status="ok")
+                        append_studio_event(target["label"], "Quản trị viên", "Cập nhật hồ sơ", ", ".join(changes), "", now, username=_admin_username(target), status="ok", user_id=target["id"],
+                                            visit_id=authenticated_visit(st, ck), session_id=authenticated_session(st, ck)[1])
                     return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": target["label"], "avatar": target.get("avatar") or "", "quote": target.get("quote") or "", "recent_avatars": list(target.get("recent_avatars") or [])[:5]}})
                 return self._json({"error": "Cần đăng nhập để thay đổi cài đặt"}, 401)
         if path in ("/api/logout", "/api/admin/logout"):
@@ -3227,6 +3385,7 @@ class Handler(BaseHTTPRequestHandler):
                 flags = {"default": None, "allow": True, "single": False}
                 override = flags[mode]
                 revoked = []
+                ended = []
                 if target.get("multi_device_admin") != override:
                     if override is None:
                         target.pop("multi_device_admin", None)
@@ -3241,7 +3400,10 @@ class Handler(BaseHTTPRequestHandler):
                             if session["uid"] == uid and token != preferred:
                                 del sessions[token]
                                 revoked.append(token)
+                                ended.append(_session_log_row(st, token, session, SESSION_FIELDS[cookie]))
                     STORE.save(st)
+                    for row in ended:
+                        _record_session(row | {"ended_at": min(now, row["expires_at"]), "end_reason": "policy"})
                     labels = {"default": "Theo mặc định", "allow": "Nhiều thiết bị", "single": "Một thiết bị"}
                     append_audit(caller["label"], caller["role"], "Đăng nhập nhiều thiết bị", f"{target.get('name') or target.get('label')} · {labels[mode]}", now)
                     updates.publish("state", *(updates.session_topic(token) for token in revoked))
@@ -3443,6 +3605,7 @@ class Handler(BaseHTTPRequestHandler):
                     caller_cookie = USER_COOKIE if caller.get("is_user_admin") else ADMIN_COOKIE
                     preferred = cookies[caller_cookie].value
                     revoked = []
+                    ended = []
                     overrides = {
                         "user_sessions": {u["id"] for u in st["users"] if "multi_device_login" in u or "multi_device_admin" in u},
                         "admin_sessions": {k["id"] for k in st["admin_keys"] if "multi_device_admin" in k},
@@ -3453,10 +3616,14 @@ class Handler(BaseHTTPRequestHandler):
                                     if value["uid"] in overrides[field]}
                         retained = _retain_one_session({key: value for key, value in sessions.items()
                                                         if key not in excluded}, preferred, now) | excluded
-                        revoked.extend(sessions.keys() - retained.keys())
+                        for key in sessions.keys() - retained.keys():
+                            revoked.append(key)
+                            ended.append(_session_log_row(st, key, sessions[key], field))
                         st[field] = retained
                     st["multi_device_login"] = enabled
                     STORE.save(st)
+                    for row in ended:
+                        _record_session(row | {"ended_at": min(now, row["expires_at"]), "end_reason": "policy"})
                     append_audit(caller["label"], caller["role"], "Đăng nhập nhiều thiết bị",
                                  "Bật đăng nhập nhiều thiết bị" if enabled else "Giữ một phiên cho mỗi tài khoản", now)
                     updates.publish("state", *(updates.session_topic(token) for token in revoked))
@@ -3926,6 +4093,7 @@ class Handler(BaseHTTPRequestHandler):
             row = {
                 "id": report_id, "t": vn_time(time.time()), "kind": kind, "user_id": uid,
                 "visit_id": authenticated_visit(st, cookie),
+                "session_id": authenticated_session(st, cookie)[1],
                 "account_type": "user" if user else "admin_key",
                 "user": account.get("name") or account.get("label"),
                 "username": account["username"] if user else _admin_username(account),

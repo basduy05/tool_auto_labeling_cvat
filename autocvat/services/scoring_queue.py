@@ -59,12 +59,15 @@ class ScoringQueue:
         job_id = secrets.token_hex(12)
         now = time.time()
         visit_id = owner.get("visit_id", "")
-        owner = {key: value for key, value in owner.items() if key != "visit_id"}
+        session_id = owner.get("session_id", "")
+        track = owner.get("tracking", False)
+        owner = {key: value for key, value in owner.items() if key not in ("visit_id", "session_id", "tracking")}
         job = {
             **settings, "id": job_id, "owner": owner, "created_at": now, "status": "queued",
             "total": len(settings["images"]), "done": 0, "failed": 0, "unscored": 0,
             "elapsed_ms": 0, "results": [], "started_at": None,
-            "visit_id": visit_id,
+            "visit_id": visit_id, "session_id": session_id, "track": track,
+            "action": "Chấm điểm ảnh" if options.get("scope") == "current" else "Chấm toàn bộ",
         }
         await self.call(self._write, job_id, "create", {k: v for k, v in job.items() if k != "results"})
         # Each task keeps the submitting request's context for ZeroGPU.
@@ -78,6 +81,14 @@ class ScoringQueue:
         for job_id, job in list(self.jobs.items()):
             if job["status"] not in ACTIVE and now - job.get("finished_at", now) > 900:
                 del self.jobs[job_id]
+
+    def saturation(self):
+        now = time.time()
+        waiting = [row["created_at"] for row in self.jobs.values() if row["status"] == "queued"]
+        running = [row for row in self.jobs.values() if row["status"] in ("running", "cancelling")]
+        return {"waiting": len(waiting), "running": len(running),
+                "oldest_wait_seconds": round(now - min(waiting)) if waiting else None,
+                "running_seconds": round(now - running[0]["started_at"]) if running else None}
 
     @staticmethod
     def _write(job_id, kind, data):
@@ -188,7 +199,41 @@ class ScoringQueue:
         job.setdefault("wait_ms", round((job["finished_at"] - job["created_at"]) * 1000))
         await self._journal(job, "finish", {k: job.get(k) for k in
                             ("status", "finished_at", "current", "done", "failed", "unscored", "elapsed_ms", "wait_ms")})
+        if job.get("session_id"):
+            await self.call(self._log_completion, job)
         updates.publish("scoring_queue")
+
+    @staticmethod
+    def _log_completion(job):
+        owner = job["owner"]
+        entries = job["results"]
+        sample = next((row for row in entries if row["status"] == "error"), entries[-1] if entries else {})
+        diagnostics = (sample.get("diagnostics") or {}) | {
+            "job_id": job["id"], "dataset_id": job["dataset_id"], "profile": job["profile"],
+            "source": job["source"], "model": job["model"], "scoring_method": job["scoring_method"],
+            "total": job["total"], "done": job["done"], "failed": job["failed"], "unscored": job["unscored"],
+            "wait_ms": job["wait_ms"], "run_elapsed_ms": job["elapsed_ms"],
+        }
+        status = "error" if job["status"] == "failed" else (
+            "ok" if job["status"] != "cancelled" and job["done"] > job["failed"] + job["unscored"] else "unknown")
+        if not job.get("track"):
+            if status == "ok":
+                with LC._lock:
+                    st = LC.STORE.load()
+                    field = "users" if owner["kind"] == "user" else "admin_keys"
+                    account = next((row for row in st[field] if row["id"] == owner["id"]), None)
+                    if owner["id"] == "env" and owner["kind"] == "admin":
+                        account = {"id": "env", "username": owner["username"]}
+                    LC.record_untracked_milestone(st, account, job["action"])
+            return
+        detail = (f'{job["dataset"]} · {job["done"]}/{job["total"]} ảnh · {job["failed"]} lỗi · '
+                  f'{job["unscored"]} chưa có điểm · Lượt {job["id"]}')
+        LC.append_studio_event(
+            owner["name"], owner["role"], job["action"], detail, username=owner["username"],
+            now=job["finished_at"], duration_ms=job["elapsed_ms"], status=status,
+            diagnosis={**sample, "diagnostics": diagnostics}, user_id=owner["id"],
+            visit_id=job["visit_id"], session_id=job["session_id"],
+        )
 
     async def cancel(self, job):
         if job["status"] == "queued":
@@ -204,10 +249,11 @@ class ScoringQueue:
 
     @staticmethod
     def visible(job, user, admin):
-        return admin or job["owner"]["id"] == user["id"] and job["owner"]["kind"] == user["kind"]
+        return admin or (job["owner"]["id"] == user["id"] and job["owner"]["kind"] == user["kind"]
+                         and (not job.get("session_id") or job["session_id"] == user.get("session_id")))
 
     def public(self, job, detail):
-        data = {key: value for key, value in job.items() if key not in ("images", "results")}
+        data = {key: value for key, value in job.items() if key not in ("images", "results", "track")}
         if job["status"] == "queued":
             ids = [item["id"] for item in self.jobs.values() if item["status"] == "queued"]
             data["position"] = ids.index(job["id"]) + 1 if job["id"] in ids else None
@@ -240,10 +286,11 @@ class ScoringQueue:
                 job["status"] = "interrupted"
         return jobs
 
-    def list(self, user, admin, page, jobs, *, status="", model="", search="", visit=""):
+    def list(self, user, admin, page, jobs, *, status="", model="", search="", visit="", session=""):
         jobs.update(self.jobs)
         rows = [job for job in reversed(jobs.values()) if self.visible(job, user, admin) and
-                (not visit or job.get("visit_id") == visit)]
+                (not visit or job.get("visit_id") == visit) and
+                (not session or job.get("session_id") == session)]
         models = sorted({job["model"] for job in rows if job.get("model")})
         query = search.strip().casefold()
         rows = [job for job in rows if (not status or job["status"] == status) and

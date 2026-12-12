@@ -378,6 +378,71 @@
   let authRequest = 0;
   let authApplied = 0;
   let authPending;
+  let switchNotice;
+  let loginNotices = [];
+  let loginToastTimer;
+  const shownLogins = new Set();
+
+  function paintDeviceOption(user) {
+    const button = $('btn-profile-devices');
+    if (!button) return;
+    const allowed = user?.can_set_multi_device;
+    button.hidden = !allowed && !user?.multi_device_managed;
+    button.setAttribute('aria-disabled', String(!allowed));
+    button.setAttribute('aria-pressed', String(Boolean(user?.multi_device_login)));
+    button.querySelector('.profile-device-state').textContent = user?.multi_device_login ? 'Bật' : 'Tắt';
+    button.title = allowed ? 'Tuỳ chọn đăng nhập' : 'Do Admin thiết lập';
+  }
+
+  function receiveLoginNotice(notice) {
+    if (notice.switched) {
+      switchNotice = notice;
+      return;
+    }
+    if (!loginNotices.some(item => item.id === notice.id)) loginNotices = [...loginNotices.slice(-19), notice];
+    updateAnnouncementBadge();
+    if (!$('modal-notifications').hidden) renderNotifications();
+    const key = 'acv_login_shown_' + notice.id;
+    if (shownLogins.has(key)) return;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (_) {}
+    shownLogins.add(key);
+    const panel = $('studio-login-toast') || document.createElement('div');
+    panel.id = 'studio-login-toast';
+    panel.className = 'login-notice-toast';
+    panel.setAttribute('role', 'status');
+    panel.innerHTML = '<b>Có đăng nhập mới vào tài khoản</b>' + window.acvLoginNoticeDetails(notice)
+      .map(([label, value]) => `<span>${esc(label)} · ${esc(value)}</span>`).join('');
+    document.body.append(panel);
+    clearTimeout(loginToastTimer);
+    loginToastTimer = setTimeout(() => panel.remove(), 9000);
+  }
+
+  window.addEventListener('acv:login-notice', event => receiveLoginNotice(event.detail));
+  $('btn-profile-devices')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const user = meData?.user;
+    if (!user?.can_set_multi_device || button.disabled) return;
+    const enable = !user.multi_device_login;
+    const message = $('profile-login-notice');
+    button.disabled = true;
+    message.hidden = true;
+    try {
+      const response = await fetch('/api/me/settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ multi_device_login: enable }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Chưa lưu được tuỳ chọn đăng nhập.');
+      if (meData?.user) meData.user.multi_device_login = data.user.multi_device_login;
+      paintDeviceOption(meData?.user);
+    } catch (error) {
+      message.textContent = error.message;
+      message.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   function paintProfile(user, isAdmin) {
     const role = user.role_name || (isAdmin ? 'Quản trị viên' : (user.role === 'reviewer' ? 'Người duyệt' : 'Người gán nhãn'));
     const ico = user.avatar ? `<span class="avt avt-sm"><img src="${esc(user.avatar)}" alt=""></span>`
@@ -389,6 +454,7 @@
     username.textContent = user.username ? `@${user.username}` : '';
     username.hidden = !user.username;
     $('profile-role').textContent = role;
+    paintDeviceOption(user);
     const pill = $('auth-user-pill');
     if (pill) {
       pill.hidden = false;
@@ -416,13 +482,15 @@
       if (request < authApplied) return false;
       authApplied = request;
       meData = d;
-      window.acvSetStudioTracking?.(d.authenticated && d.tracking_enabled !== false);
+      window.acvSetStudioTracking?.(d.authenticated && d.tracking_enabled !== false, d.session_id);
       if (d.authenticated && d.user) {
         wasAuthenticated = true;
         if (loginBtn) loginBtn.hidden = true;
         if (profMenu) profMenu.hidden = false;
         if (adminBtn) adminBtn.hidden = !d.is_admin;
         paintProfile(d.user, d.is_admin);
+        loginNotices = d.login_notices || [];
+        if (loginNotices.length) receiveLoginNotice(loginNotices[loginNotices.length - 1]);
         updateQuestBadgesAndCelebrate(d);
         if (d.account_type === 'user' && !d.user.terms_accepted) {
           openFirstLoginTermsModal();
@@ -440,7 +508,12 @@
           }
           sessionStorage.removeItem(KEY_STORE);
           if (window.acvAlert) {
-            await window.acvAlert('Phiên đăng nhập đã hết hiệu lực hoặc đã được chuyển sang thiết bị khác.', { title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Về trang đăng nhập', danger: true });
+            const notice = d.switch_notice || switchNotice;
+            await window.acvAlert(notice ? 'Một thiết bị khác đã đăng nhập và tiếp tục phiên của tài khoản này.'
+              : 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.', {
+              title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Về trang đăng nhập', danger: true,
+              details: notice ? window.acvLoginNoticeDetails(notice) : [],
+            });
           }
           window.location.href = '/login';
           return;
@@ -566,10 +639,6 @@
     if ($('u-cur-pw')) $('u-cur-pw').value = '';
     if ($('u-new-pw')) $('u-new-pw').value = '';
     if ($('u-avt-file')) $('u-avt-file').value = '';
-    $('u-device-option').hidden = setupRequired || !meData?.user?.can_set_multi_device;
-    $('u-multi-device').checked = Boolean(meData?.user?.multi_device_login);
-    $('u-device-managed').hidden = setupRequired || !meData?.user?.multi_device_managed;
-    $('u-device-managed').textContent = `Chế độ do Admin đặt · ${meData?.user?.multi_device_login ? 'Nhiều thiết bị' : 'Một thiết bị'}`;
     if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
     settingsModal.hidden = false;
     if (setupRequired) lockToSettingsForm();
@@ -619,9 +688,6 @@
       msg.textContent = 'Đang lưu…';
       try {
         const payload = { quote: quoteVal };
-        if (!$('u-device-option').hidden && $('u-multi-device').checked !== Boolean(meData?.user?.multi_device_login)) {
-          payload.multi_device_login = $('u-multi-device').checked;
-        }
         if (meData?.user?.id !== 'env') {
           payload.avatar = pickedAvatar;
           if (displayName) payload.name = displayName;
@@ -668,6 +734,7 @@
           if (meData?.user) {
             meData.user.onboarding_done = true;
             meData.user.can_set_multi_device = Boolean(meData.user.created_by_admin && !meData.user.multi_device_managed);
+            paintDeviceOption(meData.user);
           }
           unlockStudioSetup();
           $('btn-close-settings').hidden = false;
@@ -679,7 +746,7 @@
           if (meData?.user?.can_set_multi_device) {
             await window.acvAlert('Bạn có thể tự chọn đăng nhập trên một hay nhiều thiết bị.', {
               title: 'Đã hoàn tất thiết lập', icon: 'devices', okText: 'Tiếp tục',
-              details: [['Mở', 'Cài đặt tài khoản'], ['Tuỳ chọn', 'Cho phép đăng nhập nhiều thiết bị']],
+              details: [['Mở', 'Menu tài khoản ở góc trên bên phải'], ['Tuỳ chọn', 'Đăng nhập nhiều thiết bị']],
               highlightDetails: true,
             });
           }
@@ -750,7 +817,7 @@
         </div>
         <div style="max-height:54vh;overflow:auto;padding-right:6px;display:grid;gap:12px;font-size:13.5px;line-height:1.55;color:#1e293b">
           <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">1. Bản chất bản Demo (Product Demonstration Notice)</h4><p style="margin:0;font-weight:600">AutoCVAT Studio (Team A-005 · Crack The Egg) là <b>phiên bản demo thử nghiệm kỹ thuật</b> nhằm trình diễn quy trình chấm điểm và duyệt nhãn tiền xử lý. Bản demo này <b>không đại diện cho sản phẩm thương mại chính thức</b>, có thể thay đổi tính năng mà không báo trước và không đi kèm cam kết dịch vụ (SLA).</p></div>
-          <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">2. Phạm vi ghi nhận hoạt động hệ thống (Platform Telemetry &amp; Activity Logging)</h4><p style="margin:0 0 4px;font-weight:600">Nhằm mục đích đánh giá chất lượng và cải thiện tính năng, hệ thống sẽ tự động ghi nhận các dữ liệu vận hành trên nền tảng, bao gồm:</p><ul style="margin:0;padding-left:18px;font-weight:600"><li>Các thao tác chức năng trong Studio (tải bộ dữ liệu, chấm điểm ảnh, duyệt box, chọn tuyến Full/Hybrid/Manual, lưu bản nháp, xuất/gửi CVAT).</li><li>Thông số kỹ thuật thiết bị và hiệu năng hiển thị (độ phân giải màn hình, trình duyệt, thời gian phản hồi).</li></ul></div>
+          <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">2. Phạm vi ghi nhận hoạt động hệ thống (Platform Telemetry &amp; Activity Logging)</h4><p style="margin:0 0 4px;font-weight:600">Nhằm mục đích đánh giá chất lượng và cải thiện tính năng, hệ thống sẽ tự động ghi nhận các dữ liệu vận hành trên nền tảng, bao gồm:</p><ul style="margin:0;padding-left:18px;font-weight:600"><li>Các thao tác chức năng trong Studio (tải bộ dữ liệu, chấm điểm ảnh, duyệt box, chọn tuyến Full/Hybrid/Manual, lưu bản nháp, xuất/gửi CVAT).</li><li>Thông số kỹ thuật thiết bị và hiệu năng hiển thị (độ phân giải màn hình, trình duyệt, thời gian phản hồi).</li><li>IP, vị trí gần đúng từ mạng và loại thiết bị để quản lý phiên, cảnh báo đăng nhập mới và hỗ trợ kiểm tra sự cố.</li></ul></div>
           <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">3. Cam kết quyền riêng tư (Zero Personal Data Collection)</h4><p style="margin:0;font-weight:600">Hệ thống <b>tuyệt đối không thu thập, lưu trữ hay khai thác thông tin cá nhân nhạy cảm</b> của bạn (như CCCD, số điện thoại, email, địa chỉ thực, hay mật khẩu dạng rõ). Mọi mật khẩu đều được băm một chiều (SHA-256 + salt) và dữ liệu nhật ký chỉ phục vụ nghiên cứu, đánh giá nội bộ.</p></div>
           <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">4. Trách nhiệm người dùng thử nghiệm (Acceptable Use)</h4><p style="margin:0;font-weight:600">Bạn có trách nhiệm bảo mật tài khoản được cấp và chỉ tải lên dữ liệu hình ảnh, tập nhãn hợp lệ, không vi phạm bản quyền hoặc quy định bảo mật dữ liệu của tổ chức.</p></div>
           <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">5. Quyền quản trị &amp; Cập nhật điều khoản (Governance &amp; Amendments)</h4><p style="margin:0;font-weight:600">Quản trị viên có quyền phê duyệt, tạm khoá hoặc thu hồi tài khoản thử nghiệm khi cần thiết, cũng như điều chỉnh điều khoản này theo từng phiên bản cập nhật của hệ thống.</p></div>
@@ -1005,7 +1072,7 @@
     let seenIds = [];
     try { seenIds = JSON.parse(localStorage.getItem('acv_seen_anns') || '[]'); } catch (_) {}
     const seenSet = new Set(seenIds);
-    const unread = anns.filter(a => !seenSet.has(a.id)).length;
+    const unread = anns.filter(a => !seenSet.has(a.id)).length + loginNotices.filter(a => !sessionStorage.getItem('acv_login_read_' + a.id)).length;
     const nb = $('notif-dd-badge');
     if (nb) {
       nb.textContent = unread > 99 ? '99+' : String(unread);
@@ -1030,10 +1097,14 @@
     const list = $('notifs-list');
     if (!list) return;
     const anns = (cmsCache && Array.isArray(cmsCache.announcements)) ? cmsCache.announcements : [];
-    if (!anns.length) {
+    if (!anns.length && !loginNotices.length) {
       list.innerHTML = '<li class="presence-empty">Hiện chưa có thông báo hệ thống nào.</li>';
     } else {
-      list.innerHTML = anns.map(a => `
+      list.innerHTML = [...loginNotices].reverse().map(notice => `
+        <li class="notif-card-item lvl-warning">
+          <div class="notif-card-head"><span>Có đăng nhập mới vào tài khoản</span></div>
+          <p class="notif-card-body">${window.acvLoginNoticeDetails(notice).map(([label, value]) => `${esc(label)} · ${esc(value)}`).join('<br>')}</p>
+        </li>`).join('') + anns.map(a => `
         <li class="notif-card-item lvl-${esc(a.level || 'info')}">
           <div class="notif-card-head">
             <span>${esc(a.title)}</span>
@@ -1042,6 +1113,7 @@
           <p class="notif-card-body">${esc(a.body)}</p>
         </li>`).join('');
       try { localStorage.setItem('acv_seen_anns', JSON.stringify(anns.map(a => a.id))); } catch (_) {}
+      for (const notice of loginNotices) sessionStorage.setItem('acv_login_read_' + notice.id, '1');
       updateAnnouncementBadge();
     }
   }
@@ -1075,14 +1147,14 @@
     const tips = window.acvScreenTips;
     if (!tips) return openSettingsBtn.click();
     const setupGuide = meData?.user?.id === 'env'
-      ? 'Mở Cài đặt tài khoản và lưu một câu Quote.'
-      : 'Mở Cài đặt tài khoản, đổi ảnh đại diện và lưu một câu Quote.';
+      ? 'Mở Hồ sơ và lưu một câu Quote.'
+      : 'Mở Hồ sơ, đổi ảnh đại diện và lưu một câu Quote.';
     tips.pointTo('#btn-open-settings', 'Thiết lập hồ sơ lần đầu',
       setupGuide,
       'Mở Cài đặt', null, {
         mandatory: true,
         interactiveClick: true,
-        beaconLabel: 'Bấm Cài đặt tài khoản',
+        beaconLabel: 'Bấm Hồ sơ',
         onReady: pop => lockStudioSetup(openSettingsBtn, pop),
       });
   }

@@ -148,7 +148,7 @@
             const sent = logic.sentIds(result.decision, draft);
             const edits = {};
             for (const [id, e] of Object.entries(draft.edits)) if (sent.has(id)) edits[id] = e;
-            return {source, result_id: result.result_id, route: draft.route,
+            return {source, result_id: result.result_id, expected_draft_digest: result.draft?.draft_digest || null, route: draft.route,
                 selected_box_ids: draft.route === 'Hybrid' ? [...sent] : null,
                 override_reason: draft.reason || null, edits,
                 reviewed_original_ids:[...(draft.reviewedOriginal || [])].filter(id=>sent.has(id)),
@@ -682,13 +682,6 @@
             wait_ms:job.wait_ms,run_elapsed_ms:job.elapsed_ms,total:job.total,done:job.done,failed:job.failed,unscored:job.unscored,
             ...sample?.diagnostics,image_id:sample?.id,image_name:sample?.name,
         };
-        const diagnosis={
-            error_code:error?.error_code,stage:error?.stage,outcome:error?.outcome,
-            device:error?.device || job.last?.device,diagnostics,
-        };
-        if(job.done)window.acvTrack?.(request.single?'Chấm điểm ảnh':'Chấm toàn bộ',
-            $('scoring-status').textContent,'',job.elapsed_ms,
-            job.failed===job.done?'error':job.done>job.failed+job.unscored?'ok':'unknown',diagnosis);
         if(error){
             const errors=$('scoring-errors'),list=errors.querySelector('ul');
             let failures=[error];
@@ -735,7 +728,7 @@
         let job;
         try{
             job=await api(queueUrl,json('POST',{
-                dataset_id:S.dsId,image_ids:chosen.map(item=>item.image_id),...processBody(),
+                dataset_id:S.dsId,image_ids:chosen.map(item=>item.image_id),scope,...processBody(),
             }));
         }catch(error){
             $('scoring-queue-progress').hidden=true;
@@ -754,6 +747,7 @@
                 else $('draft-save-feedback').scrollIntoView({block:'nearest'});
                 throw Error(cur.saveIssue.message);}
             const saved=await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(cur.image_id)+'/draft',json('PUT',logic.draftBody(cur.result,dr,source())));
+            cur.result.draft=saved;
             if(saved.pending_edit_box_ids?.length)throw Error('Bản nháp vẫn còn box cần xử lý gợi ý sửa.');
             dr.dirty=false;dr.saved=true;invalidatePlan();await reloadSummary();renderImage();message('Đã duyệt bản nháp. Chưa gửi nhãn sang CVAT.');
         }catch(error){cur.saveIssue ||= {kind:'server',message:error.message};renderSaveFeedback();throw error;}}
@@ -1021,7 +1015,9 @@
         invalidatePlan();renderSaveFeedback();$('draft-status').textContent='Bản nháp có thay đổi, chưa duyệt.';}});
     $('btn-reset-draft').addEventListener('click',()=>run(async()=>{if(!S.cur?.result)return;
         if(!(await window.acvConfirm('Bỏ các thay đổi trong bản nháp ảnh này và khôi phục gợi ý? Nhãn gốc vẫn được giữ.', { title: 'Khôi phục gợi ý', okText: 'Khôi phục', danger: true })))return;
-        await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(S.cur.image_id)+'/draft?source='+source(),{method:'DELETE'});
+        const result=S.cur.result;
+        const params=new URLSearchParams({source:source(),result_id:result.result_id,expected_draft_digest:result.draft?.draft_digest || ''});
+        await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(S.cur.image_id)+'/draft?'+params,{method:'DELETE'});
         invalidatePlan();await openImage(S.cur.image_id,true);await reloadSummary();}));
     $('btn-show-original').addEventListener('click',()=>{if(S.cur?.draft){S.cur.draft.showOriginal=!S.cur.draft.showOriginal;renderImage();}});
     for(const [id,delta] of [['btn-prev',-1],['btn-next',1]])$(id).addEventListener('click',()=>{if(S.busy)return;const idx=S.order.indexOf(S.cur?.image_id),next=S.order[idx+delta];if(next)openImage(next).catch(report);});

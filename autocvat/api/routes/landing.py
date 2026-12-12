@@ -147,6 +147,8 @@ def bind(_autocvat):
             result = await _autocvat.run_in_threadpool(system_data.diagnostics, LC.ROOT)
         except (OSError, ValueError):
             return _autocvat.JSONResponse({"error": "Chưa đọc được tình trạng hệ thống."}, status_code=503)
+        queue = getattr(app.state, "scoring_queue", None)
+        result["scoring"] = queue.saturation() if queue is not None else None
         return _autocvat.JSONResponse(result, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/admin/system/archives")

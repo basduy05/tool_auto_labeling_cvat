@@ -67,6 +67,23 @@ def test_bulk_preserves_previously_reviewed_drafts(suggested):
     assert path.read_bytes()==before
 
 
+def test_stale_session_cannot_replace_or_reset_a_newer_draft(suggested):
+    root, dataset, _, _ = suggested
+    result = DS.get_item(root, dataset, "one")["results"]["annotation"]
+    draft = {"source": "annotation", "result_id": result["result_id"], "route": "Manual",
+             "override_reason": "Đã duyệt trên máy thứ nhất", "expected_draft_digest": None}
+    saved = DS.save_draft(root, dataset, "one", draft)
+    with pytest.raises(DS.AR.ReviewError) as error:
+        DS.save_draft(root, dataset, "one", draft | {"override_reason": "Bản cũ của máy thứ hai"})
+    assert error.value.code == "DS_DRAFT_CONFLICT"
+    with pytest.raises(DS.AR.ReviewError) as error:
+        DS.reset_draft(root, dataset, "one", "annotation", result["result_id"], "")
+    assert error.value.code == "DS_DRAFT_CONFLICT"
+    current = DS.get_item(root, dataset, "one")["results"]["annotation"]["draft"]
+    assert current["draft_digest"] == saved["draft_digest"]
+    assert DS.reset_draft(root, dataset, "one", "annotation", result["result_id"], saved["draft_digest"]) == {"reset": True}
+
+
 def test_review_summary_exposes_approval_from_another_scoring_method(suggested):
     root, did, _, _ = suggested
     result = DS.get_item(root, did, "one")["results"]["annotation"]

@@ -7,7 +7,8 @@
   'use strict';
   const origFetch = window.fetch.bind(window);
   let trackingEnabled = true;
-  window.acvSetStudioTracking = enabled => { trackingEnabled = enabled; };
+  let sessionId;
+  window.acvSetStudioTracking = (enabled, id) => { trackingEnabled = enabled; sessionId = id; };
   const questFeatures = new Set(['Kiểm tra cấu hình', 'Tải dataset', 'Mở dataset', 'Nhập từ CVAT', 'Mở ảnh', 'Chấm điểm ảnh', 'Chấm toàn bộ', 'Xem gợi ý PAL5', 'Duyệt gợi ý PAL5', 'Lưu bản nháp', 'Xuất kết quả', 'Kiểm tra CVAT', 'Gửi CVAT']);
   const milestoneFeatures = new Set(['Kiểm tra cấu hình', 'Tải dataset', 'Mở dataset', 'Nhập từ CVAT', 'Chấm điểm ảnh', 'Chấm toàn bộ', 'Lưu bản nháp', 'Duyệt gợi ý PAL5']);
 
@@ -29,7 +30,7 @@
     origFetch('/api/studio/event', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(trackingEnabled ? payload : { action, status }),
+      body: JSON.stringify({ ...(trackingEnabled ? payload : { action, status }), session_id: sessionId }),
       keepalive: true,
     }).then(async (response) => {
       if (response.ok && payload.status === 'ok' && questFeatures.has(action)) {
