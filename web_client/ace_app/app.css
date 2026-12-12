@@ -2473,6 +2473,9 @@ button.profile-presence[inert] { display: none; }
 #scoring-queue-progress { margin: 0; }
 .scoring-progress { min-width: 0; overflow-wrap: anywhere; box-shadow: 3px 3px 0 var(--ink); }
 .image-heading { display: none; }
+:is(button, summary):is([aria-label], [title]):not([data-studio-report]) > svg:only-child {
+  scale: 1.25;
+}
 @media (min-width: 1600px) {
   body:has(.studio-report-rail:not([hidden])) {
     --report-rail-width: clamp(310px, 19vw, 355px);
