@@ -2440,6 +2440,11 @@ button.profile-presence[inert] { display: none; }
   border: 1px solid var(--ink); border-radius: 4px; background: var(--cream);
 }
 #canvas [data-kind="missing"] { stroke: #a855f7; stroke-dasharray: 7 4; fill: rgb(168 85 247 / 14%); }
+#canvas .preview-unsaved-box {
+  fill: rgb(56 189 248 / 12%); stroke: #38bdf8; stroke-width: 5;
+  stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none;
+}
+#legend-unsaved { color: #0369a1; }
 .studio-report-dialog { width: min(920px, calc(100% - 32px)); max-height: calc(100dvh - 40px); overscroll-behavior: contain; }
 .studio-report-dialog:has(#studio-report-content-effort:not([hidden])) { width: min(700px, calc(100% - 32px)); }
 .studio-report-dialog:has(#studio-report-content-image:not([hidden])) { width: min(840px, calc(100% - 32px)); }

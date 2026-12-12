@@ -1610,6 +1610,16 @@
         for(const c of candidates)if(mode==='draft'&&(showMissing||cur.active===c.candidate_id || cur.draft?.addedIds.has(c.candidate_id)))
             items.push({box_id:c.candidate_id,xyxy:c.xyxy,kind:'missing',tag:c.class_name+(cur.draft?.addedIds.has(c.candidate_id)?' · Đã chọn thêm':' · nghi thiếu'),title:'Vùng model gợi ý, cần bạn kiểm tra.'});
         const sent=cur.result&&cur.draft?logic.sentIds(cur.result.decision,cur.draft):new Set();
+        const baseline=mode==='draft'&&cur.draft?.dirty?logic.draftFromServer(cur.result):null;
+        const previousSent=baseline?logic.sentIds(cur.result.decision,baseline):null;
+        const previousAdded=new Set(baseline?logic.candidateIds(cur.result,baseline):[]);
+        const pendingBoxes=new Set(baseline?items.filter(({box_id:id,kind})=>kind==='missing'
+            ? previousAdded.has(id)!==cur.draft.addedIds.has(id)
+            : previousSent.has(id)!==sent.has(id) ||
+                baseline.reviewedOriginal.has(id)!==cur.draft.reviewedOriginal.has(id) ||
+                JSON.stringify(baseline.edits[id])!==JSON.stringify(cur.draft.edits[id])
+        ).map(item=>item.box_id):[]);
+        $('legend-unsaved').hidden=!pendingBoxes.size;
         $('preview-caption').textContent=viewMode()==='original'?'Nhãn gốc · chưa bị thay đổi':
             'Bản nháp · '+(sent.size+(cur.result?logic.candidateIds(cur.result,cur.draft).length:0))+' box sẽ gửi'+(cur.draft?.dirty?' · chưa lưu':'');
         const colors={send:'#4fc28f',review:'#ffc358',exclude:'#f1827b',raw:'#76b3f6',bad:'#c094ff',missing:'#c5a3ff'};
@@ -1620,7 +1630,15 @@
             const [x,y,x2,y2]=item.xyxy,rect=document.createElementNS(ns,'rect');
             for(const [k,v] of Object.entries({x,y,width:x2-x,height:y2-y,fill:'transparent',stroke:colors[item.kind] || colors.raw,
                 'stroke-width':cur.active===item.box_id?3:1.8,'data-box-id':item.box_id,'data-kind':item.kind,'stroke-dasharray':['review','missing'].includes(item.kind)?'5 3':'none'}))rect.setAttribute(k,v);
-            const title=document.createElementNS(ns,'title');title.textContent=item.title;rect.appendChild(title);
+            if(pendingBoxes.has(item.box_id)){
+                const outline=rect.cloneNode();
+                outline.removeAttribute('data-box-id');outline.removeAttribute('data-kind');
+                outline.setAttribute('class','preview-unsaved-box');
+                svg.appendChild(outline);
+            }
+            const title=document.createElementNS(ns,'title');
+            title.textContent=pendingBoxes.has(item.box_id)?item.title+' · Thay đổi chưa lưu':item.title;
+            rect.appendChild(title);
             rect.addEventListener('click',()=>{if(!cur.viewport?.clickAllowed())return;focusBox(item.box_id,item.xyxy);});svg.appendChild(rect);
             if($('show-labels').checked || cur.active===item.box_id){const text=document.createElementNS(ns,'text');text.textContent=item.tag;
                 text.setAttribute('class','preview-caption');text.setAttribute('data-preview-label','true');text.setAttribute('data-preview-x',x);text.setAttribute('data-preview-y',y);svg.appendChild(text);}
