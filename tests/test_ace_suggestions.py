@@ -67,6 +67,23 @@ def test_bulk_preserves_previously_reviewed_drafts(suggested):
     assert path.read_bytes()==before
 
 
+def test_review_summary_exposes_approval_from_another_scoring_method(suggested):
+    root, did, _, _ = suggested
+    result = DS.get_item(root, did, "one")["results"]["annotation"]
+    DS.save_draft(root, did, "one", {
+        "source": "annotation",
+        "result_id": result["result_id"],
+        "route": "Manual",
+        "override_reason": "Đã duyệt để vẽ lại",
+    })
+
+    items = DS.summary(root, did, scoring_method="clc")["items"]
+    one, two = sorted(items, key=lambda item: item["image_id"])
+    assert "annotation" not in one["sources"]
+    assert one["other_approved_sources"] == ["annotation"]
+    assert "other_approved_sources" not in two
+
+
 @pytest.mark.parametrize('changed',['score','draft'])
 def test_changed_snapshot_blocks_entire_approval_before_any_write(suggested,changed):
     root,did,body,_=suggested;p=S.create_plan(root,did,body)

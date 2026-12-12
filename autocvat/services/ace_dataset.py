@@ -755,9 +755,11 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
             p = _result_path(d, im["image_id"], src)
             if p.is_file():
                 r = _read_result(p)
-                if src=='annotation' and scoring_method is not None and r.get('scoring_method')!=scoring_method:
-                    continue
-                if src == 'detector' and prelabel_pipeline is not None and r.get('prelabel_pipeline') != prelabel_pipeline:
+                wrong_method = src == 'annotation' and scoring_method is not None and r.get('scoring_method') != scoring_method
+                wrong_pipeline = src == 'detector' and prelabel_pipeline is not None and r.get('prelabel_pipeline') != prelabel_pipeline
+                if wrong_method or wrong_pipeline:
+                    if _draft_state(d, im["image_id"], src, r)["saved"]:
+                        row.setdefault("other_approved_sources", []).append(src)
                     continue
                 if src == 'annotation':
                     annotation_results.append({**r, 'image_name': im['file_name']})

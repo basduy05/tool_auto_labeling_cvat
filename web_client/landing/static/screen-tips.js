@@ -204,17 +204,17 @@
         emptyTarget: '#review-empty',
         emptyBody: 'Mở hoặc tải lên một bộ dữ liệu. Sau đó quay lại đây để chấm điểm và duyệt từng ảnh.',
         title: 'Bước 02 · Chấm điểm tự động (PAL5 / YOLO11s)',
-        body: 'Chọn chấm Annotation đã tải lên hoặc tạo mới bằng YOLO11s, rồi bấm "Chấm toàn bộ". Bạn có thể bấm "Dừng" bất cứ lúc nào.',
+        body: 'Chọn nhãn có sẵn hoặc luồng tạo nhãn. Mở Chấm điểm để chọn ảnh đang mở, ảnh chưa xử lý hoặc chấm lại cả bộ. Khi có lượt trong hàng đợi, nút Dừng nằm ngay trên thanh tiến trình.',
       },
       {
         sel: '#page-review .review-tools',
         title: 'Tìm kiếm, Lọc lớp & Sắp xếp theo công sửa',
-        body: 'Lọc nhanh ảnh theo tên, lớp đối tượng, loại gợi ý (Đổi lớp, Chỉnh vị trí, Nghi thừa/thiếu) và sắp xếp ảnh tốn công sửa cao nhất lên đầu.',
+        body: 'Tìm ảnh theo tên hoặc trạng thái ngay trong danh sách. Mở Bộ lọc để chọn lớp, tuyến, loại gợi ý và thứ tự công sửa.',
       },
       {
-        sel: '#page-review .batch-review',
-        title: 'Duyệt nhanh gợi ý PAL5 hàng loạt',
-        body: 'Xem trước tổng hợp box giữ/sửa/bỏ/thêm trên nhiều ảnh cùng lúc trước khi đồng ý lưu bản nháp hàng loạt.',
+        sel: '#suggestions-menu',
+        title: 'Xem gợi ý PAL5',
+        body: 'Chọn ảnh đang mở, ảnh chưa duyệt trong bộ lọc hoặc tất cả ảnh chưa duyệt. Kiểm tra các box giữ, sửa, bỏ và thêm trước khi lưu bản nháp.',
       },
       {
         sel: '#page-review .viewer',
@@ -224,20 +224,18 @@
       {
         sel: '#page-review .route-cards',
         title: 'Chọn tuyến xử lý: Full / Hybrid / Manual',
-        body: 'Full: dùng toàn bộ nhãn · Hybrid: chọn & chỉnh sửa từng box · Manual: không gửi box để vẽ lại trên CVAT. Sau đó bấm "Đồng ý & lưu bản nháp".',
+        body: 'Full dùng toàn bộ nhãn, Hybrid cho phép chọn và chỉnh từng box, Manual để vẽ lại trên CVAT. Bấm Lưu & sang ảnh tiếp hoặc chọn Chỉ lưu.',
       },
       // STEP 03: TRANSFER (only shown when #page-transfer is visible)
       {
         sel: '#page-transfer .transfer-grid',
-        emptyTarget: '#transfer-empty',
-        emptyBody: 'Sau khi chấm điểm và lưu bản nháp đã duyệt, quay lại đây để chọn CVAT và kiểm tra bản gửi.',
         title: 'Bước 03 · Chọn đích CVAT & Xác nhận gửi',
-        body: 'Chọn CVAT Local, Online (app.cvat.ai) hoặc máy chủ riêng, nhập Token và chọn gửi vào Job có sẵn hay tạo Task mới.',
+        body: 'Chọn máy chủ CVAT, nhập token và chọn Job có sẵn hoặc Task mới. Khu vực Ảnh sẽ gửi cho biết đã có ảnh nào được duyệt.',
       },
       {
-        sel: '#page-transfer .transfer-confirm',
+        sel: '#transfer-selection',
         title: 'Kiểm soát an toàn trước khi ghi CVAT',
-        body: 'Luôn bấm "Kiểm tra bản gửi" trước, sau đó tick xác nhận và bấm "Xác nhận gửi sang CVAT". Có sẵn nút Đối soát & Hoàn tác nếu cần.',
+        body: 'Chọn ảnh đã duyệt, bấm Xem trước bản gửi và đối chiếu nội dung trước khi xác nhận gửi. Nếu cần, mở Lần gửi gần nhất để đối soát hoặc hoàn tác.',
       },
     ];
     return steps;

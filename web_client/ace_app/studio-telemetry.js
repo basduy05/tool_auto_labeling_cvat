@@ -218,17 +218,18 @@
       sendEvent('Chấm điểm ảnh', `Yêu cầu chấm ảnh ${curImg() || 'hiện tại'} · Nguồn: ${src} · ${mtd}`, '', undefined, 'ok');
       return;
     }
-    if (t.closest('#btn-process-all')) {
+    if (t.closest('#btn-process-pending, #btn-process-all')) {
       const src = (document.getElementById('source') && document.getElementById('source').value) || '';
       const mtd = (document.getElementById('scoring-method') && document.getElementById('scoring-method').value) || '';
-      sendEvent('Chấm toàn bộ', `Nguồn: ${src} · Cách chấm: ${mtd}`, '', undefined, 'ok');
+      const scope = t.closest('#btn-process-pending') ? 'Ảnh chưa xử lý' : 'Chấm lại cả bộ';
+      sendEvent('Chấm toàn bộ', `${scope} · Nguồn: ${src} · Cách chấm: ${mtd}`, '', undefined, 'ok');
       return;
     }
     if (t.closest('#btn-stop')) {
       sendEvent('Dừng chấm hàng loạt', 'Người dùng yêu cầu dừng giữa chừng', '', undefined, 'unknown');
       return;
     }
-    if (t.closest('#btn-save-draft')) {
+    if (t.closest('#btn-save-draft, #btn-save-next')) {
       const rt = (document.getElementById('route') && document.getElementById('route').value) || '';
       sendEvent('Lưu bản nháp', `Bấm lưu bản nháp ảnh ${curImg() || 'hiện tại'}${rt ? ' · Tuyến ' + rt : ''}`, rt, undefined, 'ok');
       return;
@@ -237,8 +238,9 @@
       sendEvent('Khôi phục bản nháp', `Yêu cầu khôi phục gợi ý ảnh ${curImg() || 'hiện tại'}`, '', undefined, 'ok');
       return;
     }
-    if (t.closest('#btn-export')) {
-      const part = (document.getElementById('export-part') && document.getElementById('export-part').value) || '';
+    const exportButton = t.closest('[data-export-part]');
+    if (exportButton) {
+      const part = exportButton.dataset.exportPart;
       sendEvent('Xuất kết quả', `Yêu cầu tải kết quả (${part})`, '', undefined, 'ok');
       return;
     }
