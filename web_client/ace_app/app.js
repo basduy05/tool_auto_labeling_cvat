@@ -1759,7 +1759,7 @@
         summary.addEventListener('click',()=>closeStudioMenus(menu));
         menu.addEventListener('toggle',()=>fitStudioMenu(menu));
         menu.addEventListener('click',event=>{
-            if(event.target.closest('button')){menu.open=false;summary.focus();}
+            if(menu.open&&event.target.closest('button')){menu.open=false;summary.focus();}
         });
         menu.addEventListener('keydown',event=>{
             if(event.key==='Escape'&&menu.open){event.preventDefault();menu.open=false;summary.focus();}

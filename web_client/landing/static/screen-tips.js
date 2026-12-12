@@ -150,9 +150,9 @@
         body: 'Nhấn vào logo bất kỳ lúc nào để quay về Trang giới thiệu (Landing Page) xem tài liệu PAL, mã QR và mô phỏng 3D.',
       },
       {
-        sel: '.top-nav .nav-item[data-step="datasets"]',
+        sel: '#studio-step-toggle',
         title: 'Quy trình AutoCVAT Studio',
-        body: 'Bắt đầu ở Chọn dữ liệu, sau đó qua Nhập dữ liệu, Đánh giá & duyệt và Gửi sang CVAT. Studio chỉ ghi vào CVAT sau khi bạn xác nhận.',
+        body: 'Mở menu Studio để chuyển giữa Chọn dữ liệu, Nhập dữ liệu, Đánh giá & duyệt và Gửi sang CVAT. Studio chỉ ghi vào CVAT sau khi bạn xác nhận.',
       },
       {
         sel: '#profile-btn',
