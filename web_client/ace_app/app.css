@@ -2141,6 +2141,12 @@ main { padding: 4px 0 24px; }
 .review-choice-reset { font-size: 11.5px; border: 0; box-shadow: none; color: var(--muted); padding: 4px; }
 .box-tools { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .box-tools button { font-size: 12px; padding: 5px 9px; }
+.row.box-tools { gap: 8px; margin: 8px 0 10px; padding-inline-end: 3px; }
+.row.box-tools :is(select, button) {
+  box-sizing: border-box; min-height: 38px; height: 38px;
+  font-size: 12px; font-weight: 800; line-height: 1.2;
+}
+.row.box-tools button { display: inline-flex; align-items: center; gap: 6px; }
 .brow details { font-size: 12px; margin-top: 8px; color: var(--muted); }
 .edit { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; margin-top: 7px; }
 .edit select { font-size: 12px; padding: 6px; }
