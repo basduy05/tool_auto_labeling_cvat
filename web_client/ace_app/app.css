@@ -2063,10 +2063,19 @@ main { padding: 4px 0 24px; }
 .score-card span, .score-card small { font-size: 11.5px; display: block; color: var(--muted); font-weight: 700; }
 
 .route-cards { display: flex; gap: 8px; margin: 12px 0; }
-.route-cards button { flex: 1; text-align: left; padding: 9px 10px; font-size: 13px; display: block; }
+.route-cards button { flex: 1; text-align: left; padding: 9px 10px; font-size: 13px; display: block; background: var(--route-tint, #fff); }
+.route-cards [data-route="Full"] { --route-tint: #dcfce7; --route-active: #86efac; }
+.route-cards [data-route="Hybrid"] { --route-tint: #fef3c7; --route-active: #fbbf24; }
+.route-cards [data-route="Manual"] { --route-tint: #fee2e2; --route-active: #fca5a5; }
+.route-cards button:hover:not(:disabled), .route-cards button[data-selected="true"] { background: var(--route-active, var(--yellow)); }
 .route-cards button small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; }
-.route-cards button[data-selected=true] { background: var(--yellow); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
-.route-cards button[data-selected=true] small { color: var(--ink); }
+.route-cards button[data-selected="true"] { box-shadow: 3px 3px 0 var(--ink); }
+.route-cards button[data-selected="true"] small { color: var(--ink); }
+.route-cards button[data-selected="true"] b::after {
+  content: ''; display: inline-block; width: 5px; height: 9px; margin-inline-start: 8px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-2px);
+}
+.route-cards button:disabled { background: var(--route-tint, #fff); }
 
 .draft-counts { font-size: 12.5px; font-weight: 800; color: var(--ink); background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; padding: 8px 10px; }
 .reason-label { display: block; font-size: 12.5px; }
