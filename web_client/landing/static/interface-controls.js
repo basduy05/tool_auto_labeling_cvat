@@ -19,7 +19,7 @@
   dialog.className = 'presence-dialog';
   dialog.setAttribute('aria-label', rail.getAttribute('aria-label'));
   rail.after(dialog);
-  const wide = matchMedia('(min-width: 1840px)');
+  const wide = matchMedia('(min-width: 1600px)');
   const profile = document.getElementById('profile-btn');
   let openBeforeDialog = false;
   let manualOpen = null;

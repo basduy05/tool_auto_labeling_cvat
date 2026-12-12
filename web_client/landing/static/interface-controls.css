@@ -28,17 +28,11 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   transform: rotate(-45deg) translate(-1px, -1px); transition: transform .16s ease;
 }
 .presence-toggle[aria-expanded="false"]::before { transform: rotate(135deg) translate(-1px, -1px); }
-.profile-presence {
-  display: none; align-items: center; gap: 8px; min-height: 36px; padding: 6px 9px;
-  border: 1.5px solid var(--ink); border-radius: 4px; background: var(--cream);
-  box-shadow: 2px 2px 0 var(--ink);
-  color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer;
-}
-.profile-presence:hover { background: #fef3c7; }
+.profile-dd .profile-presence { display: none; justify-content: flex-start; gap: 8px; }
 .profile-presence .presence-count {
   margin-inline-start: auto; background: #dcfce7; color: #065f46;
   border: 1px solid var(--ink); border-radius: 3px; padding: 1px 6px;
-  font-size: 11px; font-weight: 800; white-space: nowrap;
+  font-size: 11px; line-height: 1.2; font-weight: 800; white-space: nowrap;
 }
 .presence-rail .presence-count { margin-inline-start: auto; }
 .presence-rail .pm-btn.is-active { background: var(--navy); }
@@ -55,8 +49,7 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   background: var(--red); box-shadow: 0 0 0 1px #fff;
 }
 .presence-rail.is-compact .is-on .avt-rank-wrap::after { background: var(--green); }
-/* 1288px of centered content plus two 276px gutters for a 244px rail and its margins. */
-@media (min-width: 1840px) {
+@media (min-width: 1600px) {
   .presence-rail {
     --presence-rail-width: 244px;
     position: fixed;
@@ -69,9 +62,15 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   .presence-rail .presence-list { grid-template-columns: minmax(0, 1fr); }
   .presence-rail.is-compact { width: 66px; }
 }
-@media (width < 1840px) {
+/* Reserve space for the expanded rail only when the centered content would touch it. */
+@media (1600px <= width < 1840px) {
+  body:has(> .presence-rail:not([hidden], .is-compact)) > :is(.app-shell, .wrap) {
+    margin-inline: max(0px, calc(100% - 1600px)) auto;
+  }
+}
+@media (width < 1600px) {
   .presence-rail, .phc-card { display: none; }
-  .profile-presence { display: flex; }
+  .profile-dd .profile-presence { display: flex; }
   .profile-dd:has(.profile-presence) {
     max-block-size: min(75dvh, calc(100dvh - 156px), 640px);
     overflow-y: auto; overscroll-behavior: contain;
