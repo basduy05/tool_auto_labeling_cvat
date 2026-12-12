@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=19">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=20">
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
 <link rel="stylesheet" href="/static/interface-controls.css?v=7">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=16">
@@ -46,13 +46,14 @@
             <div class="profile-head">
               <div class="profile-identity">
                 <strong id="profile-name">—</strong>
+                <small id="profile-username" hidden></small>
                 <small id="profile-role">—</small>
               </div>
               <button class="profile-bell" type="button" id="btn-open-notifs" title="Thông báo" aria-label="Thông báo, 0 chưa đọc" aria-haspopup="dialog" aria-controls="modal-notifications">
                 <i data-ic="bell"></i><span class="notif-dd-badge is-empty" id="notif-dd-badge" aria-hidden="true">0</span>
               </button>
             </div>
-            <button class="btn-settings profile-presence" type="button" aria-haspopup="dialog" aria-controls="presence-dialog">
+            <button class="btn-settings profile-presence" type="button" aria-haspopup="dialog" aria-controls="presence-dialog" data-keep-menu-open>
               <i data-ic="users"></i><span>Member</span> <span class="presence-count" data-presence-count role="status">0 online</span>
             </button>
             <button class="btn-settings" type="button" id="btn-open-quests">
@@ -257,7 +258,7 @@
 <script src="/static/screen-tips.js?v=12"></script>
 <script src="/static/tribute-onboarding.js?v=19"></script>
 <script src="/static/updates.js?v=2"></script>
-<script src="/static/interface-controls.js?v=5"></script>
+<script src="/static/interface-controls.js?v=6"></script>
 <script src="/static/scoring-queue.js?v=2"></script>
 <script src="/m31/ace/app/studio-telemetry.js?v=5"></script>
 <script src="/m31/ace/app/studio-feedback.js?v=2"></script>
@@ -266,6 +267,6 @@
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <script src="/m31/ace/app/app.js?v=6"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=22"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=23"></script>
 </body>
 </html>

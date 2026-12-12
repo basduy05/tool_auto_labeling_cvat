@@ -21,6 +21,7 @@
   rail.after(dialog);
   const wide = matchMedia('(min-width: 1600px)');
   const profile = document.getElementById('profile-btn');
+  const profileMenu = memberTrigger.closest('.profile-dd');
   let openBeforeDialog = false;
   let manualOpen = null;
   function setOpen(open) {
@@ -48,8 +49,10 @@
 
   memberTrigger.addEventListener('click', () => {
     if (wide.matches || rail.hidden || dialog.open) return;
-    memberTrigger.closest('.profile-dd').hidden = true;
-    profile.setAttribute('aria-expanded', 'false');
+    if (!memberTrigger.hasAttribute('data-keep-menu-open')) {
+      profileMenu.hidden = true;
+      profile.setAttribute('aria-expanded', 'false');
+    }
     openBeforeDialog = !rail.classList.contains('is-compact');
     rail.classList.remove('is-compact');
     dialog.append(rail);
@@ -60,7 +63,8 @@
   dialog.addEventListener('close', () => {
     setOpen(openBeforeDialog);
     dialog.before(rail);
-    profile.focus({ preventScroll: true });
+    const focusTarget = profileMenu.hidden || wide.matches ? profile : memberTrigger;
+    focusTarget.focus({ preventScroll: true });
   });
   wide.addEventListener('change', event => { if (event.matches && dialog.open) dialog.close(); });
 })();

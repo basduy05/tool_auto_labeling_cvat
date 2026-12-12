@@ -53,6 +53,7 @@
   const profMenu = $('profile-menu');
   const profBtn = $('profile-btn');
   const profDd = $('profile-dd');
+  const profileOverlays = 'dialog, .modal-backdrop, .trb-backdrop, .acv-dlg-bg';
   let profileActionSelected = false;
   function setProfileDropdown(open) {
     if (profDd) profDd.hidden = !open;
@@ -79,17 +80,20 @@
       }
       if (!action || action.disabled) return;
       profileActionSelected = true;
-      closeDropdown();
-      profBtn.focus({ preventScroll: true });
     }, true);
     document.addEventListener('click', (e) => {
-      if (profMenu && !profMenu.contains(e.target)) closeDropdown();
+      if (profMenu && !profMenu.contains(e.target) && !e.target.closest?.(profileOverlays)) closeDropdown();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeDropdown();
-        if (!setupRequired && $('modal-user-settings')) $('modal-user-settings').hidden = true;
+      if (e.key !== 'Escape') return;
+      const settings = $('modal-user-settings');
+      if (settings && !settings.hidden && !setupRequired) {
+        settings.hidden = true;
+        return;
       }
+      if (e.target.closest?.(profileOverlays)
+          || document.querySelector('dialog[open], .modal-backdrop:not([hidden]), .trb-backdrop, .acv-dlg-bg:not([hidden])')) return;
+      closeDropdown();
     });
   }
 
@@ -385,7 +389,12 @@
           : (window.acvIcon ? window.acvIcon(d.is_admin ? 'crown' : 'user') : '');
         if ($('profile-ico')) $('profile-ico').innerHTML = ico;
         if ($('profile-label')) $('profile-label').textContent = d.user.name || 'Tài khoản';
-        if ($('profile-name')) $('profile-name').textContent = d.user.username ? `${d.user.name} (@${d.user.username})` : d.user.name;
+        if ($('profile-name')) $('profile-name').textContent = d.user.name;
+        const profileUsername = $('profile-username');
+        if (profileUsername) {
+          profileUsername.textContent = d.user.username ? `@${d.user.username}` : '';
+          profileUsername.hidden = !d.user.username;
+        }
         if ($('profile-role')) $('profile-role').textContent = roleLabel;
         if (userPill) {
           userPill.hidden = false;
@@ -501,7 +510,7 @@
 
   async function openUserSettings(highlightProfile = false) {
     if (!settingsModal) return;
-    closeDropdown(true);
+    if (setupRequired) closeDropdown(true);
     const quoteOnly = meData?.user?.id === 'env';
     $('u-avatar-group').hidden = quoteOnly;
     $('u-cur-pw').closest('label').hidden = quoteOnly;
@@ -623,7 +632,6 @@
   }
 
   async function confirmAndLogout() {
-    closeDropdown();
     if (window.acvConfirm) {
       const ok = await window.acvConfirm('Bạn có chắc muốn đăng xuất khỏi AutoCVAT Studio?', {
         title: 'Xác nhận đăng xuất',
@@ -634,6 +642,7 @@
       });
       if (!ok) return;
     }
+    closeDropdown();
     const key = sessionStorage.getItem(KEY_STORE) || '';
     try {
       await fetch('/api/logout', { method: 'POST', headers: key ? { 'X-Admin-Key': key } : {} });
@@ -880,7 +889,6 @@
   }
 
   function openQuestsModal() {
-    closeDropdown();
     const m = $('modal-quests');
     if (!m) return;
     if (meData && meData.authenticated) renderQuestsModal(meData);
@@ -930,7 +938,6 @@
   }
 
   function openNotifsModal() {
-    closeDropdown();
     const m = $('modal-notifications');
     if (!m) return;
     renderNotifications();
@@ -1060,7 +1067,6 @@
 
   function replayTribute() {
     if ($('modal-first-terms')) return;
-    closeDropdown();
     if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
     if (window.acvTribute && window.acvTribute.open) {
       window.acvTribute.open({
