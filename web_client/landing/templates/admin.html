@@ -55,9 +55,12 @@
   .card { padding: 16px 18px; box-shadow: 4px 4px 0 var(--ink); }
 
   /* Tabs */
-  .admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .admin-tabs {
+    display: flex; gap: 8px; overflow-x: auto;
+    margin: -1px -4px 10px -1px; padding: 1px 4px 4px 1px;
+  }
   .admin-tab {
-    display: inline-flex; align-items: center; gap: 7px;
+    display: inline-flex; flex: none; align-items: center; gap: 7px; white-space: nowrap;
     font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
     background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px;
     box-shadow: 2px 2px 0 var(--ink); padding: 8px 14px; transition: transform .1s, background .1s;
@@ -335,6 +338,11 @@
   .filter-bar .filter-pills { margin-bottom: 0; }
   .filter-inputs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .filter-inputs .input { width: auto; font-size: 13px; padding: 5px 9px; height: 34px; }
+  .feedback-table { min-width: 620px; }
+  .feedback-table td { vertical-align: top; overflow-wrap: anywhere; }
+  .feedback-table td:last-child { width: 40%; }
+  .feedback-table small { color: var(--muted); }
+  .feedback-message { margin: 0 0 4px; white-space: pre-wrap; }
   .kinfo-grid { display: grid; gap: 10px; }
   .kinfo-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1.5px dashed #cbd5e1; }
   .kinfo-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; }
@@ -693,14 +701,11 @@
     .profile-menu { margin-left: auto; }
     .profile-dd { right: 0; left: auto; max-width: calc(100vw - 24px); }
     .admin-tabs {
-      flex-wrap: nowrap;
-      overflow-x: auto;
       -webkit-overflow-scrolling: touch;
-      padding-bottom: 4px;
       scrollbar-width: none;
     }
     .admin-tabs::-webkit-scrollbar { display: none; }
-    .admin-tab { flex: none; white-space: nowrap; font-size: 13px; padding: 7px 11px; }
+    .admin-tab { font-size: 13px; padding: 7px 11px; }
     .filter-bar, .an-filter-bar { flex-direction: column; align-items: stretch; }
     .filter-inputs { width: 100%; }
     .filter-inputs .input, .an-filter-bar .input { flex: 1 1 140px; min-width: 0; }
@@ -726,7 +731,7 @@
     .pie-svg { max-width: 240px; height: 186px; }
   }
 </style>
-<link rel="stylesheet" href="/static/interface-controls.css?v=2">
+<link rel="stylesheet" href="/static/interface-controls.css?v=3">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=6"></script>
 </head>
@@ -791,14 +796,14 @@
     </div>
 
     <div class="admin-tabs" role="tablist">
-      <button class="admin-tab is-active" type="button" data-atab="analytics" data-owner-only="1"><i data-ic="bolt"></i> Thống kê Studio</button>
-      <button class="admin-tab" type="button" data-atab="qr" data-owner-only="1"><i data-ic="sliders"></i> QR &amp; Truy cập <span id="tab-lock-badge" hidden style="margin-left:4px;background:#fee2e2;border:1.5px solid #000;border-radius:3px;padding:0 5px;font-size:11px">ĐANG KHOÁ</span></button>
-      <button class="admin-tab" type="button" data-atab="keys" data-owner-only="1"><i data-ic="key"></i> Tài khoản &amp; Phân quyền <span id="tab-pending-badge" hidden style="margin-left:4px;background:#fef08a;border:1.5px solid #000;border-radius:3px;padding:0 5px;font-size:11px"></span></button>
+      <button class="admin-tab is-active" type="button" data-atab="analytics" data-owner-only="1" title="Thống kê Studio"><i data-ic="bolt"></i> Thống kê</button>
+      <button class="admin-tab" type="button" data-atab="qr" data-owner-only="1" title="QR &amp; Truy cập"><i data-ic="sliders"></i> QR <span id="tab-lock-badge" hidden style="margin-left:4px;background:#fee2e2;border:1.5px solid #000;border-radius:3px;padding:0 5px;font-size:11px">Đang khoá</span></button>
+      <button class="admin-tab" type="button" data-atab="keys" data-owner-only="1" title="Tài khoản &amp; Phân quyền"><i data-ic="key"></i> Tài khoản <span id="tab-pending-badge" hidden style="margin-left:4px;background:#fef08a;border:1.5px solid #000;border-radius:3px;padding:0 5px;font-size:11px"></span></button>
       <button class="admin-tab" type="button" data-atab="team"><i data-ic="users"></i> Thành viên</button>
-      <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1"><i data-ic="sparkles"></i> Thông báo &amp; Screen Tips</button>
-      <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1"><i data-ic="scroll"></i> Audit Log</button>
-      <button class="admin-tab" type="button" data-atab="feedback" data-owner-only="1"><i data-ic="edit"></i> Góp ý &amp; Báo lỗi</button>
-      <button class="admin-tab" type="button" data-atab="scoring-queue" data-owner-only="1"><i data-ic="clock"></i> Hàng đợi chấm điểm</button>
+      <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1" title="Thông báo &amp; Screen Tips"><i data-ic="sparkles"></i> Thông báo</button>
+      <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1" title="Nhật ký thao tác (Audit Log)"><i data-ic="scroll"></i> Nhật ký</button>
+      <button class="admin-tab" type="button" data-atab="feedback" data-owner-only="1" title="Góp ý &amp; Báo lỗi Studio"><i data-ic="edit"></i> Phản hồi</button>
+      <button class="admin-tab" type="button" data-atab="scoring-queue" data-owner-only="1" title="Hàng đợi chấm điểm"><i data-ic="clock"></i> Hàng đợi</button>
     </div>
 
     <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
@@ -1314,27 +1319,26 @@
       </div>
     </div>
 
-    <!-- TAB 4: AUDIT LOG -->
     <div class="admin-pane" data-apane="scoring-queue" hidden>
       <div class="card">
-        <h2 class="card-title">Hàng đợi chấm điểm Studio</h2>
+        <h2 class="card-title"><i data-ic="clock"></i> Hàng đợi chấm điểm Studio</h2>
         <div id="admin-scoring-queue"></div>
       </div>
     </div>
     <div class="admin-pane" data-apane="feedback" hidden>
       <div class="card">
-        <div class="log-head">
-          <h2 class="card-title" style="margin:0">Góp ý &amp; Báo lỗi Studio</h2>
-          <div class="log-actions">
+        <div class="filter-bar">
+          <h2 class="card-title" style="margin:0"><i data-ic="edit"></i> Góp ý &amp; Báo lỗi Studio</h2>
+          <div class="filter-inputs">
             <select class="input" id="feedback-kind" aria-label="Loại phản hồi">
               <option value="">Tất cả</option><option value="feedback">Góp ý</option><option value="error">Báo lỗi</option>
             </select>
-            <input class="input" id="feedback-search" type="search" aria-label="Tìm góp ý hoặc báo lỗi" placeholder="Tên, ID, chức năng, mã lỗi…">
+            <input class="input" id="feedback-search" type="search" aria-label="Tìm góp ý hoặc báo lỗi" placeholder="Tên, ID, mã lỗi…">
           </div>
         </div>
-        <div class="log-wrap" style="max-height:500px">
-          <table><thead><tr><th>Thời gian</th><th>Loại</th><th>Tài khoản</th><th>Tab và chức năng</th><th>Nội dung</th></tr></thead>
-            <tbody id="feedback-log"></tbody>
+        <div class="log-wrap" style="max-height:500px" tabindex="0" role="region" aria-label="Danh sách góp ý và báo lỗi">
+          <table class="feedback-table"><thead><tr><th>Thời gian</th><th>Loại</th><th>Tài khoản</th><th>Tab và chức năng</th><th>Nội dung</th></tr></thead>
+            <tbody id="feedback-log"><tr><td colspan="5" style="color:var(--muted-2)">Đang tải…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -1594,8 +1598,8 @@
 <script src="/static/icons.js?v=2"></script>
 <script src="/static/screen-tips.js?v=8"></script>
 <script src="/static/updates.js?v=1"></script>
-<script src="/static/interface-controls.js?v=2"></script>
-<script src="/static/scoring-queue.js?v=1"></script>
+<script src="/static/interface-controls.js?v=3"></script>
+<script src="/static/scoring-queue.js?v=2"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -1764,11 +1768,12 @@
         <td><span class="tag ${row.kind === 'error' ? 'full' : 'ok'}">${row.kind === 'error' ? 'Báo lỗi' : 'Góp ý'}</span></td>
         <td><b>${esc(row.user || '—')}</b><br><code>@${esc(row.username || '—')}</code><br><small>ID ${esc(row.user_id)} · ${esc(row.role || '—')}</small></td>
         <td>${esc(tabs[row.tab] || row.tab || 'Studio')}<br><b>${esc(row.feature || '—')}</b>${ids ? '<br><small>' + esc(ids) + '</small>' : ''}</td>
-        <td style="overflow-wrap:anywhere">${row.error_code ? '<code>' + esc(row.error_code) + '</code><br>' : ''}
+        <td>${row.comment ? '<p class="feedback-message">' + esc(row.comment) + '</p>' : ''}
+          ${row.error_code ? '<code>' + esc(row.error_code) + '</code><br>' : ''}
           ${diagnosis ? '<small>' + esc(diagnosis) + '</small><br>' : ''}${esc(row.detail || '')}
-          ${row.comment ? '<p style="margin:4px 0 0">' + esc(row.comment) + '</p>' : ''}</td>
+        </td>
       </tr>`;
-    }).join('') || '<tr><td colspan="5">Chưa có góp ý hoặc báo lỗi phù hợp.</td></tr>';
+    }).join('') || '<tr><td colspan="5" style="color:var(--muted-2)">Chưa có góp ý hoặc báo lỗi phù hợp.</td></tr>';
   }
   $('feedback-kind').onchange = () => loadLog('feedback');
   $('feedback-search').addEventListener('input', () => {
@@ -3982,6 +3987,7 @@
     bg.addEventListener('click', (e) => { if (e.target === bg) closeLb(); });
   }
   function showAdmHoverCard(p, anchorEl) {
+    if (anchorEl.closest('.is-manual-compact')) return;
     clearTimeout(admHoverHideT);
     const card = ensureAdmHoverCard();
     const fx = pPickFx(p.id || p.name);

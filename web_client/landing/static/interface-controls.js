@@ -7,7 +7,7 @@
   button.className = 'presence-toggle';
   button.setAttribute('aria-controls', 'presence-list');
   rail.querySelector('.presence-head').append(button);
-  let pinned = false;
+  let manualOpen = null;
   function setOpen(open) {
     rail.classList.toggle('is-compact', !open);
     button.setAttribute('aria-expanded', String(open));
@@ -16,21 +16,18 @@
   }
   setOpen(false);
   rail.addEventListener('pointerover', event => {
-    if (event.pointerType === 'mouse' && event.target !== button && rail.classList.contains('is-compact')) setOpen(true);
+    if (manualOpen === null && event.pointerType === 'mouse' && !button.contains(event.target)
+        && rail.classList.contains('is-compact')) setOpen(true);
   });
   rail.addEventListener('focusin', event => {
-    if (event.target !== button) setOpen(true);
+    if (manualOpen === null && !button.contains(event.target)) setOpen(true);
   });
   button.addEventListener('click', () => {
-    if (rail.classList.contains('is-compact')) {
-      pinned = true;
-      setOpen(true);
-    } else {
-      pinned = false;
-      setOpen(false);
-    }
+    manualOpen = rail.classList.contains('is-compact');
+    rail.classList.toggle('is-manual-compact', !manualOpen);
+    setOpen(manualOpen);
   });
   document.addEventListener('click', event => {
-    if (!pinned && !rail.contains(event.target)) setOpen(false);
+    if (manualOpen === null && !rail.contains(event.target)) setOpen(false);
   });
 })();

@@ -240,6 +240,7 @@
   }
 
   function showHoverCard(p, anchorEl) {
+    if (anchorEl.closest('.is-manual-compact')) return;
     clearTimeout(hoverHideT);
     const nowMs = Date.now();
     const mKey = p.id || p.name;

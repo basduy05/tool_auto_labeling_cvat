@@ -22,6 +22,11 @@
     el.onclick = handler;
     return el;
   };
+  function statusBadge(status) {
+    const badge = node('span', label(status), 'queue-status');
+    badge.dataset.status = status;
+    return badge;
+  }
   async function request(path, method) {
     const response = await fetch(path, { method, cache: 'no-store' });
     if (!response.ok) throw Error('Không tải được hàng đợi (HTTP ' + response.status + ').');
@@ -29,12 +34,17 @@
   }
 
   function mount(host, { base = '/api/scoring-queue', fetchData = request } = {}) {
-    const notice = node('p', '', 'queue-notice');
+    const notice = node('span', 'Đang tải hàng đợi…', 'queue-notice');
     notice.setAttribute('role', 'status');
     const list = node('div', '', 'queue-jobs');
     const detail = node('section', '', 'queue-detail');
-    host.replaceChildren(notice, list, detail);
     let page = 1, selected = '', sequence = 0;
+    const prev = button('Trước', () => refresh(page - 1));
+    const next = button('Sau', () => refresh(page + 1));
+    prev.disabled = next.disabled = true;
+    const pager = node('div', '', 'queue-pager');
+    pager.append(notice, prev, next, button('Tải lại', () => refresh()));
+    host.replaceChildren(list, pager, detail);
 
     async function cancel(job, control) {
       control.disabled = true;
@@ -43,20 +53,23 @@
         await refresh();
       } catch (error) {
         notice.textContent = error.message;
+        notice.classList.add('is-error');
         control.disabled = false;
       }
     }
 
     function summary(job) {
-      return [label(job.status), job.status === 'queued' && job.position ? 'Vị trí '+job.position : '',
+      return [job.status === 'queued' && job.position ? 'Vị trí '+job.position : '',
         job.done+'/'+job.total+' ảnh', job.failed ? job.failed+' lỗi' : '', job.unscored ? job.unscored+' chưa có điểm' : '',
         'Chấm '+ms(job.elapsed_ms), job.wait_ms != null ? 'Đợi '+ms(job.wait_ms) : ''].filter(Boolean).join(' · ');
     }
 
     function paintDetail(job) {
       const shown = new Set([...detail.querySelectorAll('details[open]')].map(el => el.dataset.image));
+      const heading = node('h4', '', 'queue-job-title');
+      heading.append(node('span', job.dataset), statusBadge(job.status));
       detail.replaceChildren(
-        node('h4', job.dataset),
+        heading,
         node('p', [job.owner.name, '@'+job.owner.username, 'ID '+job.owner.id, job.model, job.profile].join(' · ')),
         node('p', summary(job)),
         node('p', 'Vào hàng '+at(job.created_at)+' · Bắt đầu '+at(job.started_at)+' · Kết thúc '+at(job.finished_at)),
@@ -81,7 +94,7 @@
         items.append(row);
       }
       detail.append(items);
-      if (!active(job.status)) detail.append(button('Đóng chi tiết', () => { selected = ''; detail.replaceChildren(); }));
+      detail.append(button('Đóng chi tiết', () => { selected = ''; detail.replaceChildren(); }));
     }
 
     async function refresh(targetPage = page) {
@@ -91,11 +104,16 @@
         if (current !== sequence) return;
         page = data.page;
         notice.textContent = `${data.total} lượt chấm · Trang ${page}/${data.pages}`;
+        notice.classList.remove('is-error');
+        prev.disabled = page <= 1;
+        next.disabled = page >= data.pages;
         list.replaceChildren();
         for (const job of data.rows) {
           const row = node('article', '', 'queue-job');
-          const title = node('div');
-          title.append(node('strong', job.dataset), node('small', `${job.owner.name} · ${job.model} · ${at(job.created_at)}`),
+          const title = node('div', '', 'queue-job-info');
+          const heading = node('div', '', 'queue-job-title');
+          heading.append(node('strong', job.dataset), statusBadge(job.status));
+          title.append(heading, node('small', `${job.owner.name} · ${job.model} · ${at(job.created_at)}`),
             node('p', summary(job)));
           if (active(job.status)) {
             const progress = node('progress');
@@ -104,7 +122,8 @@
             progress.setAttribute('aria-label', 'Tiến trình chấm điểm');
             title.append(progress);
           }
-          row.append(title, button('Xem ảnh & chi tiết', async () => {
+          const actions = node('div', '', 'queue-job-actions');
+          actions.append(button('Xem ảnh & chi tiết', async () => {
             selected = job.id;
             await refresh();
             detail.scrollIntoView({ block: 'nearest' });
@@ -112,24 +131,23 @@
           if (active(job.status)) {
             const stop = button(job.status === 'queued' ? 'Huỷ lượt đợi' : 'Dừng sau ảnh này', () => cancel(job, stop));
             stop.disabled = job.status === 'cancelling';
-            row.append(stop);
+            stop.classList.replace('btn-secondary', 'btn-danger');
+            actions.append(stop);
           }
+          row.append(title, actions);
           list.append(row);
         }
-        if (!data.rows.length) list.append(node('p', 'Chưa có lượt chấm trong hàng đợi.'));
-        const nav = node('div', '', 'queue-tabs');
-        const prev = button('Trước', () => refresh(page - 1));
-        const next = button('Sau', () => refresh(page + 1));
-        prev.disabled = page <= 1;
-        next.disabled = page >= data.pages;
-        nav.append(prev, next, button('Tải lại', () => refresh()));
-        list.append(nav);
+        if (!data.rows.length) list.append(node('p', 'Chưa có lượt chấm trong hàng đợi.', 'queue-empty'));
         if (selected) {
-          const result = await fetchData(base+'/'+selected);
-          if (current === sequence) paintDetail(result);
+          const id = selected;
+          const result = await fetchData(base+'/'+id);
+          if (current === sequence && selected === id) paintDetail(result);
         }
       } catch (error) {
-        if (current === sequence) notice.textContent = error.message;
+        if (current === sequence) {
+          notice.textContent = error.message;
+          notice.classList.add('is-error');
+        }
       }
     }
     return { refresh };
