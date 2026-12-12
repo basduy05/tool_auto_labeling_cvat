@@ -2,9 +2,11 @@
 import base64
 from collections import Counter
 from datetime import datetime, timezone
+from functools import lru_cache
 import hashlib
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -283,8 +285,53 @@ def read_backup():
         return data
 
 
+@lru_cache(maxsize=4)
+def _studio_volume_usage(root, cache_slot):
+    total = count = 0
+    complete = True
+    deadline = time.monotonic() + 2
+
+    def on_error(_):
+        nonlocal complete
+        complete = False
+
+    for group in DATA_FOLDERS:
+        folder = root / group
+        if not folder.is_dir():
+            continue
+        for directory, _, files in os.walk(folder, onerror=on_error):
+            if time.monotonic() >= deadline:
+                return total, count, False
+            for name in files:
+                if time.monotonic() >= deadline:
+                    return total, count, False
+                if name.endswith(".tmp"):
+                    continue
+                try:
+                    info = (Path(directory) / name).lstat()
+                except OSError:
+                    complete = False
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    total += info.st_size
+                    count += 1
+    return total, count, complete
+
+
+def _storage_health(root, host_disk, now):
+    studio = data_root(root)
+    mounted = configured_root() is not None
+    hosted = bool(os.environ.get("SPACE_ID") or os.environ.get("HF_SPACE_ID"))
+    if hosted and mounted:
+        # The HF bucket filesystem reports a virtual capacity in statvfs.
+        used, files, complete = _studio_volume_usage(studio, int(now // 120))
+        return {"mounted": True, "bucket": True, "used_bytes": used, "files": files,
+                "complete": complete, "free_bytes": None, "total_bytes": None}
+    studio_disk = shutil.disk_usage(studio) if studio.exists() else host_disk
+    return {"mounted": mounted, "bucket": False, "free_bytes": studio_disk.free, "total_bytes": studio_disk.total}
+
+
 def diagnostics(root):
-    import os
     from autocvat.services import landing_core as LC
     from autocvat.services import service_health
 
@@ -302,14 +349,11 @@ def diagnostics(root):
                 backup_state["status"] = "error"
             backup_state |= {"last_at": last.get("time"), "size": last.get("size")}
     volumes = shutil.disk_usage(root)
-    studio = data_root(root)
-    studio_disk = shutil.disk_usage(studio) if studio.exists() else volumes
     usage, hosting = service_health.collect(LC.STORE, redis if getattr(redis, "name", "") == "redis" else None)
     return {"database": primary, "backup": backup_state, "backup_interval_seconds": BACKUP_SECONDS,
             "server": {"cpu_count": os.cpu_count(), "free_bytes": volumes.free, "used_bytes": volumes.used,
                        "total_bytes": volumes.total, "uptime_seconds": max(0, round(time.time() - service_health.STARTED))},
             "diagnostic_ms": round((time.perf_counter() - started) * 1000),
             "http": service_health.http_snapshot(), "process": service_health.process_snapshot(),
-            "usage": usage, "hosting": hosting, "studio_storage": {"mounted": configured_root() is not None,
-                "free_bytes": studio_disk.free, "total_bytes": studio_disk.total},
+            "usage": usage, "hosting": hosting, "studio_storage": _storage_health(root, volumes, time.monotonic()),
             "turso_configured": bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN"))}

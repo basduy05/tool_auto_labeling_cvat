@@ -16,6 +16,18 @@ from autocvat.services.archive_jobs import ArchiveJobs, JOBS_KEY
 from autocvat.services.turso_store import TursoStore
 
 
+def test_space_bucket_uses_file_sizes_instead_of_virtual_disk_quota(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPACE_ID", "fixture/space")
+    monkeypatch.setenv("AUTOCVAT_STUDIO_DATA_DIR", str(tmp_path))
+    datasets = tmp_path / "ace_datasets"
+    datasets.mkdir()
+    (datasets / "metadata.json").write_bytes(b"{}")
+    (datasets / "incomplete.tmp").write_bytes(b"ignore")
+    health = system_data._storage_health(tmp_path, None, 120)
+    assert health == {"mounted": True, "bucket": True, "used_bytes": 2, "files": 1,
+                      "complete": True, "free_bytes": None, "total_bytes": None}
+
+
 class SQLiteTurso(TursoStore):
     def __init__(self, previous):
         super().__init__("libsql://fixture.example", "test", previous, landing._merge)

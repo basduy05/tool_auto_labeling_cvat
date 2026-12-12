@@ -2137,6 +2137,7 @@
       ${h.routes.map(row => `<tr><td><code>${esc(row.route)}</code></td><td>${fmtMetric(row.count)}</td><td>${fmtMetric(row.errors)}</td><td>${fmtMetric(row.p95_ms)} ms</td></tr>`).join('')}
       </tbody></table></div>` : '';
     const queue = data.scoring;
+    const storage = data.studio_storage;
     const capacity = systemFacts([
       ['CPU logic máy chủ', fmtMetric(data.server.cpu_count)],
       ['CPU tiến trình trung bình', fmtMetric(data.process.average_cpu_cores) + ' lõi'],
@@ -2145,13 +2146,16 @@
       ['RAM container đang dùng / hạn mức', data.process.memory_limit_bytes == null ? 'Chưa có số liệu'
         : fmtMetric(data.process.memory_used_bytes, 'bytes') + ' / ' + fmtMetric(data.process.memory_limit_bytes, 'bytes')],
       ['Ổ chứa ứng dụng · còn trống / tổng', fmtMetric(data.server.free_bytes, 'bytes') + ' / ' + fmtMetric(data.server.total_bytes, 'bytes')],
-      ['Ổ dữ liệu Studio · còn trống / tổng', fmtMetric(data.studio_storage.free_bytes, 'bytes') + ' / ' + fmtMetric(data.studio_storage.total_bytes, 'bytes')],
+      storage.bucket
+        ? ['Kho Studio · tệp / dung lượng đã đo', `${storage.complete ? '' : 'Ít nhất '}${fmtMetric(storage.files)} tệp · ${fmtMetric(storage.used_bytes, 'bytes')}`]
+        : ['Ổ dữ liệu Studio · còn trống / tổng', fmtMetric(storage.free_bytes, 'bytes') + ' / ' + fmtMetric(storage.total_bytes, 'bytes')],
       ['Hàng đợi · đang chạy / chờ', queue ? `${queue.running} / ${queue.waiting}` : 'Chưa có số liệu'],
       ['Lượt chờ lâu nhất', fmtSessionDuration(queue?.oldest_wait_seconds)],
     ]);
     $('system-usage').innerHTML = systemSection('Lưu lượng, độ trễ và lỗi API',
       `<p class="key-meta">Cửa sổ mẫu ${fmtMetric(h.seconds)} giây${h.truncated ? ' · Đã chạm giới hạn bộ đệm' : ''}. Số liệu thu từ các yêu cầu đến được tiến trình hiện tại.</p>${metrics}${routes}`)
-      + systemSection('Tài nguyên và hàng đợi', capacity)
+      + systemSection('Tài nguyên và hàng đợi', capacity + (storage.bucket
+        ? '<p class="key-meta">Dung lượng Studio tính theo các tệp ảnh, nhãn và phiên xử lý. Hạn mức còn lại của bucket chưa có từ Hugging Face.</p>' : ''))
       + systemSection('Khả dụng cơ sở dữ liệu', health)
       + quotas + (hosting ? systemSection('Nền tảng triển khai', hosting) : '');
   }
