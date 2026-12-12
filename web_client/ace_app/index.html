@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=46">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=47">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -394,17 +394,21 @@
                 <button type="button" data-action data-export-part="report">Báo cáo bộ dữ liệu (JSON)</button>
               </div>
             </details>
-        <div id="review-data-summary">
-          <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
-          <div id="dataset-effort" class="card dataset-effort"><strong>Công sửa trên nhãn gốc</strong><p>Chưa có ước lượng.</p></div>
-        </div>
-        <details id="class-report-panel" class="advanced class-report-panel" hidden>
-          <summary>Báo cáo theo lớp</summary>
-          <section id="class-report" class="class-report"></section>
-        </details>
+          <div id="review-data-summary">
+            <div id="dataset-stats" class="dataset-stats"></div>
+            <p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
+          </div>
+          <div class="studio-report-links">
+            <button type="button" data-studio-report="effort" aria-haspopup="dialog" aria-controls="studio-report-dialog">Công sửa trên nhãn gốc</button>
+            <button type="button" id="class-report-panel" data-studio-report="classes" aria-haspopup="dialog" aria-controls="studio-report-dialog" hidden>Báo cáo theo lớp</button>
+          </div>
           <section id="studio-report-image" hidden>
             <h3>Thông số ảnh đang mở</h3>
-<div id="scorecards" class="scorecards"></div><p id="metrics" class="helper"></p>                <details class="advanced"><summary>Chi tiết đánh giá</summary><div id="stages"></div><p id="policy-label"></p><ul id="reasons"></ul><ul id="effort"></ul><p id="tech-effort"></p></details>
+            <div id="scorecards" class="scorecards"></div>
+            <p id="metrics" class="helper"></p>
+            <div class="studio-report-links">
+              <button type="button" data-studio-report="image" aria-haspopup="dialog" aria-controls="studio-report-dialog">Chi tiết đánh giá</button>
+            </div>
           </section>
         </div>
       </div>
@@ -500,6 +504,25 @@
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
 <script src="/static/icons.js?v=10"></script>
+<dialog id="studio-report-dialog" class="review-dialog studio-report-dialog" aria-labelledby="studio-report-dialog-title">
+  <div class="section-heading">
+    <h2 id="studio-report-dialog-title">Báo cáo &amp; thông số</h2>
+    <form method="dialog"><button type="submit" class="btn-sm" autofocus>Đóng</button></form>
+  </div>
+  <section id="studio-report-content-effort" hidden>
+    <div id="dataset-effort" class="card dataset-effort"><strong>Trước khi lọc</strong><p>Chưa có ước lượng.</p></div>
+  </section>
+  <section id="studio-report-content-classes" hidden>
+    <div id="class-report" class="class-report"></div>
+  </section>
+  <section id="studio-report-content-image" hidden>
+    <div id="stages"></div>
+    <p id="policy-label"></p>
+    <ul id="reasons"></ul>
+    <ul id="effort"></ul>
+    <p id="tech-effort"></p>
+  </section>
+</dialog>
 <dialog id="studio-feedback-dialog" class="review-dialog studio-feedback-dialog" aria-labelledby="studio-feedback-title">
   <form id="studio-feedback-form">
     <div class="section-heading"><h2 id="studio-feedback-title">Góp ý</h2></div>
@@ -559,7 +582,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=28"></script>
+<script src="/m31/ace/app/app.js?v=29"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
 </body>
 </html>

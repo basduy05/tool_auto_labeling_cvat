@@ -1384,7 +1384,6 @@ main { padding: 4px 0 24px; }
 .dataset-details { margin-bottom: 18px; }
 
 .workspace { display: grid; grid-template-columns: 205px minmax(0, 1fr); gap: 16px; align-items: start; }
-.class-report-panel { margin-top: 16px; }
 .workspace .review-empty { min-height: 180px; align-content: center; justify-content: center; text-align: center; }
 .workspace .review-empty strong { flex-basis: 100%; }
 .image-rail { padding: 0; overflow: hidden; position: sticky; top: 120px; }
@@ -2286,7 +2285,7 @@ footer {
 #dataset-name-form > .row { align-items: stretch; }
 #dataset-name-form :is(input, button) { min-height: 44px; }
 
-body:has(.studio-report-rail:not([hidden])) { --report-rail-width: 244px; }
+body:has(.studio-report-rail:not([hidden])) { --report-rail-width: clamp(244px, 18vw, 280px); }
 main:has(> .studio-report-rail:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) var(--report-rail-width); gap: 14px; align-items: start; }
 main:has(> .studio-report-rail:not([hidden])) > .page { min-width: 0; }
 button.profile-presence[inert] { display: none; }
@@ -2295,15 +2294,20 @@ button.profile-presence[inert] { display: none; }
 .studio-report-rail h2 { margin: 0; font-size: 15px; }
 .studio-report-body { min-height: 0; overflow: auto; overscroll-behavior-y: contain; overflow-wrap: anywhere; padding: 10px; }
 .studio-report-body .dataset-stats, .studio-report-body .scorecards { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.studio-report-body .dataset-effort, .studio-report-body .class-report { padding: 8px; }
 .studio-report-body #export-menu .studio-menu-panel { inset-inline: 0 auto; }
-.studio-report-body .class-report { overflow-x: auto; }
+.studio-report-links { display: grid; gap: 8px; }
+.studio-report-links button { text-align: left; background: var(--cream); }
 .studio-report-body #studio-report-image h3 { margin-bottom: 8px; }
+.studio-report-dialog { width: min(920px, calc(100% - 32px)); max-height: calc(100dvh - 40px); overscroll-behavior: contain; }
+.studio-report-dialog:not(:has(#studio-report-content-classes:not([hidden]))) { width: min(700px, calc(100% - 32px)); }
+.studio-report-dialog .class-report { margin: 0; padding: 0; overflow-x: auto; }
+.studio-report-dialog .dataset-effort { margin: 0; background: var(--cream); }
 #scoring-queue-progress { margin: 0; }
 .scoring-progress { min-width: 0; overflow-wrap: anywhere; box-shadow: 3px 3px 0 var(--ink); }
 .image-heading { display: none; }
 @media (min-width: 1600px) {
   body:has(.studio-report-rail:not([hidden])) {
+    --report-rail-width: clamp(310px, 19vw, 355px);
     --report-rail-right: max(16px, calc(50vw - 660px - var(--report-rail-width)));
     --report-shell-room: calc(100% - var(--report-rail-right) - var(--report-rail-width) - 14px);
   }

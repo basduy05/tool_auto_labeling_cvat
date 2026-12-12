@@ -1066,7 +1066,7 @@
         renderDatasetStats(n,c,approved);
         const baseline=src==='annotation'?S.summary.before_tool:S.summary.prelabel_before_tool;
         const effort=$('dataset-effort');effort.replaceChildren();
-        effort.appendChild(el('strong','Công sửa trên nhãn gốc · trước khi lọc'));
+        effort.appendChild(el('strong','Trước khi lọc'));
         const total=baseline?.metrics?.total_edit_units;
         effort.appendChild(el('p',total?.value==null?'Chưa đủ dữ liệu để tổng hợp công sửa.':
             '≈ '+value(total.value)+' thao tác gợi ý · '+total.measured_images+'/'+n+' ảnh có ước lượng'+(total.status==='partial'?' · tổng một phần, chưa phải toàn dataset.':'.')));
@@ -1098,8 +1098,15 @@
                 (ACE_EFFORT_LEVEL_VI[r.effort_label?.level] || 'Chưa xếp mức')));}
             b.append(img,text);b.addEventListener('click',()=>{setFrameListOpen(false);if(!S.busy)openImage(it.image_id).catch(report);});host.appendChild(b);}
         if(!items.length)host.appendChild(el('p','Không có ảnh trong bộ lọc này.',{class:'empty-state'}));
-        global.AutoCVATClassReport.render($('class-report'),src==='annotation'?S.summary.class_report:S.summary.prelabel_class_report,
-            {onExample:async ex=>{if(S.busy)return;const opened=await openImage(ex.image_id);if(opened!==false&&ex.box_id)focusBox(ex.box_id,ex.xyxy);},onError:report});
+        const classReport=$('class-report');
+        global.AutoCVATClassReport.render(classReport,src==='annotation'?S.summary.class_report:S.summary.prelabel_class_report,
+            {onExample:async ex=>{
+                if(S.busy)return;
+                $('studio-report-dialog').close();
+                const opened=await openImage(ex.image_id);
+                if(opened!==false&&ex.box_id)focusBox(ex.box_id,ex.xyxy);
+            },onError:report});
+        if(!classReport.childElementCount)classReport.append(el('p','Chưa có dữ liệu để lập báo cáo theo lớp.',{class:'note'}));
         syncReviewActions();renderTransferScope();}
     let frameTimer;
     function setPlayButtonIcon(playing){
@@ -2073,6 +2080,17 @@
     guard('btn-suggestions',()=>previewSuggestions('current'));guard('btn-batch-suggestions',()=>previewSuggestions('filtered'));
     guard('btn-all-suggestions',()=>previewSuggestions('all'));
     guard('btn-approve-suggestions',approveSuggestions);guard('btn-check-cvat',checkCvat);
+    const reportDialog=$('studio-report-dialog');
+    const reportSections=reportDialog.querySelectorAll(':scope > section');
+    for(const button of document.querySelectorAll('[data-studio-report]')){
+        button.addEventListener('click',()=>{
+            const sectionId='studio-report-content-'+button.dataset.studioReport;
+            for(const section of reportSections)section.hidden=section.id!==sectionId;
+            $('studio-report-dialog-title').textContent=button.textContent.trim();
+            reportDialog.showModal();
+            reportDialog.scrollTop=0;
+        });
+    }
     $('btn-close-suggestions').addEventListener('click',()=>{if(!S.busy)$('suggestions-dialog').close();});
     $('suggestions-dialog').addEventListener('cancel',e=>{if(S.busy)e.preventDefault();});
     guard('btn-save-next',async()=>{const next=nextReviewImage();await saveDraft();if(next)await openImage(next,true);});
