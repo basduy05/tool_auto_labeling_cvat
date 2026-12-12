@@ -15,7 +15,7 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5002';
   assert.ok(await page.locator('.topbar-wrap').isVisible());assert.ok(await page.locator('#profile-menu').isVisible());
   assert.ok(await page.locator('#presence-rail').isVisible());assert.equal(await page.locator('.sidebar').count(),0,'Do not restore the old sidebar UI');
   await page.locator('#sec-image').waitFor({state:'visible'});
-  assert.ok(await page.locator('#btn-suggestions').isVisible());assert.ok(await page.locator('#btn-save-next').isVisible());
+  assert.ok(await page.locator('#btn-suggestions').isVisible());assert.ok(await page.locator('#btn-save-draft').isVisible());
   await page.screenshot({path:'scratch/main_ui_integration.png',fullPage:false});
   // A dirty draft cannot be lost by clicking another image before asynchronous confirmation resolves.
   await page.locator('button[data-route=Manual]').click();const current=await page.locator('#img-title').innerText();

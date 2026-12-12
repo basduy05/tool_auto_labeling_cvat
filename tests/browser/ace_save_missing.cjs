@@ -48,7 +48,7 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
   assert.ok(await page.locator('#btn-save-draft').isEnabled());assert.ok(await page.locator('#btn-save-next').isEnabled());
   // A validation failure stays on the image and is actionable next to BOTH save buttons.
   const noteDialog=page.locator('#save-draft-dialog');
-  await page.locator('#btn-save-next').click();await noteDialog.waitFor();
+  await page.locator('#btn-save-draft').click();await noteDialog.waitFor();
   await noteDialog.locator('button[value="save"]').click();
   assert.equal(writes.length,0);
   assert.ok(await noteDialog.isVisible());
@@ -60,13 +60,14 @@ const BASE=process.env.ACE_WEB_URL || 'http://127.0.0.1:5001';
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.body.dataset.aceReady==='true');await idle();await open();
   await missing.click();
   assert.equal(await page.locator('#missing-candidates').getByRole('button',{name:'Bỏ chọn thêm',exact:true}).count(),1);
-  await add(candidates[1].candidate_id);await confirmDraft(page,()=>page.locator('#btn-save-next').click());await idle();
+  await add(candidates[1].candidate_id);await page.locator('#save-menu > summary').click();
+  await confirmDraft(page,()=>page.locator('#btn-save-next').click());await idle();
   assert.ok(!(await page.locator('#img-title').innerText()).includes(iid));assert.equal((await get()).draft.n_sent,2);
   await open();
   // Explicitly choose the policy Hybrid defaults: pending repairs MUST still prevent saving.
   await page.locator('button[data-route="Manual"]').click();await page.locator('button[data-route="Hybrid"]').click();
   await add(candidates[0].candidate_id);
-  const before=writes.length;await page.locator('#btn-save-next').click();await idle();assert.equal(writes.length,before);
+  const before=writes.length;await page.locator('#btn-save-draft').click();await idle();assert.equal(writes.length,before);
   assert.ok((await page.locator('#draft-save-error').innerText()).includes('chưa duyệt'));
   assert.ok((await page.locator('#img-title').innerText()).includes(iid));await page.locator('#btn-review-pending').click();
   assert.ok(await page.locator('#boxes .brow[data-active=true]').isVisible());

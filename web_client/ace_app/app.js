@@ -206,11 +206,13 @@
         review_duplicate:'Nghi trùng box',review_delete:'Model chưa tìm thấy đối chứng',
         unknown:'Chưa đủ bằng chứng',unsupported:'Lớp hoặc hình học chưa hỗ trợ'};
     const value=v=>v==null?'—':Number(v).toLocaleString('vi-VN',{maximumFractionDigits:1});
-    const source=()=>$('source').value;
-    const pipeline=()=>$('prelabel-pipeline').value;
-    const selectedMethod=()=>$('scoring-method').value;
+    const defaultPipeline='yolo11s_pal5';
+    let scoringChoice=['annotation','annotation',defaultPipeline];
+    const source=()=>scoringChoice[0];
+    const selectedMethod=()=>scoringChoice[1];
+    const pipeline=()=>scoringChoice[2];
     const contextKey=()=>JSON.stringify([S.dsId,source(),selectedMethod(),source()==='detector'?pipeline():null]);
-    const summaryQuery=()=>new URLSearchParams({scoring_method:selectedMethod(),prelabel_pipeline:pipeline()});
+    const summaryQuery=([,method,prelabelPipeline]=scoringChoice)=>new URLSearchParams({scoring_method:method,prelabel_pipeline:prelabelPipeline});
     const processBody=()=>({source:source(),scoring_method:selectedMethod(),...(source()==='detector'?{prelabel_pipeline:pipeline()}:{})});
     let statusTimer;
     function message(text,error=false,{persist=false}={}){
@@ -294,8 +296,8 @@
         S.preflight=await api('/m31/ace/preflight?profile='+encodeURIComponent(S.profile));
         syncPipeline();
     }
-    function syncPipeline(){const generate=source()==='detector';$('generator-controls').hidden=!generate;
-        if(generate)$('scoring-method').value=pipeline()==='pal5_clc'?'clc':'annotation';
+    function syncPipeline(){const generate=$('source').value==='detector';$('generator-controls').hidden=!generate;
+        const configuredPipeline=$('prelabel-pipeline').value;
         $('scoring-method').disabled=S.busy||generate;
         $('scoring-model').textContent=generate
             ? $('prelabel-pipeline').selectedOptions[0]?.textContent || 'Tạo nhãn trước'
@@ -305,10 +307,10 @@
         if(!generate){
             const evaluator=S.preflight.prelabel_roles?.evaluator;
             host.textContent=(evaluator?.name || 'PAL5')+' · '+(evaluator?.status==='ok'?'Sẵn sàng':evaluator?.message || 'Chưa sẵn sàng');
-        }else if(pipeline()==='yolo11s_pal5'){
+        }else if(configuredPipeline==='yolo11s_pal5'){
             for(const [label,k] of [['Model tạo nhãn','generator'],['Model đánh giá','evaluator']]){
                 const r=S.preflight.prelabel_roles?.[k];host.appendChild(el('div',label+': '+(r?.name || 'Chưa cấu hình')+' — '+(r?.status==='ok'?'Sẵn sàng':r?.message || 'Chưa sẵn sàng')));}
-        }else if(pipeline()==='pal5_prelabel'){
+        }else if(configuredPipeline==='pal5_prelabel'){
             const p=S.preflight.prelabel_roles?.evaluator;
             host.appendChild(el('div','Model tạo nhãn: PAL5 — '+(p?.status==='ok'?'Sẵn sàng':p?.message || 'Chưa sẵn sàng')));
             host.appendChild(el('div','Chỉ tạo pre-label; chưa có điểm chất lượng/công sửa. Kiểm tra box trước khi xác nhận gửi CVAT.'));
@@ -1060,7 +1062,9 @@
         if(!id)throw Error('Chưa chọn bộ dữ liệu.');
         if(!discardConfirmed&&!(await dirtyAllowed()))return;
         stopFramePlayback();resetReviewHistory();
-        const initialQuery=String(summaryQuery());
+        const configuredPipeline=[...$('prelabel-pipeline').options].some(option=>option.value===resume?.pipeline)
+            ? resume.pipeline : defaultPipeline;
+        const initialQuery=String(summaryQuery(['annotation','annotation',configuredPipeline]));
         const summary=await api('/m31/ace/ds/'+id+'?'+initialQuery);
         previewOriginals.clear();
         S.cur?.viewport?.destroy();S.cur=null;S.dsId=id;S.pageEpoch++;S.plan=null;S.transfer=null;S.journal=null;
@@ -1071,16 +1075,10 @@
         $('ds-title').textContent=S.summary.dataset.name;
         $('sec-image').hidden=true;
         $('review-frame-panel').hidden=true;
-        $('source').value=S.summary.dataset.annotation?'annotation':'detector';
-        if(!S.summary.dataset.validation.n_annotated)$('source').value='detector';
-        else if(resume?.source==='detector')$('source').value='detector';
-        if(resume&&[...$('prelabel-pipeline').options].some(option=>option.value===resume.pipeline))
-            $('prelabel-pipeline').value=resume.pipeline;
-        syncPipeline();
-        const query=String(summaryQuery());
-        const [,configuredSummary]=await Promise.all([preflight(),query===initialQuery?summary:api('/m31/ace/ds/'+id+'?'+query)]);
-        S.summary=configuredSummary;
-        previousChoice=[source(),selectedMethod(),pipeline()];
+        const useLabels=summary.dataset.annotation&&summary.dataset.validation.n_annotated&&resume?.source!=='detector';
+        scoringChoice=[useLabels?'annotation':'detector','annotation',configuredPipeline];
+        resetScoringForm();
+        await preflight();
         resetReviewHistory();renderDataset();
         if(activate&&!onOpening)goStep('review');
         if(S.order.length){
@@ -1359,8 +1357,8 @@
         try{item=await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(id));}
         finally{if(epoch===S.pageEpoch)frameName.removeAttribute('aria-busy');}
         if(key!==contextKey()||epoch!==S.pageEpoch)return false;
-        S.cur?.viewport?.destroy();const stored=item.results[source()] || null;
-        const result=stored&&(stored.scoring_method!==selectedMethod() || source()==='detector'&&stored.prelabel_pipeline!==pipeline())?null:stored;
+        S.cur?.viewport?.destroy();
+        const result=matchingResult(item);
         S.cur={image_id:id,item,result,draft:result?logic.draftFromServer(result):null,active:null,view:null,viewport:null,reviewStorageKey:storageKey,
             original,reviewSection:viewMode()==='original'?'original':'draft',reviewScroll:{},seenMissing:new Set()};
         if(resumeDraft?.source===source()&&result?.result_id===resumeDraft.result_id&&
@@ -1381,6 +1379,11 @@
             if(epoch===S.pageEpoch&&key===contextKey())void fetchPreviewOriginal(datasetImage(S.dsId,next),'low');
         });
         return true;
+    }
+    function matchingResult(item){
+        const result=item.results[source()];
+        return result?.scoring_method===selectedMethod()&&
+            (source()!=='detector'||result.prelabel_pipeline===pipeline())?result:null;
     }
     const previewOriginals=new Map();
     function fetchPreviewOriginal(url,priority='high'){
@@ -1423,7 +1426,6 @@
         $('btn-save-draft').disabled=!r||!cur.draft?.route||S.busy;
         $('btn-save-next').disabled=$('btn-save-draft').disabled;
         const hasNext=Boolean(nextReviewImage());
-        $('btn-save-next').querySelector('span').textContent=hasNext?'Lưu & sang ảnh tiếp':'Lưu bản nháp';
         $('save-menu').hidden=!hasNext;
         $('save-menu').inert=$('btn-save-draft').disabled;
         if(r){const d=r.decision,dr=cur.draft;$('badge').dataset.route=d.route || 'none';$('badge').textContent=aceRouteBadge(d).replace('Đề xuất:','Gợi ý ban đầu:');
@@ -1454,7 +1456,7 @@
             $('route').value=dr.route || '';$('manual-note').hidden=dr.route!=='Manual';
             const pending=logic.pendingRepairs(r,dr).length;
             $('notice').textContent=pending?pending+' box cần duyệt gợi ý sửa trước khi lưu.':dr.notice || '';
-            $('draft-status').textContent=dr.dirty?'Bản nháp có thay đổi, chưa duyệt.':dr.saved?'✓ Đã duyệt và lưu. Chưa gửi CVAT.':'Kiểm tra rồi bấm Đồng ý & lưu bản nháp.';
+            $('draft-status').textContent=dr.dirty?'Bản nháp có thay đổi, chưa duyệt.':dr.saved?'✓ Đã duyệt và lưu. Chưa gửi CVAT.':'Kiểm tra rồi bấm Lưu bản nháp.';
             renderSaveFeedback();
             const stages=r.stages||{};
             $('stages').replaceChildren(...Object.entries(ACE_STAGE_VI).filter(([key])=>stages[key]).map(([key,label])=>{
@@ -1960,7 +1962,7 @@
                 S.cur.draft.dirty=true;S.cur.active=null;S.cur.view=null;S.cur.reviewSection='draft';
                 document.querySelector('input[name=view][value=draft]').checked=true;
                 $('suggestions-dialog').close();invalidatePlan();renderImage();
-                message('Đang xem bản nháp theo gợi ý PAL5. Kiểm tra rồi bấm Đồng ý & lưu; chưa ghi CVAT.');
+                message('Đang xem bản nháp theo gợi ý PAL5. Kiểm tra rồi bấm Lưu bản nháp.');
             })}));
             host.appendChild(line);}
         $('suggestions-note').textContent=plan.ready_images+' ảnh sẽ được lưu · '+plan.preserved_images+' ảnh đã duyệt được giữ nguyên · '+plan.blocked_images+' ảnh chưa đủ điều kiện. '+
@@ -2119,11 +2121,37 @@
         if(!(await window.acvConfirm('Chỉ xóa các shape do lần gửi này tạo và còn nguyên. Task và annotation khác được giữ. Tiếp tục?', { title: 'Hoàn tác lần gửi CVAT', okText: 'Tiếp tục xoá', danger: true })))return;
         const journal=await api('/m31/ace/ds/'+S.transfer.dataset_id+'/cvat/undo',json('POST',{cvat_url:S.transfer.cvat_url,organization:S.transfer.organization || null,plan_id:S.transfer.plan_id},cvatHeaders()));
         showJournal(journal);transferFeedback(journal,'undo');}
-    async function changeSourceOrMethod(oldKey){const [oldSource,oldMethod,oldPipeline]=oldKey;
-        if(!(await dirtyAllowed())){$('source').value=oldSource;$('scoring-method').value=oldMethod;$('prelabel-pipeline').value=oldPipeline;return;}
+    function resetScoringForm(){
+        [$('source').value,$('scoring-method').value,$('prelabel-pipeline').value]=scoringChoice;
         syncPipeline();
-        invalidatePlan();S.cur?.viewport?.destroy();S.cur=null;$('sec-image').hidden=true;await reloadSummary();
-        if(S.order.length)await openImage(S.order[0],true);}
+    }
+    async function saveScoringConfig(choice){
+        try{
+            if(!(await dirtyAllowed()))return;
+            stopFramePlayback();
+            S.pageEpoch++;
+            $('frame-name').removeAttribute('aria-busy');
+            const cur=S.cur;
+            const [summary,item]=await Promise.all([
+                String(summaryQuery(choice))===String(summaryQuery())?S.summary:
+                    api('/m31/ace/ds/'+S.dsId+'?'+summaryQuery(choice)),
+                cur?api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(cur.image_id)):null,
+            ]);
+            scoringChoice=choice;
+            S.summary=summary;
+            invalidatePlan();
+            if(cur){
+                const result=matchingResult(item);
+                Object.assign(cur,{item,result,draft:result?logic.draftFromServer(result):null,
+                    active:null,saveIssue:null,seenMissing:new Set(),reviewScroll:{}});
+                if(cur.reviewSection==='missing'&&!result)cur.reviewSection='draft';
+            }
+            renderDataset();
+            if(!cur&&S.order.length)await openImage(S.order[0],true);
+            rememberReview();
+            message('Đã lưu cấu hình chấm điểm.');
+        }finally{resetScoringForm();}
+    }
     const studioMenus=[...document.querySelectorAll('[data-studio-menu]')];
     function closeStudioMenus(except){
         for(const menu of studioMenus)if(menu!==except)menu.open=false;
@@ -2149,10 +2177,9 @@
     }
     document.addEventListener('click',event=>{if(!event.target.closest('[data-studio-menu]'))closeStudioMenus();},true);
     window.addEventListener('resize',()=>studioMenus.forEach(fitStudioMenu));
-    let previousChoice=[source(),selectedMethod(),pipeline()];
     function scoringConfigTip(){
         if(!S.dsId)return 'Mở một bộ dữ liệu để xem cấu hình chấm điểm đang dùng.';
-        const [labelSource,method,configuredPipeline]=previousChoice;
+        const [labelSource,method,configuredPipeline]=scoringChoice;
         const roles=S.preflight?.prelabel_roles;
         const evaluator=roles?.evaluator;
         const label=value=>value?.status==='ok'?'Sẵn sàng':'Chưa sẵn sàng';
@@ -2175,21 +2202,21 @@
     }
     const scoringConfigMenu=$('scoring-config-menu'), saveScoringConfigBtn=$('btn-save-scoring-config');
     if(scoringConfigMenu && saveScoringConfigBtn){
-        $('source').addEventListener('change',()=>syncPipeline());
+        for(const id of ['source','prelabel-pipeline'])$(id).addEventListener('change',syncPipeline);
         saveScoringConfigBtn.addEventListener('click',()=>{
             scoringConfigMenu.open=false;
-            if(source()===previousChoice[0] && selectedMethod()===previousChoice[1] && pipeline()===previousChoice[2])return;
-            run(async()=>{await changeSourceOrMethod(previousChoice);previousChoice=[source(),selectedMethod(),pipeline()];});
+            if(S.busy){resetScoringForm();return;}
+            const choice=[$('source').value,'annotation',$('prelabel-pipeline').value];
+            if(!S.dsId||choice.every((value,index)=>value===scoringChoice[index]))return;
+            run(()=>saveScoringConfig(choice),'Lưu cấu hình chấm điểm');
         });
+        scoringConfigMenu.querySelector('summary').addEventListener('click',resetScoringForm);
         document.addEventListener('click',event=>{
             if(!scoringConfigMenu.open)return;
             if(scoringConfigMenu.contains(event.target))return;
-            $('source').value=previousChoice[0];$('scoring-method').value=previousChoice[1];$('prelabel-pipeline').value=previousChoice[2];
-            syncPipeline();
+            resetScoringForm();
             scoringConfigMenu.open=false;
         });
-    }else{
-        for(const id of ['source','scoring-method','prelabel-pipeline'])$(id).addEventListener('change',()=>run(async()=>{await changeSourceOrMethod(previousChoice);previousChoice=[source(),selectedMethod(),pipeline()];}));
     }
     history.replaceState({...history.state,studioStep:S.step},'');
     async function navigateStudio(step){
@@ -2577,7 +2604,8 @@
         'score-menu':'Chọn chấm ảnh đang mở, ảnh chưa xử lý hoặc chấm lại cả bộ.',
         'suggestions-menu':'Xem trước các box PAL5 đề nghị giữ, sửa, bỏ hoặc thêm.',
         'btn-approve-suggestions':'Áp dụng gợi ý vào các bản nháp đủ điều kiện sau khi bạn xác nhận.',
-        'btn-save-next':'Lưu ảnh đang duyệt và chuyển đến ảnh tiếp theo nếu có.',
+        'btn-save-draft':'Lưu bản nháp và giữ nguyên ảnh đang mở.',
+        'btn-save-next':'Lưu ảnh đang duyệt và chuyển đến ảnh tiếp theo.',
         'save-menu':'Mở tùy chọn chỉ lưu bản nháp và ở lại ảnh hiện tại.',
         'btn-transfer':'Mở bước chọn đích gửi CVAT sau khi toàn bộ ảnh đã được duyệt và lưu.',
         'btn-plan':'Kiểm tra đích và xem trước ảnh, box sẽ gửi sang CVAT.',
