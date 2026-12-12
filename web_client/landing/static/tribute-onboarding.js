@@ -6,6 +6,7 @@
   const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v2.webp';
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
+  const FIRST_VIEW_PAUSE_MS = 3000;
   const available = scope => !matchMedia(scope === 'studio'
     ? '(pointer: coarse) and (hover: none)'
     : '(max-width: 860px), (pointer: coarse)').matches;
@@ -203,6 +204,8 @@
     const o = opts || {};
     if (!available(o.scope) || document.getElementById('modal-tribute')) return Promise.resolve(false);
     const isReplay = Boolean(o.replay);
+    const delayControls = o.firstView ?? !isReplay;
+    const initiallyInert = delayControls ? ' inert' : '';
     const isLanding = o.scope === 'landing';
     const canDismiss = isReplay;
     const userName = o.userName || 'bạn';
@@ -242,7 +245,20 @@
       let slideDir = 'next';
       let closing = false;
       let logged = false;
+      let controlsTimer;
       const chMs = { 1: 0, 2: 0, 3: 0, 4: 0 };
+
+      async function revealControls(after, ...controls) {
+        if (!delayControls) return;
+        const animations = (after.getAnimations?.({ subtree: true }) || []).filter(animation =>
+          animation.animationName && Number.isFinite(animation.effect.getComputedTiming().endTime));
+        await Promise.allSettled(animations.map(animation => animation.finished));
+        if (closing || !after.isConnected) return;
+        controlsTimer = setTimeout(() => {
+          if (closing || !after.isConnected) return;
+          controls.forEach(control => { control.inert = false; });
+        }, FIRST_VIEW_PAUSE_MS);
+      }
 
       function recordChapterTime() {
         if (!chEnter) return;
@@ -270,6 +286,7 @@
       async function closeAndLog(completed) {
         if (closing) return;
         closing = true;
+        clearTimeout(controlsTimer);
         window.removeEventListener('pagehide', logOnLeave);
         audio.stopSmooth();
         bg.classList.add('is-closing');
@@ -294,7 +311,7 @@
             <div class="trb-env-partner">
               <img src="${PARTNER_LOGO_URL}" width="1080" height="450" decoding="async" alt="Vingroup · VinUniversity · AI in Action">
             </div>
-            <div class="trb-env-wrap" id="trb-env-wrap" role="button" tabindex="0" aria-label="Mở lá thư tri ân từ Team A-005">
+            <div class="trb-env-wrap" id="trb-env-wrap" role="button" tabindex="0" aria-label="Mở lá thư tri ân từ Team A-005"${initiallyInert}>
               <div class="trb-envelope">
                 <div class="trb-env-paper">
                   <div class="trb-env-paper-greet">Gửi ${esc(userName)}…</div>
@@ -343,18 +360,20 @@
             </div>
             <div class="trb-env-caption">
               <p class="trb-env-title">Nhóm A-005 gửi <mark>${esc(userName)}</mark> một lá thư nhỏ</p>
-              <button type="button" class="trb-open-btn" id="trb-open-letter-btn"><svg class="trb-letter-icon" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg> Mở thư →</button>
+              <button type="button" class="trb-open-btn" id="trb-open-letter-btn"${initiallyInert}><svg class="trb-letter-icon" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg> Mở thư →</button>
             </div>
           </div>
           ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-env-close">Đóng</button>` : ''}`;
 
         const scene = bg.querySelector('#trb-env-scene');
         const wrap = scene.querySelector('#trb-env-wrap');
+        const openButton = scene.querySelector('#trb-open-letter-btn');
         if (!reducedMotion()) wrap?.addEventListener('animationend', () => wrap.classList.add('is-floating'), { once: true });
+        revealControls(scene, wrap, openButton);
 
         let opened = false;
         const triggerOpen = () => {
-          if (opened) return;
+          if (opened || wrap.inert) return;
           opened = true;
           startedAt = performance.now();
           if (o.onStarted) o.onStarted();
@@ -373,7 +392,7 @@
 
         wrap.addEventListener('click', triggerOpen);
         wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); triggerOpen(); } });
-        bg.querySelector('#trb-open-letter-btn').addEventListener('click', (e) => { e.stopPropagation(); triggerOpen(); });
+        openButton.addEventListener('click', (e) => { e.stopPropagation(); triggerOpen(); });
         const envClose = bg.querySelector('#trb-env-close');
         if (envClose) envClose.addEventListener('click', (e) => { e.stopPropagation(); closeAndLog(false); });
       }
@@ -478,12 +497,16 @@
             <div class="trb-reading-area">
               <div class="trb-chapter ${slideDir === 'prev' ? 'dir-prev' : 'dir-next'}">${content}</div>
             </div>
-            <div class="trb-foot">
+            <div class="trb-foot"${initiallyInert}>
               <button type="button" class="trb-btn" id="trb-prev" ${chapter === 1 ? 'disabled' : ''}>← Quay lại</button>
               <button type="button" class="trb-btn is-primary" id="trb-next">${chapter < 4 ? 'Tiếp tục →' : isLanding ? 'Khám phá trang giới thiệu →' : 'Bắt đầu khám phá Studio →'}</button>
             </div>
           </div>
           ${canDismiss ? '<button type="button" class="trb-close trb-env-close-fixed" id="trb-close-btn" data-trb-close>Đóng</button>' : ''}`;
+
+        const stage = bg.querySelector('.trb-stage');
+        const navigation = stage.querySelector('.trb-foot');
+        revealControls(stage, navigation);
 
         bg.querySelector('#trb-audio-toggle').onclick = event => {
           const muted = audio.toggleMute();
@@ -497,6 +520,7 @@
           button.onclick = () => closeAndLog(chapter === 4);
         });
         bg.querySelector('#trb-prev').onclick = () => {
+          if (navigation.inert) return;
           if (chapter > 1) {
             recordChapterTime();
             chapter--;
@@ -506,6 +530,7 @@
           }
         };
         bg.querySelector('#trb-next').onclick = () => {
+          if (navigation.inert) return;
           if (chapter < 4) {
             recordChapterTime();
             chapter++;

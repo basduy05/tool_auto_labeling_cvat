@@ -2318,6 +2318,7 @@ class Handler(BaseHTTPRequestHandler):
             ck = self.headers.get("Cookie") or ""
             account = get_user_from_cookie(st, ck) or get_admin_from_cookie(st, ck)
             result = tribute_seen(st, account, self._device())
+            result["viewed_before"] = result["seen"] or bool((account or {}).get("tribute_views"))
             if account:
                 result["viewer"] = {"name": account.get("name") or account.get("label") or "",
                                     "username": account.get("username") or _admin_username(account)}

@@ -1062,6 +1062,7 @@
       await letter.open({
         cms,
         scope,
+        firstView: !(user.tribute_seen || user.tribute_views || visit?.viewed_before),
         userName: user.name || user.username,
         onFinished: () => {
           if (requireSetup) requireStudioSetup(launchTips);

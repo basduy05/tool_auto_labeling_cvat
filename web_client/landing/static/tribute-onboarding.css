@@ -124,7 +124,7 @@
   overflow: visible;
   transition: transform .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease;
 }
-.trb-env-wrap:hover .trb-envelope {
+.trb-env-wrap:not([inert]):hover .trb-envelope {
   transform: translate3d(0, -4px, 0);
   box-shadow:
     0 32px 60px rgba(120, 82, 15, .22),
@@ -802,6 +802,7 @@
   padding-top: 15px;
   border-top: 2px dashed #cbd5e1;
 }
+.trb-open-btn[inert], .trb-foot[inert] { visibility: hidden; }
 .trb-btn {
   position: relative;
   overflow: hidden;

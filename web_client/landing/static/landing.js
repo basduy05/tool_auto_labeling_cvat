@@ -23,7 +23,8 @@
 
   function openLandingLetter(cms, visit, { replay = false, onFinished } = {}) {
     return window.acvTribute.open({
-      scope: 'landing', cms, replay, userName: visit?.viewer?.name, onStarted: rememberLetter,
+      scope: 'landing', cms, replay, firstView: !replay && !visit?.viewed_before,
+      userName: visit?.viewer?.name, onStarted: rememberLetter,
       onFinished: () => {
         onFinished?.();
         landingIntroDone.then(() => {
