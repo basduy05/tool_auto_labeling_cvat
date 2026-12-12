@@ -441,7 +441,6 @@ main.wrap { padding-top: 12px; }
 }
 @media (max-width: 860px) {
   .hero, .story-intro { grid-template-columns: 1fr; }
-  .nav .btn-secondary { display: none; }
   .pain-head { display: none; }
   .pain-row { grid-template-columns: 1fr; gap: 4px; }
   .arrow { transform: rotate(90deg); font-size: 20px; }
@@ -800,7 +799,9 @@ html, body { overflow-x: clip; }
   .topbar .brand .title { font-size: 15px; }
   .topbar .brand .subtitle { font-size: 10.5px; }
   .topbar .nav { display: flex; width: auto; flex: none; gap: 6px; }
-  .topbar .nav .btn-secondary { display: none; }
+  .topbar .nav .btn-secondary:not(#btn-landing-tribute, #btn-landing-tips) { display: none; }
+  .topbar .nav:has(#landing-tribute-menu[hidden]) #btn-landing-tips { display: none; }
+  .topbar-inner:has(#landing-tribute-menu:not([hidden])) { flex-wrap: wrap; }
   .topbar .nav .studio-nav-btn { display: none; }
   .topbar .nav .btn-sm { flex: none; padding: 7px 12px; font-size: 12.5px; white-space: nowrap; }
 

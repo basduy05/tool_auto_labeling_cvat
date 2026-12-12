@@ -6,10 +6,9 @@
   const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v2.webp';
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
-  const FIRST_VIEW_PAUSE_MS = 1750;
-  const available = scope => !matchMedia(scope === 'studio'
-    ? '(pointer: coarse) and (hover: none)'
-    : '(max-width: 860px), (pointer: coarse)').matches;
+  const FIRST_VIEW_PAUSE_MS = 1100;
+  const available = () => !matchMedia('(pointer: coarse) and (hover: none)').matches &&
+    navigator.userAgentData?.mobile !== true;
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const speakerIcon = muted => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M11 5 6 9H3v6h3l5 4z" fill="#fde68a"/>
@@ -17,7 +16,7 @@
   </svg>`;
 
   let cachedCms = null;
-  let cmsRequest = 0;
+  let cmsRequest = null;
 
   async function visitStatus() {
     try {
@@ -28,19 +27,30 @@
 
   async function fetchCms(force) {
     if (cachedCms && !force) return cachedCms;
-    const version = ++cmsRequest;
-    const request = new AbortController();
-    const timeout = setTimeout(() => request.abort(), 4000);
+    if (cmsRequest) return cmsRequest;
+    cmsRequest = loadCms();
     try {
-      const r = await fetch('/api/cms/public', { cache: 'no-store', signal: request.signal });
-      if (r.ok) {
-        const cms = await r.json();
-        if (version === cmsRequest) {
+      return await cmsRequest;
+    } finally {
+      cmsRequest = null;
+    }
+  }
+
+  async function loadCms() {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const request = new AbortController();
+      const timeout = setTimeout(() => request.abort(), 4000);
+      try {
+        const response = await fetch('/api/cms/public', { cache: 'no-store', signal: request.signal });
+        const cms = response.ok ? await response.json() : null;
+        if (cms?.tribute) {
           cachedCms = cms;
           window.acvCmsData = cms;
+          break;
         }
-      }
-    } catch (_) {} finally { clearTimeout(timeout); }
+      } catch (_) {} finally { clearTimeout(timeout); }
+      if (cachedCms) break;
+    }
     return cachedCms || {};
   }
 

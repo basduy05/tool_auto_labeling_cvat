@@ -821,6 +821,7 @@
       <button class="admin-tab" type="button" data-atab="team"><i data-ic="users"></i> Thành viên</button>
       <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1" title="Thông báo &amp; Screen Tips"><i data-ic="sparkles"></i> Thông báo</button>
       <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1" title="Nhật ký thao tác (Audit Log)"><i data-ic="scroll"></i> Nhật ký</button>
+      <button class="admin-tab" type="button" data-atab="system" data-owner-only="1"><i data-ic="sliders"></i> Cấu hình</button>
     </div>
 
     <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
@@ -1366,6 +1367,34 @@
       </div>
     </div>
 
+    <div class="admin-pane" data-apane="system" hidden>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head-row">
+            <div class="card-title" style="margin:0"><i data-ic="bolt"></i> Sức khoẻ hệ thống</div>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-probe">Kiểm tra nhanh</button>
+          </div>
+          <div class="an-kpis" aria-live="polite">
+            <div class="kpi"><b id="system-db-probe">—</b><span>Cơ sở dữ liệu</span></div>
+            <div class="kpi"><b id="system-server-probe">—</b><span>Máy chủ</span></div>
+            <div class="kpi"><b id="system-fe-probe">—</b><span>Trình duyệt · DOM sẵn sàng</span></div>
+            <div class="kpi"><b id="system-be-probe">—</b><span>API · Thời gian phản hồi</span></div>
+          </div>
+          <p class="key-meta" id="system-probe-status" role="status"></p>
+        </div>
+        <div class="card">
+          <div class="card-title"><i data-ic="download"></i> Sao lưu &amp; nhập dữ liệu</div>
+          <p class="key-meta" id="system-backup-status"></p>
+          <div class="filter-inputs">
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-download">Tải dữ liệu ZIP</button>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-backup" hidden>Tải bản sao Upstash</button>
+            <button class="btn btn-primary btn-sm" type="button" id="btn-system-import">Nhập dữ liệu ZIP</button>
+            <input type="file" id="system-archive-file" accept=".zip,application/zip" hidden>
+          </div>
+          <p class="key-meta" id="system-archive-status" role="status">Nhập ZIP sẽ bổ sung tài khoản, nhật ký và nhóm dữ liệu chưa có.</p>
+        </div>
+      </div>
+    </div>
     <div class="admin-pane" data-apane="audit" hidden>
       <div class="card">
         <div class="log-head">
@@ -1618,8 +1647,8 @@
   <span id="tm-notice-msg" role="status" aria-live="polite"></span>
   <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Đóng</button>
 </div>
-<script src="/static/icons.js?v=5"></script>
-<script src="/static/session-login.js?v=1"></script>
+<script src="/static/icons.js?v=6"></script>
+<script src="/static/session-login.js?v=2"></script>
 <script src="/static/screen-tips.js?v=16"></script>
 <script src="/static/updates.js?v=3"></script>
 <script src="/static/interface-controls.js?v=7"></script>
@@ -1850,8 +1879,75 @@
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('is-active', b.dataset.atab === name));
     document.querySelectorAll('[data-apane]').forEach(p => { p.hidden = p.dataset.apane !== name; });
     loadVisibleLog();
+    if (name === 'system') refreshSystemHealth();
   }
   document.querySelectorAll('[data-atab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.atab)));
+  async function refreshSystemHealth() {
+    const button = $('btn-system-probe');
+    if (button.disabled || current?.you_role !== 'owner') return;
+    button.disabled = true;
+    $('system-probe-status').textContent = 'Đang kiểm tra…';
+    const started = performance.now();
+    try {
+      const data = await api('/api/admin/system/health');
+      const nav = performance.getEntriesByType('navigation')[0];
+      $('system-db-probe').textContent = data.database.provider + ' · ' + (data.database.status === 'ok' ? data.database.ms + ' ms' : 'Có lỗi');
+      $('system-server-probe').textContent = data.server.cpu_count + ' CPU';
+      $('system-fe-probe').textContent = nav?.domContentLoadedEventEnd ? Math.round(nav.domContentLoadedEventEnd) + ' ms' : '—';
+      $('system-be-probe').textContent = Math.round(performance.now() - started) + ' ms';
+      $('system-probe-status').textContent = 'Dung lượng trống ' + (data.server.free_bytes / 1024 ** 3).toFixed(1) + ' GB';
+      $('system-backup-status').textContent = data.backup.last_at
+        ? 'Upstash · Sao lưu gần nhất ' + new Date(data.backup.last_at * 1000).toLocaleString('vi-VN')
+        : data.turso_configured ? 'Turso đang là DB chính. Chưa có bản sao Upstash.' : 'Chưa cấu hình Turso. Hệ thống đang dùng ' + data.database.provider + ' làm DB chính.';
+      $('btn-system-backup').hidden = !data.backup.last_at;
+    } catch (error) {
+      $('system-probe-status').textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  $('btn-system-probe').onclick = refreshSystemHealth;
+  async function downloadSystemArchive(button, source) {
+    button.disabled = true;
+    $('system-archive-status').textContent = 'Đang chuẩn bị bản ZIP…';
+    try {
+      const response = await fetch('/api/admin/system/archive?source=' + source, { cache: 'no-store' });
+      if (!response.ok) throw new Error((await response.json()).error);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = source === 'backup' ? 'autocvat-upstash.zip' : 'autocvat-system.zip';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      $('system-archive-status').textContent = 'Đã chuẩn bị bản ZIP.';
+    } catch (error) {
+      $('system-archive-status').textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  $('btn-system-download').onclick = event => downloadSystemArchive(event.currentTarget, 'current');
+  $('btn-system-backup').onclick = event => downloadSystemArchive(event.currentTarget, 'backup');
+  $('btn-system-import').onclick = () => $('system-archive-file').click();
+  $('system-archive-file').onchange = async event => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    const button = $('btn-system-import');
+    button.disabled = true;
+    $('system-archive-status').textContent = 'Đang kiểm tra và nhập dữ liệu…';
+    try {
+      const response = await fetch('/api/admin/system/archive', { method: 'POST', body: file });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Chưa nhập được bản ZIP.');
+      $('system-archive-status').textContent = `Đã bổ sung ${data.accounts} tài khoản, ${data.logs} dòng nhật ký và ${data.data_groups} nhóm dữ liệu.`;
+    } catch (error) {
+      $('system-archive-status').textContent = error.message;
+    } finally {
+      input.value = '';
+      button.disabled = false;
+    }
+  };
   const activityButtons = document.querySelectorAll('[data-an-activity]');
   activityButtons.forEach(btn => btn.addEventListener('click', () => {
     if (btn.classList.contains('is-active')) return;

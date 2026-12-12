@@ -2,6 +2,7 @@
   'use strict';
 
   window.acvLogin = async function login(path, credentials) {
+    credentials = { ...credentials, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
     let payload = credentials;
     for (;;) {
       const response = await fetch(path, {
@@ -29,6 +30,7 @@
             ['Thiết bị', active.device || 'Chưa xác định'],
             ['Vị trí gần đúng', active.location || 'Chưa xác định'],
             ['Địa chỉ IP', active.ip || 'Chưa xác định'],
+            ...(active.time_zone ? [['Múi giờ trình duyệt', active.time_zone]] : []),
             ['Đăng nhập lúc', active.created ? new Date(active.created * 1000)
               .toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa xác định'],
           ],

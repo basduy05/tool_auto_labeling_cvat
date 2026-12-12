@@ -446,6 +446,7 @@
       pickedAvatar = b.dataset.url;
       renderRecentAvatars();
       renderPicker();
+      refreshSetupGuidance();
     });
   }
   function renderPicker() {
@@ -458,6 +459,7 @@
       pickedAvatar = b.dataset.url;
       el.querySelectorAll('.avt-opt').forEach(x => x.classList.toggle('is-sel', x.dataset.url === pickedAvatar));
       renderRecentAvatars();
+      refreshSetupGuidance();
     });
   }
 
@@ -482,6 +484,7 @@
     const w = countWords($('u-quote').value);
     $('u-quote-cnt').textContent = `${w} / 50 từ`;
     $('u-quote-cnt').style.color = w > 50 ? '#b91c1c' : 'var(--muted)';
+    refreshSetupGuidance();
   }
   if ($('u-quote')) $('u-quote').addEventListener('input', updateQuoteCounter);
   if ($('u-random-quote')) $('u-random-quote').onclick = () => {
@@ -497,14 +500,27 @@
   const settingsForm = $('user-settings-form');
   let savingSettings = false;
 
+  function refreshSetupGuidance() {
+    if (!settingsModal) return;
+    const progress = meData?.user?.setup_progress || {};
+    const avatarMissing = setupRequired && meData?.user?.id !== 'env' && !progress.avatar &&
+      (!pickedAvatar || pickedAvatar === meData?.user?.avatar);
+    const words = countWords($('u-quote').value);
+    const quoteMissing = setupRequired && (words < 1 || words > 50);
+    $('u-avatar-group').classList.toggle('is-pending', avatarMissing);
+    $('u-quote-group').classList.toggle('is-pending', quoteMissing);
+    $('u-avatar-help').hidden = !avatarMissing;
+    $('u-quote-help').hidden = !quoteMissing;
+    settingsModal.toggleAttribute('data-required-setup', setupRequired);
+    if (setupRequired) $('u-settings-required').textContent = 'Bấm Lưu cài đặt để xác nhận thiết lập.';
+  }
+
   function lockToSettingsForm() {
     $('btn-close-settings').hidden = true;
     const hint = $('u-settings-required');
-    hint.textContent = meData?.user?.id === 'env'
-      ? 'Lưu một câu Quote để hoàn tất thiết lập.'
-      : 'Đổi ảnh đại diện và lưu một câu Quote để hoàn tất thiết lập.';
     hint.hidden = false;
     settingsModal.setAttribute('data-profile-quest', '');
+    refreshSetupGuidance();
     lockStudioSetup(settingsModal);
     $('u-quote')?.focus();
   }
@@ -528,6 +544,8 @@
     if ($('u-cur-pw')) $('u-cur-pw').value = '';
     if ($('u-new-pw')) $('u-new-pw').value = '';
     if ($('u-avt-file')) $('u-avt-file').value = '';
+    $('u-device-option').hidden = setupRequired || !meData?.user?.can_set_multi_device;
+    $('u-multi-device').checked = Boolean(meData?.user?.multi_device_login);
     if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
     settingsModal.hidden = false;
     if (setupRequired) lockToSettingsForm();
@@ -552,6 +570,7 @@
       if (!f) return;
       try {
         pickedAvatar = await compressImage(f);
+        refreshSetupGuidance();
         if ($('u-settings-msg')) { $('u-settings-msg').style.color = '#047857'; $('u-settings-msg').textContent = 'Đã chọn ảnh từ máy — bấm Lưu cài đặt.'; }
       } catch (err) {
         if ($('u-settings-msg')) { $('u-settings-msg').style.color = '#b91c1c'; $('u-settings-msg').textContent = err.message; }
@@ -574,6 +593,9 @@
       saveBtn.disabled = true;
       try {
         const payload = { quote: quoteVal };
+        if (!$('u-device-option').hidden && $('u-multi-device').checked !== Boolean(meData?.user?.multi_device_login)) {
+          payload.multi_device_login = $('u-multi-device').checked;
+        }
         if (meData?.user?.id !== 'env') {
           payload.avatar = pickedAvatar;
           if (displayName) payload.name = displayName;
@@ -598,6 +620,7 @@
         }
         if (d.avatar_changed) avatarSaveNotice = { avatar: d.user?.avatar || '', exp: d.exp_gained || 0 };
         await syncAuthBar();
+        refreshSetupGuidance();
         renderRecentAvatars();
         renderPicker();
         if (setupRequired) {
@@ -609,7 +632,11 @@
             return;
           }
           setupRequired = false;
-          if (meData?.user) meData.user.onboarding_done = true;
+          refreshSetupGuidance();
+          if (meData?.user) {
+            meData.user.onboarding_done = true;
+            meData.user.can_set_multi_device = Boolean(meData.user.created_by_admin);
+          }
           unlockStudioSetup();
           $('btn-close-settings').hidden = false;
           $('u-settings-required').hidden = true;
@@ -617,6 +644,13 @@
           profBtn?.focus();
           const afterSetup = setupComplete;
           setupComplete = null;
+          if (meData?.user?.created_by_admin) {
+            await window.acvAlert('Bạn có thể tự chọn đăng nhập trên một hay nhiều thiết bị.', {
+              title: 'Đã hoàn tất thiết lập', icon: 'devices', okText: 'Tiếp tục',
+              details: [['Mở', 'Cài đặt tài khoản'], ['Tuỳ chọn', 'Cho phép đăng nhập nhiều thiết bị']],
+              highlightDetails: true,
+            });
+          }
           afterSetup?.();
           updateQuestBadgesAndCelebrate(meData);
         }

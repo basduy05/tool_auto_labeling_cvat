@@ -3,28 +3,33 @@
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const qrEntry = ['scan', 'qr'].includes(new URLSearchParams(location.search).get('from'));
-  const mobileQrIntro = qrEntry && matchMedia('(max-width: 860px) and (pointer: coarse)').matches;
   let cmsReady = window.acvTribute?.fetchCms(false) || Promise.resolve(null);
   const LETTER_SEEN = 'acv_landing_tribute_seen';
   const letterBtn = $('btn-landing-tribute');
   const letterMenu = $('landing-tribute-menu');
   const letterOptions = $('landing-tribute-options');
   const letterAvailable = window.acvTribute?.available();
+  const mobileQrIntro = qrEntry && letterAvailable === false;
   const letterVisit = letterAvailable ? window.acvTribute.visitStatus() : Promise.resolve(null);
   let remindAboutLetter = false;
+  let openedHere = false;
 
-  function landingLetterSeen() {
+  function landingLetterSeen(visit) {
+    if (openedHere || visit?.seen) return true;
+    if (visit?.viewer) return false;
     try { return localStorage.getItem(LETTER_SEEN) === '1'; } catch { return false; }
   }
 
-  function rememberLetter() {
+  function rememberLetter(visit) {
+    openedHere = true;
+    if (visit?.viewer) return;
     try { localStorage.setItem(LETTER_SEEN, '1'); } catch {}
   }
 
   function openLandingLetter(cms, visit, { replay = false, onFinished } = {}) {
     return window.acvTribute.open({
       scope: 'landing', cms, replay, firstView: !replay && !visit?.viewed_before,
-      userName: visit?.viewer?.name, onStarted: rememberLetter,
+      userName: visit?.viewer?.name, onStarted: () => rememberLetter(visit),
       onFinished: () => {
         onFinished?.();
         landingIntroDone.then(() => {
@@ -72,9 +77,8 @@
       setLetterMenu(false);
       const [cms, visit] = await Promise.all([cmsReady, letterVisit]);
       if (!cms?.tribute || cms.tribute.enabled === false) return;
-      if (visit?.seen) rememberLetter();
       window.acvScreenTips?.stop();
-      openLandingLetter(cms, visit, { replay: landingLetterSeen() });
+      openLandingLetter(cms, visit, { replay: landingLetterSeen(visit) });
     });
     document.addEventListener('click', (event) => { if (!letterMenu.contains(event.target)) setLetterMenu(false); });
     letterMenu.addEventListener('keydown', (event) => {
@@ -85,9 +89,8 @@
   async function showFirstLandingLetter() {
     if (!letterAvailable) return;
     const [cms, visit] = await Promise.all([cmsReady, letterVisit]);
-    if (visit?.seen) rememberLetter();
     if (!cms?.tribute || cms.tribute.enabled === false) return;
-    if (landingLetterSeen()) {
+    if (landingLetterSeen(visit)) {
       remindAboutLetter = true;
       return;
     }
@@ -161,7 +164,7 @@
   });
 
   /* ---------- Crack The Egg intro preloader (loading + chạm trứng đập nhanh + búa đập vỡ) ---------- */
-  const landingIntroDone = new Promise((done) => {
+  function startLandingIntro(done, returningQrVisitor) {
     const splash = $('intro-splash');
     if (!splash) { done(); return; }
     const choices = $('intro-choices');
@@ -213,7 +216,7 @@
       });
     }
 
-    if (qrEntry && choices && !mobileQrIntro && (!letterAvailable || landingLetterSeen())) {
+    if (qrEntry && choices && !mobileQrIntro && (!letterAvailable || returningQrVisitor)) {
       remindAboutLetter = letterAvailable;
       return showQrChoices();
     }
@@ -233,8 +236,10 @@
     }
     const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
     const isReload = (navEntry && navEntry.type === 'reload') || (performance.navigation && performance.navigation.type === 1);
-    if (!mobileQrIntro && (reduce || (!isReload && sessionStorage.getItem('acq_intro_seen') === '1'))) return finishIntro();
-    sessionStorage.setItem('acq_intro_seen', '1');
+    let introSeen = false;
+    try { introSeen = sessionStorage.getItem('acq_intro_seen') === '1'; } catch (_) {}
+    if (!mobileQrIntro && (reduce || (!isReload && introSeen))) return finishIntro();
+    try { sessionStorage.setItem('acq_intro_seen', '1'); } catch (_) {}
     const fill = $('intro-fill'), pct = $('intro-pct'), msg = $('intro-msg');
     const runners = $('intro-runners'), pack = $('runner-pack');
     const eggHit = $('intro-egg-hit'), tapFx = $('intro-tap-fx'), tapHint = $('intro-tap-hint');
@@ -353,7 +358,10 @@
       }
     }
     requestAnimationFrame(step);
-  });
+  }
+  const landingIntroDone = qrEntry && letterAvailable
+    ? letterVisit.then(visit => new Promise(done => startLandingIntro(done, landingLetterSeen(visit))))
+    : new Promise(done => startLandingIntro(done, false));
   landingIntroDone.then(async () => {
     if (!remindAboutLetter || letterMenu.hidden) return;
     const visit = await letterVisit;
@@ -910,8 +918,7 @@
 
   // Trên điện thoại: mặc định khi truy cập lần đầu (sau khi intro kết thúc), tự động mở Screen Tips
   (function autoStartMobileLandingTips() {
-    const isMobile = matchMedia('(max-width: 860px)').matches || matchMedia('(pointer: coarse)').matches;
-    if (!isMobile) return;
+    if (letterAvailable !== false) return;
     landingIntroDone.then(async () => {
       const cms = await cmsReady;
       const resetEp = Math.max(1, Number((cms && cms.tips_reset_epoch) || 0));

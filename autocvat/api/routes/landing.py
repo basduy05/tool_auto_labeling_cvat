@@ -3,6 +3,11 @@ Preserves 100% of landing_core.Handler logic (QR control, scheduling, site lock,
 team editor, admin keys & roles, live online tracking, telemetry, and audit log)."""
 import email.message
 import io
+import asyncio
+import logging
+import time
+from contextlib import asynccontextmanager
+from zipfile import BadZipFile
 from typing import List, Tuple
 
 from fastapi import Request
@@ -10,6 +15,7 @@ from fastapi.responses import Response, StreamingResponse
 
 from autocvat.services import landing_core as LC
 from autocvat.services import landing_updates as updates
+from autocvat.services import system_data
 
 
 class _FastAPIAdapterHandler(LC.Handler):
@@ -58,6 +64,95 @@ def _dispatch(method: str, path: str, headers_list: List[Tuple[str, str]], body:
 
 def bind(_autocvat):
     app = _autocvat.app
+    backup_task = None
+
+    async def schedule_backup():
+        while True:
+            delay = 60
+            try:
+                result = await _autocvat.run_in_threadpool(system_data.backup, LC.ROOT)
+                if result.get("time"):
+                    delay = max(10, int(system_data.BACKUP_SECONDS - (time.time() - result["time"])))
+            except Exception as exc:
+                logging.getLogger(__name__).warning("AutoCVAT backup did not complete: %s", type(exc).__name__)
+            await asyncio.sleep(delay)
+
+    async def start_backups():
+        nonlocal backup_task
+        if LC.STORE.name == "turso" and getattr(LC.STORE.previous, "name", "") == "redis":
+            backup_task = asyncio.create_task(schedule_backup())
+
+    async def stop_backups():
+        if backup_task:
+            backup_task.cancel()
+            await asyncio.gather(backup_task, return_exceptions=True)
+
+    previous_lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(application):
+        async with previous_lifespan(application) as state:
+            await start_backups()
+            try:
+                yield state
+            finally:
+                await stop_backups()
+
+    app.router.lifespan_context = lifespan
+
+    async def system_owner(request):
+        def owner():
+            account = LC.resolve_admin_caller(LC.STORE.load(), request.headers.get("cookie") or "")
+            return account if account and account["role"] == "owner" else None
+
+        return await _autocvat.run_in_threadpool(owner)
+
+    @app.get("/api/admin/system/health")
+    async def admin_system_health(request: Request):
+        if not await system_owner(request):
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        try:
+            result = await _autocvat.run_in_threadpool(system_data.diagnostics, LC.ROOT)
+        except (OSError, ValueError):
+            return _autocvat.JSONResponse({"error": "Chưa đọc được tình trạng hệ thống."}, status_code=503)
+        return _autocvat.JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/system/archive")
+    async def admin_system_archive(request: Request, source: str = "current"):
+        if not await system_owner(request):
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        try:
+            data = await _autocvat.run_in_threadpool(system_data.read_backup) if source == "backup" else (
+                await _autocvat.run_in_threadpool(system_data.export_archive, LC.ROOT))
+        except ValueError as exc:
+            return _autocvat.JSONResponse({"error": str(exc)}, status_code=400)
+        except Exception:
+            return _autocvat.JSONResponse({"error": "Chưa tải được bản sao dữ liệu."}, status_code=503)
+        if data is None:
+            return _autocvat.JSONResponse({"error": "Chưa có bản sao Upstash."}, status_code=404)
+        return Response(data, media_type="application/zip", headers={
+            "Content-Disposition": 'attachment; filename="autocvat-system.zip"', "Cache-Control": "no-store",
+        })
+
+    @app.post("/api/admin/system/archive")
+    async def admin_system_import(request: Request):
+        account = await system_owner(request)
+        if not account:
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        data = bytearray()
+        async for chunk in request.stream():
+            data.extend(chunk)
+            if len(data) > system_data.MAX_ZIP_BYTES:
+                return _autocvat.JSONResponse({"error": "Bản ZIP vượt giới hạn 64 MB."}, status_code=413)
+        try:
+            result = await _autocvat.run_in_threadpool(system_data.import_archive, LC.ROOT, data)
+        except (BadZipFile, OSError, KeyError, TypeError):
+            return _autocvat.JSONResponse({"error": "Không đọc được bản ZIP dữ liệu AutoCVAT."}, status_code=400)
+        except ValueError as exc:
+            return _autocvat.JSONResponse({"error": str(exc)}, status_code=400)
+        await _autocvat.run_in_threadpool(LC.append_audit, account["label"], account["role"], "Nhập bản sao dữ liệu",
+                                         f"{result['accounts']} tài khoản · {result['logs']} log · {result['data_groups']} nhóm dữ liệu")
+        return _autocvat.JSONResponse(result)
 
     @app.get('/api/updates/{scope}')
     async def landing_change_stream(scope: str, request: Request):

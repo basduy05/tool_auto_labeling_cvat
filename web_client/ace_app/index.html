@@ -8,10 +8,10 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=24">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=25">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=9">
-<link rel="stylesheet" href="/static/tribute-onboarding.css?v=18">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
 <link rel="stylesheet" href="/static/page-transition.css?v=4">
 <script src="/static/page-transition.js?v=8"></script>
 </head>
@@ -304,14 +304,17 @@
           </div>
           <div id="u-quote-group" class="settings-quest-group">
             <label for="u-quote" class="settings-quest-heading"><span><i data-ic="quote"></i> Câu Quote cá nhân</span><small id="u-quote-cnt">0 / 50 từ</small></label>
+            <p class="setup-field-hint" id="u-quote-help" hidden><i data-ic="arrow-r"></i> Nhập câu quote hoặc bấm Gợi ý meme IT.</p>
             <textarea id="u-quote" rows="2" maxlength="350" placeholder="Ví dụ: Gán nhãn chuẩn hôm nay, model thông minh ngày mai..." style="width:100%;font:inherit;font-size:13px;padding:6px 8px;border:2px solid var(--ink);border-radius:4px;resize:none"></textarea>
             <button class="btn-sm" type="button" id="u-random-quote"><i data-ic="sparkles"></i> Gợi ý meme IT</button>
           </div>
           <label>Mật khẩu hiện tại (khi đổi mật khẩu)<input id="u-cur-pw" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu hiện tại"></label>
           <label>Mật khẩu mới (≥ 6 ký tự)<input id="u-new-pw" type="password" autocomplete="new-password" placeholder="Để trống nếu không đổi"></label>
+          <label class="account-device-option" id="u-device-option" hidden><input id="u-multi-device" type="checkbox"> Cho phép đăng nhập nhiều thiết bị</label>
         </div>
         <div class="settings-col settings-quest-group" id="u-avatar-group">
           <div class="settings-quest-heading"><span><i data-ic="camera"></i> Ảnh đại diện</span></div>
+          <p class="setup-field-hint" id="u-avatar-help" hidden><i data-ic="arrow-r"></i> Chọn một ảnh GIF hoặc tải ảnh từ máy.</p>
           <div id="u-avt-recent-wrap" hidden>
             <label>Avatar gần đây (tối đa 5)</label>
             <div class="avt-picker avt-picker-compact" id="u-avt-recent"></div>
@@ -355,7 +358,7 @@
   </div>
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
-<script src="/static/icons.js?v=4"></script>
+<script src="/static/icons.js?v=5"></script>
 <dialog id="studio-feedback-dialog" class="review-dialog studio-feedback-dialog" aria-labelledby="studio-feedback-title">
   <form id="studio-feedback-form">
     <div class="section-heading"><h2 id="studio-feedback-title">Góp ý</h2></div>
@@ -365,24 +368,27 @@
       <summary>Thông số chẩn đoán</summary>
       <dl class="queue-facts"></dl>
     </details>
-    <label for="studio-feedback-comment">Nội dung</label>
+    <div class="studio-feedback-label">
+      <label for="studio-feedback-comment">Nội dung</label>
+      <button class="btn-sm" type="button" id="studio-feedback-template" hidden><i data-ic="sparkles"></i> Mẫu báo lỗi</button>
+    </div>
     <textarea id="studio-feedback-comment" rows="4" maxlength="1600" placeholder="Mô tả điều bạn muốn góp ý hoặc các bước dẫn đến lỗi"></textarea>
     <p id="studio-feedback-status" role="status"></p>
     <div class="dialog-actions"><button id="studio-feedback-cancel" type="button">Huỷ</button><button type="submit" class="primary" id="studio-feedback-submit">Gửi</button></div>
   </form>
 </dialog>
 <script src="/static/screen-tips.js?v=16"></script>
-<script src="/static/tribute-onboarding.js?v=21"></script>
+<script src="/static/tribute-onboarding.js?v=22"></script>
 <script src="/static/updates.js?v=3"></script>
 <script src="/static/interface-controls.js?v=7"></script>
 <script src="/static/scoring-queue.js?v=4"></script>
 <script src="/m31/ace/app/studio-telemetry.js?v=7"></script>
-<script src="/m31/ace/app/studio-feedback.js?v=3"></script>
+<script src="/m31/ace/app/studio-feedback.js?v=4"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <script src="/m31/ace/app/app.js?v=10"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=27"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=28"></script>
 </body>
 </html>

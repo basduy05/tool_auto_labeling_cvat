@@ -8,9 +8,46 @@
   const status = $('studio-feedback-status');
   const send = $('studio-feedback-submit');
   const cancel = $('studio-feedback-cancel');
+  const templateButton = $('studio-feedback-template');
   const banner = $('studio-error-report');
   const tabs = { import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
   let submission, lastError, sending = false, claiming = false;
+  const reportPrompts = {
+    QUEUE_SCORING_ERROR: 'Lượt chấm: [Ảnh đầu tiên bị lỗi, nguồn nhãn và số ảnh bị ảnh hưởng]',
+    DS_BAD_ZIP: 'Tệp ZIP: [Tên tệp, cách tạo ZIP và ảnh bên trong có đọc được không?]',
+    DS_IMAGE_UNREADABLE: 'Ảnh đầu vào: [Tên ảnh, định dạng và ảnh có mở được ngoài Studio không?]',
+    CVAT_HTTP_401: 'Kết nối CVAT: [Đăng nhập CVAT qua máy chủ nào và lỗi xuất hiện ở bước kiểm tra hay bước gửi?]',
+    CVAT_RESULT_UNKNOWN: 'Đối soát CVAT: [Job/Task đích và ảnh hoặc nhãn đã xuất hiện ở CVAT hay chưa?]',
+  };
+
+  function reportTemplate(context) {
+    const code = String(context.error_code || '');
+    const scoring = /^(QUEUE_|SCORING_|PAL_|DET_|GPU_)/.test(code);
+    const importing = /^(DS_|XML_)/.test(code);
+    const cvat = /^CVAT_/.test(code);
+    const more = Object.hasOwn(reportPrompts, code) ? reportPrompts[code]
+      : scoring ? 'Phạm vi lỗi: [Một ảnh hay cả lượt chấm? Dùng nguồn nhãn hoặc cấu hình nào?]'
+      : importing ? 'Tệp liên quan: [Tên tệp, định dạng, dung lượng hoặc số ảnh]'
+      : cvat ? 'Đích CVAT: [Job/Task liên quan và bước đang thực hiện]'
+      : 'Tần suất: [Xảy ra mỗi lần, thỉnh thoảng hay lần đầu?]';
+    const detail = String(context.detail || '').replace(/\s+/g, ' ')
+      .replace(/\b(bearer|token|password|api[_-]?key)(?:\s*[:=]\s*|\s+)[^\s,;]+/gi, '$1 [đã ẩn]')
+      .replace(/(https?:\/\/)[^/\s@]+@/gi, '$1').slice(0, 460);
+    const where = [tabs[context.tab], context.feature, window.acvScoringQueue.stageLabel(context.stage)]
+      .filter(Boolean).join(' · ').slice(0, 180);
+    const dataset = String(context.dataset_id || context.diagnostics?.dataset_id || '').slice(0, 100);
+    const image = String(context.diagnostics?.image_name || context.image_id || '').slice(0, 100);
+    return [
+      `Mã lỗi: ${code.slice(0, 80) || '[Nếu có]'}`,
+      `Vị trí: ${where || '[Tab và chức năng gặp lỗi]'}`,
+      dataset && `Dataset: ${dataset}`,
+      image && `Ảnh: ${image}`,
+      `Kết quả thực tế: ${detail || '[Mô tả hiện tượng hoặc thông báo hiện trên màn hình]'}`,
+      'Các bước dẫn đến lỗi: [Ghi thao tác ngay trước khi lỗi xuất hiện]',
+      'Kết quả mong đợi: [Bạn muốn hệ thống làm gì?]',
+      more,
+    ].filter(Boolean).join('\n');
+  }
 
   async function submit(body) {
     const response = await fetch('/api/studio/feedback', {
@@ -43,6 +80,8 @@
     setFacts(expanded.querySelector('dl'), diagnostics);
     comment.value = '';
     comment.required = !isError || !context.detail;
+    templateButton.hidden = !isError;
+    templateButton.disabled = false;
     status.textContent = '';
     send.textContent = isError ? 'Gửi báo lỗi' : 'Gửi góp ý';
     dialog.showModal();
@@ -88,6 +127,25 @@
   $('btn-studio-feedback').onclick = () => manual('feedback');
   $('btn-studio-report').onclick = () => manual('error');
   $('btn-report-detected').onclick = () => { if (lastError) open('error', lastError); };
+  templateButton.onclick = () => {
+    if (sending || submission?.kind !== 'error') return;
+    const template = reportTemplate(submission.context);
+    const prefix = comment.value.trim() ? comment.value.trimEnd() + '\n\n' : '';
+    if (prefix.length + template.length > comment.maxLength) {
+      status.textContent = 'Nội dung hiện tại gần đủ giới hạn ký tự để chèn mẫu.';
+      return;
+    }
+    comment.value = prefix + template;
+    const hint = template.match(/\[(Ghi thao tác[^\]]+)\]/);
+    const start = prefix.length + hint.index;
+    comment.focus();
+    comment.setSelectionRange(start, start + hint[0].length);
+    templateButton.disabled = true;
+    status.textContent = 'Đã chèn mẫu. Bạn có thể chỉnh nội dung trước khi gửi.';
+  };
+  comment.addEventListener('input', () => {
+    if (!sending && !comment.value.trim()) templateButton.disabled = false;
+  });
   cancel.onclick = () => dialog.close();
   dialog.addEventListener('cancel', event => { if (sending) event.preventDefault(); });
   form.addEventListener('submit', async event => {

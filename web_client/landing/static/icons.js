@@ -140,6 +140,7 @@
       .acv-dlg-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0;padding:10px 12px;border:1px solid var(--line,#cbd5e1);border-radius:4px;background:var(--cream,#fffbeb);font-size:13px}
       .acv-dlg-facts dt{color:var(--muted,#475569);font-weight:700}
       .acv-dlg-facts dd{margin:0;overflow-wrap:anywhere;font-weight:800}
+      .acv-dlg-facts mark{background:var(--yellow,#fbbf24);color:inherit;padding:1px 4px;border-radius:3px}
     `;
     document.head.appendChild(st);
   }
@@ -200,7 +201,11 @@
           const term = document.createElement('dt');
           const definition = document.createElement('dd');
           term.textContent = label;
-          definition.textContent = value;
+          if (opts.highlightDetails) {
+            const mark = document.createElement('mark');
+            mark.textContent = value;
+            definition.append(mark);
+          } else definition.textContent = value;
           facts.append(term, definition);
         }
         box.appendChild(facts);

@@ -13,3 +13,4 @@ tqdm
 requests
 scipy
 segno
+maxminddb>=2.5,<4

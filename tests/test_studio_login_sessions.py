@@ -135,3 +135,26 @@ def test_owner_can_allow_many_devices_and_turn_off_without_losing_own_session(ac
     assert owner.post(route, json={"enabled": True}).status_code == 200
     assert not first.get("/api/me").json()["authenticated"]
     assert other_admin.get("/api/admin/state").status_code == 401
+
+
+def test_admin_created_accounts_can_override_default_after_setup(accounts):
+    first, second, owner = [accounts("Chrome/143.0") for _ in range(3)]
+    state = landing.STORE.load()
+    state["users"][0]["created_by_admin"] = True
+    landing.STORE.save(state)
+    credentials = {"username": "reviewer", "password": "fixture-pass"}
+    assert first.post("/api/login", json=credentials).status_code == 200
+    assert first.post("/api/me/settings", json={"multi_device_login": True}).status_code == 403
+    assert first.post("/api/me/settings", json={"quote": "A usable quote", "avatar": "/avatars/sample.gif"}).status_code == 200
+    assert first.post("/api/me/onboarding-done").status_code == 200
+    assert first.get("/api/me").json()["user"]["can_set_multi_device"]
+    assert first.post("/api/me/settings", json={"multi_device_login": True}).status_code == 200
+    assert second.post("/api/login", json=credentials).status_code == 200
+    assert owner.post("/api/admin/login", json={"key": "env-fixture-key"}).status_code == 200
+    for enable in (True, False):
+        assert owner.post("/api/admin/multi-device-login", json={"enabled": enable}).status_code == 200
+        assert first.get("/api/me").json()["authenticated"]
+        assert second.get("/api/me").json()["authenticated"]
+    assert first.post("/api/me/settings", json={"multi_device_login": False}).status_code == 200
+    assert first.get("/api/me").json()["authenticated"]
+    assert not second.get("/api/me").json()["authenticated"]

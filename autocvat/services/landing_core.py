@@ -336,6 +336,28 @@ class FileStore:
     def _kpath(self, key: str) -> Path:
         return self.folder / (re.sub(r"[^a-zA-Z0-9_-]", "_", key) + ".json")
 
+    def keys(self):
+        out = []
+        for path in self.folder.glob("autocvat_qr_*.json"):
+            suffix = path.stem.removeprefix("autocvat_qr_")
+            for prefix in ("tribute_visit", "photo", "history_user", "history_key"):
+                if suffix.startswith(prefix + "_"):
+                    suffix = prefix.replace("history_", "history:") + ":" + suffix[len(prefix) + 1:]
+                    break
+            out.append("autocvat_qr:" + suffix)
+        return out
+
+    def log_keys(self):
+        path = self.folder / "journal.sqlite3"
+        if not path.is_file():
+            return []
+        with closing(sqlite3.connect(path)) as db:
+            return [key for (key,) in db.execute("SELECT DISTINCT kind FROM entries")]
+
+    def ping(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("SELECT 1").fetchone()
+
     def get(self, key: str):
         try:
             return json.loads(self._kpath(key).read_text(encoding="utf-8"))
@@ -403,6 +425,25 @@ class RedisStore:
         )
         with urllib.request.urlopen(req, timeout=8) as r:
             return json.loads(r.read())["result"]
+
+    def _keys(self):
+        cursor = "0"
+        keys = set()
+        while True:
+            cursor, batch = self._cmd("SCAN", cursor, "MATCH", "autocvat_qr:*", "COUNT", 500)
+            keys.update(batch)
+            if str(cursor) == "0":
+                return keys
+
+    def keys(self):
+        return [key for key in self._keys() if not key.endswith(":entries")]
+
+    def log_keys(self):
+        return [key.removesuffix(":entries") for key in self._keys() if key.endswith(":entries")]
+
+    def ping(self):
+        if self._cmd("PING") != "PONG":
+            raise RuntimeError("Redis did not answer PING")
 
     def _cget(self, key: str):
         now = time.monotonic()
@@ -480,12 +521,23 @@ class RedisStore:
             return list(rows)
 
 
-def make_store():
+def make_redis_store():
     url = os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL")
     token = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN")
     if url and token:
         return RedisStore(url, token)
-    return FileStore()
+    return None
+
+
+def make_store():
+    previous = make_redis_store() or FileStore()
+    url = os.environ.get("TURSO_DATABASE_URL")
+    token = os.environ.get("TURSO_AUTH_TOKEN")
+    if url and token:
+        from autocvat.services.turso_store import TursoStore
+
+        return TursoStore(url, token, previous, _merge)
+    return previous
 
 
 STORE = make_store()
@@ -630,6 +682,11 @@ def _active_session(sessions: dict, uid: str, now: float) -> tuple[str, dict]:
                key=lambda item: (float(item[1].get("created") or 0), item[0]), default=("", {}))
 
 
+def _multi_device_allowed(st: dict, cookie_name: str, uid: str) -> bool:
+    account = next((u for u in st["users"] if u["id"] == uid), {}) if cookie_name == USER_COOKIE else {}
+    return account.get("multi_device_login", st.get("multi_device_login", False))
+
+
 def _session_from_cookie(st: dict, cookie_header: str, cookie_name: str) -> dict | None:
     cookie = SimpleCookie(cookie_header).get(cookie_name)
     if not cookie:
@@ -639,7 +696,7 @@ def _session_from_cookie(st: dict, cookie_header: str, cookie_name: str) -> dict
     now = time.time()
     if not isinstance(record, dict) or _session_expires(record) <= now:
         return None
-    if st.get("multi_device_login"):
+    if _multi_device_allowed(st, cookie_name, record["uid"]):
         return record
     token, active = _active_session(sessions, record["uid"], now)
     return active if token == cookie.value else None
@@ -684,10 +741,27 @@ def _session_network(headers, client_ip: str) -> tuple[str, str]:
         city = unquote(headers.get("X-Vercel-IP-City") or headers.get("CF-IPCity") or "")
         country = headers.get("X-Vercel-IP-Country") or headers.get("CF-IPCountry") or ""
         if not ip:
-            candidates = [headers.get("CF-Connecting-IP") or "", headers.get("X-Real-IP") or "",
-                          *(headers.get("X-Forwarded-For") or "").split(",")]
+            forwarded = (headers.get("X-Forwarded-For") or "").split(",")
+            candidates = [*reversed(forwarded), headers.get("X-Real-IP") or "", headers.get("CF-Connecting-IP") or ""]
             ip = next((value for item in candidates if (value := address(item)) and value.is_global), None)
+    if ip and not city and (database := os.environ.get("AUTOCVAT_GEOIP_CITY_DB")):
+        inferred_city, inferred_country = _city_for_ip(database, str(ip))
+        city = inferred_city
+        country = country or inferred_country
     return str(ip or ""), _clean_text(", ".join(part for part in (city.strip(), country.strip()) if part), 100)
+
+
+@lru_cache(maxsize=512)
+def _city_for_ip(database: str, ip: str) -> tuple[str, str]:
+    try:
+        import maxminddb
+
+        with maxminddb.open_database(database) as reader:
+            location = reader.get(ip) or {}
+        city = location.get("city", {}).get("names", {}).get("en", "")
+        return city, location.get("country", {}).get("iso_code", "")
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return "", ""
 
 
 def get_admin_from_cookie(st: dict, cookie_header: str) -> dict | None:
@@ -1213,6 +1287,14 @@ def _admin_created_user(user: dict) -> bool:
     return bool(user.get("reviewed_by") and (
         not user.get("terms_accepted_at") or user["terms_accepted_at"] != user.get("created_at")
     ))
+
+
+def _profile_setup_progress(account: dict) -> dict:
+    return {
+        "avatar": bool(account.get("avatar") and (account.get("recent_avatars") or
+                       any(row.get("field") == "Avatar" for row in account.get("history") or [] if isinstance(row, dict)))),
+        "quote": bool(str(account.get("quote") or "").strip()),
+    }
 
 
 def has_studio_access(cookie_header: str) -> bool:
@@ -2105,7 +2187,7 @@ class Handler(BaseHTTPRequestHandler):
             cookie_name = ADMIN_COOKIE if admin else USER_COOKIE
             other = USER_COOKIE if admin else ADMIN_COOKIE
             field = SESSION_FIELDS[cookie_name]
-            multi_device = st.get("multi_device_login", False)
+            multi_device = _multi_device_allowed(st, cookie_name, account["id"])
             if multi_device:
                 current = _session_from_cookie(st, cookie_header, cookie_name)
                 token, record = (cookies[cookie_name].value, current) if current and current["uid"] == account["id"] else ("", {})
@@ -2118,7 +2200,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({
                     "code": "SESSION_CONFLICT", "error": "Tài khoản đang đăng nhập trên thiết bị khác.",
                     "switch_session": _switch_proof(token, int(now) + 180),
-                    "active_session": {key: record.get(key) for key in ("device", "location", "ip", "created")},
+                    "active_session": {key: record.get(key) for key in ("device", "location", "ip", "created", "time_zone")
+                                       if key != "time_zone" or record.get(key)},
                 }, 409)
 
             if admin and account["id"] != "env":
@@ -2131,6 +2214,11 @@ class Handler(BaseHTTPRequestHandler):
                 ip, location = _session_network(self.headers, self.client_address[0])
                 record = {"uid": account["id"], "created": now, "expires_at": int(now + SESSION_TTL),
                           "device": device, "ip": ip, "location": location}
+                time_zone = str(body.get("time_zone") or "")
+                if len(time_zone) <= 80 and (
+                    time_zone == "UTC" or re.fullmatch(r"[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+){1,3}", time_zone)
+                ):
+                    record["time_zone"] = time_zone
                 if admin and account["id"] == "env":
                     record["key_version"] = hash_key(st, password)
                 token = secrets.token_urlsafe(32)
@@ -2186,7 +2274,7 @@ class Handler(BaseHTTPRequestHandler):
                     revoked.append(cookie)
                     if active:
                         field = SESSION_FIELDS[name]
-                        if not st.get("multi_device_login"):
+                        if not _multi_device_allowed(st, name, active["uid"]):
                             st[field] = {key: value for key, value in st[field].items()
                                          if value["uid"] != active["uid"]}
                         if not _active_session(st[field], active["uid"], now)[0]:
@@ -2403,6 +2491,9 @@ class Handler(BaseHTTPRequestHandler):
                             "tribute_seen": seen_letter["seen"], "studio_tribute_seen": seen_letter["studio_seen"],
                             "tribute_views": int(usr.get("tribute_views") or 0),
                             "onboarding_done": bool(usr.get("onboarding_done_at")), "tips_reset_epoch": tips_ep,
+                            "setup_progress": _profile_setup_progress(usr),
+                            "can_set_multi_device": created_by_admin and bool(usr.get("onboarding_done_at")),
+                            "multi_device_login": _multi_device_allowed(st_m, USER_COOKIE, usr["id"]),
                         },
                     })
                 if adm:
@@ -2426,7 +2517,7 @@ class Handler(BaseHTTPRequestHandler):
                         "account_type": "admin_key",
                         "tracking_enabled": studio_tracking_enabled(st_m, adm),
                         **q_meta,
-                        "user": {"id": adm.get("id", ""), "name": adm_nm, "username": adm_un, "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True, "tribute_seen": seen_letter, "tribute_views": int(adm.get("tribute_views") or 0), "onboarding_done": setup_done, "tips_reset_epoch": tips_ep},
+                        "user": {"id": adm.get("id", ""), "name": adm_nm, "username": adm_un, "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True, "tribute_seen": seen_letter, "tribute_views": int(adm.get("tribute_views") or 0), "onboarding_done": setup_done, "tips_reset_epoch": tips_ep, "setup_progress": _profile_setup_progress(adm)},
                     })
             return self._json({"authenticated": False, "is_admin": False, "configured": configured, "user": None})
         if path.startswith("/api/admin/logs/"):
@@ -2661,9 +2752,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self._json({"error": "Hãy lưu một câu Quote để hoàn tất thiết lập."}, 409)
                     st_o["env_onboarding_done_at"] = vn_time(now)
                 elif not account.get("onboarding_done_at"):
-                    avatar_set = bool(account.get("avatar") and (account.get("recent_avatars") or
-                        any(h.get("field") == "Avatar" for h in account.get("history") or [] if isinstance(h, dict))))
-                    if not (avatar_set and str(account.get("quote") or "").strip()):
+                    if not all(_profile_setup_progress(account).values()):
                         return self._json({"error": "Hãy đổi ảnh đại diện và lưu một câu Quote để hoàn tất thiết lập."}, 409)
                     account["onboarding_done_at"] = vn_time(now)
                 STORE.save(st_o)
@@ -2818,6 +2907,11 @@ class Handler(BaseHTTPRequestHandler):
                 st = STORE.load()
                 usr = get_user_from_cookie(st, ck)
                 adm = get_admin_from_cookie(st, ck)
+                if "multi_device_login" in body:
+                    if not usr or not _admin_created_user(usr) or not usr.get("onboarding_done_at"):
+                        return self._json({"error": "Tuỳ chọn này dành cho tài khoản do Admin tạo đã hoàn tất thiết lập."}, 403)
+                    if not isinstance(body["multi_device_login"], bool):
+                        return self._json({"error": "Tuỳ chọn đăng nhập không hợp lệ."}, 400)
                 if adm and adm.get("id") == "env" and not usr and set(body) == {"quote"}:
                     q = _clean_quote(body["quote"])
                     if len(q.split()) > 50:
@@ -2869,12 +2963,30 @@ class Handler(BaseHTTPRequestHandler):
                         usr["hash"] = hash_key(st, new_pw)
                         _append_account_history(usr, usr["name"], "Mật khẩu", "Người dùng tự đổi mật khẩu đăng nhập", now)
                         changes.append("đổi mật khẩu")
+                    profile_changed = bool(changes)
+                    revoked = []
+                    if "multi_device_login" in body:
+                        enabled = body["multi_device_login"]
+                        previous = _multi_device_allowed(st, USER_COOKIE, usr["id"])
+                        if enabled != previous or "multi_device_login" not in usr:
+                            usr["multi_device_login"] = enabled
+                            current_token = SimpleCookie(ck)[USER_COOKIE].value
+                            keep = enabled and previous
+                            if not keep:
+                                for token, session in list(st["user_sessions"].items()):
+                                    if session["uid"] == usr["id"] and token != current_token:
+                                        del st["user_sessions"][token]
+                                        revoked.append(token)
+                            changes.append("đăng nhập nhiều thiết bị" if enabled else "đăng nhập một thiết bị")
                     STORE.save(st)
+                    if revoked:
+                        updates.publish(*(updates.session_topic(token) for token in revoked))
                     if changes:
                         r_lbl = role_info(st, usr.get("role") or "annotator")["name"]
                         append_audit(usr["name"], usr.get("role", "annotator"), "Cài đặt tài khoản", ", ".join(changes), now)
-                        append_studio_event(usr["name"], r_lbl, "Cập nhật hồ sơ", ", ".join(changes), "", now, username=usr.get("username") or "", status="ok", user_id=usr["id"])
-                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or ""}})
+                        if profile_changed:
+                            append_studio_event(usr["name"], r_lbl, "Cập nhật hồ sơ", ", ".join(changes), "", now, username=usr.get("username") or "", status="ok", user_id=usr["id"])
+                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if profile_changed else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or ""}})
                 if adm and adm.get("id") != "env":
                     target = next((k for k in st["admin_keys"] if k["id"] == adm["id"]), None)
                     if not target:
@@ -3159,9 +3271,13 @@ class Handler(BaseHTTPRequestHandler):
                     caller_cookie = USER_COOKIE if caller.get("is_user_admin") else ADMIN_COOKIE
                     preferred = cookies[caller_cookie].value
                     revoked = []
+                    private_overrides = {user["id"] for user in st["users"] if "multi_device_login" in user}
                     for field in SESSION_FIELDS.values():
                         sessions = st[field]
-                        retained = _retain_one_session(sessions, preferred, now)
+                        excluded = {key: value for key, value in sessions.items()
+                                    if field == "user_sessions" and value["uid"] in private_overrides}
+                        retained = _retain_one_session({key: value for key, value in sessions.items()
+                                                        if key not in excluded}, preferred, now) | excluded
                         revoked.extend(sessions.keys() - retained.keys())
                         st[field] = retained
                     st["multi_device_login"] = enabled

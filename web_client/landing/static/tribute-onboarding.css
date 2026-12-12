@@ -58,7 +58,7 @@
 
 /* ===== STAGE 0: NATURAL TEXTURED PAPER ENVELOPE ===== */
 .trb-env-scene {
-  --trb-open-ms: 2400;
+  --trb-open-ms: 2000;
   --trb-paper-delay: .58s;
   position: relative;
   z-index: 2;
@@ -95,7 +95,7 @@
   position: relative;
   perspective: 1300px;
   cursor: pointer;
-  animation: trbEnvFlyIn 2.7s cubic-bezier(.35, .03, .27, 1) both;
+  animation: trbEnvFlyIn 2.3s cubic-bezier(.35, .03, .27, 1) both;
 }
 .trb-env-wrap.is-floating {
   animation: trbEnvFloat 3.8s ease-in-out infinite;
@@ -256,7 +256,7 @@
   align-items: center;
   gap: 14px;
   opacity: 0;
-  animation: trbFadeUp .8s ease-out 1.45s forwards;
+  animation: trbFadeUp .7s ease-out 1.2s forwards;
 }
 @keyframes trbCaptionDismiss {
   to { opacity: 0; transform: translate3d(0, 10px, 0); }
@@ -886,10 +886,6 @@
   .trb-invite-partner-top img { height: 72px; }
   .trb-invite-team-foot img { height: 56px; }
   .trb-team-logo { width: 56px; height: 56px; }
-}
-
-@media (max-width: 860px), (pointer: coarse) {
-  #landing-tribute-menu, #btn-replay-tribute { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
