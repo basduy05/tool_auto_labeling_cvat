@@ -1358,7 +1358,7 @@
         const host=$('image-list');
         host.querySelector('[data-active="true"]')?.setAttribute('data-active','false');
         host.querySelector('[data-image-id="'+CSS.escape(id)+'"]')?.setAttribute('data-active','true');
-        renderImage();$('review-section-scroll').scrollTop=0;syncReviewActions();rememberReview();
+        renderImage();$('review-section-scroll').scrollTop=0;$('viewer-recommendation-scroll').scrollTop=0;syncReviewActions();rememberReview();
         const next=S.order[S.order.indexOf(id)+1];
         if(next)original.then(()=>{
             if(epoch===S.pageEpoch&&key===contextKey())void fetchPreviewOriginal(datasetImage(S.dsId,next),'low');
@@ -1394,18 +1394,13 @@
             host.appendChild(card);
         }
     }
-    function setReportText(id,text){
-        const node=$(id);
-        node.textContent=text;
-        node.dataset.tip=text;
-        node.tabIndex=0;
-    }
     function renderImage(){const cur=S.cur;if(!cur)return;const r=cur.result;
         $('image-position').textContent='Ảnh '+(S.order.indexOf(cur.image_id)+1)+' / '+S.order.length+' · '+cur.item.image.width+' × '+cur.item.image.height;
         $('review-frame-panel').hidden=false;
         $('outcome').dataset.outcome=r?.outcome || '';$('outcome').textContent=r?
             (METHODS[r.scoring_method] || 'Đánh giá')+' · '+aceOutcomeText(r):'Chưa xử lý ảnh này. Mở Chấm điểm và chọn Ảnh đang mở.';
         $('review-save').hidden=!r;
+        $('viewer-recommendation').hidden=!r;
         $('btn-save-draft').disabled=!r||!cur.draft?.route||S.busy;
         $('btn-save-next').disabled=$('btn-save-draft').disabled;
         const hasNext=Boolean(nextReviewImage());
@@ -1414,9 +1409,9 @@
         $('save-menu').inert=$('btn-save-draft').disabled;
         if(r){const d=r.decision,dr=cur.draft;$('badge').dataset.route=d.route || 'none';$('badge').textContent=aceRouteBadge(d).replace('Đề xuất:','Gợi ý ban đầu:');
             const geometryKeys=new Set(d.boxes.map(b=>JSON.stringify([b.class_name,b.xyxy]))),duplicates=d.boxes.length-geometryKeys.size;
-            setReportText('why',aceRouteWhy(d));setReportText('warning',(duplicates?
+            $('why').textContent=aceRouteWhy(d);$('warning').textContent=(duplicates?
                 'Nhãn gốc có '+duplicates+' box trùng lớp và tọa độ, chồng khít nên khó thấy trên ảnh. ':'')+
-                'Báo cáo điểm và công sửa thuộc nhãn gốc trước khi sửa/lọc; model có thể sai hoặc bỏ sót.');
+                'Báo cáo điểm và công sửa thuộc nhãn gốc trước khi sửa/lọc; model có thể sai hoặc bỏ sót.';
             renderCards(r);
             const effortOptions={effortLabel:d.effort_label,available:aceIsScored(r)&&!d.auto_blocked,empty:!d.boxes.length};
             for(const id of ['image-effort-level','report-image-effort']){
@@ -1427,7 +1422,7 @@
             compactEffort.tabIndex=0;
             compactEffort.querySelector('strong').removeAttribute('title');
             $('report-image-name').textContent=cur.item.image.file_name;
-            setReportText('metrics',logic.metricsText(r));
+            $('metrics').textContent=logic.metricsText(r);
             const countsText=logic.countsText(r,dr);
             for(const n of document.querySelectorAll('#route-cards [data-route]')){
                 const selected=dr.route===n.dataset.route;

@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=59">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=60">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -291,10 +291,30 @@
           <section id="sec-image" class="review-area" hidden>
             <div class="image-heading"><div><h2 id="img-title" hidden></h2><span id="image-position" class="note" hidden></span></div></div>
               <div class="viewer card">
+                <div class="viewer-status">
+                  <p id="preview-caption" class="preview-note"></p>
+                  <div class="legend"><span class="send"><i data-ic="dot-green"></i> Giữ</span><span class="review"><i data-ic="dot-amber"></i> Cần xem</span><span class="exclude"><i data-ic="dot-red"></i> Không dùng</span><span class="missing"><i data-ic="box-dashed"></i> Nghi thiếu</span></div>
+                </div>
                 <div id="canvas-wrap"><div id="canvas"></div></div>
-                <div class="viewer-toolbar"><div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div><div class="row"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div></div>
-                <div class="viewer-footer"><label><input id="show-labels" type="checkbox"> Hiện điểm</label><label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label><label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label><button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button></div>
-                <p id="preview-caption" class="preview-note"></p><div class="legend"><span class="send"><i data-ic="dot-green"></i> Giữ</span><span class="review"><i data-ic="dot-amber"></i> Cần xem</span><span class="exclude"><i data-ic="dot-red"></i> Không dùng</span><span class="missing"><i data-ic="box-dashed"></i> Nghi thiếu</span></div><p class="helper">Lăn chuột để zoom · kéo để di chuyển · chọn box bên phải để xem riêng.</p>
+                <div class="viewer-toolbar">
+                  <div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div>
+                  <div class="viewer-options" role="group" aria-label="Hiển thị box">
+                    <label><input id="show-labels" type="checkbox"> Hiện điểm</label>
+                    <label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label>
+                    <label><input id="show-excluded" type="checkbox"> Hiện box chưa chọn gửi</label>
+                    <button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button>
+                  </div>
+                  <div class="row viewer-zoom"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div>
+                </div>
+                <div id="viewer-recommendation" class="viewer-recommendation" hidden>
+                  <div id="viewer-recommendation-scroll" class="viewer-recommendation-scroll" role="region" aria-labelledby="viewer-recommendation-title" tabindex="0">
+                    <div class="recommendation"><strong id="viewer-recommendation-title">Gợi ý cho ảnh này</strong><span id="badge" class="badge"></span></div>
+                    <p id="why"></p>
+                    <p id="warning"></p>
+                    <p id="metrics"></p>
+                  </div>
+                  <button type="button" class="studio-image-report-details" data-studio-report="image" aria-label="Chi tiết đánh giá ảnh" aria-haspopup="dialog" aria-controls="studio-report-dialog"><i data-ic="scroll"></i> Chi tiết ảnh</button>
+                </div>
               </div>
           </section>
           </div>
@@ -424,8 +444,8 @@
               </div>
             </details>
             <div class="studio-report-links dataset-report-links">
-              <button type="button" data-studio-report="effort" aria-haspopup="dialog" aria-controls="studio-report-dialog">Công sửa trên nhãn gốc</button>
-              <button type="button" id="class-report-panel" data-studio-report="classes" aria-haspopup="dialog" aria-controls="studio-report-dialog" hidden>Báo cáo theo lớp</button>
+              <button type="button" data-studio-report="effort" aria-label="Công sửa trên nhãn gốc" aria-haspopup="dialog" aria-controls="studio-report-dialog"><i data-ic="clipboard"></i> Công sửa nhãn gốc</button>
+              <button type="button" id="class-report-panel" data-studio-report="classes" aria-haspopup="dialog" aria-controls="studio-report-dialog" hidden><i data-ic="scroll"></i> Báo cáo theo lớp</button>
             </div>
           </div>
           <div id="review-data-summary">
@@ -433,17 +453,9 @@
             <p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
           </div>
           <section id="studio-report-image" hidden>
-            <div class="studio-image-report-heading">
-              <h3>Thông số ảnh đang mở</h3>
-              <button type="button" class="studio-image-report-details" data-studio-report="image" aria-label="Chi tiết đánh giá ảnh" aria-haspopup="dialog" aria-controls="studio-report-dialog"><i data-ic="scroll"></i> Chi tiết</button>
-            </div>
+            <h3 class="studio-image-report-heading">Thông số ảnh đang mở</h3>
             <div id="image-effort-level"></div>
             <div id="scorecards" class="scorecards"></div>
-            <div class="image-recommendation">
-              <div class="recommendation"><strong>Gợi ý cho ảnh này</strong><span id="badge" class="badge"></span></div>
-              <p id="why"></p><p id="warning" class="helper"></p>
-            </div>
-            <p id="metrics" class="helper"></p>
           </section>
         </div>
       </div>
@@ -657,7 +669,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=38"></script>
+<script src="/m31/ace/app/app.js?v=39"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>
