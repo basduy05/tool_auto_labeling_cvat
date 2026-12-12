@@ -73,8 +73,6 @@
   }
 
   function manual(kind) {
-    const menu = $('profile-dd');
-    if (menu && !menu.hidden) $('profile-btn').click();
     const current = window.acvStudioContext?.() || {};
     open(kind, kind === 'error' && lastError?.tab === current.tab ? lastError : current);
   }

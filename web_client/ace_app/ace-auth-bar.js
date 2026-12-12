@@ -53,6 +53,7 @@
   const profMenu = $('profile-menu');
   const profBtn = $('profile-btn');
   const profDd = $('profile-dd');
+  let profileActionSelected = false;
   function setProfileDropdown(open) {
     if (profDd) profDd.hidden = !open;
     if (profBtn) profBtn.setAttribute('aria-expanded', String(open));
@@ -69,9 +70,17 @@
       else closeDropdown();
     });
     profDd.addEventListener('click', (event) => {
-      if (!setupRequired || event.target.closest('#btn-open-settings')) return;
-      event.preventDefault();
-      event.stopPropagation();
+      const action = event.target.closest('button');
+      if (setupRequired) {
+        if (action?.id === 'btn-open-settings') return;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (!action || action.disabled) return;
+      profileActionSelected = true;
+      closeDropdown();
+      profBtn.focus({ preventScroll: true });
     }, true);
     document.addEventListener('click', (e) => {
       if (profMenu && !profMenu.contains(e.target)) closeDropdown();
@@ -952,7 +961,7 @@
   function showStudioReplay(user) {
     const button = $('btn-replay-tribute');
     const note = $('studio-tribute-replay-note');
-    if (!button || button.hidden || !note) return false;
+    if (profileActionSelected || !button || button.hidden || !note) return false;
     try {
       const key = 'acv_studio_letter_replay_hint_' + user.id;
       if (localStorage.getItem(key)) return false;
