@@ -1972,19 +1972,22 @@ main { padding: 4px 0 24px; }
   box-shadow: 2.5px 2.5px 0 var(--ink);
 }
 
-.workspace.review-workspace { grid-template-columns: minmax(0, 1.72fr) minmax(335px, 1fr); gap: 16px; }
+.workspace.review-workspace { grid-template-columns: minmax(0, 1.5fr) minmax(335px, 1fr); gap: 16px; }
 .review-left, .review-side { min-width: 0; }
 .review-side .review-toolbar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  align-items: stretch;
   gap: 8px;
 }
-.review-side .review-toolbar .studio-menu { width: 100%; }
-.review-side .review-toolbar .studio-menu-toggle { width: 100%; justify-content: center; }
+.review-toolbar > .studio-menu .studio-menu-toggle { width: 100%; height: 100%; justify-content: center; }
+.review-toolbar .save-actions > button { min-width: 0; padding-inline: 7px; font-size: 13px; line-height: 1.25; }
+.review-toolbar .save-actions > button:has(+ .save-menu:not([hidden])) { border-start-end-radius: 0; border-end-end-radius: 0; }
+.review-toolbar .save-menu .studio-menu-toggle { padding-inline: 8px; border-inline-start: 0; }
 .review-side .dataset-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .review-side .dataset-stat { padding: 9px 10px; }
 .review-side .dataset-effort { padding: 12px 14px; }
-.review-left #canvas-wrap { min-height: clamp(280px, 40vw, 540px); }
+.review-left #canvas-wrap { min-height: clamp(280px, 38vw, 510px); }
 @media (max-width: 1160px) {
   .review-source-inline { grid-column: 1 / -1; flex-wrap: wrap; }
 }
@@ -2301,6 +2304,9 @@ button.profile-presence[inert] { display: none; }
 .studio-report-rail h2 { margin: 0; font-size: 15px; }
 .studio-report-body { min-height: 0; overflow: auto; overscroll-behavior-y: contain; overflow-wrap: anywhere; padding: 10px; }
 .studio-report-body .dataset-stats, .studio-report-body .scorecards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.studio-report-body .dataset-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.studio-report-body .dataset-stat { padding: 8px; }
+.studio-report-body .dataset-stat span { display: block; }
 .studio-report-body #export-menu .studio-menu-panel { inset-inline: 0 auto; }
 .studio-report-links { display: grid; gap: 8px; }
 .studio-report-links button { text-align: left; background: var(--cream); }

@@ -10,22 +10,46 @@ app_file: app.py
 pinned: false
 ---
 
-# AutoCVAT · PAL / BBox
+# AutoCVAT Studio · M31 × PAL
 
 <!-- autocvat-release:start -->
 **Phiên bản hiện tại** `v2.23.2` · **Gói tải từ Actions** `AutoCVAT_Extension_v2.23.2.zip`
 <!-- autocvat-release:end -->
 
-Tool tập trung vào **pre-label BBox → preview → xác nhận ghi CVAT**, kiểm định dữ liệu/chất lượng và đầu ra PAL theo kế hoạch nhóm.
+**Team A-005 · Crack The Egg** xây dựng AutoCVAT Studio để kiểm tra và duyệt nhãn hộp giới hạn trước khi gửi sang CVAT. Người dùng chọn bộ demo hoặc nhập ảnh và nhãn, chấm bằng PAL5, xem gợi ý sửa từng box, lưu bản nháp và xác nhận đích gửi. Kho mã cũng chứa extension Chrome cho CVAT, cùng mã và tài liệu nghiên cứu **M31 × PAL** cho chọn ảnh active learning và ước lượng công sửa.
+
+## Hồ sơ dự án
+
+| Hạng mục | Tài liệu |
+| --- | --- |
+| Mã nguồn chính | Nhánh `main`; các điểm vào và hướng dẫn chạy ở bên dưới |
+| Sơ đồ kiến trúc | [Cấu trúc hệ thống và luồng xử lý](docs/architecture/Architecture.md) |
+| Đặc tả và thiết kế | [Yêu cầu, trạng thái dữ liệu, phân quyền và quy tắc xử lý](docs/specification/Studio_Specification.md) |
+| Tài liệu kiểm thử | [Ma trận kiểm thử, bằng chứng và kịch bản nghiệm thu](docs/testing/Studio_Test_Plan.md) |
+| Nhật ký tuần | [Mốc triển khai và commit đối chiếu](docs/project/Weekly_Logs.md) |
+
+## Các phần của sản phẩm
+
+| Phần | Chức năng |
+| --- | --- |
+| Trang giới thiệu `/home` | Tổng quan M31 × PAL, QR, sơ đồ và hướng dẫn |
+| Studio `/studio` | Chọn dữ liệu → Nhập dữ liệu → Đánh giá & duyệt → Gửi sang CVAT; báo cáo và lịch sử chấm |
+| Quản trị `/admin` | Tài khoản và quyền truy cập, nhật ký, hàng đợi, phản hồi, cấu hình và sao lưu |
+| Extension Chrome | Công cụ BBox trong CVAT, giao tiếp với backend cục bộ |
+| M31 × PAL | Hợp đồng S1–S4, chia tập chống rò rỉ và công cụ thử nghiệm offline |
+
+[Mở AutoCVAT Studio trên Hugging Face](https://basduy05-autocvat-cracktheegg.hf.space/studio)
 
 - [Kế hoạch PAL và phân công đã chốt](reports/plans/Ke_Hoach_Cai_Thien_v2.23_PAL_Chot_Phan_Cong.md)
 - [Hợp đồng S1–S4 và 20 ảnh giả lập](docs/m31/PAL_Data_Contract_v1.md)
 - [Bản đồ code](docs/architecture/Code_Map.md) · [Hướng dẫn chạy/build/test](docs/runbooks/Develop_and_Verify.md)
 - [Những gì đã sắp xếp, gỡ và kiểm tra](reports/refactor/IMPLEMENTATION.md)
 
-## Vị trí file sau khi gom thư mục
+## Cấu trúc kho mã
 
-- `autocvat/`: backend; `web_client/` và `extension/`: nguồn giao diện.
+- `autocvat/`: FastAPI, dịch vụ Studio, CVAT, chấm điểm và lưu trữ. `app.py` là điểm vào trên Space.
+- `web_client/ace_app/`: giao diện Studio; `web_client/landing/`: trang giới thiệu và quản trị.
+- `web_client/src/` và `extension/`: nguồn widget và extension. `m31_core/`, `m31/` và `tools/`: mã nghiên cứu, hợp đồng và công cụ chạy.
 - `tools/windows/`: cài đặt, kiểm tra môi trường và launcher ẩn; file mở server vẫn ở gốc.
 - `tools/cli/auto_cvat.py`: CLI xuất annotation cũ; cấu hình ở `configs/auto_cvat.yaml`.
 - `requirements/`: runtime, PAL và dependency nghiên cứu; `pip install -r requirements.txt` vẫn dùng được.
@@ -107,3 +131,5 @@ node tests/contract/bbox_widget.cjs
 ```
 
 Danh sách đầy đủ các kiểm tra đã chạy nằm trong [báo cáo triển khai](reports/refactor/IMPLEMENTATION.md). Các kiểm tra nghiên cứu cần dữ liệu/weights thật phải chạy riêng; không sửa hash guard để vượt lỗi thiếu artifact.
+
+Trước khi thay đổi cấu hình lưu trữ hoặc dựng lại Space, xem [runbook sao lưu](docs/runbooks/AutoCVAT_Backup.md). Model, dữ liệu thật, ZIP sao lưu và cấu hình bí mật được cấp theo môi trường triển khai.
