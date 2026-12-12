@@ -89,6 +89,15 @@ def bind(_autocvat):
                 return await call_next(request)
             finally:
                 DS.demo_actor.reset(token)
+        # Only intake screens and file previews may resolve an unpublished dataset.
+        if re.fullmatch(r"/m31/ace/ds/[^/]+/(inputs(?:/[^/]+)?|image/[^/]+)", path):
+            identity = await dataset_identity(request)
+            request.state.dataset_identity = identity
+            token = DS.intake_owner.set(identity[0] or "local-intake")
+            try:
+                return await call_next(request)
+            finally:
+                DS.intake_owner.reset(token)
         return await call_next(request)
 
     def fail(err: AR.ReviewError):
@@ -309,10 +318,31 @@ def bind(_autocvat):
         if form.get("validate_input") != "1":
             return await call(DS.create_dataset, repo_root, profile, files, name, owner=owner)
         demo_source = form.get("demo_source")
-        created = await call(DS.create_dataset, repo_root, profile, files, name, strict_input=True, owner=owner,
-                             demo_source=demo_source if demo_source in DS.SAMPLES else None)
-        created["inputs"] = await call(DS.input_details, repo_root, created["dataset"]["dataset_id"], owner=owner, is_admin=is_admin)
-        return created
+        pending = form.get("pending_intake") == "1"
+        if pending:
+            owner = owner or "local-intake"
+        token = DS.intake_owner.set(owner if pending else None)
+        try:
+            created = await call(DS.create_dataset, repo_root, profile, files, name, strict_input=True, owner=owner,
+                                 demo_source=demo_source if demo_source in DS.SAMPLES else None, pending_intake=pending)
+            created["inputs"] = await call(DS.input_details, repo_root, created["dataset"]["dataset_id"], owner=owner, is_admin=is_admin)
+            return created
+        finally:
+            DS.intake_owner.reset(token)
+
+    @app.post("/m31/ace/ds/{dataset_id}/intake/finish")
+    async def ace_ds_finish_intake(dataset_id: str, request: _autocvat.Request):
+        owner, _ = await dataset_identity(request)
+        async with input_locks[dataset_id]:
+            await call(DS.finish_intake, repo_root, dataset_id, owner or "local-intake")
+        return {"finished": True}
+
+    @app.delete("/m31/ace/ds/{dataset_id}/intake")
+    async def ace_ds_cancel_intake(dataset_id: str, request: _autocvat.Request):
+        owner, _ = await dataset_identity(request)
+        async with input_locks[dataset_id]:
+            await call(DS.cancel_intake, repo_root, dataset_id, owner or "local-intake")
+        return {"cancelled": True}
 
     @app.get("/m31/ace/ds")
     async def ace_ds_list(request: _autocvat.Request):
@@ -363,7 +393,7 @@ def bind(_autocvat):
     @app.get("/m31/ace/ds/{dataset_id}/inputs")
     async def ace_ds_inputs(dataset_id: str, request: _autocvat.Request):
         owner, is_admin = await dataset_identity(request)
-        return await call(DS.input_details, repo_root, dataset_id, owner=owner, is_admin=is_admin)
+        return await call(DS.input_details, repo_root, dataset_id, owner=owner or DS.intake_owner.get(), is_admin=is_admin)
 
     @app.put("/m31/ace/ds/{dataset_id}/inputs")
     async def ace_ds_update_inputs(dataset_id: str, request: _autocvat.Request):
@@ -378,6 +408,7 @@ def bind(_autocvat):
         async with input_locks[dataset_id]:
             if any(job["dataset_id"] == dataset_id and job["status"] in ACTIVE for job in queue.jobs.values()):
                 fail(DS._err(409, "DS_INPUT_BUSY", "Bộ dữ liệu đang có lượt chấm điểm. Chờ lượt chấm kết thúc hoặc hủy trước khi cập nhật."))
+            owner = owner or DS.intake_owner.get()
             changes = await call(DS.update_inputs, repo_root, dataset_id, str(form.get("name") or ""), files,
                                  keep_images, keep_labels, str(form.get("revision") or ""), owner=owner, is_admin=is_admin)
             updated = await call(DS.summary, repo_root, dataset_id)

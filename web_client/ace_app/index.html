@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=32">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=33">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -153,9 +153,6 @@
           <label>Tên bộ dữ liệu<input id="dataset-name" type="text" maxlength="120" placeholder="Nhập tên bộ dữ liệu" required></label>
           <div class="row">
             <button id="btn-change-input" data-action type="button">Chọn lại tệp</button>
-            <button id="btn-add-input" data-action type="button" hidden>Thêm tệp / ZIP</button>
-            <button id="btn-add-input-folder" data-action type="button" hidden>Thêm thư mục</button>
-            <button id="btn-change-labels" data-action type="button" hidden>Thay tệp nhãn</button>
             <button id="btn-upload" data-action type="submit" class="primary" disabled><i data-ic="check"></i> Xác nhận dữ liệu</button>
           </div>
         </form>
@@ -167,14 +164,20 @@
           <p id="upload-progress-label" class="note" role="status"></p>
         </div>
         <div id="dataset-input-summary" class="upload-inputs" hidden>
-          <section class="upload-input"><h3>1. Image <span>Ảnh</span></h3>
+          <section class="upload-input"><div class="dataset-edit-heading">
+            <h3>1. Image <span>Ảnh</span></h3>
+            <button id="btn-edit-images" data-action type="button" title="Sửa ảnh" aria-label="Sửa ảnh" hidden><i data-ic="edit"></i></button>
+          </div>
             <button id="dataset-image-card" class="dataset-input-card" type="button" aria-haspopup="dialog" disabled>
               <img id="dataset-cover" alt="" hidden>
               <strong id="dataset-image-total">0 ảnh</strong>
               <span class="dataset-card-hint">Nhấn vào để xem ảnh</span>
             </button>
           </section>
-          <section id="dataset-label-section" class="upload-input"><h3>2. Annotation <span>Nhãn · tùy chọn</span></h3>
+          <section id="dataset-label-section" class="upload-input"><div class="dataset-edit-heading">
+            <h3>2. Annotation <span>Nhãn · tùy chọn</span></h3>
+            <button id="btn-edit-labels" data-action type="button" title="Sửa nhãn" aria-label="Sửa nhãn" hidden><i data-ic="edit"></i></button>
+          </div>
             <button id="dataset-label-card" class="dataset-input-card dataset-label-card" type="button" aria-haspopup="dialog" hidden>
               <span class="dataset-label-metrics">
                 <span><strong id="dataset-label-total">0</strong><span>Lớp</span></span>
@@ -190,7 +193,6 @@
         </div>
         <div id="dataset-input-checks" class="dataset-input-checks" role="status" hidden></div>
         <div class="row dataset-confirmed-actions" id="dataset-confirmed-actions" hidden>
-          <button id="btn-edit-input" data-action type="button"><i data-ic="edit"></i> Cập nhật dữ liệu</button>
           <button id="btn-review-dataset" data-action type="button" class="primary">Sang bước 2 <i data-ic="arrow-r"></i></button>
         </div>
       </section>
@@ -472,11 +474,27 @@
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <dialog id="dataset-files-dialog" class="review-dialog" aria-labelledby="dataset-files-title">
-  <div class="section-heading"><h2 id="dataset-files-title">Tệp đã chọn</h2><form class="row" method="dialog"><button id="dataset-preview-replace" type="button" hidden>Thay tệp nhãn</button><button type="submit">Đóng</button></form></div>
+  <div class="section-heading dataset-preview-heading">
+    <h2 id="dataset-files-title">Tệp đã chọn</h2>
+    <div class="row">
+      <details class="studio-menu" id="dataset-preview-add" data-studio-menu hidden>
+        <summary class="studio-menu-toggle" title="Thêm ảnh hoặc nhãn" aria-label="Thêm tệp"><i data-ic="plus"></i></summary>
+        <div class="studio-menu-panel">
+          <button id="dataset-preview-add-files" data-action type="button">Tệp / ZIP</button>
+          <button id="dataset-preview-add-folder" data-action type="button">Thư mục</button>
+        </div>
+      </details>
+      <button id="dataset-preview-select" data-action type="button" aria-pressed="false" hidden><i data-ic="check"></i> <span>Chọn</span></button>
+      <button id="dataset-preview-delete" data-action type="button" class="danger remove-preview" title="Xóa ảnh đã chọn" aria-label="Xóa ảnh đã chọn" hidden><i data-ic="x-circle"></i></button>
+      <form method="dialog"><button type="submit" title="Đóng" aria-label="Đóng"><i data-ic="x-circle"></i></button></form>
+    </div>
+  </div>
+  <input id="dataset-preview-files" type="file" multiple hidden>
+  <input id="dataset-preview-folder" type="file" webkitdirectory multiple hidden>
   <p><mark id="dataset-preview-label-totals" class="dataset-file-label-count" hidden></mark></p>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=16"></script>
+<script src="/m31/ace/app/app.js?v=17"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=31"></script>
 </body>
 </html>
