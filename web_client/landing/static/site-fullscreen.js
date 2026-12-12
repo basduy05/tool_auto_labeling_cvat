@@ -60,7 +60,11 @@
          !['Enter', ' '].includes(event.key) ||
          event.target.closest?.('button, summary, input, textarea, select, [contenteditable]'))) return;
     if (button.contains(event.target)) return;
-    void enterFullscreen();
+    // Keep the activation available to the clicked control first (for example, a file picker).
+    // Capture still notices controls that stop the event before it reaches window on bubble.
+    setTimeout(() => {
+      if (!leaving && !windowed && navigator.userActivation?.isActive) void enterFullscreen();
+    }, 0);
   }
 
   button.addEventListener('click', async () => {
@@ -93,7 +97,7 @@
 
   readPreference();
   updateButton();
-  window.addEventListener('click', autoEnter);
-  window.addEventListener('keydown', autoEnter);
+  window.addEventListener('click', autoEnter, true);
+  window.addEventListener('keydown', autoEnter, true);
   if (!windowed && navigator.userActivation?.isActive) void enterFullscreen();
 })();
