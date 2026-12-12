@@ -330,6 +330,7 @@
     let intakeStage='idle';
     let chosenFiles=[];
     let savedIntake;
+    let resumeIntakeId;
     let pendingIntakeId;
     let intakeValidationShown=false;
     let editSource;
@@ -467,26 +468,39 @@
             if(action!=='continue'&&action!=='restart')return;
         }
         if(!(await dirtyAllowed()))return;
+        if(action){
+            const loader=$('review-opening-dialog');
+            $('review-opening-dataset').textContent=row.name;
+            const updateStatus=text=>{$('review-opening-status').textContent=text;};
+            updateStatus('Đang tải bộ dữ liệu…');
+            loader.showModal();
+            try{
+                await openDataset(row.dataset_id,{discardConfirmed:true,resume:action==='continue'?progress:null,onOpening:updateStatus});
+                resetIntake();
+                resumeIntakeId=row.dataset_id;
+            }finally{loader.close();}
+            return;
+        }
         message('Đang nạp dữ liệu…',false,{persist:true});
         const data=await api(DS_API+'/'+row.dataset_id+'/inputs');
+        setSavedIntake(data);
+        message('Đã nạp dữ liệu.');
+        goStep('import');
+    }
+    function setSavedIntake(data){
         resetIntake();
         savedIntake=data;
         $('dataset-name').value=data.name;
         intakeStage='saved';
         paintIntake();
-        message('Đã nạp dữ liệu.');
-        if(action){
-            await openDataset(row.dataset_id,{discardConfirmed:true,resume:action==='continue'?progress:null});
-            return;
-        }
-        goStep('import');
     }
+    $('review-opening-dialog').addEventListener('cancel',event=>event.preventDefault());
     async function deleteLibraryDataset(row){
         if(!(await window.acvConfirm('Xóa “'+row.name+'” khỏi thư viện?',{title:'Xóa bộ dữ liệu',okText:'Xóa bộ dữ liệu',danger:true})))return;
         await api(DS_API+'/'+row.dataset_id,{method:'DELETE'});
         previewOriginals.clear();
         writeReviewProgress(row.dataset_id,null);
-        if(savedIntake?.dataset_id===row.dataset_id)resetIntake();
+        if(savedIntake?.dataset_id===row.dataset_id||resumeIntakeId===row.dataset_id)resetIntake();
         if(S.dsId===row.dataset_id){
             S.cur?.viewport?.destroy();
             Object.assign(S,{dsId:null,summary:null,cur:null,plan:null,transfer:null,journal:null,order:[]});
@@ -559,7 +573,7 @@
         chosenFiles=[];
         paintChosenFileArt([]);
         S.files={image:[],annotation:[]};
-        intakeStage=stage;savedIntake=null;editSource=null;
+        intakeStage=stage;savedIntake=null;resumeIntakeId=null;editSource=null;
         intakeCheck=null;annotationSummary=null;intakeValidationShown=false;pendingIntakeId=null;
         $('dataset-name').value='';
         $('dataset-save-progress').hidden=true;
@@ -1042,7 +1056,7 @@
             paintIntake();
         }
     }
-    async function openDataset(id,{discardConfirmed=false,activate=true,resume=null}={}){
+    async function openDataset(id,{discardConfirmed=false,activate=true,resume=null,onOpening}={}){
         if(!id)throw Error('Chưa chọn bộ dữ liệu.');
         if(!discardConfirmed&&!(await dirtyAllowed()))return;
         stopFramePlayback();resetReviewHistory();
@@ -1068,7 +1082,16 @@
         S.summary=configuredSummary;
         previousChoice=[source(),selectedMethod(),pipeline()];
         resetReviewHistory();renderDataset();
-        if(activate)goStep('review');
+        if(activate&&!onOpening)goStep('review');
+        if(S.order.length){
+            const resumeId=resume?.imageId;
+            const hasResumeImage=S.order.includes(resumeId);
+            onOpening?.(hasResumeImage?'Đang tải ảnh và khôi phục tiến trình duyệt…':'Đang tải ảnh đầu tiên…');
+            await openImage(hasResumeImage?resumeId:S.order[0],true,hasResumeImage?resume.draft:null);
+            if(onOpening)await S.cur?.original;
+            if(resumeId&&!hasResumeImage)message('Ảnh bạn đang làm không còn trong danh sách. Đã mở ảnh đầu tiên.',true);
+        }
+        if(activate&&onOpening)goStep('review');
         const stored=localStorage.getItem('ace_web_transfer_'+id);
         if(stored){try{S.transfer=JSON.parse(stored);
             $('cvat-token').value='';$('cvat-url').value=S.transfer.cvat_url;$('cvat-org').value=S.transfer.organization || '';
@@ -1077,12 +1100,6 @@
             const j=await api('/m31/ace/ds/'+id+'/cvat/journal/'+S.transfer.plan_id);showJournal(j);
             if(!['verified','undone','failed'].includes(j.phase))message('Lần gửi trước cần đối soát. Mở bước Gửi sang CVAT và nhập lại token để kiểm tra.',true);}
             catch(error){message('Có thông tin lần gửi trước; hãy đối soát trước khi gửi tiếp.',true);}}
-        if(S.order.length){
-            const resumeId=resume?.imageId;
-            const hasResumeImage=S.order.includes(resumeId);
-            await openImage(hasResumeImage?resumeId:S.order[0],true,hasResumeImage?resume.draft:null);
-            if(resumeId&&!hasResumeImage)message('Ảnh bạn đang làm không còn trong danh sách. Đã mở ảnh đầu tiên.',true);
-        }
     }
     async function reloadSummary(){const key=contextKey();const r=await api('/m31/ace/ds/'+S.dsId+'?'+summaryQuery());
         if(contextKey()!==key)return;S.summary=r;renderDataset();}
@@ -2184,6 +2201,11 @@
             if(!await cancelIntake(step))return;
         }else{
             if(S.step==='review'&&!await dirtyAllowed())return;
+            if(step==='import'&&resumeIntakeId){
+                message('Đang tải thông tin bộ dữ liệu…',false,{persist:true});
+                setSavedIntake(await api(DS_API+'/'+resumeIntakeId+'/inputs'));
+                message('');
+            }
             goStep(step);
         }
     }

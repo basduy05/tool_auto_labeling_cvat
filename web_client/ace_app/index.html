@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=60">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=61">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -639,6 +639,14 @@
     </div>
   </form>
 </dialog>
+<dialog id="review-opening-dialog" class="review-dialog review-resume-dialog" aria-labelledby="review-opening-title" aria-describedby="review-opening-dataset">
+  <div class="section-heading"><h2 id="review-opening-title"><i data-ic="history"></i> Đang mở bộ dữ liệu</h2></div>
+  <p id="review-opening-dataset" class="note"></p>
+  <div class="dataset-save-progress">
+    <progress aria-label="Đang mở phiên duyệt ảnh"></progress>
+    <p id="review-opening-status" role="status"></p>
+  </div>
+</dialog>
 <dialog id="dataset-files-dialog" class="review-dialog" aria-labelledby="dataset-files-title">
   <div class="section-heading dataset-preview-heading">
     <h2 id="dataset-files-title">Tệp đã chọn</h2>
@@ -669,7 +677,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=39"></script>
+<script src="/m31/ace/app/app.js?v=40"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>
