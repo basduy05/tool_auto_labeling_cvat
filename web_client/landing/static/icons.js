@@ -208,6 +208,14 @@
       btnOk.textContent = okLabel;
       btnOk.onclick = () => finish(true);
       foot.appendChild(btnOk);
+      if (mode === 'confirm' && opts.alternateText) {
+        const alternate = document.createElement('button');
+        alternate.type = 'button';
+        alternate.className = 'acv-dlg-btn is-primary';
+        alternate.textContent = opts.alternateText;
+        alternate.onclick = () => finish('alternate');
+        foot.appendChild(alternate);
+      }
       box.appendChild(head);
       box.appendChild(msg);
       if (opts.details?.length) {

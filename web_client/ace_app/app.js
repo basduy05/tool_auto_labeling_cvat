@@ -278,7 +278,18 @@
         window.scrollTo({top:0,behavior:'instant'});}
     async function dirtyAllowed(){
         if(!S.cur?.draft?.dirty)return true;
-        const accepted=await window.acvConfirm('Bản nháp ảnh hiện tại chưa lưu. Bỏ thay đổi?', { title: 'Chưa lưu bản nháp', okText: 'Bỏ thay đổi', danger: true });
+        const accepted=await window.acvConfirm('Bạn muốn lưu bản nháp của ảnh này trước khi tiếp tục?', {
+            title:'Chưa lưu bản nháp',okText:'Bỏ thay đổi',alternateText:'Lưu bản nháp',danger:true,safeFocus:true,
+        });
+        if(accepted==='alternate'){
+            if(S.busy){
+                try{return await saveDraft();}
+                catch(error){report(error,'Lưu bản nháp');return false;}
+            }
+            let saved=false;
+            await run(async()=>{saved=await saveDraft();},'Lưu bản nháp');
+            return saved;
+        }
         if(accepted)rememberReview({discardDraft:true});
         return accepted;
     }
@@ -2247,11 +2258,10 @@
         }
         void run(async()=>{
             if(S.step==='review'&&step==='import'){
-                const accepted=await window.acvConfirm(S.cur?.draft?.dirty?
-                    'Quay về Bước 1 và bỏ những thay đổi chưa lưu của ảnh hiện tại?':
-                    'Quay về Bước 1 để xem lại bộ dữ liệu?',{
-                    title:'Quay về Bước 1',okText:'Quay về',safeFocus:true
-                });
+                const accepted=S.cur?.draft?.dirty?await dirtyAllowed():
+                    await window.acvConfirm('Quay về Bước 1 để xem lại bộ dữ liệu?',{
+                        title:'Quay về Bước 1',okText:'Quay về',safeFocus:true
+                    });
                 if(accepted){
                     if(S.cur?.draft?.dirty)await openImage(S.cur.image_id,true);
                     goStep(step,{fromHistory:true});
