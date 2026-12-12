@@ -4,7 +4,7 @@
 
   const preferenceKey = 'acv_fullscreen_windowed';
   let windowed = false;
-  let wasFullscreen = false;
+  let enteredThisPage = false;
   let leaving = false;
   let attempting = false;
   const button = document.createElement('button');
@@ -45,6 +45,7 @@
     status.textContent = '';
     try {
       await root.requestFullscreen({ navigationUI: 'hide' });
+      enteredThisPage = true;
       if (manual) setWindowed(false);
     } catch {
       if (manual) status.textContent = 'Trình duyệt chưa cho phép bật toàn màn hình.';
@@ -54,7 +55,7 @@
   }
 
   function autoEnter(event) {
-    if (!event.isTrusted || windowed || !navigator.userActivation?.isActive) return;
+    if (!event.isTrusted || windowed || enteredThisPage || !navigator.userActivation?.isActive) return;
     if (event.type === 'keydown' &&
         (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
          !['Enter', ' '].includes(event.key) ||
@@ -63,7 +64,7 @@
     // Keep the activation available to the clicked control first (for example, a file picker).
     // Capture still notices controls that stop the event before it reaches window on bubble.
     setTimeout(() => {
-      if (!leaving && !windowed && navigator.userActivation?.isActive) void enterFullscreen();
+      if (!leaving && !windowed && !enteredThisPage && navigator.userActivation?.isActive) void enterFullscreen();
     }, 0);
   }
 
@@ -81,17 +82,12 @@
     }
   });
 
-  document.addEventListener('fullscreenchange', () => {
-    const fullscreen = document.fullscreenElement === root;
-    if (wasFullscreen && !fullscreen && !leaving) setWindowed(true);
-    wasFullscreen = fullscreen;
-    updateButton();
-  });
+  document.addEventListener('fullscreenchange', updateButton);
   window.addEventListener('pagehide', () => { leaving = true; });
-  window.addEventListener('pageshow', () => {
+  window.addEventListener('pageshow', event => {
     leaving = false;
     readPreference();
-    wasFullscreen = document.fullscreenElement === root;
+    if (event.persisted) enteredThisPage = document.fullscreenElement === root;
     updateButton();
   });
 
