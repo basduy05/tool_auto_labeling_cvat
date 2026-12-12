@@ -3,9 +3,11 @@ import asyncio
 import logging
 import secrets
 import time
+from collections.abc import Mapping
 
 from autocvat.services import ace_dataset as DS, ace_review as AR, landing_core as LC, landing_updates as updates
 from autocvat.services.detector_execution import request_device
+from autocvat.services.scoring_diagnostics import clean_diagnostics, exception_diagnostics, safe_text
 
 QUEUE_LOG = "autocvat_qr:scoring_queue"
 ACTIVE = {"queued", "running", "cancelling"}
@@ -23,7 +25,8 @@ class ScoringQueue:
     def _metadata(self, dataset_id, ids, options):
         directory = DS.ds_dir(self.root, dataset_id)
         dataset = DS._read(directory / "dataset.json")
-        images = {i["image_id"]: i["file_name"] for i in dataset["images"]}
+        images = {i["image_id"]: {"id": i["image_id"], "name": i["file_name"],
+                                  "width": i.get("width"), "height": i.get("height")} for i in dataset["images"]}
         pending = list(images) if ids is None else ids
         if not pending or any(image_id not in images for image_id in pending):
             raise AR.ReviewError(400, "QUEUE_IMAGES_INVALID", "Chọn ảnh có trong bộ dữ liệu để chấm.")
@@ -48,7 +51,7 @@ class ScoringQueue:
         return {
             "dataset_id": dataset_id, "dataset": dataset.get("name") or dataset_id, "profile": profile,
             "source": source, "scoring_method": method, "prelabel_pipeline": pipeline, "model": model,
-            "images": [{"id": image_id, "name": images[image_id]} for image_id in pending],
+            "images": [images[image_id] for image_id in pending],
         }
 
     async def submit(self, owner, dataset_id, ids, options):
@@ -83,8 +86,7 @@ class ScoringQueue:
         except Exception:
             log.exception("Could not write scoring queue %s (%s)", job["id"], kind)
 
-    def _process(self, job, image, prefer_cpu, notify):
-        execution = {"prefer_cpu": prefer_cpu, "fallback": False, "device": None, "notify": notify}
+    def _process(self, job, image, execution):
         token = request_device.set(execution)
         try:
             return DS.process_item(self.root, job["dataset_id"], image["id"], job["source"],
@@ -101,7 +103,7 @@ class ScoringQueue:
                     return
                 job.update(status="running", started_at=time.time(), wait_ms=round((time.time() - job["created_at"]) * 1000))
                 await self._journal(job, "start", {k: job[k] for k in ("status", "started_at", "wait_ms")})
-                for image in job["images"]:
+                for image_number, image in enumerate(job["images"], 1):
                     if job["status"] != "running":
                         break
                     job.update(current=image, device=None, fallback=False, image_started_at=time.time())
@@ -112,12 +114,19 @@ class ScoringQueue:
                         job.update(device=device, fallback=fallback)
                         updates.publish("scoring_queue")
 
+                    execution = {
+                        "prefer_cpu": prefer_cpu, "device": None, "fallback": prefer_cpu, "stage": "prepare",
+                        "notify": lambda device, fallback: loop.call_soon_threadsafe(update_device, device, fallback),
+                    }
+                    diagnostic = {}
                     try:
-                        result = await self.call(self._process, job, image, prefer_cpu,
-                                                 lambda device, fallback: loop.call_soon_threadsafe(update_device, device, fallback))
+                        result = await self.call(self._process, job, image, execution)
+                        execution["stage"] = "classify_result"
                         compute = result.get("compute") or {}
-                        prefer_cpu = prefer_cpu or bool(compute.get("fallback"))
-                        stages = result.get("stages") or {}
+                        execution["device"] = compute.get("device") or execution["device"]
+                        execution["fallback"] = bool(compute.get("fallback") or execution["fallback"])
+                        raw_stages = result.get("stages") or {}
+                        stages = {name: value for name, value in raw_stages.items() if isinstance(value, Mapping)}
                         failure = next(((stage, item) for stage, item in stages.items()
                                         if item.get("status") in ("failed", "error")), None)
                         outcome = result.get("outcome")
@@ -126,20 +135,39 @@ class ScoringQueue:
                         stage, info = failure or ("scoring", stages.get("scoring") or {})
                         model = result.get("model") or {}
                         scorer = result.get("scorer") or {}
+                        reference = (result.get("assessment") or {}).get("reference") or {}
+                        diagnostic = {
+                            "stages": stages, "box_count": raw_stages.get("n_boxes"),
+                            "result_id": result.get("result_id"),
+                            "evaluator": reference.get("detector_name"),
+                            "reference_checkpoint": reference.get("checkpoint_sha256"),
+                            **(execution.get("failure") or {}),
+                        }
                         entry = {**image, "status": state, "outcome": outcome, "stage": stage,
                                  "error_code": (info.get("code") or outcome or "SCORING_FAILED") if state == "error" else None,
-                                 "detail": LC._clean_text(info.get("message"), 800),
-                                 "device": compute.get("device"), "fallback": compute.get("fallback", False),
+                                 "detail": safe_text(info.get("message"), 800),
                                  "checkpoint": model.get("checkpoint_sha256") or model.get("weights_sha256") or model.get("sha256"),
                                  "detector": model.get("name") or model.get("detector_id"),
                                  "estimator": scorer.get("estimator_id")}
                     except AR.ReviewError as error:
-                        entry = {**image, "status": "error", "error_code": error.code, "detail": str(error)}
-                    except Exception:
-                        log.exception("Scoring failed for %s (%s)", job["id"], image["id"])
-                        entry = {**image, "status": "error", "error_code": "QUEUE_SCORING_ERROR",
-                                 "detail": "Không chấm được ảnh. Xem nhật ký máy chủ để kiểm tra."}
-                    entry["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
+                        diagnostic = {**exception_diagnostics(error), "http_status": error.status}
+                        entry = {**image, "status": "error", "stage": execution["stage"],
+                                 "error_code": error.code, "detail": safe_text(str(error), 800)}
+                    except Exception as error:
+                        diagnostic = exception_diagnostics(error)
+                        log.error("Scoring failed for %s (%s) at %s: %s: %s [%s]",
+                                  job["id"], image["id"], execution["stage"], diagnostic["exception_type"],
+                                  safe_text(diagnostic["technical_detail"], 800), diagnostic["origin"])
+                        entry = {**image, "status": "error", "stage": execution["stage"],
+                                 "error_code": "QUEUE_SCORING_ERROR",
+                                 "detail": "Xử lý ảnh gặp lỗi " + type(error).__name__ + ". Xem chi tiết lượt chấm."}
+                    prefer_cpu = prefer_cpu or execution["fallback"]
+                    entry.update(device=execution["device"], fallback=execution["fallback"],
+                                 elapsed_ms=round((time.perf_counter() - start) * 1000))
+                    entry["diagnostics"] = clean_diagnostics({
+                        **entry, **diagnostic, "image_number": image_number, "annotation_format": execution.get("annotation_format"),
+                        "annotation_boxes": execution.get("annotation_boxes"),
+                    })
                     job["results"].append(entry)
                     job["done"] += 1
                     job["failed"] += entry["status"] == "error"

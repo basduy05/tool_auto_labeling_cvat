@@ -27,6 +27,7 @@ from autocvat.services import ace_review as AR
 from autocvat.services import live_prelabel as LP
 from autocvat.services.annotation_draft import pending as pending_repairs
 from autocvat.services.detector_execution import report_device, request_device
+from autocvat.services.scoring_diagnostics import exception_diagnostics, safe_text
 from m31_core.ace import ops_route as OR
 from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.zip_ingest import _normalize_class_name, extract_zip_safely
@@ -492,6 +493,12 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
     from autocvat.services import annotation_clc as CLC
     started = time.perf_counter()
     execution = request_device.get()
+
+    def mark_stage(stage, **details):
+        if execution is not None:
+            execution.update(stage=stage, **details)
+
+    mark_stage("load_dataset")
     selected_method = CLC.method(scoring_method)
     if source not in SOURCES:
         raise _err(400, 'DS_BAD_SOURCE', 'Nguồn nhãn phải là annotation hoặc detector.')
@@ -499,6 +506,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
     image = next((i for i in ds["images"] if i["image_id"] == image_id), None)
     if image is None:
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
+    mark_stage("load_profile", annotation_format=(ds.get("annotation") or {}).get("format"))
     rt = AR.runtime_for(root, ds["profile"])
     from autocvat.services import prelabel_roles as ROLES
     try:
@@ -510,6 +518,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         report_device(execution, 'cpu')
         ann = anns.get(image_id)
         rec = (ann or {}).get("record")
+        mark_stage("score_annotation", annotation_boxes=len(ann.get("boxes") or []) if ann else None)
         why=[]
         if selected_method == 'clc' and rec is not None and not (why := _annotation_scorable(rt, rec, image)):
             stages = PIPE.stages_blank()
@@ -533,16 +542,21 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
             res = None
             if ann is not None and (selected_method in ('reference', 'annotation') or rec is None):
                 try:
+                    mark_stage("read_image")
+                    pixels = (d / "images" / image["stored"]).read_bytes()
+                    mark_stage("score_annotation")
                     if selected_method in ('reference', 'annotation'):
                         from autocvat.services import annotation_review as ANN
                         evaluate = ANN.audit if selected_method == 'annotation' else ANN.process
-                        res = evaluate(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
+                        res = evaluate(rt, image, ann, pixels,
                                           cache_path=d / "reference_cache" / (image_id + ".json"), loader=loader)
                     else:
-                        res = CLC.process(rt, image, ann, (d / "images" / image["stored"]).read_bytes(),
+                        res = CLC.process(rt, image, ann, pixels,
                                           cache_path=d / 'clc_features' / (image_id + '.json'), loader=loader)
                 except (ValueError, OSError, RuntimeError, LP.LiveError) as exc:
-                    why = why + [f"Bộ chấm {selected_method}: " + str(exc)]
+                    if execution is not None:
+                        execution["failure"] = exception_diagnostics(exc)
+                    why = why + [f"Bộ chấm {selected_method}: " + safe_text(str(exc), 800)]
             if res is None:
                 res = _annotation_unscored(rt, image, ann, why)
                 if selected_method in ('reference', 'annotation'):
@@ -550,15 +564,18 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                                    'clc_params_sha256':None,'calibration_status':'not_applicable','validated':False}
                     res['decision']['scorer']=dict(res['scorer'])
     else:
+        mark_stage("decode_image")
         import cv2
         import numpy as np
         data = (d / "images" / image["stored"]).read_bytes()
         img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise _err(400, "DS_IMAGE_UNREADABLE", "Không giải mã được ảnh")
+        mark_stage("generate_prelabel")
         res = ROLES.generate(rt, data, img, image_id, pipeline, loader=loader)
         res['prelabel_pipeline'] = pipeline
         res.pop("record", None)
+    mark_stage("build_result")
     body = {"schema_version": "m31.ace.dataset_item.v1", "dataset_id": dataset_id, "image_id": image_id, "source": source,
             'scoring_method': selected_method if source == 'annotation' else res.get('scoring_method','clc'),
             "created_at": _now(), "profile": ds["profile"],
@@ -575,8 +592,10 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
     if execution is not None:
         body["compute"] = {"device": execution["device"], "fallback": execution["fallback"],
                            "elapsed_ms": round((time.perf_counter() - started) * 1000)}
+    mark_stage("save_result")
     with _lock(dataset_id):
         _write(path, body)
+        mark_stage("load_draft")
         return {**_read_result(path), "draft": _draft_state(d, image_id, source, body)}
 
 

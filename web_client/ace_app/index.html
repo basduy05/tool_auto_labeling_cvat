@@ -10,7 +10,7 @@
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/m31/ace/app/app.css?v=23">
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
-<link rel="stylesheet" href="/static/interface-controls.css?v=7">
+<link rel="stylesheet" href="/static/interface-controls.css?v=8">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=16">
 <link rel="stylesheet" href="/static/page-transition.css?v=4">
 <script src="/static/page-transition.js?v=7"></script>
@@ -361,6 +361,10 @@
     <div class="section-heading"><h2 id="studio-feedback-title">Góp ý</h2></div>
     <p id="studio-feedback-intro"></p>
     <dl id="studio-feedback-context"></dl>
+    <details id="studio-feedback-diagnostics" class="queue-diagnostics" hidden>
+      <summary>Thông số chẩn đoán</summary>
+      <dl class="queue-facts"></dl>
+    </details>
     <label for="studio-feedback-comment">Nội dung</label>
     <textarea id="studio-feedback-comment" rows="4" maxlength="1600" placeholder="Mô tả điều bạn muốn góp ý hoặc các bước dẫn đến lỗi"></textarea>
     <p id="studio-feedback-status" role="status"></p>
@@ -371,14 +375,14 @@
 <script src="/static/tribute-onboarding.js?v=19"></script>
 <script src="/static/updates.js?v=2"></script>
 <script src="/static/interface-controls.js?v=6"></script>
-<script src="/static/scoring-queue.js?v=2"></script>
+<script src="/static/scoring-queue.js?v=3"></script>
 <script src="/m31/ace/app/studio-telemetry.js?v=7"></script>
-<script src="/m31/ace/app/studio-feedback.js?v=2"></script>
+<script src="/m31/ace/app/studio-feedback.js?v=3"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js?v=9"></script>
+<script src="/m31/ace/app/app.js?v=10"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=25"></script>
 </body>
 </html>

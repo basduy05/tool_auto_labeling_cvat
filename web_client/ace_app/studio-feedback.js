@@ -32,22 +32,30 @@
       : (automatic ? 'Bạn vừa hoàn tất chấm điểm và gửi sang CVAT. Bạn thấy quy trình này thế nào?' : 'Bạn muốn cải thiện điều gì trong Studio?');
     const list = $('studio-feedback-context');
     const fields = [
-      ['Tab', tabs[context.tab] || 'Studio'], ['Chức năng', context.feature], ['Giai đoạn', context.stage],
+      ['Tab', tabs[context.tab] || 'Studio'], ['Chức năng', context.feature], ['Giai đoạn', window.acvScoringQueue.stageLabel(context.stage)],
       ['Mã lỗi', context.error_code], ['Chi tiết', context.detail],
     ];
-    list.replaceChildren();
-    for (const [label, value] of fields) {
-      if (!value) continue;
-      const term = document.createElement('dt'), desc = document.createElement('dd');
-      term.textContent = label;
-      desc.textContent = value;
-      list.append(term, desc);
-    }
+    setFacts(list, fields.filter(([, value]) => value));
+    const expanded = $('studio-feedback-diagnostics');
+    const diagnostics = window.acvScoringQueue.diagnosticRows(context.diagnostics);
+    expanded.open = false;
+    expanded.hidden = !diagnostics.length;
+    setFacts(expanded.querySelector('dl'), diagnostics);
     comment.value = '';
     comment.required = !isError || !context.detail;
     status.textContent = '';
     send.textContent = isError ? 'Gửi báo lỗi' : 'Gửi góp ý';
     dialog.showModal();
+  }
+
+  function setFacts(list, fields) {
+    list.replaceChildren();
+    for (const [label, value] of fields) {
+      const term = document.createElement('dt'), desc = document.createElement('dd');
+      term.textContent = label;
+      desc.textContent = value;
+      list.append(term, desc);
+    }
   }
 
   function detected(context) {

@@ -36,6 +36,7 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from autocvat.services import landing_updates as updates
+from autocvat.services.scoring_diagnostics import clean_diagnostics, safe_text
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
@@ -737,8 +738,10 @@ def append_studio_event(user: str, role: str, action: str, detail: str = "", rou
             ev_obj["user_id"] = user_id
         if isinstance(diagnosis, dict):
             for key in ("error_code", "stage", "outcome", "device"):
-                if value := _clean_text(diagnosis.get(key), 80):
+                if value := safe_text(diagnosis.get(key), 80):
                     ev_obj[key] = value
+            if diagnostics := clean_diagnostics(diagnosis.get("diagnostics")):
+                ev_obj["diagnostics"] = diagnostics
         if duration_ms is not None:
             try:
                 ev_obj["duration_ms"] = max(0, int(duration_ms))
@@ -1254,12 +1257,13 @@ STUDIO_CSV_FIELDS = (
     ("t", "Thời gian"), ("user", "Người dùng"), ("username", "Tên đăng nhập"), ("action", "Hoạt động"),
     ("status", "Kết quả"), ("error_code", "Mã lỗi"), ("stage", "Bước xử lý"), ("outcome", "Trạng thái xử lý"),
     ("duration_ms", "Thời gian (ms)"), ("device", "Thiết bị xử lý"), ("route", "Tuyến"), ("detail", "Chi tiết"),
+    ("diagnostics", "Thông số chẩn đoán (JSON)"),
 )
 
 
 def studio_log_csv(rows: list[dict]) -> bytes:
     def cell(value):
-        text = str(value if value is not None else "")
+        text = json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else str(value if value is not None else "")
         return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
 
     output = StringIO(newline="")
@@ -1342,7 +1346,8 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
                   "field": row.get("field"), "kind": row.get("kind")}
         return (all(not value or values.get(key) == value for key, value in filters.items() if key != "category")
                 and (not search or any(search in str(row.get(key) or "").casefold() for key in
-                    ("who", "user", "username", "user_id", "detail", "comment", "feature", "error_code"))))
+                    ("who", "user", "username", "user_id", "detail", "comment", "feature", "error_code",
+                     "dataset_id", "image_id", "diagnostics"))))
 
     filtered = [row for row in rows if included(row)]
     if param("export") == "1":
@@ -3535,6 +3540,8 @@ class Handler(BaseHTTPRequestHandler):
                 ("dataset_id", 100), ("image_id", 160), ("task_id", 60),
             ):
                 row[field] = clean(context.get(field), size)
+            if diagnostics := clean_diagnostics(context.get("diagnostics")):
+                row["diagnostics"] = diagnostics
             try:
                 STORE.append_log(FEEDBACK_LOG_KEY, row)
             except Exception:

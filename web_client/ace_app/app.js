@@ -674,24 +674,36 @@
         }
         scoringJob=null;
         $('btn-stop').hidden=true;
+        const error=job.first_error;
+        const sample=error || job.last;
+        const diagnostics={
+            job_id:job.id,dataset_id:job.dataset_id,profile:job.profile,source:job.source,
+            scoring_method:job.scoring_method,prelabel_pipeline:job.prelabel_pipeline,model:job.model,
+            wait_ms:job.wait_ms,run_elapsed_ms:job.elapsed_ms,total:job.total,done:job.done,failed:job.failed,unscored:job.unscored,
+            ...sample?.diagnostics,image_id:sample?.id,image_name:sample?.name,
+        };
+        const diagnosis={
+            error_code:error?.error_code,stage:error?.stage,outcome:error?.outcome,
+            device:error?.device || job.last?.device,diagnostics,
+        };
         if(job.done)window.acvTrack?.(request.single?'Chấm điểm ảnh':'Chấm toàn bộ',
             $('scoring-status').textContent,'',job.elapsed_ms,
-            job.failed===job.done?'error':job.done>job.failed+job.unscored?'ok':'unknown');
-        if(job.first_error){
+            job.failed===job.done?'error':job.done>job.failed+job.unscored?'ok':'unknown',diagnosis);
+        if(error){
             const errors=$('scoring-errors'),list=errors.querySelector('ul');
-            let failures=[job.first_error];
+            let failures=[error];
             try{
                 const detail=await api(queueUrl+'/'+request.id);
                 failures=detail.images.filter(image=>image.status==='error');
             }catch{}
             list.replaceChildren(...failures.map(image=>el('li',[
-                image.name,image.error_code,image.detail,
+                image.name,image.error_code,window.acvScoringQueue.stageLabel(image.stage),image.detail,
             ].filter(Boolean).join(' · '))));
             errors.hidden=false;
             window.acvStudioFeedback?.detected({
-                ...request.feedback,image_id:job.first_error.id,stage:job.first_error.stage,
-                error_code:job.first_error.error_code || 'SCORING_FAILED',
-                outcome:job.first_error.outcome,detail:job.first_error.detail || $('scoring-status').textContent,
+                ...request.feedback,image_id:error.id,stage:error.stage,diagnostics,
+                error_code:error.error_code || 'SCORING_FAILED',
+                outcome:error.outcome,detail:error.detail || $('scoring-status').textContent,
             });
         }
         if(contextKey()===request.context){
