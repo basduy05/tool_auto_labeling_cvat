@@ -174,9 +174,9 @@
     }
     // Upload button (Step 1)
     if (t.closest('#btn-upload')) {
-      const imgSt = (document.getElementById('image-files-status') && document.getElementById('image-files-status').textContent.trim()) || '';
-      const annSt = (document.getElementById('annotation-files-status') && document.getElementById('annotation-files-status').textContent.trim()) || '';
-      sendEvent('Bấm tải lên', `${imgSt} | ${annSt}`, '', undefined, 'ok');
+      const images = document.getElementById('image-file-count')?.textContent || '0';
+      const labels = document.getElementById('annotation-file-count')?.textContent || '0';
+      sendEvent('Bấm tải lên', `${images} ảnh · ${labels} tệp nhãn`, '', undefined, 'ok');
       return;
     }
     if (t.closest('#btn-check-models')) {

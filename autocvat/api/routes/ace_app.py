@@ -26,6 +26,12 @@ APP_FILES = {"index.html": ("web_client/ace_app/index.html", "text/html; charset
 APP_FILES['annotation-classes.js'] = ('web_client/src/shared/annotation-classes.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['preview-viewport.js'] = ('web_client/src/shared/preview-viewport.js.part', 'application/javascript; charset=utf-8')
 APP_FILES['box-choice.js'] = ('web_client/src/shared/box-choice.js.part', 'application/javascript; charset=utf-8')
+APP_FILES['fflate-0.8.4.js'] = ('web_client/ace_app/vendor/fflate-0.8.4.js', 'application/javascript; charset=utf-8')
+SAMPLE_FILES = {
+    "a": "A_Ban_ngay_10_anh.zip",
+    "b": "B_Chang_vang_10_anh.zip",
+    "c": "C_Ban_dem_10_anh.zip",
+}
 for _font in ('manrope-latin.woff2','manrope-vietnamese.woff2'):
     APP_FILES[_font] = ('web_client/landing/static/fonts/' + _font, 'font/woff2')
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
@@ -247,6 +253,14 @@ def bind(_autocvat):
     @app.get("/m31/ace/ds")
     async def ace_ds_list():
         return {"datasets": await call(DS.list_datasets, repo_root)}
+
+    @app.get("/m31/ace/ds/samples/{sample}")
+    async def ace_ds_sample(sample: str):
+        filename = SAMPLE_FILES.get(sample)
+        if filename is None:
+            raise _autocvat.HTTPException(404, "Không tìm thấy bộ dữ liệu mẫu")
+        return _autocvat.FileResponse(repo_root / "web_client" / "ace_app" / "samples" / filename,
+                                     media_type="application/zip", filename=filename)
 
     @app.post('/m31/ace/ds/from-cvat')
     async def ace_ds_from_cvat(request: _autocvat.Request):

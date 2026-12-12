@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=27">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=28">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -96,28 +96,53 @@
       <section id="sec-upload" class="card upload-card">
         <div class="section-heading">
           <div><span class="step-label">BƯỚC 01</span><h2>Thêm bộ dữ liệu của bạn</h2></div>
-          <div class="row"><span class="soft-tag">Chưa gửi sang CVAT</span><button id="btn-upload" data-action type="button" class="primary" hidden disabled>Tiếp tục <i data-ic="arrow-r"></i></button></div>
+          <span class="soft-tag">Chưa gửi sang CVAT</span>
+        </div>
+        <div class="row package-actions">
+          <button id="btn-pick-folder" data-action type="button"><i data-ic="annotation"></i> Chọn thư mục ảnh &amp; nhãn</button>
+          <button id="btn-pick-zip" data-action type="button"><i data-ic="annotation"></i> Chọn ZIP ảnh &amp; nhãn</button>
+          <input id="dataset-folder" type="file" webkitdirectory multiple hidden>
+          <input id="dataset-zip" type="file" accept=".zip" hidden>
         </div>
         <p id="upload-status" class="note" role="status" hidden></p>
         <div class="upload-inputs">
           <section class="upload-input"><h3>1. Image <span>Ảnh</span></h3>
+            <div class="upload-zone-wrap">
             <label id="image-drop-zone" class="drop-zone" for="image-files"><span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span><strong>Chọn ảnh hoặc ZIP ảnh</strong><span>hoặc kéo thả vào đây</span><small>JPG, PNG, WEBP, BMP hoặc ZIP</small><input id="image-files" aria-label="Image — ảnh hoặc ZIP ảnh" type="file" multiple accept=".jpg,.jpeg,.png,.bmp,.webp,.zip" aria-describedby="image-files-status"></label>
-            <p id="image-files-status" class="helper upload-file-status" aria-live="polite">Chưa chọn ảnh</p><div id="selected-image-files" class="selected-files"></div>
+            <button id="image-file-count" class="file-counter" type="button" aria-label="Xem ảnh đã chọn" aria-haspopup="dialog" disabled>0</button>
+            </div>
+            <p id="image-files-status" class="helper upload-file-status" aria-live="polite">Chưa chọn ảnh</p>
           </section>
           <section class="upload-input"><h3>2. Annotation <span>Nhãn · tùy chọn</span></h3>
+            <div class="upload-zone-wrap">
             <label id="annotation-drop-zone" class="drop-zone" for="annotation-files"><span class="upload-icon" aria-hidden="true"><i data-ic="annotation"></i></span><strong>Chọn annotation</strong><span>hoặc kéo thả vào đây</span><small>CVAT XML, COCO JSON, YOLO TXT / ZIP, JSONL</small><input id="annotation-files" aria-label="Annotation — tệp nhãn" type="file" multiple accept=".xml,.json,.txt,.jsonl,.names,.zip" aria-describedby="annotation-files-status"></label>
-            <p id="annotation-files-status" class="helper upload-file-status" aria-live="polite">Chưa chọn nhãn · có thể tạo pre-label ở bước sau</p><div id="selected-annotation-files" class="selected-files"></div>
+            <button id="annotation-file-count" class="file-counter" type="button" aria-label="Xem tệp nhãn đã chọn" aria-haspopup="dialog" disabled>0</button>
+            </div>
+            <p id="annotation-files-status" class="helper upload-file-status" aria-live="polite">Chưa chọn nhãn · có thể tạo pre-label ở bước sau</p>
           </section>
         </div>
+        <form id="dataset-name-form" class="dataset-name-form" hidden>
+          <label>Tên bộ dữ liệu<input id="dataset-name" type="text" maxlength="120" placeholder="Nhập tên bộ dữ liệu" required></label>
+          <button id="btn-upload" data-action type="submit" class="primary" disabled><i data-ic="save"></i> Lưu &amp; sang bước 2 <i data-ic="arrow-r"></i></button>
+          <div class="dataset-save-progress" id="dataset-save-progress" hidden>
+            <progress id="upload-progress" max="100" aria-label="Tiến trình lưu bộ dữ liệu"></progress>
+            <p id="upload-progress-label" class="note" role="status"></p>
+          </div>
+        </form>
       </section>
 
       <section class="card saved-card"><div><h2>Tiếp tục bộ dữ liệu đã có</h2><p class="note">Ảnh, kết quả và bản nháp được lưu trên máy này.</p></div><div class="row"><select id="ds-list" aria-label="Bộ dữ liệu đã tải lên"></select><button id="btn-open" data-action type="button">Mở bộ dữ liệu <i data-ic="arrow-r"></i></button></div></section>
+      <section class="card saved-card"><div><h2>Bộ dữ liệu mẫu</h2><p class="note">BDD100K · 10 ảnh kèm nhãn CVAT XML mỗi bộ · <a href="https://github.com/bdd100k/bdd100k/blob/master/doc/source/license.rst" target="_blank" rel="noopener noreferrer">Giấy phép</a></p></div><div class="row">
+        <button type="button" data-action data-dataset-sample="a">A · Ban ngày</button>
+        <button type="button" data-action data-dataset-sample="b">B · Chạng vạng</button>
+        <button type="button" data-action data-dataset-sample="c">C · Ban đêm</button>
+      </div></section>
     </div>
 
     <div id="page-review" class="page" hidden>
       <section id="sec-dataset">
-        <div class="section-heading">
-          <div><p class="eyebrow">BƯỚC 02 · ĐÁNH GIÁ &amp; DUYỆT</p><h1 id="ds-title">Đánh giá &amp; duyệt</h1></div>
+        <div class="section-heading card studio-step-head">
+          <div><span class="step-label">BƯỚC 02</span><h2>Đánh giá &amp; duyệt</h2><p id="ds-title" class="note">Chưa chọn bộ dữ liệu</p></div>
           <button id="btn-transfer" type="button" hidden>Đến bước gửi CVAT <i data-ic="arrow-r"></i></button>
         </div>
         <div class="scoring-bar card">
@@ -159,10 +184,10 @@
             </details>
           </div>
         </div>
-        <div id="review-data-summary" hidden>
-          <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note"></p>
-          <div id="dataset-effort" class="card dataset-effort"></div>
-          <details class="advanced dataset-details"><summary>Kiểm tra dữ liệu đầu vào</summary><div id="validation" class="box"></div></details>
+        <div id="review-data-summary">
+          <div id="dataset-stats" class="dataset-stats"></div><p id="counts" class="note">Chưa có dữ liệu để chấm.</p>
+          <div id="dataset-effort" class="card dataset-effort"><strong>Công sửa trên nhãn gốc</strong><p>Chưa có ước lượng.</p></div>
+          <details class="advanced dataset-details"><summary>Kiểm tra dữ liệu đầu vào</summary><div id="validation" class="box">Chưa có bộ dữ liệu để kiểm tra.</div></details>
         </div>
         <div class="workspace">
           <aside class="image-rail card">
@@ -178,11 +203,12 @@
               </details>
               <button id="btn-next-review" type="button" hidden>Ảnh cần duyệt tiếp theo <i data-ic="arrow-r"></i></button>
             </div>
-            <div id="image-list" class="image-list"></div>
+            <div id="image-list" class="image-list"><p class="empty-state">Chưa có ảnh</p></div>
           </aside>
           <div class="card studio-empty review-empty" id="review-empty">
-            <strong id="review-empty-label">Chọn bộ dữ liệu để xem ảnh và duyệt nhãn</strong>
-            <button type="button" class="primary" data-open-import>Nhập hoặc mở bộ dữ liệu</button>
+            <span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span>
+            <strong id="review-empty-label">Chưa có ảnh để xem</strong>
+            <button type="button" data-open-import>Về bước Nhập dữ liệu <i data-ic="arrow-r"></i></button>
           </div>
           <section id="sec-image" class="review-area" hidden>
             <div class="image-heading"><div><h2 id="img-title"></h2><span id="image-position" class="note"></span><p id="image-compute" class="note compute-status" role="status" hidden></p></div><div class="row"><button id="btn-prev" type="button" aria-label="Ảnh trước"><i data-ic="arrow-l"></i></button><button id="btn-next" type="button" aria-label="Ảnh tiếp theo"><i data-ic="arrow-r"></i></button></div></div>
@@ -212,10 +238,8 @@
     </div>
 
     <div id="page-transfer" class="page" hidden>
-      <div class="section-heading">
-        <div><p class="eyebrow">BƯỚC 03 · CHỈ GỬI NHÃN ĐÃ DUYỆT</p><h1>Gửi sang CVAT</h1></div>
-      </div>
-      <section id="sec-cvat" class="card">
+      <section id="sec-cvat" class="card upload-card">
+        <div class="section-heading"><div><span class="step-label">BƯỚC 03</span><h2>Gửi sang CVAT</h2><p id="transfer-dataset-title" class="note">Chưa chọn bộ dữ liệu</p></div><span class="soft-tag">Chỉ gửi nhãn đã duyệt</span></div>
         <div class="transfer-grid">
           <div>
             <h2>Đích nhận nhãn</h2>
@@ -241,10 +265,10 @@
           </div>
           <div class="transfer-note">
             <h2>Ảnh sẽ gửi</h2>
-            <div id="approval-summary" class="approval-summary" role="status" hidden></div>
+            <div id="approval-summary" class="approval-summary" role="status">— ảnh đã duyệt</div>
             <div id="transfer-empty">
               <p id="transfer-empty-label">Mở bộ dữ liệu để chọn ảnh đã duyệt.</p>
-              <button id="btn-transfer-import" type="button" data-open-import>Nhập hoặc mở bộ dữ liệu</button>
+              <button id="btn-transfer-import" type="button" data-open-import>Về bước Nhập dữ liệu <i data-ic="arrow-r"></i></button>
               <button id="btn-back-review" type="button" hidden><i data-ic="arrow-l"></i> Quay lại duyệt</button>
             </div>
             <div id="transfer-selection" hidden>
@@ -385,13 +409,22 @@
 <script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=7"></script>
 <script src="/static/scoring-queue.js?v=4"></script>
-<script src="/m31/ace/app/studio-telemetry.js?v=8"></script>
+<script src="/m31/ace/app/studio-telemetry.js?v=9"></script>
 <script src="/m31/ace/app/studio-feedback.js?v=4"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js?v=11"></script>
+<dialog id="dataset-files-dialog" class="review-dialog" aria-labelledby="dataset-files-title">
+  <div class="section-heading"><h2 id="dataset-files-title">Tệp đã chọn</h2><form method="dialog"><button type="submit">Đóng</button></form></div>
+  <ul id="dataset-files-list" class="dataset-files-list"></ul>
+  <div class="row dataset-files-pager" id="dataset-files-pager">
+    <button id="dataset-files-prev" type="button">Trước</button>
+    <span id="dataset-files-page" class="note"></span>
+    <button id="dataset-files-next" type="button">Sau</button>
+  </div>
+</dialog>
+<script src="/m31/ace/app/app.js?v=12"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=30"></script>
 </body>
 </html>
