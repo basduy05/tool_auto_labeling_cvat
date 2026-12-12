@@ -1741,6 +1741,7 @@ main { padding: 4px 0 24px; }
   text-align: start;
 }
 #frame-name[aria-expanded="true"] { background: var(--cream); }
+#frame-name[aria-busy="true"] { background: var(--yellow-soft); cursor: progress; }
 .timeline-route-legend {
   margin-left: auto;
   display: inline-flex;

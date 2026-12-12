@@ -382,6 +382,7 @@
         const key=event.detail?'ace_review_progress_v1:'+event.detail:null;
         if(key===reviewStorageKey)return;
         previewOriginals.clear();
+        prefetchedReviewItems.clear();
         if(!reviewStorageKey&&S.cur&&!S.cur.reviewStorageKey){
             S.cur.reviewStorageKey=key;
         }
@@ -514,6 +515,7 @@
         if(!(await window.acvConfirm('Xóa “'+row.name+'” khỏi thư viện?',{title:'Xóa bộ dữ liệu',okText:'Xóa bộ dữ liệu',danger:true})))return;
         await api(DS_API+'/'+row.dataset_id,{method:'DELETE'});
         previewOriginals.clear();
+        prefetchedReviewItems.clear();
         writeReviewProgress(row.dataset_id,null);
         if(savedIntake?.dataset_id===row.dataset_id)resetIntake();
         if(reviewSessionId===row.dataset_id)reviewSessionId=null;
@@ -1087,6 +1089,7 @@
         const initialQuery=String(summaryQuery(['annotation','annotation',configuredPipeline]));
         const summary=await api('/m31/ace/ds/'+id+'?'+initialQuery);
         previewOriginals.clear();
+        prefetchedReviewItems.clear();
         S.cur?.viewport?.destroy();S.cur=null;S.dsId=id;S.pageEpoch++;S.plan=null;S.transfer=null;S.journal=null;
         S.omittedTransfer.clear();S.suggestionPlan=null;$('plan').replaceChildren();$('apply-status').replaceChildren();
         S.summary=summary;invalidatePlan();refreshJournalButtons();
@@ -1122,8 +1125,8 @@
             if(!['verified','undone','failed'].includes(j.phase))message('Lần gửi trước cần đối soát. Mở bước Gửi sang CVAT và nhập lại token để kiểm tra.',true);}
             catch(error){message('Có thông tin lần gửi trước; hãy đối soát trước khi gửi tiếp.',true);}}
     }
-    async function reloadSummary(){const key=contextKey();const r=await api('/m31/ace/ds/'+S.dsId+'?'+summaryQuery());
-        if(contextKey()!==key)return;S.summary=r;renderDataset();}
+    async function reloadSummary(){prefetchedReviewItems.clear();const key=contextKey();const r=await api('/m31/ace/ds/'+S.dsId+'?'+summaryQuery());
+        if(contextKey()!==key)return;prefetchedReviewItems.clear();S.summary=r;renderDataset();}
     const reviewItems=()=>S.summary?.items || [];
     const resultFor=item=>item.sources[source()];
     const hasApprovedDraft=item=>resultFor(item)?.draft_saved || item.other_approved_sources?.includes(source());
@@ -1378,7 +1381,12 @@
         const original=fetchPreviewOriginal(datasetImage(S.dsId,id));
         frameName.setAttribute('aria-busy','true');
         let item;
-        try{item=await api('/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(id));}
+        try{
+            const cached=prefetchedReviewItems.get(id);
+            prefetchedReviewItems.delete(id);
+            if(!force&&cached?.context===key&&performance.now()-cached.started<10000)item=await cached.request;
+            item ||= await api(reviewItemUrl(id));
+        }
         finally{if(epoch===S.pageEpoch)frameName.removeAttribute('aria-busy');}
         if(key!==contextKey()||epoch!==S.pageEpoch)return false;
         S.cur?.viewport?.destroy();
@@ -1398,11 +1406,27 @@
         host.querySelector('[data-active="true"]')?.setAttribute('data-active','false');
         host.querySelector('[data-image-id="'+CSS.escape(id)+'"]')?.setAttribute('data-active','true');
         renderImage();$('review-section-scroll').scrollTop=0;$('viewer-recommendation-scroll').scrollTop=0;syncReviewActions();rememberReview();
-        const next=S.order[S.order.indexOf(id)+1];
-        if(next)original.then(()=>{
-            if(epoch===S.pageEpoch&&key===contextKey())void fetchPreviewOriginal(datasetImage(S.dsId,next),'low');
+        original.then(()=>{
+            if(epoch!==S.pageEpoch||key!==contextKey()||scoringJob||submittingScore)return;
+            const offset=S.order.indexOf(id);
+            if(offset<0)return;
+            const next=S.order[offset+1],previous=S.order[offset-1];
+            prefetchReviewItem(next,key);
+            prefetchReviewItem(previous,key);
+            if(next)void fetchPreviewOriginal(datasetImage(S.dsId,next),'low');
         });
         return true;
+    }
+    const prefetchedReviewItems=new Map();
+    const reviewItemUrl=id=>'/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(id);
+    function prefetchReviewItem(id,context){
+        if(!id)return;
+        const existing=prefetchedReviewItems.get(id);
+        if(existing?.context===context&&performance.now()-existing.started<10000)return;
+        prefetchedReviewItems.delete(id);
+        const request=api(reviewItemUrl(id),{priority:'low'}).catch(()=>null);
+        prefetchedReviewItems.set(id,{context,request,started:performance.now()});
+        if(prefetchedReviewItems.size>2)prefetchedReviewItems.delete(prefetchedReviewItems.keys().next().value);
     }
     function matchingResult(item){
         const result=item.results[source()];
@@ -2196,6 +2220,7 @@
             if(!(await dirtyAllowed()))return;
             stopFramePlayback();
             S.pageEpoch++;
+            prefetchedReviewItems.clear();
             $('frame-name').removeAttribute('aria-busy');
             const cur=S.cur;
             const [summary,item]=await Promise.all([
