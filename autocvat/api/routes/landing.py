@@ -44,8 +44,9 @@ class _FastAPIAdapterHandler(LC.Handler):
         pass
 
 
-def _dispatch(method: str, path: str, headers_list: List[Tuple[str, str]], body: bytes, client_ip: str):
+def _dispatch(method: str, path: str, headers_list: List[Tuple[str, str]], body: bytes, client_ip: str, secure: bool = False):
     h = _FastAPIAdapterHandler(method, path, headers_list, body, client_ip)
+    h.secure_session_cookie = secure
     if h.command == "POST":
         h.do_POST()
     elif h.command == "HEAD":
@@ -91,11 +92,16 @@ def bind(_autocvat):
         identity, username, role = account
         aliases = {}
         topics = {'state', 'presence', 'cms'}
+        session = request.cookies.get(LC.USER_COOKIE if identity and identity[0] == 'user' else LC.ADMIN_COOKIE)
+        if session:
+            topic = updates.session_topic(session)
+            topics.add(topic)
+            aliases[topic] = 'session_revoked'
         if scope == 'studio':
             topics.add('scoring_queue')
-            aliases = {'userlog:' + username.lower(): 'personal', 'quest:' + username.lower(): 'quest'}
-            topics.update(aliases)
-            session = request.cookies.get(LC.USER_COOKIE if identity and identity[0] == 'user' else LC.ADMIN_COOKIE)
+            personal = {'userlog:' + username.lower(): 'personal', 'quest:' + username.lower(): 'quest'}
+            aliases.update(personal)
+            topics.update(personal)
             if session:
                 topics.add(updates.compute_topic(session))
         else:
@@ -113,7 +119,8 @@ def bind(_autocvat):
         hdrs = [(k, v) for k, v in request.headers.items()]
         cip = request.client.host if request.client else "127.0.0.1"
         status, resp_headers, content = await _autocvat.run_in_threadpool(
-            _dispatch, request.method, full_path, hdrs, body, cip
+            _dispatch, request.method, full_path, hdrs, body, cip,
+            request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https",
         )
         resp = _autocvat.Response(content=content, status_code=status)
         for k, v in resp_headers:

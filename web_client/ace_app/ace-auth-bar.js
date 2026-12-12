@@ -54,7 +54,7 @@
   const profMenu = $('profile-menu');
   const profBtn = $('profile-btn');
   const profDd = $('profile-dd');
-  const profileOverlays = 'dialog, .modal-backdrop, .trb-backdrop, .acv-dlg-bg, .acv-page-transition';
+  const profileOverlays = 'dialog, .modal-backdrop, .trb-backdrop, .acv-page-transition';
   let profileActionSelected = false;
   function setProfileDropdown(open) {
     if (profDd) profDd.hidden = !open;
@@ -93,7 +93,7 @@
         return;
       }
       if (e.target.closest?.(profileOverlays)
-          || document.querySelector('dialog[open], .modal-backdrop:not([hidden]), .trb-backdrop, .acv-dlg-bg:not([hidden])')) return;
+          || document.querySelector('dialog[open], .modal-backdrop:not([hidden]), .trb-backdrop')) return;
       closeDropdown();
     });
   }
@@ -408,7 +408,7 @@
           maybeStartFirstLoginTribute(d);
         }
       } else {
-        if (wasAuthenticated && !forcedLogoutShown && (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) {
+        if (wasAuthenticated && !loggingOut && !forcedLogoutShown && (window.location.pathname.startsWith('/studio') || window.location.pathname.startsWith('/m31/ace/app'))) {
           forcedLogoutShown = true;
           if (setupRequired) {
             setupRequired = false;
@@ -418,7 +418,7 @@
           }
           sessionStorage.removeItem(KEY_STORE);
           if (window.acvAlert) {
-            await window.acvAlert('Tài khoản của bạn đã bị khoá hoặc phiên đăng nhập đã hết hiệu lực. Hệ thống sẽ đăng xuất ngay lập tức.', { title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Về trang đăng nhập', danger: true });
+            await window.acvAlert('Phiên đăng nhập đã hết hiệu lực hoặc đã được chuyển sang thiết bị khác.', { title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Về trang đăng nhập', danger: true });
           }
           window.location.href = '/login';
           return;
@@ -573,7 +573,6 @@
       savingSettings = true;
       saveBtn.disabled = true;
       try {
-        const key = sessionStorage.getItem(KEY_STORE) || '';
         const payload = { quote: quoteVal };
         if (meData?.user?.id !== 'env') {
           payload.avatar = pickedAvatar;
@@ -582,12 +581,11 @@
         }
         const r = await fetch('/api/me/settings', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Admin-Key': key } : {}) },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { msg.style.color = '#b91c1c'; msg.textContent = d.error || 'Không thể lưu'; return; }
-        if (newPw && key) sessionStorage.setItem(KEY_STORE, newPw);
         if ($('u-cur-pw')) $('u-cur-pw').value = '';
         if ($('u-new-pw')) $('u-new-pw').value = '';
         if ($('u-avt-file')) $('u-avt-file').value = '';
@@ -646,7 +644,7 @@
         danger: true,
       });
       if (!ok) return;
-      await window.acvPageLoad.requestLogout(sessionStorage.getItem(KEY_STORE));
+      await window.acvPageLoad.requestLogout();
       sessionStorage.removeItem(KEY_STORE);
       window.acvPageLoad.navigate('/login');
     } catch (_) {
@@ -1121,8 +1119,9 @@
   syncPresence();
   if ($('btn-screen-tips')) initialAccount.then(() => {
     if (!meData?.authenticated) return;
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAuthBar(); });
     window.acvSubscribe?.('studio', changes => {
-      if (!changes || changes.has('state') || changes.has('quest')) syncAuthBar();
+      if (!changes || changes.has('state') || changes.has('quest') || changes.has('session_revoked')) syncAuthBar();
       if (!changes || changes.has('presence')) syncPresence();
       if (!changes || changes.has('cms')) loadCmsPublic(true);
     });

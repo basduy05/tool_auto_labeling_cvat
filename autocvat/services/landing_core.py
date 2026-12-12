@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import html
+from ipaddress import ip_address
 import re
 import io
 import json
@@ -275,6 +277,7 @@ def _default_state() -> dict:
         "admin_salt": secrets.token_hex(8),
         "users": [],             # [{id, username, name, hash, status: pending|approved|rejected, created_at, reviewed_by}]
         "user_sessions": {},     # token -> {uid, username, name, created}
+        "admin_sessions": {},
         "custom_roles": [],      # [{id, name, is_admin}]
         "scanners": {},          # device_id -> {first, last, hits, ua}
         "scan_total": 0,
@@ -613,47 +616,76 @@ def _remember_admin_key(st: dict, key: dict, raw: str) -> bool:
     return True
 
 
-def admin_cookie_token(st: dict, kid: str = "", exp_ts: int = 0) -> str:
-    base = hashlib.sha256((st["admin_salt"] + ":admin_preview").encode()).hexdigest()[:32]
-    if kid and exp_ts > 0:
-        sig = hashlib.sha256(f"{st['admin_salt']}:adm:{kid}:{exp_ts}".encode()).hexdigest()[:16]
-        return f"{base}:{kid}:{exp_ts}:{sig}"
-    return f"{base}:{kid}" if kid else base
+SESSION_FIELDS = {USER_COOKIE: "user_sessions", ADMIN_COOKIE: "admin_sessions"}
+
+
+def _session_expires(session: dict) -> float:
+    return float(session.get("expires_at") or (float(session.get("created") or 0) + SESSION_TTL))
+
+
+def _active_session(sessions: dict, uid: str, now: float) -> tuple[str, dict]:
+    return max(((token, record) for token, record in sessions.items()
+                if isinstance(record, dict) and record.get("uid") == uid and _session_expires(record) > now),
+               key=lambda item: (float(item[1].get("created") or 0), item[0]), default=("", {}))
+
+
+def _session_from_cookie(st: dict, cookie_header: str, cookie_name: str) -> dict | None:
+    cookie = SimpleCookie(cookie_header).get(cookie_name)
+    if not cookie:
+        return None
+    sessions = st[SESSION_FIELDS[cookie_name]]
+    record = sessions.get(cookie.value)
+    if not isinstance(record, dict):
+        return None
+    token, active = _active_session(sessions, record["uid"], time.time())
+    return active if token == cookie.value else None
+
+
+def _switch_proof(token: str, expires: int) -> str:
+    signature = hmac.new(token.encode(), f"transfer:{expires}".encode(), "sha256").hexdigest()
+    return f"{expires}.{signature}"
+
+
+def _confirm_switch(token: str, proof: str, now: float) -> bool:
+    expires, _, _ = proof.partition(".")
+    return (len(expires) <= 12 and expires.isascii() and expires.isdigit() and
+            now < int(expires) <= now + 180 and
+            secrets.compare_digest(_switch_proof(token, int(expires)).encode(), proof.encode()))
+
+
+def _session_network(headers, client_ip: str) -> tuple[str, str]:
+    # Prefer the server's peer address. On hosted deployments an ingress proxy may
+    # provide the public client IP and an approximate city/country.
+    def address(value):
+        try:
+            return ip_address(value.strip())
+        except ValueError:
+            return None
+
+    peer = address(client_ip)
+    ip = peer if peer and peer.is_global else None
+    city = country = ""
+    if os.environ.get("VERCEL") or os.environ.get("SPACE_ID") or os.environ.get("HF_SPACE_ID"):
+        city = unquote(headers.get("X-Vercel-IP-City") or headers.get("CF-IPCity") or "")
+        country = headers.get("X-Vercel-IP-Country") or headers.get("CF-IPCountry") or ""
+        if not ip:
+            candidates = [headers.get("CF-Connecting-IP") or "", headers.get("X-Real-IP") or "",
+                          *(headers.get("X-Forwarded-For") or "").split(",")]
+            ip = next((value for item in candidates if (value := address(item)) and value.is_global), None)
+    return str(ip or ""), _clean_text(", ".join(part for part in (city.strip(), country.strip()) if part), 100)
 
 
 def get_admin_from_cookie(st: dict, cookie_header: str) -> dict | None:
-    if not cookie_header or not admin_configured(st):
+    session = _session_from_cookie(st, cookie_header, ADMIN_COOKIE)
+    if not session:
         return None
-    c = SimpleCookie(cookie_header)
-    if ADMIN_COOKIE not in c:
+    kid = session["uid"]
+    if kid == "env":
+        key = os.environ.get("ADMIN_KEY") or ""
+        if key and secrets.compare_digest(session.get("key_version", ""), hash_key(st, key)):
+            return check_admin_info(st, key)
         return None
-    raw = c[ADMIN_COOKIE].value
-    base_expected = admin_cookie_token(st)
-    parts = raw.split(":")
-    if not parts or not secrets.compare_digest(parts[0], base_expected):
-        return None
-    kid = parts[1] if len(parts) > 1 else ""
-    if len(parts) >= 4:
-        try:
-            exp_ts = int(parts[2])
-        except ValueError:
-            return None
-        expected_sig = hashlib.sha256(f"{st['admin_salt']}:adm:{kid}:{exp_ts}".encode()).hexdigest()[:16]
-        if not secrets.compare_digest(parts[3], expected_sig):
-            return None
-        if time.time() > exp_ts:
-            return None
-        if kid == "env":
-            return check_admin_info(st, os.environ.get("ADMIN_KEY") or "")
-    if kid:
-        for k in (st.get("admin_keys") or []):
-            if k.get("id") == kid:
-                return k
-        return None
-    if st.get("admin_keys"):
-        return st["admin_keys"][0]
-    return {"id": "env", "label": "Admin", "role": "owner", "quote": st.get("env_admin_quote", ""),
-            "quest_progress": st.get("env_quest_progress", {})}
+    return next((key for key in st["admin_keys"] if key["id"] == kid), None)
 
 
 def all_roles(st: dict) -> list[dict]:
@@ -1139,17 +1171,8 @@ def has_admin_cookie(st: dict, cookie_header: str) -> bool:
 
 
 def get_user_from_cookie(st: dict, cookie_header: str) -> dict | None:
-    if not cookie_header:
-        return None
-    c = SimpleCookie(cookie_header)
-    if USER_COOKIE not in c:
-        return None
-    tok = c[USER_COOKIE].value
-    sess = (st.get("user_sessions") or {}).get(tok)
-    if not isinstance(sess, dict):
-        return None
-    exp_ts = float(sess.get("expires_at") or (float(sess.get("created") or 0) + SESSION_TTL))
-    if time.time() > exp_ts:
+    sess = _session_from_cookie(st, cookie_header, USER_COOKIE)
+    if not sess:
         return None
     uid = sess.get("uid")
     for u in (st.get("users") or []):
@@ -1158,9 +1181,8 @@ def get_user_from_cookie(st: dict, cookie_header: str) -> dict | None:
     return None
 
 
-def resolve_admin_caller(st: dict, header_key: str, cookie_header: str) -> dict | None:
-    """Cho phep xac thuc Admin bang X-Admin-Key HOAC bang tai khoan Studio co role=admin."""
-    info = check_admin_info(st, header_key)
+def resolve_admin_caller(st: dict, cookie_header: str) -> dict | None:
+    info = get_admin_from_cookie(st, cookie_header)
     if info:
         return info
     usr = get_user_from_cookie(st, cookie_header)
@@ -1332,7 +1354,7 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
     if username is not None:
         rows = _studio_account_events(rows, username, user_id, new_history)
 
-    filters = {key: param(key) for key in ("action", "role", "source", "scope", "category", "status", "field", "kind")}
+    filters = {key: param(key) for key in ("action", "role", "source", "scope", "category", "status", "field", "kind", "tab")}
     search = param("search").strip().casefold()
 
     def included(row):
@@ -1343,10 +1365,10 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
                 return False
         values = {"action": action, "role": "owner" if row.get("role") == "owner" else "editor",
                   "source": row.get("source") or "qr", "scope": row.get("scope") or "studio", "status": _event_status(row),
-                  "field": row.get("field"), "kind": row.get("kind")}
+                  "field": row.get("field"), "kind": row.get("kind"), "tab": row.get("tab")}
         return (all(not value or values.get(key) == value for key, value in filters.items() if key != "category")
                 and (not search or any(search in str(row.get(key) or "").casefold() for key in
-                    ("who", "user", "username", "user_id", "detail", "comment", "feature", "error_code",
+                    ("who", "user", "username", "user_id", "detail", "comment", "feature", "tab", "error_code",
                      "dataset_id", "image_id", "diagnostics"))))
 
     filtered = [row for row in rows if included(row)]
@@ -1363,6 +1385,8 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
     if kind in ("studio", "audit", "account"):
         facet = "field" if kind == "account" else "action"
         result["options"] = sorted({r[facet] for r in rows if r.get(facet)})
+    if kind == "feedback":
+        result["options"] = sorted({row["tab"] for row in rows if row.get("tab")})
     if kind == "studio" and username is None:
         result["stats"] = get_studio_analytics(filtered)[1]
         counts = {}
@@ -2017,6 +2041,134 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
 
+    def _session_cookie(self, name: str, value="", max_age: int | None = None) -> str:
+        secure = "; Secure" if getattr(self, "secure_session_cookie", self.base().startswith("https://")) else ""
+        ttl = f"; Max-Age={max_age}" if max_age is not None else ""
+        return f"{name}={value}; Path=/; HttpOnly; SameSite=Lax{secure}{ttl}"
+
+    def _session_response(self, data: dict, *cookies: str):
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        for cookie in cookies:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _login(self, *, admin_key: bool):
+        if self.headers.get_content_type() != "application/json":
+            return self._json({"error": "Yêu cầu đăng nhập không hợp lệ."}, 415)
+        body = self._read_json()
+        username = str(body.get("username") or "").strip().lower()
+        password = str(body.get("key" if admin_key else "password") or "")
+        if not password or (not admin_key and not username):
+            return self._json({"error": "Vui lòng nhập đầy đủ thông tin đăng nhập."}, 400)
+        cookie_header = self.headers.get("Cookie") or ""
+        cookies = SimpleCookie(cookie_header)
+        remember = bool(body.get("remember"))
+        with _lock:
+            now = time.time()
+            st = STORE.load()
+            user = None if admin_key else _active_username(st, username) or _locked_username(st, username)
+            if admin_key:
+                admin = check_admin_info(st, password)
+            else:
+                admin = None if user else next((key for key in st["admin_keys"]
+                    if _admin_username(key) == username and
+                    secrets.compare_digest(hash_key(st, password), key.get("hash", ""))), None)
+            if not admin and (not user or not secrets.compare_digest(hash_key(st, password), user.get("hash", ""))):
+                return self._json({"error": "Admin key không đúng." if admin_key else "Tên đăng nhập hoặc mật khẩu không đúng."}, 401)
+            if user and user.get("status") != "approved":
+                message = ("Tài khoản của bạn đang chờ Admin duyệt. Vui lòng thử lại sau." if user.get("status") == "pending"
+                           else "Tài khoản của bạn đã bị từ chối hoặc tạm khoá.")
+                return self._json({"error": message}, 403)
+
+            account = admin or user
+            cookie_name = ADMIN_COOKIE if admin else USER_COOKIE
+            other = USER_COOKIE if admin else ADMIN_COOKIE
+            field = SESSION_FIELDS[cookie_name]
+            token, record = _active_session(st[field], account["id"], now)
+            if admin and account["id"] == "env" and record and record.get("key_version") != hash_key(st, password):
+                token, record = "", {}
+            own = token and cookie_name in cookies and cookies[cookie_name].value == token
+            if token and not own and not _confirm_switch(token, str(body.get("switch_session") or ""), now):
+                return self._json({
+                    "code": "SESSION_CONFLICT", "error": "Tài khoản đang đăng nhập trên thiết bị khác.",
+                    "switch_session": _switch_proof(token, int(now) + 180),
+                    "active_session": {key: record.get(key) for key in ("device", "location", "ip", "created")},
+                }, 409)
+
+            if admin and account["id"] != "env":
+                _remember_admin_key(st, account, password)
+            if account["id"] != "env" and not account.get("first_login_at"):
+                account["first_login_at"] = vn_time(now)
+            revoked = []
+            if not own:
+                device, *_ = parse_device_info(self.headers)
+                ip, location = _session_network(self.headers, self.client_address[0])
+                record = {"uid": account["id"], "created": now, "expires_at": int(now + SESSION_TTL),
+                          "device": device, "ip": ip, "location": location}
+                if admin and account["id"] == "env":
+                    record["key_version"] = hash_key(st, password)
+                if token:
+                    revoked.append(token)
+                token = secrets.token_urlsafe(32)
+            st[field] = {key: value for key, value in st[field].items()
+                         if value.get("uid") != account["id"] and _session_expires(value) > now}
+            st[field][token] = record | {"remember": remember}
+
+            if prior := _session_from_cookie(st, cookie_header, other):
+                other_token = cookies[other].value
+                del st[SESSION_FIELDS[other]][other_token]
+                (mark_user_offline if admin else mark_admin_offline)(prior["uid"], now)
+                revoked.append(other_token)
+
+            STORE.save(st)
+            if admin and account["id"] != "env":
+                touch_admin_online(account["id"], now)
+            display = account["label"] if admin else user["name"]
+            login_name = _admin_username(account) if admin else user["username"]
+            if not own:
+                append_audit(display, account.get("role") if admin else "user", "Đăng nhập Studio",
+                             f"@{login_name} " + ("đã chuyển phiên sang thiết bị mới" if revoked else "đã đăng nhập"), now)
+            for old_token in revoked:
+                updates.publish(updates.session_topic(old_token))
+
+        expires = int(_session_expires(record))
+        return self._session_response(
+            {"ok": True, "is_admin": bool(admin or user_admin_role(st, user)), "remember": remember,
+             "expires_at": expires, "user": {"name": display, "username": login_name}},
+            self._session_cookie(cookie_name, token, max(1, expires - int(now)) if remember else None),
+            self._session_cookie(other, max_age=0),
+        )
+
+    def _logout(self, *, admin_only: bool):
+        names = (ADMIN_COOKIE,) if admin_only else (USER_COOKIE, ADMIN_COOKIE)
+        cookie_header = self.headers.get("Cookie") or ""
+        cookies = SimpleCookie(cookie_header)
+        with _lock:
+            st = STORE.load()
+            revoked = []
+            for name in names:
+                if name not in cookies:
+                    continue
+                cookie = cookies[name].value
+                active = _session_from_cookie(st, cookie_header, name)
+                if st[SESSION_FIELDS[name]].pop(cookie, None):
+                    revoked.append(cookie)
+                    if active:
+                        sessions = st[SESSION_FIELDS[name]]
+                        st[SESSION_FIELDS[name]] = {key: value for key, value in sessions.items()
+                                                   if value.get("uid") != active["uid"]}
+                        (mark_admin_offline if name == ADMIN_COOKIE else mark_user_offline)(active["uid"], time.time())
+            if revoked:
+                STORE.save(st)
+                for token in revoked:
+                    updates.publish(updates.session_topic(token))
+        return self._session_response({"ok": True}, *(self._session_cookie(name, max_age=0) for name in names))
+
     # -- routing --
     def do_HEAD(self):
         self.do_GET()
@@ -2251,7 +2403,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/admin/logs/"):
             with _lock:
                 st = STORE.load()
-                caller = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
+                caller = resolve_admin_caller(st, self.headers.get("Cookie") or "")
             if not caller:
                 return self._json({"error": "Cần đăng nhập Admin"}, 401)
             if caller.get("role") != "owner":
@@ -2266,7 +2418,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(result) if result is not None else self._json({"error": "Không tìm thấy nhật ký"}, 404)
         if path == "/api/admin/user-profile":
             st = STORE.load()
-            caller = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
+            caller = resolve_admin_caller(st, self.headers.get("Cookie") or "")
             if not caller:
                 return self._json({"error": "Cần đăng nhập Admin"}, 401)
             if caller.get("role") != "owner":
@@ -2284,27 +2436,12 @@ class Handler(BaseHTTPRequestHandler):
                 online_list = get_online(now)
                 team = load_team()
                 t_rev = team_rev(team)
-            who_info = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
+            who_info = resolve_admin_caller(st, self.headers.get("Cookie") or "")
             if not who_info:
                 if not admin_configured(st):
                     return self._json({"error": "setup", "setup": True}, 401)
                 return self._json({"error": "Sai admin key"}, 401)
-            raw_hdr_key = self.headers.get("X-Admin-Key", "")
-            adm_pres = updates.online('admin', STORE.get(ADMIN_ONLINE_KEY), now)
-            if raw_hdr_key and who_info["id"] != "env" and not who_info.get("is_user_admin") and (
-                not who_info.get("first_login_at") or not _stored_admin_key(st, who_info)
-            ):
-                with _lock:
-                    st = STORE.load()
-                    who_info = check_admin_info(st, raw_hdr_key)
-                    if not who_info or who_info["id"] == "env":
-                        return self._json({"error": "Sai admin key"}, 401)
-                    changed = _remember_admin_key(st, who_info, raw_hdr_key)
-                    if not who_info.get("first_login_at"):
-                        who_info["first_login_at"] = vn_time(now)
-                        changed = True
-                    if changed:
-                        STORE.save(st)
+            adm_pres = updates.online("admin", STORE.get(ADMIN_ONLINE_KEY), now)
             is_owner = who_info.get("role") == "owner"
             keys_out = []
             for k in st["admin_keys"]:
@@ -2378,15 +2515,7 @@ class Handler(BaseHTTPRequestHandler):
                         keys=keys_out if is_owner else [k for k in keys_out if k["is_me"]],
                         users=[{k: u.get(k) for k in ("id", "username", "name", "role", "status", "created_at", "reviewed_by", "avatar", "deleted_at", "superseded")} | {"role": u.get("role") or "annotator", "avatar": u.get("avatar") or "", "admin_role": user_admin_role(st, u), "recovery_mode": (u.get("recovery") or {}).get("mode"), "tracking_enabled": u.get("tracking_enabled", True), "history": list(u.get("history") or [])[::-1] if not compact else []}
                                for u in (st.get("users") or [])][::-1] if is_owner else [])
-            adm_hdr = None
-            if raw_hdr_key and not who_info.get("is_user_admin"):
-                ck_in = SimpleCookie(self.headers.get("Cookie") or "")
-                want_rem = str(self.headers.get("X-Remember-Me") or "").lower() in ("1", "true", "yes")
-                if (ADMIN_COOKIE not in ck_in) or self.headers.get("X-Remember-Me") is not None:
-                    exp_ts = int(now + SESSION_TTL)
-                    max_age_str = f"Max-Age={SESSION_TTL}; " if want_rem else ""
-                    adm_hdr = {"Set-Cookie": f"{ADMIN_COOKIE}={admin_cookie_token(st, who_info['id'], exp_ts)}; {max_age_str}Path=/; HttpOnly; SameSite=Lax"}
-            return self._send(200, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8", adm_hdr)
+            return self._json(data)
         if path.startswith("/s/"):
             return self.handle_scan(path[3:])
         if path.startswith("/static/"):
@@ -2635,53 +2764,8 @@ class Handler(BaseHTTPRequestHandler):
                 append_audit(name, "user", "Đăng ký mới", f"@{username} yêu cầu {request_label}, đang chờ Admin duyệt", now)
             message = f"Đã gửi yêu cầu {request_label}. Vui lòng chờ Admin duyệt."
             return self._json({"ok": True, "status": "pending", "message": message})
-        if path == "/api/login":
-            body = self._read_json()
-            username = str(body.get("username") or "").strip().lower()
-            pw = str(body.get("password") or "")
-            remember = bool(body.get("remember"))
-            if not username or not pw:
-                return self._json({"error": "Vui lòng nhập tên đăng nhập và mật khẩu"}, 400)
-            now = time.time()
-            exp_ts = int(now + SESSION_TTL)
-            max_age_str = f"Max-Age={SESSION_TTL}; " if remember else ""
-            with _lock:
-                st = STORE.load()
-                u = _active_username(st, username) or _locked_username(st, username)
-                if not u:
-                    adm_match = next((k for k in (st.get("admin_keys") or []) if _admin_username(k) == username), None)
-                    if adm_match and secrets.compare_digest(hash_key(st, pw), adm_match.get("hash", "")):
-                        changed = _remember_admin_key(st, adm_match, pw)
-                        if not adm_match.get("first_login_at"):
-                            adm_match["first_login_at"] = vn_time(now)
-                            changed = True
-                        if changed:
-                            STORE.save(st)
-                        touch_admin_online(adm_match["id"], now)
-                        append_audit(adm_match["label"], adm_match.get("role", "owner"), "Đăng nhập Studio", f"@{_admin_username(adm_match)} đăng nhập bằng ID Admin" + (" (ghi nhớ 24h)" if remember else ""), now)
-                        adm_tok = admin_cookie_token(st, adm_match["id"], exp_ts)
-                        hdrs = {"Set-Cookie": f"{ADMIN_COOKIE}={adm_tok}; {max_age_str}Path=/; HttpOnly; SameSite=Lax"}
-                        return self._send(200, json.dumps({"ok": True, "is_admin": True, "remember": remember, "expires_at": exp_ts, "user": {"name": adm_match["label"], "username": _admin_username(adm_match)}}, ensure_ascii=False).encode(), "application/json; charset=utf-8", hdrs)
-                    return self._json({"error": "Tên đăng nhập hoặc mật khẩu không đúng"}, 401)
-                if not secrets.compare_digest(hash_key(st, pw), u.get("hash", "")):
-                    return self._json({"error": "Tên đăng nhập hoặc mật khẩu không đúng"}, 401)
-                if u.get("status") == "pending":
-                    return self._json({"error": "⏳ Tài khoản của bạn đang chờ Admin duyệt. Vui lòng thử lại sau."}, 403)
-                if u.get("status") != "approved":
-                    return self._json({"error": "❌ Tài khoản của bạn đã bị từ chối hoặc tạm khoá."}, 403)
-                tok = secrets.token_urlsafe(24)
-                sess = dict(st.get("user_sessions") or {})
-                sess[tok] = {"uid": u["id"], "username": u["username"], "name": u["name"], "created": now, "expires_at": exp_ts, "remember": remember}
-                if len(sess) > 200:
-                    for old_t in list(sess.keys())[:-150]:
-                        sess.pop(old_t, None)
-                if not u.get("first_login_at"):
-                    u["first_login_at"] = vn_time(now)
-                st["user_sessions"] = sess
-                STORE.save(st)
-                append_audit(u["name"], "user", "Đăng nhập Studio", f"@{u['username']} đăng nhập AutoCVAT Studio" + (" (ghi nhớ 24h)" if remember else ""), now)
-            hdrs = {"Set-Cookie": f"{USER_COOKIE}={tok}; {max_age_str}Path=/; HttpOnly; SameSite=Lax"}
-            return self._send(200, json.dumps({"ok": True, "remember": remember, "expires_at": exp_ts, "user": {"name": u["name"], "username": u["username"]}}, ensure_ascii=False).encode(), "application/json; charset=utf-8", hdrs)
+        if path in ("/api/login", "/api/admin/login"):
+            return self._login(admin_key=path == "/api/admin/login")
         if path == "/api/me/accept-terms":
             now = time.time()
             ck = self.headers.get("Cookie") or ""
@@ -2700,13 +2784,11 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_json()
             now = time.time()
             ck = self.headers.get("Cookie") or ""
-            hdr_key = self.headers.get("X-Admin-Key", "")
             with _lock:
                 st = STORE.load()
                 usr = get_user_from_cookie(st, ck)
-                header_admin = check_admin_info(st, hdr_key)
-                adm = header_admin or get_admin_from_cookie(st, ck)
-                if adm and adm.get("id") == "env" and (header_admin or not usr) and set(body) == {"quote"}:
+                adm = get_admin_from_cookie(st, ck)
+                if adm and adm.get("id") == "env" and not usr and set(body) == {"quote"}:
                     q = _clean_quote(body["quote"])
                     if len(q.split()) > 50:
                         return self._json({"error": "Câu quote tối đa 50 từ"}, 400)
@@ -2811,38 +2893,8 @@ class Handler(BaseHTTPRequestHandler):
                         append_studio_event(target["label"], "Quản trị viên", "Cập nhật hồ sơ", ", ".join(changes), "", now, username=_admin_username(target), status="ok")
                     return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": target["label"], "avatar": target.get("avatar") or ""}})
                 return self._json({"error": "Cần đăng nhập để thay đổi cài đặt"}, 401)
-        if path == "/api/logout":
-            ck = SimpleCookie(self.headers.get("Cookie") or "")
-            tok = ck[USER_COOKIE].value if USER_COOKIE in ck else ""
-            now = time.time()
-            with _lock:
-                st_l = STORE.load()
-                if tok and tok in (st_l.get("user_sessions") or {}):
-                    sess_u = st_l["user_sessions"].pop(tok, None)
-                    if isinstance(sess_u, dict) and sess_u.get("uid"):
-                        mark_user_offline(sess_u["uid"], now)
-                    STORE.save(st_l)
-                who_l = resolve_admin_caller(st_l, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
-                if who_l and not who_l.get("is_user_admin"):
-                    mark_admin_offline(who_l["id"], now)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Set-Cookie", f"{ADMIN_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax")
-            self.send_header("Set-Cookie", f"{USER_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax")
-            body_out = b'{"ok":true}'
-            self.send_header("Content-Length", str(len(body_out)))
-            self.end_headers()
-            self.wfile.write(body_out)
-            return
-        if path == "/api/admin/logout":
-            with _lock:
-                st_l = STORE.load()
-                who_l = check_admin_info(st_l, self.headers.get("X-Admin-Key", ""))
-                if who_l:
-                    mark_admin_offline(who_l["id"], time.time())
-            clr = {"Set-Cookie": f"{ADMIN_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"}
-            return self._send(200, b'{"ok":true}', "application/json; charset=utf-8", clr)
+        if path in ("/api/logout", "/api/admin/logout"):
+            return self._logout(admin_only=path == "/api/admin/logout")
         if not path.startswith("/api/admin/"):
             return self._json({"error": "not found"}, 404)
         action = path[len("/api/admin/"):]
@@ -2860,7 +2912,7 @@ class Handler(BaseHTTPRequestHandler):
                 STORE.save(st)
                 append_audit("Bá Duy", "owner", "setup", "Thiết lập admin key đầu tiên (Toàn quyền)")
                 return self._json({"ok": True})
-            caller = resolve_admin_caller(st, self.headers.get("X-Admin-Key", ""), self.headers.get("Cookie") or "")
+            caller = resolve_admin_caller(st, self.headers.get("Cookie") or "")
             if not caller:
                 return self._json({"error": "Sai admin key"}, 401)
             if action == "key-secret":

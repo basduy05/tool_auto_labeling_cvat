@@ -745,9 +745,9 @@
     .pie-svg { max-width: 240px; height: 186px; }
   }
 </style>
-<link rel="stylesheet" href="/static/interface-controls.css?v=8">
+<link rel="stylesheet" href="/static/interface-controls.css?v=9">
 <link rel="stylesheet" href="/static/page-transition.css?v=4">
-<script src="/static/page-transition.js?v=7"></script>
+<script src="/static/page-transition.js?v=8"></script>
 </head>
 <body>
 <div class="wrap">
@@ -819,7 +819,6 @@
       <button class="admin-tab" type="button" data-atab="team"><i data-ic="users"></i> Thành viên</button>
       <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1" title="Thông báo &amp; Screen Tips"><i data-ic="sparkles"></i> Thông báo</button>
       <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1" title="Nhật ký thao tác (Audit Log)"><i data-ic="scroll"></i> Nhật ký</button>
-      <button class="admin-tab" type="button" data-atab="feedback" data-owner-only="1" title="Góp ý &amp; Báo lỗi Studio"><i data-ic="edit"></i> Phản hồi</button>
     </div>
 
     <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
@@ -1038,29 +1037,6 @@
     <!-- TAB: STUDIO ANALYTICS -->
     <div class="admin-pane" data-apane="analytics">
       <div class="stack">
-        <div class="an-filter-bar">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <span style="font-size:13px;font-weight:800;display:inline-flex;align-items:center;gap:5px"><i data-ic="sliders"></i> Bộ lọc thống kê:</span>
-            <select class="input" id="an-cat-filter" title="Phân loại">
-              <option value="">Tất cả phân loại</option>
-              <option value="feature">Chức năng</option>
-              <option value="navigation">Điều hướng</option>
-              <option value="interaction">Thao tác</option>
-            </select>
-            <select class="input" id="an-status-filter" title="Kết quả">
-              <option value="">Tất cả kết quả</option>
-              <option value="ok">Thành công</option>
-              <option value="error">Thất bại</option>
-              <option value="unknown">Không rõ</option>
-            </select>
-            <select class="input" id="an-act-filter" title="Chức năng cụ thể">
-              <option value="">Tất cả hoạt động</option>
-            </select>
-            <input class="input" id="an-user-filter" placeholder="Lọc người dùng / chi tiết..." style="width:190px">
-            <button class="btn btn-secondary btn-sm" id="btn-an-clear-filter" type="button" hidden>Xoá lọc</button>
-          </div>
-          <button class="btn btn-secondary btn-sm" id="btn-export-studio" type="button"><i data-ic="download"></i> Xuất CSV</button>
-        </div>
 
         <div class="an-kpis">
           <div class="kpi"><b id="an-total">0</b><span>Tổng sự kiện (đang lọc)</span></div>
@@ -1118,14 +1094,39 @@
         </div>
         <div class="card" id="an-activity-card">
           <div class="log-head">
-            <div class="card-title" id="an-log-title" style="margin:0"><i data-ic="scroll"></i> Nhật ký hoạt động chi tiết trên Studio <small>Phân loại rõ Chức năng · Điều hướng · Thao tác</small></div>
-            <div class="card-title" id="an-queue-title" style="margin:0" hidden><i data-ic="clock"></i> Hàng đợi chấm điểm Studio</div>
+            <div class="card-title" data-activity-title="log" style="margin:0"><i data-ic="scroll"></i> Nhật ký hoạt động chi tiết trên Studio <small>Phân loại rõ Chức năng · Điều hướng · Thao tác</small></div>
+            <div class="card-title" data-activity-title="queue" style="margin:0" hidden><i data-ic="clock"></i> Hàng đợi chấm điểm Studio</div>
+            <div class="card-title" data-activity-title="feedback" style="margin:0" hidden><i data-ic="edit"></i> Góp ý &amp; Báo lỗi Studio</div>
             <div class="sub-tabs" role="group" aria-label="Hoạt động Studio">
               <button class="sub-tab is-active" type="button" data-an-activity="log" aria-pressed="true" aria-controls="an-log-pane">Nhật ký</button>
               <button class="sub-tab" type="button" data-an-activity="queue" aria-pressed="false" aria-controls="admin-scoring-queue">Hàng đợi</button>
+              <button class="sub-tab" type="button" data-an-activity="feedback" aria-pressed="false" aria-controls="an-feedback-pane">Góp ý &amp; Báo lỗi</button>
             </div>
           </div>
-          <div id="an-log-pane">
+          <div id="an-log-pane" data-activity-pane="log">
+            <div class="an-filter-bar">
+              <div class="activity-filter-inputs">
+                <span ><i data-ic="sliders"></i> Lọc nhật ký</span>
+                <select class="input" id="an-cat-filter" title="Phân loại">
+                  <option value="">Tất cả phân loại</option>
+                  <option value="feature">Chức năng</option>
+                  <option value="navigation">Điều hướng</option>
+                  <option value="interaction">Thao tác</option>
+                </select>
+                <select class="input" id="an-status-filter" title="Kết quả">
+                  <option value="">Tất cả kết quả</option>
+                  <option value="ok">Thành công</option>
+                  <option value="error">Thất bại</option>
+                  <option value="unknown">Không rõ</option>
+                </select>
+                <select class="input" id="an-act-filter" title="Chức năng cụ thể">
+                  <option value="">Tất cả hoạt động</option>
+                </select>
+                <input class="input" id="an-user-filter" placeholder="Lọc người dùng / chi tiết..." type="search" aria-label="Tìm nhật ký">
+                <button class="btn btn-secondary btn-sm" id="btn-an-clear-filter" type="button" hidden>Xoá lọc</button>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-export-studio" type="button"><i data-ic="download"></i> Xuất CSV</button>
+            </div>
             <div class="log-wrap" style="max-height:420px">
               <table>
                 <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Phân loại</th><th>Hoạt động</th><th>Kết quả</th><th>Phản hồi</th><th>Tuyến</th><th>Chi tiết</th></tr></thead>
@@ -1133,7 +1134,24 @@
               </table>
             </div>
           </div>
-          <div id="admin-scoring-queue" hidden></div>
+          <div id="admin-scoring-queue" data-activity-pane="queue" hidden></div>
+          <div id="an-feedback-pane" data-activity-pane="feedback" hidden>
+            <div class="an-filter-bar">
+              <div class="activity-filter-inputs">
+                <span><i data-ic="sliders"></i> Lọc phản hồi</span>
+                <select class="input" id="feedback-kind" aria-label="Loại phản hồi">
+                  <option value="">Tất cả phản hồi</option><option value="feedback">Góp ý</option><option value="error">Báo lỗi</option>
+                </select>
+                <select class="input" id="feedback-tab" aria-label="Tab Studio"><option value="">Tất cả tab Studio</option></select>
+                <input class="input" id="feedback-search" type="search" aria-label="Tìm góp ý hoặc báo lỗi" placeholder="Tên, ID, mã lỗi…">
+              </div>
+            </div>
+            <div class="log-wrap" style="max-height:420px" tabindex="0" role="region" aria-label="Danh sách góp ý và báo lỗi">
+              <table class="feedback-table"><thead><tr><th>Thời gian</th><th>Loại</th><th>Tài khoản</th><th>Tab và chức năng</th><th>Nội dung</th></tr></thead>
+                <tbody id="feedback-log"><tr><td colspan="5">Đang tải…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1343,24 +1361,6 @@
       </div>
     </div>
 
-    <div class="admin-pane" data-apane="feedback" hidden>
-      <div class="card">
-        <div class="filter-bar">
-          <h2 class="card-title" style="margin:0"><i data-ic="edit"></i> Góp ý &amp; Báo lỗi Studio</h2>
-          <div class="filter-inputs">
-            <select class="input" id="feedback-kind" aria-label="Loại phản hồi">
-              <option value="">Tất cả</option><option value="feedback">Góp ý</option><option value="error">Báo lỗi</option>
-            </select>
-            <input class="input" id="feedback-search" type="search" aria-label="Tìm góp ý hoặc báo lỗi" placeholder="Tên, ID, mã lỗi…">
-          </div>
-        </div>
-        <div class="log-wrap" style="max-height:500px" tabindex="0" role="region" aria-label="Danh sách góp ý và báo lỗi">
-          <table class="feedback-table"><thead><tr><th>Thời gian</th><th>Loại</th><th>Tài khoản</th><th>Tab và chức năng</th><th>Nội dung</th></tr></thead>
-            <tbody id="feedback-log"><tr><td colspan="5" style="color:var(--muted-2)">Đang tải…</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
     <div class="admin-pane" data-apane="audit" hidden>
       <div class="card">
         <div class="log-head">
@@ -1613,19 +1613,20 @@
   <span id="tm-notice-msg" role="status" aria-live="polite"></span>
   <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Đóng</button>
 </div>
-<script src="/static/icons.js?v=2"></script>
+<script src="/static/icons.js?v=4"></script>
+<script src="/static/session-login.js?v=1"></script>
 <script src="/static/screen-tips.js?v=14"></script>
-<script src="/static/updates.js?v=1"></script>
+<script src="/static/updates.js?v=3"></script>
 <script src="/static/interface-controls.js?v=6"></script>
-<script src="/static/scoring-queue.js?v=3"></script>
+<script src="/static/scoring-queue.js?v=4"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const KEY_STORE = 'autocvat_qr_admin_key';
-  let key = sessionStorage.getItem(KEY_STORE) || '';
+  sessionStorage.removeItem(KEY_STORE);
   let current = null;
   const adminScoringQueue = window.acvScoringQueue.mount($('admin-scoring-queue'), {
-    base: '/api/admin/scoring-queue', fetchData: (path, method) => api(path, method === 'POST' ? {} : undefined),
+    base: '/api/admin/scoring-queue', filters: true, fetchData: (path, method) => api(path, method === 'POST' ? {} : undefined),
   });
   const RESULT = { ok: 'Thành công', closed: 'QR đóng', full: 'Hết lượt', invalid: 'Mã cũ', already: 'Đã quét rồi', scheduled: 'Chưa mở', expired: 'Hết giờ', reset: 'Đặt lại phiên', session: 'Mở phiên mới' };
   const AUDIT_ACT = {
@@ -1684,7 +1685,7 @@
     if (kind === 'landing') return { source: landingFilter === 'all' ? '' : landingFilter };
     if (kind === 'account') return { ...logAccount, field: $('acclog-field-filter').value };
     if (kind === 'tribute') return { scope: $('tribute-log-scope').value };
-    if (kind === 'feedback') return { kind: $('feedback-kind').value, search: $('feedback-search').value };
+    if (kind === 'feedback') return { kind: $('feedback-kind').value, tab: $('feedback-tab').value, search: $('feedback-search').value };
     return {};
   }
 
@@ -1695,11 +1696,13 @@
   function loadVisibleLog(changes) {
     if (current?.you_role !== 'owner') return;
     const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
-    if (tab === 'analytics' && !$('admin-scoring-queue').hidden && (!changes || changes.has('scoring_queue'))) {
-      adminScoringQueue.refresh();
+    const activity = document.querySelector('[data-an-activity].is-active')?.dataset.anActivity;
+    if (tab === 'analytics') {
+      if (activity === 'queue' && (!changes || changes.has('scoring_queue'))) adminScoringQueue.refresh();
+      if (activity === 'feedback' && (!changes || changes.has('feedback'))) loadLog('feedback', logPages.get('feedback') || 1);
     }
     const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
-    const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit', feedback: 'feedback' }[tab];
+    const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit' }[tab];
     const topic = kind === 'qr' ? 'qr_log' : kind;
     if (kind && (!changes || changes.has(topic))) loadLog(kind, changes ? logPages.get(kind) || 1 : 1);
   }
@@ -1744,7 +1747,10 @@
       if (kind === 'studio') renderStudioAnalytics(data);
       if (kind === 'qr') renderQrLog(data.rows);
       if (kind === 'landing') renderLandingLog(data.rows);
-      if (kind === 'feedback') renderFeedbackLog(data.rows);
+      if (kind === 'feedback') {
+        setLogOptions('feedback-tab', data.options, 'Tất cả tab Studio', $('feedback-tab').value);
+        renderFeedbackLog(data.rows);
+      }
       if (kind === 'audit') {
         setLogOptions('audit-act-filter', data.options, 'Tất cả hành động', auditActFilter, a => (AUDIT_ACT[a] || [a])[0]);
         renderAuditLog(data.rows);
@@ -1808,7 +1814,7 @@
       </tr>`;
     }).join('') || '<tr><td colspan="5" style="color:var(--muted-2)">Chưa có góp ý hoặc báo lỗi phù hợp.</td></tr>';
   }
-  $('feedback-kind').onchange = () => loadLog('feedback');
+  $('feedback-kind').onchange = $('feedback-tab').onchange = () => loadLog('feedback');
   $('feedback-search').addEventListener('input', () => {
     clearTimeout(filterTimer);
     filterTimer = setTimeout(() => loadLog('feedback'), 200);
@@ -1826,18 +1832,19 @@
   document.querySelectorAll('[data-atab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.atab)));
   const activityButtons = document.querySelectorAll('[data-an-activity]');
   activityButtons.forEach(btn => btn.addEventListener('click', () => {
-    const showQueue = btn.dataset.anActivity === 'queue';
-    if (showQueue === !$('admin-scoring-queue').hidden) return;
+    if (btn.classList.contains('is-active')) return;
+    const section = btn.dataset.anActivity;
     activityButtons.forEach(button => {
       const active = button === btn;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    $('an-log-pane').hidden = showQueue;
-    $('an-log-title').hidden = showQueue;
-    $('admin-scoring-queue').hidden = !showQueue;
-    $('an-queue-title').hidden = !showQueue;
-    if (showQueue && current?.you_role === 'owner') adminScoringQueue.refresh();
+    document.querySelectorAll('[data-activity-pane]').forEach(pane => { pane.hidden = pane.dataset.activityPane !== section; });
+    document.querySelectorAll('[data-activity-title]').forEach(title => { title.hidden = title.dataset.activityTitle !== section; });
+    if (current?.you_role !== 'owner') return;
+    if (section === 'queue') adminScoringQueue.refresh();
+    else if (section === 'feedback') loadLog('feedback', logPages.get('feedback') || 1);
+    else loadLog('studio', logPages.get('studio') || 1);
   }));
 
   function toast(msg) {
@@ -1852,15 +1859,15 @@
     clearTimeout(showTeamNotice.timer);
     showTeamNotice.timer = setTimeout(() => { $('tm-notice').hidden = true; }, 5000);
   }
-  async function api(path, body, extraHeaders) {
-    const opt = { headers: { 'X-Admin-Key': key, ...(extraHeaders || {}) }, cache: 'no-store' };
+  async function api(path, body) {
+    const opt = { headers: {}, cache: 'no-store' };
     if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     const r = await fetch(path, opt);
     const data = await r.json().catch(() => ({}));
     if (r.status === 401) {
       if (data.setup) showSetup();
-      else if (!key && current?.you_id?.startsWith('u_')) showPanel(false);
-      else logout();
+      else if (current) endAdminSession();
+      else showPanel(false);
       throw new Error('unauthorized');
     }
     if (!r.ok) { const err = new Error(data.error || ('HTTP ' + r.status)); err.status = r.status; err.data = data; throw err; }
@@ -2567,7 +2574,7 @@
   }));
   if ($('btn-export-studio')) $('btn-export-studio').onclick = async () => {
     try {
-      const response = await fetch(logUrl('studio', { export: '1', format: 'csv' }), { headers: { 'X-Admin-Key': key }, cache: 'no-store' });
+      const response = await fetch(logUrl('studio', { export: '1', format: 'csv' }), { cache: 'no-store' });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
@@ -2851,6 +2858,10 @@
     if (on) {
       syncAdminPresence();
       if (!stopAdminUpdates) stopAdminUpdates = window.acvSubscribe?.('admin', changes => {
+        if (changes?.has('session_revoked')) {
+          if (!$('btn-logout').disabled) endAdminSession();
+          return;
+        }
         if (!changes || ['state', 'roles', 'team', 'cms', 'qr', 'landing', 'landing_presence'].some(topic => changes.has(topic))) refresh();
         if (!changes || changes.has('presence')) syncAdminPresence();
         loadVisibleLog(changes);
@@ -2878,13 +2889,13 @@
       $('profile-btn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
     document.addEventListener('click', (e) => {
-      if ($('profile-menu') && !$('profile-menu').contains(e.target) && !e.target.closest?.('.acv-dlg-bg, .acv-page-transition')) {
+      if ($('profile-menu') && !$('profile-menu').contains(e.target) && !e.target.closest?.('dialog, .acv-page-transition')) {
         $('profile-dd').hidden = true;
         $('profile-btn').setAttribute('aria-expanded', 'false');
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !e.target.closest?.('.acv-dlg-bg, .acv-page-transition')) {
+      if (e.key === 'Escape' && !e.target.closest?.('dialog, .acv-page-transition')) {
         $('profile-dd').hidden = true;
         $('profile-btn').setAttribute('aria-expanded', 'false');
       }
@@ -2899,21 +2910,28 @@
     const r = await fetch('/api/admin/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: k1 }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return $('setup-err').textContent = d.error || 'Lỗi thiết lập';
-    key = k1; sessionStorage.setItem(KEY_STORE, key);
-    paint(await api('/api/admin/state?view=compact')); showPanel(true); toast('Đã tạo admin key');
+    try {
+      if (!await window.acvLogin('/api/admin/login', { key: k1 })) return;
+      paint(await api('/api/admin/state?view=compact')); showPanel(true); toast('Đã tạo admin key');
+    } catch (error) { $('setup-err').textContent = error.message; }
   });
-  function logout() {
-    if (key || current) {
-      fetch('/api/logout', { method: 'POST', headers: key ? { 'X-Admin-Key': key } : {} }).catch(() => {});
-    }
-    resetAdminSession();
-  }
   function resetAdminSession() {
-    key = '';
-    sessionStorage.removeItem(KEY_STORE);
+    adminStateApplied = ++adminStateRequest;
     $('profile-btn').setAttribute('aria-expanded', 'false');
     showPanel(false);
   }
+  function endAdminSession() {
+    if (!current) return;
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    document.querySelectorAll('.modal-backdrop:not([hidden])').forEach(backdrop => { backdrop.hidden = true; });
+    resetAdminSession();
+    window.acvAlert('Phiên đăng nhập đã hết hiệu lực hoặc đã được chuyển sang thiết bị khác.', {
+      title: 'Phiên đăng nhập kết thúc', icon: 'lock', okText: 'Đăng nhập lại',
+    }).then(() => $('key').focus());
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && current) refresh();
+  });
   async function confirmLogout() {
     const button = $('btn-logout');
     if (button.disabled) return;
@@ -2927,7 +2945,7 @@
         danger: true,
       });
       if (!ok) return;
-      await window.acvPageLoad.requestLogout(key);
+      await window.acvPageLoad.requestLogout();
       resetAdminSession();
       $('key').value = '';
       $('key').focus();
@@ -2944,14 +2962,17 @@
 
   $('login').addEventListener('submit', async (e) => {
     e.preventDefault();
-    key = $('key').value.trim();
-    const rem = !!($('adm-remember') && $('adm-remember').checked);
+    const button = e.currentTarget.querySelector('[type="submit"]');
+    button.disabled = true;
+    $('login-err').textContent = '';
     try {
-      paint(await api('/api/admin/state?view=compact', undefined, { 'X-Remember-Me': rem ? '1' : '0' }));
-      sessionStorage.setItem(KEY_STORE, key);
-      showPanel(true); $('login-err').textContent = '';
-    }
-    catch { $('login-err').textContent = 'Admin key không đúng.'; showPanel(false); }
+      const credentials = { key: $('key').value.trim(), remember: $('adm-remember').checked };
+      if (!await window.acvLogin('/api/admin/login', credentials)) return;
+      $('key').value = '';
+      paint(await api('/api/admin/state?view=compact'));
+      showPanel(true);
+    } catch (error) { $('login-err').textContent = error.message; }
+    finally { button.disabled = false; }
   });
   $('btn-logout').onclick = confirmLogout;
 
@@ -3286,7 +3307,7 @@
       if (newPw) { payload.current_password = curPw; payload.new_password = newPw; }
       const r = await fetch('/api/me/settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Admin-Key': key } : {}) },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(current?.you_id === 'env' ? { quote: quoteVal } : payload),
       });
       const d = await r.json().catch(() => ({}));
@@ -3294,7 +3315,6 @@
         if ($('adm-settings-msg')) { $('adm-settings-msg').style.color = '#b91c1c'; $('adm-settings-msg').textContent = d.error || 'Không thể lưu'; }
         return toast('Lỗi: ' + (d.error || 'Không thể lưu'));
       }
-      if (newPw && key) { key = newPw; sessionStorage.setItem(KEY_STORE, key); }
       $('adm-cur-pw').value = ''; $('adm-new-pw').value = ''; $('adm-avt-file').value = '';
       await refresh();
       renderAdmRecentAvts();
@@ -3426,7 +3446,6 @@
         const res = await api('/api/admin/key-delete', { id, confirm_key: val });
         deletingKeyId = null;
         if (res.logged_out) {
-          key = ''; sessionStorage.removeItem(KEY_STORE);
           showPanel(false);
           toast(linked ? 'Đã thu hồi quyền Admin của ' + label : 'Đã xoá key của ' + label + ' và đăng xuất');
         } else {

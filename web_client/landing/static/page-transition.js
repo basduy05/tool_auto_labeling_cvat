@@ -292,7 +292,7 @@
 
   window.acvPageLoad = {
     entering,
-    async requestLogout(key) {
+    async requestLogout() {
       show(current, 'busy');
       overlay.querySelector('[role="status"]').textContent = 'Đang đăng xuất…';
       overlay.tabIndex = -1;
@@ -303,7 +303,6 @@
       try {
         const response = await fetch('/api/logout', {
           method: 'POST',
-          headers: key ? { 'X-Admin-Key': key } : {},
           signal: AbortSignal.timeout(10000),
         });
         if (!response.ok) throw new Error('Logout failed: HTTP ' + response.status);

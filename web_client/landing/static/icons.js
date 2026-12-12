@@ -124,20 +124,21 @@
     const st = document.createElement('style');
     st.id = 'acv-sys-dialog-style';
     st.textContent = `
-      .acv-dlg-bg{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.58);display:grid;place-items:center;padding:16px;animation:acvDlgFade .14s ease}
-      .acv-dlg-bg[hidden]{display:none!important}
-      .acv-dlg-box{width:min(440px,100%);background:#fff;color:#0f172a;border:2.5px solid #000;border-radius:6px;box-shadow:6px 6px 0 #000;padding:18px 20px;display:grid;gap:14px;font-family:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:acvDlgPop .18s cubic-bezier(.22,1.25,.36,1)}
+      .acv-dlg-box{width:min(480px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;background:#fff;color:#0f172a;border:2px solid #000;border-radius:6px;box-shadow:5px 5px 0 #000;padding:18px 20px;font-family:inherit}
+      .acv-dlg-box[open]{display:grid;gap:14px}
+      .acv-dlg-box::backdrop{background:rgba(15,23,42,.58)}
       .acv-dlg-head{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:800;line-height:1.25}
       .acv-dlg-msg{font-size:14.5px;font-weight:700;color:#334155;line-height:1.55;white-space:pre-line}
-      .acv-dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1.5px dashed #cbd5e1}
-      .acv-dlg-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 15px;border:2px solid #000;border-radius:4px;font:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 #000;background:#fff;color:#000;transition:transform .1s,box-shadow .1s,background .1s}
+      .acv-dlg-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1.5px dashed #cbd5e1}
+      .acv-dlg-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:6px 12px;border:2px solid #000;border-radius:4px;font:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 #000;background:#fff;color:#000;transition:transform .1s,box-shadow .1s,background .1s}
       .acv-dlg-btn:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 #000;background:#fffbeb}
       .acv-dlg-btn.is-primary{background:#fbbf24;color:#000}
       .acv-dlg-btn.is-primary:hover{background:#f59e0b}
       .acv-dlg-btn.is-danger{background:#fee2e2;color:#b91c1c}
       .acv-dlg-btn.is-danger:hover{background:#fecaca}
-      @keyframes acvDlgFade{from{opacity:0}to{opacity:1}}
-      @keyframes acvDlgPop{from{opacity:0;transform:scale(.94) translateY(6px)}to{opacity:1;transform:none}}
+      .acv-dlg-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0;padding:10px 12px;border:1px solid var(--line,#cbd5e1);border-radius:4px;background:var(--cream,#fffbeb);font-size:13px}
+      .acv-dlg-facts dt{color:var(--muted,#475569);font-weight:700}
+      .acv-dlg-facts dd{margin:0;overflow-wrap:anywhere;font-weight:800}
     `;
     document.head.appendChild(st);
   }
@@ -147,17 +148,14 @@
     ensureSprite();
     ensureDialogUi();
     return new Promise((resolve) => {
-      const bg = document.createElement('div');
-      bg.className = 'acv-dlg-bg';
-      bg.setAttribute('role', 'dialog');
-      bg.setAttribute('aria-modal', 'true');
+      const box = document.createElement('dialog');
+      box.className = 'acv-dlg-box';
+      box.setAttribute('aria-label', opts.title || (mode === 'confirm' ? 'Xác nhận thao tác' : 'Thông báo'));
       const isDanger = !!opts.danger;
       const iconName = opts.icon || (isDanger ? 'alert' : (mode === 'confirm' ? 'alert' : 'check'));
       const title = opts.title || (mode === 'confirm' ? 'Xác nhận thao tác' : 'Thông báo');
       const okLabel = opts.okText || (mode === 'confirm' ? 'Xác nhận' : 'Đã hiểu');
       const cancelLabel = opts.cancelText || 'Huỷ';
-      const box = document.createElement('div');
-      box.className = 'acv-dlg-box';
       const head = document.createElement('div');
       head.className = 'acv-dlg-head';
       head.innerHTML = window.acvIcon(iconName);
@@ -173,21 +171,18 @@
       function finish(val) {
         if (done) return;
         done = true;
-        document.removeEventListener('keydown', onKey);
-        bg.remove();
+        box.close();
+        box.remove();
         resolve(val);
       }
-      function onKey(e) {
-        if (e.key === 'Escape') { e.preventDefault(); finish(false); }
-        else if (e.key === 'Enter' && document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') return;
-      }
+      let cancel;
       if (mode === 'confirm') {
-        const btnCancel = document.createElement('button');
-        btnCancel.type = 'button';
-        btnCancel.className = 'acv-dlg-btn';
-        btnCancel.textContent = cancelLabel;
-        btnCancel.onclick = () => finish(false);
-        foot.appendChild(btnCancel);
+        cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'acv-dlg-btn';
+        cancel.textContent = cancelLabel;
+        cancel.onclick = () => finish(false);
+        foot.appendChild(cancel);
       }
       const btnOk = document.createElement('button');
       btnOk.type = 'button';
@@ -197,12 +192,30 @@
       foot.appendChild(btnOk);
       box.appendChild(head);
       box.appendChild(msg);
+      if (opts.details?.length) {
+        const facts = document.createElement('dl');
+        facts.className = 'acv-dlg-facts';
+        for (const [label, value] of opts.details) {
+          const term = document.createElement('dt');
+          const definition = document.createElement('dd');
+          term.textContent = label;
+          definition.textContent = value;
+          facts.append(term, definition);
+        }
+        box.appendChild(facts);
+      }
       box.appendChild(foot);
-      bg.appendChild(box);
-      bg.addEventListener('click', (e) => { if (e.target === bg) finish(false); });
-      document.addEventListener('keydown', onKey);
-      document.body.appendChild(bg);
-      btnOk.focus();
+      box.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
+      box.addEventListener('click', (event) => {
+        if (event.target !== box) return;
+        const rect = box.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) finish(false);
+      });
+      box.addEventListener('close', () => finish(false));
+      document.body.appendChild(box);
+      box.showModal();
+      (opts.safeFocus && cancel ? cancel : btnOk).focus();
     });
   }
 

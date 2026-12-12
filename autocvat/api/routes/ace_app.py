@@ -1,6 +1,7 @@
 """Standalone upload -> score -> route -> draft -> confirm -> CVAT app (/m31/ace/app) and its API (/m31/ace/ds/...).
 Logic lives in autocvat.services.{ace_pipeline, ace_dataset, cvat_apply}; this file maps HTTP to it.
 The CVAT token travels in the X-CVAT-Token header of each request and is never stored."""
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -34,6 +35,21 @@ def bind(_autocvat):
     repo_root = Path(_autocvat.ROOT)
     app = _autocvat.app
     queue = ScoringQueue(repo_root, _autocvat.run_in_threadpool)
+
+    @app.middleware("http")
+    async def require_studio_session(request, call_next):
+        paths = ("/m31/ace/ds", "/m31/ace/xml", "/m31/ace/review", "/m31/ace/cvat", "/m31/ace/preflight")
+        path = request.url.path
+        hosted = os.environ.get("SPACE_ID") or os.environ.get("HF_SPACE_ID")
+        signed_in_browser = LC.USER_COOKIE in request.cookies or LC.ADMIN_COOKIE in request.cookies
+        if request.method != "OPTIONS" and (hosted or signed_in_browser) and any(
+            path == prefix or path.startswith(prefix + "/") for prefix in paths
+        ):
+            cookie = request.headers.get("cookie") or ""
+            if not await _autocvat.run_in_threadpool(LC.has_studio_access, cookie):
+                return _autocvat.JSONResponse({"detail": {"error_code": "SESSION_ENDED",
+                    "message": "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại."}}, status_code=401)
+        return await call_next(request)
 
     def fail(err: AR.ReviewError):
         raise _autocvat.HTTPException(status_code=err.status, detail={"error_code": err.code, "message": err.message})
@@ -71,9 +87,7 @@ def bind(_autocvat):
             user = LC.get_user_from_cookie(st, cookie)
             admin = LC.get_admin_from_cookie(st, cookie)
             if owner_only:
-                caller = LC.resolve_admin_caller(st, request.headers.get("x-admin-key", ""), cookie)
-                if not caller and request.cookies.get(LC.ADMIN_COOKIE, "").count(":") == 3:
-                    caller = admin
+                caller = LC.resolve_admin_caller(st, cookie)
                 return {"id": caller["id"], "kind": "admin"} if caller and caller["role"] == "owner" else None
             if user:
                 return {"id": user["id"], "kind": "user", "name": user["name"], "username": user["username"]}
@@ -111,11 +125,11 @@ def bind(_autocvat):
 
     @app.get("/api/scoring-queue")
     @app.get("/api/admin/scoring-queue")
-    async def scoring_queue_list(request: _autocvat.Request, page: int = 1):
+    async def scoring_queue_list(request: _autocvat.Request, page: int = 1, status: str = "", model: str = "", search: str = ""):
         admin = in_admin(request)
         user = await queue_identity(request, admin)
         history = await _autocvat.run_in_threadpool(queue.history)
-        return queue.list(user, admin, page, history)
+        return queue.list(user, admin, page, history, status=status[:40], model=model[:180], search=search[:180])
 
     @app.get("/api/scoring-queue/{job_id}")
     @app.get("/api/admin/scoring-queue/{job_id}")

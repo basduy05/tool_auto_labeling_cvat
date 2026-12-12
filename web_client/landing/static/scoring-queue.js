@@ -70,19 +70,22 @@
     return response.json();
   }
 
-  function mount(host, { base = '/api/scoring-queue', fetchData = request } = {}) {
+  function mount(host, { base = '/api/scoring-queue', fetchData = request, filters = false } = {}) {
     const notice = node('span', 'Đang tải hàng đợi…', 'queue-notice');
     notice.setAttribute('role', 'status');
     const list = node('div', '', 'queue-jobs');
-    const dialog = node('dialog', null, 'queue-dialog');
+    const dialog = node('dialog', null, 'queue-dialog acv-modal');
     const title = node('h3', 'Chi tiết lượt chấm');
     title.id = host.id + '-detail-title';
     dialog.setAttribute('aria-labelledby', title.id);
+    const header = node('header', null, 'acv-modal-heading');
+    header.append(title);
+    if (window.acvIcon) title.insertAdjacentHTML('afterbegin', window.acvIcon('clock') + ' ');
+    const footer = node('footer', null, 'acv-modal-actions');
     const close = button('Đóng', () => dialog.close());
-    const header = node('div', null, 'queue-dialog-head');
-    header.append(title, close);
+    footer.append(close);
     const detail = node('section', '', 'queue-detail');
-    dialog.append(header, detail);
+    dialog.append(header, detail, footer);
     document.body.append(dialog);
     let page = 1, sequence = 0, detailSequence = 0, selected = null, detailKey = '';
     dialog.addEventListener('close', () => {
@@ -99,6 +102,34 @@
     const pager = node('div', '', 'queue-pager');
     pager.append(notice, prev, next, button('Tải lại', () => refresh()));
     host.replaceChildren(list, pager);
+    let status, model, search, searchTimer;
+    if (filters) {
+      const bar = node('div', null, 'an-filter-bar');
+      const controls = node('div', null, 'activity-filter-inputs');
+      const caption = node('span', 'Lọc hàng đợi');
+      if (window.acvIcon) caption.insertAdjacentHTML('afterbegin', window.acvIcon('sliders') + ' ');
+      status = node('select', null, 'input');
+      model = node('select', null, 'input');
+      search = node('input', null, 'input');
+      status.setAttribute('aria-label', 'Trạng thái lượt chấm');
+      model.setAttribute('aria-label', 'Model chấm điểm');
+      search.setAttribute('aria-label', 'Tìm lượt chấm');
+      search.type = 'search';
+      search.placeholder = 'Tên, ID, dataset…';
+      status.add(new Option('Tất cả trạng thái', ''));
+      for (const key of ['queued', 'running', 'cancelling', 'completed', 'partial', 'failed', 'cancelled', 'interrupted']) {
+        status.add(new Option(label(key), key));
+      }
+      model.add(new Option('Tất cả model', ''));
+      status.onchange = model.onchange = () => refresh(1);
+      search.oninput = () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => refresh(1), 200);
+      };
+      controls.append(caption, status, model, search);
+      bar.append(controls);
+      host.prepend(bar);
+    }
 
     async function cancel(job, control) {
       control.disabled = true;
@@ -126,7 +157,7 @@
       detail.replaceChildren(
         heading,
         node('p', [job.owner.name, '@'+job.owner.username, 'ID '+job.owner.id, job.model, job.profile].join(' · ')),
-        node('p', summary(job)),
+        node('p', summary(job), 'queue-summary'),
         facts([
           ...diagnosticRows({job_id:job.id,dataset_id:job.dataset_id,source:job.source,
             scoring_method:job.scoring_method,prelabel_pipeline:job.prelabel_pipeline}),
@@ -138,7 +169,13 @@
       for (const image of job.images || []) {
         const row = node('details');
         row.dataset.image = image.id;
-        row.append(node('summary', [image.name, label(image.status), image.device, image.elapsed_ms != null ? ms(image.elapsed_ms) : '', image.error_code].filter(Boolean).join(' · ')));
+        const header = node('summary');
+        const imageInfo = node('span', null, 'queue-image-label');
+        imageInfo.append(node('strong', image.name), statusBadge(image.status));
+        const timing = [image.device, image.elapsed_ms != null ? ms(image.elapsed_ms) : '', image.error_code].filter(Boolean).join(' · ');
+        if (timing) imageInfo.append(node('small', timing));
+        header.append(imageInfo);
+        row.append(header);
         const picture = () => {
           if (!row.open || row.querySelector('img')) return;
           const img = node('img');
@@ -164,7 +201,7 @@
       detail.append(items);
       if (selected.imageId) {
         const image = items.querySelector(`[data-image="${CSS.escape(selected.imageId)}"]`);
-        if (image) items.scrollTop = image.offsetTop - items.offsetTop;
+        if (image) image.scrollIntoView({ block: 'nearest' });
         selected.imageId = '';
       }
     }
@@ -179,10 +216,10 @@
         const key = JSON.stringify([job.status,job.done,job.current?.id,job.device,job.fallback,job.finished_at]);
         if (key !== detailKey) {
           detailKey = key;
-          const scroll = detail.querySelector('.queue-images')?.scrollTop;
+          const scroll = detail.querySelector('.queue-images') ? detail.scrollTop : null;
           const focusImage = detail.contains(document.activeElement) ? document.activeElement.closest('[data-image]')?.dataset.image : null;
           paintDetail(job);
-          if (scroll != null) detail.querySelector('.queue-images').scrollTop = scroll;
+          if (scroll != null) detail.scrollTop = scroll;
           if (focusImage) detail.querySelector(`[data-image="${CSS.escape(focusImage)}"] summary`)?.focus({preventScroll:true});
         }
       } catch (error) {
@@ -207,13 +244,25 @@
     async function refresh(targetPage = page) {
       const current = ++sequence;
       try {
-        const data = await fetchData(base+'?page='+targetPage);
+        const params = new URLSearchParams({ page: targetPage });
+        if (filters) {
+          params.set('status', status.value);
+          params.set('model', model.value);
+          params.set('search', search.value.trim());
+        }
+        const data = await fetchData(base + '?' + params);
         if (current !== sequence) return;
         page = data.page;
         notice.textContent = `${data.total} lượt chấm · Trang ${page}/${data.pages}`;
         notice.classList.remove('is-error');
         prev.disabled = page <= 1;
         next.disabled = page >= data.pages;
+        if (filters && document.activeElement !== model) {
+          const selectedModel = model.value;
+          model.replaceChildren(new Option('Tất cả model', ''),
+            ...(data.models || []).map(value => new Option(value, value)));
+          model.value = (data.models || []).includes(selectedModel) ? selectedModel : '';
+        }
         list.replaceChildren();
         for (const job of data.rows) {
           const row = node('article', '', 'queue-job');
@@ -243,7 +292,8 @@
           row.append(title, actions);
           list.append(row);
         }
-        if (!data.rows.length) list.append(node('p', 'Chưa có lượt chấm trong hàng đợi.', 'queue-empty'));
+        if (!data.rows.length) list.append(node('p', filters && (status.value || model.value || search.value.trim()) ?
+          'Không có lượt chấm phù hợp với bộ lọc.' : 'Chưa có lượt chấm trong hàng đợi.', 'queue-empty'));
         if (dialog.open && selected?.status && (active(selected.status) ||
             data.rows.some(job => job.id === selected.id && job.status !== selected.status))) {
           await refreshDetail();

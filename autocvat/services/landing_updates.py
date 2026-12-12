@@ -32,6 +32,10 @@ def compute_topic(session):
     return "compute:" + hashlib.sha256(session.encode()).hexdigest()
 
 
+def session_topic(session):
+    return "session:" + hashlib.sha256(session.encode()).hexdigest()
+
+
 def publish_compute(topics, progress):
     with _lock:
         subscribers = list(_listeners.values())
@@ -92,6 +96,9 @@ async def stream(topics, identity=None, aliases=None, metadata=None):
                 if not pending and not events:
                     yield ': keepalive\n\n'
             wake.clear()
+            if any(aliases.get(topic) == "session_revoked" for topic in pending):
+                yield 'data: ["session_revoked"]\n\n'
+                return
             if pending and deliver_changes_at is None:
                 deliver_changes_at = loop.time() + .75
             progress = list(events.values())

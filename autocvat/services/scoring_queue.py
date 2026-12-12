@@ -237,10 +237,17 @@ class ScoringQueue:
                 job["status"] = "interrupted"
         return jobs
 
-    def list(self, user, admin, page, jobs):
+    def list(self, user, admin, page, jobs, *, status="", model="", search=""):
         jobs.update(self.jobs)
         rows = [job for job in reversed(jobs.values()) if self.visible(job, user, admin)]
+        models = sorted({job["model"] for job in rows if job.get("model")})
+        query = search.strip().casefold()
+        rows = [job for job in rows if (not status or job["status"] == status) and
+                (not model or job.get("model") == model) and
+                (not query or any(query in str(value).casefold() for value in
+                 (job["id"], job["dataset"], job["dataset_id"], job["model"], job["profile"],
+                  *(job["owner"].get(key, "") for key in ("id", "username", "name")))))]
         pages = max(1, (len(rows) + 19) // 20)
         page = min(max(1, page), pages)
         return {"rows": [self.public(job, False) for job in rows[(page - 1) * 20:page * 20]],
-                "page": page, "pages": pages, "total": len(rows)}
+                "page": page, "pages": pages, "total": len(rows), "models": models}

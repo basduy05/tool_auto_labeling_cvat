@@ -1,0 +1,99 @@
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi.testclient import TestClient
+
+from autocvat.api.app import app
+from autocvat.services import landing_core as landing
+
+
+@pytest.fixture
+def accounts(monkeypatch, tmp_path):
+    monkeypatch.setattr(landing, "DATA", tmp_path)
+    monkeypatch.setattr(landing, "STORE", landing.FileStore())
+    monkeypatch.setenv("ADMIN_KEY", "env-fixture-key")
+    monkeypatch.setenv("SPACE_ID", "fixture-space")
+    state = landing._default_state()
+    state["users"] = [{"id": "studio-id", "username": "reviewer", "name": "Reviewer", "role": "annotator",
+                       "status": "approved", "terms_accepted_at": "fixture", "hash": landing.hash_key(state, "fixture-pass")}]
+    state["admin_keys"] = [{"id": "fixture-admin", "username": "owner", "label": "Owner", "role": "owner",
+                            "hash": landing.hash_key(state, "fixture-admin-key")}]
+    landing.STORE.save(state)
+
+    def browser(agent):
+        return TestClient(app, base_url="https://testserver", headers={"User-Agent": agent})
+    return browser
+
+
+def test_studio_switch_is_confirmed_and_old_session_cannot_act(accounts):
+    first = accounts("Mozilla/5.0 Windows Chrome/143.0")
+    second = accounts("Mozilla/5.0 Macintosh Firefox/144.0")
+    credentials = {"username": "reviewer", "password": "fixture-pass", "remember": True}
+    result = first.post("/api/login", json=credentials, headers={
+        "X-Forwarded-For": "8.8.4.4", "X-Vercel-IP-City": "Ho%20Chi%20Minh%20City", "X-Vercel-IP-Country": "VN",
+    })
+    assert result.status_code == 200
+    assert "Secure" in result.headers["set-cookie"] and "HttpOnly" in result.headers["set-cookie"]
+    token = first.cookies[landing.USER_COOKIE]
+    assert first.post("/api/login", json=credentials).status_code == 200
+    assert first.cookies[landing.USER_COOKIE] == token
+    assert second.post("/api/login", json=credentials | {"password": "wrong"}).status_code == 401
+
+    conflict = second.post("/api/login", json=credentials)
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "SESSION_CONFLICT"
+    assert set(conflict.json()["active_session"]) == {"device", "location", "ip", "created"}
+    assert "Chrome" in conflict.json()["active_session"]["device"]
+    assert conflict.json()["active_session"]["ip"] == "8.8.4.4"
+    assert conflict.json()["active_session"]["location"] == "Ho Chi Minh City, VN"
+    assert first.get("/api/me").json()["authenticated"]
+    assert not second.get("/api/me").json()["authenticated"]
+    assert second.post("/api/login", json=credentials | {"switch_session": "invalid"}).status_code == 409
+    assert second.post("/api/login", json=credentials | {"switch_session": conflict.json()["switch_session"]}).status_code == 200
+    assert not first.get("/api/me").json()["authenticated"]
+    assert first.get("/m31/ace/ds").status_code == 401
+    assert first.post("/api/logout").status_code == 200
+    assert second.get("/api/me").json()["authenticated"]
+
+
+@pytest.mark.parametrize(("login_path", "body"), [
+    ("/api/admin/login", {"key": "env-fixture-key"}),
+    ("/api/login", {"username": "owner", "password": "fixture-admin-key"}),
+])
+def test_admin_login_across_entry_points_uses_one_revocable_cookie(accounts, login_path, body):
+    first, second, third = [accounts(f"Firefox/{index}.0") for index in range(3)]
+    assert first.post(login_path, json=body).status_code == 200
+    assert first.get("/api/admin/state?view=compact").status_code == 200
+    assert third.get("/api/admin/state", headers={"X-Admin-Key": "env-fixture-key"}).status_code == 401
+    direct_key = {"key": body.get("key") or body["password"]}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        requests = [pool.submit(browser.post, "/api/admin/login", json=direct_key) for browser in (second, third)]
+        challenges = [request.result() for request in requests]
+    assert [response.status_code for response in challenges] == [409, 409]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        requests = [pool.submit(browser.post, "/api/admin/login", json=direct_key | {"switch_session": conflict.json()["switch_session"]})
+                    for browser, conflict in zip((second, third), challenges)]
+        results = [request.result() for request in requests]
+    assert sorted(response.status_code for response in results) == [200, 409]
+    assert first.get("/api/admin/state").status_code == 401
+    winner = (second, third)[next(index for index, response in enumerate(results) if response.status_code == 200)]
+    assert winner.get("/api/admin/state?view=compact").status_code == 200
+    assert winner.post("/api/logout").status_code == 200
+    assert winner.get("/api/admin/state").status_code == 401
+
+
+def test_legacy_user_tokens_choose_latest_and_logout_does_not_restore_older_token(accounts):
+    import time
+
+    now = time.time()
+    state = landing.STORE.load()
+    state["user_sessions"] = {"older": {"uid": "studio-id", "created": now - 100},
+                              "newer": {"uid": "studio-id", "created": now - 50}}
+    landing.STORE.save(state)
+    first, second = accounts("Chrome/143.0"), accounts("Firefox/143.0")
+    first.cookies.set(landing.USER_COOKIE, "older", domain="testserver.local", path="/")
+    second.cookies.set(landing.USER_COOKIE, "newer", domain="testserver.local", path="/")
+    assert not first.get("/api/me").json()["authenticated"]
+    assert second.get("/api/me").json()["authenticated"]
+    assert second.post("/api/logout").status_code == 200
+    assert not first.get("/api/me").json()["authenticated"]

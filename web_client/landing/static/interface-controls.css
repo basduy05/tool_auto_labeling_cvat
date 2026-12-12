@@ -113,30 +113,28 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   background: #f1f5f9; color: var(--ink); font-size: 10.5px; font-weight: 800; white-space: nowrap;
 }
 .queue-status:is([data-status="queued"], [data-status="running"], [data-status="cancelling"]) { background: #fef3c7; }
-.queue-status[data-status="completed"] { background: #dcfce7; }
-.queue-status:is([data-status="partial"], [data-status="failed"], [data-status="interrupted"]) { background: #fee2e2; }
+.queue-status:is([data-status="completed"], [data-status="ok"]) { background: #dcfce7; }
+.queue-status:is([data-status="partial"], [data-status="failed"], [data-status="interrupted"], [data-status="error"]) { background: #fee2e2; }
 .queue-pager { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .queue-notice { margin-inline-end: auto; color: var(--muted); font-size: 12px; font-weight: 700; }
 .queue-notice.is-error { color: #b91c1c; }
 .queue-empty { margin: 0; color: var(--muted); font-size: 13.5px; }
-.queue-jobs, .queue-images { max-height: min(350px, 50vh); overflow: auto; overscroll-behavior: contain; }
+.queue-jobs { max-height: min(350px, 50vh); overflow: auto; overscroll-behavior: contain; }
 .queue-dialog {
-  width: min(860px, calc(100% - 28px)); max-height: min(88dvh, 900px); margin: auto; padding: 16px;
-  color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 6px;
-  box-shadow: 5px 5px 0 var(--ink); overscroll-behavior: contain;
+  width: min(760px, calc(100% - 32px));
+  padding: 18px 20px;
 }
-.queue-dialog::backdrop { background: rgba(15, 23, 42, .58); }
-.queue-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.queue-dialog-head h3 { margin: 0; }
+.queue-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
 .queue-detail:empty { display: none; }
 .queue-detail {
-  margin: 12px 3px 3px 0; padding: 10px 12px; overflow-wrap: anywhere;
-  border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink);
-  background: var(--cream); font-size: 13.5px;
+  min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; font-size: 13.5px;
 }
 .queue-detail h4 { margin: 0; }
-.queue-images details { border-bottom: 1px dashed #cbd5e1; padding: 6px 0; }
-.queue-images summary { cursor: pointer; font-weight: 800; }
+.queue-detail .queue-summary { padding: 7px 9px; margin-block: 8px; border-radius: 4px; background: var(--cream); font-weight: 800; }
+.queue-images details { border-bottom: 1px dashed var(--acv-modal-divider); padding: 6px 0; }
+.queue-images summary { cursor: pointer; padding: 3px 0; }
+.queue-image-label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; vertical-align: middle; max-width: calc(100% - 20px); }
+.queue-image-label small { color: var(--muted); }
 .queue-images img { display: block; max-width: min(100%, 560px); max-height: 360px; object-fit: contain; }
 .queue-facts {
   display: grid; grid-template-columns: minmax(95px, max-content) minmax(0, 1fr);
@@ -150,6 +148,38 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
 .scoring-progress { display: grid; gap: 4px; margin-top: 8px; font-size: 13px; font-weight: 800; }
 .scoring-progress progress, .queue-job progress { width: 100%; accent-color: #fbbf24; }
 [hidden].scoring-progress { display: none; }
+
+/* Shared chrome for Studio, Admin, and Landing page dialogs. */
+:root {
+  --acv-modal-surface: #fff;
+  --acv-modal-ink: var(--ink, #000);
+  --acv-modal-backdrop: rgba(15, 23, 42, .58);
+  --acv-modal-divider: var(--line, #cbd5e1);
+}
+body :is(.modal-backdrop > .modal-box, dialog.modal-box, dialog.review-dialog, dialog.presence-dialog, dialog.acv-modal, dialog.acv-dlg-box) {
+  color: var(--acv-modal-ink);
+  background: var(--acv-modal-surface);
+  border: 2px solid var(--acv-modal-ink);
+  border-radius: 6px;
+  box-shadow: 5px 5px 0 var(--acv-modal-ink);
+  font-family: inherit;
+}
+body :is(dialog.modal-box, dialog.review-dialog, dialog.presence-dialog, dialog.acv-modal, dialog.acv-dlg-box) {
+  box-sizing: border-box; position: fixed; inset: 0; margin: auto; max-height: calc(100dvh - 32px); overscroll-behavior: contain;
+}
+body :is(dialog.modal-box, dialog.review-dialog, dialog.presence-dialog, dialog.acv-modal, dialog.acv-dlg-box)::backdrop,
+body .modal-backdrop { background: var(--acv-modal-backdrop); }
+body :is(.modal-head, .acv-modal-heading, .acv-dlg-head, dialog.review-dialog > .section-heading) {
+  padding-bottom: 10px;
+  border-bottom: 1.5px dashed var(--acv-modal-divider);
+}
+.acv-modal-heading h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 800; }
+.acv-modal-actions { display: flex; justify-content: flex-end; padding-top: 11px; border-top: 1.5px dashed var(--acv-modal-divider); }
+.acv-modal-actions button { min-width: 72px; }
+
+.activity-filter-inputs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.activity-filter-inputs > span { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 13px; }
+#an-activity-card .an-filter-bar { margin-block: 8px 10px; }
 @media (prefers-reduced-motion: reduce) {
   select:not([multiple]):not([size])::picker-icon, .presence-toggle::before, .fold-right .fold-caret { transition: none; }
 }

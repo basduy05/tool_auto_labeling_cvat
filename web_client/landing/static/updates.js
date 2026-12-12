@@ -16,7 +16,11 @@
       stream.addEventListener('ready', () => onChange(null));
       if (scope === 'studio') stream.addEventListener('compute', event =>
         window.dispatchEvent(new CustomEvent('acv:compute', { detail: JSON.parse(event.data) })));
-      stream.onmessage = (event) => onChange(new Set(JSON.parse(event.data)));
+      stream.onmessage = (event) => {
+        const changes = new Set(JSON.parse(event.data));
+        if (changes.has('session_revoked')) close();
+        onChange(changes);
+      };
     }
 
     document.addEventListener('visibilitychange', syncVisibility);
