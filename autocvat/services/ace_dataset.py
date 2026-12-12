@@ -592,19 +592,20 @@ def input_details(root: Path, dataset_id: str, *, owner=None, is_admin=False) ->
             "can_edit": _can_edit(dataset, owner, is_admin)}
 
 
-def input_annotation(root: Path, dataset_id: str, file_id: int):
+def input_annotation(root: Path, dataset_id: str, file_id: int, *, limit: Optional[int] = None):
     directory, dataset, _ = _dataset(root, dataset_id)
     files = dataset.get("input_files")
     if files is None and file_id == 0 and dataset["annotation"]["format"]:
         from autocvat.services import ace_web_export
 
         name, _, content = ace_web_export.export(root, dataset_id, part="original")
-        return name, content.encode("utf-8")
+        return name, content.encode("utf-8")[:limit]
     selected = next((item for item in files or [] if item["id"] == file_id), None)
     if selected is None:
         raise _err(404, "DS_INPUT_MISSING", "Không tìm thấy tệp nhãn")
     raw_directory = dataset.get("input_annotation_dir", "input_annotations")
-    return selected["name"], (_input_dir(root, dataset_id, directory) / raw_directory / str(file_id)).read_bytes()
+    with (_input_dir(root, dataset_id, directory) / raw_directory / str(file_id)).open("rb") as stream:
+        return selected["name"], stream.read() if limit is None else stream.read(limit)
 
 
 def update_inputs(root, dataset_id, name, files, keep_images, keep_labels, revision, *, owner, is_admin):

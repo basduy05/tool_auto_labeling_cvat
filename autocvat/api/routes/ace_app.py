@@ -421,8 +421,8 @@ def bind(_autocvat):
             return updated
 
     @app.get("/m31/ace/ds/{dataset_id}/inputs/{file_id}")
-    async def ace_ds_input_annotation(dataset_id: str, file_id: int):
-        _, content = await call(DS.input_annotation, repo_root, dataset_id, file_id)
+    async def ace_ds_input_annotation(dataset_id: str, file_id: int, preview: bool = False):
+        _, content = await call(DS.input_annotation, repo_root, dataset_id, file_id, limit=8193 if preview else None)
         return _autocvat.Response(content=content, media_type="text/plain; charset=utf-8", headers=NO_CACHE)
 
     @app.get("/m31/ace/ds/{dataset_id}/image/{image_id}")
