@@ -338,6 +338,7 @@
   .filter-bar .filter-pills { margin-bottom: 0; }
   .filter-inputs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .filter-inputs .input { width: auto; font-size: 13px; padding: 5px 9px; height: 34px; }
+  .filter-inputs .studio-vis-chk { height: 34px; }
   .feedback-table { min-width: 620px; }
   .feedback-table td { vertical-align: top; overflow-wrap: anywhere; }
   .feedback-table td:last-child { width: 40%; }
@@ -445,6 +446,19 @@
     font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; box-sizing: border-box;
   }
   .studio-vis-chk input { width: 15px; height: 15px; accent-color: var(--ink); cursor: pointer; }
+  .keys .account-log-actions {
+    display: inline-flex; flex: 0 0 auto; align-items: stretch; height: 36px;
+    border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink);
+    background: #fff; overflow: hidden; box-sizing: border-box;
+  }
+  .keys .account-log-actions .studio-vis-chk,
+  .keys .account-log-actions .btn-sm {
+    height: 100%; border: 0; border-radius: 0; box-shadow: none; transform: none;
+  }
+  .keys .account-log-actions .btn-sm { border-left: 2px solid var(--ink); }
+  .account-log-actions .studio-vis-chk:has(:checked) { background: var(--cream); }
+  .account-log-actions .studio-vis-chk:has(:disabled) { cursor: default; color: var(--muted); }
+  .account-log-actions .btn-sm:focus-visible { outline: 2px solid #2563eb; outline-offset: -3px; }
   .bar-list-scroll { min-height: 0; overflow-y: auto; padding-right: 4px; flex: 1; }
   .an-grid { display: grid; grid-template-columns: 0.95fr 1.35fr; gap: 12px; align-items: stretch; }
   .an-grid > .stack { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; height: 424px; }
@@ -1151,7 +1165,6 @@
         <div class="card">
           <div class="card-head-row">
             <div class="card-title" style="margin:0"><i data-ic="user"></i> Tài khoản người dùng AutoCVAT Studio <small>Tạo, sửa, phân quyền, duyệt &amp; xoá tài khoản</small></div>
-            <label class="studio-vis-chk"><input id="studio-tracking" type="checkbox"> Ghi hoạt động toàn Studio</label>
             <button class="btn btn-primary btn-sm" type="button" id="btn-open-add-user"><i data-ic="plus"></i> Tạo tài khoản</button>
           </div>
           <div class="filter-bar">
@@ -1162,6 +1175,7 @@
               <button class="filter-pill" type="button" data-ufilter="rejected">Từ chối / Khoá <span class="filter-count">0</span></button>
             </div>
             <div class="filter-inputs">
+              <label class="studio-vis-chk"><input id="studio-tracking" type="checkbox"> Ghi hoạt động toàn Studio</label>
               <select class="input" id="user-role-filter" title="Lọc theo vai trò">
                 <option value="">Tất cả vai trò</option>
               </select>
@@ -2120,7 +2134,6 @@
                     ${u.recovery_mode ? `<span class="tag session recovery-tag">${esc(recoveryLabels[u.recovery_mode])}</span>` : ''}
                     ${u.superseded || u.deleted_at ? `<span class="tag full recovery-tag">${u.superseded ? 'Hồ sơ cũ' : 'Đã lưu khoá'}</span>` : ''}</span>
                   <span class="key-meta">Đăng ký: ${esc(u.created_at || '—')}${u.reviewed_by ? ' · Duyệt bởi: ' + esc(u.reviewed_by) : ''}</span>
-                  <label class="studio-vis-chk"><input type="checkbox" data-track-account="${esc(u.id)}" ${u.tracking_enabled !== false ? 'checked' : ''} ${s.studio_tracking === false ? 'disabled' : ''}> Ghi hoạt động</label>
                 </div>
               </div>
               <div class="key-actions">
@@ -2128,11 +2141,16 @@
                   ${roleOpts}
                 </select>
                 <button class="btn btn-secondary btn-sm" type="button" data-uview="${esc(u.id)}" aria-label="Xem hồ sơ ${esc(u.name)}" title="Xem hồ sơ">${acvIcon('eye')}</button>
-                <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
+                <div class="account-log-actions" role="group" aria-label="Nhật ký hoạt động của ${esc(u.name)}">
+                  <label class="studio-vis-chk"><input type="checkbox" data-track-account="${esc(u.id)}" ${u.tracking_enabled !== false ? 'checked' : ''} ${s.studio_tracking === false ? 'disabled' : ''}> Ghi hoạt động</label>
+                  <button class="btn btn-secondary btn-sm" type="button" data-ulog="${esc(u.id)}">${acvIcon('scroll')} Log</button>
+                </div>
                 <button class="btn btn-secondary btn-sm" type="button" data-uedit="${esc(u.id)}">${acvIcon('edit')} Sửa</button>
                 ${u.status !== 'approved' && !u.superseded && !(u.recovery_mode && u.status !== 'pending') ? `<button class="btn btn-primary btn-sm" type="button" data-uact="user-approve" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${acvIcon('check')} ${u.status === 'rejected' ? 'Mở khoá' : 'Duyệt'}</button>` : ''}
                 ${u.status !== 'rejected' ? `<button class="btn btn-secondary btn-sm" type="button" data-uact="user-reject" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">${u.status === 'approved' ? acvIcon('lock') + ' Khoá' : acvIcon('x-circle') + ' Từ chối'}</button>` : ''}
-                ${u.deleted_at || u.superseded ? '' : `<button class="btn btn-danger btn-sm" type="button" data-uact="user-delete" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">Xoá</button>`}
+                ${u.status === 'rejected'
+                  ? `<button class="btn btn-danger btn-sm" type="button" data-uact="user-purge" data-uid="${esc(u.id)}">Xoá vĩnh viễn</button>`
+                  : `<button class="btn btn-danger btn-sm" type="button" data-uact="user-delete" data-uid="${esc(u.id)}" data-uname="${esc(u.name)}">Xoá</button>`}
               </div>
             </div>
           </li>`;
@@ -2173,13 +2191,28 @@
             if (!(await window.acvConfirm(`Khoá / từ chối tài khoản của ${uname}?\nNếu người dùng đang đăng nhập trên Studio sẽ bị đăng xuất ngay lập tức.`, { title: 'Khoá / Từ chối tài khoản', okText: 'Xác nhận khoá', danger: true }))) return;
           } else if (act === 'user-delete') {
             if (!(await window.acvConfirm(`Chuyển tài khoản của ${uname} vào Từ chối / Khoá và giữ lại hồ sơ cùng lịch sử?`, { title: 'Xoá tài khoản', okText: 'Chuyển vào nhóm khoá', danger: true }))) return;
+          } else if (act === 'user-purge') {
+            if (!account || !(await window.acvConfirm(
+              `Xoá vĩnh viễn hồ sơ và quyền đăng nhập của ${account.name} (@${account.username})? Nhật ký hệ thống vẫn được lưu.`,
+              { title: 'Xoá vĩnh viễn tài khoản', okText: 'Xoá vĩnh viễn', danger: true },
+            ))) return;
           }
+          b.disabled = true;
           try {
             await api('/api/admin/' + act, { id, ...(act === 'user-approve' && recoveryMode ? { recovery_mode: recoveryMode } : {}) });
             await refresh();
             syncAdminPresence();
-            toast(act === 'user-approve' ? 'Đã duyệt tài khoản' : 'Đã chuyển tài khoản vào Từ chối / Khoá');
-          } catch (err) { toast('Lỗi: ' + err.message); }
+            toast({
+              'user-approve': 'Đã duyệt tài khoản',
+              'user-reject': 'Đã chuyển tài khoản vào Từ chối / Khoá',
+              'user-delete': 'Đã chuyển tài khoản vào Từ chối / Khoá',
+              'user-purge': 'Đã xoá vĩnh viễn tài khoản',
+            }[act]);
+          } catch (err) {
+            toast('Lỗi: ' + err.message);
+          } finally {
+            b.disabled = false;
+          }
         });
       }
 

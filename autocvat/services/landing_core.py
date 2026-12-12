@@ -2618,6 +2618,7 @@ class Handler(BaseHTTPRequestHandler):
                     "avatar": _random_gif_avatar(),
                     "status": "pending",
                     "created_by_admin": False,
+                    "new_history": True,
                     "created_at": vn_time(now),
                     "terms_accepted_at": vn_time(now),
                     "reviewed_by": "",
@@ -2870,7 +2871,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps({"key": secret}).encode("utf-8"),
                                   "application/json; charset=utf-8", {"Cache-Control": "no-store"})
             is_owner = caller.get("role") == "owner"
-            owner_only = ("state", "tracking", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "cms-save")
+            owner_only = ("state", "tracking", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "user-purge", "cms-save")
             if action in owner_only and not is_owner:
                 return self._json({"error": "Bạn chỉ có quyền chỉnh sửa mục Thành viên"}, 403)
 
@@ -3278,6 +3279,7 @@ class Handler(BaseHTTPRequestHandler):
                     "avatar": _clean_avatar(body.get("avatar")) or _random_gif_avatar(),
                     "status": "approved",
                     "created_by_admin": True,
+                    "new_history": True,
                     "created_at": vn_time(now),
                     "reviewed_by": caller["label"],
                     "terms_accepted_at": "",
@@ -3374,6 +3376,28 @@ class Handler(BaseHTTPRequestHandler):
                 target.pop("deleted_at", None)
                 _append_account_history(target, caller["label"], "Trạng thái", detail, now)
                 append_audit(caller["label"], caller["role"], "Duyệt tài khoản", f"@{target['username']}: {detail}", now)
+            elif action == "user-purge":
+                uid = str(body.get("id") or "")
+                users = st.get("users") or []
+                target = next((u for u in users if u.get("id") == uid), None)
+                if not target:
+                    return self._json({"error": "Không tìm thấy tài khoản người dùng"}, 404)
+                if target.get("status") != "rejected":
+                    return self._json({"error": "Chuyển tài khoản vào Từ chối / Khoá trước khi xoá vĩnh viễn."}, 409)
+                if any(u.get("status") == "pending" and (u.get("recovery") or {}).get("previous_id") == uid for u in users):
+                    return self._json({"error": "Tài khoản đang có yêu cầu khôi phục hoặc đặt lại chờ duyệt. Hãy xử lý yêu cầu đó trước."}, 409)
+                _suspend_studio_user(st, target)
+                st["users"] = [u for u in users if u["id"] != uid]
+                STORE.save(st)
+                try:
+                    presence = STORE.get(USER_ONLINE_KEY)
+                    if isinstance(presence, dict) and uid in presence:
+                        presence.pop(uid)
+                        STORE.put(USER_ONLINE_KEY, presence)
+                except Exception:
+                    logger.exception("Could not remove presence for deleted user %s", uid)
+                append_audit(caller["label"], caller["role"], "Xoá vĩnh viễn tài khoản", f"@{target['username']} ({uid})", now)
+                return self._json({"ok": True})
             elif action in ("user-reject", "user-delete"):
                 uid = str(body.get("id") or "")
                 target = next((u for u in (st.get("users") or []) if u.get("id") == uid), None)
