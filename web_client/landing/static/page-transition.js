@@ -292,6 +292,25 @@
 
   window.acvPageLoad = {
     entering,
+    async requestLogout(key) {
+      show(current, 'busy');
+      overlay.querySelector('[role="status"]').textContent = 'Đang đăng xuất…';
+      overlay.tabIndex = -1;
+      overlay.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab') event.preventDefault();
+      });
+      overlay.focus();
+      try {
+        const response = await fetch('/api/logout', {
+          method: 'POST',
+          headers: key ? { 'X-Admin-Key': key } : {},
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw new Error('Logout failed: HTTP ' + response.status);
+      } finally {
+        close(true);
+      }
+    },
     randomMemeQuote() {
       return pickMeme().replace(/<br>/g, '\n').replace(/<\/?(?:del|mark)>/g, '');
     },

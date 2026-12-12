@@ -313,6 +313,25 @@
   display: none;
 }
 
+.acv-page-transition[data-phase="busy"] .acv-runners,
+.acv-page-transition[data-phase="busy"] .acv-transition-pct {
+  display: none;
+}
+
+.acv-page-transition[data-phase="busy"] .acv-intro-bar > i {
+  width: 35%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .acv-page-transition[data-phase="busy"] .acv-intro-bar > i {
+    animation: acvBusySlide 1.3s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes acvBusySlide {
+  to { transform: translateX(186%); }
+}
+
 .acv-transition-actions {
   display: flex;
   gap: 8px;

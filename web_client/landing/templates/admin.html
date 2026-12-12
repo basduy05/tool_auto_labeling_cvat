@@ -732,8 +732,8 @@
   }
 </style>
 <link rel="stylesheet" href="/static/interface-controls.css?v=7">
-<link rel="stylesheet" href="/static/page-transition.css?v=3">
-<script src="/static/page-transition.js?v=6"></script>
+<link rel="stylesheet" href="/static/page-transition.css?v=4">
+<script src="/static/page-transition.js?v=7"></script>
 </head>
 <body>
 <div class="wrap">
@@ -2828,13 +2828,13 @@
       $('profile-btn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
     document.addEventListener('click', (e) => {
-      if ($('profile-menu') && !$('profile-menu').contains(e.target)) {
+      if ($('profile-menu') && !$('profile-menu').contains(e.target) && !e.target.closest?.('.acv-dlg-bg, .acv-page-transition')) {
         $('profile-dd').hidden = true;
         $('profile-btn').setAttribute('aria-expanded', 'false');
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.target.closest?.('.acv-dlg-bg, .acv-page-transition')) {
         $('profile-dd').hidden = true;
         $('profile-btn').setAttribute('aria-expanded', 'false');
       }
@@ -2853,15 +2853,22 @@
     paint(await api('/api/admin/state?view=compact')); showPanel(true); toast('Đã tạo admin key');
   });
   function logout() {
-    const oldKey = key;
-    key = ''; sessionStorage.removeItem(KEY_STORE);
-    fetch('/api/logout', { method: 'POST', headers: oldKey ? { 'X-Admin-Key': oldKey } : {} }).catch(() => {});
+    if (key || current) {
+      fetch('/api/logout', { method: 'POST', headers: key ? { 'X-Admin-Key': key } : {} }).catch(() => {});
+    }
+    resetAdminSession();
+  }
+  function resetAdminSession() {
+    key = '';
+    sessionStorage.removeItem(KEY_STORE);
+    $('profile-btn').setAttribute('aria-expanded', 'false');
     showPanel(false);
   }
   async function confirmLogout() {
-    if ($('profile-dd')) $('profile-dd').hidden = true;
-    if ($('profile-btn')) $('profile-btn').setAttribute('aria-expanded', 'false');
-    if (window.acvConfirm) {
+    const button = $('btn-logout');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
       const ok = await window.acvConfirm('Bạn có chắc muốn đăng xuất khỏi trang Quản trị Admin?', {
         title: 'Xác nhận đăng xuất',
         icon: 'lock',
@@ -2870,8 +2877,19 @@
         danger: true,
       });
       if (!ok) return;
+      await window.acvPageLoad.requestLogout(key);
+      resetAdminSession();
+      $('key').value = '';
+      $('key').focus();
+    } catch (_) {
+      await window.acvAlert('Máy chủ chưa xác nhận đăng xuất. Vui lòng thử lại.', {
+        title: 'Chưa đăng xuất được',
+        icon: 'alert',
+      });
+    } finally {
+      button.disabled = false;
+      if (!$('profile-dd').hidden) button.focus();
     }
-    logout();
   }
 
   $('login').addEventListener('submit', async (e) => {

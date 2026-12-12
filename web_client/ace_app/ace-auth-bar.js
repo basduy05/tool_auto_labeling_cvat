@@ -8,6 +8,7 @@
   let meData = null;
   let wasAuthenticated = false;
   let forcedLogoutShown = false;
+  let loggingOut = false;
   let gifAvatars = [];
   let pickedAvatar = '';
   let setupRequired = false;
@@ -53,7 +54,7 @@
   const profMenu = $('profile-menu');
   const profBtn = $('profile-btn');
   const profDd = $('profile-dd');
-  const profileOverlays = 'dialog, .modal-backdrop, .trb-backdrop, .acv-dlg-bg';
+  const profileOverlays = 'dialog, .modal-backdrop, .trb-backdrop, .acv-dlg-bg, .acv-page-transition';
   let profileActionSelected = false;
   function setProfileDropdown(open) {
     if (profDd) profDd.hidden = !open;
@@ -631,8 +632,12 @@
     });
   }
 
-  async function confirmAndLogout() {
-    if (window.acvConfirm) {
+  async function confirmAndLogout(event) {
+    if (loggingOut) return;
+    const trigger = event.currentTarget;
+    loggingOut = true;
+    trigger.disabled = true;
+    try {
       const ok = await window.acvConfirm('Bạn có chắc muốn đăng xuất khỏi AutoCVAT Studio?', {
         title: 'Xác nhận đăng xuất',
         icon: 'lock',
@@ -641,14 +646,19 @@
         danger: true,
       });
       if (!ok) return;
+      await window.acvPageLoad.requestLogout(sessionStorage.getItem(KEY_STORE));
+      sessionStorage.removeItem(KEY_STORE);
+      window.acvPageLoad.navigate('/login');
+    } catch (_) {
+      await window.acvAlert('Máy chủ chưa xác nhận đăng xuất. Vui lòng thử lại.', {
+        title: 'Chưa đăng xuất được',
+        icon: 'alert',
+      });
+    } finally {
+      loggingOut = false;
+      trigger.disabled = false;
+      trigger.focus();
     }
-    closeDropdown();
-    const key = sessionStorage.getItem(KEY_STORE) || '';
-    try {
-      await fetch('/api/logout', { method: 'POST', headers: key ? { 'X-Admin-Key': key } : {} });
-    } catch (_) {}
-    sessionStorage.removeItem(KEY_STORE);
-    window.location.href = '/login';
   }
 
   const logoutBtn = $('nav-logout');
@@ -681,6 +691,7 @@
           <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">4. Trách nhiệm người dùng thử nghiệm (Acceptable Use)</h4><p style="margin:0;font-weight:600">Bạn có trách nhiệm bảo mật tài khoản được cấp và chỉ tải lên dữ liệu hình ảnh, tập nhãn hợp lệ, không vi phạm bản quyền hoặc quy định bảo mật dữ liệu của tổ chức.</p></div>
           <div><h4 style="font-size:14px;font-weight:800;margin:0 0 4px">5. Quyền quản trị &amp; Cập nhật điều khoản (Governance &amp; Amendments)</h4><p style="margin:0;font-weight:600">Quản trị viên có quyền phê duyệt, tạm khoá hoặc thu hồi tài khoản thử nghiệm khi cần thiết, cũng như điều chỉnh điều khoản này theo từng phiên bản cập nhật của hệ thống.</p></div>
         </div>
+        <p id="first-terms-error" role="status" hidden style="color:#b91c1c;font-size:13px;font-weight:700;margin:10px 0 0"></p>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1.5px dashed #cbd5e1">
           <button class="btn-sm" type="button" id="btn-first-terms-logout">Đăng xuất</button>
           <button class="primary btn-sm" type="button" id="btn-first-terms-accept">${checkIco} Tôi đã hiểu &amp; Đồng ý</button>
@@ -690,9 +701,13 @@
     $('btn-first-terms-logout').onclick = confirmAndLogout;
     $('btn-first-terms-accept').onclick = async () => {
       const btn = $('btn-first-terms-accept');
+      const error = $('first-terms-error');
+      const label = btn.innerHTML;
+      error.hidden = true;
       btn.disabled = true;
+      btn.textContent = 'Đang lưu…';
       try {
-        const r = await fetch('/api/me/accept-terms', { method: 'POST' });
+        const r = await fetch('/api/me/accept-terms', { method: 'POST', signal: AbortSignal.timeout(10000) });
         if (r.ok) {
           if (meData && meData.user) meData.user.terms_accepted = true;
           bg.remove();
@@ -700,6 +715,9 @@
           return;
         }
       } catch (_) {}
+      error.textContent = 'Chưa lưu được xác nhận điều khoản. Vui lòng thử lại.';
+      error.hidden = false;
+      btn.innerHTML = label;
       btn.disabled = false;
     };
   }
