@@ -1614,7 +1614,7 @@
   <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Đóng</button>
 </div>
 <script src="/static/icons.js?v=2"></script>
-<script src="/static/screen-tips.js?v=13"></script>
+<script src="/static/screen-tips.js?v=14"></script>
 <script src="/static/updates.js?v=1"></script>
 <script src="/static/interface-controls.js?v=6"></script>
 <script src="/static/scoring-queue.js?v=2"></script>
@@ -3834,8 +3834,9 @@
     const defaults = cmsTipScope === 'landing'
       ? (window.acvScreenTips.getLandingDefaultSteps ? window.acvScreenTips.getLandingDefaultSteps() : [])
       : (window.acvScreenTips.getStudioDefaultSteps ? window.acvScreenTips.getStudioDefaultSteps() : []);
-    if ($('cms-tips-count')) $('cms-tips-count').textContent = `${defaults.length} bước (${cmsTipScope === 'landing' ? 'Landing' : 'Studio'})`;
-    list.innerHTML = defaults.map((st, idx) => {
+    const steps = defaults.map((step, index) => ({ step, index })).filter(({ step }) => step);
+    if ($('cms-tips-count')) $('cms-tips-count').textContent = `${steps.length} bước (${cmsTipScope === 'landing' ? 'Landing' : 'Studio'})`;
+    list.innerHTML = steps.map(({step: st, index: idx}, position) => {
       const ov = cmsTipsDraft[`${cmsTipScope}_${idx}`] || (cmsTipsDraft[cmsTipScope] && cmsTipsDraft[cmsTipScope][String(idx)]) || {};
       const enabled = ov.enabled !== false;
       const title = ov.title !== undefined && ov.title !== '' ? ov.title : (st.title || '');
@@ -3843,7 +3844,7 @@
       const tip = ov.tip !== undefined ? ov.tip : (st.tip || '');
       return `<div class="cms-tip-item" data-tidx="${idx}">
         <div class="cms-tip-head">
-          <span class="cms-tip-idx">Bước ${idx + 1} · ${esc(st.target || 'center')}</span>
+          <span class="cms-tip-idx">Bước ${position + 1} · ${esc(st.target || 'center')}</span>
           <label class="role-chk"><input type="checkbox" data-tf="enabled" ${enabled ? 'checked' : ''}> Bật bước này</label>
         </div>
         <input class="input" data-tf="title" value="${esc(title)}" placeholder="Tiêu đề hướng dẫn">

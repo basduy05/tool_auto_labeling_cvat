@@ -95,7 +95,6 @@
       if (!files || !files.length) return;
       if (el.id === 'image-files') sendEvent('Chọn tệp ảnh', summarizeFiles(files), '', undefined, 'ok');
       else if (el.id === 'annotation-files') sendEvent('Chọn tệp nhãn', summarizeFiles(files), '', undefined, 'ok');
-      else if (el.id === 'import-xml') sendEvent('Chọn XML CVAT', summarizeFiles(files), '', undefined, 'ok');
       else if (el.id !== 'u-avt-file') sendEvent('Chọn tệp', `${el.id || 'file'}: ${summarizeFiles(files)}`, '', undefined, 'ok');
       return;
     }
@@ -127,20 +126,18 @@
     sendEvent('Kéo thả tệp', `${kind} · ${summarizeFiles(files)}`, '', undefined, 'ok');
   }, true);
 
-  // 3. Track debounced text inputs (search, dataset name, override reason, CVAT fields — NEVER tokens)
+  // 3. Track debounced text inputs (search, override reason, CVAT fields — NEVER tokens)
   const inputTimers = {};
   document.addEventListener('input', (e) => {
     const el = e.target;
     if (!el || el.type === 'password') return;
-    if (!['image-search', 'ds-name', 'override-reason', 'import-cvat-url', 'import-job-id', 'cvat-url', 'job-id', 'task-name', 'project-id'].includes(el.id)) return;
+    if (!['image-search', 'override-reason', 'cvat-url', 'job-id', 'task-name', 'project-id'].includes(el.id)) return;
     clearTimeout(inputTimers[el.id]);
     const val = el.value.trim();
     if (!val) return;
     inputTimers[el.id] = setTimeout(() => {
       if (el.id === 'image-search') sendEvent('Tìm ảnh', `Từ khoá: "${val.slice(0, 50)}"`, '', undefined, 'ok');
-      else if (el.id === 'ds-name') sendEvent('Nhập tên dataset', `"${val.slice(0, 60)}"`, '', undefined, 'ok');
       else if (el.id === 'override-reason') sendEvent('Nhập ghi chú duyệt', `${curImg() ? curImg() + ' · ' : ''}"${val.slice(0, 70)}"`, '', undefined, 'ok');
-      else if (el.id === 'import-cvat-url' || el.id === 'import-job-id') sendEvent('Nhập cấu hình CVAT', `${el.id}: ${val.slice(0, 80)}`, '', undefined, 'ok');
       else sendEvent('Nhập đích gửi CVAT', `${el.id}: ${val.slice(0, 80)}`, '', undefined, 'ok');
     }, 900);
   }, true);
@@ -176,32 +173,13 @@
     }
     // Upload button (Step 1)
     if (t.closest('#btn-upload')) {
-      const dsName = (document.getElementById('ds-name') && document.getElementById('ds-name').value.trim()) || '(tự đặt tên)';
-      const prof = (document.getElementById('profile') && document.getElementById('profile').value) || '';
       const imgSt = (document.getElementById('image-files-status') && document.getElementById('image-files-status').textContent.trim()) || '';
       const annSt = (document.getElementById('annotation-files-status') && document.getElementById('annotation-files-status').textContent.trim()) || '';
-      sendEvent('Bấm tải lên', `Tên: ${dsName} · Profile: ${prof} · ${imgSt} | ${annSt}`, '', undefined, 'ok');
+      sendEvent('Bấm tải lên', `${imgSt} | ${annSt}`, '', undefined, 'ok');
       return;
     }
-    // Import from CVAT button (Step 1)
-    if (t.closest('#btn-import-cvat')) {
-      const urlV = (document.getElementById('import-cvat-url') && document.getElementById('import-cvat-url').value.trim()) || '';
-      const jidV = (document.getElementById('import-job-id') && document.getElementById('import-job-id').value.trim()) || '';
-      const hasTok = Boolean(document.getElementById('import-cvat-token') && document.getElementById('import-cvat-token').value.trim());
-      const hasXml = Boolean(document.getElementById('import-xml') && document.getElementById('import-xml').files && document.getElementById('import-xml').files.length);
-      if (!hasTok) {
-        sendEvent('Nhập từ CVAT', `Thiếu Token CVAT (URL: ${urlV || '—'}, Job: ${jidV || '—'})`, '', undefined, 'error');
-      } else if (!jidV) {
-        sendEvent('Nhập từ CVAT', `Thiếu Job ID (URL: ${urlV || '—'})`, '', undefined, 'error');
-      } else {
-        sendEvent('Nhập từ CVAT', `Bắt đầu đọc Job #${jidV} từ ${urlV}${hasXml ? ' (kèm XML thay thế)' : ''}`, '', undefined, 'ok');
-      }
-      return;
-    }
-    // Preflight / Check model buttons (Step 1 & 2)
-    if (t.closest('#btn-preflight, #btn-check-models')) {
-      const prof = (document.getElementById('profile') && document.getElementById('profile').value) || '';
-      sendEvent('Kiểm tra cấu hình', `Yêu cầu kiểm tra cấu hình model (${prof || 'mặc định'})`, '', undefined, 'ok');
+    if (t.closest('#btn-check-models')) {
+      sendEvent('Kiểm tra cấu hình', 'Yêu cầu kiểm tra cấu hình model', '', undefined, 'ok');
       return;
     }
     // Open existing dataset (Step 1)
@@ -318,7 +296,7 @@
 
   // 5. Observe client-side status / error boxes (2s cooldown so repeated failures are always captured)
   function watchStatusBoxes() {
-    const ids = ['global-status', 'upload-status', 'import-cvat-status', 'draft-status', 'draft-save-feedback', 'transfer-error', 'apply-status'];
+    const ids = ['global-status', 'upload-status', 'draft-status', 'draft-save-feedback', 'transfer-error', 'apply-status'];
     const lastSent = {};
     ids.forEach((id) => {
       const el = document.getElementById(id);
@@ -448,8 +426,6 @@
       } else if (method === 'POST' && /\/m31\/ace\/ds\/?$/.test(url)) {
         const ds = resJson && resJson.dataset;
         const nImg = ds && ds.n_images != null ? `${ds.n_images} ảnh hợp lệ` : '';
-        const dsName = (ds && ds.name) || (formInfo && formInfo.name) || 'Dataset';
-        const prof = (formInfo && formInfo.profile) ? `Profile: ${formInfo.profile}` : '';
         const parts = [`Tên: ${dsName}`, prof, formInfo ? formInfo.filesSummary : '', nImg].filter(Boolean);
         sendEvent('Tải dataset', parts.join(' · '), '', ms, 'ok');
       } else if (method === 'POST' && url.includes('/from-cvat')) {

@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=22">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=23">
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
 <link rel="stylesheet" href="/static/interface-controls.css?v=7">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=16">
@@ -90,7 +90,11 @@
 
     <div id="page-import" class="page">
       <section id="sec-upload" class="card upload-card">
-        <div class="section-heading"><div><span class="step-label">BƯỚC 01</span><h2>Thêm bộ dữ liệu của bạn</h2></div><span class="soft-tag">Chưa gửi sang CVAT</span></div>
+        <div class="section-heading">
+          <div><span class="step-label">BƯỚC 01</span><h2>Thêm bộ dữ liệu của bạn</h2></div>
+          <div class="row"><span class="soft-tag">Chưa gửi sang CVAT</span><button id="btn-upload" data-action type="button" class="primary" hidden disabled>Tiếp tục <i data-ic="arrow-r"></i></button></div>
+        </div>
+        <p id="upload-status" class="note" role="status" hidden></p>
         <div class="upload-inputs">
           <section class="upload-input"><h3>1. Image <span>Ảnh</span></h3>
             <label id="image-drop-zone" class="drop-zone" for="image-files"><span class="upload-icon" aria-hidden="true"><i data-ic="upload-img"></i></span><strong>Chọn ảnh hoặc ZIP ảnh</strong><span>hoặc kéo thả vào đây</span><small>JPG, PNG, WEBP, BMP hoặc ZIP</small><input id="image-files" aria-label="Image — ảnh hoặc ZIP ảnh" type="file" multiple accept=".jpg,.jpeg,.png,.bmp,.webp,.zip" aria-describedby="image-files-status"></label>
@@ -100,17 +104,6 @@
             <label id="annotation-drop-zone" class="drop-zone" for="annotation-files"><span class="upload-icon" aria-hidden="true"><i data-ic="annotation"></i></span><strong>Chọn annotation</strong><span>hoặc kéo thả vào đây</span><small>CVAT XML, COCO JSON, YOLO TXT / ZIP, JSONL</small><input id="annotation-files" aria-label="Annotation — tệp nhãn" type="file" multiple accept=".xml,.json,.txt,.jsonl,.names,.zip" aria-describedby="annotation-files-status"></label>
             <p id="annotation-files-status" class="helper upload-file-status" aria-live="polite">Chưa chọn nhãn · có thể tạo pre-label ở bước sau</p><div id="selected-annotation-files" class="selected-files"></div>
           </section>
-        </div>
-        <div class="upload-settings"><label>Tên bộ dữ liệu<input id="ds-name" type="text" maxlength="120" placeholder="Ví dụ: BDD · kiểm tra 20 ảnh"></label><label>Bộ cấu hình<select id="profile"></select></label><button id="btn-upload" data-action type="button" class="primary">Tải lên &amp; kiểm tra <i data-ic="arrow-r"></i></button></div>
-        <p class="helper">Không có annotation? Bạn có thể tạo pre-label bằng YOLO11s ở bước tiếp theo. XML từ model khác không cần confidence khi dùng chế độ đánh giá ảnh + nhãn.</p>
-        <p id="upload-status" class="note" role="status"></p>
-        <div class="advanced-grid">
-          <details class="advanced"><summary>Lấy ảnh và nhãn từ CVAT</summary>
-            <p class="helper">Đọc ảnh gốc từ một Job. Chọn XML để chấm nhãn tải lên, hoặc để trống để chấm annotation đang có trên Job. Chưa thay đổi CVAT.</p>
-        <div class="form-grid"><label>Địa chỉ CVAT<input id="import-cvat-url" type="url" value="http://localhost:8080"></label><label>Token CVAT<input id="import-cvat-token" type="password" autocomplete="off"></label><label>Kiểu token<select id="import-cvat-auth-type"><option value="auto">Tự nhận diện (khuyên dùng)</option><option value="bearer">Personal Access Token (Bearer)</option><option value="token">Token API cũ</option></select></label><label>Organization (tùy chọn)<input id="import-cvat-org" placeholder="Mã organization, để trống nếu dùng cá nhân"></label><label>Job ID<input id="import-job-id" type="number" min="1"></label><label>XML thay thế (tùy chọn)<input id="import-xml" type="file" accept=".xml"></label></div>
-            <button id="btn-import-cvat" data-action type="button">Đọc dữ liệu từ Job</button><p id="import-cvat-status" class="note" role="status"></p>
-          </details>
-          <details class="advanced"><summary>Cấu hình model</summary><button id="btn-preflight" data-action type="button">Kiểm tra lại cấu hình</button><div id="model-roles" class="model-roles"></div><div id="preflight" class="box"></div></details>
         </div>
       </section>
 
@@ -128,7 +121,7 @@
           <select id="scoring-method" aria-label="Cách chấm" hidden><option value="annotation" selected>PAL5</option></select>
           <label id="generator-controls" hidden>Luồng tạo nhãn<select id="prelabel-pipeline"><option value="yolo11s_pal5">YOLO11s tạo nhãn · PAL5 đánh giá</option><option value="pal5_prelabel">PAL5 chỉ tạo nhãn</option></select></label>
           <div class="score-model"><strong id="scoring-model">PAL5 · Đối chiếu ảnh và nhãn</strong>
-            <details class="advanced">
+            <details class="advanced" id="scoring-model-status">
               <summary>Trạng thái model</summary>
               <div id="generator-ready" role="status"></div>
               <button id="btn-check-models" data-action type="button">Kiểm tra lại model</button>
@@ -374,18 +367,18 @@
     <div class="dialog-actions"><button id="studio-feedback-cancel" type="button">Huỷ</button><button type="submit" class="primary" id="studio-feedback-submit">Gửi</button></div>
   </form>
 </dialog>
-<script src="/static/screen-tips.js?v=13"></script>
+<script src="/static/screen-tips.js?v=14"></script>
 <script src="/static/tribute-onboarding.js?v=19"></script>
 <script src="/static/updates.js?v=2"></script>
 <script src="/static/interface-controls.js?v=6"></script>
 <script src="/static/scoring-queue.js?v=2"></script>
-<script src="/m31/ace/app/studio-telemetry.js?v=6"></script>
+<script src="/m31/ace/app/studio-telemetry.js?v=7"></script>
 <script src="/m31/ace/app/studio-feedback.js?v=2"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js?v=8"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=24"></script>
+<script src="/m31/ace/app/app.js?v=9"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=25"></script>
 </body>
 </html>

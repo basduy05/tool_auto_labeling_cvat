@@ -1078,18 +1078,6 @@ main { padding: 4px 0 24px; }
   margin-bottom: 6px;
 }
 
-.upload-settings {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr auto;
-  gap: 16px;
-  align-items: end;
-  margin-top: 22px;
-  padding-top: 20px;
-  border-top: 2px dashed #e2e8f0;
-}
-.upload-settings input, .upload-settings select { height: 46px; }
-.upload-settings button { height: 46px; padding: 0 22px; white-space: nowrap; }
-
 .selected-files { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .file-chip {
   font-size: 12px;
@@ -1100,13 +1088,6 @@ main { padding: 4px 0 24px; }
   background: #fff;
   box-shadow: 2px 2px 0 var(--ink);
   padding: 4px 8px;
-}
-.advanced-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 16px;
-  align-items: start;
 }
 .advanced {
   font-size: 13.5px;
@@ -1121,7 +1102,6 @@ main { padding: 4px 0 24px; }
 .advanced summary { cursor: pointer; font-weight: 800; padding: 3px 0; }
 .advanced[open] { background: var(--cream); grid-column: 1 / -1; }
 .box { font-size: 13px; padding: 12px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; margin-top: 12px; }
-.model-roles { display: flex; gap: 14px; margin: 12px 0; flex-wrap: wrap; }
 
 .saved-card {
   display: flex;
@@ -1398,7 +1378,7 @@ footer {
   .flow-illustration { display: none; }
   .section-heading { flex-wrap: wrap; gap: 10px; }
   .scoring-bar { padding: 12px; gap: 10px; }
-  .upload-inputs, .upload-settings, .advanced-grid, .transfer-grid, .form-grid, .workspace { grid-template-columns: 1fr; }
+  .upload-inputs, .transfer-grid, .form-grid, .workspace { grid-template-columns: 1fr; }
   .saved-card { display: block; }
   .saved-card .row { margin-top: 12px; flex-wrap: wrap; }
   .saved-card select { width: 100%; min-width: 0; max-width: none; }

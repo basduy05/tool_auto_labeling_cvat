@@ -815,9 +815,8 @@
       return;
     }
     if (act === 'go_preflight') {
-      const impBtn = document.querySelector('.nav-item[data-step="import"]');
-      if (impBtn) impBtn.click();
-      const det = document.querySelector('#sec-upload .advanced-grid details:last-child');
+      document.querySelector('.nav-item[data-step="review"]')?.click();
+      const det = $('scoring-model-status');
       if (det) {
         det.open = true;
         det.scrollIntoView({ behavior: 'smooth', block: 'center' });

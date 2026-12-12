@@ -187,7 +187,7 @@
     const $=id=>document.getElementById(id);
     const el=(tag,text,attrs={})=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);
         for(const [k,v] of Object.entries(attrs)){if(k==='onclick')n.addEventListener('click',v);else if(v!=null)n.setAttribute(k,v);}return n;};
-    const S={profile:null,dsId:null,summary:null,order:[],cur:null,stop:false,busy:false,step:'import',files:{image:[],annotation:[]},
+    const S={profile:null,uploadProfile:null,dsId:null,summary:null,order:[],cur:null,stop:false,busy:false,step:'import',files:{image:[],annotation:[]},
         plan:null,planReady:false,planKey:null,transfer:null,classes:[],pageEpoch:0,preflight:null,
         suggestionPlan:null,suggestionContext:null,omittedTransfer:new Set(),journal:null,cvatAuthRevision:0,cvatAddress:null};
     const METHODS={annotation:'PAL5',clc:'CLC theo kế hoạch',reference:'YOLOv8m · đối chiếu'};
@@ -228,14 +228,14 @@
     function touch(){if(S.busy)return;S.cur.draft.dirty=true;S.cur.draft.saved=false;S.cur.saveIssue=null;invalidatePlan();renderImage();}
     async function run(fn, feature){if(S.busy)return;S.busy=true;document.body.setAttribute('aria-busy','true');message('');
         if(S.step==='transfer')$('transfer-error').hidden=true;
-        const controls=[...document.querySelectorAll('[data-action],#profile,#source,#scoring-method,#prelabel-pipeline,#image-files,#annotation-files,#ds-list,#route,#cvat-environment,#cvat-url,#cvat-token,#cvat-auth-type,#cvat-org,#job-id,#task-name,#project-id,#scope,#skip-existing,input[name=target]')];
+        const controls=[...document.querySelectorAll('[data-action],#source,#scoring-method,#prelabel-pipeline,#image-files,#annotation-files,#ds-list,#route,#cvat-environment,#cvat-url,#cvat-token,#cvat-auth-type,#cvat-org,#job-id,#task-name,#project-id,#scope,#skip-existing,input[name=target]')];
         const previous=controls.map(n=>[n,n.disabled]);for(const n of controls)n.disabled=true;
         syncReviewActions();
         try{await fn();}catch(error){report(error,feature);}finally{S.busy=false;document.body.removeAttribute('aria-busy');
             for(const [n,d] of previous)if(n.isConnected)n.disabled=d;
             if(S.cur)renderImage();syncPipeline();
             $('btn-approve-suggestions').disabled=!S.suggestionPlan?.ready_images;
-            syncReviewActions();renderTransferScope();refreshJournalButtons();}}
+            syncUploadAction();syncReviewActions();renderTransferScope();refreshJournalButtons();}}
     function guard(id,fn){$(id).addEventListener('click',event=>run(fn,event.currentTarget.textContent.trim()));}
     function goStep(step){
         S.step=step;for(const k of ['import','review','transfer'])$('page-'+k).hidden=k!==step;
@@ -252,19 +252,17 @@
     async function boot(){
         const [h,profiles]=await Promise.all([api('/health'),api('/m31/ace/profiles')]);
         $('server').textContent='● Localhost · '+(h.device_name || h.device || 'CPU');
-        const select=$('profile');select.replaceChildren();
-        for(const p of profiles.profiles || [])select.appendChild(el('option',p.label?.split('· checkpoint')[0] || p.name,{value:p.name}));
-        if(!select.options.length)throw Error('Chưa có bộ cấu hình ACE. Kiểm tra configs/ace_profiles.json.');
-        S.profile=select.value;$('cvat-url').value=localStorage.getItem('ace_app_cvat_url') || 'http://localhost:8080';syncCvatAddress();
+        S.uploadProfile=profiles.profiles?.[0]?.name;
+        if(!S.uploadProfile)throw Error('Chưa có bộ cấu hình ACE. Kiểm tra configs/ace_profiles.json.');
+        S.profile=S.uploadProfile;syncUploadAction();
+        $('cvat-url').value=localStorage.getItem('ace_app_cvat_url') || 'http://localhost:8080';syncCvatAddress();
         await Promise.all([preflight(),refreshDatasetList()]);
         const last=localStorage.getItem('ace_app_last_ds');
         if(last){try{await openDataset(last,{restore:true});}catch(error){localStorage.removeItem('ace_app_last_ds');message('Không mở lại được phiên cũ: '+error.message,true);}}
     }
-    async function preflight(){const p=await api('/m31/ace/preflight?profile='+encodeURIComponent(S.profile));S.preflight=p;
-        $('preflight').replaceChildren(...acePreflightLines(p).map(line=>el('div',line)));
-        const roles=p.prelabel_roles,host=$('model-roles');host.replaceChildren();
-        if(roles)for(const [label,k] of [['Tạo nhãn','generator'],['Đánh giá','evaluator']]){
-            const r=roles[k];host.appendChild(el('div',label+': '+(r?.name || 'Chưa cấu hình')+' · '+(r?.status==='ok'?'Sẵn sàng':r?.message || 'Chưa sẵn sàng')));}
+    async function preflight(){
+        if(!S.profile)throw Error('Chưa tải được bộ cấu hình model.');
+        S.preflight=await api('/m31/ace/preflight?profile='+encodeURIComponent(S.profile));
         syncPipeline();
     }
     function syncPipeline(){const generate=source()==='detector';$('generator-controls').hidden=!generate;
@@ -291,25 +289,20 @@
             host.appendChild(el('div','Bộ chấm CLC & công sửa — '+(['extractor','scorer','correction','ops_policy'].every(k=>c[k]?.status==='ok')?'Sẵn sàng':'Cần kiểm tra cấu hình model ở bước Nhập dữ liệu')));
         }
     }
-    async function importCvat(){if(!(await dirtyAllowed()))return;const token=$('import-cvat-token').value.trim();if(!token)throw Error('Nhập token CVAT để đọc Job.');
-        const file=$('import-xml').files[0];if(file&&file.size>20*1024*1024)throw Error('XML tối đa 20 MB.');
-        $('import-cvat-status').textContent='Đang đọc ảnh gốc và annotation từ CVAT…';
-        const body={profile:S.profile,name:$('ds-name').value.trim(),cvat_url:$('import-cvat-url').value.trim(),organization:$('import-cvat-org').value.trim() || null,job_id:Number($('import-job-id').value),xml_text:file?await file.text():null};
-        const created=await api('/m31/ace/ds/from-cvat',json('POST',body,{'X-CVAT-Token':token,'X-CVAT-Auth-Type':$('import-cvat-auth-type').value}));
-        $('cvat-url').value=body.cvat_url;$('job-id').value=body.job_id;
-        $('cvat-token').value=token;$('cvat-auth-type').value=$('import-cvat-auth-type').value;$('cvat-org').value=body.organization || '';syncCvatAddress();
-        await refreshDatasetList();await openDataset(created.dataset.dataset_id);
-        message('Đã đọc snapshot từ CVAT. Chấm và duyệt trên web; annotation trên Job chưa bị thay đổi.');
-        $('import-cvat-status').textContent='Đã tải xong. Chưa thay đổi CVAT.';
-    }
     async function refreshDatasetList(){const list=await api('/m31/ace/ds');$('ds-list').replaceChildren();
         for(const ds of list.datasets || [])$('ds-list').appendChild(el('option',ds.name+' · '+(ds.n_images ?? '?')+' ảnh',{value:ds.dataset_id}));}
+    function syncUploadAction(){
+        const button=$('btn-upload');
+        button.hidden=!S.files.image.length;
+        button.disabled=S.busy||!S.uploadProfile||button.hidden;
+    }
     function renderFiles(kind){const files=S.files[kind],host=$('selected-'+kind+'-files');host.replaceChildren();
         $(kind+'-files-status').textContent=files.length?files.length+' tệp đã chọn':kind==='image'?'Chưa chọn ảnh':'Chưa chọn nhãn · có thể tạo pre-label ở bước sau';
         for(const [index,f] of files.entries()){
             const chip=el('span',null,{class:'file-chip'});chip.appendChild(el('span',f.name+' · '+(f.size/1024).toFixed(0)+' KB'));
             chip.appendChild(el('button','×',{type:'button','data-action':'','aria-label':'Bỏ tệp '+f.name,onclick:()=>{if(S.busy)return;S.files[kind].splice(index,1);renderFiles(kind);}}));host.appendChild(chip);
         }
+        if(kind==='image')syncUploadAction();
     }
     function addFiles(kind,chosen){if(S.busy)return;
         const files=[...chosen],allowed=kind==='image'?/\.(jpe?g|png|bmp|webp|zip)$/i:/\.(xml|json|txt|jsonl|names|zip)$/i;
@@ -319,21 +312,34 @@
         for(const f of files)existing.set(f.name,f);
         S.files[kind]=[...existing.values()];renderFiles(kind);message('');
     }
-    async function upload(){if(!S.files.image.length)throw Error('Chọn ảnh hoặc ZIP ảnh ở mục 1. Image trước.');
-        const form=new FormData();form.append('profile',S.profile);form.append('name',$('ds-name').value.trim());
-        for(const f of [...S.files.image,...S.files.annotation])form.append('files',f,f.name);
-        ok('upload-status','Đang tải lên và kiểm tra tên ảnh, lớp, tọa độ…');
-        const created=await api('/m31/ace/ds',{method:'POST',body:form});
-        await refreshDatasetList();await openDataset(created.dataset.dataset_id);
-        message('Đã nhận ảnh và annotation. Chọn chấm một ảnh hoặc toàn bộ để bắt đầu.');
+    async function upload(){
+        const {image,annotation}=S.files;
+        if(!image.length||!S.uploadProfile||!(await dirtyAllowed()))return;
+        const stem=image[0].name.replace(/\.[^.]+$/,'').trim() || 'Bộ dữ liệu';
+        const suffix=image.length>1?' + '+(image.length-1)+' tệp':'';
+        const form=new FormData();form.append('profile',S.uploadProfile);
+        form.append('name',stem.slice(0,120-suffix.length)+suffix);
+        for(const f of [...image,...annotation])form.append('files',f,f.name);
+        const status=$('upload-status');
+        status.hidden=false;
+        ok('upload-status','Đang tải lên và kiểm tra bộ dữ liệu…');
+        try{
+            const created=await api('/m31/ace/ds',{method:'POST',body:form});
+            S.files={image:[],annotation:[]};renderFiles('image');renderFiles('annotation');
+            await refreshDatasetList();
+            await openDataset(created.dataset.dataset_id,{discardConfirmed:true});
+            message('Đã mở bộ dữ liệu. Chọn Chấm điểm để bắt đầu.');
+        }finally{status.hidden=true;}
     }
-    async function openDataset(id,{restore=false}={}){if(!id)throw Error('Chưa chọn bộ dữ liệu.');if(!(await dirtyAllowed()))return;
+    async function openDataset(id,{restore=false,discardConfirmed=false}={}){
+        if(!id)throw Error('Chưa chọn bộ dữ liệu.');
+        if(!discardConfirmed&&!(await dirtyAllowed()))return;
         const summary=await api('/m31/ace/ds/'+id+'?'+summaryQuery());
         S.cur?.viewport?.destroy();S.cur=null;S.dsId=id;S.pageEpoch++;S.plan=null;S.transfer=null;S.journal=null;
         S.omittedTransfer.clear();S.suggestionPlan=null;$('plan').replaceChildren();$('apply-status').replaceChildren();
         S.summary=summary;invalidatePlan();refreshJournalButtons();
         S.classes=S.summary.dataset.validation.model_classes || [];
-        S.profile=S.summary.dataset.profile;$('profile').value=S.profile;
+        S.profile=S.summary.dataset.profile;
         $('ds-list').value=id;localStorage.setItem('ace_app_last_ds',id);
         $('ds-title').textContent=S.summary.dataset.name;
         $('sec-image').hidden=true;
@@ -950,7 +956,6 @@
     for(const b of document.querySelectorAll('[data-step]'))b.addEventListener('click',()=>goStep(b.dataset.step));
     for(const b of document.querySelectorAll('[data-open-import]'))b.addEventListener('click',()=>goStep('import'));
     $('btn-transfer').addEventListener('click',()=>goStep('transfer'));$('btn-back-review').addEventListener('click',()=>goStep('review'));
-    $('profile').addEventListener('change',()=>{S.profile=$('profile').value;preflight().catch(report);});
     for(const kind of ['image','annotation']){
         const input=$(kind+'-files'),zone=$(kind+'-drop-zone');
         input.addEventListener('change',()=>{addFiles(kind,input.files);input.value='';});
@@ -958,8 +963,8 @@
         zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));
         zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');addFiles(kind,e.dataTransfer.files);});
     }
-    guard('btn-preflight',preflight);guard('btn-upload',upload);guard('btn-open',()=>openDataset($('ds-list').value));
-    guard('btn-check-models',preflight);guard('btn-import-cvat',importCvat);
+    guard('btn-upload',upload);guard('btn-open',()=>openDataset($('ds-list').value));
+    guard('btn-check-models',preflight);
     async function exportResult(part){
         if(!S.dsId)throw Error('Mở bộ dữ liệu trước.');
         if(part==='draft'&&S.cur?.draft?.dirty)throw Error('Lưu bản nháp đã duyệt trước khi xuất.');

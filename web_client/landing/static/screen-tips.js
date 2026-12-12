@@ -169,36 +169,28 @@
       {
         sel: '#image-drop-zone',
         title: 'Bước 01 · Tải ảnh hoặc file ZIP ảnh',
-        body: 'Kéo thả hoặc chọn nhiều ảnh (JPG, PNG, WEBP, BMP) hoặc 1 file .ZIP chứa ảnh cần kiểm tra / gán nhãn.',
+        body: 'Kéo thả hoặc chọn ảnh hay ZIP ảnh. Khi đã chọn đủ tệp, bấm Tiếp tục ở đầu khung để mở bộ dữ liệu và sang bước duyệt.',
       },
       {
         sel: '#annotation-drop-zone',
         title: 'Tải tệp Annotation (tuỳ chọn)',
-        body: 'Hỗ trợ CVAT XML, COCO JSON, YOLO TXT/ZIP hoặc JSONL. Nếu chưa có nhãn, bạn cứ để trống — ở Bước 02 có thể tạo pre-label tự động bằng YOLO11s.',
+        body: 'Nếu đã có nhãn, thêm CVAT XML, COCO JSON, YOLO TXT/ZIP hoặc JSONL trước khi bấm Tiếp tục. Bạn cũng có thể tạo nhãn ở bước Đánh giá & duyệt.',
       },
+      // Keep the saved CMS override indexes for the remaining steps.
+      null,
+      null,
       {
-        sel: '.upload-settings',
-        title: 'Đặt tên, Chọn cấu hình & Tải lên',
-        body: 'Đặt tên gợi nhớ cho bộ dữ liệu, chọn bộ cấu hình chấm điểm (Profile) rồi bấm "Tải lên & kiểm tra". Dữ liệu chỉ lưu cục bộ, chưa động vào CVAT.',
-      },
-      {
-        sel: '#sec-upload .advanced-grid details:first-child',
-        title: 'Lấy ảnh & nhãn trực tiếp từ CVAT Job',
-        body: 'Nếu dự án đã có sẵn Job trên CVAT (Local hoặc Online), mở mục này để đọc trực tiếp ảnh và annotation từ Job mà không cần tải thủ công.',
-        before: (el) => { if (el && el.tagName === 'DETAILS') el.open = true; },
-      },
-      {
-        sel: '#sec-upload .advanced-grid details:last-child',
-        title: 'Kiểm tra cấu hình Model AI',
-        body: 'Bấm "Kiểm tra lại cấu hình" để xác minh 2 model YOLO11s & PAL5 cùng bộ trọng số CLC đã sẵn sàng chưa (cũng giúp hoàn thành 1 nhiệm vụ EXP!).',
-        before: (el) => { if (el && el.tagName === 'DETAILS') el.open = true; },
+        sel: '#scoring-model-status',
+        title: 'Trạng thái model',
+        body: 'Bấm Kiểm tra lại model để xem cấu hình đang dùng và hoàn thành nhiệm vụ Kiểm tra cấu hình Model AI.',
+        before: (el) => { el.open = true; },
       },
       {
         sel: '.saved-card',
         title: 'Tiếp tục bộ dữ liệu đã lưu',
         body: 'Mọi bộ dữ liệu, kết quả chấm điểm và bản nháp đều được lưu lại. Chọn lại từ danh sách và bấm "Mở bộ dữ liệu" để làm tiếp ngay.',
       },
-      // STEP 02: REVIEW (only shown when #page-review is visible)
+      // STEP 02: REVIEW
       {
         sel: '#page-review .scoring-bar',
         emptyTarget: '#review-empty',
@@ -318,8 +310,8 @@
     ],
     studio: [
       ['overview', 'Tổng quan và hồ sơ', [0, 1, 2, 3]],
-      ['import', 'Nhập dữ liệu và cấu hình', [4, 5, 6, 7, 8, 9]],
-      ['review', 'Chấm điểm và duyệt nhãn', [10, 11, 12, 13, 14]],
+      ['import', 'Nhập dữ liệu', [4, 5, 9]],
+      ['review', 'Chấm điểm và duyệt nhãn', [8, 10, 11, 12, 13, 14]],
       ['transfer', 'Gửi sang CVAT', [15, 16]],
     ],
   };
