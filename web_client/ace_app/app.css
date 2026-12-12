@@ -34,13 +34,6 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-.studio-log-box { width: min(720px, calc(100vw - 28px)); }
-.studio-log-list { display: grid; gap: 8px; max-height: 56vh; overflow: auto; margin-block: 12px; }
-.studio-log-row { display: grid; gap: 4px; padding: 9px 10px; border: 1px solid var(--ink); border-radius: 4px; overflow-wrap: anywhere; }
-.studio-log-row small { color: var(--muted); }
-.studio-log-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.studio-log-actions span { margin-right: auto; font-size: 12px; }
-.studio-log-actions a { text-decoration: none; }
 #u-settings-required { padding: 7px 9px; margin: 4px 0 0; background: #fef3c7; border: 1px solid var(--ink); border-radius: 4px; }
 
 html, body {
@@ -376,7 +369,7 @@ a { color: inherit; text-decoration: none; }
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 215px;
+  width: min(320px, calc(100vw - 28px));
   background: #fff;
   border: 2px solid var(--ink);
   border-radius: 4px;
@@ -415,6 +408,8 @@ a { color: inherit; text-decoration: none; }
 .profile-dd .btn-logout:hover { background: #fecaca; }
 .profile-dd .acv-ic { width: 17px; height: 17px; flex: none; vertical-align: middle; }
 .profile-dd .notif-dd-badge { margin-left: auto; }
+.profile-actions-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.profile-actions-pair .btn-settings { gap: 6px; padding-inline: 8px; white-space: normal; }
 
 /* ---------- Avatars, Settings Modal & Right Presence Rail ---------- */
 .avt {
@@ -468,8 +463,6 @@ a { color: inherit; text-decoration: none; }
   border-radius: 999px; background: #ef4444; color: #ffffff; border: 1.5px solid #000000;
   font-size: 10.5px; font-weight: 800; line-height: 1;
 }
-.profile-dd { min-width: 230px; }
-.profile-dd button { white-space: nowrap; }
 .notif-dd-badge {
   display: inline-grid; place-items: center; min-width: 21px; height: 20px; padding: 0 6px;
   border-radius: 999px; background: #ef4444; color: #ffffff; border: 1.5px solid #000000;

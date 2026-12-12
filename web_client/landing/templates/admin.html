@@ -731,7 +731,7 @@
     .pie-svg { max-width: 240px; height: 186px; }
   }
 </style>
-<link rel="stylesheet" href="/static/interface-controls.css?v=4">
+<link rel="stylesheet" href="/static/interface-controls.css?v=5">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=6"></script>
 </head>
@@ -806,7 +806,6 @@
       <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1" title="Thông báo &amp; Screen Tips"><i data-ic="sparkles"></i> Thông báo</button>
       <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1" title="Nhật ký thao tác (Audit Log)"><i data-ic="scroll"></i> Nhật ký</button>
       <button class="admin-tab" type="button" data-atab="feedback" data-owner-only="1" title="Góp ý &amp; Báo lỗi Studio"><i data-ic="edit"></i> Phản hồi</button>
-      <button class="admin-tab" type="button" data-atab="scoring-queue" data-owner-only="1" title="Hàng đợi chấm điểm"><i data-ic="clock"></i> Hàng đợi</button>
     </div>
 
     <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
@@ -1103,16 +1102,24 @@
             </div>
           </div>
         </div>
-        <div class="card">
+        <div class="card" id="an-activity-card">
           <div class="log-head">
-            <div class="card-title" style="margin:0"><i data-ic="scroll"></i> Nhật ký hoạt động chi tiết trên Studio <small>Phân loại rõ Chức năng · Điều hướng · Thao tác</small></div>
+            <div class="card-title" id="an-log-title" style="margin:0"><i data-ic="scroll"></i> Nhật ký hoạt động chi tiết trên Studio <small>Phân loại rõ Chức năng · Điều hướng · Thao tác</small></div>
+            <div class="card-title" id="an-queue-title" style="margin:0" hidden><i data-ic="clock"></i> Hàng đợi chấm điểm Studio</div>
+            <div class="sub-tabs" role="group" aria-label="Hoạt động Studio">
+              <button class="sub-tab is-active" type="button" data-an-activity="log" aria-pressed="true" aria-controls="an-log-pane">Nhật ký</button>
+              <button class="sub-tab" type="button" data-an-activity="queue" aria-pressed="false" aria-controls="admin-scoring-queue">Hàng đợi</button>
+            </div>
           </div>
-          <div class="log-wrap" style="max-height:420px">
-            <table>
-              <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Phân loại</th><th>Hoạt động</th><th>Kết quả</th><th>Phản hồi</th><th>Tuyến</th><th>Chi tiết</th></tr></thead>
-              <tbody id="studio-ev-log"><tr><td colspan="8" style="color:var(--muted-2)">Chưa có hoạt động nào trên Studio.</td></tr></tbody>
-            </table>
+          <div id="an-log-pane">
+            <div class="log-wrap" style="max-height:420px">
+              <table>
+                <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Phân loại</th><th>Hoạt động</th><th>Kết quả</th><th>Phản hồi</th><th>Tuyến</th><th>Chi tiết</th></tr></thead>
+                <tbody id="studio-ev-log"><tr><td colspan="8" style="color:var(--muted-2)">Chưa có hoạt động nào trên Studio.</td></tr></tbody>
+              </table>
+            </div>
           </div>
+          <div id="admin-scoring-queue" hidden></div>
         </div>
       </div>
     </div>
@@ -1322,12 +1329,6 @@
       </div>
     </div>
 
-    <div class="admin-pane" data-apane="scoring-queue" hidden>
-      <div class="card">
-        <h2 class="card-title"><i data-ic="clock"></i> Hàng đợi chấm điểm Studio</h2>
-        <div id="admin-scoring-queue"></div>
-      </div>
-    </div>
     <div class="admin-pane" data-apane="feedback" hidden>
       <div class="card">
         <div class="filter-bar">
@@ -1680,9 +1681,8 @@
   function loadVisibleLog(changes) {
     if (current?.you_role !== 'owner') return;
     const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
-    if (tab === 'scoring-queue') {
-      if (!changes || changes.has('scoring_queue')) adminScoringQueue.refresh();
-      return;
+    if (tab === 'analytics' && !$('admin-scoring-queue').hidden && (!changes || changes.has('scoring_queue'))) {
+      adminScoringQueue.refresh();
     }
     const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
     const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit', feedback: 'feedback' }[tab];
@@ -1794,6 +1794,21 @@
     loadVisibleLog();
   }
   document.querySelectorAll('[data-atab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.atab)));
+  const activityButtons = document.querySelectorAll('[data-an-activity]');
+  activityButtons.forEach(btn => btn.addEventListener('click', () => {
+    const showQueue = btn.dataset.anActivity === 'queue';
+    if (showQueue === !$('admin-scoring-queue').hidden) return;
+    activityButtons.forEach(button => {
+      const active = button === btn;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    $('an-log-pane').hidden = showQueue;
+    $('an-log-title').hidden = showQueue;
+    $('admin-scoring-queue').hidden = !showQueue;
+    $('an-queue-title').hidden = !showQueue;
+    if (showQueue && current?.you_role === 'owner') adminScoringQueue.refresh();
+  }));
 
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');

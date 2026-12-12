@@ -75,8 +75,6 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   }
 }
 
-.queue-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
-.queue-tabs [aria-pressed="true"] { background: #fbbf24; }
 .queue-jobs { display: grid; gap: 8px; padding: 0 3px 4px 0; }
 .queue-job {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px 10px;

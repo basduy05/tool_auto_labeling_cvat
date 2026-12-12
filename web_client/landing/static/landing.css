@@ -263,6 +263,8 @@ main.wrap { padding-top: 12px; }
 @keyframes wordIn { to { opacity: 1; transform: none; } }
 @keyframes wobble { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1deg) translateY(-2px); } }
 .hero-sub { font-size: clamp(17px, 2vw, 21px); font-weight: 800; margin-bottom: 12px; }
+.hero-question-next { display: block; margin-top: 4px; }
+.hero-question-next .mark { display: inline-block; }
 .mark { background: #bbf7d0; border: 2px solid var(--ink); border-radius: 3px; padding: 0 6px; box-shadow: 2px 2px 0 var(--ink); }
 .mark-dark { background: var(--navy); color: var(--yellow); }
 .lead b { background: linear-gradient(transparent 60%, var(--yellow-soft) 60%); }

@@ -1031,51 +1031,6 @@
     if (tipsNeedReplay) launchTips();
   }
 
-  const studioLog = $('modal-studio-log');
-  const studioQueue = studioLog && window.acvScoringQueue?.mount($('studio-queue-panel'));
-  let studioLogPage = 1;
-  let studioLogRequest = 0;
-
-  async function loadStudioLog(page) {
-    const request = ++studioLogRequest;
-    try {
-      const response = await fetch('/api/me/studio-log?page=' + page, { cache: 'no-store' });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const data = await response.json();
-      if (request !== studioLogRequest) return;
-      studioLogPage = data.page;
-      $('studio-log-prev').disabled = data.page <= 1;
-      $('studio-log-next').disabled = data.page >= data.pages;
-      $('studio-log-page').textContent = `${data.total} dòng · Trang ${data.page}/${data.pages}`;
-      const status = { ok: 'Thành công', error: 'Thất bại', unknown: 'Không rõ' };
-      $('studio-log-list').innerHTML = data.rows.map(row => `<article class="studio-log-row">
-        <b>${esc(row.action)} · ${esc(status[row.status] || 'Không rõ')}</b>
-        <small>${esc([row.t, row.error_code, row.device, row.stage].filter(Boolean).join(' · '))}</small>
-        <span>${esc(row.detail || '—')}</span>
-      </article>`).join('') || '<p class="helper">Chưa có hoạt động nào được ghi nhận.</p>';
-    } catch (error) {
-      if (request === studioLogRequest) $('studio-log-list').textContent = 'Chưa tải được nhật ký · ' + error.message;
-    }
-  }
-
-  if (studioLog) {
-    function selectStudioLog(queue) {
-      $('studio-log-tab').setAttribute('aria-pressed', String(!queue));
-      $('studio-queue-tab').setAttribute('aria-pressed', String(queue));
-      $('studio-log-panel').hidden = queue;
-      $('studio-queue-panel').hidden = !queue;
-      if (queue) studioQueue?.refresh();
-      else loadStudioLog(1);
-    }
-    $('btn-open-studio-log').onclick = () => { closeDropdown(); studioLog.hidden = false; selectStudioLog(false); };
-    $('studio-log-tab').onclick = () => selectStudioLog(false);
-    $('studio-queue-tab').onclick = () => selectStudioLog(true);
-    $('btn-close-studio-log').onclick = () => { studioLog.hidden = true; $('profile-btn')?.focus(); };
-    studioLog.addEventListener('click', (event) => { if (event.target === studioLog) studioLog.hidden = true; });
-    $('studio-log-prev').onclick = () => loadStudioLog(studioLogPage - 1);
-    $('studio-log-next').onclick = () => loadStudioLog(studioLogPage + 1);
-  }
-
   function replayTribute() {
     closeDropdown();
     if ($('modal-user-settings')) $('modal-user-settings').hidden = true;
@@ -1111,10 +1066,6 @@
       if (!changes || changes.has('state') || changes.has('quest')) syncAuthBar();
       if (!changes || changes.has('presence')) syncPresence();
       if (!changes || changes.has('cms')) loadCmsPublic(true);
-      if (studioLog && !studioLog.hidden) {
-        if ((!changes || changes.has('personal')) && !$('studio-log-panel').hidden) loadStudioLog(studioLogPage);
-        if ((!changes || changes.has('scoring_queue')) && !$('studio-queue-panel').hidden) studioQueue?.refresh();
-      }
     });
   });
 })();

@@ -8,9 +8,9 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=17">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=18">
 <link rel="stylesheet" href="/static/screen-tips.css?v=10">
-<link rel="stylesheet" href="/static/interface-controls.css?v=4">
+<link rel="stylesheet" href="/static/interface-controls.css?v=5">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=16">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
 <script src="/static/page-transition.js?v=6"></script>
@@ -50,18 +50,21 @@
             <div class="profile-presence">
               <i data-ic="users"></i><span>Member</span><span class="presence-count" data-presence-count role="status">0 online</span>
             </div>
-            <button class="btn-settings" type="button" id="btn-open-notifs">
-              <i data-ic="bell"></i><span>Thông báo</span>
-              <span class="notif-dd-badge" id="notif-dd-badge" hidden>0</span>
-            </button>
-            <button class="btn-settings" type="button" id="btn-open-quests">
-              <i data-ic="clipboard"></i><span>Nhiệm vụ</span>
-              <span class="notif-dd-badge is-quest" id="quest-dd-badge" hidden>0</span>
-            </button>
+            <div class="profile-actions-pair">
+              <button class="btn-settings" type="button" id="btn-open-notifs">
+                <i data-ic="bell"></i><span>Thông báo</span>
+                <span class="notif-dd-badge" id="notif-dd-badge" hidden>0</span>
+              </button>
+              <button class="btn-settings" type="button" id="btn-open-quests">
+                <i data-ic="clipboard"></i><span>Nhiệm vụ</span>
+                <span class="notif-dd-badge is-quest" id="quest-dd-badge" hidden>0</span>
+              </button>
+            </div>
             <button class="btn-settings" type="button" id="btn-open-settings"><i data-ic="sliders"></i><span>Cài đặt tài khoản</span></button>
-            <button class="btn-settings" type="button" id="btn-open-studio-log"><i data-ic="scroll"></i><span>Nhật ký Studio</span></button>
-            <button class="btn-settings" type="button" id="btn-studio-feedback"><i data-ic="edit"></i><span>Góp ý</span></button>
-            <button class="btn-settings" type="button" id="btn-studio-report"><i data-ic="alert"></i><span>Báo lỗi</span></button>
+            <div class="profile-actions-pair">
+              <button class="btn-settings" type="button" id="btn-studio-feedback"><i data-ic="edit"></i><span>Góp ý</span></button>
+              <button class="btn-settings" type="button" id="btn-studio-report"><i data-ic="alert"></i><span>Báo lỗi</span></button>
+            </div>
             <p class="st-replay-note" id="studio-tribute-replay-note" hidden>Bạn có thể xem lại thư tri ân tại đây.</p>
             <button class="btn-settings" type="button" id="btn-replay-tribute"><svg class="acv-ic" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg><span>Xem lại tri ân</span></button>
             <button class="btn-logout" type="button" id="nav-logout"><i data-ic="logout"></i><span>Đăng xuất</span></button>
@@ -220,25 +223,6 @@
     </form>
   </div>
 </div>
-<div class="modal-backdrop" id="modal-studio-log" hidden>
-  <section class="modal-box studio-log-box" role="dialog" aria-modal="true" aria-labelledby="studio-log-title">
-    <div class="modal-head"><h3 id="studio-log-title">Nhật ký Studio</h3><button class="btn-sm" type="button" id="btn-close-studio-log">Đóng</button></div>
-    <div class="queue-tabs" aria-label="Nhật ký hoạt động Studio">
-      <button type="button" id="studio-log-tab" aria-pressed="true">Nhật ký</button>
-      <button type="button" id="studio-queue-tab" aria-pressed="false">Hàng đợi</button>
-    </div>
-    <div id="studio-log-panel">
-    <div class="studio-log-list" id="studio-log-list" aria-live="polite"></div>
-    <div class="studio-log-actions">
-      <span id="studio-log-page" role="status"></span>
-      <button class="btn-sm" type="button" id="studio-log-prev">Trước</button>
-      <button class="btn-sm" type="button" id="studio-log-next">Sau</button>
-      <a class="btn-sm" href="/api/me/studio-log?export=1" download>Tải CSV</a>
-    </div>
-    </div>
-    <div id="studio-queue-panel" hidden></div>
-  </section>
-</div>
 <!-- MODAL: THÔNG BÁO HỆ THỐNG -->
 <div class="modal-backdrop" id="modal-notifications" hidden>
   <div class="modal-box quests-modal">
@@ -285,6 +269,6 @@
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <script src="/m31/ace/app/app.js?v=6"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=18"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=19"></script>
 </body>
 </html>
