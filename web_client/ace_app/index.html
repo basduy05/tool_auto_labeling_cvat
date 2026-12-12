@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=47">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=48">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -202,6 +202,10 @@
           <div class="estimator-brand"><span class="step-label">BƯỚC 02</span><h2>Estimator</h2><p id="ds-title" class="note" hidden>Chưa chọn bộ dữ liệu</p></div>
           <div class="review-transport card">
             <div class="review-transport-main">
+              <details id="scoring-history" class="history-icon-menu">
+                <summary title="Lịch sử chấm" aria-label="Lịch sử chấm"><i data-ic="history"></i></summary>
+                <div id="scoring-history-list" role="status"></div>
+              </details>
               <details id="scoring-config-menu" class="scoring-config-menu">
                 <summary class="scoring-config-btn" title="Cấu hình chấm điểm" aria-label="Cấu hình chấm điểm"><i data-ic="sliders"></i><span>Cấu hình</span></summary>
                 <div class="scoring-config-panel" role="dialog" aria-label="Cấu hình chấm điểm">
@@ -221,15 +225,6 @@
                   </div>
                 </div>
               </details>
-              <div class="row review-playback" aria-label="Điều hướng khung ảnh">
-                <button id="frame-first" type="button" title="Ảnh đầu" aria-label="Ảnh đầu"><i data-ic="skip-start"></i></button>
-                <button id="frame-back-five" type="button" title="Lùi 5 ảnh" aria-label="Lùi 5 ảnh"><i data-ic="rewind"></i></button>
-                <button id="btn-prev" type="button" title="Ảnh trước" aria-label="Ảnh trước"><i data-ic="chev-l"></i></button>
-                <button id="frame-play" type="button" class="is-play-main" title="Phát / Tạm dừng" aria-label="Phát ảnh" aria-pressed="false"><i data-ic="play"></i></button>
-                <button id="btn-next" type="button" title="Ảnh tiếp theo" aria-label="Ảnh tiếp theo"><i data-ic="chev-r"></i></button>
-                <button id="frame-next-five" type="button" title="Tiến 5 ảnh" aria-label="Tiến 5 ảnh"><i data-ic="fast-fwd"></i></button>
-                <button id="frame-last" type="button" title="Ảnh cuối" aria-label="Ảnh cuối"><i data-ic="skip-end"></i></button>
-              </div>
               <div class="frame-timeline-wrap">
                 <div class="frame-timeline" id="frame-timeline">
                   <div id="frame-colors" aria-hidden="true"></div>
@@ -250,10 +245,15 @@
                   <span class="frame-counter-box" id="frame-counter" title="Vị trí ảnh hiện tại">0 / 0</span>
                 </div>
               </div>
-              <details id="scoring-history" class="history-icon-menu">
-                <summary title="Lịch sử chấm" aria-label="Lịch sử chấm"><i data-ic="history"></i></summary>
-                <div id="scoring-history-list" role="status"></div>
-              </details>
+              <div class="row review-playback" aria-label="Điều hướng khung ảnh">
+                <button id="frame-first" type="button" title="Ảnh đầu" aria-label="Ảnh đầu"><i data-ic="skip-start"></i></button>
+                <button id="frame-back-five" type="button" title="Lùi 5 ảnh" aria-label="Lùi 5 ảnh"><i data-ic="rewind"></i></button>
+                <button id="btn-prev" type="button" title="Ảnh trước" aria-label="Ảnh trước"><i data-ic="chev-l"></i></button>
+                <button id="frame-play" type="button" class="is-play-main" title="Phát / Tạm dừng" aria-label="Phát ảnh" aria-pressed="false"><i data-ic="play"></i></button>
+                <button id="btn-next" type="button" title="Ảnh tiếp theo" aria-label="Ảnh tiếp theo"><i data-ic="chev-r"></i></button>
+                <button id="frame-next-five" type="button" title="Tiến 5 ảnh" aria-label="Tiến 5 ảnh"><i data-ic="fast-fwd"></i></button>
+                <button id="frame-last" type="button" title="Ảnh cuối" aria-label="Ảnh cuối"><i data-ic="skip-end"></i></button>
+              </div>
             </div>
             <div id="image-list-popover" class="image-list-popover" role="region" aria-label="Danh sách ảnh duyệt nhanh" hidden>
               <div class="review-tools" hidden>
