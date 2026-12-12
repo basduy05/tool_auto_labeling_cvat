@@ -250,6 +250,12 @@
 .st-btn:disabled { opacity: .45; cursor: not-allowed; }
 .st-btn.is-primary { background: #fbbf24; }
 .st-btn.is-primary:hover { background: #f59e0b; }
+.st-nearby-next {
+  position: fixed;
+  z-index: 9956;
+  white-space: nowrap;
+}
+.st-nearby-next[hidden] { display: none; }
 
 /* ===== Quest Completion Floating Toast (Studio + Landing) ===== */
 .acv-qtoast-stack {

@@ -290,9 +290,9 @@
       { sel: '#h-3d', title: 'Chuyển giữa 2D và 3D', body: 'Dùng nút này để đổi chế độ mô phỏng. Hai chế độ dùng chung các trạm và kịch bản.' },
       { sel: '#h-view', title: 'Toàn cảnh và Bám theo', body: 'Chọn Toàn cảnh để thấy toàn bộ luồng, hoặc Bám theo để quan sát từng khung hình đi qua các trạm.' },
       { sel: '.arch-tab[data-tab="system"]', title: 'Mở Kiến trúc tổng thể', body: 'Tab này hiển thị cách các khối xử lý nối với nhau, từ đầu vào đến kết quả trên CVAT.' },
-      { sel: '#sys .sys-node', dock: true, title: 'Xem từng khối kiến trúc', body: 'Rê chuột hoặc chạm vào một khối để xem dữ liệu vào, dữ liệu ra và vai trò của khối đó.' },
+      { sel: '#sys .sys-node', dock: true, nearby: true, title: 'Xem từng khối kiến trúc', body: 'Rê chuột hoặc chạm vào một khối để xem dữ liệu vào, dữ liệu ra và vai trò của khối đó.' },
       { sel: '.arch-tab[data-tab="models"]', title: 'Mở Chi tiết mô hình', body: 'Tab này liệt kê các mô hình, bộ trọng số và quy tắc đánh giá đang dùng.' },
-      { sel: '#models .model:not([hidden]) .model-h', dock: true, title: 'Mở thông số của mô hình', body: 'Bấm vào thẻ để xem thông số. Dùng bộ lọc phía trên để chuyển nhóm mô hình.' },
+      { sel: '#models .model:not([hidden]) .model-h', dock: true, nearby: true, title: 'Mở thông số của mô hình', body: 'Bấm vào thẻ để xem thông số. Dùng bộ lọc phía trên để chuyển nhóm mô hình.' },
       { sel: '#btn-landing-tips', title: 'Xem lại hướng dẫn Landing', body: 'Khi cần, bấm Hướng dẫn trên thanh đầu trang. Chọn Xem toàn bộ hướng dẫn hoặc chọn phần bạn muốn xem lại.' },
     ];
   }
@@ -595,6 +595,44 @@
     }
   }
 
+  function placeNearbyNext(button, panel, anchor, pointer) {
+    const margin = 10;
+    const gap = 12;
+    const target = anchor.getBoundingClientRect();
+    const model = anchor.closest('.model')?.getBoundingClientRect();
+    const bounds = model || target;
+    const minTop = Math.max(margin, getStickyHeaderHeight() + margin);
+    button.hidden = true;
+    if (bounds.bottom <= minTop || bounds.top >= innerHeight - margin) return;
+    const detail = anchor.closest('#sys')?.querySelector('.sys-pop:not([hidden])');
+    const obstacles = [panel.getBoundingClientRect(), detail?.getBoundingClientRect()].filter(Boolean);
+    button.hidden = false;
+    const w = button.offsetWidth;
+    const h = button.offsetHeight;
+    const maxLeft = innerWidth - w - margin;
+    const maxTop = innerHeight - h - margin;
+    const x = target.left + pointer.x;
+    const y = target.top + pointer.y;
+    const left = Math.max(margin, Math.min(maxLeft, x - w / 2));
+    const top = Math.max(minTop, Math.min(maxTop, y - h / 2));
+    const positions = [
+      [left, target.top - h - gap],
+      [left, bounds.bottom + gap],
+      [target.right + gap, top],
+      [target.left - w - gap, top],
+    ];
+    const distance = ([l, t]) => Math.hypot(Math.max(l - x, 0, x - l - w), Math.max(t - y, 0, y - t - h));
+    const free = positions.filter(([l, t]) => l >= margin && t >= minTop && l <= maxLeft && t <= maxTop &&
+      !obstacles.some(r => l < r.right + 5 && l + w > r.left - 5 && t < r.bottom + 5 && t + h > r.top - 5));
+    free.sort((a, b) => distance(a) - distance(b));
+    if (!free.length || distance(free[0]) > 180) {
+      button.hidden = true;
+      return;
+    }
+    button.style.left = `${Math.round(free[0][0])}px`;
+    button.style.top = `${Math.round(free[0][1])}px`;
+  }
+
   function stopHintBeacon() {
     if (activeHint) { activeHint.stop(); activeHint = null; }
   }
@@ -734,6 +772,42 @@
 
     let idx = 0;
     let curTarget = null;
+    let nearby = null;
+    let hoverTimer;
+    let nearFrame;
+    const nearNext = document.createElement('button');
+    nearNext.className = 'st-btn is-primary st-nearby-next';
+    nearNext.type = 'button';
+    nearNext.hidden = true;
+    nearNext.tabIndex = -1;
+    nearNext.onclick = () => pop.querySelector('[data-st-next]').click();
+
+    function refreshNearby() {
+      if (nearby && isVisible(nearby.anchor)) placeNearbyNext(nearNext, pop, nearby.anchor, nearby);
+      else nearNext.hidden = true;
+    }
+
+    function showNearItem(event) {
+      const step = steps[idx];
+      if (!step.nearby || (event.type === 'pointerover' && event.pointerType === 'touch')) return;
+      const item = event.target.closest('.model')?.querySelector('.model-h') || event.target.closest(step.sel);
+      if (!item?.matches(step.sel)) return;
+      if (event.type === 'pointerover' && (item === nearby?.anchor || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget)))) return;
+      if (event.type === 'click' && !event.detail) return;
+      clearTimeout(hoverTimer);
+      const move = () => {
+        if (!isVisible(item)) return;
+        const rect = item.getBoundingClientRect();
+        nearby = { anchor: item, x: event.clientX - rect.left, y: event.clientY - rect.top };
+        curTarget = item;
+        cancelAnimationFrame(nearFrame);
+        nearFrame = requestAnimationFrame(refreshNearby);
+      };
+      if (event.type === 'click') move();
+      else hoverTimer = setTimeout(() => {
+        if ((item.closest('.model') || item).matches(':hover')) move();
+      }, 220);
+    }
 
     function layoutNow(targetEl, r) {
       const sr = computeClampedSpot(r, targetEl);
@@ -747,6 +821,10 @@
     }
 
     function render(direction = 1) {
+      clearTimeout(hoverTimer);
+      cancelAnimationFrame(nearFrame);
+      nearby = null;
+      nearNext.hidden = true;
       const s = steps[idx];
       const target = stepTarget(s, true);
       if (target && typeof s.before === 'function') s.before(target);
@@ -768,6 +846,8 @@
 
       const pct = Math.round(((idx + 1) / steps.length) * 100);
       const isLast = idx === steps.length - 1;
+      nearNext.textContent = isLast ? 'Hoàn thành ✓' : 'Tiếp theo →';
+      nearNext.setAttribute('aria-label', isLast ? 'Hoàn thành từ mục đang xem' : 'Tiếp theo từ mục đang xem');
       const isDirectControl = target.matches('button, a, label, summary, input, select, [role="button"]');
       beacon.el.style.display = isDirectControl && !target.disabled ? '' : 'none';
 
@@ -817,8 +897,14 @@
     let stopTrack = null;
     function stop() {
       if (stopTrack) stopTrack();
+      clearTimeout(hoverTimer);
+      cancelAnimationFrame(nearFrame);
       document.removeEventListener('keydown', onKey);
-      mask.remove(); spot.remove(); beacon.remove(); pop.remove();
+      document.removeEventListener('pointerover', showNearItem);
+      document.removeEventListener('click', showNearItem);
+      window.removeEventListener('resize', refreshNearby);
+      window.removeEventListener('scroll', refreshNearby, true);
+      mask.remove(); spot.remove(); beacon.remove(); pop.remove(); nearNext.remove();
       activeTour = null;
     }
     function finish(completed) {
@@ -827,10 +913,20 @@
     }
 
     document.addEventListener('keydown', onKey);
+    if (steps.some(step => step.nearby)) {
+      document.body.append(nearNext);
+      document.addEventListener('pointerover', showNearItem);
+      document.addEventListener('click', showNearItem);
+      window.addEventListener('resize', refreshNearby);
+      window.addEventListener('scroll', refreshNearby, { capture: true, passive: true });
+    }
     activeTour = { stop };
     render();
     if (activeTour?.stop === stop) stopTrack = startTracker(() => {
-      if (steps[idx].dock && curTarget?.closest('[hidden]')) curTarget = stepTarget(steps[idx]);
+      if (steps[idx].dock && curTarget?.closest('[hidden]')) {
+        curTarget = stepTarget(steps[idx]);
+        if (nearby) { nearby = null; nearNext.hidden = true; }
+      }
       return curTarget;
     }, layoutNow);
   }
