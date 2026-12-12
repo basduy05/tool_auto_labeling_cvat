@@ -344,6 +344,7 @@
   .feedback-table td { vertical-align: top; overflow-wrap: anywhere; }
   .feedback-table td:last-child { width: 40%; }
   .feedback-table small { color: var(--muted); }
+  #an-activity-card .sub-tabs { flex-wrap: wrap; }
   .feedback-message { margin: 0 0 4px; white-space: pre-wrap; }
   .kinfo-grid { display: grid; gap: 10px; }
   .kinfo-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1.5px dashed #cbd5e1; }
@@ -1097,11 +1098,13 @@
           <div class="log-head">
             <div class="card-title" data-activity-title="log" style="margin:0"><i data-ic="scroll"></i> Nhật ký hoạt động chi tiết trên Studio <small>Phân loại rõ Chức năng · Điều hướng · Thao tác</small></div>
             <div class="card-title" data-activity-title="queue" style="margin:0" hidden><i data-ic="clock"></i> Hàng đợi chấm điểm Studio</div>
-            <div class="card-title" data-activity-title="feedback" style="margin:0" hidden><i data-ic="edit"></i> Góp ý &amp; Báo lỗi Studio</div>
+            <div class="card-title" data-activity-title="feedback" style="margin:0" hidden><i data-ic="edit"></i> Góp ý Studio</div>
+            <div class="card-title" data-activity-title="error" style="margin:0" hidden><i data-ic="alert"></i> Báo lỗi Studio</div>
             <div class="sub-tabs" role="group" aria-label="Hoạt động Studio">
               <button class="sub-tab is-active" type="button" data-an-activity="log" aria-pressed="true" aria-controls="an-log-pane">Nhật ký</button>
               <button class="sub-tab" type="button" data-an-activity="queue" aria-pressed="false" aria-controls="admin-scoring-queue">Hàng đợi</button>
-              <button class="sub-tab" type="button" data-an-activity="feedback" aria-pressed="false" aria-controls="an-feedback-pane">Góp ý &amp; Báo lỗi</button>
+              <button class="sub-tab" type="button" data-an-activity="feedback" aria-pressed="false" aria-controls="an-feedback-pane">Góp ý</button>
+              <button class="sub-tab" type="button" data-an-activity="error" aria-pressed="false" aria-controls="an-error-pane">Báo lỗi</button>
             </div>
           </div>
           <div id="an-log-pane" data-activity-pane="log">
@@ -1136,23 +1139,22 @@
             </div>
           </div>
           <div id="admin-scoring-queue" data-activity-pane="queue" hidden></div>
-          <div id="an-feedback-pane" data-activity-pane="feedback" hidden>
+          <div id="an-feedback-pane" data-activity-pane="feedback" hidden></div>
+          <div id="an-error-pane" data-activity-pane="error" hidden></div>
+          <template id="an-report-template">
             <div class="an-filter-bar">
               <div class="activity-filter-inputs">
-                <span><i data-ic="sliders"></i> Lọc phản hồi</span>
-                <select class="input" id="feedback-kind" aria-label="Loại phản hồi">
-                  <option value="">Tất cả phản hồi</option><option value="feedback">Góp ý</option><option value="error">Báo lỗi</option>
-                </select>
-                <select class="input" id="feedback-tab" aria-label="Tab Studio"><option value="">Tất cả tab Studio</option></select>
-                <input class="input" id="feedback-search" type="search" aria-label="Tìm góp ý hoặc báo lỗi" placeholder="Tên, ID, mã lỗi…">
+                <span><i data-ic="sliders"></i><span data-report-label></span></span>
+                <select class="input" aria-label="Tab Studio"><option value="">Tất cả tab Studio</option></select>
+                <input class="input" type="search">
               </div>
             </div>
-            <div class="log-wrap" style="max-height:420px" tabindex="0" role="region" aria-label="Danh sách góp ý và báo lỗi">
-              <table class="feedback-table"><thead><tr><th>Thời gian</th><th>Loại</th><th>Tài khoản</th><th>Tab và chức năng</th><th>Nội dung</th></tr></thead>
-                <tbody id="feedback-log"><tr><td colspan="5">Đang tải…</td></tr></tbody>
+            <div class="log-wrap" style="max-height:420px" tabindex="0" role="region">
+              <table class="feedback-table"><thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Tab và chức năng</th><th>Nội dung</th></tr></thead>
+                <tbody><tr><td colspan="4">Đang tải…</td></tr></tbody>
               </table>
             </div>
-          </div>
+          </template>
         </div>
       </div>
     </div>
@@ -1670,7 +1672,9 @@
   let auditSearchFilter = '';
   const accountPages = { 'studio-users': 1, keys: 1 };
   const recoveryLabels = { restore: 'Yêu cầu khôi phục', reset: 'Yêu cầu đặt lại' };
-  const LOG_BODY = { studio: 'studio-ev-log', qr: 'log', landing: 'landing-log', audit: 'audit-log', tribute: 'cms-tr-logs', account: 'acclog-body', feedback: 'feedback-log' };
+  const LOG_BODY = { studio: 'studio-ev-log', qr: 'log', landing: 'landing-log', audit: 'audit-log', tribute: 'cms-tr-logs', account: 'acclog-body', feedback: 'feedback-log', error: 'error-log' };
+  const REPORTS = { feedback: 'góp ý', error: 'báo lỗi' };
+  const STUDIO_TABS = { import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
   const logRequests = new Map();
   let logAccount = null;
   const logPages = new Map();
@@ -1686,12 +1690,13 @@
     if (kind === 'landing') return { source: landingFilter === 'all' ? '' : landingFilter };
     if (kind === 'account') return { ...logAccount, field: $('acclog-field-filter').value };
     if (kind === 'tribute') return { scope: $('tribute-log-scope').value };
-    if (kind === 'feedback') return { kind: $('feedback-kind').value, tab: $('feedback-tab').value, search: $('feedback-search').value };
+    if (REPORTS[kind]) return { kind, tab: $(kind + '-tab').value, search: $(kind + '-search').value };
     return {};
   }
 
   function logUrl(kind, options) {
-    return '/api/admin/logs/' + kind + '?' + new URLSearchParams({ ...logParams(kind), ...options });
+    const endpoint = REPORTS[kind] ? 'feedback' : kind;
+    return '/api/admin/logs/' + endpoint + '?' + new URLSearchParams({ ...logParams(kind), ...options });
   }
 
   function loadVisibleLog(changes) {
@@ -1700,7 +1705,7 @@
     const activity = document.querySelector('[data-an-activity].is-active')?.dataset.anActivity;
     if (tab === 'analytics') {
       if (activity === 'queue' && (!changes || changes.has('scoring_queue'))) adminScoringQueue.refresh();
-      if (activity === 'feedback' && (!changes || changes.has('feedback'))) loadLog('feedback', logPages.get('feedback') || 1);
+      if (REPORTS[activity] && (!changes || changes.has('feedback'))) loadLog(activity, logPages.get(activity) || 1);
     }
     const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
     const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit' }[tab];
@@ -1748,9 +1753,10 @@
       if (kind === 'studio') renderStudioAnalytics(data);
       if (kind === 'qr') renderQrLog(data.rows);
       if (kind === 'landing') renderLandingLog(data.rows);
-      if (kind === 'feedback') {
-        setLogOptions('feedback-tab', data.options, 'Tất cả tab Studio', $('feedback-tab').value);
-        renderFeedbackLog(data.rows);
+      if (REPORTS[kind]) {
+        const id = kind + '-tab';
+        setLogOptions(id, data.options, 'Tất cả tab Studio', $(id).value, value => STUDIO_TABS[value] || value);
+        renderFeedbackLog(kind, data.rows);
       }
       if (kind === 'audit') {
         setLogOptions('audit-act-filter', data.options, 'Tất cả hành động', auditActFilter, a => (AUDIT_ACT[a] || [a])[0]);
@@ -1791,35 +1797,48 @@
         data-queue-report="${esc(diagnostics.job_id)}" data-queue-image="${esc(diagnostics.image_id || '')}">Xem lượt chấm</button>` : ''}
     </details>`;
   }
-  for (const id of ['feedback-log', 'studio-ev-log']) {
+  for (const [kind, name] of Object.entries(REPORTS)) {
+    const view = $('an-report-template').content.cloneNode(true);
+    const tab = view.querySelector('select');
+    const search = view.querySelector('input');
+    tab.id = kind + '-tab';
+    search.id = kind + '-search';
+    search.placeholder = kind === 'error' ? 'Tên, ID, mã lỗi…' : 'Tên, ID, nội dung…';
+    search.setAttribute('aria-label', 'Tìm ' + name);
+    view.querySelector('[data-report-label]').textContent = 'Lọc ' + name;
+    view.querySelector('[role="region"]').setAttribute('aria-label', 'Danh sách ' + name);
+    view.querySelector('tbody').id = LOG_BODY[kind];
+    $('an-' + kind + '-pane').append(view);
+    let searchTimer;
+    tab.onchange = () => loadLog(kind);
+    search.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadLog(kind), 200);
+    });
+  }
+  for (const kind of ['feedback', 'error', 'studio']) {
+    const id = LOG_BODY[kind];
     $(id).addEventListener('click', event => {
       const button = event.target.closest('[data-queue-report]');
       if (button) adminScoringQueue.open(button.dataset.queueReport, button.dataset.queueImage, button);
     });
   }
-  function renderFeedbackLog(rows) {
-    const tabs = { import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
-    $('feedback-log').innerHTML = rows.map(row => {
+  function renderFeedbackLog(kind, rows) {
+    $(LOG_BODY[kind]).innerHTML = rows.map(row => {
       const ids = [row.dataset_id && 'Dataset ' + row.dataset_id, row.image_id && 'Ảnh ' + row.image_id,
         row.task_id && 'Task ' + row.task_id].filter(Boolean).join(' · ');
       const diagnosis = [window.acvScoringQueue.stageLabel(row.stage), row.outcome].filter(Boolean).join(' · ');
       return `<tr>
         <td>${esc(row.t)}</td>
-        <td><span class="tag ${row.kind === 'error' ? 'full' : 'ok'}">${row.kind === 'error' ? 'Báo lỗi' : 'Góp ý'}</span></td>
         <td><b>${esc(row.user || '—')}</b><br><code>@${esc(row.username || '—')}</code><br><small>ID ${esc(row.user_id)} · ${esc(row.role || '—')}</small></td>
-        <td>${esc(tabs[row.tab] || row.tab || 'Studio')}<br><b>${esc(row.feature || '—')}</b>${ids ? '<br><small>' + esc(ids) + '</small>' : ''}</td>
+        <td>${esc(STUDIO_TABS[row.tab] || row.tab || 'Studio')}<br><b>${esc(row.feature || '—')}</b>${ids ? '<br><small>' + esc(ids) + '</small>' : ''}</td>
         <td>${row.comment ? '<p class="feedback-message">' + esc(row.comment) + '</p>' : ''}
           ${row.error_code ? '<code>' + esc(row.error_code) + '</code><br>' : ''}
           ${diagnosis ? '<small>' + esc(diagnosis) + '</small><br>' : ''}${esc(row.detail || '')}${renderLogDiagnostics(row)}
         </td>
       </tr>`;
-    }).join('') || '<tr><td colspan="5" style="color:var(--muted-2)">Chưa có góp ý hoặc báo lỗi phù hợp.</td></tr>';
+    }).join('') || '<tr><td colspan="4" style="color:var(--muted-2)">Chưa có ' + REPORTS[kind] + ' phù hợp.</td></tr>';
   }
-  $('feedback-kind').onchange = $('feedback-tab').onchange = () => loadLog('feedback');
-  $('feedback-search').addEventListener('input', () => {
-    clearTimeout(filterTimer);
-    filterTimer = setTimeout(() => loadLog('feedback'), 200);
-  });
   let kinfoTimer = null;
   let kinfoLeft = 30;
   let lastNoticeTs = null;
@@ -1844,7 +1863,7 @@
     document.querySelectorAll('[data-activity-title]').forEach(title => { title.hidden = title.dataset.activityTitle !== section; });
     if (current?.you_role !== 'owner') return;
     if (section === 'queue') adminScoringQueue.refresh();
-    else if (section === 'feedback') loadLog('feedback', logPages.get('feedback') || 1);
+    else if (REPORTS[section]) loadLog(section, logPages.get(section) || 1);
     else loadLog('studio', logPages.get('studio') || 1);
   }));
 

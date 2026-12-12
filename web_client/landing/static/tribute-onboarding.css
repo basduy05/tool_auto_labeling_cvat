@@ -802,7 +802,13 @@
   padding-top: 15px;
   border-top: 2px dashed #cbd5e1;
 }
-.trb-open-btn[inert], .trb-foot[inert] { visibility: hidden; }
+[data-trb-reveal][inert] { visibility: hidden; }
+[data-trb-reveal]:not([inert]) { animation: trbControlsIn .32s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes trbControlsIn {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: none; }
+}
+.trb-open-btn[inert]::after, .trb-foot[inert] .trb-btn.is-primary::after { animation: none; }
 .trb-btn {
   position: relative;
   overflow: hidden;

@@ -1386,7 +1386,8 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
         facet = "field" if kind == "account" else "action"
         result["options"] = sorted({r[facet] for r in rows if r.get(facet)})
     if kind == "feedback":
-        result["options"] = sorted({row["tab"] for row in rows if row.get("tab")})
+        result["options"] = sorted({row["tab"] for row in rows
+                                    if row.get("tab") and (not filters["kind"] or row.get("kind") == filters["kind"])})
     if kind == "studio" and username is None:
         result["stats"] = get_studio_analytics(filtered)[1]
         counts = {}

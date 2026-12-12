@@ -6,7 +6,7 @@
   const TEAM_LOGO_WIDE_URL = '/static/tribute/crack-the-egg-wide-v2.webp';
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
-  const FIRST_VIEW_PAUSE_MS = 3000;
+  const FIRST_VIEW_PAUSE_MS = 1750;
   const available = scope => !matchMedia(scope === 'studio'
     ? '(pointer: coarse) and (hover: none)'
     : '(max-width: 860px), (pointer: coarse)').matches;
@@ -206,6 +206,7 @@
     const isReplay = Boolean(o.replay);
     const delayControls = o.firstView ?? !isReplay;
     const initiallyInert = delayControls ? ' inert' : '';
+    const revealAttributes = delayControls ? ' inert data-trb-reveal' : '';
     const isLanding = o.scope === 'landing';
     const canDismiss = isReplay;
     const userName = o.userName || 'bạn';
@@ -360,7 +361,7 @@
             </div>
             <div class="trb-env-caption">
               <p class="trb-env-title">Nhóm A-005 gửi <mark>${esc(userName)}</mark> một lá thư nhỏ</p>
-              <button type="button" class="trb-open-btn" id="trb-open-letter-btn"${initiallyInert}><svg class="trb-letter-icon" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg> Mở thư →</button>
+              <button type="button" class="trb-open-btn" id="trb-open-letter-btn"${revealAttributes}><svg class="trb-letter-icon" aria-hidden="true"><use href="/static/tribute-envelope.svg#envelope"/></svg> Mở thư →</button>
             </div>
           </div>
           ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-env-close">Đóng</button>` : ''}`;
@@ -497,7 +498,7 @@
             <div class="trb-reading-area">
               <div class="trb-chapter ${slideDir === 'prev' ? 'dir-prev' : 'dir-next'}">${content}</div>
             </div>
-            <div class="trb-foot"${initiallyInert}>
+            <div class="trb-foot"${revealAttributes}>
               <button type="button" class="trb-btn" id="trb-prev" ${chapter === 1 ? 'disabled' : ''}>← Quay lại</button>
               <button type="button" class="trb-btn is-primary" id="trb-next">${chapter < 4 ? 'Tiếp tục →' : isLanding ? 'Khám phá trang giới thiệu →' : 'Bắt đầu khám phá Studio →'}</button>
             </div>
