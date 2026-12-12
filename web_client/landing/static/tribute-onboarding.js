@@ -395,7 +395,6 @@
                   <span class="trb-member-role">${isLead ? 'Leader' : 'Member'}</span>
                   <div class="trb-member-img">${portrait(m, m.name)}</div>
                   <div class="trb-member-name">${esc(m.name)}</div>
-                  ${m.position ? `<p class="trb-member-position">${esc(m.position)}</p>` : ''}
                   ${m.code ? `<span class="trb-member-code">${esc(m.code)}</span>` : ''}
                 </div>`;
               }).join('')}

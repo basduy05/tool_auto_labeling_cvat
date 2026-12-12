@@ -296,9 +296,9 @@
       { sel: '#h-3d', title: 'Chuyển giữa 2D và 3D', body: 'Dùng nút này để đổi chế độ mô phỏng. Hai chế độ dùng chung các trạm và kịch bản.' },
       { sel: '#h-view', title: 'Toàn cảnh và Bám theo', body: 'Chọn Toàn cảnh để thấy toàn bộ luồng, hoặc Bám theo để quan sát từng khung hình đi qua các trạm.' },
       { sel: '.arch-tab[data-tab="system"]', title: 'Mở Kiến trúc tổng thể', body: 'Tab này hiển thị cách các khối xử lý nối với nhau, từ đầu vào đến kết quả trên CVAT.' },
-      { sel: '#sys .sys-node', title: 'Xem từng khối kiến trúc', body: 'Rê chuột hoặc chạm vào một khối để xem dữ liệu vào, dữ liệu ra và vai trò của khối đó.' },
+      { sel: '#sys .sys-node', dock: true, title: 'Xem từng khối kiến trúc', body: 'Rê chuột hoặc chạm vào một khối để xem dữ liệu vào, dữ liệu ra và vai trò của khối đó.' },
       { sel: '.arch-tab[data-tab="models"]', title: 'Mở Chi tiết mô hình', body: 'Tab này liệt kê các mô hình, bộ trọng số và quy tắc đánh giá đang dùng.' },
-      { sel: '#models .model', title: 'Mở thông số của mô hình', body: 'Bấm vào thẻ để xem thông số. Dùng bộ lọc phía trên để chuyển nhóm mô hình.' },
+      { sel: '#models .model:not([hidden]) .model-h', dock: true, title: 'Mở thông số của mô hình', body: 'Bấm vào thẻ để xem thông số. Dùng bộ lọc phía trên để chuyển nhóm mô hình.' },
       { sel: '#btn-landing-tips', title: 'Xem lại hướng dẫn Landing', body: 'Khi cần, bấm Hướng dẫn trên thanh đầu trang. Chọn Xem toàn bộ hướng dẫn hoặc chọn phần bạn muốn xem lại.' },
     ];
   }
@@ -453,7 +453,7 @@
   }
 
   /* Smart scroll that accounts for sticky topbar & leaves space for popover */
-  function scrollToTarget(el) {
+  function scrollToTarget(el, bottomReserve) {
     if (!el) return;
     const inHeader = !!el.closest('header.topbar, header.topbar-wrap, .topbar');
     if (inHeader && el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= window.innerHeight) return;
@@ -462,7 +462,7 @@
     const vh = window.innerHeight;
     const safeTop = hdrH + 18;
     const isMobile = window.innerWidth <= 760;
-    const reserveBot = isMobile ? 250 : 120;
+    const reserveBot = bottomReserve ?? (isMobile ? 250 : 120);
     const docTop = window.scrollY + r.top;
     let desired = window.scrollY;
     if (r.height > vh - safeTop - reserveBot) {
@@ -747,7 +747,7 @@
       spot.style.width = sr.width + 'px';
       spot.style.height = sr.height + 'px';
       beacon.place(sr);
-      placeTourCard(pop, targetEl, sr);
+      if (!steps[idx].dock) placeTourCard(pop, targetEl, sr);
     }
 
     function render(direction = 1) {
@@ -762,7 +762,12 @@
       }
       curTarget = target;
       settleReveal(target);
-      scrollToTarget(target);
+      pop.classList.toggle('st-popover-docked', Boolean(s.dock));
+      if (s.dock) {
+        pop.style.removeProperty('top');
+        pop.style.removeProperty('left');
+        pop.style.removeProperty('max-height');
+      }
       try { localStorage.setItem('acv_screen_tips_seen_' + scope, '1'); } catch {}
 
       const pct = Math.round(((idx + 1) / steps.length) * 100);
@@ -794,6 +799,7 @@
         if (isLast) finish(true);
         else { idx++; render(); }
       };
+      scrollToTarget(target, s.dock ? pop.offsetHeight + 28 : undefined);
       requestAnimationFrame(() => { if (curTarget && isVisible(curTarget)) layoutNow(curTarget, curTarget.getBoundingClientRect()); });
     }
 
@@ -827,7 +833,10 @@
     document.addEventListener('keydown', onKey);
     activeTour = { stop };
     render();
-    if (activeTour?.stop === stop) stopTrack = startTracker(() => curTarget, layoutNow);
+    if (activeTour?.stop === stop) stopTrack = startTracker(() => {
+      if (steps[idx].dock && curTarget?.closest('[hidden]')) curTarget = stepTarget(steps[idx]);
+      return curTarget;
+    }, layoutNow);
   }
 
   window.acvScreenTips = {

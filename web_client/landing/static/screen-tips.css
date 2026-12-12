@@ -102,12 +102,18 @@
 }
 .st-popover > :not(.st-content) { flex: none; }
 .st-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.st-popover.st-popover-docked {
+  right: 16px;
+  bottom: 16px;
+  max-height: min(290px, 44dvh);
+}
 @media (max-width: 760px) {
   .st-popover {
     width: calc(100vw - 24px);
     padding: 12px 14px;
     box-shadow: 4px 4px 0 #000000;
   }
+  .st-popover.st-popover-docked { right: 12px; bottom: 12px; max-height: min(240px, 40dvh); }
 }
 
 .st-menu-wrap { position: relative; display: inline-flex; }
