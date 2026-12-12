@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=69">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=70">
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -361,9 +361,9 @@
 
                   <h3>Chọn cách sử dụng nhãn</h3>
                   <div id="route-cards" class="route-cards">
-                    <button data-route="Full" type="button">Full</button>
-                    <button data-route="Hybrid" type="button">Hybrid</button>
-                    <button data-route="Manual" type="button">Manual</button>
+                    <button data-route="Full" type="button">Full <span class="review-count" aria-hidden="true"></span></button>
+                    <button data-route="Hybrid" type="button">Hybrid <span class="review-count" aria-hidden="true"></span></button>
+                    <button data-route="Manual" type="button">Manual <span class="review-count" aria-hidden="true"></span></button>
                   </div>
                   <select id="route" hidden aria-label="Tuyến bản nháp"><option value="">Chưa chọn</option><option>Full</option><option>Hybrid</option><option>Manual</option></select>
                   <p id="notice" class="notice" aria-live="polite"></p><p id="manual-note" class="manual" hidden>Bản nháp không dùng box nào. Nhãn gốc vẫn được giữ.</p>
@@ -690,7 +690,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=45"></script>
+<script src="/m31/ace/app/app.js?v=46"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>

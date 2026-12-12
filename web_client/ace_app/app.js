@@ -1465,9 +1465,14 @@
             $('report-image-name').textContent=cur.item.image.file_name;
             $('metrics').textContent=logic.metricsText(r);
             const countsText=logic.countsText(r,dr);
+            const hybrid=dr.route==='Hybrid'?dr:logic.setRoute(d,{...dr},'Hybrid');
+            const routeCounts={Full:d.draft.Full.length,
+                Hybrid:logic.sentIds(d,hybrid).size+logic.candidateIds(r,hybrid).length,Manual:0};
             for(const n of document.querySelectorAll('#route-cards [data-route]')){
-                const selected=dr.route===n.dataset.route;
-                n.disabled=!d.allowed_routes[n.dataset.route];
+                const route=n.dataset.route,selected=dr.route===route;
+                n.disabled=!d.allowed_routes[route];
+                n.querySelector('.review-count').textContent=n.disabled?'—':routeCounts[route];
+                n.setAttribute('aria-label',route+(n.disabled?' · Không khả dụng':' · '+routeCounts[route]+' box sẽ gửi'));
                 n.dataset.selected=String(selected);
                 n.setAttribute('aria-pressed',String(selected));
                 if(selected)n.dataset.tip=countsText;
