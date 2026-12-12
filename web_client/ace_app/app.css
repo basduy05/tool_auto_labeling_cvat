@@ -1784,6 +1784,7 @@ main { padding: 4px 0 24px; }
   flex-direction: column;
   gap: 0;
 }
+.review-top-header .estimator-brand > .step-label { align-self: flex-start; }
 .review-top-header .estimator-brand h2 { margin: 0; line-height: 1.2; }
 .review-top-header .review-transport {
   flex: 1 1 auto;
