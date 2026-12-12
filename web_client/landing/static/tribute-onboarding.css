@@ -58,6 +58,8 @@
 
 /* ===== STAGE 0: NATURAL TEXTURED PAPER ENVELOPE ===== */
 .trb-env-scene {
+  --trb-open-ms: 2400;
+  --trb-paper-delay: .58s;
   position: relative;
   z-index: 2;
   display: flex;
@@ -74,7 +76,7 @@
   justify-content: center;
   max-width: 100%;
   opacity: 0;
-  animation: trbDropIn .9s cubic-bezier(.22, 1, .36, 1) .18s forwards;
+  animation: trbDropIn 1.25s ease-out .25s forwards;
 }
 .trb-env-partner img {
   display: block;
@@ -93,7 +95,7 @@
   position: relative;
   perspective: 1300px;
   cursor: pointer;
-  animation: trbEnvFlyIn 1.4s cubic-bezier(.22, 1, .36, 1) both;
+  animation: trbEnvFlyIn 2.7s cubic-bezier(.35, .03, .27, 1) both;
 }
 .trb-env-wrap.is-floating {
   animation: trbEnvFloat 3.8s ease-in-out infinite;
@@ -148,7 +150,9 @@
   justify-content: flex-start;
   gap: 10px;
   z-index: 2;
-  transition: transform .91s cubic-bezier(.22, 1, .36, 1) .24s, box-shadow .5s ease;
+  transition:
+    transform calc(var(--trb-open-ms) * 1ms - var(--trb-paper-delay)) cubic-bezier(.35, .03, .27, 1) var(--trb-paper-delay),
+    box-shadow .8s ease var(--trb-paper-delay);
 }
 .trb-env-paper-greet {
   font-size: 15px;
@@ -192,7 +196,7 @@
   transform-origin: top center;
   transform-style: preserve-3d;
   z-index: 5;
-  transition: transform .86s cubic-bezier(.22, 1, .36, 1);
+  transition: transform 1.35s cubic-bezier(.35, .03, .27, 1);
   pointer-events: none;
 }
 .trb-env-flap svg {
@@ -217,7 +221,7 @@
   overflow: hidden;
   padding: 5px;
   z-index: 6;
-  transition: transform .36s ease, opacity .32s ease;
+  transition: transform .6s ease, opacity .55s ease;
 }
 .trb-env-seal img {
   width: 100%;
@@ -242,8 +246,8 @@
   box-shadow: 0 20px 38px rgba(120, 82, 15, .20);
 }
 .trb-env-scene.is-opening .trb-env-caption {
-  opacity: 0;
-  transform: translate3d(0, 10px, 0);
+  opacity: 1;
+  animation: trbCaptionDismiss .5s ease forwards;
 }
 
 .trb-env-caption {
@@ -251,9 +255,11 @@
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  transition: opacity .3s ease, transform .3s ease;
   opacity: 0;
-  animation: trbFadeUp .55s cubic-bezier(.22, 1, .36, 1) .44s forwards;
+  animation: trbFadeUp .8s ease-out 1.45s forwards;
+}
+@keyframes trbCaptionDismiss {
+  to { opacity: 0; transform: translate3d(0, 10px, 0); }
 }
 @keyframes trbFadeUp {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
@@ -880,8 +886,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trb-backdrop, .trb-backdrop * {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 }

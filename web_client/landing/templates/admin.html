@@ -70,6 +70,11 @@
   .admin-grid > aside { position: sticky; top: 14px; }
   .stack { display: grid; gap: 12px; }
   .two-col { display: grid; grid-template-columns: 1.12fr 1fr; gap: 12px; align-items: stretch; }
+  .qr-controls {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px;
+    align-items: start;
+  }
+  .qr-controls:has(> details[open] + details[open]) { align-items: stretch; }
   .toggles-card { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .toggles-card .toggle-item + .toggle-item { border-left: 2px solid #e2e8f0; padding-left: 14px; }
 
@@ -169,7 +174,9 @@
   .sched-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 8px; align-items: end; }
   .sched-field { grid-row: span 2; }
   .sched-unlimited { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; font-weight: 800; }
-  .sched-submit { grid-column: 3; grid-row: 2; min-height: 38px; }
+  .sched-submit { grid-column: 3; grid-row: 2; }
+  .qr-controls :is(#sched-form, #limit-form) :is(.input, button) { min-block-size: 40px; }
+  .qr-controls :is(#sched-form, #limit-form) button { min-inline-size: 80px; }
   #duration:disabled { opacity: .5; }
 
   .keys { list-style: none; display: grid; gap: 6px; margin-bottom: 10px; }
@@ -705,7 +712,7 @@
     .tm-body { grid-template-columns: 1fr; } .tm-top-row, .tm-two-col { grid-template-columns: 1fr; }
     .tm-photo { grid-template-columns: 108px 1fr; align-items: start; }
     .sched-form, .key-form { grid-template-columns: 1fr; }
-  .sched-field, .sched-unlimited, .sched-submit { grid-column: auto; grid-row: auto; }
+    .sched-field, .sched-unlimited, .sched-submit { grid-column: auto; grid-row: auto; }
     .kpis { grid-template-columns: repeat(2, 1fr); }
   }
   @media (max-width: 520px) {
@@ -721,7 +728,7 @@
 </style>
 <link rel="stylesheet" href="/static/interface-controls.css?v=2">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
-<script src="/static/page-transition.js?v=5"></script>
+<script src="/static/page-transition.js?v=6"></script>
 </head>
 <body>
 <div class="wrap">
@@ -875,7 +882,7 @@
             </div>
           </div>
 
-          <div class="two-col" style="align-items:start">
+          <div class="qr-controls">
             <details class="card card-fold">
               <summary>
                 <span class="fold-title"><i data-ic="clock"></i> Hẹn giờ &amp; đếm ngược QR</span>

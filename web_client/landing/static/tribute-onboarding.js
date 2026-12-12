@@ -346,7 +346,8 @@
           </div>
           ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-env-close">Đóng</button>` : ''}`;
 
-        const wrap = bg.querySelector('#trb-env-wrap');
+        const scene = bg.querySelector('#trb-env-scene');
+        const wrap = scene.querySelector('#trb-env-wrap');
         if (!reducedMotion()) wrap?.addEventListener('animationend', () => wrap.classList.add('is-floating'), { once: true });
 
         let opened = false;
@@ -355,8 +356,8 @@
           opened = true;
           startedAt = performance.now();
           if (o.onStarted) o.onStarted();
-          const sc = bg.querySelector('#trb-env-scene');
-          if (sc) sc.classList.add('is-opening');
+          scene.classList.add('is-opening');
+          const openMs = reducedMotion() ? 0 : Number(getComputedStyle(scene).getPropertyValue('--trb-open-ms'));
           audio.playChime('open');
           audio.startMusic();
           setTimeout(() => {
@@ -365,7 +366,7 @@
             chapter = 1;
             slideDir = 'next';
             renderChapter();
-          }, reducedMotion() ? 0 : 1250);
+          }, openMs);
         };
 
         wrap.addEventListener('click', triggerOpen);

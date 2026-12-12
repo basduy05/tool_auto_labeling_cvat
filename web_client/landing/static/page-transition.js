@@ -35,6 +35,22 @@
     'Tạm thời dùng <del>clean code</del> <mark>if-else</mark>,<br>mai mình viết lại cho đẹp (lời nói dối kinh điển).',
     'Đọc log lỗi? <del>Có chứ</del><br><mark>Không, đoán mò sửa 5 lần trước đã.</mark>',
     'Ctrl + C và Ctrl + V:<br><mark>hai phím tắt gánh cả ngành công nghệ.</mark>',
+    'Mở git blame để tìm thủ phạm.<br><mark>Thủ phạm là mình của ba tháng trước.</mark>',
+    'Tưởng mất dữ liệu rồi.<br><mark>Hoá ra mình đang nhìn nhầm database.</mark>',
+    'Docker báo đang chạy.<br><mark>Quên mất mình chưa mở cổng.</mark>',
+    'Sửa đúng một dấu cách trong YAML.<br><mark>Pipeline bỗng dưng tha thứ cho tôi.</mark>',
+    'Dev hỏi API trả gì.<br><mark>API trả về một trang HTML rất tự tin.</mark>',
+    'Frontend căn giữa một nút.<br><mark>Ba lớp div xin tham gia cuộc họp.</mark>',
+    'Chờ CI xanh để đi ngủ.<br><mark>CI cũng đang chờ có runner.</mark>',
+    'Máy chủ báo còn 1 GB.<br><mark>File log nghe xong viết thêm 2 GB.</mark>',
+    'Viết test cho ca hiếm gặp.<br><mark>Sáng hôm sau ca hiếm tự tới chào.</mark>',
+    'Bấm Undo với tất cả niềm tin.<br><mark>Nhớ ra mình đang gõ trong terminal.</mark>',
+    'Fix xong lỗi, vào lại thấy y nguyên.<br><mark>Cache vẫn trung thành với bản cũ.</mark>',
+    'Đặt tên file là final_v2.<br><mark>Vẫn có ngày gặp final_v2_chốt_thật.</mark>',
+    'Chờ GPU rảnh để chấm ảnh.<br><mark>CPU vừa uống hết ly cà phê.</mark>',
+    'Model nhận ra mọi chiếc xe.<br><mark>Trừ chiếc xe đứng ngay trước camera.</mark>',
+    'Mở CVAT để sửa nốt một nhãn.<br><mark>Hai mươi ảnh sau vẫn đang sửa nốt.</mark>',
+    'Dùng dữ liệu thật để demo.<br><mark>Demo lập tức tìm ra ca chưa ai nghĩ tới.</mark>',
   ];
 
   const QUOTE_SVG = '<svg class="acv-quote-ic" viewBox="0 0 24 18" fill="#fbbf24" stroke="#000" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 16V9.5C2 4.8 4.8 2 9.5 2v3.2C7.2 5.4 6.2 6.8 6.2 9H10v7H2zm12 0V9.5C14 4.8 16.8 2 21.5 2v3.2c-2.3.2-3.3 1.6-3.3 3.8H22v7h-8z"/></svg>';
