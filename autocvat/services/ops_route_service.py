@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from autocvat.services import ace_review as AR
+from autocvat.services.studio_storage import data_folder
 from m31_core.ace import ops_route as OR
 from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 
@@ -32,7 +33,7 @@ def _job_dir(root: Path, job_id: Any) -> Path:
     job = str(job_id)
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", job):
         raise AR.ReviewError(400, "OPS_BAD_JOB", "job_id không hợp lệ")
-    d = Path(root) / STORE / ("job_" + job)
+    d = data_folder(root, STORE) / ("job_" + job)
     d.mkdir(parents=True, exist_ok=True)
     return d
 

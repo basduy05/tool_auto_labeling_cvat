@@ -15,6 +15,8 @@ import time
 import uuid
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from autocvat.services.studio_storage import configured_root, data_root
+
 FORMAT = "autocvat.system.v1"
 MAX_ZIP_BYTES = 64 * 1024 * 1024
 MAX_EXPANDED_BYTES = 256 * 1024 * 1024
@@ -56,12 +58,13 @@ def export_archive(root):
     total = len(database)
     if total > MAX_EXPANDED_BYTES:
         raise ValueError("Dữ liệu vượt giới hạn kích thước của một bản sao lưu.")
+    storage = data_root(root)
     buffer = io.BytesIO()
     with ZipFile(buffer, "w", ZIP_DEFLATED, compresslevel=4) as archive:
         archive.writestr("manifest.json", metadata)
         archive.writestr("database.json", database)
         for directory in DATA_FOLDERS:
-            folder = root / "runs" / directory
+            folder = storage / directory
             for entry in sorted(folder.rglob("*")):
                 if not entry.is_file() or entry.is_symlink() or entry.suffix == ".tmp":
                     continue
@@ -70,7 +73,7 @@ def export_archive(root):
                 total += entry.stat().st_size
                 if total > MAX_EXPANDED_BYTES:
                     raise ValueError("Dữ liệu vượt giới hạn kích thước của một bản sao lưu.")
-                archive.write(entry, entry.relative_to(root).as_posix())
+                archive.write(entry, (Path("runs") / entry.relative_to(storage)).as_posix())
                 if buffer.tell() > MAX_ZIP_BYTES:
                     raise ValueError("Bản ZIP vượt giới hạn 64 MB.")
     if buffer.tell() > MAX_ZIP_BYTES:
@@ -145,7 +148,9 @@ def import_archive(root, content, *, detailed=False):
 
     if len(content) > MAX_ZIP_BYTES:
         raise ValueError("Bản ZIP vượt giới hạn 64 MB.")
-    with ZipFile(io.BytesIO(content)) as archive, tempfile.TemporaryDirectory(dir=root) as staging:
+    storage = data_root(root)
+    storage.mkdir(parents=True, exist_ok=True)
+    with ZipFile(io.BytesIO(content)) as archive, tempfile.TemporaryDirectory(dir=storage) as staging:
         files = archive.infolist()
         if len(files) > 20000 or sum(entry.file_size for entry in files) > MAX_EXPANDED_BYTES:
             raise ValueError("Bản sao vượt giới hạn dữ liệu sau giải nén.")
@@ -188,7 +193,7 @@ def import_archive(root, content, *, detailed=False):
                     raise ValueError("Ảnh trong bản sao không khớp mã kiểm tra.")
         copied = added_logs = added_keys = 0
         for group in groups:
-            if not root.joinpath(*group[:2]).resolve().is_relative_to(root.resolve()):
+            if not (storage / group[1]).resolve().is_relative_to(storage.resolve()):
                 raise ValueError("Thư mục dữ liệu nằm ngoài vùng lưu trữ.")
         with LC._lock:
             store = LC.STORE
@@ -209,7 +214,7 @@ def import_archive(root, content, *, detailed=False):
                 if key not in recent_log_fields:
                     added_logs += _append_missing_log_rows(store, key, store.read_log(key), rows)
             for group in sorted(groups):
-                destination = root.joinpath(*group)
+                destination = storage.joinpath(*group[1:])
                 if destination.exists() or destination.is_symlink():
                     continue
                 destination.parent.mkdir(parents=True, exist_ok=True)
@@ -301,5 +306,5 @@ def diagnostics(root):
             "server": {"cpu_count": os.cpu_count(), "free_bytes": volumes.free, "used_bytes": volumes.used,
                        "total_bytes": volumes.total, "uptime_seconds": max(0, round(time.time() - service_health.STARTED))},
             "diagnostic_ms": round((time.perf_counter() - started) * 1000),
-            "usage": usage, "hosting": hosting,
+            "usage": usage, "hosting": hosting, "studio_storage": {"mounted": configured_root() is not None},
             "turso_configured": bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN"))}

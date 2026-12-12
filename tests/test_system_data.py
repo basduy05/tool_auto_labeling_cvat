@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from autocvat.api.app import app
 from autocvat.services import landing_core as landing, service_health, system_data
+from autocvat.services import studio_storage
 from autocvat.services.archive_jobs import ArchiveJobs, JOBS_KEY
 from autocvat.services.turso_store import TursoStore
 
@@ -218,3 +219,23 @@ def test_upstash_usage_distinguishes_provider_limits_from_unavailable_counters(m
     assert data["Lượt đọc"]["used"] == 73
     assert data["Lượt ghi"]["used"] is None
     assert data["Dung lượng đã dùng"]["remaining"] == 50
+
+
+def test_zip_copies_studio_data_to_configured_volume_without_touching_source(monkeypatch, store, tmp_path):
+    source = tmp_path / "old" / "runs" / "ace_xml_sessions" / "session-1"
+    source.mkdir(parents=True)
+    (source / "draft.json").write_text('{"draft": true}', encoding="utf-8")
+    archive = system_data.export_archive(tmp_path / "old")
+    mount = tmp_path / "studio-mount"
+    monkeypatch.setenv("AUTOCVAT_STUDIO_DATA_DIR", str(mount))
+    studio_storage.validate()
+    result = system_data.import_archive(tmp_path / "new", archive)
+    assert result["data_groups"] == 1
+    destination = mount / "ace_xml_sessions" / "session-1" / "draft.json"
+    assert destination.read_bytes() == (source / "draft.json").read_bytes()
+    exported = system_data.export_archive(tmp_path / "new")
+    with ZipFile(io.BytesIO(exported)) as duplicate:
+        assert duplicate.read("runs/ace_xml_sessions/session-1/draft.json") == destination.read_bytes()
+    monkeypatch.setenv("SPACE_ID", "fixture-space")
+    with pytest.raises(RuntimeError, match="mounted volume"):
+        studio_storage.validate()

@@ -89,10 +89,11 @@ def bind(_autocvat):
             if owner_only:
                 caller = LC.resolve_admin_caller(st, cookie)
                 return {"id": caller["id"], "kind": "admin"} if caller and caller["role"] == "owner" else None
+            visit_id = LC.authenticated_visit(st, cookie)
             if user:
-                return {"id": user["id"], "kind": "user", "name": user["name"], "username": user["username"]}
+                return {"id": user["id"], "kind": "user", "name": user["name"], "username": user["username"], "visit_id": visit_id}
             if admin:
-                return {"id": admin["id"], "kind": "admin", "name": admin["label"], "username": LC._admin_username(admin)}
+                return {"id": admin["id"], "kind": "admin", "name": admin["label"], "username": LC._admin_username(admin), "visit_id": visit_id}
             return None
         identity = await _autocvat.run_in_threadpool(resolve)
         if identity is None:
@@ -125,11 +126,11 @@ def bind(_autocvat):
 
     @app.get("/api/scoring-queue")
     @app.get("/api/admin/scoring-queue")
-    async def scoring_queue_list(request: _autocvat.Request, page: int = 1, status: str = "", model: str = "", search: str = ""):
+    async def scoring_queue_list(request: _autocvat.Request, page: int = 1, status: str = "", model: str = "", search: str = "", visit: str = ""):
         admin = in_admin(request)
         user = await queue_identity(request, admin)
         history = await _autocvat.run_in_threadpool(queue.history)
-        return queue.list(user, admin, page, history, status=status[:40], model=model[:180], search=search[:180])
+        return queue.list(user, admin, page, history, status=status[:40], model=model[:180], search=search[:180], visit=visit[:40] if admin else "")
 
     @app.get("/api/scoring-queue/{job_id}")
     @app.get("/api/admin/scoring-queue/{job_id}")

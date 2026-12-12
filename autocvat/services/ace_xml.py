@@ -20,6 +20,7 @@ from autocvat.services import live_prelabel as LP
 from autocvat.services import ops_route_service as OPS
 from autocvat.services.annotation_baseline import before_tool, summarize
 from autocvat.services.annotation_clc import method as scoring_method
+from autocvat.services.studio_storage import data_folder
 
 STORE = Path("runs") / "ace_xml_sessions"
 MAX_XML_BYTES = 20 * 1024 * 1024
@@ -101,7 +102,7 @@ def create(root: Path, body: dict):
         mapped.append({"frame": f["frame"], "name": f["name"], "xml_name": im.get("name"),
                        "width": w, "height": h, "n_boxes": len(im.findall("box"))})
     sid = "xml_" + uuid.uuid4().hex
-    d = Path(root) / STORE / sid
+    d = data_folder(root, STORE) / sid
     d.mkdir(parents=True)
     data = text.encode("utf-8")
     (d / "original.xml").write_bytes(data)
@@ -120,7 +121,7 @@ def create(root: Path, body: dict):
 def _load(root, sid, job):
     if not re.fullmatch(r"xml_[0-9a-f]{32}", str(sid)):
         raise _error("XML_SESSION", "Mã phiên XML không hợp lệ.")
-    d = Path(root) / STORE / sid
+    d = data_folder(root, STORE) / sid
     if not (d / "session.json").is_file():
         raise _error("XML_SESSION", "Không tìm thấy phiên XML.", 404)
     meta = AR._read_json(d / "session.json")

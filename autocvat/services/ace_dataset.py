@@ -28,6 +28,7 @@ from autocvat.services import live_prelabel as LP
 from autocvat.services.annotation_draft import pending as pending_repairs
 from autocvat.services.detector_execution import report_device, request_device
 from autocvat.services.scoring_diagnostics import exception_diagnostics, safe_text
+from autocvat.services.studio_storage import data_folder
 from m31_core.ace import ops_route as OR
 from m31_core.guards import GroundTruthForbiddenError, reject_ground_truth
 from m31_core.zip_ingest import _normalize_class_name, extract_zip_safely
@@ -67,7 +68,7 @@ def _read(path: Path) -> Any:
 def ds_dir(root: Path, dataset_id: str) -> Path:
     if not re.fullmatch(r"ds_[0-9]{8}-[0-9]{6}_[0-9a-f]{6}", str(dataset_id or "")):
         raise _err(400, "DS_BAD_ID", "dataset_id không hợp lệ")
-    d = Path(root) / STORE / dataset_id
+    d = data_folder(root, STORE) / dataset_id
     if not (d / "dataset.json").is_file():
         raise _err(404, "DS_NOT_FOUND", "Không có dataset này (có thể đã bị xóa khỏi máy chạy backend)")
     return d
@@ -209,7 +210,7 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
     if total > MAX_UPLOAD_BYTES:
         raise _err(413, "DS_TOO_LARGE", "Tổng dung lượng upload quá lớn")
     ds_id = f"ds_{datetime.now().strftime('%Y%m%d-%H%M%S')}_{uuid.uuid4().hex[:6]}"
-    d = Path(root) / STORE / ds_id
+    d = data_folder(root, STORE) / ds_id
     stage = d / "_upload"
     flat: Dict[str, bytes] = {}
     try:
@@ -371,7 +372,7 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
 
 
 def list_datasets(root: Path) -> List[Dict[str, Any]]:
-    base = Path(root) / STORE
+    base = data_folder(root, STORE)
     out = []
     for p in sorted(base.glob("ds_*/dataset.json"), reverse=True):
         try:

@@ -16,6 +16,7 @@ from fastapi.responses import Response, StreamingResponse
 from autocvat.services import landing_core as LC
 from autocvat.services import landing_updates as updates
 from autocvat.services import system_data
+from autocvat.services import studio_storage
 from autocvat.services.archive_jobs import ArchiveJobs
 
 
@@ -113,6 +114,7 @@ def bind(_autocvat):
     async def lifespan(application):
         nonlocal archive_wakeup
         async with previous_lifespan(application) as state:
+            await _autocvat.run_in_threadpool(studio_storage.validate)
             await start_backups()
             archive_wakeup = asyncio.Event()
             archive_task = asyncio.create_task(process_archives(time.time(), archive_wakeup))
@@ -441,6 +443,10 @@ def bind(_autocvat):
 
     @app.get("/api/admin/user-profile")
     async def landing_admin_user_profile(request: Request):
+        return await _handle(request)
+
+    @app.get("/api/visit/context")
+    async def landing_visit_context(request: Request):
         return await _handle(request)
 
     @app.get('/api/me/studio-log')

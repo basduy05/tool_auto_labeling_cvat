@@ -58,10 +58,13 @@ class ScoringQueue:
         settings = await self.call(self._metadata, dataset_id, ids, options)
         job_id = secrets.token_hex(12)
         now = time.time()
+        visit_id = owner.get("visit_id", "")
+        owner = {key: value for key, value in owner.items() if key != "visit_id"}
         job = {
             **settings, "id": job_id, "owner": owner, "created_at": now, "status": "queued",
             "total": len(settings["images"]), "done": 0, "failed": 0, "unscored": 0,
             "elapsed_ms": 0, "results": [], "started_at": None,
+            "visit_id": visit_id,
         }
         await self.call(self._write, job_id, "create", {k: v for k, v in job.items() if k != "results"})
         # Each task keeps the submitting request's context for ZeroGPU.
@@ -237,9 +240,10 @@ class ScoringQueue:
                 job["status"] = "interrupted"
         return jobs
 
-    def list(self, user, admin, page, jobs, *, status="", model="", search=""):
+    def list(self, user, admin, page, jobs, *, status="", model="", search="", visit=""):
         jobs.update(self.jobs)
-        rows = [job for job in reversed(jobs.values()) if self.visible(job, user, admin)]
+        rows = [job for job in reversed(jobs.values()) if self.visible(job, user, admin) and
+                (not visit or job.get("visit_id") == visit)]
         models = sorted({job["model"] for job in rows if job.get("model")})
         query = search.strip().casefold()
         rows = [job for job in rows if (not status or job["status"] == status) and

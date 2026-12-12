@@ -38,6 +38,7 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from autocvat.services import landing_updates as updates
+from autocvat.services import visit_context as visits
 from autocvat.services.scoring_diagnostics import clean_diagnostics, safe_text
 from autocvat.services.service_health import StoreMeter
 from pathlib import Path
@@ -714,6 +715,69 @@ def _session_from_cookie(st: dict, cookie_header: str, cookie_name: str) -> dict
     return active if token == cookie.value else None
 
 
+def authenticated_visit(st, cookie_header):
+    cookies = SimpleCookie(cookie_header)
+    for cookie_name in (USER_COOKIE, ADMIN_COOKIE):
+        if _session_from_cookie(st, cookie_header, cookie_name):
+            token = cookies[cookie_name].value
+            record = st[SESSION_FIELDS[cookie_name]][token]
+            return record.get("visit_id") or visits.legacy_session_id(st["admin_salt"], token)
+    return ""
+
+
+def _visit_claims():
+    return {row["visit_id"]: row for row in _log_rows(visits.CLAIMS_KEY) if row.get("visit_id")}
+
+
+def _visit_account(row, claims):
+    if row.get("account_user") or not (link := claims.get(row.get("visit_id"))):
+        return row
+    if not link.get("account_id"):
+        return row
+    return row | {key: link[key] for key in ("account", "account_user", "account_id")} | {"account_linked": True, "linked_at": link.get("t")}
+
+
+def _legacy_visit_address(row):
+    if "ip" in row:
+        return row
+    value = str(row.get("loc") or "").strip()
+    label, _, trailing = value.rpartition(" (")
+    raw = trailing.rstrip(")") if label else value
+    try:
+        ip = ip_address(raw)
+    except ValueError:
+        return row if value not in ("", "—") else row | {"loc": "", "ip": ""}
+    return row | {"loc": label, "ip": str(ip) if ip.is_global else ""}
+
+
+def _link_login_visit(st, account, cookies, use_guest, kind, now):
+    guest = visits.guest_id(st["admin_salt"], cookies, now)
+    reserved = account.get("pending_guest_visit") if kind == "user" else None
+    if not (guest or reserved) or authenticated_visit(st, cookies):
+        return ""
+    claims = _visit_claims()
+    existing = claims.get(reserved or guest)
+    candidate = reserved or guest
+    owns_claim = existing and existing.get("account_id") == account["id"] and existing.get("account_kind") == kind
+    requested = (reserved and existing and (existing.get("reserved_for") == account["id"] or owns_claim)) or (not reserved and use_guest)
+    allowed = requested and studio_tracking_enabled(st, account)
+    new_claim = existing is None or bool(reserved and existing.get("reserved_for") == account["id"])
+    if new_claim:
+        row = {"visit_id": candidate, "t": vn_time(now)}
+        if allowed:
+            row.update(account_id=account["id"], account_kind=kind, account=account.get("name") or account.get("label"),
+                       account_user=account.get("username") or _admin_username(account))
+        STORE.append_log(visits.CLAIMS_KEY, row)
+    if reserved:
+        account.pop("pending_guest_visit", None)
+    if guest and guest != candidate and guest not in claims:
+        STORE.append_log(visits.CLAIMS_KEY, {"visit_id": guest, "t": vn_time(now)})
+    if allowed and (new_claim or owns_claim):
+        updates.publish("landing", "qr_log")
+        return candidate
+    return ""
+
+
 def _retain_one_session(sessions: dict, preferred: str, now: float) -> dict:
     ranked = sorted(sessions.items(), key=lambda item: (
         item[0] == preferred, float(item[1].get("created") or 0), item[0],
@@ -849,7 +913,7 @@ def render_locked_if_needed(cookie_header: str) -> bytes | None:
     )
 
 
-def append_studio_event(user: str, role: str, action: str, detail: str = "", route: str = "", now: float | None = None, username: str = "", duration_ms: int | None = None, status: str = "", diagnosis=None, *, user_id: str = "") -> bool:
+def append_studio_event(user: str, role: str, action: str, detail: str = "", route: str = "", now: float | None = None, username: str = "", duration_ms: int | None = None, status: str = "", diagnosis=None, *, user_id: str = "", visit_id: str = "") -> bool:
     try:
         ts = now or time.time()
         act_clean = _clean_text(action, 44)
@@ -869,6 +933,8 @@ def append_studio_event(user: str, role: str, action: str, detail: str = "", rou
         }
         if user_id:
             ev_obj["user_id"] = user_id
+        if visit_id:
+            ev_obj["visit_id"] = visit_id
         if isinstance(diagnosis, dict):
             for key in ("error_code", "stage", "outcome", "device"):
                 if value := safe_text(diagnosis.get(key), 80):
@@ -1455,6 +1521,10 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
         rows = _complete_recent_log(st, "landing_log", LANDING_LOG_ARCHIVE)
     elif kind == "qr":
         rows = _complete_recent_log(st, "log", QR_LOG_ARCHIVE)
+    elif kind == "access" and visits.VISIT_ID.fullmatch(param("visit")):
+        rows = [*_complete_recent_log(st, "landing_log", LANDING_LOG_ARCHIVE),
+                *(row | {"source": "qr"} for row in _complete_recent_log(st, "log", QR_LOG_ARCHIVE))]
+        rows.sort(key=lambda row: row.get("t") or "")
     elif kind in ("studio", "audit", "tribute", "feedback"):
         rows = _log_rows({"studio": STUDIO_EVENTS_KEY, "audit": AUDIT_KEY, "tribute": TRIBUTE_LOG_KEY,
                           "feedback": FEEDBACK_LOG_KEY}[kind])
@@ -1462,6 +1532,12 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
         return None
     if username is not None:
         rows = _studio_account_events(rows, username, user_id, new_history)
+    visit = param("visit")
+    if visit:
+        rows = [row for row in rows if row.get("visit_id") == visit] if visits.VISIT_ID.fullmatch(visit) else []
+    if kind in ("qr", "landing", "access") and rows and any(row.get("visit_id") and not row.get("account_user") for row in rows):
+        claims = _visit_claims()
+        rows = [_visit_account(row, claims) for row in rows]
 
     filters = {key: param(key) for key in ("action", "role", "source", "scope", "category", "status", "field", "kind", "tab")}
     search = param("search").strip().casefold()
@@ -1477,7 +1553,7 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
                   "field": row.get("field"), "kind": row.get("kind"), "tab": row.get("tab")}
         return (all(not value or values.get(key) == value for key, value in filters.items() if key != "category")
                 and (not search or any(search in str(row.get(key) or "").casefold() for key in
-                    ("who", "user", "username", "user_id", "detail", "comment", "feature", "tab", "error_code",
+                    ("who", "user", "username", "user_id", "account", "account_user", "device_name", "loc", "ip", "detail", "comment", "feature", "tab", "error_code",
                      "dataset_id", "image_id", "diagnostics"))))
 
     filtered = [row for row in rows if included(row)]
@@ -1491,6 +1567,8 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
     pages = max(1, (len(filtered) + size - 1) // size)
     page = min(page, pages)
     result = {"rows": filtered[::-1][(page - 1) * size:page * size], "page": page, "pages": pages, "total": len(filtered)}
+    if kind in ("landing", "qr", "access"):
+        result["rows"] = [_legacy_visit_address(row) for row in result["rows"]]
     if kind in ("studio", "audit", "account"):
         facet = "field" if kind == "account" else "action"
         result["options"] = sorted({r[facet] for r in rows if r.get(facet)})
@@ -1919,14 +1997,20 @@ def detect_browser(ua: str) -> str:
     return ""
 
 
-def parse_device_info(headers, client_ip: str = "", client_meta: dict | None = None) -> tuple[str, str, str]:
+def parse_device_info(headers, client_ip: str = "", client_meta: dict | None = None) -> tuple[str, str, str, str, str, str]:
     """Tach ten thiet bi/HDH/trinh duyet de doc + khu vuc/IP + thong so phan cung."""
     ua = (headers.get("User-Agent") or "")[:240]
     cm = client_meta or {}
+
+    def integer(key):
+        value = cm.get(key)
+        return int(value) if isinstance(value, (int, float)) and 0 <= value <= 100_000 else 0
+
     ch_model = str(cm.get("model") or headers.get("Sec-CH-UA-Model") or "").strip().strip('"')
     ch_ver = str(cm.get("platformVersion") or headers.get("Sec-CH-UA-Platform-Version") or "").strip().strip('"')
-    sw, sh = int(cm.get("sw") or 0), int(cm.get("sh") or 0)
-    dpr = round(float(cm.get("dpr") or 0))
+    sw, sh = integer("sw"), integer("sh")
+    raw_dpr = cm.get("dpr")
+    dpr = round(raw_dpr) if isinstance(raw_dpr, (int, float)) and 0 < raw_dpr < 20 else 0
 
     # 1. OS + model
     if "iPhone" in ua:
@@ -1978,14 +2062,14 @@ def parse_device_info(headers, client_ip: str = "", client_meta: dict | None = N
         gpu = re.sub(r"\s*Direct3D.*$", "", gpu).strip()[:36]
         if gpu:
             spec_parts.append(gpu)
-    cores = int(cm.get("cores") or 0)
+    cores = integer("cores")
     mem = cm.get("mem")
     if cores or mem:
         spec_parts.append("/".join(p for p in (f"{cores}C" if cores else "", f"{mem}GB" if mem else "") if p))
     net = _clean_text(cm.get("net"), 12)
     if net:
         spec_parts.append(net.upper())
-    vw, vh = int(cm.get("vw") or 0), int(cm.get("vh") or 0)
+    vw, vh = integer("vw"), integer("vh")
     if vw and vh:
         orient = "dọc" if vh >= vw else "ngang"
         spec_parts.append(f"VP {vw}×{vh} ({orient})")
@@ -2023,10 +2107,10 @@ def parse_device_info(headers, client_ip: str = "", client_meta: dict | None = N
         perf_parts.append(webgl)
     rtt = cm.get("rtt")
     down = cm.get("down")
-    if (isinstance(rtt, (int, float)) and rtt > 0) or (isinstance(down, (int, float)) and down > 0):
+    if (isinstance(rtt, (int, float)) and 0 < rtt < 100_000) or (isinstance(down, (int, float)) and 0 < down < 100_000):
         net_s = "/".join(p for p in (
-            f"{int(round(rtt))}ms" if isinstance(rtt, (int, float)) and rtt > 0 else "",
-            f"{down:g}Mbps" if isinstance(down, (int, float)) and down > 0 else "",
+            f"{int(round(rtt))}ms" if isinstance(rtt, (int, float)) and 0 < rtt < 100_000 else "",
+            f"{down:g}Mbps" if isinstance(down, (int, float)) and 0 < down < 100_000 else "",
         ) if p)
         if net_s:
             perf_parts.append(net_s)
@@ -2035,12 +2119,12 @@ def parse_device_info(headers, client_ip: str = "", client_meta: dict | None = N
     # 2c. UX / Engagement & Errors
     ux_parts = []
     dwell = cm.get("dwell")
-    if isinstance(dwell, (int, float)) and dwell >= 1:
+    if isinstance(dwell, (int, float)) and 1 <= dwell < 365 * 86400:
         ux_parts.append(f"{int(round(dwell))}s")
     scroll = cm.get("scroll")
-    if isinstance(scroll, (int, float)) and scroll > 0:
+    if isinstance(scroll, (int, float)) and 0 < scroll <= 100:
         ux_parts.append(f"cuộn {min(100, int(round(scroll)))}%")
-    egg_taps = int(cm.get("eggTaps") or 0)
+    egg_taps = integer("eggTaps")
     if egg_taps > 0:
         ux_parts.append(f"🥚×{egg_taps}")
     if cm.get("qrReveal"):
@@ -2059,16 +2143,8 @@ def parse_device_info(headers, client_ip: str = "", client_meta: dict | None = N
     ux = " · ".join(ux_parts)[:240]
     err = _clean_text(cm.get("err"), 100)
 
-    # 3. Location / IP (Vercel cung cap x-vercel-ip-city / country)
-    city = unquote(headers.get("X-Vercel-IP-City") or "").strip()
-    country = (headers.get("X-Vercel-IP-Country") or "").strip()
-    ip = (headers.get("X-Forwarded-For") or "").split(",")[0].strip() or client_ip
-    loc_parts = [p for p in (city, country) if p]
-    if loc_parts:
-        loc = ", ".join(loc_parts) + (f" ({ip})" if ip else "")
-    else:
-        loc = ip or "—"
-    return device_name[:95], loc[:60], specs, perf, ux, err
+    ip, loc = _session_network(headers, client_ip)
+    return device_name[:95], (loc or ip or "—")[:100], specs, perf, ux, err
 
 
 def _prune_online(raw: dict | None, now: float) -> dict:
@@ -2116,6 +2192,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
+        self._send_visit_cookie()
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -2166,6 +2243,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_visit_cookie(self):
+        if token := getattr(self, "guest_visit_token", ""):
+            self.send_header("Set-Cookie", self._session_cookie(visits.COOKIE, token, visits.GUEST_SECONDS))
+
+    def _logged_visit(self, st, now, user, admin):
+        cookie = self.headers.get("Cookie") or ""
+        account = user or admin
+        visit_id = authenticated_visit(st, cookie) if account else visits.guest_id(st["admin_salt"], cookie, now)
+        if not visit_id:
+            visit_id, self.guest_visit_token = visits.issue(st["admin_salt"], now)
+        return {"visit_id": visit_id, "via_host": visits.referrer_host(self.headers.get("Referer") or ""),
+                "account": (account.get("name") or account.get("label")) if account else "",
+                "account_user": user["username"] if user else (_admin_username(admin) if admin else ""),
+                "account_id": account["id"] if account else ""}
 
     def _login(self, *, admin_key: bool):
         if self.headers.get_content_type() != "application/json":
@@ -2221,11 +2313,21 @@ class Handler(BaseHTTPRequestHandler):
             if account["id"] != "env" and not account.get("first_login_at"):
                 account["first_login_at"] = vn_time(now)
             revoked = []
+            linked_visit = False
             if not own:
                 device, *_ = parse_device_info(self.headers)
                 ip, location = _session_network(self.headers, self.client_address[0])
                 record = {"uid": account["id"], "created": now, "expires_at": int(now + SESSION_TTL),
                           "device": device, "ip": ip, "location": location}
+                record["visit_id"] = visits.new_id()
+                try:
+                    linked = _link_login_visit(st, account, cookie_header, body.get("link_guest_visit") is True,
+                                               "key" if admin else "user", now)
+                    if linked:
+                        linked_visit = True
+                        record["visit_id"] = linked
+                except Exception:
+                    logger.exception("Could not link a guest visit after authentication")
                 time_zone = str(body.get("time_zone") or "")
                 if len(time_zone) <= 80 and (
                     time_zone == "UTC" or re.fullmatch(r"[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+){1,3}", time_zone)
@@ -2264,9 +2366,10 @@ class Handler(BaseHTTPRequestHandler):
         expires = int(_session_expires(record))
         return self._session_response(
             {"ok": True, "is_admin": bool(admin or user_admin_role(st, user)), "remember": remember,
-             "expires_at": expires, "user": {"name": display, "username": login_name}},
+             "expires_at": expires, "guest_visit_linked": linked_visit, "user": {"name": display, "username": login_name}},
             self._session_cookie(cookie_name, token, max(1, expires - int(now)) if remember else None),
             self._session_cookie(other, max_age=0),
+            self._session_cookie(visits.COOKIE, max_age=0),
         )
 
     def _logout(self, *, admin_only: bool):
@@ -2295,7 +2398,7 @@ class Handler(BaseHTTPRequestHandler):
                 STORE.save(st)
                 for token in revoked:
                     updates.publish(updates.session_topic(token))
-        return self._session_response({"ok": True}, *(self._session_cookie(name, max_age=0) for name in names))
+        return self._session_response({"ok": True}, *(self._session_cookie(name, max_age=0) for name in (*names, visits.COOKIE)))
 
     # -- routing --
     def do_HEAD(self):
@@ -2309,9 +2412,10 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html", "/home", "/home/"):
             hdrs = None
             qs = parse_qs(parsed.query)
-            if self.command != "HEAD" and "from" not in qs:
+            if self.command != "HEAD":
                 try:
-                    dev = self._record_landing_visit("web")
+                    entry = (qs.get("from") or [""])[0]
+                    dev = self._record_landing_visit("web", entry=entry if entry in ("qr", "scan") else "")
                     hdrs = {"Set-Cookie": f"{COOKIE_NAME}={dev}; Max-Age=31536000; Path=/; SameSite=Lax"}
                 except Exception:
                     pass
@@ -2533,6 +2637,11 @@ class Handler(BaseHTTPRequestHandler):
                         "user": {"id": adm.get("id", ""), "name": adm_nm, "username": adm_un, "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True, "tribute_seen": seen_letter, "tribute_views": int(adm.get("tribute_views") or 0), "onboarding_done": setup_done, "tips_reset_epoch": tips_ep, "setup_progress": _profile_setup_progress(adm)},
                     })
             return self._json({"authenticated": False, "is_admin": False, "configured": configured, "user": None})
+        if path == "/api/visit/context":
+            st = STORE.load()
+            ck = self.headers.get("Cookie") or ""
+            guest = visits.guest_id(st["admin_salt"], ck, time.time())
+            return self._json({"link_available": bool(guest and not authenticated_visit(st, ck) and guest not in _visit_claims())})
         if path.startswith("/api/admin/logs/"):
             with _lock:
                 st = STORE.load()
@@ -2749,10 +2858,11 @@ class Handler(BaseHTTPRequestHandler):
                     "completed": completed,
                     "replay": is_replay,
                     "scope": scope,
+                    "visit_id": authenticated_visit(st_t, ck) or visits.guest_id(st_t["admin_salt"], ck, now),
                     **({"user_id": usr["id"]} if usr else {}),
                 })
                 if scope == "studio" and studio_tracking_enabled(st_t, usr or adm):
-                    append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown", user_id=usr["id"] if usr else "")
+                    append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown", user_id=usr["id"] if usr else "", visit_id=authenticated_visit(st_t, ck))
             data = json.dumps({"ok": True, "view_no": view_no}).encode()
             return self._send(200, data, "application/json; charset=utf-8", headers)
         if path == "/api/me/onboarding-done":
@@ -2801,7 +2911,7 @@ class Handler(BaseHTTPRequestHandler):
                     if (action == "Hoàn thành hướng dẫn" and q["id"] == "tips") or (action == "Xem mô phỏng 3D" and q["id"] == "sim3d")
                 )
                 if not already_done:
-                    append_studio_event(who, role, action, detail or action, "studio" if action == "Hoàn thành hướng dẫn" else "landing", now, username=uname, status="ok", user_id=usr["id"] if usr else "")
+                    append_studio_event(who, role, action, detail or action, "studio" if action == "Hoàn thành hướng dẫn" else "landing", now, username=uname, status="ok", user_id=usr["id"] if usr else "", visit_id=authenticated_visit(st_q, ck))
                 after = compute_user_quests_and_level(acc, uname, who)
                 _save_quest_progress(st_q, acc, after)
             return self._json({
@@ -2842,7 +2952,7 @@ class Handler(BaseHTTPRequestHandler):
                 who = usr["name"] if usr else (adm.get("label") if adm else "Khách")
                 uname = usr.get("username", "") if usr else (_admin_username(adm) if adm else "")
                 role = (role_info(st_ev, usr.get("role") or "annotator")["name"] if usr else ("Quản trị viên" if adm else "Khách"))
-                written = append_studio_event(who, role, body.get("action") or "Thao tác", body.get("detail") or "", body.get("route") or "", now, username=uname, duration_ms=body.get("duration_ms"), status=body.get("status") or "", diagnosis=body.get("diagnosis"), user_id=(usr or adm)["id"])
+                written = append_studio_event(who, role, body.get("action") or "Thao tác", body.get("detail") or "", body.get("route") or "", now, username=uname, duration_ms=body.get("duration_ms"), status=body.get("status") or "", diagnosis=body.get("diagnosis"), user_id=(usr or adm)["id"], visit_id=authenticated_visit(st_ev, ck))
             return self._json({"ok": True, "tracked": True}) if written else self._json({"error": "Chưa ghi được nhật ký Studio"}, 503)
         if path == "/api/register":
             body = self._read_json()
@@ -2895,6 +3005,12 @@ class Handler(BaseHTTPRequestHandler):
                     "reviewed_by": "",
                     **({"recovery": recovery} if recovery else {}),
                 })
+                if not recovery and body.get("link_guest_visit") is True:
+                    ck = self.headers.get("Cookie") or ""
+                    guest = visits.guest_id(st["admin_salt"], ck, now)
+                    if guest and not authenticated_visit(st, ck) and guest not in _visit_claims():
+                        STORE.append_log(visits.CLAIMS_KEY, {"visit_id": guest, "reserved_for": uid, "t": vn_time(now)})
+                        users[-1]["pending_guest_visit"] = guest
                 st["users"] = users
                 STORE.save(st)
                 request_label = {"restore": "khôi phục tài khoản", "reset": "đặt lại tài khoản"}.get(mode, "đăng ký")
@@ -3809,6 +3925,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "id": report_id})
             row = {
                 "id": report_id, "t": vn_time(time.time()), "kind": kind, "user_id": uid,
+                "visit_id": authenticated_visit(st, cookie),
                 "account_type": "user" if user else "admin_key",
                 "user": account.get("name") or account.get("label"),
                 "username": account["username"] if user else _admin_username(account),
@@ -3829,10 +3946,11 @@ class Handler(BaseHTTPRequestHandler):
             updates.publish("feedback")
             return self._json({"ok": True, "id": report_id}, 201)
 
-    def _record_landing_visit(self, source: str = "web") -> str:
+    def _record_landing_visit(self, source: str = "web", *, entry: str = "") -> str:
         ua = (self.headers.get("User-Agent") or "")[:160]
         cip = self.client_address[0] if self.client_address else ""
-        device_name, loc, specs, perf, ux, err = parse_device_info(self.headers, cip)
+        device_name, _, specs, perf, ux, err = parse_device_info(self.headers, cip)
+        ip, location = _session_network(self.headers, cip)
         device = self._device() or secrets.token_urlsafe(9)
         dev6 = device[:6]
         now = time.time()
@@ -3843,20 +3961,19 @@ class Handler(BaseHTTPRequestHandler):
             adm = get_admin_from_cookie(st, ck)
             if source == "studio" and (not (usr or adm) or not studio_tracking_enabled(st, usr or adm)):
                 return device
-            acc_name = usr["name"] if usr else (adm.get("label") if adm else "")
-            acc_user = usr.get("username", "") if usr else (_admin_username(adm) if adm else "")
-            prof = (st.get("device_profiles") or {}).get(dev6)
+            prof = (st.get("device_profiles") or {}).get(device)
             if prof:
                 if prof.get("device_name"):
                     device_name = prof["device_name"]
                 if prof.get("specs") and not specs:
                     specs = prof["specs"]
-            st["landing_scans"] = int(st.get("landing_scans") or 0) + 1
+            if entry != "qr":
+                st["landing_scans"] = int(st.get("landing_scans") or 0) + 1
             _append_recent_log(st, "landing_log", LANDING_LOG_ARCHIVE, {
                 "t": vn_time(now), "device": dev6, "device_name": device_name,
                 "specs": specs, "perf": perf, "ux": ux, "err": err,
-                "loc": loc, "source": source, "ua": ua,
-                "account": acc_name, "account_user": acc_user,
+                "loc": location, "ip": ip, "source": source, "entry_source": entry, "ua": ua,
+                **self._logged_visit(st, now, usr, adm),
             })
             STORE.save(st)
             updates.publish("landing")
@@ -3868,20 +3985,23 @@ class Handler(BaseHTTPRequestHandler):
         device = self._device()
         if not device:
             return self._json({"ok": False})
-        dev6 = device[:6]
         cip = self.client_address[0] if self.client_address else ""
-        device_name, loc, specs, perf, ux, err = parse_device_info(self.headers, cip, body)
+        device_name, _, specs, perf, ux, err = parse_device_info(self.headers, cip, body)
         with _lock:
             st = STORE.load()
+            ck = self.headers.get("Cookie") or ""
+            visit_id = authenticated_visit(st, ck) or visits.guest_id(st["admin_salt"], ck, time.time())
+            if not visit_id:
+                return self._json({"ok": False})
             profs = dict(st.get("device_profiles") or {})
-            profs[dev6] = {"device_name": device_name, "specs": specs}
+            profs[device] = {"device_name": device_name, "specs": specs}
             if len(profs) > 300:
                 for k in list(profs.keys())[:-250]:
                     profs.pop(k, None)
             st["device_profiles"] = profs
             # Cap nhat ban ghi gan nhat cua thiet bi nay trong landing_log & log
             for row in reversed(st.get("landing_log") or []):
-                if row.get("device") == dev6:
+                if row.get("visit_id") == visit_id:
                     row["device_name"] = device_name
                     if specs:
                         row["specs"] = specs
@@ -3893,7 +4013,7 @@ class Handler(BaseHTTPRequestHandler):
                         row["err"] = err
                     break
             for row in reversed(st.get("log") or []):
-                if row.get("device") == dev6:
+                if row.get("visit_id") == visit_id:
                     row["device_name"] = device_name
                     if specs:
                         row["specs"] = specs
@@ -3915,6 +4035,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
         self.send_header("Set-Cookie", f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax")
+        self._send_visit_cookie()
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -4069,7 +4190,8 @@ class Handler(BaseHTTPRequestHandler):
     def handle_scan(self, code: str):
         ua = (self.headers.get("User-Agent") or "")[:160]
         cip = self.client_address[0] if self.client_address else ""
-        device_name, loc, specs, perf, ux, err = parse_device_info(self.headers, cip)
+        device_name, _, specs, perf, ux, err = parse_device_info(self.headers, cip)
+        ip, location = _session_network(self.headers, cip)
         device = self._device() or secrets.token_urlsafe(9)
         dev6 = device[:6]
         set_cookie = {"Set-Cookie": f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax"}
@@ -4077,7 +4199,7 @@ class Handler(BaseHTTPRequestHandler):
 
         with _lock:
             st = STORE.load()
-            prof = (st.get("device_profiles") or {}).get(dev6)
+            prof = (st.get("device_profiles") or {}).get(device)
             if prof:
                 if prof.get("device_name"):
                     device_name = prof["device_name"]
@@ -4111,13 +4233,11 @@ class Handler(BaseHTTPRequestHandler):
             ck = self.headers.get("Cookie") or ""
             usr_s = get_user_from_cookie(st, ck)
             adm_s = get_admin_from_cookie(st, ck)
-            acc_name_s = usr_s["name"] if usr_s else (adm_s.get("label") if adm_s else "")
-            acc_user_s = usr_s.get("username", "") if usr_s else (_admin_username(adm_s) if adm_s else "")
             _append_recent_log(st, "log", QR_LOG_ARCHIVE, {
                 "t": vn_time(now), "result": result, "device": dev6,
-                "device_name": device_name, "specs": specs, "perf": perf, "ux": ux, "err": err, "loc": loc,
+                "device_name": device_name, "specs": specs, "perf": perf, "ux": ux, "err": err, "loc": location, "ip": ip,
                 "session": st.get("session_label") or "Phiên #1", "ua": ua,
-                "account": acc_name_s, "account_user": acc_user_s,
+                **self._logged_visit(st, now, usr_s, adm_s),
             })
             STORE.save(st)
             status = public_status(st)
@@ -4130,6 +4250,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
             self.send_header("Set-Cookie", f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax")
+            self._send_visit_cookie()
             self.send_header("Set-Cookie", "acq_ok=1; Max-Age=600; Path=/; SameSite=Lax")
             self.send_header("Content-Length", "0")
             self.end_headers()

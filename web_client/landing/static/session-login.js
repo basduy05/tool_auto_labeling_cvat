@@ -1,6 +1,19 @@
 (function () {
   'use strict';
 
+  window.acvOfferGuestLink = async function offerGuestLink() {
+    const options = document.querySelectorAll('[data-guest-claim]');
+    if (!options.length) return;
+    try {
+      const response = await fetch('/api/visit/context', { cache: 'no-store' });
+      const enabled = response.ok && (await response.json()).link_available;
+      for (const label of options) {
+        label.hidden = !enabled;
+        if (!enabled) label.querySelector('input').checked = false;
+      }
+    } catch (_) {}
+  };
+
   window.acvLogin = async function login(path, credentials) {
     credentials = { ...credentials, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
     let payload = credentials;

@@ -147,6 +147,7 @@
               <input id="u-remember" type="checkbox" style="margin-top:0">
               <label for="u-remember" style="font-size:13px;font-weight:700;cursor:pointer">Ghi nhớ đăng nhập <span style="color:var(--muted);font-weight:600">(tự đăng xuất sau 24 giờ)</span></label>
             </div>
+            <label class="terms-row" hidden data-guest-claim><input id="u-link-guest" type="checkbox"> Đây là lượt truy cập của tôi. Gắn hoạt động khách của lượt này vào tài khoản.</label>
             <button class="primary btn-block" type="submit">Đăng nhập vào Studio <i data-ic="arrow-r"></i></button>
             <div class="auth-err" id="u-login-err"></div>
           </form>
@@ -180,6 +181,7 @@
             <input id="r-terms" type="checkbox">
             <span>Tôi đã đọc và đồng ý với <button type="button" class="terms-link" id="btn-open-terms">Điều khoản sử dụng &amp; Chính sách thử nghiệm</button> của AutoCVAT Studio.</span>
           </div>
+          <label class="terms-row" hidden data-guest-claim><input id="r-link-guest" type="checkbox"> Đây là lượt truy cập của tôi. Gắn hoạt động khách khi tài khoản được duyệt và tôi đăng nhập.</label>
           <button class="primary btn-block" type="submit">Gửi yêu cầu đăng ký <i data-ic="arrow-r"></i></button>
           <div class="auth-err" id="reg-err"></div>
           <div class="auth-ok" id="reg-ok" hidden></div>
@@ -272,7 +274,7 @@
   </div>
 </div>
 <script src="/static/icons.js?v=5"></script>
-<script src="/static/session-login.js?v=2"></script>
+<script src="/static/session-login.js?v=3"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=26"></script>
 <script>
 (function () {
@@ -339,7 +341,7 @@
     const button = e.currentTarget.querySelector('[type="submit"]');
     button.disabled = true;
     try {
-      if (!await window.acvLogin('/api/login', { username, password, remember })) return;
+      if (!await window.acvLogin('/api/login', { username, password, remember, link_guest_visit: $('u-link-guest').checked })) return;
       $('u-password').value = '';
       if (window.acvPageLoad) window.acvPageLoad.navigate('/studio');
       else window.location.href = '/studio';
@@ -453,8 +455,9 @@
       $('modal-terms').hidden = false;
       return;
     }
-    submitRegistration({ name, username, password: p1, accepted_terms: true }, e.currentTarget);
+    submitRegistration({ name, username, password: p1, accepted_terms: true, link_guest_visit: $('r-link-guest').checked }, e.currentTarget);
   });
+  void window.acvOfferGuestLink();
 
   $('btn-do-logout').addEventListener('click', async () => {
     if (window.acvConfirm) {

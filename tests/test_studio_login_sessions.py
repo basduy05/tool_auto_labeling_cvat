@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from autocvat.api.app import app
 from autocvat.services import landing_core as landing
+from autocvat.services import visit_context as visits
 
 
 @pytest.fixture
@@ -56,6 +57,65 @@ def test_studio_switch_is_confirmed_and_old_session_cannot_act(accounts):
     assert first.get("/m31/ace/ds").status_code == 401
     assert first.post("/api/logout").status_code == 200
     assert second.get("/api/me").json()["authenticated"]
+
+
+def test_qr_access_and_studio_events_link_only_after_confirmed_browser_visit(accounts):
+    admin, guest, stranger = [accounts("Mozilla/5.0 Windows Chrome/143.0") for _ in range(3)]
+    assert admin.post("/api/admin/login", json={"key": "env-fixture-key"}).is_success
+    login = {"username": "reviewer", "password": "fixture-pass", "link_guest_visit": True}
+    doc = {"X-Forwarded-For": "8.8.4.4, 10.0.0.12", "X-Vercel-IP-Country": "VN", "X-Vercel-IP-City": "Ha%20Noi"}
+    code = landing.STORE.load()["code"]
+    assert guest.get(f"/s/{code}", headers=doc).is_success
+    assert guest.get("/api/visit/context").json()["link_available"]
+    assert guest.post("/api/visit-meta", json={"tabs": "architecture", "dwell": 12}, headers=doc).is_success
+    qr = admin.get("/api/admin/logs/qr").json()["rows"][0]
+    visit_id = qr["visit_id"]
+    assert qr["ip"] == "8.8.4.4" and qr["loc"] == "Ha Noi, VN"
+    assert "architecture" in qr["ux"]
+    assert not qr["account_user"]
+    assert stranger.get("/api/admin/logs/access", params={"visit": visit_id}).status_code == 401
+    stranger.cookies.set(landing.COOKIE_NAME, guest.cookies[landing.COOKIE_NAME], domain="testserver.local", path="/")
+    assert not stranger.get("/api/visit/context").json()["link_available"]
+    assert not stranger.post("/api/login", json=login).json()["guest_visit_linked"]
+    assert stranger.post("/api/logout").is_success
+    assert guest.post("/api/login", json=login | {"password": "wrong"}).status_code == 401
+    assert guest.post("/api/login", json=login).json()["guest_visit_linked"]
+    assert guest.post("/api/studio-visit").is_success
+    assert guest.post("/api/studio/event", json={"action": "Chọn ảnh", "detail": "example.jpg"}).is_success
+    assert guest.post("/api/studio/feedback", json={"kind": "error", "id": "a" * 32, "comment": "Báo lỗi mẫu", "context": {}}).is_success
+    related = admin.get("/api/admin/logs/access", params={"visit": visit_id}).json()["rows"]
+    assert {row["source"] for row in related} == {"qr", "web", "studio"}
+    assert all(row["account_user"] == "reviewer" for row in related)
+    assert any(row.get("account_linked") for row in related)
+    scoped = admin.get("/api/admin/logs/studio", params={"visit": visit_id}).json()["rows"]
+    assert scoped[0]["detail"] == "example.jpg"
+    scoped = admin.get("/api/admin/logs/feedback", params={"visit": visit_id, "kind": "error"}).json()["rows"]
+    assert scoped[0]["comment"] == "Báo lỗi mẫu"
+
+
+def test_guest_visit_declined_or_reserved_cannot_be_reassigned(accounts):
+    guest, other, owner = [accounts("Chrome/143.0") for _ in range(3)]
+    assert guest.get("/home").is_success
+    raw_guest = guest.cookies[visits.COOKIE]
+    assert guest.post("/api/register", json={"name": "Test Guest", "username": "newperson", "password": "fixture-new",
+                                            "accepted_terms": True, "link_guest_visit": True}).is_success
+    unresolved = landing.STORE.load()["users"][-1]
+    assert unresolved["pending_guest_visit"]
+    other.cookies.set(visits.COOKIE, raw_guest, domain="testserver.local", path="/")
+    assert not other.post("/api/login", json={"username": "reviewer", "password": "fixture-pass", "link_guest_visit": True}).json()["guest_visit_linked"]
+    assert owner.post("/api/admin/login", json={"key": "env-fixture-key"}).is_success
+    assert owner.post("/api/admin/user-approve", json={"id": unresolved["id"]}).is_success
+    fresh = accounts("Firefox/145.0")
+    assert fresh.post("/api/login", json={"username": "newperson", "password": "fixture-new"}).json()["guest_visit_linked"]
+    rows = owner.get("/api/admin/logs/landing", params={"visit": unresolved["pending_guest_visit"]}).json()["rows"]
+    assert rows[0]["account_user"] == "newperson"
+
+    another_guest = accounts("Firefox/146.0")
+    assert another_guest.get("/home").is_success
+    assert not another_guest.post("/api/login", json={"username": "reviewer", "password": "fixture-pass"}).json().get("guest_visit_linked")
+    tampered = accounts("Chrome/144.0")
+    tampered.cookies.set(visits.COOKIE, raw_guest[:-1] + ("a" if raw_guest[-1] != "a" else "b"), domain="testserver.local", path="/")
+    assert not tampered.get("/api/visit/context").json()["link_available"]
 
 
 @pytest.mark.parametrize(("login_path", "body"), [

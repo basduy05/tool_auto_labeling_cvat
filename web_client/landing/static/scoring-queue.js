@@ -70,7 +70,7 @@
     return response.json();
   }
 
-  function mount(host, { base = '/api/scoring-queue', fetchData = request, filters = false } = {}) {
+  function mount(host, { base = '/api/scoring-queue', fetchData = request, filters = false, onVisit } = {}) {
     const notice = node('span', 'Đang tải hàng đợi…', 'queue-notice');
     notice.setAttribute('role', 'status');
     const list = node('div', '', 'queue-jobs');
@@ -283,6 +283,7 @@
           show.dataset.queueId = job.id;
           show.setAttribute('aria-haspopup', 'dialog');
           actions.append(show);
+          if (onVisit && job.visit_id) actions.append(button('Lượt truy cập', () => onVisit(job)));
           if (active(job.status)) {
             const stop = button(job.status === 'queued' ? 'Huỷ lượt đợi' : 'Dừng sau ảnh này', () => cancel(job, stop));
             stop.disabled = job.status === 'cancelling';

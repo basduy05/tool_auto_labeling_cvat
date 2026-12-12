@@ -636,6 +636,14 @@
   .archive-job p { margin: 3px 0; overflow-wrap: anywhere; }
   .archive-job button { flex: none; }
   .archive-job .archive-status { margin-inline-start: 6px; }
+  .visit-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .visit-records { display: grid; gap: 8px; max-height: min(48dvh, 500px); overflow: auto; margin-block: 10px; }
+  .visit-record { border: 1.5px solid #cbd5e1; border-radius: 4px; padding: 8px 10px; overflow-wrap: anywhere; }
+  .visit-record p { margin: 4px 0 0; white-space: pre-wrap; }
+  .visit-section-buttons, .visit-dialog-links { display: flex; flex-wrap: wrap; gap: 7px; }
+  .visit-dialog-links { margin-block: 10px; }
+  .visit-row-detail { display: inline-flex; margin-inline-start: 8px; }
+  tbody tr:has(.visit-row-detail) { cursor: pointer; }
   .cms-member-row {
     display: grid; grid-template-columns: 1.1fr .8fr; gap: 8px; align-items: center;
     padding: 8px; border: 1.5px solid #cbd5e1; border-radius: 4px; background: #fffdf7;
@@ -816,6 +824,7 @@
       <input id="adm-remember" type="checkbox" style="width:16px;height:16px;accent-color:var(--ink)">
       <span>Ghi nhớ đăng nhập <span style="color:var(--muted);font-weight:600">(tự đăng xuất sau 24 giờ)</span></span>
     </label>
+    <label class="label" data-guest-claim hidden><input id="adm-link-guest" type="checkbox"> Đây là lượt truy cập của tôi. Gắn hoạt động khách của lượt này vào tài khoản.</label>
     <div id="login-err" style="color: var(--red); font-size: 12px; margin-top: 8px;"></div>
   </form>
 
@@ -833,6 +842,10 @@
       <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1" title="Thông báo &amp; Screen Tips"><i data-ic="sparkles"></i> Thông báo</button>
       <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1" title="Nhật ký thao tác (Audit Log)"><i data-ic="scroll"></i> Nhật ký</button>
       <button class="admin-tab" type="button" data-atab="system" data-owner-only="1"><i data-ic="sliders"></i> Cấu hình</button>
+    </div>
+    <div class="card visit-filter" id="visit-filter" hidden>
+      <b>Đang lọc theo lượt truy cập <code id="visit-filter-id"></code></b>
+      <button type="button" class="btn btn-secondary btn-sm" id="visit-filter-clear">Bỏ lọc</button>
     </div>
 
     <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
@@ -1622,6 +1635,31 @@
   </div>
 </div>
 
+<dialog class="modal-box" id="modal-visit-details" aria-labelledby="visit-title" style="width:min(790px, calc(100vw - 30px))">
+  <div class="modal-head">
+    <h3 id="visit-title"><i data-ic="scroll"></i> Chi tiết lượt truy cập</h3>
+    <form method="dialog"><button type="submit" class="btn btn-secondary btn-sm">Đóng</button></form>
+  </div>
+  <div class="visit-record" id="visit-origin"></div>
+  <div class="visit-dialog-links" id="visit-dialog-links">
+    <button class="btn btn-secondary btn-sm" type="button" data-visit-jump="qr">Mở log QR</button>
+    <button class="btn btn-secondary btn-sm" type="button" data-visit-jump="analytics">Mở Thống kê</button>
+  </div>
+  <div class="sub-tabs visit-section-buttons" id="visit-sections" aria-label="Hoạt động trong lượt này">
+    <button type="button" class="sub-tab is-active" data-visit-section="access">Lượt truy cập</button>
+    <button type="button" class="sub-tab" data-visit-section="studio">Nhật ký</button>
+    <button type="button" class="sub-tab" data-visit-section="queue">Hàng đợi</button>
+    <button type="button" class="sub-tab" data-visit-section="feedback">Góp ý</button>
+    <button type="button" class="sub-tab" data-visit-section="error">Báo lỗi</button>
+  </div>
+  <div class="visit-records" id="visit-records" aria-live="polite"></div>
+  <div class="log-pages" id="visit-pages" hidden>
+    <span id="visit-page-label"></span>
+    <button type="button" class="btn btn-secondary btn-sm" id="visit-prev">Trước</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="visit-next">Sau</button>
+  </div>
+</dialog>
+
 <dialog class="modal-box" id="modal-user-profile" aria-labelledby="user-profile-title">
   <div class="modal-head">
     <h3 id="user-profile-title"><i data-ic="user"></i> Hồ sơ thành viên</h3>
@@ -1677,19 +1715,23 @@
   <button class="btn btn-secondary btn-sm" type="button" id="tm-notice-close">Đóng</button>
 </div>
 <script src="/static/icons.js?v=6"></script>
-<script src="/static/session-login.js?v=2"></script>
+<script src="/static/session-login.js?v=3"></script>
 <script src="/static/screen-tips.js?v=16"></script>
 <script src="/static/updates.js?v=3"></script>
 <script src="/static/interface-controls.js?v=7"></script>
-<script src="/static/scoring-queue.js?v=4"></script>
+<script src="/static/scoring-queue.js?v=5"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const KEY_STORE = 'autocvat_qr_admin_key';
   sessionStorage.removeItem(KEY_STORE);
   let current = null;
+  let visitPrimaryFilter = '';
   const adminScoringQueue = window.acvScoringQueue.mount($('admin-scoring-queue'), {
-    base: '/api/admin/scoring-queue', filters: true, fetchData: (path, method) => api(path, method === 'POST' ? {} : undefined),
+    base: '/api/admin/scoring-queue', filters: true,
+    fetchData: (path, method) => api(visitPrimaryFilter && path.startsWith('/api/admin/scoring-queue?')
+      ? path + '&visit=' + encodeURIComponent(visitPrimaryFilter) : path, method === 'POST' ? {} : undefined),
+    onVisit: job => openVisitDetail(job, 'queue'),
   });
   const RESULT = { ok: 'Thành công', closed: 'QR đóng', full: 'Hết lượt', invalid: 'Mã cũ', already: 'Đã quét rồi', scheduled: 'Chưa mở', expired: 'Hết giờ', reset: 'Đặt lại phiên', session: 'Mở phiên mới' };
   const AUDIT_ACT = {
@@ -1756,7 +1798,8 @@
 
   function logUrl(kind, options) {
     const endpoint = REPORTS[kind] ? 'feedback' : kind;
-    return '/api/admin/logs/' + endpoint + '?' + new URLSearchParams({ ...logParams(kind), ...options });
+    const visit = ['studio', 'qr', 'landing', 'feedback', 'error'].includes(kind) ? visitPrimaryFilter : '';
+    return '/api/admin/logs/' + endpoint + '?' + new URLSearchParams({ ...logParams(kind), visit, ...options });
   }
 
   function loadVisibleLog(changes) {
@@ -1764,8 +1807,14 @@
     const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
     const activity = document.querySelector('[data-an-activity].is-active')?.dataset.anActivity;
     if (tab === 'analytics') {
-      if (activity === 'queue' && (!changes || changes.has('scoring_queue'))) adminScoringQueue.refresh();
-      if (REPORTS[activity] && (!changes || changes.has('feedback'))) loadLog(activity, logPages.get(activity) || 1);
+      if (activity === 'queue') {
+        if (!changes || changes.has('scoring_queue')) adminScoringQueue.refresh();
+        return;
+      }
+      if (REPORTS[activity]) {
+        if (!changes || changes.has('feedback')) loadLog(activity, logPages.get(activity) || 1);
+        return;
+      }
     }
     const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
     const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit' }[tab];
@@ -1884,12 +1933,13 @@
     });
   }
   function renderFeedbackLog(kind, rows) {
-    $(LOG_BODY[kind]).innerHTML = rows.map(row => {
+    visitTableRows.set(kind, rows);
+    $(LOG_BODY[kind]).innerHTML = rows.map((row, index) => {
       const ids = [row.dataset_id && 'Dataset ' + row.dataset_id, row.image_id && 'Ảnh ' + row.image_id,
         row.task_id && 'Task ' + row.task_id].filter(Boolean).join(' · ');
       const diagnosis = [window.acvScoringQueue.stageLabel(row.stage), row.outcome].filter(Boolean).join(' · ');
       return `<tr>
-        <td>${esc(row.t)}</td>
+        <td>${esc(row.t)}${visitDetailButton(kind, index)}</td>
         <td><b>${esc(row.user || '—')}</b><br><code>@${esc(row.username || '—')}</code><br><small>ID ${esc(row.user_id)} · ${esc(row.role || '—')}</small></td>
         <td>${esc(STUDIO_TABS[row.tab] || row.tab || 'Studio')}<br><b>${esc(row.feature || '—')}</b>${ids ? '<br><small>' + esc(ids) + '</small>' : ''}</td>
         <td>${row.comment ? '<p class="feedback-message">' + esc(row.comment) + '</p>' : ''}
@@ -1907,9 +1957,108 @@
   function switchTab(name) {
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('is-active', b.dataset.atab === name));
     document.querySelectorAll('[data-apane]').forEach(p => { p.hidden = p.dataset.apane !== name; });
+    $('visit-filter').hidden = !visitPrimaryFilter || !['analytics', 'qr'].includes(name);
     loadVisibleLog();
     if (name === 'system') { void refreshSystemHealth(); void loadArchiveJobs(); }
   }
+
+  const visitTableRows = new Map();
+  const visitDialog = $('modal-visit-details');
+  let selectedVisit = '';
+  let selectedVisitSection = 'access';
+  let selectedVisitPage = 1;
+  let visitResponse = 0;
+
+  function visitDetailButton(kind, index) {
+    return `<button type="button" class="btn btn-secondary btn-sm visit-row-detail" data-visit-table="${kind}" data-visit-index="${index}" aria-label="Xem chi tiết lượt truy cập" title="Xem chi tiết lượt truy cập">${acvIcon('eye')}</button>`;
+  }
+
+  function displayVisitOrigin(row, kind) {
+    const source = kind === 'qr' || row.source === 'qr' ? 'Quét QR' : row.source === 'studio' ? 'AutoCVAT Studio' : row.source === 'web' ? 'Landing Web' : 'AutoCVAT Studio';
+    const username = row.account_user || row.username || row.owner?.username;
+    const person = [row.account || row.user || row.owner?.name || 'Khách', username ? '@' + username : ''].filter(Boolean).join(' · ');
+    const renderLine = (label, values) => values.filter(Boolean).length ? `<p><b>${label}</b> · ${values.filter(Boolean).map(esc).join(' · ')}</p>` : '';
+    return `<b>${source}</b><span class="key-meta"> · ${esc(row.t || fmtStamp(row.created_at))}</span>
+      ${renderLine('Tài khoản', [person, row.account_linked ? 'Đã xác nhận liên kết' : '', row.linked_at])}
+      ${renderLine('Nguồn vào', ['qr', 'scan'].includes(row.entry_source) ? ['Từ Quét QR', row.via_host] : [row.via_host || (row.source || kind === 'qr' ? 'Mở trực tiếp hoặc không có trang giới thiệu' : '')])}
+      ${renderLine('Thiết bị', [row.device_name, row.specs, row.ua])}
+      ${renderLine('Vị trí mạng gần đúng', [row.loc || (row.ip || row.device_name ? 'Chưa xác định khu vực' : ''), row.ip])}
+      ${renderLine('Thao tác', [row.action, row.feature, row.dataset, row.model, row.ux, row.comment, row.detail])}
+      ${renderLine('Chi tiết', [row.result ? (RESULT[row.result] || row.result) : '', row.session, row.perf, row.error_code || row.err,
+        kind === 'queue' ? window.acvScoringQueue.label(row.status) : '', kind === 'queue' ? `${row.done || 0}/${row.total || 0} ảnh` : '',
+        row.duration_ms != null ? `${row.duration_ms} ms` : row.elapsed_ms != null ? `${row.elapsed_ms} ms` : ''])}`;
+  }
+
+  function openVisitDetail(row, kind) {
+    if (!row) return;
+    selectedVisit = row.visit_id || '';
+    $('visit-origin').innerHTML = displayVisitOrigin(row, kind);
+    $('visit-sections').hidden = !selectedVisit;
+    $('visit-dialog-links').hidden = !selectedVisit;
+    $('visit-pages').hidden = true;
+    $('visit-records').innerHTML = selectedVisit ? '' : '<p class="key-meta">Dòng cũ chưa có mã lượt truy cập. Dữ liệu hiển thị là thông tin lưu trong dòng này.</p>';
+    if (!visitDialog.open) visitDialog.showModal();
+    if (selectedVisit) void loadVisitSection(kind === 'qr' || kind === 'landing' || kind === 'studio' ? 'access' : kind);
+  }
+
+  async function loadVisitSection(section, page = 1) {
+    const request = ++visitResponse;
+    selectedVisitSection = section;
+    const buttons = $('visit-sections').querySelectorAll('button');
+    for (const button of buttons) {
+      const active = button.dataset.visitSection === section;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    $('visit-records').textContent = 'Đang tải hoạt động trong lượt này…';
+    $('visit-pages').hidden = true;
+    const params = new URLSearchParams({ visit: selectedVisit, page });
+    const reports = section === 'feedback' || section === 'error';
+    if (reports) params.set('kind', section);
+    const endpoint = section === 'queue' ? '/api/admin/scoring-queue' : '/api/admin/logs/' + (reports ? 'feedback' : section);
+    try {
+      const data = await api(`${endpoint}?${params}`);
+      if (request !== visitResponse || !visitDialog.open) return;
+      selectedVisitPage = data.page;
+      $('visit-records').innerHTML = data.rows.map(row => `<article class="visit-record">${displayVisitOrigin(row, section)}</article>`).join('')
+        || '<p class="key-meta">Chưa có hoạt động thuộc mục này trong lượt truy cập.</p>';
+      $('visit-pages').hidden = data.pages <= 1;
+      $('visit-page-label').textContent = `${data.total} dòng · Trang ${data.page}/${data.pages}`;
+      $('visit-prev').disabled = data.page <= 1;
+      $('visit-next').disabled = data.page >= data.pages;
+    } catch (error) {
+      if (request === visitResponse) $('visit-records').textContent = error.message;
+    }
+  }
+  $('visit-sections').onclick = event => {
+    const button = event.target.closest('[data-visit-section]');
+    if (button) void loadVisitSection(button.dataset.visitSection);
+  };
+  $('visit-prev').onclick = () => loadVisitSection(selectedVisitSection, selectedVisitPage - 1);
+  $('visit-next').onclick = () => loadVisitSection(selectedVisitSection, selectedVisitPage + 1);
+  visitDialog.addEventListener('close', () => { ++visitResponse; });
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-visit-table]') ||
+      (!event.target.closest('button, a, input, summary, details') && !window.getSelection()?.toString()
+        ? event.target.closest('tr')?.querySelector('[data-visit-table]') : null);
+    if (button) openVisitDetail(visitTableRows.get(button.dataset.visitTable)?.[Number(button.dataset.visitIndex)], button.dataset.visitTable);
+  });
+  $('visit-dialog-links').onclick = event => {
+    const button = event.target.closest('[data-visit-jump]');
+    if (!button) return;
+    visitPrimaryFilter = selectedVisit;
+    $('visit-filter-id').textContent = visitPrimaryFilter.slice(0, 8);
+    visitDialog.close();
+    switchTab(button.dataset.visitJump);
+    if (button.dataset.visitJump === 'qr') document.querySelector('[data-sublog="qr"]').click();
+    else document.querySelector('[data-an-activity="log"]').click();
+    $('visit-filter').scrollIntoView({ block: 'nearest' });
+  };
+  $('visit-filter-clear').onclick = () => {
+    visitPrimaryFilter = '';
+    $('visit-filter').hidden = true;
+    loadVisibleLog();
+  };
   document.querySelectorAll('[data-atab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.atab)));
   const numberText = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
   const fmtMetric = (value, unit) => {
@@ -1962,6 +2111,7 @@
       $('system-fe-probe').textContent = nav?.domContentLoadedEventEnd ? Math.round(nav.domContentLoadedEventEnd) + ' ms' : '—';
       $('system-be-probe').textContent = 'HTTP 200 · ' + Math.round(performance.now() - started) + ' ms';
       $('system-probe-status').textContent = `Phân vùng ổ đĩa chứa thư mục AutoCVAT trên máy chủ · Trống ${fmtMetric(data.server.free_bytes, 'bytes')} / ${fmtMetric(data.server.total_bytes, 'bytes')} · Máy chủ báo ${data.server.cpu_count ?? '—'} CPU logic`;
+      $('system-probe-status').textContent += data.studio_storage?.mounted ? ' · Studio lưu trên volume gắn ngoài' : ' · Studio lưu trên ổ đĩa máy chủ';
       $('system-backup-status').textContent = data.backup.last_at
         ? 'Upstash · Sao lưu gần nhất ' + new Date(data.backup.last_at * 1000).toLocaleString('vi-VN')
         : data.turso_configured ? 'Turso đang là DB chính. Chưa có bản sao Upstash.' : 'Chưa cấu hình Turso. Hệ thống đang dùng ' + data.database.provider + ' làm DB chính.';
@@ -2543,6 +2693,7 @@
   }));
 
   function renderQrLog(rows) {
+    visitTableRows.set('qr', rows);
     const fmtSess = (txt) => {
       const m = String(txt || 'Phiên #1').match(/^(.+?)\s*(\(.+\))$/);
       return m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(txt || 'Phiên #1');
@@ -2555,9 +2706,9 @@
     const fmtAcc = (l) => l.account
       ? `<b>${esc(l.account)}</b>${l.account_user ? ` <code style="font-size:11px">@${esc(l.account_user)}</code>` : ''}`
       : '<span style="color:var(--muted-2)">Khách</span>';
-    $('log').innerHTML = rows.length ? rows.map(l => {
-      const extra = l.loc ? esc(l.loc) : esc(l.ua || '—');
-      return `<tr><td>${esc(l.t)}</td><td><span class="sess-pill">${fmtSess(l.session)}</span></td><td><span class="tag ${esc(l.result)}">${RESULT[l.result] || esc(l.result)}</span></td><td>${fmtAcc(l)}</td><td title="${esc(l.ua || '')}">${fmtDev(l)}</td><td class="ua" title="${esc(l.ua || '')}">${extra}</td></tr>`;
+    $('log').innerHTML = rows.length ? rows.map((l, index) => {
+      const extra = [l.loc, l.ip].filter(Boolean).map(esc).join('<br>') || 'Chưa xác định';
+      return `<tr><td>${esc(l.t)}${visitDetailButton('qr', index)}</td><td><span class="sess-pill">${fmtSess(l.session)}</span></td><td><span class="tag ${esc(l.result)}">${RESULT[l.result] || esc(l.result)}</span></td><td>${fmtAcc(l)}${l.account_linked ? '<div class="key-meta">Đã xác nhận liên kết</div>' : ''}</td><td title="${esc(l.ua || '')}">${fmtDev(l)}</td><td class="ua">${extra}</td></tr>`;
     }).join('') : '<tr><td colspan="6" style="color:var(--muted-2)">Chưa có lượt quét nào.</td></tr>';
   }
 
@@ -2572,14 +2723,16 @@
       const src = l.source || 'qr';
       return src === landingFilter;
     });
-    $('landing-log').innerHTML = filtered.length ? filtered.map(l => {
+    visitTableRows.set('landing', filtered);
+    $('landing-log').innerHTML = filtered.length ? filtered.map((l, index) => {
       const srcTag = l.source === 'studio'
         ? '<span class="tag session">AutoCVAT Studio</span>'
         : (l.source === 'web' ? '<span class="tag reset">Landing Web</span>' : '<span class="tag ok">Quét QR</span>');
       const accHtml = l.account
         ? `<b>${esc(l.account)}</b>${l.account_user ? ` <code style="font-size:11px">@${esc(l.account_user)}</code>` : ''}`
         : '<span style="color:var(--muted-2)">Khách</span>';
-      return `<tr><td>${esc(l.t)}</td><td>${srcTag}</td><td>${accHtml}</td><td title="${esc(l.ua || '')}">${fmtDev(l)}</td><td class="ua" title="${esc(l.ua || '')}">${esc(l.loc || l.ua || '—')}</td></tr>`;
+      const location = [l.loc, l.ip].filter(Boolean).map(esc).join('<br>') || 'Chưa xác định';
+      return `<tr><td>${esc(l.t)}${visitDetailButton('landing', index)}</td><td>${srcTag}</td><td>${accHtml}${l.account_linked ? '<div class="key-meta">Đã xác nhận liên kết</div>' : ''}</td><td title="${esc(l.ua || '')}">${fmtDev(l)}</td><td class="ua">${location}</td></tr>`;
     }).join('') : '<tr><td colspan="5" style="color:var(--muted-2)">Không có lượt truy cập phù hợp bộ lọc.</td></tr>';
   }
   document.querySelectorAll('[data-qrbox]').forEach(btn => btn.addEventListener('click', () => {
@@ -2807,9 +2960,10 @@
   function renderStudioEventTable(list) {
     const tb = $('studio-ev-log');
     if (!tb) return;
+    visitTableRows.set('studio', list);
     const rtCls = { Full: 'ok', Hybrid: 'already', Manual: 'full' };
     const stMap = { ok: ['Thành công', 'ok'], error: ['Thất bại', 'full'], unknown: ['Không rõ', 'already'] };
-    tb.innerHTML = list.length ? list.map(ev => {
+    tb.innerHTML = list.length ? list.map((ev, index) => {
       const rtHtml = ev.route ? `<span class="tag ${rtCls[ev.route] || 'reset'}">${esc(ev.route)}</span>` : '—';
       const uLabel = ev.username ? `<b>${esc(ev.user || ev.username)}</b> <code style="font-size:11px">@${esc(ev.username)}</code>` : `<b>${esc(ev.user || 'Ẩn danh')}</b>`;
       const actStr = String(ev.action || '');
@@ -2824,7 +2978,7 @@
         ? `<span class="ms-pill ${ev.duration_ms >= 3000 ? 'is-slow' : ''}" title="${ev.duration_ms} ms">${(ev.duration_ms / 1000).toFixed(2)}s</span>`
         : '<span style="color:var(--muted-2)">—</span>';
       const diagnosis = [window.acvScoringQueue.stageLabel(ev.stage), ev.error_code, ev.outcome, ev.device].filter(Boolean).join(' · ');
-      return `<tr><td style="white-space:nowrap">${esc(ev.t)}</td><td>${uLabel}</td><td><span class="tag ${catCls}">${catLbl}</span></td><td><span class="tag ${actCls}">${esc(ev.action)}</span></td><td><span class="tag ${stCls}">${stTxt}</span></td><td style="white-space:nowrap">${durHtml}</td><td>${rtHtml}</td><td>${esc(ev.detail || '—')}${diagnosis ? `<div class="key-meta">${esc(diagnosis)}</div>` : ''}${renderLogDiagnostics(ev)}</td></tr>`;
+      return `<tr><td style="white-space:nowrap">${esc(ev.t)}${visitDetailButton('studio', index)}</td><td>${uLabel}</td><td><span class="tag ${catCls}">${catLbl}</span></td><td><span class="tag ${actCls}">${esc(ev.action)}</span></td><td><span class="tag ${stCls}">${stTxt}</span></td><td style="white-space:nowrap">${durHtml}</td><td>${rtHtml}</td><td>${esc(ev.detail || '—')}${diagnosis ? `<div class="key-meta">${esc(diagnosis)}</div>` : ''}${renderLogDiagnostics(ev)}</td></tr>`;
     }).join('') : '<tr><td colspan="8" style="color:var(--muted-2)">Không có hoạt động nào phù hợp bộ lọc.</td></tr>';
   }
   const triggerAnalyticsFilter = () => { clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('studio'), 180); };
@@ -3181,6 +3335,7 @@
         if (logAccount && !$('modal-account-log').hidden && (!changes || changes.has('account'))) loadLog('account', logPages.get('account') || 1);
       });
     } else {
+      void window.acvOfferGuestLink();
       closeKeyInfoModal();
       closeUserProfile();
       stopAdminUpdates?.();
@@ -3279,7 +3434,7 @@
     button.disabled = true;
     $('login-err').textContent = '';
     try {
-      const credentials = { key: $('key').value.trim(), remember: $('adm-remember').checked };
+      const credentials = { key: $('key').value.trim(), remember: $('adm-remember').checked, link_guest_visit: $('adm-link-guest').checked };
       if (!await window.acvLogin('/api/admin/login', credentials)) return;
       $('key').value = '';
       paint(await api('/api/admin/state?view=compact'));
