@@ -55,6 +55,7 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 ANN_EXTS = {".json", ".xml", ".txt", ".jsonl"}
 SOURCES = ("annotation", "detector")
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
+MAX_DATASET_IMAGES = 30
 _LOCKS: Dict[str, Any] = {}
 _DEMO_INPUT_CACHE = TemporaryDirectory(prefix="autocvat-demo-inputs-")
 
@@ -111,8 +112,18 @@ def finish_intake(root: Path, dataset_id: str, owner: str):
             return
         if not (pending / "dataset.json").is_file() or _read(pending / "dataset.json").get("owner") != owner:
             raise _err(404, "DS_NOT_FOUND", "Không tìm thấy bộ dữ liệu đang nạp.")
+        members = _intake_members(root, pending, owner)
         target.parent.mkdir(parents=True, exist_ok=True)
-        pending.rename(target)
+        moved = []
+        try:
+            for member in members:
+                destination = target.parent / member.name
+                member.rename(destination)
+                moved.append((destination, member))
+        except OSError:
+            for destination, member in reversed(moved):
+                destination.rename(member)
+            raise
 
 
 def cancel_intake(root: Path, dataset_id: str, owner: str):
@@ -121,9 +132,29 @@ def cancel_intake(root: Path, dataset_id: str, owner: str):
         pending = data_folder(root, INTAKE_STORE) / dataset_id
         if not (pending / "dataset.json").is_file() or _read(pending / "dataset.json").get("owner") != owner:
             raise _err(404, "DS_NOT_FOUND", "Không tìm thấy bộ dữ liệu đang nạp.")
-        discarded = pending.with_name(".cancelled-" + dataset_id)
-        pending.rename(discarded)
-        shutil.rmtree(discarded)
+        members = _intake_members(root, pending, owner)
+        with TemporaryDirectory(prefix=".cancelled-", dir=pending.parent) as temp:
+            moved = []
+            try:
+                for member in members:
+                    destination = Path(temp) / member.name
+                    member.rename(destination)
+                    moved.append((destination, member))
+            except OSError:
+                for destination, member in reversed(moved):
+                    destination.rename(member)
+                raise
+
+
+def _intake_members(root, primary, owner):
+    members = []
+    for dataset_id in _read(primary / "dataset.json").get("intake_parts", []):
+        _check_dataset_id(dataset_id)
+        part = data_folder(root, INTAKE_STORE) / dataset_id
+        if not (part / "dataset.json").is_file() or _read(part / "dataset.json").get("owner") != owner:
+            raise _err(409, "DS_INTAKE_INCOMPLETE", "Không tìm thấy đầy đủ các phần của bộ dữ liệu đang nạp.")
+        members.append(part)
+    return [*members, primary]
 
 
 def _lock(dataset_id: str):
@@ -288,9 +319,48 @@ def _parse_m31_records(text: str) -> Tuple[Dict[str, dict], List[str]]:
 
 
 # ---------------------------------------------------------------- create
+def _split_annotation_files(flat, ann_files, fmt, images, subset):
+    names = {row["file_name"]: iid for iid, row in images.items()}
+    stems = {Path(name).stem: iid for name, iid in names.items()}
+
+    def belongs(value):
+        name = str(value or "").replace("\\", "/").rsplit("/", 1)[-1]
+        return (names.get(name) or stems.get(Path(name).stem)) in subset
+
+    output = []
+    for key, content in flat.items():
+        if Path(key).name.lower() in ("classes.txt", "obj.names") or key.lower().endswith(".names"):
+            output.append((key, content))
+        elif key in ann_files:
+            if fmt == "cvat_xml":
+                doc = ET.fromstring(content.decode("utf-8", "replace"))
+                for parent in doc.iter():
+                    for child in parent.findall("image"):
+                        if not belongs(child.get("name")):
+                            parent.remove(child)
+                if doc.find(".//image") is not None:
+                    output.append((key, ET.tostring(doc, encoding="utf-8")))
+            elif fmt == "coco_json":
+                doc = json.loads(content.decode("utf-8", "replace"))
+                doc["images"] = [row for row in doc["images"] if belongs(row.get("file_name"))]
+                ids = {row.get("id") for row in doc["images"]}
+                if ids:
+                    doc["annotations"] = [row for row in doc["annotations"] if row.get("image_id") in ids]
+                    output.append((key, json.dumps(doc, ensure_ascii=False).encode()))
+            elif fmt == "m31_prediction_jsonl":
+                records, _ = _parse_m31_records(content.decode("utf-8", "replace"))
+                rows = [json.dumps(record, ensure_ascii=False) for key_, record in records.items()
+                        if (stems.get(key_) or key_) in subset]
+                if rows:
+                    output.append((key, ("\n".join(rows) + "\n").encode()))
+            elif fmt == "yolo_txt" and stems.get(Path(key).stem) in subset:
+                output.append((key, content))
+    return output
+
+
 def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]], name: str = "", *,
                    strict_input=False, owner=None, demo_source=None, staging=None, retained_labels=None,
-                   preferred_images=None, retained_images=None, pending_intake=False) -> Dict[str, Any]:
+                   preferred_images=None, retained_images=None, pending_intake=False, split_upload=True) -> Dict[str, Any]:
     """files: (filename, bytes) — images, ZIPs, one annotation file (COCO json / CVAT XML / YOLO txt + classes.txt /
     m31 prediction jsonl). Annotation is optional (then the detector path is used)."""
     rt = AR.runtime_for(root, profile)
@@ -488,6 +558,33 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
     if strict_input and (image_errors or label_errors):
         shutil.rmtree(d, ignore_errors=True)
         raise _err(400, "DS_INVALID_INPUT" if image_errors else "DS_INVALID_LABEL", " · ".join(image_errors + label_errors))
+    if staging is None and split_upload and len(images) > MAX_DATASET_IMAGES:
+        shutil.rmtree(d)
+        ids = list(images)
+        batches = [ids[i:i + MAX_DATASET_IMAGES] for i in range(0, len(ids), MAX_DATASET_IMAGES)]
+        created = []
+        directory = data_folder(root, INTAKE_STORE if pending_intake else STORE)
+        try:
+            for index, batch in enumerate(batches, 1):
+                paths = [images[iid]["path_in_upload"] for iid in batch]
+                labels = _split_annotation_files(flat, ann_files, fmt, images, set(batch)) if fmt else []
+                part = create_dataset(root, profile, [(key, flat[key]) for key in paths] + labels,
+                                      f"{name or ds_id} · Phần {index}/{len(batches)}",
+                                      strict_input=strict_input, owner=owner, demo_source=demo_source,
+                                      pending_intake=pending_intake, split_upload=False,
+                                      preferred_images={images[iid]["file_name"]: iid for iid in batch})
+                created.append(part)
+            first = created[0]
+            parts = [{key: part["dataset"][key] for key in ("dataset_id", "name")} |
+                     {"n_images": part["n_images"]} for part in created]
+            if pending_intake:
+                manifest = directory / parts[0]["dataset_id"] / "dataset.json"
+                _write(manifest, {**_read(manifest), "intake_parts": [part["dataset_id"] for part in parts[1:]]})
+            return {**first, "parts": parts, "total_images": len(images)}
+        except Exception:
+            for part in created:
+                shutil.rmtree(directory / part["dataset"]["dataset_id"], ignore_errors=True)
+            raise
     input_files = []
     for key, content in flat.items():
         if key in ann_files or Path(key).name.lower() in ("classes.txt", "obj.names") or key.lower().endswith(".names"):
@@ -652,6 +749,8 @@ def update_inputs(root, dataset_id, name, files, keep_images, keep_labels, revis
                                                 strict_input=True, staging=stage, retained_labels=retained_labels,
                                                 preferred_images={row["file_name"]: iid for iid, row in old_images.items()},
                                                 retained_images=retained_images)
+            if len(staged["images"]) > max(MAX_DATASET_IMAGES, len(old_images)):
+                raise _err(400, "DS_IMAGE_LIMIT", "Mỗi bộ chứa tối đa 30 ảnh. Dùng Tạo dữ liệu để chia số ảnh bổ sung thành các bộ mới.")
             versions = {}
             changed = 0
             for image in staged["images"]:

@@ -679,6 +679,8 @@
         checks.dataset.valid=String(valid);
         const head=confirmed?'Đã nạp dữ liệu · '+savedIntake.name:valid?'Dữ liệu đầu vào hợp lệ':'Cần kiểm tra dữ liệu đầu vào';
         checks.replaceChildren(el('strong',head),...issues.filter(issue=>!labelErrors.includes(issue)).map(issue=>el('p',issue)));
+        if(!confirmed&&images.length>30)checks.append(el('p','Studio sẽ tự chia ảnh theo tên tệp, tối đa 30 ảnh mỗi bộ.'));
+        if(confirmed&&savedIntake.split_notice)checks.append(el('p',savedIntake.split_notice));
         if(confirmed&&!labels.length)checks.append(el('p','Bộ này chưa có nhãn.'));
         if(confirmed&&savedIntake.changed_images!=null){
             const changed=savedIntake.changed_images, removed=savedIntake.removed_images;
@@ -1051,8 +1053,12 @@
                 intakeProgress(percent,percent<100?'Đang gửi tệp…':'Đã nhận tệp, đang kiểm tra và nạp dữ liệu…');
             },editSource?.dataset_id);
             intakeProgress(100,'Đã nạp dữ liệu.');
-            window.acvTrack?.('Tải dataset',name+' · '+created.n_images+' ảnh','',performance.now()-start,'ok');
+            const total=created.total_images??created.n_images;
+            const splitNotice=created.parts?.length>1?
+                'Đã chia '+total+' ảnh thành '+created.parts.length+' bộ ('+created.parts.map(part=>part.n_images).join(' + ')+' ảnh). Sang bước 2 để mở phần đầu. Các phần còn lại sẽ xuất hiện trong thư viện.':'';
+            window.acvTrack?.('Tải dataset',name+' · '+total+' ảnh','',performance.now()-start,'ok');
             savedIntake=created.inputs;
+            savedIntake.split_notice=splitNotice;
             if(!editSource)pendingIntakeId=savedIntake.dataset_id;
             editSource=null;
             $('dataset-name').value=savedIntake.name;
@@ -1063,7 +1069,7 @@
                 await openDataset(S.dsId,{discardConfirmed:true,activate:false});
             }
             void refreshDatasetList();
-            message('Đã nạp dữ liệu.');
+            message(splitNotice||'Đã nạp dữ liệu.');
         }catch(error){
             if(!['DS_INVALID_LABEL','GROUND_TRUTH_FORBIDDEN','DS_REPLACE_LABELS'].includes(error.code))throw error;
             intakeCheck={...intakeCheck,valid:false,labelErrors:[error.message]};
