@@ -157,7 +157,7 @@
       {
         sel: '#profile-btn',
         title: 'Hồ sơ, Thông báo & Nhiệm vụ lên cấp',
-        body: 'Bấm vào tên của bạn để mở Thông báo & Nhiệm vụ lên cấp (có số nhiệm vụ chưa làm), Cài đặt Avatar / Quote / Đổi mật khẩu và Đăng xuất.',
+        body: 'Bấm vào tên của bạn để mở menu tài khoản. Biểu tượng chuông hiện số thông báo. Chọn Nhiệm vụ để xem tiến độ, hoặc Hồ sơ để chỉnh ảnh đại diện, câu quote và mật khẩu.',
         tip: 'Hoàn thành các nhiệm vụ & thao tác thực tế sẽ giúp bạn tăng EXP và mở khoá danh hiệu mới!',
       },
       {
@@ -169,7 +169,7 @@
       {
         sel: '#btn-create-dataset',
         title: 'Bước 00 · Tạo bộ dữ liệu',
-        body: 'Bấm Tạo dữ liệu, sau đó chọn tệp, thư mục hoặc ZIP chứa ảnh và nhãn. Studio sẽ tự nhận diện hai loại tệp sau khi bạn bấm Tải dữ liệu.',
+        body: 'Bấm Tạo dữ liệu rồi chọn hoặc kéo thả ảnh, nhãn, thư mục hay ZIP. Bấm Tải dữ liệu để Studio nhận diện tệp. Bộ mới có tối đa 30 ảnh. Nếu tải nhiều hơn, Studio tự chia thành nhiều phần và báo số ảnh từng phần.',
       },
       {
         sel: '#sec-upload',
@@ -177,14 +177,26 @@
         title: 'Bước 01 · Kiểm tra ảnh và nhãn',
         body: 'Xem số ảnh, tệp nhãn và kết quả kiểm tra. Khi nhập dữ liệu riêng, hãy đặt tên rồi bấm Xác nhận dữ liệu. Với bộ demo đã nạp sẵn, bấm Sang bước 2 để mở Estimator.',
       },
-      // Keep the saved CMS override indexes for the remaining steps.
-      null,
-      null,
+      {
+        sel: '.viewer-options',
+        emptyTarget: '#review-empty',
+        emptyBody: 'Mở một bộ dữ liệu để thử các tùy chọn hiển thị box bên dưới ảnh.',
+        title: 'Tùy chọn hiển thị box',
+        body: 'Bật Hiện điểm để xem điểm, Chỉ box đang chọn để tập trung vào một box, hoặc Hiện box không gửi để xem các box đã bỏ. Bấm Bỏ chọn box để xem lại các box đang hiển thị. Viền xanh lam nét đứt đánh dấu thay đổi chưa lưu trên bản nháp.',
+      },
+      {
+        sel: '#review-save',
+        emptyTarget: '#page-review .review-toolbar',
+        emptyBody: 'Chấm ảnh để mở nút Lưu bản nháp. Khi lưu, bạn có thể bấm Điền mẫu rồi bổ sung lý do trong ghi chú quyết định.',
+        title: 'Lưu bản nháp và tiếp tục',
+        body: 'Lưu bản nháp giữ nguyên ảnh đang mở. Mở menu cạnh nút lưu để chọn Lưu & sang ảnh tiếp. Trong hộp thoại ghi chú, Điền mẫu sẽ điền lựa chọn và số box để bạn bổ sung lý do.',
+        tip: 'Chuyển giữa các bước trong cùng bộ sẽ giữ ảnh và bản nháp. Khi chọn lại bộ dang dở từ thư viện, Studio hỏi bạn muốn tiếp tục hay bắt đầu lại.',
+      },
       {
         sel: '#scoring-config-menu > summary',
         prepare: () => window.acvStudioTourDemo?.('review'),
         title: 'Cấu hình chấm điểm',
-        body: 'Mở Cấu hình để chọn XML có sẵn hoặc luồng tạo pre-label. Bấm Lưu cấu hình để áp dụng.',
+        body: 'Studio mặc định dùng PAL5 để đối chiếu nhãn có sẵn. Với bộ chưa có nhãn, YOLO11s tạo nhãn rồi PAL5 đánh giá. Bạn có thể đổi luồng trong Cấu hình và bấm Lưu cấu hình.',
       },
       {
         sel: '#dataset-library-grid',
@@ -198,7 +210,7 @@
         emptyTarget: '#review-empty',
         emptyBody: 'Mở hoặc tải lên một bộ dữ liệu. Sau đó quay lại đây để chấm điểm và duyệt từng ảnh.',
         title: 'Bước 02 · Chấm điểm tự động (PAL5 / YOLO11s)',
-        body: 'Mở Chấm điểm để chọn phạm vi. Trạng thái hàng đợi hiển thị ở góc dưới. Cụm này cũng có Xem gợi ý PAL5 và Lưu bản nháp. Khi duyệt xong toàn bộ ảnh, nút Đến bước gửi CVAT sẽ xuất hiện cùng hàng.',
+        body: 'Mở Chấm điểm để chọn phạm vi. Tiến trình hiện ở góc dưới bên phải, và nút chấm đổi thành Dừng trong lúc chạy. Khi đã duyệt hết ảnh, nút Gửi CVAT xuất hiện cạnh nút lưu.',
       },
       {
         sel: '#frame-name',
@@ -207,6 +219,8 @@
       },
       {
         sel: '#suggestions-menu',
+        emptyTarget: '#page-review .review-toolbar',
+        emptyBody: 'Chấm ảnh để có gợi ý PAL5. Khi có ảnh đủ điều kiện, menu cho phép xem gợi ý cho ảnh đang mở, các ảnh trong bộ lọc hoặc cả bộ.',
         title: 'Xem gợi ý PAL5',
         body: 'Chọn ảnh đang mở, ảnh chưa duyệt trong bộ lọc hoặc tất cả ảnh chưa duyệt. Kiểm tra các box giữ, sửa, bỏ và thêm trước khi lưu bản nháp.',
       },
@@ -220,7 +234,7 @@
         emptyTarget: '#review-frame-panel',
         emptyBody: 'Chấm ảnh trước để mở các thao tác duyệt bản nháp và kiểm tra vùng nghi thiếu.',
         title: 'Duyệt ảnh, Nghi thiếu và Xem nhãn gốc',
-        body: 'Sau khi chấm, chọn Full để dùng toàn bộ, Hybrid để chỉnh từng box hoặc Manual để vẽ lại trên CVAT. Dùng ba nút để chuyển nội dung, rồi xác nhận lưu ở thanh phía trên.',
+        body: 'Ba nút Duyệt ảnh, Nghi thiếu và Xem nhãn gốc có số đếm riêng. Bấm Nghi thiếu để hiện vùng gợi ý viền tím nét đứt ngay trên ảnh. Các nút Full, Hybrid và Manual cho biết số box sẽ gửi theo từng lựa chọn.',
       },
       // STEP 03: TRANSFER (only shown when #page-transfer is visible)
       {
@@ -230,13 +244,15 @@
       },
       {
         sel: '#transfer-selection',
+        emptyTarget: '#transfer-empty',
+        emptyBody: 'Duyệt và lưu bản nháp để mở phần chọn ảnh gửi. Sau đó xem trước nội dung gửi và xác nhận đích CVAT.',
         title: 'Kiểm soát an toàn trước khi ghi CVAT',
         body: 'Chọn ảnh đã duyệt, bấm Xem trước bản gửi và đối chiếu nội dung trước khi xác nhận gửi. Nếu cần, mở Lần gửi gần nhất để đối soát hoặc hoàn tác.',
       },
       {
         sel: '#studio-report-rail',
         title: 'Báo cáo và thông số',
-        body: 'Khung báo cáo cuộn riêng. Bấm Báo cáo theo lớp để mở bảng hoặc Chi tiết đánh giá ảnh để xem ảnh đang mở. Dùng Xuất kết quả để tải nhãn, điểm hoặc báo cáo.',
+        body: 'Khung Báo cáo & thông số có số liệu toàn bộ dữ liệu và thông số ảnh đang mở. Bấm Báo cáo theo lớp để mở bảng, hoặc nút Chi tiết ảnh dưới preview để xem riêng ảnh hiện tại. Dùng Xuất kết quả để tải nhãn, điểm hoặc báo cáo.',
       },
     ];
     return steps;
@@ -320,7 +336,7 @@
     studio: [
       ['overview', 'Tổng quan và hồ sơ', [0, 1, 2, 3]],
       ['import', 'Nhập dữ liệu', [4, 9, 5]],
-      ['review', 'Chấm điểm và duyệt nhãn', [8, 10, 11, 12, 13, 14, 17]],
+      ['review', 'Chấm điểm và duyệt nhãn', [8, 10, 11, 13, 6, 14, 12, 7, 17]],
       ['transfer', 'Gửi sang CVAT', [15, 16]],
     ],
   };

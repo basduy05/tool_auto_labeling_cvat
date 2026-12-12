@@ -2746,8 +2746,11 @@
     const initialStudio = boot().then(()=>{document.body.dataset.aceReady='true';}).catch(error=>{document.body.dataset.aceReady='error';report(error);return false;});
     window.acvStudioTourDemo=async step=>{
         await initialStudio;
-        if(S.busy||S.cur?.draft?.dirty||pendingIntakeId||chosenFiles.length||editSource||intakeStage==='check')return;
-        if(step==='review'&&S.dsId)return;
+        if(S.busy||pendingIntakeId||chosenFiles.length||editSource||intakeStage==='check')return;
+        if(reviewSessionId){
+            await run(()=>navigateStudio(step),'Mở bước hướng dẫn');
+            return;
+        }
         await run(async()=>{
             if(!savedIntake){
                 const demo=libraryRows.find(row=>row.scope==='demo');
