@@ -3,13 +3,15 @@ import hashlib
 import json
 import sqlite3
 from pathlib import Path
+import time
 from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
 
 from autocvat.api.app import app
-from autocvat.services import landing_core as landing, system_data
+from autocvat.services import landing_core as landing, service_health, system_data
+from autocvat.services.archive_jobs import ArchiveJobs, JOBS_KEY
 from autocvat.services.turso_store import TursoStore
 
 
@@ -136,3 +138,83 @@ def test_upstash_retains_previous_snapshot_until_the_new_one_is_ready(monkeypatc
     with pytest.raises(OSError):
         system_data.backup(tmp_path, force=True)
     assert system_data.read_backup() == previous
+
+
+def test_zip_export_is_available_after_reopening_and_removed_on_receipt(store, tmp_path):
+    with TestClient(app, base_url="https://testserver") as owner:
+        assert owner.get("/api/admin/system/archives").status_code == 403
+        assert owner.post("/api/admin/login", json={"key": "fixture-owner-key"}).status_code == 200
+        response = owner.post("/api/admin/system/archives?kind=export")
+        assert response.status_code == 202
+        job_id = response.json()["id"]
+        cookies = dict(owner.cookies)
+
+        reopened = TestClient(app, base_url="https://testserver", cookies=cookies)
+        jobs = "/api/admin/system/archives"
+        for _ in range(60):
+            entry = reopened.get(jobs).json()["jobs"][0]
+            if entry["status"] == "ready":
+                break
+            time.sleep(0.05)
+        assert entry["status"] == "ready"
+        assert entry["finished_at"] >= entry["requested_at"]
+        assert entry["duration_ms"] >= 0
+        download = reopened.get(f"{jobs}/{job_id}/file")
+        assert download.status_code == 200
+        assert ZipFile(io.BytesIO(download.content)).testzip() is None
+        assert reopened.get(f"{jobs}/{job_id}/file").status_code == 200
+        assert reopened.post(f"{jobs}/{job_id}/received").status_code == 200
+        assert reopened.post(f"{jobs}/{job_id}/received").status_code == 200
+        assert reopened.get(f"{jobs}/{job_id}/file").status_code == 404
+        assert reopened.get(jobs).json()["jobs"][0]["downloaded_at"] >= entry["finished_at"]
+        assert store.get(ArchiveJobs._chunk(job_id, 0)) is None
+
+
+def test_queued_import_survives_restart_and_records_added_rows(store, tmp_path):
+    job = ArchiveJobs(tmp_path, lambda: store)
+    store.put(landing.CMS_KEY, {"fixture": "archived"})
+    data = system_data.export_archive(tmp_path)
+    store.delete(landing.CMS_KEY)
+    entry = job.request("owner", "import", data=data)
+    worker = ArchiveJobs(tmp_path, lambda: store)
+    worker.recover(time.time())
+    assert worker.run_next()
+    assert worker.list("different-owner", 1)["jobs"] == []
+    finished = worker.list("owner", 1)["jobs"][0]
+    assert finished["status"] == "succeeded"
+    assert finished["changes"]["total_changes"] == finished["changes"]["data_keys"] == 1
+    assert store.get(landing.CMS_KEY) == {"fixture": "archived"}
+    assert store.get(ArchiveJobs._chunk(entry["id"], 0)) is None
+    worker.request("owner", "import", data=b"broken ZIP")
+    assert worker.run_next()
+    assert worker.list("owner", 1)["jobs"][0]["status"] == "failed"
+
+
+def test_interrupted_import_has_unknown_status(store, tmp_path):
+    worker = ArchiveJobs(tmp_path, lambda: store)
+    job = worker.request("owner", "import", data=b"incoming")
+    rows = store.get(JOBS_KEY)
+    rows[0].update(status="running", started_at=time.time() - 1)
+    store.put(JOBS_KEY, rows)
+    worker.recover(time.time())
+    assert worker.list("owner", 1)["jobs"][0]["status"] == "unknown"
+    assert store.get(ArchiveJobs._chunk(job["id"], 0)) is None
+
+
+def test_upstash_usage_distinguishes_provider_limits_from_unavailable_counters(monkeypatch):
+    monkeypatch.setenv("UPSTASH_DATABASE_ID", "fixture-db")
+    monkeypatch.setenv("UPSTASH_API_EMAIL", "admin@example.com")
+    monkeypatch.setenv("UPSTASH_API_KEY", "fixture")
+
+    def provider(url, headers):
+        assert headers.startswith("Basic ")
+        if "/stats/" in url:
+            return {"current_storage": 150, "total_monthly_requests": 97, "total_monthly_read_requests": 73}
+        return {"type": "free", "db_disk_threshold": 200, "db_request_limit": 100}
+
+    monkeypatch.setattr(service_health, "_json", provider)
+    data = {item["label"]: item for item in service_health.upstash_usage(None)["metrics"]}
+    assert data["Lệnh trong tháng"]["remaining"] == 3
+    assert data["Lượt đọc"]["used"] == 73
+    assert data["Lượt ghi"]["used"] is None
+    assert data["Dung lượng đã dùng"]["remaining"] == 50

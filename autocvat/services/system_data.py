@@ -37,6 +37,12 @@ def database_snapshot(store, *, strip_sessions=True):
         state = state | {"user_sessions": {}, "admin_sessions": {}}
     skipped = {LC.REDIS_KEY, LC.ONLINE_KEY, LC.USER_ONLINE_KEY, LC.ADMIN_ONLINE_KEY}
     kv = {key: store.get(key) for key in sorted(store.keys()) if key not in skipped and VALID_KEY.fullmatch(key)}
+    if strip_sessions and "autocvat_qr:archive_jobs_history" in kv:
+        history = kv["autocvat_qr:archive_jobs_history"] or []
+        kv["autocvat_qr:archive_jobs_history"] = [
+            {key: value for key, value in job.items() if key not in ("chunks", "sha256")}
+            for job in history if job["status"] in ("downloaded", "succeeded", "failed", "unknown")
+        ]
     logs = {key: store.read_log(key) for key in sorted(store.log_keys()) if VALID_KEY.fullmatch(key)}
     return {"state": state, "kv": kv, "logs": logs}
 
@@ -134,7 +140,7 @@ def _checked_database(archive):
     return snapshot
 
 
-def import_archive(root, content):
+def import_archive(root, content, *, detailed=False):
     from autocvat.services import landing_core as LC
 
     if len(content) > MAX_ZIP_BYTES:
@@ -180,16 +186,21 @@ def import_archive(root, content):
                 image_path = folder / "images" / stored
                 if not image_path.is_file() or hashlib.sha256(image_path.read_bytes()).hexdigest() != image.get("sha256"):
                     raise ValueError("Ảnh trong bản sao không khớp mã kiểm tra.")
-        copied = added_logs = 0
+        copied = added_logs = added_keys = 0
+        for group in groups:
+            if not root.joinpath(*group[:2]).resolve().is_relative_to(root.resolve()):
+                raise ValueError("Thư mục dữ liệu nằm ngoài vùng lưu trữ.")
         with LC._lock:
             store = LC.STORE
             current = store.load()
             before = len(current["users"]) + len(current["admin_keys"])
+            before_roles = len(current["custom_roles"])
             _state_additions(current, snapshot["state"])
             store.save(current)
             for key, value in snapshot["kv"].items():
                 if key != LC.REDIS_KEY and store.get(key) is None:
                     store.put(key, value)
+                    added_keys += 1
             recent_log_fields = {LC.QR_LOG_ARCHIVE: "log", LC.LANDING_LOG_ARCHIVE: "landing_log"}
             for key, field in recent_log_fields.items():
                 incoming = snapshot["logs"].get(key, []) + snapshot["state"].get(field, [])
@@ -202,13 +213,16 @@ def import_archive(root, content):
                 if destination.exists() or destination.is_symlink():
                     continue
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                if not destination.parent.resolve().is_relative_to(root.resolve()):
-                    raise ValueError("Thư mục dữ liệu nằm ngoài vùng lưu trữ.")
                 Path(staging, *group).rename(destination)
                 copied += 1
     LC.updates.publish("state", "team", "cms", "studio", "audit", "feedback", "scoring_queue")
-    return {"accounts": len(current["users"]) + len(current["admin_keys"]) - before,
-            "logs": added_logs, "data_groups": copied}
+    result = {"accounts": len(current["users"]) + len(current["admin_keys"]) - before,
+              "logs": added_logs, "data_groups": copied}
+    if detailed:
+        result["data_keys"] = added_keys
+        result["roles"] = len(current["custom_roles"]) - before_roles
+        result["total_changes"] = sum(result.values())
+    return result
 
 
 def backup(root, *, force=False):
@@ -266,24 +280,26 @@ def read_backup():
 def diagnostics(root):
     import os
     from autocvat.services import landing_core as LC
+    from autocvat.services import service_health
 
-    def probe(store):
-        started = time.perf_counter()
-        try:
-            store.ping()
-            status = "ok"
-        except Exception:
-            status = "error"
-        return {"provider": store.name, "status": status, "ms": round((time.perf_counter() - started) * 1000)}
-
-    primary = probe(LC.STORE)
+    started = time.perf_counter()
+    primary = service_health.probe(LC.STORE)
     redis = getattr(LC.STORE, "previous", None) if LC.STORE.name == "turso" else None
     backup_state = {"status": "unconfigured"}
     if getattr(redis, "name", "") == "redis":
-        backup_state = probe(redis)
+        backup_state = service_health.probe(redis)
         if backup_state["status"] == "ok":
-            last = redis.get(BACKUP_POINTER) or {}
+            try:
+                last = redis.get(BACKUP_POINTER) or {}
+            except Exception:
+                last = {}
+                backup_state["status"] = "error"
             backup_state |= {"last_at": last.get("time"), "size": last.get("size")}
+    volumes = shutil.disk_usage(root)
+    usage, hosting = service_health.collect(LC.STORE, redis if getattr(redis, "name", "") == "redis" else None)
     return {"database": primary, "backup": backup_state, "backup_interval_seconds": BACKUP_SECONDS,
-            "server": {"cpu_count": os.cpu_count(), "free_bytes": shutil.disk_usage(root).free},
+            "server": {"cpu_count": os.cpu_count(), "free_bytes": volumes.free, "used_bytes": volumes.used,
+                       "total_bytes": volumes.total, "uptime_seconds": max(0, round(time.time() - service_health.STARTED))},
+            "diagnostic_ms": round((time.perf_counter() - started) * 1000),
+            "usage": usage, "hosting": hosting,
             "turso_configured": bool(os.environ.get("TURSO_DATABASE_URL") and os.environ.get("TURSO_AUTH_TOKEN"))}

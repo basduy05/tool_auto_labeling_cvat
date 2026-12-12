@@ -625,6 +625,17 @@
   .cms-ann-info { flex: 1; min-width: 200px; }
   .cms-ann-title { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .cms-ann-body { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; line-height: 1.45; }
+  .system-detail { display: grid; gap: 12px; margin-top: 12px; }
+  .system-detail p { margin: 4px 0; }
+  .system-metrics { border-collapse: collapse; width: 100%; }
+  .system-metrics :is(td, th) { padding: 6px 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  .system-metrics .near-limit { background: #fef3c7; font-weight: 800; }
+  .system-metrics .at-limit { background: #fee2e2; font-weight: 800; }
+  .archive-history { display: grid; gap: 8px; margin-top: 10px; }
+  .archive-job { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 2px solid var(--ink); padding: 9px 10px; border-radius: 4px; }
+  .archive-job p { margin: 3px 0; overflow-wrap: anywhere; }
+  .archive-job button { flex: none; }
+  .archive-job .archive-status { margin-inline-start: 6px; }
   .cms-member-row {
     display: grid; grid-template-columns: 1.1fr .8fr; gap: 8px; align-items: center;
     padding: 8px; border: 1.5px solid #cbd5e1; border-radius: 4px; background: #fffdf7;
@@ -747,7 +758,7 @@
     .pie-svg { max-width: 240px; height: 186px; }
   }
 </style>
-<link rel="stylesheet" href="/static/interface-controls.css?v=9">
+<link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/page-transition.css?v=4">
 <script src="/static/page-transition.js?v=8"></script>
 </head>
@@ -1246,6 +1257,14 @@
                 <option value="warn">Lưu ý quan trọng</option>
               </select>
             </div>
+            <label>Mẫu thông báo
+              <select class="input" id="cms-ann-template">
+                <option value="">Chọn mẫu để chỉnh sửa trước khi đăng</option>
+                <option value="access">Đăng nhập trên nhiều thiết bị</option>
+                <option value="demo">Bộ dữ liệu mẫu BDD10</option>
+                <option value="report">Gửi báo lỗi có thông tin đầy đủ</option>
+              </select>
+            </label>
             <div class="row">
               <textarea class="input" id="cms-ann-body" rows="2" maxlength="500" placeholder="Nội dung chi tiết thông báo..." style="resize:vertical;font-size:13.5px"></textarea>
               <button class="btn btn-primary btn-sm" type="submit" style="white-space:nowrap;align-self:stretch"><i data-ic="plus"></i> Đăng thông báo</button>
@@ -1381,17 +1400,27 @@
             <div class="kpi"><b id="system-be-probe">—</b><span>API · Thời gian phản hồi</span></div>
           </div>
           <p class="key-meta" id="system-probe-status" role="status"></p>
+          <div class="system-detail" id="system-usage"></div>
         </div>
         <div class="card">
           <div class="card-title"><i data-ic="download"></i> Sao lưu &amp; nhập dữ liệu</div>
           <p class="key-meta" id="system-backup-status"></p>
           <div class="filter-inputs">
-            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-download">Tải dữ liệu ZIP</button>
-            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-backup" hidden>Tải bản sao Upstash</button>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-download">Tạo bản ZIP</button>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-system-backup" hidden>Chuẩn bị bản sao Upstash</button>
             <button class="btn btn-primary btn-sm" type="button" id="btn-system-import">Nhập dữ liệu ZIP</button>
             <input type="file" id="system-archive-file" accept=".zip,application/zip" hidden>
           </div>
           <p class="key-meta" id="system-archive-status" role="status">Nhập ZIP sẽ bổ sung tài khoản, nhật ký và nhóm dữ liệu chưa có.</p>
+          <div class="card-head-row" style="margin-top:12px">
+            <div class="card-title" style="margin:0"><i data-ic="scroll"></i> Lịch sử xuất &amp; nhập ZIP</div>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-archive-refresh">Tải lại</button>
+          </div>
+          <div class="archive-history" id="archive-history"></div>
+          <div class="card-head-row" style="margin-top:10px">
+            <small class="key-meta" id="archive-page-label"></small>
+            <div class="filter-inputs"><button type="button" class="btn btn-secondary btn-sm" id="archive-prev">Trước</button><button type="button" class="btn btn-secondary btn-sm" id="archive-next">Sau</button></div>
+          </div>
         </div>
       </div>
     </div>
@@ -1879,9 +1908,46 @@
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('is-active', b.dataset.atab === name));
     document.querySelectorAll('[data-apane]').forEach(p => { p.hidden = p.dataset.apane !== name; });
     loadVisibleLog();
-    if (name === 'system') refreshSystemHealth();
+    if (name === 'system') { void refreshSystemHealth(); void loadArchiveJobs(); }
   }
   document.querySelectorAll('[data-atab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.atab)));
+  const numberText = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+  const fmtMetric = (value, unit) => {
+    if (value == null) return '—';
+    if (unit !== 'bytes') return numberText.format(value);
+    const level = [1e9, 1e6, 1e3, 1].find(limit => value >= limit) || 1;
+    const suffix = { 1e9: 'GB', 1e6: 'MB', 1e3: 'KB', 1: 'B' };
+    return `${numberText.format(value / level)} ${suffix[level]}`;
+  };
+  const fmtStamp = value => value ? new Date(value * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';
+
+  function paintUsage(data) {
+    const storeName = { redis: 'Upstash Redis', turso: 'Turso', file: 'Tệp cục bộ', tmp: 'Tệp tạm' };
+    const states = [data.database, data.backup].filter(item => item.provider);
+    const health = states.map(item => {
+      const m = item.observed;
+      if (!m) return `<p><b>${esc(storeName[item.provider] || item.provider)}</b> · ${item.status === 'ok' ? 'Đang phản hồi' : 'Gián đoạn'}</p>`;
+      const available = m.samples ? `${numberText.format(100 * m.successful / m.samples)}% (${m.successful}/${m.samples})` : 'Chưa có mẫu';
+      const lastWrite = m.last_write ? `${m.last_write.status === 'ok' ? 'thành công' : 'lỗi'} lúc ${fmtStamp(m.last_write.time)}` : 'chưa quan sát';
+      return `<p><b>${esc(storeName[item.provider] || item.provider)}</b> · ${item.status === 'ok' ? 'Đang phản hồi' : 'Gián đoạn'}</p>
+      <p class="key-meta">Tỷ lệ phản hồi của tối đa 100 lượt gọi gần nhất ${available} · P95 ${fmtMetric(m.p95_ms)} ms · Ghi gần nhất ${lastWrite}</p>
+      <p class="key-meta">Từ lúc máy chủ khởi động · Đọc ${fmtMetric(m.reads)} · Ghi ${fmtMetric(m.writes)} · Tổng lệnh ${fmtMetric(m.commands)} · Lỗi ${fmtMetric(m.errors)}</p>`;
+    }).join('');
+    const quotas = data.usage.map(item => `<section><b>${esc(item.provider)}</b> <small class="key-meta">${esc(item.scope || '')}${item.plan ? ' · ' + esc(item.plan) : ''}</small>
+      ${item.metrics.length ? `<table class="system-metrics"><thead><tr><th>Chỉ số</th><th>Đã dùng</th><th>Hạn mức</th><th>Còn lại</th></tr></thead><tbody>${item.metrics.map(metric => {
+        const ratio = metric.limit && metric.used != null ? metric.used / metric.limit : 0;
+        const level = ratio >= 0.95 ? 'at-limit' : ratio >= 0.8 ? 'near-limit' : '';
+        return `<tr class="${level}"><td>${esc(metric.label)}${level ? ` <small>· ${ratio >= 0.95 ? 'Sắp hết hoặc đã hết' : 'Gần hạn mức'}</small>` : ''}</td><td>${fmtMetric(metric.used, metric.unit)}</td><td>${fmtMetric(metric.limit, metric.unit)}</td><td>${fmtMetric(metric.remaining, metric.unit)}</td></tr>`;
+      }).join('')}</tbody></table>` : ''}${item.note ? `<p class="key-meta">${esc(item.note)}</p>` : ''}</section>`).join('');
+    const hf = data.hosting;
+    const quota = hf.gpu_quota;
+    const hosting = hf.configured ? `<p><b>Hugging Face Spaces</b> · ${esc(hf.stage || 'Chưa đọc được trạng thái')} · ${esc(hf.hardware || '—')}</p>
+      <p class="key-meta">${quota ? `ZeroGPU của tài khoản dùng token kiểm tra · còn ${fmtMetric(quota.remaining)} / ${fmtMetric(quota.limit)} giây${quota.resets_at ? ` · đặt lại ${fmtStamp(Date.parse(quota.resets_at) / 1000)}` : ''}${quota.remaining <= quota.limit * 0.2 ? ' · Gần hạn mức' : ''}`
+      : hf.metrics_error ? 'Chưa đọc được hạn mức từ Hugging Face. Kiểm tra kết nối và quyền của HF_USAGE_TOKEN.'
+      : 'Chưa có số dư ZeroGPU của tài khoản. Thiết lập HF_USAGE_TOKEN nếu muốn đọc chỉ số này.'}</p>` : '';
+    $('system-usage').innerHTML = `<section>${health}</section>${quotas}${hosting ? `<section>${hosting}</section>` : ''}`;
+  }
+
   async function refreshSystemHealth() {
     const button = $('btn-system-probe');
     if (button.disabled || current?.you_role !== 'owner') return;
@@ -1891,43 +1957,78 @@
     try {
       const data = await api('/api/admin/system/health');
       const nav = performance.getEntriesByType('navigation')[0];
-      $('system-db-probe').textContent = data.database.provider + ' · ' + (data.database.status === 'ok' ? data.database.ms + ' ms' : 'Có lỗi');
-      $('system-server-probe').textContent = data.server.cpu_count + ' CPU';
+      $('system-db-probe').textContent = data.database.status === 'ok' ? 'Đang phản hồi · ' + data.database.ms + ' ms' : 'Gián đoạn';
+      $('system-server-probe').textContent = 'Đang chạy · ' + fmtMetric(data.server.uptime_seconds / 60) + ' phút';
       $('system-fe-probe').textContent = nav?.domContentLoadedEventEnd ? Math.round(nav.domContentLoadedEventEnd) + ' ms' : '—';
-      $('system-be-probe').textContent = Math.round(performance.now() - started) + ' ms';
-      $('system-probe-status').textContent = 'Dung lượng trống ' + (data.server.free_bytes / 1024 ** 3).toFixed(1) + ' GB';
+      $('system-be-probe').textContent = 'HTTP 200 · ' + Math.round(performance.now() - started) + ' ms';
+      $('system-probe-status').textContent = `Phân vùng ổ đĩa chứa thư mục AutoCVAT trên máy chủ · Trống ${fmtMetric(data.server.free_bytes, 'bytes')} / ${fmtMetric(data.server.total_bytes, 'bytes')} · Máy chủ báo ${data.server.cpu_count ?? '—'} CPU logic`;
       $('system-backup-status').textContent = data.backup.last_at
         ? 'Upstash · Sao lưu gần nhất ' + new Date(data.backup.last_at * 1000).toLocaleString('vi-VN')
         : data.turso_configured ? 'Turso đang là DB chính. Chưa có bản sao Upstash.' : 'Chưa cấu hình Turso. Hệ thống đang dùng ' + data.database.provider + ' làm DB chính.';
       $('btn-system-backup').hidden = !data.backup.last_at;
+      paintUsage(data);
     } catch (error) {
       $('system-probe-status').textContent = error.message;
+      $('system-db-probe').textContent = 'Chưa xác minh';
+      $('system-be-probe').textContent = error.status ? `HTTP ${error.status}` : 'Mất kết nối';
+      $('system-usage').replaceChildren();
     } finally {
       button.disabled = false;
     }
   }
   $('btn-system-probe').onclick = refreshSystemHealth;
-  async function downloadSystemArchive(button, source) {
-    button.disabled = true;
-    $('system-archive-status').textContent = 'Đang chuẩn bị bản ZIP…';
+  let archivePage = 1;
+  let archiveRefreshTimer;
+  let archiveResponse = 0;
+  const archiveStates = { uploading: 'Đang nhận tệp', queued: 'Đang chờ', running: 'Đang xử lý',
+    ready: 'Sẵn sàng tải', downloaded: 'Đã tải', succeeded: 'Thành công', failed: 'Thất bại', unknown: 'Không rõ' };
+
+  async function loadArchiveJobs(page = archivePage) {
+    clearTimeout(archiveRefreshTimer);
+    if (current?.you_role !== 'owner' || document.querySelector('[data-apane="system"]').hidden) return;
+    const request = ++archiveResponse;
     try {
-      const response = await fetch('/api/admin/system/archive?source=' + source, { cache: 'no-store' });
-      if (!response.ok) throw new Error((await response.json()).error);
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = source === 'backup' ? 'autocvat-upstash.zip' : 'autocvat-system.zip';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      $('system-archive-status').textContent = 'Đã chuẩn bị bản ZIP.';
+      const data = await api('/api/admin/system/archives?page=' + page);
+      if (request !== archiveResponse) return;
+      archivePage = data.page;
+      $('archive-page-label').textContent = `${data.total} yêu cầu · Trang ${data.page}/${data.pages}`;
+      $('archive-prev').disabled = data.page <= 1;
+      $('archive-next').disabled = data.page >= data.pages;
+      $('archive-history').innerHTML = data.jobs.map(job => {
+        const title = job.kind === 'import' ? 'Nhập ZIP hệ thống' : job.source === 'backup' ? 'Xuất bản sao Upstash' : 'Xuất ZIP hệ thống';
+        const state = archiveStates[job.status] || 'Không rõ';
+        const summary = job.changes ? `<p>${job.changes.total_changes} thay đổi · ${job.changes.accounts} tài khoản · ${job.changes.roles ?? 0} vai trò · ${job.changes.logs} dòng log · ${job.changes.data_keys} khoá dữ liệu · ${job.changes.data_groups} nhóm tệp</p>` : '';
+        return `<article class="archive-job"><div><b>${title}</b><span class="role-badge archive-status ${job.status === 'ready' ? 'owner' : ''}">${state}</span>
+          <p class="key-meta">Yêu cầu ${fmtStamp(job.requested_at)}${job.started_at ? ` · Bắt đầu ${fmtStamp(job.started_at)}` : ''}${job.finished_at ? ` · Xong ${fmtStamp(job.finished_at)}` : ''}${job.duration_ms != null ? ` · Xử lý ${fmtMetric(job.duration_ms)} ms` : ''}</p>
+          ${job.status === 'ready' ? `<p class="key-meta">Tải được từ ${fmtStamp(job.finished_at)} đến khi tải xong · ${fmtMetric(job.size, 'bytes')}</p>` : ''}
+          ${job.downloaded_at ? `<p class="key-meta">Đã tải ${fmtStamp(job.downloaded_at)} · Khả dụng từ ${fmtStamp(job.finished_at)}</p>` : ''}
+          ${summary}${job.error ? `<p class="key-meta">${esc(job.error)}</p>` : ''}</div>
+          ${job.status === 'ready' ? `<button type="button" class="btn btn-primary btn-sm" data-archive-download="${esc(job.id)}">Tải ZIP</button>` : ''}</article>`;
+      }).join('') || '<p class="key-meta">Chưa có yêu cầu nào.</p>';
+      if (data.active) archiveRefreshTimer = setTimeout(loadArchiveJobs, 5000);
+    } catch (error) {
+      $('archive-page-label').textContent = error.message;
+    }
+  }
+  $('btn-archive-refresh').onclick = () => loadArchiveJobs();
+  $('archive-prev').onclick = () => loadArchiveJobs(archivePage - 1);
+  $('archive-next').onclick = () => loadArchiveJobs(archivePage + 1);
+
+  async function requestArchive(button, source) {
+    button.disabled = true;
+    $('system-archive-status').textContent = 'Đang gửi yêu cầu tạo ZIP…';
+    try {
+      await api('/api/admin/system/archives?kind=export&source=' + source, {});
+      $('system-archive-status').textContent = 'Đã xếp hàng. Bạn có thể rời trang và quay lại tải ZIP trong Lịch sử.';
+      void loadArchiveJobs(1);
     } catch (error) {
       $('system-archive-status').textContent = error.message;
     } finally {
       button.disabled = false;
     }
   }
-  $('btn-system-download').onclick = event => downloadSystemArchive(event.currentTarget, 'current');
-  $('btn-system-backup').onclick = event => downloadSystemArchive(event.currentTarget, 'backup');
+  $('btn-system-download').onclick = event => requestArchive(event.currentTarget, 'current');
+  $('btn-system-backup').onclick = event => requestArchive(event.currentTarget, 'backup');
   $('btn-system-import').onclick = () => $('system-archive-file').click();
   $('system-archive-file').onchange = async event => {
     const input = event.currentTarget;
@@ -1937,14 +2038,41 @@
     button.disabled = true;
     $('system-archive-status').textContent = 'Đang kiểm tra và nhập dữ liệu…';
     try {
-      const response = await fetch('/api/admin/system/archive', { method: 'POST', body: file });
+      const response = await fetch('/api/admin/system/archives?kind=import', { method: 'POST', body: file });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Chưa nhập được bản ZIP.');
-      $('system-archive-status').textContent = `Đã bổ sung ${data.accounts} tài khoản, ${data.logs} dòng nhật ký và ${data.data_groups} nhóm dữ liệu.`;
+      $('system-archive-status').textContent = 'Đã nhận ZIP. Máy chủ tiếp tục nhập dữ liệu khi bạn rời trang.';
+      void loadArchiveJobs(1);
     } catch (error) {
       $('system-archive-status').textContent = error.message;
     } finally {
       input.value = '';
+      button.disabled = false;
+    }
+  };
+  $('archive-history').onclick = async event => {
+    const button = event.target.closest('[data-archive-download]');
+    if (!button || button.disabled) return;
+    const id = button.dataset.archiveDownload;
+    const path = '/api/admin/system/archives/' + encodeURIComponent(id);
+    button.disabled = true;
+    try {
+      const response = await fetch(path + '/file', { cache: 'no-store' });
+      if (!response.ok) throw new Error((await response.json()).error);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `autocvat-system-${id.slice(0, 8)}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const receipt = await fetch(path + '/received', { method: 'POST', keepalive: true });
+      if (!receipt.ok) throw new Error((await receipt.json()).error || 'Chưa lưu được xác nhận tải ZIP.');
+      $('system-archive-status').textContent = 'Đã tải ZIP. Lịch sử được giữ lại.';
+      void loadArchiveJobs();
+    } catch (error) {
+      $('system-archive-status').textContent = error.message;
       button.disabled = false;
     }
   };
@@ -2155,6 +2283,12 @@
         const viewBtn = !k.user_id || isOwner ? `<button class="btn btn-secondary btn-sm" type="button" data-kview="${esc(k.id)}">${acvIcon('eye')} Xem</button>` : '';
         const logBtn = isOwner ? `<button class="btn btn-secondary btn-sm" type="button" data-klog="${esc(k.id)}">${acvIcon('scroll')} Log</button>` : '';
         const studioChk = isOwner && !k.user_id ? `<label class="studio-vis-chk" title="Hiện Admin này trong cột Thành viên ở Studio"><input type="checkbox" data-kstudio="${esc(k.id)}" ${k.show_in_studio ? 'checked' : ''}> Studio</label>` : '';
+        const deviceMode = k.multi_device_admin === true ? 'allow' : k.multi_device_admin === false ? 'single' : 'default';
+        const devices = isOwner ? `<select class="input role-sel" data-kdevices="${esc(k.id)}" data-mode="${deviceMode}" aria-label="Số thiết bị đăng nhập của ${esc(k.label)}" title="Thiết bị đăng nhập">
+          <option value="default" ${deviceMode === 'default' ? 'selected' : ''}>${k.multi_device_login ? 'Mặc định · Nhiều thiết bị' : 'Mặc định · Một thiết bị'}</option>
+          <option value="allow" ${deviceMode === 'allow' ? 'selected' : ''}>Nhiều thiết bị</option>
+          <option value="single" ${deviceMode === 'single' ? 'selected' : ''}>Một thiết bị</option>
+        </select>` : '';
         const avtHtml = k.avatar
           ? `<span class="avt"><img src="${esc(k.avatar)}" alt=""></span>`
           : `<span class="avt">${esc((k.label || 'A').slice(0, 2).toUpperCase())}</span>`;
@@ -2170,6 +2304,7 @@
             </div>
             <div class="key-actions">
               ${studioChk}
+              ${devices}
               ${logBtn}
               ${viewBtn}
               ${roleCtrl}
@@ -2186,6 +2321,25 @@
           syncAdminPresence();
           toast(show ? 'Đã bật hiển thị Admin này trên Studio' : 'Đã ẩn Admin này khỏi Studio');
         } catch (err) { chk.checked = !show; toast('Lỗi: ' + err.message); }
+      });
+      $('keys').querySelectorAll('[data-kdevices]').forEach(select => select.onchange = async () => {
+        const mode = select.value;
+        select.disabled = true;
+        try {
+          const result = await api('/api/admin/account-multi-device', { id: select.dataset.kdevices, mode });
+          const key = current?.keys.find(row => row.id === select.dataset.kdevices);
+          if (key) Object.assign(key, result);
+          select.dataset.mode = mode;
+          select.options[0].text = result.multi_device_login && mode === 'default' ? 'Mặc định · Nhiều thiết bị' : 'Theo mặc định';
+          select.blur();
+          toast('Đã lưu tuỳ chọn đăng nhập');
+          void refresh();
+        } catch (error) {
+          select.value = select.dataset.mode;
+          toast('Lỗi: ' + error.message);
+        } finally {
+          select.disabled = false;
+        }
       });
       $('keys').querySelectorAll('[data-klog]').forEach(b => b.onclick = () => {
         const item = (current.keys || []).find(x => x.id === b.dataset.klog);
@@ -2305,9 +2459,10 @@
             return;
           }
           try {
-            await api('/api/admin/user-update', { id, role });
+            const result = await api('/api/admin/user-update', { id, role });
             sel.blur();
-            await refresh();
+            applyUserUpdate(result.user);
+            void refresh();
             toast('Đã cập nhật phân quyền tài khoản');
           } catch (err) { sel.value = prev; toast('Lỗi: ' + err.message); }
         });
@@ -2976,19 +3131,32 @@
   if ($('audit-role-filter')) $('audit-role-filter').addEventListener('change', (e) => { auditRoleFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
   if ($('audit-search-filter')) $('audit-search-filter').addEventListener('input', (e) => { auditSearchFilter = e.target.value; clearTimeout(filterTimer); filterTimer = setTimeout(() => loadLog('audit'), 180); });
 
-  let adminStateRequest = 0;
-  let adminStateApplied = 0;
-  async function refresh() {
-    const request = ++adminStateRequest;
-    try {
-      const state = await api('/api/admin/state?view=compact');
-      if (request < adminStateApplied) return;
-      adminStateApplied = request;
-      paint(state);
-    } catch (e) { /* bỏ qua */ }
+  let adminStateRefresh = null;
+  let adminStateVersion = 0;
+  let adminStateDirty = false;
+  function applyUserUpdate(user) {
+    if (!current || !user) return;
+    adminStateVersion++;
+    const existing = current.users.find(row => row.id === user.id);
+    if (existing) Object.assign(existing, user);
+    const admin = current.keys.find(row => row.user_id === user.id);
+    if (admin) Object.assign(admin, { label: user.name, avatar: user.avatar, role: user.admin_role });
+    paint(current);
+  }
+  function refresh() {
+    if (adminStateRefresh) return adminStateRefresh;
+    adminStateDirty = false;
+    const version = adminStateVersion;
+    adminStateRefresh = api('/api/admin/state?view=compact').then(state => {
+      if (version === adminStateVersion) paint(state);
+    }).catch(() => {}).finally(() => {
+      adminStateRefresh = null;
+      if ((adminStateDirty || version !== adminStateVersion) && current) void refresh();
+    });
+    return adminStateRefresh;
   }
   async function update(body, msg) {
-    try { await api('/api/admin/state?view=compact', body); await refresh(); toast(msg); }
+    try { await api('/api/admin/state?view=compact', body); toast(msg); void refresh(); }
     catch (e) { toast('Lỗi: ' + e.message); refresh(); }
   }
 
@@ -3004,7 +3172,10 @@
           if (!$('btn-logout').disabled) endAdminSession();
           return;
         }
-        if (!changes || ['state', 'roles', 'team', 'cms', 'qr', 'landing', 'landing_presence'].some(topic => changes.has(topic))) refresh();
+        if (!changes || ['state', 'roles', 'team', 'cms', 'qr', 'landing', 'landing_presence'].some(topic => changes.has(topic))) {
+          adminStateDirty = true;
+          void refresh();
+        }
         if (!changes || changes.has('presence')) syncAdminPresence();
         loadVisibleLog(changes);
         if (logAccount && !$('modal-account-log').hidden && (!changes || changes.has('account'))) loadLog('account', logPages.get('account') || 1);
@@ -3435,6 +3606,8 @@
   };
   if ($('adm-settings-form')) $('adm-settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const save = e.target.querySelector('button[type="submit"]');
+    if (save.disabled) return;
     const nameInput = $('adm-display-name');
     const displayName = nameInput && !nameInput.readOnly ? nameInput.value.trim() : '';
     if (nameInput && !nameInput.readOnly && !displayName) return toast('Tên hiển thị không được để trống');
@@ -3443,6 +3616,8 @@
     const curPw = $('adm-cur-pw').value, newPw = $('adm-new-pw').value;
     if (newPw && newPw.length < 6) return toast('Mật khẩu mới cần ít nhất 6 ký tự');
     if (newPw && !curPw) return toast('Cần nhập mật khẩu hiện tại để đổi mật khẩu');
+    save.disabled = true;
+    $('adm-settings-msg').textContent = 'Đang lưu…';
     try {
       const payload = { avatar: pickedAdmAvt, quote: quoteVal };
       if (displayName) payload.name = displayName;
@@ -3458,12 +3633,25 @@
         return toast('Lỗi: ' + (d.error || 'Không thể lưu'));
       }
       $('adm-cur-pw').value = ''; $('adm-new-pw').value = ''; $('adm-avt-file').value = '';
-      await refresh();
+      if (current && d.user) {
+        adminStateVersion++;
+        const fields = { name: 'you', avatar: 'you_avatar', recent_avatars: 'you_recent_avatars', quote: 'you_quote' };
+        for (const [field, target] of Object.entries(fields)) {
+          if (field in d.user) current[target] = d.user[field];
+        }
+        paint(current);
+      }
+      if (d.changed) void refresh();
       renderAdmRecentAvts();
       renderAvtPicker('adm-avt-picker', pickedAdmAvt, u => { pickedAdmAvt = u; renderAdmRecentAvts(); });
       if ($('adm-settings-msg')) { $('adm-settings-msg').style.color = '#047857'; $('adm-settings-msg').textContent = 'Đã lưu cài đặt tài khoản thành công!'; }
       toast('Đã lưu cài đặt tài khoản');
-    } catch (err) { toast('Lỗi: ' + err.message); }
+    } catch (err) {
+      $('adm-settings-msg').textContent = err.message;
+      toast('Lỗi: ' + err.message);
+    } finally {
+      save.disabled = false;
+    }
   });
 
   function paintEditUserAvatar() {
@@ -3533,9 +3721,10 @@
     save.disabled = $('ue-cancel').disabled = true;
     $('ue-msg').textContent = '';
     try {
-      await api('/api/admin/user-update', body);
+      const result = await api('/api/admin/user-update', body);
       editUserModal.close();
-      await refresh();
+      applyUserUpdate(result.user);
+      void refresh();
       $('studio-users').querySelector(`[data-uedit="${CSS.escape(body.id)}"]`)?.focus();
       toast('Đã cập nhật tài khoản ' + name);
     } catch (err) {
@@ -4131,6 +4320,20 @@
     });
   }
 
+  const announcementTemplates = {
+    access: ['Đăng nhập trên nhiều thiết bị', 'Nếu tài khoản dùng chế độ một thiết bị, khi đăng nhập ở máy mới bạn sẽ được hỏi có muốn chuyển phiên sang máy này không. Tài khoản có quyền đăng nhập nhiều thiết bị có thể giữ các phiên cùng lúc.', 'info'],
+    demo: ['Dùng thử Studio với bộ mẫu BDD10', 'Bộ mẫu có 20 ảnh kèm nhãn CVAT XML. Vào Nhập dữ liệu → Tiếp tục bộ dữ liệu đã có, chọn autocvat-bdd10-demo rồi mở bộ dữ liệu để thử chấm điểm và duyệt nhãn.', 'success'],
+    report: ['Cách gửi báo lỗi trên Studio', 'Khi gặp lỗi, mở menu tài khoản → Báo lỗi → Mẫu báo lỗi. Bổ sung các bước tái hiện và kết quả bạn mong đợi, sau đó gửi để nhóm có thể kiểm tra.', 'info'],
+  };
+  $('cms-ann-template').onchange = event => {
+    const draft = announcementTemplates[event.target.value];
+    if (!draft) return;
+    $('cms-ann-title').value = draft[0];
+    $('cms-ann-body').value = draft[1];
+    $('cms-ann-level').value = draft[2];
+    event.target.value = '';
+    $('cms-ann-title').focus();
+  };
   if ($('cms-ann-form')) {
     $('cms-ann-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -4223,21 +4426,34 @@
     document.body.appendChild(admHoverCard);
     return admHoverCard;
   }
-  function openAdmAvatarLightbox(p) {
+  function openAdmAvatarLightbox(p, host = document.body) {
     const old = $('modal-avt-preview'); if (old) old.remove();
     const bg = document.createElement('div');
     bg.id = 'modal-avt-preview'; bg.className = 'modal-backdrop'; bg.style.zIndex = '998';
     const avt = p.avatar ? `<img src="${esc(p.avatar)}" alt="${esc(p.name)}">` : esc((p.name || '?').slice(0, 2).toUpperCase());
     bg.innerHTML = `<div class="modal-box" style="width:min(380px,100%);text-align:center"><div class="modal-head"><h3>${esc(p.name)}</h3><button class="btn btn-secondary btn-sm" type="button" id="btn-close-avt-lb">Đóng</button></div><div class="avt-lightbox-img">${avt}</div><div style="margin-top:12px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap"><span class="phc-role">${esc(p.role_label || 'Thành viên')}</span><span class="phc-lvl-badge">LV.${Number(p.level || 1)} · ${esc(p.level_title || 'Tân binh')}</span></div>${p.quote ? `<div class="phc-quote" style="text-align:left;margin-top:10px">${P_QUOTE_IC}<span>${esc(p.quote)}</span></div>` : ''}</div>`;
-    document.body.appendChild(bg);
-    const closeLb = () => bg.remove();
+    host.appendChild(bg);
+    const closeLb = () => {
+      bg.remove();
+      document.removeEventListener('keydown', onEsc);
+    };
+    const onEsc = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      closeLb();
+    };
     $('btn-close-avt-lb').onclick = closeLb;
     bg.addEventListener('click', (e) => { if (e.target === bg) closeLb(); });
+    document.addEventListener('keydown', onEsc);
+    $('btn-close-avt-lb').focus({ preventScroll: true });
   }
   function showAdmHoverCard(p, anchorEl) {
-    if (anchorEl.closest('.is-manual-compact, .presence-dialog')) return;
+    const dialog = anchorEl.closest('.presence-dialog');
+    if (!dialog && anchorEl.closest('.is-manual-compact')) return;
     clearTimeout(admHoverHideT);
     const card = ensureAdmHoverCard();
+    const host = dialog || document.body;
+    if (card.parentNode !== host) host.appendChild(card);
     const fx = pPickFx(p.id || p.name);
     const avt = p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : esc((p.name || '?').slice(0, 2).toUpperCase());
     const dotCls = p.online ? 'online pulse' : 'offline';
@@ -4256,12 +4472,14 @@
     const lastHtml = p.last_action ? `<div class="phc-last">Gần nhất: <b>${esc(p.last_action)}</b>${lsBadge}${p.last_action_t ? ` · ${esc(p.last_action_t.slice(11, 16))}` : ''}</div>` : `<div class="phc-last">Tham gia: <b>${esc(joinedDay)}</b></div>`;
     card.innerHTML = `<div class="phc-banner ${fx}">${fx === 'fx-geo' ? P_GEO_SVG : ''}</div><div class="phc-body"><div class="phc-top"><div class="phc-avt" title="Bấm để xem ảnh đại diện">${avt}</div><span class="phc-status-pill ${p.online ? 'is-on' : ''}"><span class="status-dot ${dotCls}" style="width:8px;height:8px;border-width:1px;box-shadow:none"></span>${p.online ? 'Đang trực tuyến' : 'Ngoại tuyến'}</span></div><div class="phc-name">${esc(p.name)}</div>${p.username ? `<div class="phc-uname">@${esc(p.username)}</div>` : ''}<div class="phc-badges"><span class="phc-role">${acvIcon(p.is_admin ? 'crown' : 'user')} ${esc(p.role_label || 'Thành viên')}</span><span class="phc-lvl-badge">LV.${lvl} · ${esc(p.level_title || 'Tân binh')}</span></div><div class="phc-exp-wrap"><div class="phc-exp-head"><span>EXP cấp ${lvl}</span><b>${expIn} / ${expNext} (Tổng ${expTotal})</b></div><div class="phc-exp-bar"><i style="width:${expPct}%"></i></div></div>${quoteHtml}<div class="phc-stats"><div class="phc-stat"><b>${esc(timeVal)}</b><span>${timeLbl}</span></div><div class="phc-stat"><b>${Number(p.action_count || 0)}</b><span>Thao tác Studio</span></div><div class="phc-stat"><b>${draftsCvat}</b><span>Bản nháp / CVAT</span></div><div class="phc-stat"><b>${esc(fourthVal)}</b><span>${fourthLbl}</span></div></div>${lastHtml}</div>`;
     const avtEl = card.querySelector('.phc-avt');
-    if (avtEl) avtEl.onclick = (e) => { e.stopPropagation(); openAdmAvatarLightbox(p); };
+    if (avtEl) avtEl.onclick = (e) => { e.stopPropagation(); openAdmAvatarLightbox(p, host); };
     const rect = anchorEl.getBoundingClientRect(), cw = 286, ch = card.offsetHeight || 310;
     let left = rect.left - cw - 8, top = rect.top - 10;
     if (left < 12) { left = Math.min(window.innerWidth - cw - 12, Math.max(12, rect.left)); top = rect.top - ch - 8; if (top < 12) top = rect.bottom + 8; }
     else { top = Math.min(window.innerHeight - ch - 12, Math.max(12, top)); }
-    card.style.left = left + 'px'; card.style.top = top + 'px'; card.classList.add('is-show');
+    card.style.left = Math.max(12, left) + 'px';
+    card.style.top = Math.max(12, Math.min(top, window.innerHeight - ch - 12)) + 'px';
+    card.classList.add('is-show');
   }
   function hideAdmHoverCard() { clearTimeout(admHoverHideT); admHoverHideT = setTimeout(() => { if (admHoverCard) admHoverCard.classList.remove('is-show'); }, 180); }
   let admPresMode = 'online';
@@ -4315,6 +4533,8 @@
       const p = ordered[Number(el.dataset.oidx)]; if (!p) return;
       el.addEventListener('mouseenter', () => showAdmHoverCard(p, el));
       el.addEventListener('mouseleave', hideAdmHoverCard);
+      el.addEventListener('focus', () => showAdmHoverCard(p, el));
+      el.addEventListener('blur', hideAdmHoverCard);
     });
     applyAdmMarquee(list);
   }

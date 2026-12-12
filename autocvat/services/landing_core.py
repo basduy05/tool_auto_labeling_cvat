@@ -39,6 +39,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from autocvat.services import landing_updates as updates
 from autocvat.services.scoring_diagnostics import clean_diagnostics, safe_text
+from autocvat.services.service_health import StoreMeter
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
@@ -413,6 +414,7 @@ class RedisStore:
     def __init__(self, url: str, token: str):
         self.url = url.rstrip("/")
         self.token = token
+        self.meter = StoreMeter()
         self._cache: dict[str, tuple[float, str | None]] = {}
         self._logs: dict[str, tuple[float, list[dict]]] = {}
         self._last_flush: dict[str, float] = {}
@@ -423,8 +425,17 @@ class RedisStore:
             self.url, data=json.dumps(list(args)).encode(), method="POST",
             headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=8) as r:
-            return json.loads(r.read())["result"]
+        started = time.perf_counter()
+        success = False
+        try:
+            with urllib.request.urlopen(req, timeout=8) as r:
+                data = json.loads(r.read())["result"]
+            success = True
+            return data
+        finally:
+            command = args[0]
+            self.meter.record(int(command in ("GET", "MGET", "LRANGE", "LLEN", "SCAN")),
+                              int(command in ("SET", "MSET", "RPUSH", "DEL", "EVAL")), 1, started, success)
 
     def _keys(self):
         cursor = "0"
@@ -683,8 +694,9 @@ def _active_session(sessions: dict, uid: str, now: float) -> tuple[str, dict]:
 
 
 def _multi_device_allowed(st: dict, cookie_name: str, uid: str) -> bool:
-    account = next((u for u in st["users"] if u["id"] == uid), {}) if cookie_name == USER_COOKIE else {}
-    return account.get("multi_device_login", st.get("multi_device_login", False))
+    field = "users" if cookie_name == USER_COOKIE else "admin_keys"
+    account = next((row for row in st[field] if row["id"] == uid), {})
+    return account.get("multi_device_admin", account.get("multi_device_login", st.get("multi_device_login", False)))
 
 
 def _session_from_cookie(st: dict, cookie_header: str, cookie_name: str) -> dict | None:
@@ -2492,7 +2504,8 @@ class Handler(BaseHTTPRequestHandler):
                             "tribute_views": int(usr.get("tribute_views") or 0),
                             "onboarding_done": bool(usr.get("onboarding_done_at")), "tips_reset_epoch": tips_ep,
                             "setup_progress": _profile_setup_progress(usr),
-                            "can_set_multi_device": created_by_admin and bool(usr.get("onboarding_done_at")),
+                            "can_set_multi_device": created_by_admin and bool(usr.get("onboarding_done_at")) and "multi_device_admin" not in usr,
+                            "multi_device_managed": "multi_device_admin" in usr,
                             "multi_device_login": _multi_device_allowed(st_m, USER_COOKIE, usr["id"]),
                         },
                     })
@@ -2553,14 +2566,14 @@ class Handler(BaseHTTPRequestHandler):
             now = time.time()
             with _lock:
                 st = STORE.load()
-                online_list = get_online(now)
-                team = load_team()
-                t_rev = team_rev(team)
             who_info = resolve_admin_caller(st, self.headers.get("Cookie") or "")
             if not who_info:
                 if not admin_configured(st):
                     return self._json({"error": "setup", "setup": True}, 401)
                 return self._json({"error": "Sai admin key"}, 401)
+            online_list = get_online(now)
+            team = load_team()
+            t_rev = team_rev(team)
             adm_pres = updates.online("admin", STORE.get(ADMIN_ONLINE_KEY), now)
             is_owner = who_info.get("role") == "owner"
             keys_out = []
@@ -2580,6 +2593,8 @@ class Handler(BaseHTTPRequestHandler):
                     "last_seen": last if last > 0 else None,
                     "avatar": k.get("avatar") or "",
                     "show_in_studio": bool(k.get("show_in_studio")),
+                    "multi_device_admin": k.get("multi_device_admin"),
+                    "multi_device_login": _multi_device_allowed(st, ADMIN_COOKIE, k["id"]),
                     "tracking_enabled": k.get("tracking_enabled", True),
                     "history": list(k.get("history") or [])[::-1] if is_owner and not compact else [],
                 }
@@ -2599,11 +2614,14 @@ class Handler(BaseHTTPRequestHandler):
                         "role": role, "is_me": "u_" + u["id"] == who_info["id"],
                         "online": is_online, "online_sec": max(0, int(now - float(presence.get("since") or last))) if is_online else 0,
                         "last_seen": last or None, "avatar": u.get("avatar") or "",
+                        "multi_device_admin": u.get("multi_device_admin"),
+                        "multi_device_login": _multi_device_allowed(st, USER_COOKIE, u["id"]),
                     })
             include_logs = is_owner and not compact
             t_logs_out = get_tribute_logs() if include_logs else []
             studio_events, studio_stats = get_studio_analytics() if include_logs else ([], {})
             cms_out = load_cms() if is_owner else {}
+            notice = STORE.get(TEAM_NOTICE_KEY)
             if cms_out:
                 cms_out["tribute"] = tribute_with_team(cms_out["tribute"], team)
             data = public_status(st)
@@ -2615,7 +2633,7 @@ class Handler(BaseHTTPRequestHandler):
                         landing_log=st.get("landing_log", [])[-100:][::-1] if include_logs else [],
                         online_now=len(online_list), online_list=online_list if is_owner else [],
                         team_rev=t_rev,
-                        team_notice=STORE.get(TEAM_NOTICE_KEY) if isinstance(STORE.get(TEAM_NOTICE_KEY), dict) else None,
+                        team_notice=notice if isinstance(notice, dict) else None,
                         site_mode_cfg=st.get("site_mode", "open"),
                         site_open_at_cfg=st.get("site_open_at"),
                         site_note=st.get("site_note", ""),
@@ -2908,6 +2926,8 @@ class Handler(BaseHTTPRequestHandler):
                 usr = get_user_from_cookie(st, ck)
                 adm = get_admin_from_cookie(st, ck)
                 if "multi_device_login" in body:
+                    if usr and "multi_device_admin" in usr:
+                        return self._json({"error": "Admin đang quản lý tuỳ chọn đăng nhập của tài khoản này."}, 403)
                     if not usr or not _admin_created_user(usr) or not usr.get("onboarding_done_at"):
                         return self._json({"error": "Tuỳ chọn này dành cho tài khoản do Admin tạo đã hoàn tất thiết lập."}, 403)
                     if not isinstance(body["multi_device_login"], bool):
@@ -2978,7 +2998,8 @@ class Handler(BaseHTTPRequestHandler):
                                         del st["user_sessions"][token]
                                         revoked.append(token)
                             changes.append("đăng nhập nhiều thiết bị" if enabled else "đăng nhập một thiết bị")
-                    STORE.save(st)
+                    if changes:
+                        STORE.save(st)
                     if revoked:
                         updates.publish(*(updates.session_topic(token) for token in revoked))
                     if changes:
@@ -2986,7 +3007,7 @@ class Handler(BaseHTTPRequestHandler):
                         append_audit(usr["name"], usr.get("role", "annotator"), "Cài đặt tài khoản", ", ".join(changes), now)
                         if profile_changed:
                             append_studio_event(usr["name"], r_lbl, "Cập nhật hồ sơ", ", ".join(changes), "", now, username=usr.get("username") or "", status="ok", user_id=usr["id"])
-                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if profile_changed else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or ""}})
+                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if profile_changed else 0, "user": {"name": usr["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or "", "multi_device_login": _multi_device_allowed(st, USER_COOKIE, usr["id"])}})
                 if adm and adm.get("id") != "env":
                     target = next((k for k in st["admin_keys"] if k["id"] == adm["id"]), None)
                     if not target:
@@ -3029,11 +3050,11 @@ class Handler(BaseHTTPRequestHandler):
                         target["secret"] = seal_key(st, target["id"], new_pw)
                         _append_account_history(target, target.get("label", "Admin"), "Mật khẩu", "Admin tự đổi mật khẩu (Admin Key)", now)
                         changes.append("đổi mật khẩu")
-                    STORE.save(st)
                     if changes:
+                        STORE.save(st)
                         append_audit(target["label"], target.get("role", "owner"), "Cài đặt tài khoản", ", ".join(changes), now)
                         append_studio_event(target["label"], "Quản trị viên", "Cập nhật hồ sơ", ", ".join(changes), "", now, username=_admin_username(target), status="ok")
-                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": target["label"], "avatar": target.get("avatar") or ""}})
+                    return self._json({"ok": True, "changed": bool(changes), "avatar_changed": "đổi avatar" in changes, "exp_gained": EXP_WEIGHTS["Cập nhật hồ sơ"] if changes else 0, "user": {"name": target["label"], "avatar": target.get("avatar") or "", "quote": target.get("quote") or "", "recent_avatars": list(target.get("recent_avatars") or [])[:5]}})
                 return self._json({"error": "Cần đăng nhập để thay đổi cài đặt"}, 401)
         if path in ("/api/logout", "/api/admin/logout"):
             return self._logout(admin_only=path == "/api/admin/logout")
@@ -3070,11 +3091,46 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps({"key": secret}).encode("utf-8"),
                                   "application/json; charset=utf-8", {"Cache-Control": "no-store"})
             is_owner = caller.get("role") == "owner"
-            owner_only = ("state", "tracking", "multi-device-login", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "user-purge", "cms-save")
+            owner_only = ("state", "tracking", "multi-device-login", "account-multi-device", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "user-purge", "cms-save")
             if action in owner_only and not is_owner:
                 return self._json({"error": "Bạn chỉ có quyền chỉnh sửa mục Thành viên"}, 403)
 
             now = time.time()
+            if action == "account-multi-device":
+                account_id = str(body.get("id") or "")
+                mode = body.get("mode")
+                if mode not in ("default", "allow", "single"):
+                    return self._json({"error": "Chế độ đăng nhập không hợp lệ."}, 400)
+                linked = account_id.startswith("u_")
+                cookie = USER_COOKIE if linked else ADMIN_COOKIE
+                uid = account_id[2:] if linked else account_id
+                field = "users" if linked else "admin_keys"
+                target = next((row for row in st[field] if row["id"] == uid), None)
+                if not target or (linked and not user_admin_role(st, target)):
+                    return self._json({"error": "Không tìm thấy tài khoản được cấp quyền Admin."}, 404)
+                flags = {"default": None, "allow": True, "single": False}
+                override = flags[mode]
+                revoked = []
+                if target.get("multi_device_admin") != override:
+                    if override is None:
+                        target.pop("multi_device_admin", None)
+                    else:
+                        target["multi_device_admin"] = override
+                    if not _multi_device_allowed(st, cookie, uid):
+                        sessions = st[SESSION_FIELDS[cookie]]
+                        current = SimpleCookie(self.headers.get("Cookie") or "").get(cookie)
+                        active, _ = _active_session(sessions, uid, now)
+                        preferred = current.value if caller["id"] == account_id and current else active
+                        for token, session in list(sessions.items()):
+                            if session["uid"] == uid and token != preferred:
+                                del sessions[token]
+                                revoked.append(token)
+                    STORE.save(st)
+                    labels = {"default": "Theo mặc định", "allow": "Nhiều thiết bị", "single": "Một thiết bị"}
+                    append_audit(caller["label"], caller["role"], "Đăng nhập nhiều thiết bị", f"{target.get('name') or target.get('label')} · {labels[mode]}", now)
+                    updates.publish("state", *(updates.session_topic(token) for token in revoked))
+                return self._json({"ok": True, "multi_device_admin": override,
+                                   "multi_device_login": _multi_device_allowed(st, cookie, uid)})
             if action == "key-add" and ("user_ids" in body or "user_id" in body):
                 user_ids = body.get("user_ids", [body.get("user_id")])
                 role = body.get("role")
@@ -3271,11 +3327,14 @@ class Handler(BaseHTTPRequestHandler):
                     caller_cookie = USER_COOKIE if caller.get("is_user_admin") else ADMIN_COOKIE
                     preferred = cookies[caller_cookie].value
                     revoked = []
-                    private_overrides = {user["id"] for user in st["users"] if "multi_device_login" in user}
-                    for field in SESSION_FIELDS.values():
+                    overrides = {
+                        "user_sessions": {u["id"] for u in st["users"] if "multi_device_login" in u or "multi_device_admin" in u},
+                        "admin_sessions": {k["id"] for k in st["admin_keys"] if "multi_device_admin" in k},
+                    }
+                    for field in SESSION_FIELDS.values() if not enabled else ():
                         sessions = st[field]
                         excluded = {key: value for key, value in sessions.items()
-                                    if field == "user_sessions" and value["uid"] in private_overrides}
+                                    if value["uid"] in overrides[field]}
                         retained = _retain_one_session({key: value for key, value in sessions.items()
                                                         if key not in excluded}, preferred, now) | excluded
                         revoked.extend(sessions.keys() - retained.keys())
@@ -3557,7 +3616,10 @@ class Handler(BaseHTTPRequestHandler):
                     _append_account_history(target, caller["label"], "Mật khẩu", "Admin đặt lại mật khẩu mới", now)
                     changes.append("đổi mật khẩu")
                 if changes:
+                    STORE.save(st)
                     append_audit(caller["label"], caller["role"], "Sửa tài khoản", f"@{target['username']}: {', '.join(changes)}", now)
+                return self._json({"ok": True, "user": {key: target.get(key) for key in ("id", "name", "role", "avatar")}
+                                   | {"admin_role": user_admin_role(st, target)}})
             elif action == "user-approve":
                 uid = str(body.get("id") or "")
                 target = next((u for u in (st.get("users") or []) if u.get("id") == uid), None)

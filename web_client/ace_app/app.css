@@ -370,7 +370,7 @@ a { color: inherit; text-decoration: none; }
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: min(320px, calc(100vw - 28px));
+  width: min(296px, calc(100vw - 28px));
   background: #fff;
   border: 2px solid var(--ink);
   border-radius: 4px;
@@ -381,7 +381,7 @@ a { color: inherit; text-decoration: none; }
   gap: 8px;
 }
 .profile-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding-bottom: 8px;
   border-bottom: 1.5px dashed #cbd5e1;
   line-height: 1.35;

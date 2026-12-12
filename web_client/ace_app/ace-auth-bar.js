@@ -221,7 +221,7 @@
   const QUOTE_IC = '<svg class="phc-quote-ic" viewBox="0 0 24 18" fill="#fbbf24" stroke="#000" stroke-width="2" stroke-linejoin="round"><path d="M2 16V9.5C2 4.8 4.8 2 9.5 2v3.2C7.2 5.4 6.2 6.8 6.2 9H10v7H2zm12 0V9.5C14 4.8 16.8 2 21.5 2v3.2c-2.3.2-3.3 1.6-3.3 3.8H22v7h-8z"/></svg>';
   const memberHoverTrack = new Map();
 
-  function openAvatarLightbox(p) {
+  function openAvatarLightbox(p, host = document.body) {
     if (window.acvTrack) window.acvTrack('Xem ảnh đại diện', p.name || p.username || 'Thành viên');
     const old = $('modal-avt-preview');
     if (old) old.remove();
@@ -245,16 +245,25 @@
         </div>
         ${p.quote ? `<div class="phc-quote" style="text-align:left;margin-top:10px">${QUOTE_IC}<span>${esc(p.quote)}</span></div>` : ''}
       </div>`;
-    document.body.appendChild(bg);
-    const closeLb = () => bg.remove();
+    host.appendChild(bg);
+    const closeLb = () => {
+      bg.remove();
+      document.removeEventListener('keydown', onEsc);
+    };
+    const onEsc = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      closeLb();
+    };
     $('btn-close-avt-lb').onclick = closeLb;
     bg.addEventListener('click', (e) => { if (e.target === bg) closeLb(); });
-    const onEsc = (e) => { if (e.key === 'Escape') { closeLb(); document.removeEventListener('keydown', onEsc); } };
     document.addEventListener('keydown', onEsc);
+    $('btn-close-avt-lb').focus({ preventScroll: true });
   }
 
   function showHoverCard(p, anchorEl) {
-    if (anchorEl.closest('.is-manual-compact, .presence-dialog')) return;
+    const dialog = anchorEl.closest('.presence-dialog');
+    if (!dialog && anchorEl.closest('.is-manual-compact')) return;
     clearTimeout(hoverHideT);
     const nowMs = Date.now();
     const mKey = p.id || p.name;
@@ -263,6 +272,8 @@
       window.acvTrack('Hover thành viên', p.name || p.username || 'Thành viên');
     }
     const card = ensureHoverCard();
+    const host = dialog || document.body;
+    if (card.parentNode !== host) host.appendChild(card);
     const fx = pickBannerFx(p.id || p.name);
     const avt = p.avatar
       ? `<img src="${esc(p.avatar)}" alt="">`
@@ -323,9 +334,9 @@
         ${lastHtml}
       </div>`;
     const avtEl = card.querySelector('.phc-avt');
-    if (avtEl) avtEl.onclick = (e) => { e.stopPropagation(); openAvatarLightbox(p); };
+    if (avtEl) avtEl.onclick = (e) => { e.stopPropagation(); openAvatarLightbox(p, host); };
     const rect = anchorEl.getBoundingClientRect();
-    const cw = 286;
+    const cw = Math.min(286, window.innerWidth - 24);
     const ch = card.offsetHeight || 310;
     let left = rect.left - cw - 8;
     let top = rect.top - 10;
@@ -336,8 +347,8 @@
     } else {
       top = Math.min(window.innerHeight - ch - 12, Math.max(12, top));
     }
-    card.style.left = left + 'px';
-    card.style.top = top + 'px';
+    card.style.left = Math.max(12, left) + 'px';
+    card.style.top = Math.max(12, Math.min(top, window.innerHeight - ch - 12)) + 'px';
     card.classList.add('is-show');
   }
 
@@ -366,8 +377,35 @@
 
   let authRequest = 0;
   let authApplied = 0;
-  async function syncAuthBar() {
+  let authPending;
+  function paintProfile(user, isAdmin) {
+    const role = user.role_name || (isAdmin ? 'Quản trị viên' : (user.role === 'reviewer' ? 'Người duyệt' : 'Người gán nhãn'));
+    const ico = user.avatar ? `<span class="avt avt-sm"><img src="${esc(user.avatar)}" alt=""></span>`
+      : (window.acvIcon ? window.acvIcon(isAdmin ? 'crown' : 'user') : '');
+    if ($('profile-ico') && $('profile-ico').innerHTML !== ico) $('profile-ico').innerHTML = ico;
+    $('profile-label').textContent = user.name || 'Tài khoản';
+    $('profile-name').textContent = user.name;
+    const username = $('profile-username');
+    username.textContent = user.username ? `@${user.username}` : '';
+    username.hidden = !user.username;
+    $('profile-role').textContent = role;
+    const pill = $('auth-user-pill');
+    if (pill) {
+      pill.hidden = false;
+      pill.innerHTML = (ico ? ico + ' ' : '') + esc(user.name || '');
+    }
+  }
+  function syncAuthBar() {
+    if (authPending?.request === authRequest) return authPending.promise;
     const request = ++authRequest;
+    const promise = loadAuthBar(request).finally(() => {
+      if (authPending?.request === request) authPending = null;
+    });
+    authPending = { request, promise };
+    return promise;
+  }
+
+  async function loadAuthBar(request) {
     const loginBtn = $('nav-login');
     const adminBtn = $('nav-admin');
     const userPill = $('auth-user-pill');
@@ -384,23 +422,7 @@
         if (loginBtn) loginBtn.hidden = true;
         if (profMenu) profMenu.hidden = false;
         if (adminBtn) adminBtn.hidden = !d.is_admin;
-        const roleLabel = d.user.role_name || (d.is_admin ? 'Quản trị viên' : (d.user.role === 'reviewer' ? 'Người duyệt' : 'Người gán nhãn'));
-        const ico = d.user.avatar
-          ? `<span class="avt avt-sm"><img src="${esc(d.user.avatar)}" alt=""></span>`
-          : (window.acvIcon ? window.acvIcon(d.is_admin ? 'crown' : 'user') : '');
-        if ($('profile-ico')) $('profile-ico').innerHTML = ico;
-        if ($('profile-label')) $('profile-label').textContent = d.user.name || 'Tài khoản';
-        if ($('profile-name')) $('profile-name').textContent = d.user.name;
-        const profileUsername = $('profile-username');
-        if (profileUsername) {
-          profileUsername.textContent = d.user.username ? `@${d.user.username}` : '';
-          profileUsername.hidden = !d.user.username;
-        }
-        if ($('profile-role')) $('profile-role').textContent = roleLabel;
-        if (userPill) {
-          userPill.hidden = false;
-          userPill.innerHTML = (ico ? ico + ' ' : '') + esc(d.user.name || '');
-        }
+        paintProfile(d.user, d.is_admin);
         updateQuestBadgesAndCelebrate(d);
         if (d.account_type === 'user' && !d.user.terms_accepted) {
           openFirstLoginTermsModal();
@@ -546,6 +568,8 @@
     if ($('u-avt-file')) $('u-avt-file').value = '';
     $('u-device-option').hidden = setupRequired || !meData?.user?.can_set_multi_device;
     $('u-multi-device').checked = Boolean(meData?.user?.multi_device_login);
+    $('u-device-managed').hidden = setupRequired || !meData?.user?.multi_device_managed;
+    $('u-device-managed').textContent = `Chế độ do Admin đặt · ${meData?.user?.multi_device_login ? 'Nhiều thiết bị' : 'Một thiết bị'}`;
     if ($('u-settings-msg')) { $('u-settings-msg').textContent = ''; $('u-settings-msg').style.color = ''; }
     settingsModal.hidden = false;
     if (setupRequired) lockToSettingsForm();
@@ -591,6 +615,8 @@
       const saveBtn = settingsForm.querySelector('button[type="submit"]');
       savingSettings = true;
       saveBtn.disabled = true;
+      msg.style.color = 'var(--muted)';
+      msg.textContent = 'Đang lưu…';
       try {
         const payload = { quote: quoteVal };
         if (!$('u-device-option').hidden && $('u-multi-device').checked !== Boolean(meData?.user?.multi_device_login)) {
@@ -619,7 +645,13 @@
           msg.textContent = 'Không có thay đổi nào mới.';
         }
         if (d.avatar_changed) avatarSaveNotice = { avatar: d.user?.avatar || '', exp: d.exp_gained || 0 };
-        await syncAuthBar();
+        if (d.user && meData?.user) {
+          authApplied = ++authRequest;
+          Object.assign(meData.user, d.user);
+          paintProfile(meData.user, meData.is_admin);
+        }
+        if (setupRequired) await syncAuthBar();
+        else if (d.changed) void syncAuthBar();
         refreshSetupGuidance();
         renderRecentAvatars();
         renderPicker();
@@ -635,7 +667,7 @@
           refreshSetupGuidance();
           if (meData?.user) {
             meData.user.onboarding_done = true;
-            meData.user.can_set_multi_device = Boolean(meData.user.created_by_admin);
+            meData.user.can_set_multi_device = Boolean(meData.user.created_by_admin && !meData.user.multi_device_managed);
           }
           unlockStudioSetup();
           $('btn-close-settings').hidden = false;
@@ -644,7 +676,7 @@
           profBtn?.focus();
           const afterSetup = setupComplete;
           setupComplete = null;
-          if (meData?.user?.created_by_admin) {
+          if (meData?.user?.can_set_multi_device) {
             await window.acvAlert('Bạn có thể tự chọn đăng nhập trên một hay nhiều thiết bị.', {
               title: 'Đã hoàn tất thiết lập', icon: 'devices', okText: 'Tiếp tục',
               details: [['Mở', 'Cài đặt tài khoản'], ['Tuỳ chọn', 'Cho phép đăng nhập nhiều thiết bị']],

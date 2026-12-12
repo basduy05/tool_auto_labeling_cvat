@@ -6,6 +6,8 @@ import time
 import urllib.request
 import uuid
 
+from autocvat.services.service_health import StoreMeter
+
 
 class TursoStore:
     name = "turso"
@@ -21,6 +23,7 @@ class TursoStore:
         self.ready = False
         self.lock = threading.Lock()
         self.cache = {}
+        self.meter = StoreMeter()
 
     def _run(self, statements):
         requests = [{"type": "execute", "stmt": {"sql": sql, "args": [
@@ -29,12 +32,23 @@ class TursoStore:
         requests.append({"type": "close"})
         request = urllib.request.Request(self.url, data=json.dumps({"requests": requests}).encode(), method="POST",
                                          headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=10) as response:
-            results = json.load(response)["results"]
-        if len(results) != len(requests) or any(item["type"] != "ok" for item in results):
-            raise RuntimeError("Turso rejected a database operation")
-        return [[[value.get("value") for value in row] for row in
-                 item["response"]["result"]["rows"]] for item in results[:-1]]
+        started = time.perf_counter()
+        success = False
+        reads = sum(sql.startswith(("SELECT", "PRAGMA")) for sql, _ in statements)
+        rows_read = rows_written = 0
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                results = json.load(response)["results"]
+            if len(results) != len(requests) or any(item["type"] != "ok" for item in results):
+                raise RuntimeError("Turso rejected a database operation")
+            payloads = [item["response"]["result"] for item in results[:-1]]
+            rows_read = sum(int(result.get("rows_read") or 0) for result in payloads)
+            rows_written = sum(int(result.get("rows_written") or result.get("affected_row_count") or 0) for result in payloads)
+            success = True
+            return [[[value.get("value") for value in row] for row in result["rows"]] for result in payloads]
+        finally:
+            self.meter.record(reads, len(statements) - reads, len(statements), started, success,
+                              rows_read=rows_read, rows_written=rows_written)
 
     def _sql(self, sql, *args):
         return self._run([(sql, args)])[0]

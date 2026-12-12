@@ -101,6 +101,31 @@ def test_legacy_user_tokens_choose_latest_and_logout_does_not_restore_older_toke
     assert not first.get("/api/me").json()["authenticated"]
 
 
+def test_owner_can_control_linked_user_and_key_device_limits_per_account(accounts):
+    owner, first, second, editor = [accounts(f"Chrome/{140 + index}.0") for index in range(4)]
+    route = "/api/admin/account-multi-device"
+    user_login = {"username": "reviewer", "password": "fixture-pass"}
+    assert owner.post("/api/admin/login", json={"key": "env-fixture-key"}).status_code == 200
+    assert editor.post("/api/admin/login", json={"key": "fixture-editor-key"}).status_code == 200
+    assert editor.post(route, json={"id": "fixture-editor", "mode": "allow"}).status_code == 403
+    assert owner.post(route, json={"id": "u_studio-id", "mode": "allow"}).status_code == 404
+    assert owner.post("/api/admin/key-add", json={"user_ids": ["studio-id"], "role": "editor"}).is_success
+    assert owner.post(route, json={"id": "u_studio-id", "mode": "allow"}).json()["multi_device_login"]
+    assert first.post("/api/login", json=user_login).is_success
+    assert second.post("/api/login", json=user_login).is_success
+    assert first.get("/api/me").json()["user"]["multi_device_managed"]
+    assert first.post("/api/me/settings", json={"multi_device_login": False}).status_code == 403
+    assert not owner.post(route, json={"id": "u_studio-id", "mode": "single"}).json()["multi_device_login"]
+    assert not first.get("/api/me").json()["authenticated"]
+    assert second.get("/api/me").json()["authenticated"]
+    assert owner.post(route, json={"id": "u_studio-id", "mode": "default"}).json()["multi_device_admin"] is None
+    assert owner.post(route, json={"id": "fixture-editor", "mode": "allow"}).is_success
+    assert first.post("/api/admin/login", json={"key": "fixture-editor-key"}).is_success
+    assert editor.get("/api/admin/state?view=compact").is_success
+    assert not owner.post(route, json={"id": "fixture-editor", "mode": "single"}).json()["multi_device_login"]
+    assert editor.get("/api/admin/state?view=compact").status_code == 401
+
+
 def test_owner_can_allow_many_devices_and_turn_off_without_losing_own_session(accounts):
     owner, other_admin, editor, first, second = [accounts(f"Chrome/{140 + index}.0") for index in range(5)]
     route = "/api/admin/multi-device-login"

@@ -89,7 +89,7 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   border: 0; border-radius: inherit; box-shadow: none;
 }
 .presence-dialog .presence-list { min-height: 0; overscroll-behavior: contain; }
-.presence-dialog .presence-item { cursor: default; }
+.presence-dialog .phc-card { display: block; }
 .presence-dialog .presence-toggle { display: none; }
 .presence-dialog .presence-close {
   display: inline-flex; align-items: center; padding: 4px 8px;

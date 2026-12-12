@@ -16,6 +16,7 @@ from fastapi.responses import Response, StreamingResponse
 from autocvat.services import landing_core as LC
 from autocvat.services import landing_updates as updates
 from autocvat.services import system_data
+from autocvat.services.archive_jobs import ArchiveJobs
 
 
 class _FastAPIAdapterHandler(LC.Handler):
@@ -65,6 +66,25 @@ def _dispatch(method: str, path: str, headers_list: List[Tuple[str, str]], body:
 def bind(_autocvat):
     app = _autocvat.app
     backup_task = None
+    archive_jobs = ArchiveJobs(LC.ROOT, lambda: LC.STORE)
+    archive_wakeup = None
+
+    async def process_archives(startup_time, wakeup):
+        recovered = False
+        while True:
+            if recovered:
+                await wakeup.wait()
+            wakeup.clear()
+            try:
+                if not recovered:
+                    await _autocvat.run_in_threadpool(archive_jobs.recover, startup_time)
+                    recovered = True
+                while await _autocvat.run_in_threadpool(archive_jobs.run_next):
+                    pass
+            except Exception:
+                logging.getLogger(__name__).exception("System archive worker paused")
+                await asyncio.sleep(15)
+                wakeup.set()
 
     async def schedule_backup():
         while True:
@@ -91,11 +111,17 @@ def bind(_autocvat):
 
     @asynccontextmanager
     async def lifespan(application):
+        nonlocal archive_wakeup
         async with previous_lifespan(application) as state:
             await start_backups()
+            archive_wakeup = asyncio.Event()
+            archive_task = asyncio.create_task(process_archives(time.time(), archive_wakeup))
             try:
                 yield state
             finally:
+                archive_wakeup = None
+                archive_task.cancel()
+                await asyncio.gather(archive_task, return_exceptions=True)
                 await stop_backups()
 
     app.router.lifespan_context = lifespan
@@ -109,13 +135,77 @@ def bind(_autocvat):
 
     @app.get("/api/admin/system/health")
     async def admin_system_health(request: Request):
-        if not await system_owner(request):
+        try:
+            owner = await system_owner(request)
+        except Exception:
+            return _autocvat.JSONResponse({"error": "Kho xác thực đang gián đoạn. Máy chủ API vẫn phản hồi."}, status_code=503)
+        if not owner:
             return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
         try:
             result = await _autocvat.run_in_threadpool(system_data.diagnostics, LC.ROOT)
         except (OSError, ValueError):
             return _autocvat.JSONResponse({"error": "Chưa đọc được tình trạng hệ thống."}, status_code=503)
         return _autocvat.JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/system/archives")
+    async def admin_archive_jobs(request: Request, page: int = 1):
+        owner = await system_owner(request)
+        if not owner:
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        result = await _autocvat.run_in_threadpool(archive_jobs.list, owner["id"], page)
+        return _autocvat.JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/admin/system/archives")
+    async def admin_request_archive(request: Request, kind: str, source: str = "current"):
+        owner = await system_owner(request)
+        if not owner:
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        if kind not in ("export", "import") or source not in ("current", "backup"):
+            return _autocvat.JSONResponse({"error": "Yêu cầu ZIP không hợp lệ."}, status_code=400)
+        worker = archive_wakeup
+        if worker is None:
+            return _autocvat.JSONResponse({"error": "Hàng đợi ZIP chưa sẵn sàng."}, status_code=503)
+        data = None
+        if kind == "import":
+            data = bytearray()
+            async for chunk in request.stream():
+                data.extend(chunk)
+                if len(data) > system_data.MAX_ZIP_BYTES:
+                    return _autocvat.JSONResponse({"error": "Bản ZIP vượt giới hạn 64 MB."}, status_code=413)
+            if not data:
+                return _autocvat.JSONResponse({"error": "Chưa chọn tệp ZIP."}, status_code=400)
+        try:
+            result = await _autocvat.run_in_threadpool(archive_jobs.request, owner["id"], kind, source=source, data=data)
+        except Exception:
+            logging.getLogger(__name__).exception("Could not save system archive request")
+            return _autocvat.JSONResponse({"error": "Không lưu được yêu cầu ZIP. Kiểm tra dung lượng của kho dữ liệu."}, status_code=503)
+        worker.set()
+        return _autocvat.JSONResponse(result, status_code=202)
+
+    @app.get("/api/admin/system/archives/{job_id}/file")
+    async def admin_archive_file(request: Request, job_id: str):
+        owner = await system_owner(request)
+        if not owner:
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        try:
+            data = await _autocvat.run_in_threadpool(archive_jobs.download, owner["id"], job_id)
+        except Exception:
+            return _autocvat.JSONResponse({"error": "Chưa đọc được tệp ZIP. Có thể thử tải lại."}, status_code=503)
+        if data is None:
+            return _autocvat.JSONResponse({"error": "Tệp ZIP chưa sẵn sàng hoặc đã tải."}, status_code=404)
+        return Response(data, media_type="application/zip", headers={"Cache-Control": "no-store",
+                        "Content-Disposition": f'attachment; filename="autocvat-system-{job_id[:8]}.zip"'})
+
+    @app.post("/api/admin/system/archives/{job_id}/received")
+    async def admin_archive_received(request: Request, job_id: str):
+        owner = await system_owner(request)
+        if not owner:
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        try:
+            removed = await _autocvat.run_in_threadpool(archive_jobs.acknowledge, owner["id"], job_id)
+        except Exception:
+            return _autocvat.JSONResponse({"error": "Đã nhận tệp nhưng chưa dọn được ZIP trên máy chủ."}, status_code=503)
+        return _autocvat.JSONResponse({"ok": removed}, status_code=200 if removed else 404)
 
     @app.get("/api/admin/system/archive")
     async def admin_system_archive(request: Request, source: str = "current"):
