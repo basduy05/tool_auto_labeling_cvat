@@ -15,7 +15,7 @@
   font-family: Manrope, system-ui, -apple-system, sans-serif;
   overflow: auto;
   overscroll-behavior: contain;
-  animation: trbFadeIn .42s cubic-bezier(.22, 1, .36, 1);
+  animation: trbFadeIn .72s cubic-bezier(.22, 1, .36, 1);
 }
 .trb-backdrop.is-closing {
   animation: trbFadeOut .36s ease forwards;
@@ -69,7 +69,7 @@
   justify-content: center;
   max-width: 100%;
   opacity: 0;
-  animation: trbDropIn .65s cubic-bezier(.22, 1.12, .36, 1) .12s forwards;
+  animation: trbDropIn .9s cubic-bezier(.22, 1, .36, 1) .18s forwards;
 }
 .trb-env-partner img {
   display: block;
@@ -88,7 +88,7 @@
   position: relative;
   perspective: 1300px;
   cursor: pointer;
-  animation: trbEnvFlyIn .95s cubic-bezier(.22, 1.1, .36, 1) both;
+  animation: trbEnvFlyIn 1.4s cubic-bezier(.22, 1, .36, 1) both;
 }
 .trb-env-wrap.is-floating {
   animation: trbEnvFloat 3.8s ease-in-out infinite;
@@ -143,7 +143,7 @@
   justify-content: flex-start;
   gap: 10px;
   z-index: 2;
-  transition: transform .72s cubic-bezier(.22, 1.12, .36, 1), box-shadow .4s ease;
+  transition: transform .91s cubic-bezier(.22, 1, .36, 1) .24s, box-shadow .5s ease;
 }
 .trb-env-paper-greet {
   font-size: 15px;
@@ -187,7 +187,7 @@
   transform-origin: top center;
   transform-style: preserve-3d;
   z-index: 5;
-  transition: transform .62s cubic-bezier(.22, 1, .36, 1);
+  transition: transform .86s cubic-bezier(.22, 1, .36, 1);
   pointer-events: none;
 }
 .trb-env-flap svg {
@@ -223,6 +223,7 @@
 }
 
 /* Opening Animation State */
+.trb-env-scene.is-opening .trb-env-wrap.is-floating { animation-play-state: paused; }
 .trb-env-scene.is-opening .trb-env-flap {
   transform: rotateX(-178deg);
   z-index: 1;

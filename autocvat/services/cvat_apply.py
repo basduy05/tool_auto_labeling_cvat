@@ -33,10 +33,15 @@ class CvatRejected(Exception):
     def __init__(self, status: int, text: str):
         super().__init__(f"CVAT từ chối (HTTP {status}): {text[:300]}")
         self.status = status
+        self.code = f"CVAT_HTTP_{status}"
 
 
 class CvatUnknown(Exception):
     """Request may or may not have been applied (timeout, connection lost, 5xx after send)."""
+
+    def __init__(self, message: str, code: str = "CVAT_WRITE_RESPONSE_LOST"):
+        super().__init__(message)
+        self.code = code
 
 
 def _now() -> str:
@@ -123,7 +128,7 @@ class Client:
                 raise _err(502 if r.status_code >= 500 else r.status_code, "CVAT_HTTP_" + str(r.status_code),
                            text if r.status_code in (401,403) else f"CVAT trả HTTP {r.status_code} cho {method} {path}: {text}")
             if write:
-                raise CvatUnknown(f"CVAT trả HTTP {r.status_code} sau khi gửi {method} {path}; có thể đã ghi")
+                raise CvatUnknown(f"CVAT trả HTTP {r.status_code} sau khi gửi {method} {path}; có thể đã ghi", f"CVAT_HTTP_{r.status_code}")
             raise _err(502, "CVAT_HTTP_" + str(r.status_code), f"CVAT trả HTTP {r.status_code} cho {method} {path}")
         if raw:
             if len(r.content) > 25 * 1024 * 1024:
@@ -464,13 +469,17 @@ def apply(root: Path, dataset_id: str, body: Mapping[str, Any], client: Client, 
         return _apply_new_task(root, pl, j, jp, client, sleep)
     except AR.ReviewError as exc:  # read failures before any write
         if j["phase"] in ("intent",):
-            _phase(jp, j, "failed", f"{exc.code}: {exc.message}")
+            _phase(jp, j, "failed", exc.message, error_code=exc.code, error_stage="apply")
         raise
 
 
 def _phase(jp: Path, j: Dict[str, Any], phase: str, message: str, **extra) -> None:
+    j.pop("error_code", None)
+    j.pop("error_stage", None)
     j.update(phase=phase, message=message, **extra)
-    j["events"].append({"at": _now(), "phase": phase, "message": message})
+    event = {"at": _now(), "phase": phase, "message": message}
+    event.update({key: extra[key] for key in ("error_code", "error_stage") if key in extra})
+    j["events"].append(event)
     DS._write(jp, j)
 
 
@@ -501,9 +510,10 @@ def _write_and_verify(jp, j, client: Client, ann_path: str, before: Mapping[str,
             client.req("PATCH", f"{ann_path}?action=create", write=True,
                        json={"version": before.get("version"), "shapes": [r["shape"] for r in req], "tracks": [], "tags": []})
         except CvatRejected as exc:
-            _phase(jp, j, "failed", str(exc)); return j
+            _phase(jp, j, "failed", str(exc), error_code=exc.code, error_stage="write_annotations"); return j
         except CvatUnknown as exc:
-            _phase(jp, j, "unknown", f"{exc}. Không gửi lại; bấm Đối soát để đọc lại CVAT."); return j
+            _phase(jp, j, "unknown", f"{exc}. Không gửi lại; bấm Đối soát để đọc lại CVAT.",
+                   error_code=exc.code, error_stage="write_annotations"); return j
     return reconcile_journal(jp, j, client)
 
 
@@ -511,7 +521,8 @@ def reconcile_journal(jp: Path, j: Dict[str, Any], client: Client) -> Dict[str, 
     try:
         after = client.get(j["ann_path"])
     except AR.ReviewError as exc:
-        _phase(jp, j, "unknown" if j["phase"] != "verified" else j["phase"], f"Chưa đọc lại được CVAT: {exc.message}"); return j
+        _phase(jp, j, "unknown" if j["phase"] != "verified" else j["phase"], f"Chưa đọc lại được CVAT: {exc.message}",
+               error_code=exc.code, error_stage="verify_annotations"); return j
     old = set(j["before_ids"])
     fresh = [s for s in after.get("shapes") or [] if s.get("id") not in old]
     mapping, left = {}, list(fresh)
@@ -529,10 +540,11 @@ def reconcile_journal(jp: Path, j: Dict[str, Any], client: Client) -> Dict[str, 
         DS._write(jp,j)
     elif not mapping:
         _phase(jp, j, "unknown" if j["phase"] in ("pending", "unknown") else "failed",
-               "Đọc lại không thấy shape nào của lần ghi. Nếu CVAT đã từ chối thì không có gì được ghi; không gửi lại tự động.")
+               "Đọc lại không thấy shape nào của lần ghi. Nếu CVAT đã từ chối thì không có gì được ghi; không gửi lại tự động.",
+               error_code="CVAT_SHAPES_NOT_FOUND", error_stage="verify_annotations")
     else:
         _phase(jp, j, "unknown", f"Đọc lại chỉ thấy {len(mapping)}/{len(j['requested'])} shape khớp; kiểm tra CVAT, không gửi lại.",
-               box_to_shape={k: v["id"] for k, v in mapping.items()})
+               box_to_shape={k: v["id"] for k, v in mapping.items()}, error_code="CVAT_SHAPES_PARTIAL", error_stage="verify_annotations")
     return j
 
 
@@ -541,7 +553,8 @@ def _apply_existing(root, pl, j, jp, client: Client) -> Dict[str, Any]:
     ann_path = f"/api/jobs/{job_id}/annotations/"
     before = client.get(ann_path)
     if digest(before) != pl["base_digest"]:
-        _phase(jp, j, "failed", "Annotation của Job đã thay đổi kể từ lúc lập kế hoạch; không ghi. Lập kế hoạch lại.")
+        _phase(jp, j, "failed", "Annotation của Job đã thay đổi kể từ lúc lập kế hoạch; không ghi. Lập kế hoạch lại.",
+               error_code="CVAT_ANNOTATIONS_CHANGED", error_stage="check_job")
         return j
     labels = _labels(client, job_id=job_id)
     req = _requested(pl, labels, lambda it: it["frame"])
@@ -560,9 +573,10 @@ def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
     try:
         task = client.req("POST", "/api/tasks", write=True, json=body)
     except CvatRejected as exc:
-        _phase(jp, j, "failed", f"Không tạo được Task: {exc}"); return j
+        _phase(jp, j, "failed", f"Không tạo được Task: {exc}", error_code=exc.code, error_stage="create_task"); return j
     except CvatUnknown as exc:
-        _phase(jp, j, "unknown", f"{exc}. Có thể Task đã được tạo; kiểm tra CVAT, không tạo lại tự động."); return j
+        _phase(jp, j, "unknown", f"{exc}. Có thể Task đã được tạo; kiểm tra CVAT, không tạo lại tự động.",
+               error_code=exc.code, error_stage="create_task"); return j
     task_id = int(task["id"])
     _phase(jp, j, "task_created", f"Đã tạo Task #{task_id}; đang tải ảnh lên.", task_id=task_id)
     d = DS.ds_dir(root, pl["dataset_id"])
@@ -577,7 +591,8 @@ def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
                    data={"image_quality": 95, "sorting_method": "natural"}, timeout=600)
     except (CvatRejected, CvatUnknown) as exc:
         _phase(jp, j, "unknown" if isinstance(exc, CvatUnknown) else "failed",
-               f"Tải ảnh vào Task #{task_id} lỗi: {exc}. Task không bị xóa tự động.", task_id=task_id); return j
+               f"Tải ảnh vào Task #{task_id} lỗi: {exc}. Task không bị xóa tự động.", task_id=task_id,
+               error_code=exc.code, error_stage="upload_images"); return j
     rq_id = upload.get('rq_id') if isinstance(upload,dict) else None
     _phase(jp,j,'processing_images','CVAT đang xử lý ảnh; chưa gửi box.',request_id=rq_id)
     previous_state = None
@@ -585,7 +600,8 @@ def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
         st = client.get('/api/requests/'+quote(str(rq_id),safe='')) if rq_id else client.get(f"/api/tasks/{task_id}/status")
         state = str(st.get('status') if rq_id else st.get('state')).lower()
         if state == 'failed':
-            _phase(jp, j, "failed", f"CVAT không nhập được ảnh: {st.get('message')}", task_id=task_id); return j
+            _phase(jp, j, "failed", f"CVAT không nhập được ảnh: {st.get('message')}", task_id=task_id,
+                   error_code="CVAT_IMAGE_IMPORT_FAILED", error_stage="processing_images"); return j
         if state == 'finished':
             break
         if state != previous_state:
@@ -593,13 +609,15 @@ def _apply_new_task(root, pl, j, jp, client: Client, sleep) -> Dict[str, Any]:
             previous_state = state
         sleep(0.5)
     else:
-        _phase(jp, j, "unknown", "CVAT chưa xử lý xong ảnh; đối soát sau.", task_id=task_id); return j
+        _phase(jp, j, "unknown", "CVAT chưa xử lý xong ảnh; đối soát sau.", task_id=task_id,
+               error_code="CVAT_IMAGE_IMPORT_TIMEOUT", error_stage="processing_images"); return j
     meta = client.get(f"/api/tasks/{task_id}/data/meta")
     records, ambiguous = job_frames({'start_frame':0},meta)
     frames = {name:r['frame'] for name,r in records.items()}
     missing = [it["file_name"] for it in pl["items"] if it["file_name"] not in frames]
     if missing or ambiguous:
-        _phase(jp, j, "failed", f"Frame thiếu {missing[:5]} hoặc tên trùng {sorted(ambiguous)[:5]} trong Task #{task_id}; không ghi box.", task_id=task_id); return j
+        _phase(jp, j, "failed", f"Frame thiếu {missing[:5]} hoặc tên trùng {sorted(ambiguous)[:5]} trong Task #{task_id}; không ghi box.", task_id=task_id,
+               error_code="CVAT_FRAME_MAPPING_FAILED", error_stage="map_frames"); return j
     jobs = client.all_pages("/api/jobs", {"task_id": task_id})
     labels = _labels(client, task_id=task_id)
     ann_path = f"/api/tasks/{task_id}/annotations"
@@ -662,13 +680,14 @@ def undo(root: Path, dataset_id: str, plan_id: str, client: Client) -> Dict[str,
         client.req("PATCH", f"{j['ann_path']}?action=delete", write=True,
                    json={"version": cur.get("version"), "shapes": targets, "tracks": [], "tags": []})
     except CvatRejected as exc:
-        _phase(jp, j, "verified", f"CVAT từ chối hoàn tác: {exc}"); return j
+        _phase(jp, j, "verified", f"CVAT từ chối hoàn tác: {exc}", error_code=exc.code, error_stage="undo"); return j
     except CvatUnknown as exc:
-        _phase(jp, j, "undo_unknown", f"{exc}. Đọc lại CVAT trước khi thử lại."); return j
+        _phase(jp, j, "undo_unknown", f"{exc}. Đọc lại CVAT trước khi thử lại.", error_code=exc.code, error_stage="undo"); return j
     after = client.get(j["ann_path"])
     left = {s["id"] for s in after.get("shapes") or []} & {c["id"] for c in j["created"]}
     if left:
-        _phase(jp, j, "undo_unknown", f"CVAT báo xong nhưng còn shape {sorted(left)}; kiểm tra.")
+        _phase(jp, j, "undo_unknown", f"CVAT báo xong nhưng còn shape {sorted(left)}; kiểm tra.",
+               error_code="CVAT_UNDO_SHAPES_REMAIN", error_stage="verify_undo")
     else:
         _phase(jp, j, "undone", f"Đã xóa đúng {len(targets)} shape của lần áp dụng; annotation khác giữ nguyên." +
                (f" Task #{j['task_id']} vẫn giữ nguyên (không tự xóa)." if j.get("task_id") else ""))

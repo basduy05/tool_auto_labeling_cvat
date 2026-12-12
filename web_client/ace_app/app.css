@@ -794,7 +794,7 @@ a { color: inherit; text-decoration: none; }
   background: var(--cream); border: 1.5px solid #e2e8f0; border-radius: 4px; padding: 5px 8px;
 }
 .phc-last b { color: var(--ink); }
-@media (max-width: 1880px) and (min-width: 1181px) {
+@media (max-width: 1880px) and (min-width: 1441px) {
   .presence-rail { left: auto; right: 16px; }
   body:has(#presence-rail:not([hidden])) .app-shell {
     max-width: min(1324px, calc(100% - 276px));
@@ -804,7 +804,7 @@ a { color: inherit; text-decoration: none; }
     padding-right: 0;
   }
 }
-@media (max-width: 1180px) {
+@media (max-width: 1440px) {
   .app-shell { min-height: auto; padding-bottom: 18px; }
   .presence-rail {
     position: static;
@@ -816,6 +816,21 @@ a { color: inherit; text-decoration: none; }
   .presence-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 }
 
+@media (max-width: 1280px) {
+  .app-shell { padding-inline: clamp(12px, 2vw, 24px); }
+  .topbar { gap: 10px; padding-inline: 12px; }
+  .top-nav { min-width: 0; gap: 6px; }
+}
+
+.studio-empty { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.studio-empty p { margin: 0; }
+.studio-error-report { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; margin-bottom: 12px; background: #fee2e2; border: 2px solid var(--ink); border-radius: 4px; }
+.studio-error-report span { flex: 1 1 240px; overflow-wrap: anywhere; }
+.review-dialog.studio-feedback-dialog { width: min(600px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overscroll-behavior: contain; }
+.studio-feedback-dialog textarea { display: block; width: 100%; font: inherit; resize: vertical; margin-top: 6px; padding: 10px; border: 2px solid var(--ink); border-radius: 4px; }
+.studio-feedback-dialog dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; margin: 12px 0; }
+.studio-feedback-dialog dt { color: var(--muted); font-weight: 800; }
+.studio-feedback-dialog dd { margin: 0; overflow-wrap: anywhere; }
 main { padding: 12px 0 24px; }
 .motto-banner {
   display: flex;

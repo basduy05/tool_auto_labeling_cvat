@@ -100,7 +100,7 @@ def bind(_autocvat):
         else:
             topics.add('team')
         if scope == 'admin' and role == 'owner':
-            topics.update({'roles', 'studio', 'audit', 'account', 'qr', 'qr_log', 'landing', 'landing_presence', 'tribute'})
+            topics.update({'roles', 'studio', 'audit', 'account', 'qr', 'qr_log', 'landing', 'landing_presence', 'tribute', 'feedback'})
         return StreamingResponse(updates.stream(topics, identity, aliases), media_type='text/event-stream',
                                  headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
 
@@ -125,11 +125,13 @@ def bind(_autocvat):
                 resp.headers.append(k, v)
         return resp
 
+    @app.api_route("/home", methods=["GET", "HEAD"])
+    @app.api_route("/home/", methods=["GET", "HEAD"])
     @app.api_route("/landing", methods=["GET", "HEAD"])
     @app.api_route("/landing/", methods=["GET", "HEAD"])
     @app.api_route("/m31/ace/landing", methods=["GET", "HEAD"])
     async def landing_index(request: Request):
-        return await _handle(request, "/landing")
+        return await _handle(request)
 
     @app.api_route("/admin", methods=["GET", "HEAD"])
     @app.api_route("/admin/", methods=["GET", "HEAD"])
@@ -210,6 +212,10 @@ def bind(_autocvat):
 
     @app.post("/api/studio/event")
     async def landing_studio_event(request: Request):
+        return await _handle(request)
+
+    @app.post("/api/studio/feedback")
+    async def landing_studio_feedback(request: Request):
         return await _handle(request)
 
     @app.post("/api/quests/track")

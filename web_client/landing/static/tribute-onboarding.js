@@ -7,6 +7,7 @@
   const PARTNER_LOGO_URL = '/static/tribute/vinuni-ai-in-action-v1.webp';
   const THEME_AUDIO_URL = '/static/tribute/theme-v2.mp3';
   const available = () => !matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const speakerIcon = muted => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M11 5 6 9H3v6h3l5 4z" fill="#fde68a"/>
     ${muted ? '<path d="m15 9 6 6m0-6-6 6"/>' : '<path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>'}
@@ -346,7 +347,7 @@
           ${canDismiss ? `<button type="button" class="trb-close trb-env-close-fixed" id="trb-env-close">Đóng</button>` : ''}`;
 
         const wrap = bg.querySelector('#trb-env-wrap');
-        setTimeout(() => { if (wrap && wrap.isConnected) wrap.classList.add('is-floating'); }, 980);
+        if (!reducedMotion()) wrap?.addEventListener('animationend', () => wrap.classList.add('is-floating'), { once: true });
 
         let opened = false;
         const triggerOpen = () => {
@@ -364,7 +365,7 @@
             chapter = 1;
             slideDir = 'next';
             renderChapter();
-          }, 720);
+          }, reducedMotion() ? 0 : 1250);
         };
 
         wrap.addEventListener('click', triggerOpen);

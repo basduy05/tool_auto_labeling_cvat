@@ -19,14 +19,17 @@ import html
 import re
 import io
 import json
+import logging
 import mimetypes
 import os
 import secrets
+import sqlite3
 import sys
 import threading
 import time
 import urllib.request
 import csv
+from contextlib import closing
 from io import StringIO
 from functools import lru_cache
 from http import HTTPStatus
@@ -57,6 +60,9 @@ STUDIO_EVENTS_KEY = "autocvat_qr:studio_events"
 TEAM_NOTICE_KEY = "autocvat_qr:team_notice"
 CMS_KEY = "autocvat_qr:cms"
 TRIBUTE_LOG_KEY = "autocvat_qr:tribute_logs"
+FEEDBACK_LOG_KEY = "autocvat_qr:feedback"
+QR_LOG_ARCHIVE = "autocvat_qr:qr_archive"
+LANDING_LOG_ARCHIVE = "autocvat_qr:landing_archive"
 TRIBUTE_VISIT_KEY = "autocvat_qr:tribute_visit:"
 TRIBUTE_DEVICE = re.compile(r"[a-zA-Z0-9_-]{12}")
 ONLINE_TTL = 20  # giay: nguoi dung duoc tinh la dang xem truc tuyen
@@ -243,16 +249,12 @@ def save_cms(data: dict) -> dict:
 
 
 def get_tribute_logs() -> list[dict]:
-    raw = STORE.get(TRIBUTE_LOG_KEY)
-    return list(raw)[::-1] if isinstance(raw, list) else []
+    return _log_rows(TRIBUTE_LOG_KEY)[::-1]
 
 
 def append_tribute_log(entry: dict) -> None:
     try:
-        raw = STORE.get(TRIBUTE_LOG_KEY)
-        cur = list(raw) if isinstance(raw, list) else []
-        cur.append(entry)
-        STORE.put(TRIBUTE_LOG_KEY, cur[-300:])
+        STORE.append_log(TRIBUTE_LOG_KEY, entry)
         updates.publish("tribute")
     except Exception:
         pass
@@ -347,6 +349,19 @@ class FileStore:
         except OSError:
             pass
 
+    def append_log(self, key: str, row: dict) -> None:
+        with closing(sqlite3.connect(self.folder / "journal.sqlite3")) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, body TEXT)")
+            db.execute("CREATE INDEX IF NOT EXISTS entries_kind_id ON entries(kind, id)")
+            db.execute("INSERT INTO entries(kind, body) VALUES (?, ?)", (key, json.dumps(row, ensure_ascii=False)))
+
+    def read_log(self, key: str) -> list[dict]:
+        path = self.folder / "journal.sqlite3"
+        if not path.is_file():
+            return []
+        with closing(sqlite3.connect(path)) as db:
+            return [json.loads(row[0]) for row in db.execute("SELECT body FROM entries WHERE kind = ? ORDER BY id", (key,))]
+
     def load(self) -> dict:
         try:
             return _merge(json.loads(self.path.read_text(encoding="utf-8")))
@@ -372,6 +387,7 @@ class RedisStore:
         self.url = url.rstrip("/")
         self.token = token
         self._cache: dict[str, tuple[float, str | None]] = {}
+        self._logs: dict[str, tuple[float, list[dict]]] = {}
         self._last_flush: dict[str, float] = {}
         self._clock = threading.Lock()
 
@@ -433,6 +449,31 @@ class RedisStore:
         self._cmd("DEL", key)
         self._cset(key, None)
 
+    def append_log(self, key: str, row: dict) -> None:
+        size = self._cmd("RPUSH", key + ":entries", json.dumps(row, ensure_ascii=False))
+        with self._clock:
+            cached = self._logs.get(key)
+            if cached and len(cached[1]) == size - 1:
+                cached[1].append(row)
+            else:
+                self._logs.pop(key, None)
+
+    def read_log(self, key: str) -> list[dict]:
+        with self._clock:
+            cached = self._logs.get(key)
+            if cached and time.monotonic() - cached[0] < self.CACHE_TTL:
+                return list(cached[1])
+            rows = list(cached[1]) if cached else []
+        name = key + ":entries"
+        size = self._cmd("LLEN", name)
+        if size < len(rows):
+            rows = []
+        for start in range(len(rows), size, 500):
+            rows.extend(json.loads(raw) for raw in self._cmd("LRANGE", name, start, min(start + 499, size - 1)))
+        with self._clock:
+            self._logs[key] = (time.monotonic(), rows)
+            return list(rows)
+
 
 def make_store():
     url = os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL")
@@ -444,6 +485,33 @@ def make_store():
 
 STORE = make_store()
 _lock = threading.Lock()
+logger = logging.getLogger(__name__)
+
+
+def _append_recent_log(owner: dict, field: str, archive: str, row: dict, keep: int = MAX_LOG) -> None:
+    recent = owner[field] = owner.get(field) or []
+    if len(recent) >= keep and any(not entry.get("_log_id") for entry in recent):
+        # Deterministic IDs make a retry after a failed state save safe for legacy rows.
+        seed = hashlib.sha256(json.dumps(recent, sort_keys=True).encode()).hexdigest()[:16]
+        for index, entry in enumerate(recent):
+            entry.setdefault("_log_id", f"{seed}:{index}")
+    recent.append({**row, "_log_id": secrets.token_hex(12)})
+    overflow = recent[:-keep]
+    if not overflow:
+        return
+    try:
+        for entry in overflow:
+            STORE.append_log(archive, entry)
+    except Exception:
+        logger.exception("Could not archive %s; retaining recent rows", archive)
+    else:
+        del recent[:-keep]
+
+
+def _complete_recent_log(owner: dict, field: str, archive: str) -> list[dict]:
+    entries = _log_rows(archive) + (owner.get(field) or [])
+    unique = {entry.get("_log_id", index): entry for index, entry in enumerate(entries)}
+    return [{key: value for key, value in row.items() if key != "_log_id"} for row in unique.values()]
 
 
 # ------------------------------------------------------------------ util ---
@@ -574,10 +642,13 @@ def get_admin_from_cookie(st: dict, cookie_header: str) -> dict | None:
             return None
         if time.time() > exp_ts:
             return None
+        if kid == "env":
+            return check_admin_info(st, os.environ.get("ADMIN_KEY") or "")
     if kid:
         for k in (st.get("admin_keys") or []):
             if k.get("id") == kid:
                 return k
+        return None
     if st.get("admin_keys"):
         return st["admin_keys"][0]
     return {"id": "env", "label": "Admin", "role": "owner", "quote": st.get("env_admin_quote", ""),
@@ -644,11 +715,8 @@ def render_locked_if_needed(cookie_header: str) -> bytes | None:
     )
 
 
-def append_studio_event(user: str, role: str, action: str, detail: str = "", route: str = "", now: float | None = None, username: str = "", duration_ms: int | None = None, status: str = "", diagnosis=None, *, user_id: str = "") -> None:
+def append_studio_event(user: str, role: str, action: str, detail: str = "", route: str = "", now: float | None = None, username: str = "", duration_ms: int | None = None, status: str = "", diagnosis=None, *, user_id: str = "") -> bool:
     try:
-        cur = STORE.get(STUDIO_EVENTS_KEY)
-        if not isinstance(cur, list):
-            cur = []
         ts = now or time.time()
         act_clean = _clean_text(action, 44)
         st_norm = str(status or "").strip().lower()
@@ -676,8 +744,7 @@ def append_studio_event(user: str, role: str, action: str, detail: str = "", rou
                 ev_obj["duration_ms"] = max(0, int(duration_ms))
             except Exception:
                 pass
-        cur.append(ev_obj)
-        STORE.put(STUDIO_EVENTS_KEY, cur[-1200:])
+        STORE.append_log(STUDIO_EVENTS_KEY, ev_obj)
         uname = ev_obj["username"].lower()
         topics = ["studio", "userlog:" + uname]
         if act_clean in TOPIC_FEATURE_ACTIONS or act_clean in EXP_WEIGHTS:
@@ -685,8 +752,10 @@ def append_studio_event(user: str, role: str, action: str, detail: str = "", rou
             if uname and st_norm == "ok":
                 topics.append("quest:" + uname)
         updates.publish(*topics)
+        return True
     except Exception:
-        pass
+        logger.exception("Could not append a Studio event")
+        return False
 
 
 TOPIC_FEATURE_ACTIONS = {
@@ -815,8 +884,7 @@ def _user_event_stats(evs: list[dict], uname: str, display_name: str, *, user_id
 
 def compute_user_quests_and_level(account: dict, uname: str, display_name: str, *, event_stats: tuple[dict, set[str]] | None = None) -> dict:
     if event_stats is None:
-        raw_evs = STORE.get(STUDIO_EVENTS_KEY)
-        evs = list(raw_evs) if isinstance(raw_evs, list) else []
+        evs = _log_rows(STUDIO_EVENTS_KEY)
         if account.get("new_history"):
             evs = [event for event in evs if event.get("user_id") == account["id"]]
         event_stats = _user_event_stats(evs, uname, display_name)
@@ -976,22 +1044,27 @@ def _push_recent_avatar(account: dict, avt: str):
 
 
 def _append_account_history(account: dict, actor: str, field: str, detail: str, now: float | None = None):
-    hist = list(account.get("history") or [])
-    hist.append({
+    _append_recent_log(account, "history", _account_history_key(account), {
         "t": vn_time(now or time.time()),
         "by": _clean_text(actor, 50) or "Hệ thống",
         "field": _clean_text(field, 32),
         "detail": _clean_text(detail, 260),
-    })
-    account["history"] = hist[-100:]
+    }, keep=100)
+
+
+def _account_history_key(account: dict) -> str:
+    return f"autocvat_qr:history:{'user' if 'status' in account else 'key'}:{account['id']}"
 
 
 def _log_rows(key: str) -> list[dict]:
+    legacy = []
     try:
         raw = STORE.get(key)
-        return list(raw) if isinstance(raw, list) else []
+        legacy = list(raw) if isinstance(raw, list) else []
+        return legacy + STORE.read_log(key)
     except Exception:
-        return []
+        logger.exception("Could not read journal %s", key)
+        return legacy
 
 
 def get_studio_analytics(events=None) -> tuple[list[dict], dict]:
@@ -1114,6 +1187,16 @@ def admin_configured(st: dict) -> bool:
     return bool(os.environ.get("ADMIN_KEY") or st["admin_keys"])
 
 
+def studio_tracking_enabled(st: dict, account: dict | None) -> bool:
+    return st.get("studio_tracking", True) and (account or {}).get("tracking_enabled", True)
+
+
+STUDIO_QUEST_MILESTONES = {
+    "Kiểm tra cấu hình": "preflight", "Tải dataset": "dataset", "Mở dataset": "dataset", "Nhập từ CVAT": "dataset",
+    "Chấm điểm ảnh": "score", "Chấm toàn bộ": "score", "Lưu bản nháp": "draft", "Duyệt gợi ý PAL5": "draft",
+}
+
+
 def check_admin(st: dict, key: str) -> str | None:
     """Tra ve ten (label) cua key neu hop le, nguoc lai None."""
     info = check_admin_info(st, key)
@@ -1126,7 +1209,8 @@ def check_admin_info(st: dict, key: str) -> dict | None:
         return None
     env_key = os.environ.get("ADMIN_KEY")
     if env_key and secrets.compare_digest(key, env_key):
-        return {"id": "env", "label": "ADMIN_KEY (env)", "hash": "", "role": "owner", "quote": st.get("env_admin_quote", "")}
+        return {"id": "env", "label": "ADMIN_KEY (env)", "hash": "", "role": "owner", "quote": st.get("env_admin_quote", ""),
+                "quest_progress": st.get("env_quest_progress", {})}
     h = hash_key(st, key)
     for k in st["admin_keys"]:
         if secrets.compare_digest(h, k["hash"]):
@@ -1136,28 +1220,20 @@ def check_admin_info(st: dict, key: str) -> dict | None:
 
 def append_audit(who: str, role: str, action: str, detail: str, now: float | None = None) -> None:
     try:
-        cur = STORE.get(AUDIT_KEY)
-        if not isinstance(cur, list):
-            cur = []
-        cur.append({
+        STORE.append_log(AUDIT_KEY, {
             "t": vn_time(now),
             "who": _clean_text(who, 40),
             "role": role,
             "action": _clean_text(action, 32),
             "detail": _clean_text(detail, 180),
         })
-        STORE.put(AUDIT_KEY, cur[-MAX_LOG:])
         updates.publish("audit", "state", "account", "presence")
     except Exception:
         pass
 
 
 def get_audit() -> list[dict]:
-    try:
-        cur = STORE.get(AUDIT_KEY)
-        return list(cur)[-100:][::-1] if isinstance(cur, list) else []
-    except Exception:
-        return []
+    return _log_rows(AUDIT_KEY)[-100:][::-1]
 
 
 LOG_NAV_ACTIONS = {"Chuyển bước", "Mở ảnh", "Chọn ảnh danh sách", "Chuyển ảnh / box", "Mở mục nâng cao",
@@ -1239,17 +1315,20 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
         account = next((x for x in st["users" if account_type == "user" else "admin_keys"] if x["id"] == param("id")), None)
         if account is None:
             return None
-        rows = account.get("history") or []
-    elif kind in ("landing", "qr"):
-        rows = st.get("landing_log" if kind == "landing" else "log") or []
-    elif kind in ("studio", "audit", "tribute"):
-        rows = _log_rows({"studio": STUDIO_EVENTS_KEY, "audit": AUDIT_KEY, "tribute": TRIBUTE_LOG_KEY}[kind])
+        rows = _complete_recent_log(account, "history", _account_history_key(account))
+    elif kind == "landing":
+        rows = _complete_recent_log(st, "landing_log", LANDING_LOG_ARCHIVE)
+    elif kind == "qr":
+        rows = _complete_recent_log(st, "log", QR_LOG_ARCHIVE)
+    elif kind in ("studio", "audit", "tribute", "feedback"):
+        rows = _log_rows({"studio": STUDIO_EVENTS_KEY, "audit": AUDIT_KEY, "tribute": TRIBUTE_LOG_KEY,
+                          "feedback": FEEDBACK_LOG_KEY}[kind])
     else:
         return None
     if username is not None:
         rows = _studio_account_events(rows, username, user_id, new_history)
 
-    filters = {key: param(key) for key in ("action", "role", "source", "scope", "category", "status", "field")}
+    filters = {key: param(key) for key in ("action", "role", "source", "scope", "category", "status", "field", "kind")}
     search = param("search").strip().casefold()
 
     def included(row):
@@ -1259,9 +1338,11 @@ def admin_log_page(st: dict, kind: str, query: dict, *, username: str | None = N
             if category != filters["category"]:
                 return False
         values = {"action": action, "role": "owner" if row.get("role") == "owner" else "editor",
-                  "source": row.get("source") or "qr", "scope": row.get("scope") or "studio", "status": _event_status(row), "field": row.get("field")}
+                  "source": row.get("source") or "qr", "scope": row.get("scope") or "studio", "status": _event_status(row),
+                  "field": row.get("field"), "kind": row.get("kind")}
         return (all(not value or values.get(key) == value for key, value in filters.items() if key != "category")
-                and (not search or any(search in str(row.get(key) or "").casefold() for key in ("who", "user", "username", "detail"))))
+                and (not search or any(search in str(row.get(key) or "").casefold() for key in
+                    ("who", "user", "username", "user_id", "detail", "comment", "feature", "error_code"))))
 
     filtered = [row for row in rows if included(row)]
     if param("export") == "1":
@@ -1372,8 +1453,7 @@ def mark_user_offline(uid: str, now: float) -> None:
 def get_all_presence(st: dict, now: float, include_all_admins: bool = False) -> list[dict]:
     adm_pres = updates.online('admin', STORE.get(ADMIN_ONLINE_KEY), now)
     usr_pres = updates.online('user', STORE.get(USER_ONLINE_KEY), now)
-    raw_evs = STORE.get(STUDIO_EVENTS_KEY)
-    evs = list(raw_evs) if isinstance(raw_evs, list) else []
+    evs = _log_rows(STUDIO_EVENTS_KEY)
     ev_by_user: dict[str, dict] = {}
     for ev in evs:
         act = ev.get("action") or ""
@@ -1939,7 +2019,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
-        if path in ("/", "/index.html", "/landing", "/landing/", "/m31/ace/landing"):
+        if path in ("/landing", "/landing/", "/m31/ace/landing"):
+            return self._send(308, b"", "text/plain", {"Location": "/home" + ("?" + parsed.query if parsed.query else "")})
+        if path in ("/", "/index.html", "/home", "/home/"):
             hdrs = None
             qs = parse_qs(parsed.query)
             if self.command != "HEAD" and "from" not in qs:
@@ -2093,7 +2175,7 @@ class Handler(BaseHTTPRequestHandler):
             username = usr["username"] if usr else _admin_username(adm)
             query = parse_qs(parsed.query)
             result = admin_log_page(st, "studio", query, username=username,
-                                    user_id=usr["id"] if usr else "", new_history=bool(usr and usr.get("new_history")))
+                                    user_id=(usr or adm)["id"], new_history=bool(usr and usr.get("new_history")))
             if query.get("export") == ["1"]:
                 return self._send(200, studio_log_csv(result["rows"]), "text/csv; charset=utf-8", {
                     "Content-Disposition": 'attachment; filename="autocvat_studio_log.csv"',
@@ -2123,6 +2205,7 @@ class Handler(BaseHTTPRequestHandler):
                         "is_admin": bool(user_admin_role(st_m, usr)),
                         "configured": configured,
                         "account_type": "user",
+                        "tracking_enabled": studio_tracking_enabled(st_m, usr),
                         **q_meta,
                         "user": {"id": usr["id"], "name": usr["name"], "username": usr["username"], "can_edit_name": not _admin_created_user(usr), "role": urole, "role_name": rinfo["name"], "avatar": usr.get("avatar") or "", "recent_avatars": list(usr.get("recent_avatars") or [])[:5], "quote": usr.get("quote") or "", "terms_accepted": bool(usr.get("terms_accepted_at")), "tribute_seen": seen_letter, "tribute_views": int(usr.get("tribute_views") or 0), "onboarding_done": bool(usr.get("onboarding_done_at")), "tips_reset_epoch": tips_ep},
                     })
@@ -2145,6 +2228,7 @@ class Handler(BaseHTTPRequestHandler):
                         "is_admin": True,
                         "configured": configured,
                         "account_type": "admin_key",
+                        "tracking_enabled": studio_tracking_enabled(st_m, adm),
                         **q_meta,
                         "user": {"id": adm.get("id", ""), "name": adm_nm, "username": adm_un, "role": "admin", "avatar": adm.get("avatar") or "", "recent_avatars": list(adm.get("recent_avatars") or [])[:5], "quote": adm.get("quote") or "", "terms_accepted": True, "tribute_seen": seen_letter, "tribute_views": int(adm.get("tribute_views") or 0), "onboarding_done": setup_done, "tips_reset_epoch": tips_ep},
                     })
@@ -2224,6 +2308,7 @@ class Handler(BaseHTTPRequestHandler):
                     "last_seen": last if last > 0 else None,
                     "avatar": k.get("avatar") or "",
                     "show_in_studio": bool(k.get("show_in_studio")),
+                    "tracking_enabled": k.get("tracking_enabled", True),
                     "history": list(k.get("history") or [])[::-1] if is_owner and not compact else [],
                 }
                 item["can_view_key"] = k["id"] == who_info["id"] or who_info["id"] == "env"
@@ -2266,6 +2351,7 @@ class Handler(BaseHTTPRequestHandler):
                         roles=all_roles(st),
                         studio_events=studio_events,
                         studio_stats=studio_stats,
+                        studio_tracking=st.get("studio_tracking", True),
                         cms=cms_out,
                         tribute_logs=t_logs_out,
                         tribute_user_stats=build_tribute_user_stats(st, t_logs_out) if include_logs else [],
@@ -2275,7 +2361,7 @@ class Handler(BaseHTTPRequestHandler):
                         you_quote=who_info.get("quote") or "",
                         you_can_edit_name=who_info.get("can_edit_name", who_info["id"] != "env"),
                         keys=keys_out if is_owner else [k for k in keys_out if k["is_me"]],
-                        users=[{k: u.get(k) for k in ("id", "username", "name", "role", "status", "created_at", "reviewed_by", "avatar", "deleted_at", "superseded")} | {"role": u.get("role") or "annotator", "avatar": u.get("avatar") or "", "admin_role": user_admin_role(st, u), "recovery_mode": (u.get("recovery") or {}).get("mode"), "history": list(u.get("history") or [])[::-1] if not compact else []}
+                        users=[{k: u.get(k) for k in ("id", "username", "name", "role", "status", "created_at", "reviewed_by", "avatar", "deleted_at", "superseded")} | {"role": u.get("role") or "annotator", "avatar": u.get("avatar") or "", "admin_role": user_admin_role(st, u), "recovery_mode": (u.get("recovery") or {}).get("mode"), "tracking_enabled": u.get("tracking_enabled", True), "history": list(u.get("history") or [])[::-1] if not compact else []}
                                for u in (st.get("users") or [])][::-1] if is_owner else [])
             adm_hdr = None
             if raw_hdr_key and not who_info.get("is_user_admin"):
@@ -2381,7 +2467,7 @@ class Handler(BaseHTTPRequestHandler):
                     "scope": scope,
                     **({"user_id": usr["id"]} if usr else {}),
                 })
-                if scope == "studio":
+                if scope == "studio" and studio_tracking_enabled(st_t, usr or adm):
                     append_studio_event(who, role, "Đọc lời tri ân", detail, "", now, username=uname, duration_ms=total_ms, status="ok" if completed else "unknown", user_id=usr["id"] if usr else "")
             data = json.dumps({"ok": True, "view_no": view_no}).encode()
             return self._send(200, data, "application/json; charset=utf-8", headers)
@@ -2446,6 +2532,8 @@ class Handler(BaseHTTPRequestHandler):
                 "level_up": after["level"] > before["level"],
                 **after,
             })
+        if path == "/api/studio/feedback":
+            return self.handle_studio_feedback()
         if path == "/api/studio/event":
             body = self._read_json()
             ck = self.headers.get("Cookie") or ""
@@ -2454,11 +2542,26 @@ class Handler(BaseHTTPRequestHandler):
                 st_ev = STORE.load()
                 usr = get_user_from_cookie(st_ev, ck)
                 adm = get_admin_from_cookie(st_ev, ck)
+                if not (usr or adm) or not studio_tracking_enabled(st_ev, usr or adm):
+                    account = usr or adm
+                    action = _clean_text(body.get("action"), 44)
+                    milestone = STUDIO_QUEST_MILESTONES.get(action) if account and body.get("status") == "ok" else None
+                    if milestone:
+                        target, field = (st_ev, "env_quest_progress") if account["id"] == "env" else (account, "quest_progress")
+                        progress = target.get(field) or {}
+                        done = progress.get("done") or []
+                        if milestone not in done:
+                            target[field] = {**progress, "done": [*done, milestone]}
+                            STORE.save(st_ev)
+                            username = account.get("username") or _admin_username(account)
+                            updates.publish("quest:" + username.lower(), "presence")
+                            return self._json({"ok": True, "tracked": False, "quest_updated": True})
+                    return self._json({"ok": True, "tracked": False})
                 who = usr["name"] if usr else (adm.get("label") if adm else "Khách")
                 uname = usr.get("username", "") if usr else (_admin_username(adm) if adm else "")
                 role = (role_info(st_ev, usr.get("role") or "annotator")["name"] if usr else ("Quản trị viên" if adm else "Khách"))
-                append_studio_event(who, role, body.get("action") or "Thao tác", body.get("detail") or "", body.get("route") or "", now, username=uname, duration_ms=body.get("duration_ms"), status=body.get("status") or "", diagnosis=body.get("diagnosis"), user_id=usr["id"] if usr else "")
-            return self._json({"ok": True})
+                written = append_studio_event(who, role, body.get("action") or "Thao tác", body.get("detail") or "", body.get("route") or "", now, username=uname, duration_ms=body.get("duration_ms"), status=body.get("status") or "", diagnosis=body.get("diagnosis"), user_id=(usr or adm)["id"])
+            return self._json({"ok": True, "tracked": True}) if written else self._json({"error": "Chưa ghi được nhật ký Studio"}, 503)
         if path == "/api/register":
             body = self._read_json()
             if not body.get("accepted_terms"):
@@ -2756,7 +2859,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps({"key": secret}).encode("utf-8"),
                                   "application/json; charset=utf-8", {"Cache-Control": "no-store"})
             is_owner = caller.get("role") == "owner"
-            owner_only = ("state", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "cms-save")
+            owner_only = ("state", "tracking", "schedule", "site", "reset", "rotate", "key-add", "key-role", "key-studio-toggle", "role-add", "role-delete", "user-add", "user-update", "user-approve", "user-reject", "user-delete", "cms-save")
             if action in owner_only and not is_owner:
                 return self._json({"error": "Bạn chỉ có quyền chỉnh sửa mục Thành viên"}, 403)
 
@@ -2948,6 +3051,23 @@ class Handler(BaseHTTPRequestHandler):
                     append_audit(caller["label"], caller.get("role", "owner"), act_lbl, f"{target_lbl} ({affected} tài khoản)", now)
                     return self._json({"ok": True, "affected": affected, "tips_reset_epoch": ep, "cms": cms})
                 return self._json({"error": "Loại cập nhật CMS không hợp lệ"}, 400)
+            if action == "tracking":
+                tracking = body.get("enabled")
+                if not isinstance(tracking, bool):
+                    return self._json({"error": "Trạng thái tracking không hợp lệ"}, 400)
+                if "id" in body:
+                    account = next((u for field in ("users", "admin_keys") for u in st[field] if u["id"] == body["id"]), None)
+                    if account is None:
+                        return self._json({"error": "Không tìm thấy tài khoản"}, 404)
+                    account["tracking_enabled"] = tracking
+                    label = account.get("name") or account.get("label")
+                else:
+                    st["studio_tracking"] = tracking
+                    label = "Toàn bộ Studio"
+                STORE.save(st)
+                append_audit(caller["label"], caller["role"], "Tracking Studio", f"{label} · {'Bật' if tracking else 'Tắt'}", now)
+                updates.publish("state")
+                return self._json({"ok": True, "tracking_enabled": tracking})
             if action == "state":
                 changes = []
                 if "enabled" in body:
@@ -2993,13 +3113,13 @@ class Handler(BaseHTTPRequestHandler):
                         st["session_id"] = sid
                         st["session_label"] = label
                         st.update(scanners={}, scan_total=0, denied_total=0)
-                        st["log"] = (st["log"] + [{
+                        _append_recent_log(st, "log", QR_LOG_ARCHIVE, {
                             "t": vn_time(now),
                             "result": "session",
                             "device": "ADMIN",
                             "session": label,
                             "ua": f"Bắt đầu {label} · tự đặt lại bộ đếm",
-                        }])[-MAX_LOG:]
+                        })
                         append_audit(caller["label"], caller["role"], "Hẹn giờ QR", f"Bắt đầu {label}", now)
                 except (TypeError, ValueError):
                     return self._json({"error": "Số phút không hợp lệ"}, 400)
@@ -3043,13 +3163,13 @@ class Handler(BaseHTTPRequestHandler):
                 st["session_id"] = sid
                 st["session_label"] = label
                 st.update(scanners={}, scan_total=0, denied_total=0)
-                st["log"] = (st["log"] + [{
+                _append_recent_log(st, "log", QR_LOG_ARCHIVE, {
                     "t": vn_time(now),
                     "result": "reset",
                     "device": "ADMIN",
                     "session": label,
                     "ua": "Đặt lại bộ đếm (giữ nguyên lịch sử quét)",
-                }])[-MAX_LOG:]
+                })
                 append_audit(caller["label"], caller["role"], "Reset bộ đếm", f"Tạo {label}", now)
             elif action == "rotate":
                 st["code"] = secrets.token_urlsafe(6)
@@ -3328,6 +3448,65 @@ class Handler(BaseHTTPRequestHandler):
         headers = {"Content-Disposition": 'attachment; filename="m31_landing_qr.svg"'} if dl else None
         self._send(200, buf.getvalue(), "image/svg+xml", headers)
 
+    def handle_studio_feedback(self):
+        body = self._read_json()
+        cookie = self.headers.get("Cookie") or ""
+        with _lock:
+            st = STORE.load()
+            user = get_user_from_cookie(st, cookie)
+            account = user or get_admin_from_cookie(st, cookie)
+            if not account:
+                return self._json({"error": "Cần đăng nhập Studio"}, 401)
+            uid = account["id"]
+            if body.get("operation") == "claim":
+                owner = st if not user and uid == "env" else account
+                field = "env_feedback_prompted" if owner is st else "feedback_prompted"
+                if owner.get(field):
+                    return self._json({"show": False})
+                owner[field] = True
+                STORE.save(st)
+                return self._json({"show": True})
+
+            kind = body.get("kind")
+            report_id = str(body.get("id") or "")
+            if kind not in ("feedback", "error") or not re.fullmatch(r"(?:[0-9a-f]{32}|[0-9a-f-]{36})", report_id):
+                return self._json({"error": "Góp ý hoặc báo lỗi không hợp lệ"}, 400)
+            context = body.get("context")
+            if not isinstance(context, dict):
+                return self._json({"error": "Thiếu ngữ cảnh Studio"}, 400)
+
+            def clean(value, size):
+                text = _clean_text(value, size)
+                text = re.sub(r"(?i)\b(bearer|token|password|api[_-]?key)\s*[:= ]\s*[^\s,;]+", r"\1 [đã ẩn]", text)
+                return re.sub(r"(https?://)[^/\s@]+@", r"\1", text)
+
+            comment = clean(body.get("comment"), 1600)
+            detail = clean(context.get("detail"), 1200)
+            if not comment and (kind != "error" or not detail):
+                return self._json({"error": "Vui lòng nhập nội dung trước khi gửi"}, 400)
+            if any(row.get("id") == report_id and row.get("user_id") == uid and row.get("account_type") == ("user" if user else "admin_key")
+                   for row in _log_rows(FEEDBACK_LOG_KEY)):
+                return self._json({"ok": True, "id": report_id})
+            row = {
+                "id": report_id, "t": vn_time(time.time()), "kind": kind, "user_id": uid,
+                "account_type": "user" if user else "admin_key",
+                "user": account.get("name") or account.get("label"),
+                "username": account["username"] if user else _admin_username(account),
+                "role": role_info(st, user.get("role") or "annotator")["name"] if user else "Quản trị viên",
+                "comment": comment, "detail": detail,
+            }
+            for field, size in (
+                ("tab", 32), ("feature", 120), ("stage", 80), ("error_code", 80), ("outcome", 80),
+                ("dataset_id", 100), ("image_id", 160), ("task_id", 60),
+            ):
+                row[field] = clean(context.get(field), size)
+            try:
+                STORE.append_log(FEEDBACK_LOG_KEY, row)
+            except Exception:
+                return self._json({"error": "Chưa lưu được. Vui lòng thử lại."}, 503)
+            updates.publish("feedback")
+            return self._json({"ok": True, "id": report_id}, 201)
+
     def _record_landing_visit(self, source: str = "web") -> str:
         ua = (self.headers.get("User-Agent") or "")[:160]
         cip = self.client_address[0] if self.client_address else ""
@@ -3340,6 +3519,8 @@ class Handler(BaseHTTPRequestHandler):
             st = STORE.load()
             usr = get_user_from_cookie(st, ck)
             adm = get_admin_from_cookie(st, ck)
+            if source == "studio" and (not (usr or adm) or not studio_tracking_enabled(st, usr or adm)):
+                return device
             acc_name = usr["name"] if usr else (adm.get("label") if adm else "")
             acc_user = usr.get("username", "") if usr else (_admin_username(adm) if adm else "")
             prof = (st.get("device_profiles") or {}).get(dev6)
@@ -3349,14 +3530,12 @@ class Handler(BaseHTTPRequestHandler):
                 if prof.get("specs") and not specs:
                     specs = prof["specs"]
             st["landing_scans"] = int(st.get("landing_scans") or 0) + 1
-            llog = list(st.get("landing_log") or [])
-            llog.append({
+            _append_recent_log(st, "landing_log", LANDING_LOG_ARCHIVE, {
                 "t": vn_time(now), "device": dev6, "device_name": device_name,
                 "specs": specs, "perf": perf, "ux": ux, "err": err,
                 "loc": loc, "source": source, "ua": ua,
                 "account": acc_name, "account_user": acc_user,
             })
-            st["landing_log"] = llog[-MAX_LOG:]
             STORE.save(st)
             updates.publish("landing")
         return device
@@ -3410,7 +3589,7 @@ class Handler(BaseHTTPRequestHandler):
     def handle_landing_scan(self):
         device = self._record_landing_visit("qr")
         self.send_response(HTTPStatus.FOUND)
-        self.send_header("Location", "/landing?from=qr")
+        self.send_header("Location", "/home?from=qr")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
         self.send_header("Set-Cookie", f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax")
@@ -3612,12 +3791,12 @@ class Handler(BaseHTTPRequestHandler):
             adm_s = get_admin_from_cookie(st, ck)
             acc_name_s = usr_s["name"] if usr_s else (adm_s.get("label") if adm_s else "")
             acc_user_s = usr_s.get("username", "") if usr_s else (_admin_username(adm_s) if adm_s else "")
-            st["log"] = (st["log"] + [{
+            _append_recent_log(st, "log", QR_LOG_ARCHIVE, {
                 "t": vn_time(now), "result": result, "device": dev6,
                 "device_name": device_name, "specs": specs, "perf": perf, "ux": ux, "err": err, "loc": loc,
                 "session": st.get("session_label") or "Phiên #1", "ua": ua,
                 "account": acc_name_s, "account_user": acc_user_s,
-            }])[-MAX_LOG:]
+            })
             STORE.save(st)
             status = public_status(st)
             target = st["target_url"]
@@ -3625,7 +3804,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if result == "ok":
             self.send_response(HTTPStatus.FOUND)
-            self.send_header("Location", "/landing?from=scan")
+            self.send_header("Location", "/home?from=scan")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Accept-CH", "Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version")
             self.send_header("Set-Cookie", f"{COOKIE_NAME}={device}; Max-Age=31536000; Path=/; SameSite=Lax")

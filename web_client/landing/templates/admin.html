@@ -533,7 +533,7 @@
   .presence-meta-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
   .presence-item.is-on .presence-meta { color: #047857; }
   .presence-empty { font-size: 12px; color: var(--muted-2); text-align: center; padding: 10px 4px; }
-  @media (max-width: 1880px) and (min-width: 1241px) {
+  @media (max-width: 1880px) and (min-width: 1441px) {
     .presence-rail { left: auto; right: 16px; }
     body:has(#presence-rail:not([hidden])) .wrap {
       max-width: min(1324px, calc(100% - 276px));
@@ -543,7 +543,7 @@
       padding-right: 0;
     }
   }
-  @media (max-width: 1240px) {
+  @media (max-width: 1440px) {
     .presence-rail {
       position: static;
       width: min(calc(100% - 2 * clamp(14px, 3vw, 36px)), 1288px);
@@ -740,12 +740,12 @@
   }
 </style>
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
-<script src="/static/page-transition.js?v=3"></script>
+<script src="/static/page-transition.js?v=5"></script>
 </head>
 <body>
 <div class="wrap">
   <header class="header">
-    <a class="brand" href="/landing">
+    <a class="brand" href="/home">
       <img src="/static/logo.png" alt="logo">
       <div class="title-group">
         <span class="title">Team A-005</span>
@@ -754,7 +754,7 @@
     </a>
     <nav class="nav">
       <a class="btn btn-secondary btn-sm studio-nav-btn" href="/studio">AutoCVAT<span class="studio-tag">STUDIO</span></a>
-      <a class="btn btn-secondary btn-sm" href="/landing">Xem landing page</a>
+      <a class="btn btn-secondary btn-sm" href="/home">Xem trang chủ</a>
       <div class="profile-menu" id="profile-menu" hidden>
         <button class="profile-btn" type="button" id="profile-btn" aria-haspopup="menu" aria-expanded="false">
           <span id="adm-prof-ico"><i data-ic="crown"></i></span>
@@ -809,6 +809,7 @@
       <button class="admin-tab" type="button" data-atab="team"><i data-ic="users"></i> Thành viên</button>
       <button class="admin-tab" type="button" data-atab="cms" data-owner-only="1"><i data-ic="sparkles"></i> Thông báo &amp; Screen Tips</button>
       <button class="admin-tab" type="button" data-atab="audit" data-owner-only="1"><i data-ic="scroll"></i> Audit Log</button>
+      <button class="admin-tab" type="button" data-atab="feedback" data-owner-only="1"><i data-ic="edit"></i> Góp ý &amp; Báo lỗi</button>
     </div>
 
     <!-- TAB 1: QR & TRUY CẬP LANDING / STUDIO (ĐÃ GỘP THỐNG NHẤT) -->
@@ -1146,6 +1147,7 @@
         <div class="card">
           <div class="card-head-row">
             <div class="card-title" style="margin:0"><i data-ic="user"></i> Tài khoản người dùng AutoCVAT Studio <small>Tạo, sửa, phân quyền, duyệt &amp; xoá tài khoản</small></div>
+            <label class="studio-vis-chk"><input id="studio-tracking" type="checkbox"> Ghi hoạt động toàn Studio</label>
             <button class="btn btn-primary btn-sm" type="button" id="btn-open-add-user"><i data-ic="plus"></i> Tạo tài khoản</button>
           </div>
           <div class="filter-bar">
@@ -1324,6 +1326,24 @@
     </div>
 
     <!-- TAB 4: AUDIT LOG -->
+    <div class="admin-pane" data-apane="feedback" hidden>
+      <div class="card">
+        <div class="log-head">
+          <h2 class="card-title" style="margin:0">Góp ý &amp; Báo lỗi Studio</h2>
+          <div class="log-actions">
+            <select class="input" id="feedback-kind" aria-label="Loại phản hồi">
+              <option value="">Tất cả</option><option value="feedback">Góp ý</option><option value="error">Báo lỗi</option>
+            </select>
+            <input class="input" id="feedback-search" type="search" aria-label="Tìm góp ý hoặc báo lỗi" placeholder="Tên, ID, chức năng, mã lỗi…">
+          </div>
+        </div>
+        <div class="log-wrap" style="max-height:500px">
+          <table><thead><tr><th>Thời gian</th><th>Loại</th><th>Tài khoản</th><th>Tab và chức năng</th><th>Nội dung</th></tr></thead>
+            <tbody id="feedback-log"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
     <div class="admin-pane" data-apane="audit" hidden>
       <div class="card">
         <div class="log-head">
@@ -1626,7 +1646,7 @@
   let auditSearchFilter = '';
   const accountPages = { 'studio-users': 1, keys: 1 };
   const recoveryLabels = { restore: 'Yêu cầu khôi phục', reset: 'Yêu cầu đặt lại' };
-  const LOG_BODY = { studio: 'studio-ev-log', qr: 'log', landing: 'landing-log', audit: 'audit-log', tribute: 'cms-tr-logs', account: 'acclog-body' };
+  const LOG_BODY = { studio: 'studio-ev-log', qr: 'log', landing: 'landing-log', audit: 'audit-log', tribute: 'cms-tr-logs', account: 'acclog-body', feedback: 'feedback-log' };
   const logRequests = new Map();
   let logAccount = null;
   const logPages = new Map();
@@ -1642,6 +1662,7 @@
     if (kind === 'landing') return { source: landingFilter === 'all' ? '' : landingFilter };
     if (kind === 'account') return { ...logAccount, field: $('acclog-field-filter').value };
     if (kind === 'tribute') return { scope: $('tribute-log-scope').value };
+    if (kind === 'feedback') return { kind: $('feedback-kind').value, search: $('feedback-search').value };
     return {};
   }
 
@@ -1653,7 +1674,7 @@
     if (current?.you_role !== 'owner') return;
     const tab = document.querySelector('[data-atab].is-active')?.dataset.atab;
     const sub = document.querySelector('[data-sublog].is-active')?.dataset.sublog;
-    const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit' }[tab];
+    const kind = { analytics: 'studio', qr: sub === 'qr' ? 'qr' : 'landing', cms: 'tribute', audit: 'audit', feedback: 'feedback' }[tab];
     const topic = kind === 'qr' ? 'qr_log' : kind;
     if (kind && (!changes || changes.has(topic))) loadLog(kind, changes ? logPages.get(kind) || 1 : 1);
   }
@@ -1698,6 +1719,7 @@
       if (kind === 'studio') renderStudioAnalytics(data);
       if (kind === 'qr') renderQrLog(data.rows);
       if (kind === 'landing') renderLandingLog(data.rows);
+      if (kind === 'feedback') renderFeedbackLog(data.rows);
       if (kind === 'audit') {
         setLogOptions('audit-act-filter', data.options, 'Tất cả hành động', auditActFilter, a => (AUDIT_ACT[a] || [a])[0]);
         renderAuditLog(data.rows);
@@ -1727,6 +1749,28 @@
       return [];
     }
   }
+  function renderFeedbackLog(rows) {
+    const tabs = { import: 'Nhập dữ liệu', review: 'Đánh giá & duyệt', transfer: 'Gửi sang CVAT' };
+    $('feedback-log').innerHTML = rows.map(row => {
+      const ids = [row.dataset_id && 'Dataset ' + row.dataset_id, row.image_id && 'Ảnh ' + row.image_id,
+        row.task_id && 'Task ' + row.task_id].filter(Boolean).join(' · ');
+      const diagnosis = [row.stage, row.outcome].filter(Boolean).join(' · ');
+      return `<tr>
+        <td>${esc(row.t)}</td>
+        <td><span class="tag ${row.kind === 'error' ? 'full' : 'ok'}">${row.kind === 'error' ? 'Báo lỗi' : 'Góp ý'}</span></td>
+        <td><b>${esc(row.user || '—')}</b><br><code>@${esc(row.username || '—')}</code><br><small>ID ${esc(row.user_id)} · ${esc(row.role || '—')}</small></td>
+        <td>${esc(tabs[row.tab] || row.tab || 'Studio')}<br><b>${esc(row.feature || '—')}</b>${ids ? '<br><small>' + esc(ids) + '</small>' : ''}</td>
+        <td style="overflow-wrap:anywhere">${row.error_code ? '<code>' + esc(row.error_code) + '</code><br>' : ''}
+          ${diagnosis ? '<small>' + esc(diagnosis) + '</small><br>' : ''}${esc(row.detail || '')}
+          ${row.comment ? '<p style="margin:4px 0 0">' + esc(row.comment) + '</p>' : ''}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="5">Chưa có góp ý hoặc báo lỗi phù hợp.</td></tr>';
+  }
+  $('feedback-kind').onchange = () => loadLog('feedback');
+  $('feedback-search').addEventListener('input', () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => loadLog('feedback'), 200);
+  });
   let kinfoTimer = null;
   let kinfoLeft = 30;
   let lastNoticeTs = null;
@@ -1876,6 +1920,7 @@
     }
     if ($('btn-open-add-key')) $('btn-open-add-key').hidden = !isOwner;
     if ($('btn-open-add-user')) $('btn-open-add-user').hidden = !isOwner;
+    if (!$('studio-tracking').disabled) $('studio-tracking').checked = s.studio_tracking !== false;
     document.querySelectorAll('[data-owner-only]').forEach(b => { b.hidden = !isOwner; });
     const activeBtn = document.querySelector('.admin-tab.is-active');
     if (!isOwner && (!activeBtn || activeBtn.hidden)) switchTab('team');
@@ -2048,6 +2093,7 @@
                     ${u.recovery_mode ? `<span class="tag session recovery-tag">${esc(recoveryLabels[u.recovery_mode])}</span>` : ''}
                     ${u.superseded || u.deleted_at ? `<span class="tag full recovery-tag">${u.superseded ? 'Hồ sơ cũ' : 'Đã lưu khoá'}</span>` : ''}</span>
                   <span class="key-meta">Đăng ký: ${esc(u.created_at || '—')}${u.reviewed_by ? ' · Duyệt bởi: ' + esc(u.reviewed_by) : ''}</span>
+                  <label class="studio-vis-chk"><input type="checkbox" data-track-account="${esc(u.id)}" ${u.tracking_enabled !== false ? 'checked' : ''} ${s.studio_tracking === false ? 'disabled' : ''}> Ghi hoạt động</label>
                 </div>
               </div>
               <div class="key-actions">
@@ -2671,6 +2717,26 @@
     repaintAccountPage('studio-users');
   }));
   if ($('user-role-filter')) $('user-role-filter').addEventListener('change', (e) => { userRoleFilter = e.target.value; repaintAccountPage('studio-users'); });
+  async function saveTracking(input, id) {
+    const enabled = input.checked;
+    input.disabled = true;
+    try {
+      await api('/api/admin/tracking', { enabled, ...(id ? { id } : {}) });
+      toast(enabled ? 'Đã bật ghi hoạt động Studio' : 'Đã tắt ghi hoạt động Studio');
+    } catch (error) {
+      input.checked = !enabled;
+      toast(error.message);
+    } finally {
+      input.disabled = false;
+      input.blur();
+      await refresh();
+    }
+  }
+  $('studio-tracking').onchange = event => saveTracking(event.target);
+  $('studio-users').addEventListener('change', event => {
+    const id = event.target.dataset.trackAccount;
+    if (id) saveTracking(event.target, id);
+  });
   if ($('user-search-filter')) $('user-search-filter').addEventListener('input', (e) => { userSearchFilter = e.target.value; repaintAccountPage('studio-users'); });
 
   document.querySelectorAll('[data-kfilter]').forEach(btn => btn.addEventListener('click', () => {

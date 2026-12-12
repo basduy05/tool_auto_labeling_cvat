@@ -44,7 +44,7 @@ if zero_gpu:
 @app.middleware("http")
 async def _hf_root_redirect(request, call_next):
     if request.url.path == "/" and "text/html" in (request.headers.get("accept") or ""):
-        return RedirectResponse(url="/landing", status_code=302)
+        return RedirectResponse(url="/home", status_code=302)
     return await call_next(request)
 
 

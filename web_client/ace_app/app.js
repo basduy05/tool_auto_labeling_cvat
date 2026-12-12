@@ -203,36 +203,44 @@
     const summaryQuery=()=>new URLSearchParams({scoring_method:selectedMethod(),prelabel_pipeline:pipeline()});
     const processBody=()=>({source:source(),scoring_method:selectedMethod(),...(source()==='detector'?{prelabel_pipeline:pipeline()}:{})});
     function message(text,error=false){const n=$('global-status');n.hidden=!text;n.textContent=text;n.classList.toggle('error',error);}
-    function report(error){message(error.message,true);
+    function feedbackContext(extra = {}) {
+        return {tab: S.step, dataset_id: S.dsId || '', image_id: S.step === 'review' ? S.cur?.image_id || '' : '', ...extra};
+    }
+    window.acvStudioContext = feedbackContext;
+    function report(error, feature = ''){message(error.message,true);
         if(S.step==='transfer'){$('transfer-error').hidden=false;$('transfer-error').textContent=error.message;}
         if(error.code?.startsWith('CVAT_'))invalidatePlan();
         if($('suggestions-dialog').open){$('suggestions-note').textContent=error.message;$('suggestions-note').classList.add('err');
             if(['SUGGESTIONS_STALE','SUGGESTIONS_ALREADY_APPROVED'].includes(error.code))S.suggestionPlan=null;}
+        if (feature && (error.status || error.code) && !error.reported) window.acvStudioFeedback?.detected(feedbackContext({
+            feature, detail: error.message, error_code: error.code || 'HTTP_' + error.status, stage: 'request',
+        }));
         console.error(error);}
     const ok=(id,text)=>{$(id).textContent=text;$(id).classList.remove('err');};
-    async function api(path,options={}){let response;try{response=await fetch(path,options);}catch{throw Error('Không kết nối được máy chủ localhost. Kiểm tra cửa sổ chạy server.');}
-        let data;try{data=await response.json();}catch{throw Error('Máy chủ trả về dữ liệu không hợp lệ.');}
+    async function api(path,options={}){let response;try{response=await fetch(path,options);}catch{throw Object.assign(Error('Không kết nối được máy chủ Studio.'),{code:'NETWORK_ERROR'});}
+        let data;try{data=await response.json();}catch{throw Object.assign(Error('Máy chủ trả về dữ liệu không hợp lệ.'),{status:response.status,code:'INVALID_RESPONSE'});}
         if(!response.ok){const detail=data?.detail;const error=Error(detail?.message || (typeof detail==='string'?detail:response.statusText));
             error.status=response.status;error.code=detail?.error_code;throw error;}return data;}
     const json=(method,body,headers={})=>({method,headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
     function invalidatePlan(){S.planReady=false;S.planKey=null;$('confirm-transfer').checked=false;
         $('plan').dataset.stale=String(!!S.plan);refreshApplyButton();}
     function touch(){if(S.busy)return;S.cur.draft.dirty=true;S.cur.draft.saved=false;S.cur.saveIssue=null;invalidatePlan();renderImage();}
-    async function run(fn){if(S.busy)return;S.busy=true;document.body.setAttribute('aria-busy','true');message('');
+    async function run(fn, feature){if(S.busy)return;S.busy=true;document.body.setAttribute('aria-busy','true');message('');
         if(S.step==='transfer')$('transfer-error').hidden=true;
         const controls=[...document.querySelectorAll('[data-action],#profile,#source,#scoring-method,#prelabel-pipeline,#image-files,#annotation-files,#ds-list,#route,#cvat-environment,#cvat-url,#cvat-token,#cvat-auth-type,#cvat-org,#job-id,#task-name,#project-id,input[name=target]')];
         const previous=controls.map(n=>[n,n.disabled]);for(const n of controls)n.disabled=true;
-        try{await fn();}catch(error){report(error);}finally{S.busy=false;document.body.removeAttribute('aria-busy');
+        try{await fn();}catch(error){report(error,feature);}finally{S.busy=false;document.body.removeAttribute('aria-busy');
             for(const [n,d] of previous)if(n.isConnected)n.disabled=d;refreshApplyButton();
             if(S.cur)renderImage();syncPipeline();
             $('btn-approve-suggestions').disabled=!S.suggestionPlan?.ready_images;
             renderTransferScope();refreshJournalButtons();}}
-    function guard(id,fn){$(id).addEventListener('click',()=>run(fn));}
-    function goStep(step){if(step!=='import'&&!S.dsId)return;
+    function guard(id,fn){$(id).addEventListener('click',event=>run(fn,event.currentTarget.textContent.trim()));}
+    function goStep(step){
         S.step=step;for(const k of ['import','review','transfer'])$('page-'+k).hidden=k!==step;
-        for(const b of document.querySelectorAll('[data-step]')){b.classList.toggle('active',b.dataset.step===step);b.disabled=b.dataset.step!=='import'&&!S.dsId;}
+        for(const b of document.querySelectorAll('[data-step]'))b.classList.toggle('active',b.dataset.step===step);
+        $('review-empty').hidden=$('transfer-empty').hidden=Boolean(S.summary);
         $('page-title').textContent={import:'Nhập dữ liệu',review:'Đánh giá & duyệt',transfer:'Gửi sang CVAT'}[step];
-        if(step==='transfer'){renderApproval();if(!$('task-name').value)$('task-name').value=S.summary?.dataset.name || '';}
+        if(step==='transfer'){renderApproval();if(!$('task-name').value)$('task-name').value=S.summary?.dataset?.name || '';}
         window.scrollTo({top:0,behavior:'instant'});}
     async function dirtyAllowed(){return !S.cur?.draft?.dirty || await window.acvConfirm('Bản nháp ảnh hiện tại chưa lưu. Bỏ thay đổi?', { title: 'Chưa lưu bản nháp', okText: 'Bỏ thay đổi', danger: true });}
     async function boot(){
@@ -557,6 +565,11 @@
         const stage = Object.values(result.stages || {}).find(item => ['failed','error'].includes(item?.status));
         return stage?.message || result.stages?.scoring?.message || aceOutcomeText(result);
     }
+    function scoringFailure(result) {
+        const [stage, failed] = Object.entries(result.stages || {}).find(([, item]) => ['failed','error'].includes(item?.status)) || [];
+        return { stage: stage || 'scoring', error_code: failed?.code || result.outcome || 'SCORING_FAILED',
+            outcome: result.outcome, detail: processingMessage(result) };
+    }
     async function processCurrent() {
         if (!S.cur) throw Error('Chọn ảnh trước.');
         const id = S.cur.image_id, key = contextKey();
@@ -570,13 +583,17 @@
         if (processed.compute) setImageCompute(computeText(processed.compute));
         message(aceIsScored(processed) ? 'Đã xử lý ảnh. Hãy kiểm tra điểm và duyệt bản nháp.' : processingMessage(processed),
             processingFailed(processed));
+        if (processingFailed(processed)) window.acvStudioFeedback?.detected(feedbackContext({
+            ...scoringFailure(processed), feature: 'Chấm ảnh này', image_id: id,
+        }));
     }
     async function processAll() {
+        if (!S.summary) throw Error('Mở bộ dữ liệu trước.');
         if (!(await dirtyAllowed())) return;
         S.stop = false;
         const items = S.summary.items, key = contextKey(), ds = S.dsId, body = processBody();
         const started = performance.now(), devices = new Map();
-        let done = 0, failed = 0, unscored = 0, last = '';
+        let done = 0, failed = 0, unscored = 0, last = '', sampleFailure = null;
         for (const item of items) {
             if (S.stop || contextKey() !== key) break;
             const name = item.file_name || item.image_id;
@@ -591,10 +608,12 @@
                 }
                 if (processingFailed(result)) {
                     failed++;
+                    sampleFailure ||= { ...scoringFailure(result), image_id: item.image_id };
                     message(`Không chấm được ${name}: ${processingMessage(result)}`, true);
                 } else if (!aceIsScored(result)) unscored++;
             } catch (error) {
                 failed++;
+                sampleFailure ||= { stage: 'scoring', image_id: item.image_id, error_code: error.code || 'SCORING_FAILED', detail: error.message };
                 message(`Không chấm được ${name}: ${error.message}`, true);
             }
             done++;
@@ -610,6 +629,9 @@
             counts, `Tổng ${total.toLocaleString('vi-VN')} ms`, last ? `Lần cuối có số đo: ${last}` : '',
             S.stop ? 'đã dừng' : '', 'Chưa gửi CVAT.',
         ].filter(Boolean).join(' · '));
+        if (sampleFailure) window.acvStudioFeedback?.detected(feedbackContext({
+            ...sampleFailure, feature: 'Chấm toàn bộ', detail: `${failed}/${done} ảnh lỗi. Lỗi đầu tiên: ${sampleFailure.detail}`,
+        }));
     }
     async function saveDraft(){const cur=S.cur;if(!cur?.result)throw Error('Chấm ảnh trước khi duyệt.');const dr=cur.draft;
         try{dr.reason=$('override-reason').value.trim();cur.saveIssue=logic.saveIssue(cur.result,dr);
@@ -664,7 +686,7 @@
     function renderApproval(){if(!S.summary)return;const items=S.summary.items,approved=items.filter(i=>i.sources[source()]?.draft_saved).length;
         $('approval-summary').textContent=approved+'/'+items.length+' ảnh đã được duyệt. Chỉ bản nháp bạn đã đồng ý và lưu mới được gửi.';
         renderTransferScope();}
-    function baseScopeIds(){const scope=$('scope').value;if(scope==='current')return S.cur?[S.cur.image_id]:[];
+    function baseScopeIds(){if(!S.summary)return [];const scope=$('scope').value;if(scope==='current')return S.cur?[S.cur.image_id]:[];
         if(scope==='filtered')return [...S.order];if(scope==='reviewed')return S.summary.items.filter(i=>i.sources[source()]?.draft_saved).map(i=>i.image_id);
         return S.summary.items.map(i=>i.image_id);}
     function scopeIds(){return baseScopeIds().filter(id=>!S.omittedTransfer.has(id));}
@@ -741,17 +763,36 @@
         showJournal({phase:'intent',message:'Đã nhận xác nhận. Đang chuẩn bị gửi đúng bản nháp đã duyệt.',target:p.target});
         let polling=false,finished=false;const timer=setInterval(async()=>{if(polling||finished)return;polling=true;
             try{const j=await api('/m31/ace/ds/'+S.dsId+'/cvat/journal/'+p.plan_id);if(!finished&&S.transfer?.plan_id===p.plan_id)showJournal(j);}catch{}finally{polling=false;}},1500);
-        try{const j=await api('/m31/ace/ds/'+S.dsId+'/cvat/apply',json('POST',{cvat_url:p.cvat_url,organization:p.organization || null,plan_id:p.plan_id,confirm:true},cvatHeaders()));showJournal(j);}
-        catch(error){try{showJournal(await api('/m31/ace/ds/'+S.dsId+'/cvat/journal/'+p.plan_id));}
+        try{const j=await api('/m31/ace/ds/'+S.dsId+'/cvat/apply',json('POST',{cvat_url:p.cvat_url,organization:p.organization || null,plan_id:p.plan_id,confirm:true},cvatHeaders()));showJournal(j);transferFeedback(j,'apply');}
+        catch(error){try{const journal=await api('/m31/ace/ds/'+S.dsId+'/cvat/journal/'+p.plan_id);showJournal(journal);
+            transferFeedback(journal,'apply');
+            if(journal.phase==='verified')return;
+            if(['failed','unknown'].includes(journal.phase))error.reported=true;}
             catch{showJournal({phase:error.status>=400&&error.status<500?'failed':'unknown',message:error.status>=400&&error.status<500?
                 'Yêu cầu bị từ chối trước khi ghi. Sửa nguyên nhân và kiểm tra bản gửi lại.':'Mất phản hồi sau yêu cầu gửi. Bấm kiểm tra kết quả; không gửi lại.'});}throw error;}
         finally{finished=true;clearInterval(timer);}}
     async function reconcile(){if(!S.transfer)throw Error('Chưa có lần gửi cần kiểm tra.');
-        requireTransferDestination();showJournal(await api('/m31/ace/ds/'+S.transfer.dataset_id+'/cvat/reconcile',json('POST',{cvat_url:S.transfer.cvat_url,organization:S.transfer.organization || null,plan_id:S.transfer.plan_id},cvatHeaders())));}
+        requireTransferDestination();const prior=S.transfer.phase;
+        const journal=await api('/m31/ace/ds/'+S.transfer.dataset_id+'/cvat/reconcile',json('POST',{cvat_url:S.transfer.cvat_url,organization:S.transfer.organization || null,plan_id:S.transfer.plan_id},cvatHeaders()));
+        showJournal(journal);if(prior!=='verified')transferFeedback(journal,'reconcile');}
+    function transferFeedback(journal, stage){
+        const feature={apply:'Gửi sang CVAT',reconcile:'Đối soát CVAT',undo:'Hoàn tác CVAT'}[stage];
+        const context=feedbackContext({feature, stage:journal.error_stage || stage, outcome:journal.phase,
+            task_id:journal.task_id || journal.target?.task_id || ''});
+        if(journal.error_code || ['failed','unknown','undo_unknown'].includes(journal.phase)){
+            window.acvStudioFeedback?.detected({
+            ...context, error_code:journal.error_code || (journal.phase.includes('unknown')?'CVAT_RESULT_UNKNOWN':'CVAT_TRANSFER_FAILED'),
+            detail:journal.message || journal.events?.at(-1)?.message || 'Không xác minh được lần gửi CVAT.',
+            });
+        }else if(journal.phase==='verified' && stage!=='undo' && S.summary?.items.some(item=>item.sources[source()]?.scored)){
+            window.acvStudioFeedback?.offer(context);
+        }
+    }
     async function undo(){if(!S.transfer)throw Error('Chưa có lần gửi để hoàn tác.');
         requireTransferDestination();
         if(!(await window.acvConfirm('Chỉ xóa các shape do lần gửi này tạo và còn nguyên. Task và annotation khác được giữ. Tiếp tục?', { title: 'Hoàn tác lần gửi CVAT', okText: 'Tiếp tục xoá', danger: true })))return;
-        showJournal(await api('/m31/ace/ds/'+S.transfer.dataset_id+'/cvat/undo',json('POST',{cvat_url:S.transfer.cvat_url,organization:S.transfer.organization || null,plan_id:S.transfer.plan_id},cvatHeaders())));}
+        const journal=await api('/m31/ace/ds/'+S.transfer.dataset_id+'/cvat/undo',json('POST',{cvat_url:S.transfer.cvat_url,organization:S.transfer.organization || null,plan_id:S.transfer.plan_id},cvatHeaders()));
+        showJournal(journal);transferFeedback(journal,'undo');}
     async function changeSourceOrMethod(oldKey){const [oldSource,oldMethod,oldPipeline]=oldKey;
         if(!(await dirtyAllowed())){$('source').value=oldSource;$('scoring-method').value=oldMethod;$('prelabel-pipeline').value=oldPipeline;return;}
         syncPipeline();
@@ -760,6 +801,7 @@
     let previousChoice=[source(),selectedMethod(),pipeline()];
     for(const id of ['source','scoring-method','prelabel-pipeline'])$(id).addEventListener('change',()=>run(async()=>{await changeSourceOrMethod(previousChoice);previousChoice=[source(),selectedMethod(),pipeline()];}));
     for(const b of document.querySelectorAll('[data-step]'))b.addEventListener('click',()=>{if(!S.busy)goStep(b.dataset.step);});
+    for(const b of document.querySelectorAll('[data-open-import]'))b.addEventListener('click',()=>goStep('import'));
     $('btn-transfer').addEventListener('click',()=>goStep('transfer'));$('btn-back-review').addEventListener('click',()=>goStep('review'));
     $('profile').addEventListener('change',()=>{S.profile=$('profile').value;preflight().catch(report);});
     for(const kind of ['image','annotation']){

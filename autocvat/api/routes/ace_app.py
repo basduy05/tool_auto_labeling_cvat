@@ -17,6 +17,7 @@ APP_FILES = {"index.html": ("web_client/ace_app/index.html", "text/html; charset
              "app.js": ("web_client/ace_app/app.js", "application/javascript; charset=utf-8"),
              "ace-auth-bar.js": ("web_client/ace_app/ace-auth-bar.js", "application/javascript; charset=utf-8"),
              "studio-telemetry.js": ("web_client/ace_app/studio-telemetry.js", "application/javascript; charset=utf-8"),
+             "studio-feedback.js": ("web_client/ace_app/studio-feedback.js", "application/javascript; charset=utf-8"),
              "app.css": ("web_client/ace_app/app.css", "text/css; charset=utf-8"),
              "logo.png": ("web_client/ace_app/logo.png", "image/png"),
              "ace-status.js": ("web_client/src/shared/ace-status.js.part", "application/javascript; charset=utf-8")}
@@ -55,11 +56,19 @@ def bind(_autocvat):
                          auth_type=request.headers.get('x-cvat-auth-type') or 'token',
                          organization=body.get('organization'))
 
+    def mobile_redirect(request):
+        ua = request.headers.get("user-agent") or ""
+        if request.headers.get("sec-ch-ua-mobile") == "?1" or re.search(r"\b(iPhone|iPod|Android|Mobile|Windows Phone)\b", ua, re.I):
+            return _autocvat.Response(status_code=307, headers={"Location": "/home?studio=desktop", **NO_CACHE})
+        return None
+
     @app.get("/studio")
     @app.get("/studio/")
     @app.get("/m31/ace/app")
     @app.get("/m31/ace/app/")
     def ace_app_index(request: _autocvat.Request):
+        if (redirect := mobile_redirect(request)) is not None:
+            return redirect
         ck = request.headers.get("cookie") or ""
         locked_html = LC.render_locked_if_needed(ck)
         if locked_html is not None:
@@ -72,7 +81,9 @@ def bind(_autocvat):
     @app.get("/login/")
     @app.get("/m31/ace/login")
     @app.get("/m31/ace/login/")
-    def ace_login_page():
+    def ace_login_page(request: _autocvat.Request):
+        if (redirect := mobile_redirect(request)) is not None:
+            return redirect
         return ace_app_file("login.html")
 
     @app.get("/m31/ace/admin")
@@ -81,6 +92,13 @@ def bind(_autocvat):
         return _autocvat.Response(status_code=307, headers={"Location": "/admin"})
 
     @app.get("/m31/ace/app/{name}")
+    def ace_app_public_file(name: str, request: _autocvat.Request):
+        if name == "index.html":
+            return ace_app_index(request)
+        if name == "login.html":
+            return ace_login_page(request)
+        return ace_app_file(name)
+
     def ace_app_file(name: str):
         if name not in APP_FILES:
             raise _autocvat.HTTPException(status_code=404, detail="Không có file này")

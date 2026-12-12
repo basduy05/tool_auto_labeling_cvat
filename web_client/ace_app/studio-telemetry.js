@@ -2,16 +2,20 @@
    Covers 100% of UI controls (uploads, file removal, canvas box clicks, missing candidates,
    box review tools, filters, zoom, shortcuts, client-side validation errors, and all /m31/ace/* APIs)
    with explicit status (ok / error / unknown) and response duration (ms -> seconds).
-   Zero personal data is collected. */
+   Account identity is resolved by the server from the signed-in session. */
 (function () {
   'use strict';
   const origFetch = window.fetch.bind(window);
+  let trackingEnabled = true;
+  window.acvSetStudioTracking = enabled => { trackingEnabled = enabled; };
   const questFeatures = new Set(['Kiểm tra cấu hình', 'Tải dataset', 'Mở dataset', 'Nhập từ CVAT', 'Mở ảnh', 'Chấm điểm ảnh', 'Chấm toàn bộ', 'Xem gợi ý PAL5', 'Duyệt gợi ý PAL5', 'Lưu bản nháp', 'Xuất kết quả', 'Kiểm tra CVAT', 'Gửi CVAT']);
+  const milestoneFeatures = new Set(['Kiểm tra cấu hình', 'Tải dataset', 'Mở dataset', 'Nhập từ CVAT', 'Chấm điểm ảnh', 'Chấm toàn bộ', 'Lưu bản nháp', 'Duyệt gợi ý PAL5']);
 
   function sendEvent(action, detail, route, durationMs, status, diagnosis) {
     // Weighted actions become successful only after a completed API response, never on the initiating click.
     if ((!status || status === 'ok') && durationMs == null && ['Gửi CVAT','Chấm toàn bộ','Lưu bản nháp','Tải dataset',
         'Nhập từ CVAT','Chấm điểm ảnh','Xuất kết quả','Đối soát CVAT','Mở dataset','Kiểm tra CVAT','Kiểm tra cấu hình'].includes(action)) status = 'unknown';
+    if (!trackingEnabled && (status !== 'ok' || !milestoneFeatures.has(action))) return;
     const payload = {
       action,
       detail: detail || '',
@@ -25,10 +29,13 @@
     origFetch('/api/studio/event', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(trackingEnabled ? payload : { action, status }),
       keepalive: true,
-    }).then((response) => {
-      if (response.ok && payload.status === 'ok' && questFeatures.has(action)) window.dispatchEvent(new Event('acv:studio-feature-used'));
+    }).then(async (response) => {
+      if (response.ok && payload.status === 'ok' && questFeatures.has(action)) {
+        const result = await response.json();
+        if (result.tracked !== false || result.quest_updated) window.dispatchEvent(new Event('acv:studio-feature-used'));
+      }
     }).catch(() => {});
   }
   window.acvTrack = sendEvent;
@@ -494,7 +501,8 @@
       } else if (method === 'POST' && url.includes('/cvat/apply')) {
         const ph = (resJson && resJson.phase) || '';
         const st = ph === 'failed' ? 'error' : (ph === 'verified' ? 'ok' : 'unknown');
-        sendEvent('Gửi CVAT', ['Xác nhận gửi nhãn sang CVAT', ph, resJson?.events?.at(-1)?.message].filter(Boolean).join(' · '), '', ms, st, { stage: 'apply', outcome: ph });
+        sendEvent('Gửi CVAT', ['Xác nhận gửi nhãn sang CVAT', ph, resJson?.events?.at(-1)?.message].filter(Boolean).join(' · '), '', ms, st,
+          { stage: resJson?.error_stage || 'apply', outcome: ph, error_code: resJson?.error_code });
       } else if (method === 'POST' && url.includes('/cvat/reconcile')) {
         const ph = (resJson && resJson.phase) || '';
         const st = ph === 'failed' ? 'error' : (['verified','undone'].includes(ph) ? 'ok' : 'unknown');

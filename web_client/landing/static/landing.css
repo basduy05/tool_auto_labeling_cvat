@@ -214,6 +214,10 @@ body { overflow-x: hidden; }
 
 /* ---------- topbar ---------- */
 .topbar { position: sticky; top: 0; z-index: 40; padding: 10px 0; transition: background .2s, box-shadow .2s; }
+.home-studio-notice { position: fixed; inset: 0; margin: auto; width: min(420px, calc(100% - 32px)); }
+.home-studio-notice::backdrop { background: rgb(15 23 42 / .55); }
+.home-studio-notice h2 { margin-bottom: 8px; font-size: 20px; }
+.home-studio-notice form { display: flex; justify-content: flex-end; margin-top: 14px; }
 .topbar .wrap { padding-top: 0; padding-bottom: 0; }
 .topbar-inner {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;

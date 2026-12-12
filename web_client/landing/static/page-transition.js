@@ -10,6 +10,7 @@
   const PAGES = {
     '/': 'landing',
     '/landing': 'landing',
+    '/home': 'landing',
     '/m31/ace/landing': 'landing',
     '/studio': 'studio',
     '/m31/ace/app': 'studio',

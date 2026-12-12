@@ -364,6 +364,19 @@
     } catch (_) {}
   });
 
+  const studioNotice = $('home-studio-notice');
+  function suggestDesktopStudio() {
+    if (studioNotice && !studioNotice.open) studioNotice.showModal();
+  }
+  document.querySelectorAll('.studio-nav-btn').forEach(link => {
+    link.addEventListener('click', event => {
+      if (!matchMedia('(max-width: 860px) and (pointer: coarse) and (hover: none)').matches) return;
+      event.preventDefault();
+      suggestDesktopStudio();
+    });
+  });
+  if (new URLSearchParams(location.search).get('studio') === 'desktop') landingIntroDone.then(suggestDesktopStudio);
+
   /* ---------- luôn cuộn về đầu trang khi load lại ---------- */
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   function scrollToTopNow() {
@@ -903,12 +916,17 @@
       const resetEp = Math.max(1, Number((cms && cms.tips_reset_epoch) || 0));
       const seenEp = Number(localStorage.getItem('acv_landing_mobile_tips_ep') || 0);
       if (seenEp >= resetEp) return;
-      try { localStorage.setItem('acv_landing_mobile_tips_ep', String(resetEp)); } catch {}
-      setTimeout(() => {
+      function startTips() {
+        if (studioNotice?.open) {
+          studioNotice.addEventListener('close', startTips, { once: true });
+          return;
+        }
         if (window.acvScreenTips && !$('intro-splash') && !window.acvScreenTips.isActive()) {
+          try { localStorage.setItem('acv_landing_mobile_tips_ep', String(resetEp)); } catch {}
           window.acvScreenTips.start('landing');
         }
-      }, 480);
+      }
+      setTimeout(startTips, 480);
     });
   })();
   const qParam = new URLSearchParams(location.search).get('quest');

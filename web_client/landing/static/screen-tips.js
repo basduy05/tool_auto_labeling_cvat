@@ -201,6 +201,8 @@
       // STEP 02: REVIEW (only shown when #page-review is visible)
       {
         sel: '#page-review .scoring-bar',
+        emptyTarget: '#review-empty',
+        emptyBody: 'Mở hoặc tải lên một bộ dữ liệu. Sau đó quay lại đây để chấm điểm và duyệt từng ảnh.',
         title: 'Bước 02 · Chấm điểm tự động (PAL5 / YOLO11s)',
         body: 'Chọn chấm Annotation đã tải lên hoặc tạo mới bằng YOLO11s, rồi bấm "Chấm toàn bộ". Bạn có thể bấm "Dừng" bất cứ lúc nào.',
       },
@@ -227,6 +229,8 @@
       // STEP 03: TRANSFER (only shown when #page-transfer is visible)
       {
         sel: '#page-transfer .transfer-grid',
+        emptyTarget: '#transfer-empty',
+        emptyBody: 'Sau khi chấm điểm và lưu bản nháp đã duyệt, quay lại đây để chọn CVAT và kiểm tra bản gửi.',
         title: 'Bước 03 · Chọn đích CVAT & Xác nhận gửi',
         body: 'Chọn CVAT Local, Online (app.cvat.ai) hoặc máy chủ riêng, nhập Token và chọn gửi vào Job có sẵn hay tạo Task mới.',
       },
@@ -363,8 +367,6 @@
         const steps = stepsFor(scope, item.dataset.section);
         const available = steps.some(s => stepTarget(s));
         item.hidden = scope === 'landing' && !available;
-        item.disabled = scope === 'studio' && !available;
-        item.title = item.disabled ? 'Hoàn thành bước trước để mở mục này' : '';
       }
       menu.style.translate = '';
       menu.hidden = false;
@@ -408,7 +410,10 @@
   }
 
   function stepTarget(step, activate = false) {
-    const target = document.querySelector(step.sel);
+    let target = document.querySelector(step.sel);
+    if (step.scope === 'studio' && target?.closest('[hidden]:not(.page)')) {
+      target = step.emptyTarget ? document.querySelector(step.emptyTarget) : null;
+    }
     if (!target || target.hasAttribute('hidden')) return null;
     const pane = target.closest('.arch-pane');
     const page = target.closest('.page');
@@ -782,7 +787,7 @@
         </div>
         <div class="st-content">
           <h4 class="st-title">${esc(s.title)}</h4>
-          <p class="st-body">${esc(s.body)}</p>
+          <p class="st-body">${esc(s.emptyTarget && target.matches(s.emptyTarget) ? s.emptyBody : s.body)}</p>
           ${s.tip ? `<div class="st-tip-note">${esc(s.tip)}</div>` : ''}
           <div class="st-live-note">${isDirectControl && !target.disabled ? 'Bạn có thể bấm nút được viền vàng, rồi chọn Tiếp theo.' : 'Xem mục được viền vàng, rồi chọn Tiếp theo.'}</div>
         </div>

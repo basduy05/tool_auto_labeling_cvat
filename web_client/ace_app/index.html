@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>if (matchMedia('(max-width: 860px) and (pointer: coarse) and (hover: none)').matches) location.replace('/home?studio=desktop');</script>
 <title>AutoCVAT Studio — Team A-005</title>
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=13">
-<link rel="stylesheet" href="/static/screen-tips.css?v=7">
-<link rel="stylesheet" href="/static/tribute-onboarding.css?v=12">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=14">
+<link rel="stylesheet" href="/static/screen-tips.css?v=10">
+<link rel="stylesheet" href="/static/tribute-onboarding.css?v=13">
 <link rel="stylesheet" href="/static/page-transition.css?v=3">
-<script src="/static/page-transition.js?v=4"></script>
+<script src="/static/page-transition.js?v=5"></script>
 </head>
 <body>
 <div class="app-shell">
   <header class="topbar-wrap">
     <div class="topbar">
       <div class="topbar-left">
-        <a class="brand" href="/landing">
+        <a class="brand" href="/home">
           <img src="/m31/ace/app/logo.png" alt="Team A-005">
           <div class="title-group">
             <span class="title-badge-wrap"><span class="title">AutoCVAT</span><span class="studio-tag">STUDIO</span></span>
@@ -28,8 +29,8 @@
       </div>
       <nav class="top-nav" aria-label="Điều hướng chính">
         <button class="nav-item active" data-step="import">Nhập dữ liệu</button>
-        <button class="nav-item" data-step="review" disabled>Đánh giá &amp; duyệt</button>
-        <button class="nav-item" data-step="transfer" disabled>Gửi sang CVAT</button>
+        <button class="nav-item" data-step="review">Đánh giá &amp; duyệt</button>
+        <button class="nav-item" data-step="transfer">Gửi sang CVAT</button>
         <button class="nav-link nav-tips-btn" type="button" id="btn-screen-tips" title="Xem hướng dẫn từng bước trên màn hình"><i data-ic="sparkles"></i> Hướng dẫn</button>
         <a class="nav-link" href="/admin" id="nav-admin" hidden>Quản trị</a>
         <a class="nav-link nav-cta" href="/login" id="nav-login">Đăng nhập</a>
@@ -55,6 +56,8 @@
             </button>
             <button class="btn-settings" type="button" id="btn-open-settings"><i data-ic="sliders"></i><span>Cài đặt tài khoản</span></button>
             <button class="btn-settings" type="button" id="btn-open-studio-log"><i data-ic="scroll"></i><span>Nhật ký Studio</span></button>
+            <button class="btn-settings" type="button" id="btn-studio-feedback"><i data-ic="edit"></i><span>Góp ý</span></button>
+            <button class="btn-settings" type="button" id="btn-studio-report"><i data-ic="alert"></i><span>Báo lỗi</span></button>
             <p class="st-replay-note" id="studio-tribute-replay-note" hidden>Bạn có thể xem lại thư tri ân tại đây.</p>
             <button class="btn-settings" type="button" id="btn-replay-tribute"><i data-ic="scroll"></i><span>Xem lại tri ân</span></button>
             <button class="btn-logout" type="button" id="nav-logout"><i data-ic="logout"></i><span>Đăng xuất</span></button>
@@ -67,6 +70,9 @@
   <main>
     <span id="page-title" hidden>Nhập dữ liệu</span><span id="server" hidden></span>
     <div id="global-status" class="global-status" role="status" aria-live="polite" hidden></div>
+    <div id="studio-error-report" class="studio-error-report" role="alert" hidden>
+      <span id="studio-error-summary"></span><button type="button" id="btn-report-detected">Báo lỗi</button>
+    </div>
 
     <div id="page-import" class="page">
       <section id="sec-upload" class="card upload-card">
@@ -98,6 +104,7 @@
     </div>
 
     <div id="page-review" class="page" hidden>
+      <div class="card studio-empty" id="review-empty"><p>Chưa có bộ dữ liệu để đánh giá.</p><button type="button" data-open-import>Nhập hoặc mở bộ dữ liệu</button></div>
       <section id="sec-dataset" hidden>
         <div class="section-heading"><div><p class="eyebrow">BƯỚC 02 · ĐÁNH GIÁ &amp; DUYỆT</p><h1 id="ds-title">Bộ dữ liệu</h1></div><button id="btn-transfer" type="button" class="primary">Đến bước gửi CVAT <i data-ic="arrow-r"></i></button></div>
         <div class="scoring-bar card"><label>Nhãn cần đánh giá<select id="source"><option value="annotation">Annotation đã tải lên</option><option value="detector">Tạo pre-label bằng YOLO11s</option></select></label><label>Cách chấm<select id="scoring-method"><option value="annotation" selected>PAL5</option></select></label><button id="btn-process-all" data-action type="button" class="primary">Chấm toàn bộ</button><button id="btn-stop" type="button" class="subtle danger">Dừng</button></div>
@@ -133,6 +140,7 @@
     </div>
 
     <div id="page-transfer" class="page" hidden>
+      <div class="card studio-empty" id="transfer-empty"><p>Hãy nhập dữ liệu, chấm điểm và lưu bản nháp đã duyệt trước khi gửi CVAT.</p><button type="button" data-open-import>Nhập hoặc mở bộ dữ liệu</button></div>
       <div class="section-heading"><div><p class="eyebrow">BƯỚC 03 · CHỈ GỬI NHÃN ĐÃ DUYỆT</p><h1>Sẵn sàng đưa vào CVAT?</h1><p class="note">Kiểm tra đích và nội dung gửi. Bạn xác nhận ở bước cuối.</p></div><button id="btn-back-review" type="button"><i data-ic="arrow-l"></i> Quay lại duyệt</button></div>
       <section id="sec-cvat" class="card" hidden>
         <div id="approval-summary" class="approval-summary"></div>
@@ -242,15 +250,27 @@
 </div>
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-cancel-suggestions" type="button">Quay lại</button><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
 <script src="/static/icons.js?v=3"></script>
-<script src="/static/screen-tips.js?v=9"></script>
-<script src="/static/tribute-onboarding.js?v=14"></script>
+<dialog id="studio-feedback-dialog" class="review-dialog studio-feedback-dialog" aria-labelledby="studio-feedback-title">
+  <form id="studio-feedback-form">
+    <div class="section-heading"><h2 id="studio-feedback-title">Góp ý</h2></div>
+    <p id="studio-feedback-intro"></p>
+    <dl id="studio-feedback-context"></dl>
+    <label for="studio-feedback-comment">Nội dung</label>
+    <textarea id="studio-feedback-comment" rows="4" maxlength="1600" placeholder="Mô tả điều bạn muốn góp ý hoặc các bước dẫn đến lỗi"></textarea>
+    <p id="studio-feedback-status" role="status"></p>
+    <div class="dialog-actions"><button id="studio-feedback-cancel" type="button">Huỷ</button><button type="submit" class="primary" id="studio-feedback-submit">Gửi</button></div>
+  </form>
+</dialog>
+<script src="/static/screen-tips.js?v=11"></script>
+<script src="/static/tribute-onboarding.js?v=15"></script>
 <script src="/static/updates.js?v=2"></script>
-<script src="/m31/ace/app/studio-telemetry.js?v=4"></script>
+<script src="/m31/ace/app/studio-telemetry.js?v=5"></script>
+<script src="/m31/ace/app/studio-feedback.js?v=1"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
 <script src="/m31/ace/app/preview-viewport.js"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
-<script src="/m31/ace/app/app.js?v=4"></script>
-<script src="/m31/ace/app/ace-auth-bar.js?v=13"></script>
+<script src="/m31/ace/app/app.js?v=5"></script>
+<script src="/m31/ace/app/ace-auth-bar.js?v=14"></script>
 </body>
 </html>

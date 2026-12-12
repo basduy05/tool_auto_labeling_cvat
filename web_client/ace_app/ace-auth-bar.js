@@ -360,6 +360,7 @@
       if (request < authApplied) return false;
       authApplied = request;
       meData = d;
+      window.acvSetStudioTracking?.(d.authenticated && d.tracking_enabled !== false);
       if (d.authenticated && d.user) {
         wasAuthenticated = true;
         if (loginBtn) loginBtn.hidden = true;
@@ -769,8 +770,8 @@
       return;
     }
     if (act === 'go_landing_3d') {
-      if (window.acvPageLoad) window.acvPageLoad.navigate('/landing?quest=3d');
-      else window.location.href = '/landing?quest=3d';
+      if (window.acvPageLoad) window.acvPageLoad.navigate('/home?quest=3d');
+      else window.location.href = '/home?quest=3d';
       return;
     }
     if (act === 'go_preflight') {
