@@ -170,7 +170,7 @@
     const choices = $('intro-choices');
     function showQrChoices() {
       splash.classList.add('is-qr-entry');
-      splash.setAttribute('aria-label', 'Điều hướng AutoCVAT');
+      splash.setAttribute('aria-label', 'Điều hướng AutoCVAT Studio');
       choices.hidden = false;
       const dismiss = () => { splash.remove(); done(); };
       const showSection = (id) => {
@@ -342,7 +342,7 @@
       }
       if (msg) {
         if (p < 30) msg.textContent = 'Đang nạp M31 Engine…';
-        else if (p < 65) msg.textContent = 'Khởi động AutoCVAT + PAL v2.23…';
+        else if (p < 65) msg.textContent = 'Khởi động AutoCVAT Studio + PAL v2.23…';
         else if (p < 95) msg.textContent = 'Đuổi bắt frame lỗi…';
         else msg.innerHTML = `Sẵn sàng đập trứng! ${ic('hammer')}`;
       }

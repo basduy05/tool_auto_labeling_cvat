@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>M31: Auto-Label Correction Estimator — Team A-005</title>
-<meta name="description" content="M31 × AutoCVAT v2.23 bám sát paper PAL (CVPR 2026, arXiv:2605.10349): tách bạch ưu tiên chọn ảnh (difficulty · novelty · relevance · pal_score) và chất lượng/công sửa pre-label (quality_score · effort_proxy), chống lộ dữ liệu theo nhóm video. Team A-005 · Crack The Egg 2026.">
+<meta name="description" content="M31 × AutoCVAT Studio v2.23 bám sát paper PAL (CVPR 2026, arXiv:2605.10349): tách bạch ưu tiên chọn ảnh (difficulty · novelty · relevance · pal_score) và chất lượng/công sửa pre-label (quality_score · effort_proxy), chống lộ dữ liệu theo nhóm video. Team A-005 · Crack The Egg 2026.">
 <link rel="icon" href="/static/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css?v=5">
-<link rel="stylesheet" href="/static/landing.css?v=39">
+<link rel="stylesheet" href="/static/landing.css?v=40">
 <link rel="stylesheet" href="/static/interface-controls.css?v=9">
 <script>
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="/static/screen-tips.css?v=11">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
 <link rel="stylesheet" href="/static/page-transition.css?v=4">
-<script src="/static/page-transition.js?v=8"></script>
+<script src="/static/page-transition.js?v=9"></script>
 </head>
 <body data-site-mode="{{SITE_MODE}}">
 <svg xmlns="http://www.w3.org/2000/svg" hidden aria-hidden="true">
@@ -60,7 +60,7 @@
 </svg>
 <input id="ios-haptic-sw" type="checkbox" switch aria-hidden="true" tabindex="-1" style="position:fixed;top:0;left:0;width:44px;height:28px;opacity:0.001;pointer-events:none;z-index:-1">
 <input id="ios-haptic-sw2" type="checkbox" switch aria-hidden="true" tabindex="-1" style="position:fixed;top:0;left:0;width:44px;height:28px;opacity:0.001;pointer-events:none;z-index:-1">
-<div class="intro-splash" id="intro-splash" aria-label="Đang tải M31 AutoCVAT">
+<div class="intro-splash" id="intro-splash" aria-label="Đang tải M31 × AutoCVAT Studio">
 <script>(function(){try{var from=new URLSearchParams(location.search).get('from');if(from==='scan'||from==='qr')return;var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];var r=(n&&n.type==='reload')||(performance.navigation&&performance.navigation.type===1);if(!r&&sessionStorage.getItem('acq_intro_seen')==='1'){document.getElementById('intro-splash').style.display='none';}}catch(e){}})();</script>
   <label for="ios-haptic-sw" class="intro-haptic-layer" id="intro-haptic-layer" aria-hidden="true"></label>
   <button class="intro-skip" id="intro-skip" type="button">Bỏ qua <svg class="ic"><use href="#ic-skip"/></svg></button>
@@ -135,7 +135,7 @@
       <div class="intro-meta"><span id="intro-msg">Đang nạp M31 Engine…</span><b id="intro-pct">0%</b></div>
     </div>
     <div class="intro-choices" id="intro-choices" data-repo="{{REPO_URL}}" hidden>
-      <div class="intro-choices-title"><svg class="ic"><use href="#ic-sparkles"/></svg> Chào mừng tới AutoCVAT + M31! Bạn muốn xem gì trước?</div>
+      <div class="intro-choices-title"><svg class="ic"><use href="#ic-sparkles"/></svg> Chào mừng tới AutoCVAT Studio + M31! Bạn muốn xem gì trước?</div>
       <div class="intro-choices-btns">
         <button class="btn btn-secondary btn-block" id="choice-info" type="button"><svg class="ic"><use href="#ic-book"/></svg> Xem thông tin dự án</button>
         <a class="btn btn-dark btn-block" id="choice-repo" href="#qr"><svg class="ic"><use href="#ic-code"/></svg> Xem mã nguồn (GitHub)</a>
@@ -151,7 +151,7 @@
   <div class="wrap">
     <div class="topbar-inner">
       <a class="brand" href="#top" data-nav="top">
-        <img src="/static/logo.png" alt="AutoCVAT logo">
+        <img src="/static/logo.png" alt="Logo AutoCVAT Studio">
         <div class="title-group">
           <span class="title">Team A-005</span>
           <span class="subtitle">Crack The Egg • 2026</span>
@@ -168,7 +168,7 @@
           </div>
         </div>
         <button class="btn btn-secondary btn-sm" type="button" id="btn-landing-tips" title="Hướng dẫn từng bước trên trang"><svg class="ic"><use href="#ic-sparkles"/></svg> Hướng dẫn</button>
-        <a class="btn btn-secondary btn-sm studio-nav-btn" href="/studio">AutoCVAT<span class="studio-tag">STUDIO</span></a>
+        <a class="btn btn-secondary btn-sm studio-nav-btn" href="/studio" aria-label="AutoCVAT Studio">AutoCVAT <span class="studio-tag">STUDIO</span></a>
       </nav>
     </div>
   </div>
@@ -186,7 +186,7 @@
     <div class="hero-copy">
       <div class="chip-row reveal">
         <span class="chip"><span class="status-dot online pulse"></span> PAL (CVPR 2026) · 2D Object Detection</span>
-        <span class="chip">M31 × AutoCVAT <span class="badge-version">v2.23 · PAL</span></span>
+        <span class="chip">M31 × AutoCVAT Studio <span class="badge-version">v2.23 · PAL</span></span>
       </div>
       <h1 class="hero-title">
         <span class="line"><span class="word">M31:</span> <span class="word">Auto-Label</span></span>
@@ -203,7 +203,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           Xem sơ đồ luồng
         </a>
-        <a class="btn btn-secondary studio-nav-btn" href="/studio">AutoCVAT<span class="studio-tag">STUDIO</span></a>
+        <a class="btn btn-secondary studio-nav-btn" href="/studio" aria-label="AutoCVAT Studio">AutoCVAT <span class="studio-tag">STUDIO</span></a>
       </div>
       <div class="stats reveal">
         <div class="stat"><b><span data-count="10">0</span>k / 1k</b><span>Pool train · Test khóa</span></div>
@@ -217,14 +217,14 @@
     <div class="qr-col reveal">
       <div class="card qr-card" id="qr">
         <div class="card-head">
-          <span class="qr-kicker">Mã nguồn AutoCVAT + M31</span>
+          <span class="qr-kicker">Mã nguồn AutoCVAT Studio + M31</span>
           <span class="qr-status"><span class="status-dot" id="qr-dot"></span><span id="qr-state">Đang kiểm tra…</span></span>
         </div>
 
         <!-- trạng thái: đang mở -->
         <div class="qr-panel" data-panel="open">
           <div class="qr-frame pop is-hidden" id="qr-frame">
-            <img id="qr-img" alt="Mã QR dẫn tới kho mã nguồn AutoCVAT + M31" width="280" height="280">
+            <img id="qr-img" alt="Mã QR dẫn tới kho mã nguồn AutoCVAT Studio + M31" width="280" height="280">
             <div class="qr-shield" id="qr-shield" aria-hidden="true"></div>
             <button class="spoiler-hit" id="qr-reveal-hit" type="button">
               <span class="spoiler-pill"><svg class="ic"><use href="#ic-eye"/></svg> Chạm để hiện mã</span>
@@ -554,7 +554,7 @@
   </div>
 
   <!-- ================= PLATFORM ================= -->
-  <h2 class="section-title reveal" id="features"><span class="sec-no">04</span> Nền tảng AutoCVAT &amp; Hợp đồng PAL v2.23</h2>
+  <h2 class="section-title reveal" id="features"><span class="sec-no">04</span> Nền tảng AutoCVAT Studio &amp; Hợp đồng PAL v2.23</h2>
   <div class="grid-3">
     <article class="card feature x-card reveal" tabindex="0">
       <div class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
@@ -619,10 +619,10 @@
   <p>Vui lòng dùng máy tính để truy cập AutoCVAT Studio.</p>
   <form method="dialog"><button class="btn btn-primary" type="submit">Đóng</button></form>
 </dialog>
-<script src="/static/screen-tips.js?v=16"></script>
+<script src="/static/screen-tips.js?v=17"></script>
 <script src="/static/tribute-onboarding.js?v=22"></script>
 <script src="/static/updates.js?v=3"></script>
-<script src="/static/landing.js?v=45"></script>
+<script src="/static/landing.js?v=46"></script>
 <script src="/static/arch.js?v=37"></script>
 </body>
 </html>

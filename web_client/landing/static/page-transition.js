@@ -217,7 +217,7 @@
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.className = 'acv-page-transition';
-      overlay.innerHTML = `<div class="acv-transition-shell" aria-label="AutoCVAT">
+      overlay.innerHTML = `<div class="acv-transition-shell" aria-label="AutoCVAT Studio">
         ${EGG_SVG}
         <span class="acv-transition-pill" role="status"></span>
         <div class="acv-transition-quote">
@@ -243,7 +243,7 @@
       document.body.appendChild(overlay);
     }
     overlay.dataset.phase = phase;
-    overlay.querySelector('[role="status"]').textContent = 'Đang mở ' + (LABELS[page] || 'AutoCVAT') + '…';
+    overlay.querySelector('[role="status"]').textContent = 'Đang mở ' + (LABELS[page] || 'AutoCVAT Studio') + '…';
     overlay.querySelector('.acv-quote-text').innerHTML = htmlMeme;
     overlay.querySelector('.acv-transition-actions').hidden = true;
   }

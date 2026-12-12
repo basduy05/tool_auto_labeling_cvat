@@ -65,7 +65,7 @@
       <div class="acv-lvlup-crest">LV.${Number(level || 2)}</div>
       <h3 class="acv-lvlup-title">Thăng hạng thành công!</h3>
       <div class="acv-lvlup-rank">${esc(levelTitle || 'Chuyên viên')} · ${Number(totalExp || 0)} EXP</div>
-      <p class="acv-lvlup-desc">Tuyệt vời! Bạn vừa tích luỹ đủ điểm kinh nghiệm từ các thao tác thực tế trên AutoCVAT để bước lên cấp độ mới.</p>
+      <p class="acv-lvlup-desc">Tuyệt vời! Bạn vừa tích luỹ đủ điểm kinh nghiệm từ các thao tác thực tế trên AutoCVAT Studio để bước lên cấp độ mới.</p>
       <div class="acv-lvlup-btns">
         ${!onStudio ? `<a class="is-primary" href="/studio">Quay lại AutoCVAT Studio →</a>` : `<button type="button" class="is-primary" data-close>Tiếp tục trên Studio</button>`}
         ${!onStudio ? `<button type="button" data-close>Ở lại trang này</button>` : ''}
@@ -242,7 +242,7 @@
       },
       {
         sel: '.hero-title',
-        title: 'Tổng quan dự án M31 × AutoCVAT',
+        title: 'Tổng quan dự án M31 × AutoCVAT Studio',
         body: 'Tái lập phương pháp PAL (CVPR 2026) để tách bạch ảnh đáng học và ảnh tốn công sửa, giúp tối ưu chi phí gán nhãn trên CVAT.',
       },
       {
@@ -278,8 +278,8 @@
       },
       {
         sel: '#features',
-        title: '04 · Nền tảng AutoCVAT & Hướng dẫn cài đặt',
-        body: 'Tổng hợp các tính năng nổi bật của hệ sinh thái AutoCVAT cùng quy trình cài đặt 3 bước nhanh gọn.',
+        title: '04 · Nền tảng AutoCVAT Studio & Hướng dẫn cài đặt',
+        body: 'Tổng hợp các tính năng nổi bật của hệ sinh thái AutoCVAT Studio cùng quy trình cài đặt 3 bước nhanh gọn.',
       },
       {
         sel: '#team',
