@@ -1,12 +1,27 @@
 (function () {
   'use strict';
   const rail = document.getElementById('presence-rail');
-  if (!rail) return;
+  const memberTrigger = document.querySelector('button.profile-presence');
+  if (!rail || !memberTrigger) return;
+  const head = rail.querySelector('.presence-head');
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'presence-toggle';
   button.setAttribute('aria-controls', 'presence-list');
-  rail.querySelector('.presence-head').append(button);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'presence-close';
+  close.textContent = 'Đóng';
+  close.autofocus = true;
+  head.append(button, close);
+  const dialog = document.createElement('dialog');
+  dialog.id = 'presence-dialog';
+  dialog.className = 'presence-dialog';
+  dialog.setAttribute('aria-label', rail.getAttribute('aria-label'));
+  rail.after(dialog);
+  const wide = matchMedia('(min-width: 1840px)');
+  const profile = document.getElementById('profile-btn');
+  let openBeforeDialog = false;
   let manualOpen = null;
   function setOpen(open) {
     rail.classList.toggle('is-compact', !open);
@@ -16,11 +31,11 @@
   }
   setOpen(false);
   rail.addEventListener('pointerover', event => {
-    if (manualOpen === null && event.pointerType === 'mouse' && !button.contains(event.target)
+    if (!dialog.open && manualOpen === null && event.pointerType === 'mouse' && !button.contains(event.target)
         && rail.classList.contains('is-compact')) setOpen(true);
   });
   rail.addEventListener('focusin', event => {
-    if (manualOpen === null && !button.contains(event.target)) setOpen(true);
+    if (!dialog.open && manualOpen === null && !button.contains(event.target)) setOpen(true);
   });
   button.addEventListener('click', () => {
     manualOpen = rail.classList.contains('is-compact');
@@ -28,6 +43,24 @@
     setOpen(manualOpen);
   });
   document.addEventListener('click', event => {
-    if (manualOpen === null && !rail.contains(event.target)) setOpen(false);
+    if (!dialog.open && manualOpen === null && !rail.contains(event.target)) setOpen(false);
   });
+
+  memberTrigger.addEventListener('click', () => {
+    if (wide.matches || rail.hidden || dialog.open) return;
+    memberTrigger.closest('.profile-dd').hidden = true;
+    profile.setAttribute('aria-expanded', 'false');
+    openBeforeDialog = !rail.classList.contains('is-compact');
+    rail.classList.remove('is-compact');
+    dialog.append(rail);
+    dialog.showModal();
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    setOpen(openBeforeDialog);
+    dialog.before(rail);
+    profile.focus({ preventScroll: true });
+  });
+  wide.addEventListener('change', event => { if (event.matches && dialog.open) dialog.close(); });
 })();

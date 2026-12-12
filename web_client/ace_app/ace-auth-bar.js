@@ -240,7 +240,7 @@
   }
 
   function showHoverCard(p, anchorEl) {
-    if (anchorEl.closest('.is-manual-compact')) return;
+    if (anchorEl.closest('.is-manual-compact, .presence-dialog')) return;
     clearTimeout(hoverHideT);
     const nowMs = Date.now();
     const mKey = p.id || p.name;
@@ -909,7 +909,11 @@
     const seenSet = new Set(seenIds);
     const unread = anns.filter(a => !seenSet.has(a.id)).length;
     const nb = $('notif-dd-badge');
-    if (nb) { nb.hidden = unread <= 0; nb.textContent = String(unread); }
+    if (nb) {
+      nb.textContent = unread > 99 ? '99+' : String(unread);
+      nb.classList.toggle('is-empty', unread === 0);
+      $('btn-open-notifs')?.setAttribute('aria-label', `Thông báo, ${unread} chưa đọc`);
+    }
     const pendQ = studioQuestRows(meData?.quests || []).filter(q => !q.done).length;
     const totalTop = unread + pendQ;
     const topBadge = $('profile-notif-badge');
@@ -922,6 +926,7 @@
     if (!m) return;
     renderNotifications();
     m.hidden = false;
+    $('btn-close-notifs')?.focus();
   }
 
   function renderNotifications() {
@@ -1042,9 +1047,17 @@
     }
   }
 
-  if ($('btn-open-notifs')) $('btn-open-notifs').addEventListener('click', openNotifsModal);
-  if ($('btn-close-notifs')) $('btn-close-notifs').addEventListener('click', () => { $('modal-notifications').hidden = true; });
-  if ($('modal-notifications')) $('modal-notifications').addEventListener('click', (e) => { if (e.target === $('modal-notifications')) $('modal-notifications').hidden = true; });
+  const notifications = $('modal-notifications');
+  if (notifications) {
+    const closeNotifs = () => {
+      notifications.hidden = true;
+      profBtn?.focus();
+    };
+    $('btn-open-notifs').addEventListener('click', openNotifsModal);
+    $('btn-close-notifs').addEventListener('click', closeNotifs);
+    notifications.addEventListener('click', e => { if (e.target === notifications) closeNotifs(); });
+    notifications.addEventListener('keydown', e => { if (e.key === 'Escape') closeNotifs(); });
+  }
   if ($('btn-replay-tribute')) $('btn-replay-tribute').addEventListener('click', replayTribute);
   if ($('btn-open-quests')) $('btn-open-quests').addEventListener('click', openQuestsModal);
   if ($('btn-close-quests')) $('btn-close-quests').addEventListener('click', closeQuestsModal);

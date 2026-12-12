@@ -31,14 +31,17 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
 .profile-presence {
   display: none; align-items: center; gap: 8px; min-height: 36px; padding: 6px 9px;
   border: 1.5px solid var(--ink); border-radius: 4px; background: var(--cream);
-  color: var(--ink); font-size: 13.5px; font-weight: 800;
+  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer;
 }
+.profile-presence:hover { background: #fef3c7; }
 .profile-presence .presence-count {
   margin-inline-start: auto; background: #dcfce7; color: #065f46;
   border: 1px solid var(--ink); border-radius: 3px; padding: 1px 6px;
   font-size: 11px; font-weight: 800; white-space: nowrap;
 }
 .presence-rail .presence-count { margin-inline-start: auto; }
+.presence-rail .pm-btn.is-active { background: var(--navy); }
 .presence-rail.is-compact .presence-head { justify-content: center; gap: 0; }
 .presence-rail.is-compact .presence-head > :not(.presence-toggle),
 .presence-rail.is-compact .presence-mode-bar,
@@ -73,6 +76,26 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
     max-block-size: min(75dvh, calc(100dvh - 156px), 640px);
     overflow-y: auto; overscroll-behavior: contain;
   }
+}
+.presence-close { display: none; }
+.presence-dialog {
+  width: min(400px, calc(100% - 28px)); max-height: calc(100dvh - 28px);
+  margin: auto; padding: 0; overflow: visible;
+  background: #fff; color: var(--ink); border: 2px solid var(--ink);
+  border-radius: 5px; box-shadow: 5px 5px 0 var(--ink);
+}
+.presence-dialog::backdrop { background: rgba(15, 23, 42, .58); }
+.presence-dialog > .presence-rail {
+  display: flex; position: static; width: 100%; max-height: calc(100dvh - 32px); margin: 0;
+  border: 0; border-radius: inherit; box-shadow: none;
+}
+.presence-dialog .presence-list { min-height: 0; overscroll-behavior: contain; }
+.presence-dialog .presence-item { cursor: default; }
+.presence-dialog .presence-toggle { display: none; }
+.presence-dialog .presence-close {
+  display: inline-flex; align-items: center; padding: 4px 8px;
+  border: 1.5px solid var(--ink); border-radius: 4px; background: #fff;
+  color: var(--ink); font: inherit; cursor: pointer; box-shadow: 2px 2px 0 var(--ink);
 }
 
 .queue-jobs { display: grid; gap: 8px; padding: 0 3px 4px 0; }
