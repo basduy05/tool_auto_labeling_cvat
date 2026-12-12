@@ -2019,6 +2019,8 @@ main { padding: 4px 0 24px; }
 .viewer-options .text-button { padding: 3px 0; white-space: nowrap; }
 .viewer-zoom { flex-wrap: nowrap; margin-inline-start: auto; gap: 5px; }
 .viewer-status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 6px 10px; background: #ecfdf5; border-bottom: 2px solid var(--ink); }
+.viewer-status-summary { display: flex; flex: 1 1 250px; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.viewer-draft-status { margin: 0; margin-inline-start: auto; color: var(--muted); font-size: 12px; font-weight: 700; text-align: end; }
 #zoom-label { font-size: 11px; font-weight: 800; min-width: 38px; text-align: center; }
 
 .segmented { display: flex; border: 2px solid var(--ink); border-radius: 4px; padding: 2px; gap: 2px; background: #fff; }
@@ -2128,9 +2130,7 @@ main { padding: 4px 0 24px; }
 .manual { background: var(--cream); border: 2px solid var(--ink); border-radius: 4px; padding: 10px; font-size: 12.5px; }
 .notice { font-size: 12.5px; font-weight: 800; color: #b45309; }
 .notice:empty { display: none; }
-.review-save { border-top: 2px solid var(--ink); padding-top: 14px; margin-top: 14px; }
-.review-save .note { display: block; margin-bottom: 8px; }
-.review-save button { width: 100%; }
+.review-panel > .draft-save-feedback { margin-top: 12px; }
 
 /* ---------- Tables ---------- */
 .annotation-class-table { min-width: 700px; width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 12.5px; }

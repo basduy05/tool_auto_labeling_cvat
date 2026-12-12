@@ -1417,6 +1417,8 @@
         $('outcome').dataset.outcome=r?.outcome || '';$('outcome').textContent=r?
             (METHODS[r.scoring_method] || 'Đánh giá')+' · '+aceOutcomeText(r):'Chưa xử lý ảnh này. Mở Chấm điểm và chọn Ảnh đang mở.';
         $('review-save').hidden=!r;
+        $('draft-status').hidden=!r;
+        if(!r)$('draft-save-feedback').hidden=true;
         $('viewer-recommendation').hidden=!r;
         $('btn-save-draft').disabled=!r||!cur.draft?.route||S.busy;
         $('btn-save-next').disabled=$('btn-save-draft').disabled;
@@ -1499,7 +1501,6 @@
         $('missing-candidates').hidden=!r||section!=='missing';
         $('review-original').hidden=section!=='original';
         $('review-section-scroll').hidden=$('sec-draft').hidden&&$('missing-candidates').hidden&&$('review-original').hidden;
-        $('review-save-feedback').hidden=!r;
         if(!$('sec-draft').hidden)renderBoxes();
         if(!$('missing-candidates').hidden)renderMissing();
         if(section==='original'){
