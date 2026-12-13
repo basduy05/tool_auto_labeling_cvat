@@ -173,3 +173,27 @@ const hybridDraft=L.draftFromServer(webResult);L.toggleCandidate(webResult,hybri
 same([...hybridDraft.selected],['repair']);assert.equal(L.saveIssue(webResult,hybridDraft).kind,'repairs');
 hybridDraft.edits.repair={class_name:'car'};assert.equal(L.saveIssue(webResult,hybridDraft),null);
 console.log('PASS: missing-region selection preserves Manual/Full/Hybrid drafts and save validation remains explicit');
+
+const flagBoxes = [
+    {box_id:'ok', decision:'keep', suggested_action:'keep'},
+    {box_id:'mismatch', decision:'keep', suggested_action:'review_delete'},
+    {box_id:'repair', decision:'review', suggested_action:'relabel', requires_edit_review:true, class_name:'truck'},
+    {box_id:'unsupported', decision:'keep', assessment_supported:false},
+];
+const flagDecision = {boxes:flagBoxes, route:'Hybrid', allowed_routes:{Full:true,Hybrid:true},
+    draft:{Full:['ok','mismatch','repair'], Hybrid:['ok','repair']}};
+const flagResult = {decision:flagDecision};
+const flagDraft = L.draftFromServer(flagResult);
+const flagged = (filter='__flagged') => L.reviewBoxItems(flagResult,flagDraft,filter)
+    .filter(item=>item.matches).map(item=>item.box.box_id);
+same(flagged(),['mismatch','repair','unsupported']);
+same(flagged('__kept'),['ok','repair']);
+same(flagged('__excluded'),['mismatch','unsupported']);
+flagDraft.boxChoices.set('mismatch','remove');
+flagDraft.boxChoices.set('repair','keep');
+same(flagged(),['repair','unsupported']);
+flagDraft.edits.repair={class_name:'car'};
+same(flagged(),['unsupported']);
+flagDraft.saved=true;
+same(flagged(),[]);
+console.log('PASS: box filters separate unresolved model warnings from explicit review and draft membership');

@@ -44,6 +44,25 @@
                     ((a==='resize' || a==='relabel_resize') && (!e.xyxy || JSON.stringify(e.xyxy)===JSON.stringify(b.xyxy)));
             }).map(b=>b.box_id);
         },
+        reviewBoxItems(result, draft, filter) {
+            const decision = result.decision, sent = logic.sentIds(decision, draft);
+            const pending = new Set(logic.pendingRepairs(result, draft));
+            const saved = result.draft?.saved
+                ? logic.sentIds(decision, logic.draftFromServer(result)) : null;
+            return decision.boxes.map((box, index) => {
+                const id = box.box_id, inDraft = sent.has(id);
+                const warning = box.requires_edit_review || box.assessment_supported === false ||
+                    ['review', 'exclude'].includes(box.decision) || Boolean(box.suggested_action && box.suggested_action !== 'keep');
+                const explicit = draft.boxChoices?.get(id) === (inDraft ? 'keep' : 'remove');
+                const savedChoice = saved && saved.has(id) === inDraft;
+                const repairDone = box.requires_edit_review && inDraft && !pending.has(id);
+                const needsReview = Boolean(warning && (pending.has(id) ||
+                    !(explicit || repairDone || draft.saved || savedChoice)));
+                const matches = filter === '__flagged' ? needsReview :
+                    filter === '__kept' ? inDraft : filter === '__excluded' ? !inDraft : true;
+                return {box, index, inDraft, needsReview, matches};
+            });
+        },
         // Box ids the draft sends. No route chosen / Manual -> none. A route the decision does not allow sends nothing.
         sentIds(dec, draft) {
             if (!dec || !draft?.route || draft.route === 'Manual' || !dec.allowed_routes?.[draft.route]) return new Set();
@@ -1946,10 +1965,11 @@
                 const section=item.kind==='missing'?'missing':mode==='original'?'original':'draft';
                 const id=CSS.escape(item.box_id);
                 const selector=section==='missing'?'[data-candidate-id="'+id+'"]':
-                    section==='original'?'[data-review-box-id="'+id+'"]':'#boxes [data-box-id="'+id+'"]';
+                    section==='original'?'[data-review-box-id="'+id+'"]':'#sec-draft [data-box-id="'+id+'"]';
                 if(cur.reviewSection!==section)selectReviewSection(section);
                 if(section==='draft'&&!document.querySelector(selector)){
                     $('box-filter').value='';
+                    cur.lastBoxChoice=null;
                     renderBoxes();
                 }
                 focusBox(item.box_id,item.xyxy);
@@ -1983,12 +2003,12 @@
         cur.viewport=linkedPreviewViewports(panels.map(({svg})=>svg),{...cur.item.image,initial:cur.view,onChange:(view,percent)=>{
             cur.view=view;$('zoom-label').textContent=percent+'%';
         }});
-        document.querySelector('#boxes .brow[data-active="true"]')?.setAttribute('data-active','false');
+        document.querySelector('#sec-draft .brow[data-active="true"]')?.setAttribute('data-active','false');
         document.querySelector('#missing-candidates .brow[data-active="true"]')?.setAttribute('data-active','false');
         document.querySelector('#review-original .review-original-box[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
         if(cur.active){
             const active=CSS.escape(cur.active);
-            document.querySelector('#boxes .brow[data-box-id="'+active+'"]')?.setAttribute('data-active','true');
+            document.querySelector('#sec-draft .brow[data-box-id="'+active+'"]')?.setAttribute('data-active','true');
             document.querySelector('#missing-candidates [data-candidate-id="'+active+'"]')?.setAttribute('data-active','true');
             document.querySelector('#review-original [data-review-box-id="'+active+'"]')?.setAttribute('aria-pressed','true');
         }
@@ -2039,14 +2059,17 @@
         head.append(identity,el('span',score,{class:'box-score','data-tone':tone}));
         return head;
     }
-    function renderBoxes(){const host=$('boxes');host.replaceChildren();const cur=S.cur;if(!cur?.result)return;const d=cur.result.decision,dr=cur.draft;
-        if(dr.route==='Manual'&&!dr.showOriginal)return;const sent=logic.sentIds(d,dr);
+    function renderBoxes(){const host=$('boxes');host.replaceChildren();const updated=$('box-filter-update');
+        const updatedRow=$('box-filter-update-row');updated.hidden=true;updatedRow.replaceChildren();
+        const cur=S.cur;if(!cur?.result)return;const d=cur.result.decision,dr=cur.draft;
         const filter=$('box-filter').value;
-        for(const [index,b] of d.boxes.entries()){
-            const inDraft=sent.has(b.box_id);
-            // Keep the last changed row visible so its confirmation color is visible even under a selection filter.
-            if(b.box_id!==cur.lastBoxChoice&&(filter==='__kept'&&!inDraft||filter==='__excluded'&&inDraft||
-                filter==='__flagged'&&b.decision==='keep'&&!b.requires_edit_review))continue;
+        const items=logic.reviewBoxItems(cur.result,dr,filter);
+        const hiddenByRoute=dr.route==='Manual'&&!dr.showOriginal;
+        $('btn-next-box').disabled=S.busy||hiddenByRoute||!items.some(({box,needsReview,matches})=>
+            matches&&needsReview&&previewRegionValid(dr.edits[box.box_id]?.xyxy||box.xyxy,cur.item.image.width,cur.item.image.height));
+        if(hiddenByRoute)return;
+        for(const {box:b,index,inDraft,matches} of items){
+            if(!matches&&b.box_id!==cur.lastBoxChoice)continue;
             const row=el('article',null,{class:'brow','data-box-id':b.box_id,'data-active':String(cur.active===b.box_id)});
             const edited=dr.edits[b.box_id];
             row.append(boxCardHeading(index,edited?.class_name||b.class_name,edited?'Chưa chấm lại':boxScoreLabel(b),
@@ -2065,13 +2088,13 @@
                     value:reviewed===decision||(inDraft&&dr.reviewedOriginal.has(b.box_id))?decision:null,
                     disabled:S.busy,removeDisabled:!d.allowed_routes.Hybrid,
                     onKeep:()=>selectBox(b,true),onRemove:()=>selectBox(b,false)}));}
-            if(b.requires_edit_review&&sent.has(b.box_id)&&dr.route!=='Manual'){
+            if(b.requires_edit_review&&inDraft&&dr.route!=='Manual'){
                 const tools=el('div',null,{class:'box-tools'});
                 tools.appendChild(el('button','Dùng gợi ý sửa',{type:'button',onclick:()=>applySuggestion(b)}));
                 tools.appendChild(el('button',dr.reviewedOriginal.has(b.box_id)?'✓ Đã duyệt giữ nguyên':'Giữ nhãn gốc',{type:'button',onclick:()=>keepOriginal(b)}));
                 row.append(tools);
             }
-            if(sent.has(b.box_id)&&dr.route!=='Manual'){
+            if(inDraft&&dr.route!=='Manual'){
                 const details=el('details');
                 details.append(el('summary','Sửa lớp / tọa độ'));
                 details.ontoggle=()=>{
@@ -2100,13 +2123,16 @@
                 };
                 row.append(details);
             }
-            host.appendChild(row);}
+            if(matches)host.appendChild(row);
+            else {updated.hidden=false;updatedRow.appendChild(row);}
+        }
         if(!host.childElementCount)host.appendChild(el('p','Không có box trong bộ lọc này.',{class:'helper'}));
     }
     function setEdit(b,patch){if(S.busy)return;const im=S.cur.item.image,e={...(S.cur.draft.edits[b.box_id] || {}),...patch};
         if(e.xyxy&&!previewRegionValid(e.xyxy,im.width,im.height))return report(Error('Tọa độ phải nằm trong ảnh và x1 < x2, y1 < y2.'));
         if(e.class_name===b.class_name)delete e.class_name;if(e.xyxy&&e.xyxy.every((v,i)=>Math.abs(v-b.xyxy[i])<1e-6))delete e.xyxy;
-        if(Object.keys(e).length)S.cur.draft.edits[b.box_id]=e;else delete S.cur.draft.edits[b.box_id];touch();}
+        if(Object.keys(e).length)S.cur.draft.edits[b.box_id]=e;else delete S.cur.draft.edits[b.box_id];
+        S.cur.lastBoxChoice=b.box_id;touch();}
     function renderMissing(){const host=$('missing-candidates');host.replaceChildren();const cur=S.cur;if(!cur?.result)return;
         const candidates=cur.result.missing_candidates || [];
         if(!candidates.length){host.append(el('p','Ảnh này chưa có vùng nghi thiếu.',{class:'note'}));return;}
@@ -3311,16 +3337,31 @@
     guard('btn-resume-queue',()=>followScoring());
     for(const id of ['filter','image-search','route-filter','class-filter','hint-filter','image-sort'])$(id).addEventListener(id==='image-search'?'input':'change',()=>{renderDataset();invalidatePlan();if(S.cur)renderImage();});
     $('box-filter').addEventListener('change',()=>{
-        if(S.cur)S.cur.lastBoxChoice=null;
+        const cur=S.cur;
+        if(!cur?.result)return;
+        cur.lastBoxChoice=null;
         renderBoxes();
+        if(cur.active&&!$('boxes').querySelector('[data-box-id="'+CSS.escape(cur.active)+'"]')){
+            cur.active=null;cur.view=cur.preFocusView??null;cur.preFocusView=null;
+            renderOverlay();
+        }
+        rememberReview();
     });
     $('btn-next-review').addEventListener('click',()=>{if(S.busy)return;
         const id=nextReviewImage(true);
         if(id)openImage(id).catch(report);else message('Các ảnh trong bộ lọc đã được duyệt.');});
     $('btn-next-box').addEventListener('click',()=>{if(S.busy||!S.cur?.result)return;
-        const boxes=S.cur.result.decision.boxes.filter(b=>b.decision!=='keep'||b.requires_edit_review);
-        const index=boxes.findIndex(b=>b.box_id===S.cur.active),b=boxes[(index+1)%boxes.length];
-        if(b)focusBox(b.box_id,S.cur.draft.edits[b.box_id]?.xyxy || b.xyxy);else message('Không có box nào đang bị cảnh báo.');});
+        const cur=S.cur,{width,height}=cur.item.image;
+        const items=logic.reviewBoxItems(cur.result,cur.draft,$('box-filter').value);
+        const active=items.findIndex(({box})=>box.box_id===cur.active);
+        const eligible=items.filter(({box,needsReview,matches})=>
+            matches&&needsReview&&previewRegionValid(cur.draft.edits[box.box_id]?.xyxy||box.xyxy,width,height));
+        const next=eligible.find(item=>item.index>active)||eligible[0];
+        if(!next)return;
+        const b=next.box;
+        focusBox(b.box_id,cur.draft.edits[b.box_id]?.xyxy||b.xyxy);
+        $('boxes').querySelector('[data-box-id="'+CSS.escape(b.box_id)+'"]')?.scrollIntoView({block:'nearest'});
+    });
     $('btn-review-pending').addEventListener('click',()=>{if(S.busy||!S.cur?.result)return;
         const id=logic.pendingRepairs(S.cur.result,S.cur.draft)[0];if(!id)return;
         $('box-filter').value='';selectReviewSection('draft');focusBox(id);
@@ -3421,7 +3462,7 @@
         'btn-apply':'Gửi các nhãn đã duyệt tới đích CVAT sau khi xác nhận.',
         'export-menu':'Tải nhãn, điểm hoặc báo cáo của bộ dữ liệu đang mở.',
         'zoom-reset':'Đưa khung xem về toàn ảnh và bỏ vùng đang phóng to.',
-        'btn-next-box':'Chuyển vùng xem đến box cảnh báo tiếp theo.',
+        'btn-next-box':'Chuyển đến box còn cảnh báo tiếp theo trong bộ lọc hiện tại.',
         'clear-focus':'Bỏ chọn box để xem lại các box của ảnh.',
     };
     const stepTips={

@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=94">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=95">
 <link rel="stylesheet" href="/static/screen-tips.css?v=14">
 <link rel="stylesheet" href="/static/interface-controls.css?v=11">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -386,7 +386,13 @@
                   </div>
                   <select id="route" hidden aria-label="Tuyến bản nháp"><option value="">Chưa chọn</option><option>Full</option><option>Hybrid</option><option>Manual</option></select>
                   <p id="notice" class="notice" aria-live="polite"></p><p id="manual-note" class="manual" hidden>Bản nháp không dùng box nào. Nhãn gốc vẫn được giữ.</p>
-                  <div class="box-list-heading"><h3>Duyệt từng box</h3><button id="btn-reset-draft" class="text-button" type="button">Khôi phục ảnh</button><button id="btn-reset-all-drafts" data-action class="text-button" type="button">Khôi phục tất cả</button></div><div class="row box-tools"><select id="box-filter" aria-label="Lọc box"><option value="">Tất cả box</option><option value="__flagged">Có cảnh báo</option><option value="__kept">Box đang giữ</option><option value="__excluded">Chưa chọn gửi</option></select><button id="btn-next-box" type="button">Box cần xem tiếp <i data-ic="arrow-r"></i></button></div><div id="boxes" class="boxes"></div>
+                  <div class="box-list-heading"><h3>Duyệt từng box</h3><button id="btn-reset-draft" class="text-button" type="button">Khôi phục ảnh</button><button id="btn-reset-all-drafts" data-action class="text-button" type="button">Khôi phục tất cả</button></div>
+                  <div class="row box-tools"><select id="box-filter" aria-label="Lọc box" data-tip="Có cảnh báo chỉ hiện box còn cần xử lý. Các bộ lọc giữ và chưa chọn gửi dựa trên bản nháp hiện tại."><option value="">Tất cả box</option><option value="__flagged">Có cảnh báo</option><option value="__kept">Box đang giữ</option><option value="__excluded">Chưa chọn gửi</option></select><button id="btn-next-box" type="button">Box cần xem tiếp <i data-ic="arrow-r"></i></button></div>
+                  <section id="box-filter-update" class="box-filter-update" aria-label="Thay đổi gần nhất ngoài bộ lọc" hidden>
+                    <p class="note">Vừa cập nhật · ngoài bộ lọc hiện tại</p>
+                    <div id="box-filter-update-row" class="boxes"></div>
+                  </section>
+                  <div id="boxes" class="boxes"></div>
                 </div>
                 <div id="missing-candidates" class="missing-candidates" hidden></div>
                 <div id="review-original" class="boxes" hidden></div>
@@ -767,7 +773,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=70"></script>
+<script src="/m31/ace/app/app.js?v=71"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=33"></script>
 </body>
 </html>

@@ -2160,6 +2160,8 @@ main { padding: 4px 0 24px; }
 .route-cards button:disabled { background: var(--route-tint, #fff); }
 
 .box-list-heading { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 7px; }
+.box-filter-update { margin-block: 6px 10px; }
+.box-filter-update > p { margin: 0 0 4px; }
 .box-list-heading h3 { margin: 0; }
 .boxes { max-height: 460px; overflow: auto; scrollbar-width: thin; }
 .brow, .review-original-box {
