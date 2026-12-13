@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=80">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=81">
 <link rel="stylesheet" href="/static/screen-tips.css?v=12">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -559,20 +559,36 @@
     <ul class="quests-list" id="quests-list"></ul>
   </div>
 </div>
-<dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title">Xem trước gợi ý PAL5</h2><p class="helper">Model có thể sai. Đồng ý ở đây chỉ lưu bản nháp, chưa gửi hoặc xóa nhãn trên CVAT.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div><div id="suggestions-summary" class="suggestions-summary"></div><div id="suggestions-list" class="suggestions-list"></div>
+<dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title"><i data-ic="sparkles"></i> Xem trước gợi ý PAL5</h2><p class="helper">Gợi ý của model cần được kiểm tra. Xác nhận sẽ lưu bản nháp trong Studio.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div>
 <section id="suggestion-preview" hidden>
   <div class="row suggestion-frame-nav">
-    <button id="suggestion-frame-prev" type="button" aria-label="Ảnh trước">←</button>
-    <strong id="suggestion-frame-name"></strong>
-    <button id="suggestion-frame-next" type="button" aria-label="Ảnh tiếp theo">→</button>
+    <button id="suggestion-frame-prev" type="button" aria-label="Ảnh trước"><i data-ic="arrow-l"></i></button>
+    <select id="suggestion-frame-name" aria-label="Chọn ảnh để so sánh"></select>
+    <button id="suggestion-frame-next" type="button" aria-label="Ảnh tiếp theo"><i data-ic="arrow-r"></i></button>
     <label><input id="suggestion-frame-select" type="checkbox"> Giữ gợi ý ảnh này</label>
   </div>
-  <p id="suggestion-preview-status" class="note" role="status"></p>
+  <div class="row suggestion-preview-meta">
+    <p id="suggestion-preview-status" class="note" role="status"></p>
+    <fieldset id="suggestion-zoom" class="row" aria-label="Zoom đồng bộ" disabled>
+      <button id="suggestion-zoom-out" type="button" aria-label="Thu nhỏ hai ảnh">−</button>
+      <span id="suggestion-zoom-label">100%</span>
+      <button id="suggestion-zoom-in" type="button" aria-label="Phóng to hai ảnh">+</button>
+      <button id="suggestion-zoom-reset" type="button">Toàn ảnh</button>
+    </fieldset>
+  </div>
   <div class="suggestion-image-grid">
     <figure><figcaption>Ảnh và nhãn gốc</figcaption><div id="suggestion-original"></div></figure>
     <figure><figcaption>Bản nháp theo gợi ý</figcaption><div id="suggestion-proposed"></div></figure>
   </div>
-</section><p id="suggestions-note" class="helper"></p><div class="dialog-actions"><button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Đồng ý gợi ý &amp; lưu bản nháp</button></div></dialog>
+</section>
+<details id="suggestions-unavailable" class="advanced" hidden><summary>Ảnh đã duyệt hoặc chưa đủ điều kiện</summary><ul id="suggestions-unavailable-list"></ul></details>
+<div id="suggestions-summary" class="suggestions-summary"></div>
+<div class="dialog-actions suggestion-selection-actions">
+  <p id="suggestions-note" class="helper" role="status"></p>
+  <button id="suggestion-select-all" type="button">Chọn tất cả</button>
+  <button id="suggestion-clear-all" type="button">Bỏ chọn tất cả</button>
+  <button id="btn-approve-suggestions" data-action type="button" class="primary"><i data-ic="check"></i> Áp dụng ảnh đã chọn</button>
+</div></dialog>
 <dialog id="save-draft-dialog" class="review-dialog save-draft-dialog" aria-labelledby="save-draft-title">
   <form method="dialog">
     <div class="section-heading"><h2 id="save-draft-title"><i data-ic="save"></i> Lưu bản nháp</h2></div>
@@ -703,7 +719,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=56"></script>
+<script src="/m31/ace/app/app.js?v=57"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>

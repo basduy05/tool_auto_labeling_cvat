@@ -1677,7 +1677,19 @@
             const title=document.createElementNS(ns,'title');
             title.textContent=pendingBoxes.has(item.box_id)?item.title+' · Thay đổi chưa lưu':item.title;
             rect.appendChild(title);
-            rect.addEventListener('click',()=>{if(!cur.viewport?.clickAllowed())return;focusBox(item.box_id,item.xyxy);});svg.appendChild(rect);
+            rect.addEventListener('click',()=>{
+                const section=item.kind==='missing'?'missing':mode==='original'?'original':'draft';
+                const id=CSS.escape(item.box_id);
+                const selector=section==='missing'?'[data-candidate-id="'+id+'"]':
+                    section==='original'?'[data-review-box-id="'+id+'"]':'#boxes [data-box-id="'+id+'"]';
+                if(cur.reviewSection!==section)selectReviewSection(section);
+                if(section==='draft'&&!document.querySelector(selector)){
+                    $('box-filter').value='';
+                    renderBoxes();
+                }
+                focusBox(item.box_id,item.xyxy);
+                document.querySelector(selector)?.scrollIntoView({block:'nearest'});
+            });svg.appendChild(rect);
             const text=document.createElementNS(ns,'text');text.textContent=item.tag;
             for(const [key,value] of Object.entries({class:'preview-caption',fill:colors[item.kind]||colors.raw,
                 'data-preview-label':'true','data-preview-x':x,'data-preview-y':y,'data-preview-right':x2,'data-preview-bottom':y2,
@@ -1695,10 +1707,12 @@
                 }
             }});
         document.querySelector('#boxes .brow[data-active="true"]')?.setAttribute('data-active','false');
+        document.querySelector('#missing-candidates .brow[data-active="true"]')?.setAttribute('data-active','false');
         document.querySelector('#review-original .review-original-box[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
         if(cur.active){
             const active=CSS.escape(cur.active);
             document.querySelector('#boxes .brow[data-box-id="'+active+'"]')?.setAttribute('data-active','true');
+            document.querySelector('#missing-candidates [data-candidate-id="'+active+'"]')?.setAttribute('data-active','true');
             document.querySelector('#review-original [data-review-box-id="'+active+'"]')?.setAttribute('aria-pressed','true');
         }
     }
@@ -2099,6 +2113,8 @@
             return true;
         }catch(error){cur.saveIssue ||= {kind:'server',message:error.message};renderSaveFeedback();throw error;}}
     let suggestionRows=[], selectedSuggestions=new Set(), suggestionIndex=0, suggestionPreviewEpoch=0;
+    let suggestionViewports=[], suggestionImageUrl;
+    const suggestionFrames=new Map();
     function updateSuggestionSelection(){
         const plan=S.suggestionPlan;
         const selected=suggestionRows.filter(row=>selectedSuggestions.has(row.image_id));
@@ -2109,19 +2125,21 @@
         $('suggestions-note').textContent=selected.length+'/'+plan.ready_images+' ảnh được chọn · '
             +plan.preserved_images+' ảnh đã duyệt được giữ nguyên · '+plan.blocked_images+' ảnh chưa đủ điều kiện.';
         $('btn-approve-suggestions').disabled=!selected.length;
+        $('suggestion-select-all').disabled=selected.length===suggestionRows.length;
+        $('suggestion-clear-all').disabled=!selected.length;
+        const current=suggestionRows[suggestionIndex];
+        $('suggestion-frame-select').checked=Boolean(current&&selectedSuggestions.has(current.image_id));
     }
     function selectSuggestion(row,checked){
         if(checked)selectedSuggestions.add(row.image_id);
         else selectedSuggestions.delete(row.image_id);
-        $('suggestions-list').querySelector('[data-suggestion-id="'+CSS.escape(row.image_id)+'"]').checked=checked;
-        if(suggestionRows[suggestionIndex]===row)$('suggestion-frame-select').checked=checked;
         updateSuggestionSelection();
     }
-    function suggestionImage(host,image,boxes){
+    function suggestionImage(host,image,boxes,url){
         const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
         svg.setAttribute('viewBox','0 0 '+image.width+' '+image.height);
         const pixels=document.createElementNS(ns,'image');
-        pixels.setAttribute('href',datasetImage(S.dsId,image.image_id));
+        pixels.setAttribute('href',url);
         pixels.setAttribute('width',image.width);pixels.setAttribute('height',image.height);
         svg.append(pixels);
         for(const box of boxes){
@@ -2135,6 +2153,29 @@
             rect.append(title);svg.append(rect);
         }
         host.replaceChildren(svg);
+        return svg;
+    }
+    function clearSuggestionImages(){
+        for(const viewport of suggestionViewports)viewport.destroy();
+        suggestionViewports=[];
+        if(suggestionImageUrl)URL.revokeObjectURL(suggestionImageUrl);
+        suggestionImageUrl=null;
+        $('suggestion-original').replaceChildren();
+        $('suggestion-proposed').replaceChildren();
+    }
+    function loadSuggestionFrame(row,priority='high'){
+        const existing=suggestionFrames.get(row.image_id);
+        if(existing){
+            suggestionFrames.delete(row.image_id);suggestionFrames.set(row.image_id,existing);
+            return existing;
+        }
+        const item=S.cur?.image_id===row.image_id&&S.cur.result?.result_id===row.body.result_id ? Promise.resolve(S.cur.item) :
+            api(reviewItemUrl(row.image_id),{priority});
+        const request=Promise.all([item,fetchPreviewOriginal(datasetImage(S.dsId,row.image_id),priority)]);
+        suggestionFrames.set(row.image_id,request);
+        request.catch(()=>{if(suggestionFrames.get(row.image_id)===request)suggestionFrames.delete(row.image_id);});
+        if(suggestionFrames.size>3)suggestionFrames.delete(suggestionFrames.keys().next().value);
+        return request;
     }
     async function showSuggestion(index){
         const row=suggestionRows[index];
@@ -2142,30 +2183,59 @@
         suggestionIndex=index;
         const epoch=++suggestionPreviewEpoch;
         $('suggestion-preview').hidden=false;
-        $('suggestion-frame-name').textContent=(index+1)+' / '+suggestionRows.length+' · '+row.file_name;
+        $('suggestion-frame-name').value=String(index);
         $('suggestion-frame-prev').disabled=index===0;
         $('suggestion-frame-next').disabled=index===suggestionRows.length-1;
         $('suggestion-frame-select').checked=selectedSuggestions.has(row.image_id);
-        $('suggestion-original').replaceChildren();
-        $('suggestion-proposed').replaceChildren();
+        $('suggestion-zoom').disabled=true;
+        $('suggestion-preview').setAttribute('aria-busy','true');
         $('suggestion-preview-status').textContent='Đang tải ảnh…';
         try{
-            const item=await api(reviewItemUrl(row.image_id));
+            const [item,blob]=await loadSuggestionFrame(row);
             if(epoch!==suggestionPreviewEpoch||!$('suggestions-dialog').open)return;
             const result=item.results[source()];
             if(S.suggestionContext!==contextKey()||result?.result_id!==row.body.result_id)
                 throw Error('Kết quả ảnh đã thay đổi. Mở lại gợi ý PAL5.');
-            suggestionImage($('suggestion-original'),item.image,logic.overlayItems(item,source(),'original',result,null));
-            suggestionImage($('suggestion-proposed'),item.image,row.boxes);
+            clearSuggestionImages();
+            if(blob)suggestionImageUrl=URL.createObjectURL(blob);
+            const url=suggestionImageUrl||datasetImage(S.dsId,row.image_id);
+            const original=suggestionImage($('suggestion-original'),item.image,logic.overlayItems(item,source(),'original',result,null),url);
+            const proposed=suggestionImage($('suggestion-proposed'),item.image,row.boxes,url);
+            let syncing=false;
+            const {width,height}=item.image;
+            suggestionViewports=[original,proposed].map((svg,index)=>previewViewport(svg,{width,height,
+                onChange:(view,percent)=>{
+                    $('suggestion-zoom-label').textContent=percent+'%';
+                    if(syncing)return;
+                    syncing=true;suggestionViewports[1-index]?.setView(view);syncing=false;
+                }}));
+            $('suggestion-zoom').disabled=false;
             $('suggestion-preview-status').textContent=row.counts.original+' box gốc · '+row.counts.sent+' box theo gợi ý · '+row.body.route;
+            for(const adjacent of [suggestionRows[index+1],suggestionRows[index-1]])
+                if(adjacent)void loadSuggestionFrame(adjacent,'low').catch(()=>{});
         }catch(error){
-            if(epoch===suggestionPreviewEpoch)$('suggestion-preview-status').textContent=error.message;
+            if(epoch===suggestionPreviewEpoch){
+                clearSuggestionImages();
+                $('suggestion-preview-status').textContent=error.message;
+            }
+        }finally{
+            if(epoch===suggestionPreviewEpoch)$('suggestion-preview').removeAttribute('aria-busy');
         }
     }
     $('suggestion-frame-prev').onclick=()=>showSuggestion(suggestionIndex-1);
     $('suggestion-frame-next').onclick=()=>showSuggestion(suggestionIndex+1);
+    $('suggestion-frame-name').onchange=event=>showSuggestion(Number(event.target.value));
     $('suggestion-frame-select').onchange=event=>selectSuggestion(suggestionRows[suggestionIndex],event.target.checked);
-    $('suggestions-dialog').addEventListener('close',()=>{suggestionPreviewEpoch++;});
+    $('suggestion-select-all').onclick=()=>{selectedSuggestions=new Set(suggestionRows.map(row=>row.image_id));updateSuggestionSelection();};
+    $('suggestion-clear-all').onclick=()=>{selectedSuggestions.clear();updateSuggestionSelection();};
+    $('suggestion-zoom-in').onclick=()=>suggestionViewports[0]?.zoom(1.25);
+    $('suggestion-zoom-out').onclick=()=>suggestionViewports[0]?.zoom(1/1.25);
+    $('suggestion-zoom-reset').onclick=()=>suggestionViewports[0]?.reset();
+    $('suggestions-dialog').addEventListener('close',()=>{
+        suggestionPreviewEpoch++;
+        suggestionFrames.clear();
+        clearSuggestionImages();
+    });
     async function previewSuggestions(scope){if(!S.dsId)throw Error('Mở bộ dữ liệu trước.');
         if(!(await dirtyAllowed()))return;
         const ids=reviewItems().filter(item=>suggestionEligible(item)&&
@@ -2179,30 +2249,20 @@
         const summary=$('suggestions-summary');summary.replaceChildren();
         for(const [k,label] of [['keep','Giữ'],['edit_boxes','Sửa'],['exclude','Bỏ khỏi nháp'],['add','Thêm'],['sent','Box sẽ gửi']]){
             const card=el('div',null,{class:'suggestion-stat','data-metric':k});card.append(el('strong',plan.counts[k]),el('span',label));summary.appendChild(card);}
-        const host=$('suggestions-list');host.replaceChildren();
         suggestionRows=plan.items.filter(row=>row.status==='ready');
         selectedSuggestions=new Set(suggestionRows.map(row=>row.image_id));
-        $('suggestion-preview').hidden=true;
-        for(const row of plan.items){
-            const line=el('article',null,{class:'suggestion-item','data-status':row.status});
-            line.append(el('strong',row.file_name),el('p',row.status==='ready'?
-                row.counts.original+' box gốc → '+row.counts.sent+' box theo gợi ý · '+row.body.route:row.reason));
-            if(row.status==='ready'){
-                const label=el('label'),check=el('input',null,{type:'checkbox','data-suggestion-id':row.image_id});
-                check.checked=true;
-                check.addEventListener('change',()=>selectSuggestion(row,check.checked));
-                label.append(check,el('span','Giữ gợi ý cho '+row.file_name));
-                line.append(label,el('button','Xem bản nháp',{type:'button',onclick:()=>{
-                    void showSuggestion(suggestionRows.indexOf(row));
-                    $('suggestion-preview').scrollIntoView({block:'nearest'});
-                }}));
-            }
-            host.appendChild(line);
-        }
+        $('suggestion-preview').hidden=!suggestionRows.length;
+        $('suggestion-frame-name').replaceChildren(...suggestionRows.map((row,index)=>
+            el('option',(index+1)+' / '+suggestionRows.length+' · '+row.file_name,{value:index})));
+        const unavailable=plan.items.filter(row=>row.status!=='ready');
+        $('suggestions-unavailable').hidden=!unavailable.length;
+        $('suggestions-unavailable-list').replaceChildren(...unavailable.map(row=>
+            el('li',row.file_name+' · '+row.reason)));
         updateSuggestionSelection();
         $('suggestions-note').classList.remove('err');
         $('btn-approve-suggestions').disabled=!plan.ready_images;
         $('suggestions-dialog').showModal();
+        if(suggestionRows.length)void showSuggestion(Math.max(0,suggestionRows.findIndex(row=>row.image_id===S.cur?.image_id)));
     }
     async function approveSuggestions(){const plan=S.suggestionPlan;
         if(!plan||!selectedSuggestions.size||S.suggestionContext!==contextKey())throw Error('Bản xem trước không còn đúng nguồn dữ liệu.');
