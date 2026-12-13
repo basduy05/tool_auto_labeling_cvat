@@ -2043,7 +2043,11 @@ main { padding: 4px 0 24px; }
 .viewer-options summary { list-style: none; }
 .viewer-options summary::-webkit-details-marker { display: none; }
 .viewer-box-tools #clear-focus { border: 0; border-left: 2px solid var(--ink); border-radius: 0; box-shadow: none; }
-.viewer-options summary:hover, .viewer-options[open] summary, .viewer-box-tools #clear-focus:hover { background: var(--cream); }
+.viewer-options summary:hover, .viewer-options[open] summary { background: var(--cream); }
+.viewer-box-tools #clear-focus:enabled { background: var(--yellow); }
+.viewer-box-tools #clear-focus:enabled:hover { background: var(--yellow-hover); }
+.viewer-box-tools #clear-focus:disabled { cursor: default; }
+.viewer-box-tools #clear-focus .acv-ic { width: 13px; height: 13px; flex: none; }
 .viewer-options-panel {
   position: absolute; z-index: 5; inset-block: calc(100% + 6px) auto; inset-inline-start: 50%; translate: -50% 0; display: grid;
   width: max-content; padding: 5px 9px; background: #fff; border: 2px solid var(--ink);

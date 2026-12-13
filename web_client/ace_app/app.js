@@ -1954,6 +1954,7 @@
     }
     function renderOverlay(){
         const cur=S.cur,host=$('canvas');
+        $('clear-focus').disabled=!cur?.active;
         cur?.viewport?.destroy();
         if(!cur){
             host.replaceChildren();
