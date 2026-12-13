@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=83">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=84">
 <link rel="stylesheet" href="/static/screen-tips.css?v=12">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -294,12 +294,22 @@
                 <div id="canvas-wrap"><div id="canvas"></div></div>
                 <div class="viewer-toolbar">
                   <div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div>
-                  <div class="row viewer-zoom"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button"><i data-ic="camera" class="review-button-icon"></i> Toàn ảnh</button></div>
-                  <div class="viewer-options" role="group" aria-label="Hiển thị box">
-                    <label><input id="show-labels" type="checkbox"> Hiện điểm</label>
-                    <label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label>
-                    <label><input id="show-excluded" type="checkbox"> Hiện box không gửi</label>
-                    <button id="clear-focus" class="text-button" type="button">Bỏ chọn box</button>
+                  <div class="viewer-box-tools" role="group" aria-label="Công cụ hiển thị box">
+                    <details id="viewer-options" class="viewer-options">
+                      <summary><i data-ic="chev-d" aria-hidden="true"></i> Hiển thị</summary>
+                      <div class="viewer-options-panel">
+                        <label><input id="show-labels" type="checkbox"> Hiện điểm</label>
+                        <label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label>
+                        <label><input id="show-excluded" type="checkbox"> Hiện box không gửi</label>
+                      </div>
+                    </details>
+                    <button id="clear-focus" type="button">Bỏ chọn box</button>
+                  </div>
+                  <div class="row viewer-zoom">
+                    <button id="zoom-out" type="button" aria-label="Thu nhỏ"><span class="zoom-glyph" aria-hidden="true">−</span></button>
+                    <span id="zoom-label">100%</span>
+                    <button id="zoom-in" type="button" aria-label="Phóng to"><span class="zoom-glyph" aria-hidden="true">+</span></button>
+                    <button id="zoom-reset" type="button" aria-label="Toàn ảnh" title="Toàn ảnh"><svg class="acv-ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                   </div>
                 </div>
                 <div id="viewer-recommendation" class="viewer-recommendation" hidden>
@@ -664,7 +674,7 @@
 <script src="/m31/ace/app/studio-feedback.js?v=6"></script>
 <script src="/m31/ace/app/ace-status.js"></script>
 <script src="/m31/ace/app/annotation-classes.js"></script>
-<script src="/m31/ace/app/preview-viewport.js"></script>
+<script src="/m31/ace/app/preview-viewport.js?v=2"></script>
 <script src="/m31/ace/app/box-choice.js"></script>
 <dialog id="review-resume-dialog" class="review-dialog review-resume-dialog" aria-labelledby="review-resume-title">
   <form method="dialog">
@@ -716,7 +726,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=59"></script>
+<script src="/m31/ace/app/app.js?v=60"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=33"></script>
 </body>
 </html>

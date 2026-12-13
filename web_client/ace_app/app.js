@@ -1321,6 +1321,16 @@
     for(const [id,delta] of [['frame-first',-Infinity],['frame-back-five',-5],['btn-prev',-1],['btn-next',1],['frame-next-five',5],['frame-last',Infinity]]){
         $(id).onclick=()=>{stopFramePlayback();seekFrame(S.order.indexOf(S.cur?.image_id)+delta).catch(report);};
     }
+    const frameShortcut={KeyD:-1,KeyF:1,KeyC:-5,KeyV:5,ArrowLeft:-1,ArrowRight:1};
+    document.addEventListener('keydown',event=>{
+        const delta=frameShortcut[event.code];
+        if(delta==null||S.step!=='review'||!S.cur||S.busy||event.repeat||event.defaultPrevented||
+            event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||document.querySelector('dialog[open]')||
+            event.target.closest?.('input,select,textarea,[contenteditable],summary,button'))return;
+        event.preventDefault();
+        stopFramePlayback();
+        seekFrame(S.order.indexOf(S.cur.image_id)+delta).catch(report);
+    });
     $('frame-position').onchange=event=>{
         stopFramePlayback();
         seekFrame(Number(event.target.value)).finally(()=>{
@@ -1694,7 +1704,7 @@
                 'data-show-caption':String($('show-labels').checked||cur.active===item.box_id)}))text.setAttribute(key,value);
             svg.appendChild(text);
         }
-        cur.viewport=previewViewport(svg,{width:im.width,height:im.height,initial:cur.view,
+        cur.viewport=previewViewport(svg,{width:im.width,height:im.height,initial:cur.view,panButton:2,
             onChange:(v,percent)=>{
                 cur.view=v;$('zoom-label').textContent=percent+'%';
                 for(const label of svg.querySelectorAll('[data-preview-label]')){
@@ -1714,7 +1724,9 @@
             document.querySelector('#review-original [data-review-box-id="'+active+'"]')?.setAttribute('aria-pressed','true');
         }
     }
-    function focusBox(id,xyxy){const cur=S.cur;if(!cur)return;cur.active=id;
+    function focusBox(id,xyxy){const cur=S.cur;if(!cur)return;
+        if(!cur.active)cur.preFocusView=cur.view;
+        cur.active=id;
         if(cur.reviewSection==='missing'&&cur.result?.missing_candidates?.some(candidate=>candidate.candidate_id===id)){
             cur.seenMissing.add(id);syncReviewSectionCounts();
         }
@@ -2883,7 +2895,21 @@
         button.addEventListener('click',()=>selectReviewSection(button.dataset.reviewSection));
     for(const n of document.querySelectorAll('input[name="view"]'))n.addEventListener('change',()=>selectReviewSection(viewMode()));
     for(const id of ['show-labels','focus-only','show-excluded'])$(id).addEventListener('change',renderOverlay);
-    $('clear-focus').addEventListener('click',()=>{if(S.cur){S.cur.active=null;renderOverlay();}});
+    $('clear-focus').addEventListener('click',()=>{
+        const cur=S.cur;
+        if(!cur?.active)return;
+        cur.active=null;cur.view=cur.preFocusView??null;cur.preFocusView=null;
+        renderOverlay();
+    });
+    const viewerOptions=$('viewer-options');
+    document.addEventListener('click',event=>{if(!viewerOptions.contains(event.target))viewerOptions.open=false;});
+    viewerOptions.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&viewerOptions.open){
+            event.preventDefault();
+            viewerOptions.open=false;
+            viewerOptions.querySelector('summary').focus();
+        }
+    });
     $('zoom-in').addEventListener('click',()=>S.cur?.viewport?.zoom(1.4));$('zoom-out').addEventListener('click',()=>S.cur?.viewport?.zoom(1/1.4));
     $('zoom-reset').addEventListener('click',()=>{if(S.cur){S.cur.active=null;S.cur.view=null;renderOverlay();}});
     function targetFields(){const isNew=cvatTarget().mode==='new_task';$('job-id-field').hidden=isNew;$('task-name-field').hidden=!isNew;$('project-id-field').hidden=!isNew;
