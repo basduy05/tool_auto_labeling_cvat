@@ -255,7 +255,8 @@
             for(const [n,d] of previous)if(n.isConnected)n.disabled=d;
             if(S.cur)renderImage();syncPipeline();
             $('btn-approve-suggestions').disabled=!S.suggestionPlan||!selectedSuggestions.size;
-            syncUploadAction();syncReviewActions();renderTransferScope();refreshJournalButtons();}}
+            syncUploadAction();syncReviewActions();renderTransferScope();refreshJournalButtons();
+            if(S.step==='import')cacheIntakeFiles();}}
     function guard(id,fn){$(id).addEventListener('click',event=>run(fn,event.currentTarget.textContent.trim()));}
     function goStep(step,{fromHistory=false}={}){
         if(!fromHistory&&history.state?.studioStep!==step){
@@ -307,7 +308,8 @@
         if(!S.uploadProfile)throw Error('Chưa có bộ cấu hình ACE. Kiểm tra configs/ace_profiles.json.');
         S.profile=S.uploadProfile;syncUploadAction();
         $('cvat-url').value=localStorage.getItem('ace_app_cvat_url') || 'http://localhost:8080';syncCvatAddress();
-        await Promise.all([preflight(),refreshDatasetList()]);
+        await Promise.all([refreshDatasetList(),restoreWorkspace()]);
+        if(!S.preflight)await preflight();
     }
     async function preflight(){
         if(!S.profile)throw Error('Chưa tải được bộ cấu hình model.');
@@ -358,6 +360,128 @@
     let annotationSummary;
     let intakeCheck;
     let reviewStorageKey;
+    const workspaceKey='ace_studio_workspace_v1';
+    const viewerChecks=['show-labels','focus-only','show-excluded'];
+
+    function workspaceSnapshot(){
+        if(!reviewStorageKey)return true;
+        if(!document.body.dataset.aceReady)return false;
+        try{
+            if(S.step==='datasets')sessionStorage.removeItem(workspaceKey);
+            else if(S.step==='import'){
+                sessionStorage.setItem(workspaceKey,JSON.stringify({account:reviewStorageKey,step:S.step,
+                    id:savedIntake?.dataset_id,pendingIntakeId,intakeStage,name:$('dataset-name').value,
+                    revision:editSource?.revision,intakeFilesKey,scroll:window.scrollY}));
+            }else if(S.cur&&S.cur.reviewStorageKey===reviewStorageKey){
+                const cur=S.cur;
+                sessionStorage.setItem(workspaceKey,JSON.stringify({account:reviewStorageKey,step:S.step,
+                    id:S.dsId,name:S.summary.dataset.name,scroll:window.scrollY,source:source(),pipeline:pipeline(),
+                    imageId:cur.image_id,draft:cur.draft?.dirty?logic.draftBody(cur.result,cur.draft,source()):null,
+                    section:cur.reviewSection,active:cur.active,view:cur.view,preFocusView:cur.preFocusView,
+                    seenMissing:[...cur.seenMissing],checks:viewerChecks.map(id=>$(id).checked),
+                    filter:$('box-filter').value,reviewScroll:$('review-section-scroll').scrollTop}));
+            }else sessionStorage.removeItem(workspaceKey);
+            return true;
+        }catch{return false;}
+    }
+
+    let intakeFilesKey;
+    let intakeFileStorage;
+    function intakeFilesRequest(mode,operation){
+        intakeFileStorage ||= new Promise((resolve,reject)=>{
+            const request=indexedDB.open('ace_studio_intake',1);
+            request.onupgradeneeded=()=>request.result.createObjectStore('files');
+            request.onsuccess=()=>resolve(request.result);
+            request.onerror=()=>reject(request.error);
+        });
+        return intakeFileStorage.then(db=>new Promise((resolve,reject)=>{
+            const transaction=db.transaction('files',mode);
+            const request=operation(transaction.objectStore('files'));
+            transaction.oncomplete=()=>resolve(request.result);
+            transaction.onabort=transaction.onerror=()=>reject(transaction.error);
+        }));
+    }
+    function cacheIntakeFiles(){
+        if(!reviewStorageKey||!['pick','check'].includes(intakeStage))return;
+        intakeFilesKey ||= crypto.randomUUID();
+        const key=intakeFilesKey;
+        const pack=file=>({file,path:filePath(file)});
+        const entry={account:reviewStorageKey,chosen:chosenFiles.map(pack),images:S.files.image.map(pack),
+            labels:S.files.annotation.map(pack),validationShown:intakeValidationShown};
+        void intakeFilesRequest('readwrite',store=>store.put(entry,key)).catch(()=>{});
+    }
+    function clearIntakeFiles(){
+        const key=intakeFilesKey;
+        intakeFilesKey=null;
+        if(key)void intakeFilesRequest('readwrite',store=>store.delete(key)).catch(()=>{});
+    }
+    async function restoreWorkspace(){
+        let state;
+        try{state=JSON.parse(sessionStorage.getItem(workspaceKey));}catch{return;}
+        if(!state)return;
+        if(!reviewStorageKey){
+            const me=await api('/api/me').catch(()=>null);
+            if(!me?.authenticated||me.user?.id==null)return;
+            window.dispatchEvent(new CustomEvent('acv:studio-account',{detail:me.account_type+':'+me.user.id}));
+        }
+        if(state.account!==reviewStorageKey)return;
+        const loader=$('review-opening-dialog');
+        const status=(step,text)=>{
+            $('review-opening-progress').value=step;$('review-opening-status').textContent=text;
+        };
+        status(0,'Đang khôi phục tiến trình…');
+        $('review-opening-dataset').textContent=state.name||'';
+        loader.showModal();
+        try{
+            if(state.step==='import'){
+                if(state.id)setSavedIntake(await api(DS_API+'/'+encodeURIComponent(state.id)+'/inputs'));
+                else resetIntake('pick');
+                pendingIntakeId=state.pendingIntakeId;
+                let filesUnavailable=false;
+                if(['pick','check'].includes(state.intakeStage)&&state.intakeFilesKey){
+                    const entry=await intakeFilesRequest('readonly',store=>store.get(state.intakeFilesKey)).catch(()=>null);
+                    filesUnavailable=entry?.account!==reviewStorageKey;
+                    if(!filesUnavailable&&(!state.revision||state.revision===savedIntake?.revision)){
+                        const unpack=({file,path})=>{
+                            if(file instanceof File&&path!==file.name)Object.defineProperty(file,'webkitRelativePath',{value:path});
+                            return file;
+                        };
+                        intakeFilesKey=state.intakeFilesKey;
+                        chosenFiles=entry.chosen.map(unpack);
+                        paintChosenFileArt(chosenFiles);
+                        if(state.intakeStage==='check'){
+                            editSource=savedIntake;intakeStage='check';intakeValidationShown=entry.validationShown;
+                            S.files={image:entry.images.map(unpack),annotation:entry.labels.map(unpack)};
+                            await checkInputs();
+                        }
+                    }else filesUnavailable=true;
+                }
+                $('dataset-name').value=state.name||savedIntake?.name||'';
+                goStep('import',{fromHistory:true});
+                if(filesUnavailable)message('Không khôi phục được tệp đang chọn. Vui lòng chọn lại tệp.',true);
+            }else if(state.id&&['review','transfer'].includes(state.step)){
+                await openDataset(state.id,{discardConfirmed:true,resume:state,onOpening:status,fromHistory:true});
+                const cur=S.cur;
+                if(cur?.image_id===state.imageId){
+                    viewerChecks.forEach((id,index)=>{$(id).checked=state.checks[index];});
+                    $('box-filter').value=state.filter;
+                    cur.seenMissing=new Set(state.seenMissing);
+                    selectReviewSection(state.section);
+                    Object.assign(cur,{active:state.active,view:state.view,preFocusView:state.preFocusView});
+                    renderOverlay();
+                    $('review-section-scroll').scrollTop=state.reviewScroll;
+                }
+                if(state.step==='transfer')goStep('transfer',{fromHistory:true});
+            }
+            history.replaceState({...history.state,studioStep:S.step},'');
+            window.scrollTo({top:state.scroll||0,behavior:'instant'});
+        }catch(error){
+            resetIntake();
+            goStep('datasets',{fromHistory:true});
+            history.replaceState({...history.state,studioStep:S.step},'');
+            message('Không thể mở lại tiến trình. '+error.message,true);
+        }finally{loader.close();}
+    }
 
     function readReviewProgress(){
         if(!reviewStorageKey)return {};
@@ -595,6 +719,7 @@
     let previewUrls=[];
 
     function resetIntake(stage='idle'){
+        clearIntakeFiles();
         chosenFiles=[];
         paintChosenFileArt([]);
         S.files={image:[],annotation:[]};
@@ -1072,6 +1197,7 @@
             editSource=null;
             $('dataset-name').value=savedIntake.name;
             intakeStage='saved';
+            clearIntakeFiles();
             chosenFiles=[];
             S.files={image:[],annotation:[]};
             if(S.dsId===savedIntake.dataset_id){
@@ -2636,6 +2762,7 @@
         chosenFiles=files;
         paintIntake();
         paintChosenFileArt(files);
+        cacheIntakeFiles();
     };
     bindIntakeDrop($('dataset-pick-panel'),queueIntakeFiles,{folders:true});
     const annotationInput=$('annotation-files');
@@ -2924,7 +3051,11 @@
         if(id==='cvat-url'){const value=$('cvat-url').value.trim().replace(/\/+$/,'');if(value!==S.cvatAddress){$('cvat-token').value='';$('job-id').value='';$('project-id').value='';$('cvat-org').value='';S.cvatAuthRevision++;}syncCvatAddress();}
         if(id==='scope'){S.omittedTransfer.clear();renderTransferScope();}
         if(['cvat-url','cvat-token','cvat-auth-type','cvat-org','job-id','project-id'].includes(id))$('cvat-connection').textContent='';});
-    window.addEventListener('beforeunload',e=>{if(S.cur?.draft?.dirty&&!rememberReview()){e.preventDefault();e.returnValue='';}});
+    window.addEventListener('beforeunload',e=>{
+        const restored=workspaceSnapshot();
+        if(S.cur?.draft?.dirty&&!rememberReview()&&!restored){e.preventDefault();e.returnValue='';}
+    });
+    window.addEventListener('pagehide',workspaceSnapshot);
     const controlTips={
         'btn-create-dataset':'Tạo bộ dữ liệu mới từ ảnh, nhãn, thư mục hoặc ZIP.',
         'btn-edit-images':'Mở danh sách ảnh để xem, thêm hoặc xóa ảnh trong bộ.',
