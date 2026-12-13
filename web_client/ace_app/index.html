@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=89">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=90">
 <link rel="stylesheet" href="/static/screen-tips.css?v=13">
 <link rel="stylesheet" href="/static/interface-controls.css?v=11">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -92,7 +92,10 @@
         <span id="scoring-status" role="status"></span>
         <button id="btn-resume-queue" data-action type="button" hidden>Xem lại tiến trình</button>
       </div>
-      <progress aria-label="Tiến trình chấm điểm"></progress>
+      <div class="dataset-progress-row" id="scoring-progress-row">
+        <progress id="scoring-progress-bar" class="studio-progress-bar" aria-label="Tiến trình chấm điểm"></progress>
+        <span id="scoring-progress-percent" aria-hidden="true" hidden></span>
+      </div>
       <details id="scoring-errors" hidden><summary>Ảnh gặp lỗi</summary><ul></ul></details>
     </div>
     </aside>
@@ -183,7 +186,7 @@
         </div>
         <div class="dataset-save-progress" id="dataset-save-progress" hidden>
           <div class="dataset-progress-row">
-            <progress id="upload-progress" max="100" aria-label="Tiến trình nạp dữ liệu"></progress>
+            <progress id="upload-progress" class="studio-progress-bar" max="100" aria-label="Tiến trình nạp dữ liệu"></progress>
             <span id="upload-progress-percent" aria-hidden="true">0%</span>
           </div>
           <p id="upload-progress-label" class="note" role="status"></p>
@@ -710,7 +713,7 @@
   <div class="section-heading"><h2 id="review-opening-title"><i data-ic="history"></i> Đang mở bộ dữ liệu</h2></div>
   <p id="review-opening-dataset" class="note"></p>
   <div class="dataset-save-progress">
-    <progress id="review-opening-progress" max="4" value="0" aria-label="Các bước mở bộ dữ liệu"></progress>
+    <progress id="review-opening-progress" class="studio-progress-bar" max="4" value="0" aria-label="Các bước mở bộ dữ liệu"></progress>
     <p id="review-opening-status" class="note" role="status"></p>
   </div>
 </dialog>
@@ -744,7 +747,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=65"></script>
+<script src="/m31/ace/app/app.js?v=66"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=33"></script>
 </body>
 </html>

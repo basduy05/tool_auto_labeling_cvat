@@ -2142,13 +2142,17 @@
     }
 
     function queuePanel(text,job){
-        const panel=$('scoring-queue-progress'),bar=panel.querySelector('progress');
+        const panel=$('scoring-queue-progress'),bar=$('scoring-progress-bar'),percent=$('scoring-progress-percent');
         const active=job?queueActive(job):Boolean(scoringJob||submittingScore);
         clearTimeout(queueNoticeTimer);
         panel.hidden=false;
         if($('scoring-status').textContent!==text)$('scoring-status').textContent=text;
-        bar.hidden=Boolean(job&&!active);
-        if(job){bar.max=job.total;bar.value=job.done;}else bar.removeAttribute('value');
+        $('scoring-progress-row').hidden=Boolean(job&&!active);
+        percent.hidden=!(job?.total>0);
+        if(job?.total>0){
+            bar.max=job.total;bar.value=job.done;
+            percent.textContent=Math.round(bar.value/bar.max*100)+'%';
+        }else bar.removeAttribute('value');
         syncTimelineScoring(job,active);
         syncScoreControl(active);
         if(job&&!active&&!job.first_error)queueNoticeTimer=setTimeout(()=>{panel.hidden=true;},6500);

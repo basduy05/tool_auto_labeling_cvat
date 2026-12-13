@@ -1214,11 +1214,12 @@ main { padding: 4px 0 24px; }
 }
 .dataset-save-progress { margin-top: 16px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--cream); }
 .dataset-progress-row { display: grid; grid-template-columns: minmax(0, 1fr) 4ch; align-items: center; gap: 12px; }
+.dataset-progress-row:has(> span[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .dataset-progress-row span { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
-.dataset-save-progress progress { display: block; width: 100%; height: 18px; appearance: none; overflow: hidden; border: 2px solid var(--ink); border-radius: 4px; background: #fff; box-shadow: 3px 3px 0 var(--ink); }
-.dataset-save-progress progress::-webkit-progress-bar { background: #fff; }
-.dataset-save-progress progress::-webkit-progress-value { background: repeating-linear-gradient(45deg, #fbbf24 0 10px, #f59e0b 10px 20px); }
-.dataset-save-progress progress::-moz-progress-bar { background: repeating-linear-gradient(45deg, #fbbf24 0 10px, #f59e0b 10px 20px); }
+.studio-progress-bar { display: block; width: 100%; height: 18px; appearance: none; overflow: hidden; border: 2px solid var(--ink); border-radius: 4px; background: #fff; box-shadow: 3px 3px 0 var(--ink); }
+.studio-progress-bar::-webkit-progress-bar { background: #fff; }
+.studio-progress-bar::-webkit-progress-value { background: repeating-linear-gradient(45deg, #fbbf24 0 10px, #f59e0b 10px 20px); }
+.studio-progress-bar::-moz-progress-bar { background: repeating-linear-gradient(45deg, #fbbf24 0 10px, #f59e0b 10px 20px); }
 .dataset-save-progress p { margin: 5px 0 0; }
 #review-opening-dialog { width: min(480px, calc(100% - 32px)); }
 #review-opening-dialog h2 { margin: 0; }
@@ -1391,6 +1392,7 @@ main { padding: 4px 0 24px; }
 .save-actions:has(.save-menu:not([hidden])) > button { border-start-end-radius: 0; border-end-end-radius: 0; }
 #scoring-queue-progress { margin: 0 0 16px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 4px; background: var(--cream); }
 .scoring-progress-head { justify-content: space-between; }
+#scoring-progress-row { margin-block: 8px 3px; }
 #scoring-status { flex: 1 1 230px; overflow-wrap: anywhere; }
 #scoring-errors summary { cursor: pointer; }
 #scoring-errors ul { padding-inline-start: 20px; font-weight: 600; overflow-wrap: anywhere; }
@@ -2043,7 +2045,7 @@ main { padding: 4px 0 24px; }
 .viewer-box-tools #clear-focus { border: 0; border-left: 2px solid var(--ink); border-radius: 0; box-shadow: none; }
 .viewer-options summary:hover, .viewer-options[open] summary, .viewer-box-tools #clear-focus:hover { background: var(--cream); }
 .viewer-options-panel {
-  position: absolute; z-index: 5; top: calc(100% + 4px); left: 50%; translate: -50% 0; display: grid;
+  position: absolute; z-index: 5; inset-block: calc(100% + 6px) auto; inset-inline-start: 50%; translate: -50% 0; display: grid;
   width: max-content; padding: 5px 9px; background: #fff; border: 2px solid var(--ink);
   border-radius: 4px; box-shadow: 2px 2px var(--ink);
 }
@@ -2427,7 +2429,8 @@ button.profile-presence[inert] { display: none; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .studio-report-body :is(.helper,.note) { font-size: inherit; }
-.studio-report-body #export-menu > summary { font-size: inherit; }
+.studio-report-body #export-menu > summary { display: flex; width: 100%; box-sizing: border-box; justify-content: flex-start; font-size: inherit; }
+.studio-report-body #export-menu > summary span[aria-hidden] { margin-inline-start: auto; }
 .studio-report-body .dataset-stat span { display: block; }
 .studio-report-body .dataset-stat .stat-short { display: none; }
 .studio-report-body .score-card strong { white-space: nowrap; }
@@ -2446,7 +2449,7 @@ button.profile-presence[inert] { display: none; }
   .studio-report-body .dataset-stat .stat-full { display: none; }
   .studio-report-body .dataset-stat .stat-short { display: block; font-size: 10px; }
 }
-.studio-report-body #export-menu .studio-menu-panel { inset-inline: 0 auto; }
+.studio-report-body #export-menu .studio-menu-panel { inset-inline: 0; width: auto; min-width: 0; max-width: none; }
 .studio-report-actions { display: grid; gap: 8px; }
 .studio-report-links { display: grid; gap: 8px; }
 .studio-report-links button { text-align: left; background: var(--cream); }
