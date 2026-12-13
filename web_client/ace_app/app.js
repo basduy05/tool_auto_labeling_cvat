@@ -1664,11 +1664,22 @@
             title.textContent=pendingBoxes.has(item.box_id)?item.title+' · Thay đổi chưa lưu':item.title;
             rect.appendChild(title);
             rect.addEventListener('click',()=>{if(!cur.viewport?.clickAllowed())return;focusBox(item.box_id,item.xyxy);});svg.appendChild(rect);
-            if($('show-labels').checked || cur.active===item.box_id){const text=document.createElementNS(ns,'text');text.textContent=item.tag;
-                text.setAttribute('class','preview-caption');text.setAttribute('data-preview-label','true');text.setAttribute('data-preview-x',x);text.setAttribute('data-preview-y',y);svg.appendChild(text);}
+            const text=document.createElementNS(ns,'text');text.textContent=item.tag;
+            for(const [key,value] of Object.entries({class:'preview-caption',fill:colors[item.kind]||colors.raw,
+                'data-preview-label':'true','data-preview-x':x,'data-preview-y':y,'data-preview-right':x2,'data-preview-bottom':y2,
+                'data-show-caption':String($('show-labels').checked||cur.active===item.box_id)}))text.setAttribute(key,value);
+            svg.appendChild(text);
         }
         cur.viewport=previewViewport(svg,{width:im.width,height:im.height,initial:cur.view,
-            onChange:(v,percent)=>{cur.view=v;$('zoom-label').textContent=percent+'%';}});
+            onChange:(v,percent)=>{
+                cur.view=v;$('zoom-label').textContent=percent+'%';
+                for(const label of svg.querySelectorAll('[data-preview-label]')){
+                    const box=label.dataset;
+                    const outside=+box.previewRight<=v[0]||+box.previewBottom<=v[1]||
+                        +box.previewX>=v[0]+v[2]||+box.previewY>=v[1]+v[3];
+                    label.toggleAttribute('data-offscreen',outside);
+                }
+            }});
         document.querySelector('#boxes .brow[data-active="true"]')?.setAttribute('data-active','false');
         document.querySelector('#review-original .review-original-box[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
         if(cur.active){
@@ -1713,7 +1724,7 @@
     function boxCardHeading(index,label,score,tone){
         const head=el('span',null,{class:'box-card-head'});
         const identity=el('span',null,{class:'box-identity'});
-        identity.append(el('span','#'+(index+1),{class:'box-index'}),el('strong',label));
+        identity.append(el('span','#'+(index+1),{class:'box-index','data-tone':tone}),el('strong',label));
         head.append(identity,el('span',score,{class:'box-score','data-tone':tone}));
         return head;
     }
@@ -1727,9 +1738,12 @@
             const edited=dr.edits[b.box_id];
             row.append(boxCardHeading(index,edited?.class_name||b.class_name,edited?'Chưa chấm lại':boxScoreLabel(b),
                 edited?'neutral':boxTone(b,aceVerdict(b,d.auto_blocked))));
+            row.querySelector('.box-index').dataset.tone=logic.mark(d,dr,b).kind;
             row.appendChild(el('p',edited?'Box đã sửa trong bản nháp':ACTIONS[b.suggested_action] || aceReasonPlain(b.reason_codes),{class:'box-reason'}));
             const actions=el('div',null,{class:'box-review-actions'});
-            const viewBox=el('button','Xem box',{type:'button',class:'box-preview-button',onclick:()=>focusBox(b.box_id,edited?.xyxy || b.xyxy)});
+            const focus=()=>focusBox(b.box_id,edited?.xyxy||b.xyxy);
+            row.addEventListener('click',event=>{if(!event.target.closest('button,summary,input,select,label,details'))focus();});
+            const viewBox=el('button',null,{type:'button',class:'box-preview-button','aria-label':'Xem box '+(index+1),onclick:focus});
             viewBox.insertAdjacentHTML('afterbegin',window.acvIcon('eye'));
             actions.append(viewBox);row.append(actions);
             if(['Full','Hybrid'].includes(dr.route)&&d.allowed_routes[dr.route]&&d.draft.Full.includes(b.box_id)){
@@ -1772,11 +1786,19 @@
         const candidates=cur.result.missing_candidates || [];
         if(!candidates.length){host.append(el('p','Ảnh này chưa có vùng nghi thiếu.',{class:'note'}));return;}
         host.appendChild(el('h3','Vùng nghi thiếu · '+candidates.length));host.appendChild(el('p','Gợi ý từ model, chưa phải nhãn đúng. Xem vùng trước khi thêm.',{class:'helper'}));
-        for(const c of candidates){const card=el('div',null,{class:'missing-card','data-candidate-id':c.candidate_id});card.appendChild(el('strong',c.class_name));
-            card.appendChild(el('p',cur.draft.addedIds.has(c.candidate_id)?'✓ Đã chọn thêm vào nháp Hybrid':'Chưa thêm vào bản nháp'));
-            const tools=el('div',null,{class:'box-tools'});tools.appendChild(el('button','Xem vùng',{type:'button',onclick:()=>focusBox(c.candidate_id,c.xyxy)}));
+        for(const [index,c] of candidates.entries()){
+            const card=el('article',null,{class:'brow missing-card','data-candidate-id':c.candidate_id});
+            const added=cur.draft.addedIds.has(c.candidate_id);
+            const focus=()=>focusBox(c.candidate_id,c.xyxy);
+            card.addEventListener('click',event=>{if(!event.target.closest('button'))focus();});
+            card.append(boxCardHeading(index,c.class_name,added?'Đã thêm':'Chưa thêm','missing'));
+            const tools=el('div',null,{class:'box-review-actions'});
+            const eye=el('button',null,{type:'button',class:'box-preview-button','aria-label':'Xem vùng '+(index+1),onclick:focus});
+            eye.innerHTML=window.acvIcon('eye');
+            tools.append(eye);
             const add=el('button',cur.draft.addedIds.has(c.candidate_id)?'Bỏ chọn thêm':'Thêm vào nháp',{type:'button',onclick:()=>{
                 if(S.busy)return;logic.toggleCandidate(cur.result,cur.draft,c.candidate_id);touch();}});
+            add.insertAdjacentHTML('afterbegin',window.acvIcon(added?'x-circle':'plus'));
             add.disabled=!cur.result.decision.allowed_routes.Hybrid||!previewRegionValid(c.xyxy,cur.item.image.width,cur.item.image.height);tools.appendChild(add);card.appendChild(tools);host.appendChild(card);}
     }
     function computeDevice(device) {
