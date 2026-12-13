@@ -1048,6 +1048,7 @@ def _draft_state(d: Path, image_id: str, source: str, result: Mapping[str, Any],
     if not p.is_file():
         return {**default, **_draft_boxes(dec, default)}
     dr = _read(p)
+    dr.pop("_history", None)
     if dr.get("result_id") != result.get("result_id"):
         return {**default, **_draft_boxes(dec, default), "stale_draft": dr,
                 "note": "Bản nháp cũ thuộc lượt chấm trước; đã trở về đề xuất mới."}
@@ -1076,6 +1077,69 @@ def _draft_boxes(dec: Mapping[str, Any], dr: Mapping[str, Any]) -> Dict[str, Any
             "pending_edit_box_ids": waiting, "n_added": len(boxes) - original_count}
 
 
+def _draft_history_dir(directory, image_id, source):
+    return directory / "draft_history" / _sha(image_id.encode())[:24] / source
+
+
+def _draft_change(decision, previous, draft, kind):
+    same_result = bool(previous and previous.get("result_id") == draft["result_id"])
+    baseline = previous if same_result else {"route": decision["route"]}
+
+    def boxes(state):
+        return {box["box_id"]: {"class_name": box["class_name"], "xyxy": box["xyxy"]}
+                for box in _draft_boxes(decision, state)["sent_boxes"]}
+
+    before, after = boxes(baseline), boxes(draft)
+    changes = []
+    for key in dict.fromkeys([*before, *after]):
+        if before.get(key) != after.get(key):
+            changes.append({"box_id": key, "before": before.get(key), "after": after.get(key)})
+    return {
+        "kind": kind, "compared_to": "saved" if same_result else "suggestion",
+        "route_before": baseline["route"], "sent_before": len(before), "sent_after": len(after),
+        "reviewed_original": len(draft["reviewed_original_ids"]), "changes": changes,
+    }
+
+
+def draft_history(root, dataset_id, image_id, *, offset=0, limit=15):
+    with _lock(dataset_id):
+        directory = ds_dir(root, dataset_id)
+        dataset = _read(_input_dir(root, dataset_id, directory) / "dataset.json")
+        image = next((item for item in dataset["images"] if item["image_id"] == image_id), None)
+        if image is None:
+            raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
+        entries = []
+        for source in SOURCES:
+            archived = _draft_history_dir(directory, image_id, source)
+            versions = directory / "drafts"
+            previous = [path for path in versions.glob(f"{image_id}__*__{source}.json")
+                        if re.fullmatch(rf"{re.escape(image_id)}__[a-f0-9]{{32}}__{source}\.json", path.name)]
+            active = _draft_path(directory, image_id, source, dataset)
+            paths = [*archived.glob("*.json"), *previous, versions / f"{image_id}__{source}.json", active]
+            seen = set()
+            for path in dict.fromkeys(paths):
+                if not path.is_file():
+                    continue
+                draft = _read(path)
+                digest = draft.get("draft_digest")
+                reset = re.fullmatch(r"reset_([0-9]+)\.json", path.name)
+                history = draft.get("_history") or {}
+                if not digest or digest not in seen:
+                    seen.add(digest)
+                    entries.append({
+                        **history, "kind": history.get("kind", "legacy"), "source": source,
+                        "time": draft.get("updated_at"), "route": draft["route"],
+                        "reason": draft.get("override_reason"),
+                    })
+                if reset:
+                    at = datetime.fromtimestamp(int(reset[1]) / 1_000_000_000, timezone.utc)
+                    entries.append({"kind": "reset", "source": source, "time": at.isoformat(timespec="microseconds"),
+                                    "route_before": draft["route"], "sent_before": history.get("sent_after")})
+        entries.sort(key=lambda row: row.get("time") or "", reverse=True)
+        return {"image_id": image_id, "file_name": image["file_name"], "total": len(entries),
+                "entries": entries[offset:offset + limit], "limit": limit}
+
+
 def save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, Any]) -> Dict[str, Any]:
     with _lock(dataset_id):
         return _save_draft(root,dataset_id,image_id,body)
@@ -1102,6 +1166,7 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
     draft_path = _draft_path(d, image_id, source, ds)
     if "expected_draft_digest" in body:
         _check_draft_revision(draft_path, res["result_id"], body["expected_draft_digest"])
+    previous = _read(draft_path) if draft_path.is_file() else None
     dec = res["decision"]
     route = body.get("route")
     sel = body.get("selected_box_ids")
@@ -1157,12 +1222,18 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
     if need_reason and not reason:
         raise _err(400, "DS_OVERRIDE_REASON", "Đổi tuyến/chọn lại box (hoặc gửi box chưa có điểm) cần ghi lý do")
     dr = {"result_id": res["result_id"], "route": route, "selected_box_ids": sent if route == "Hybrid" else None,
-          "override": override, "override_reason": reason or None, "edits": edits, "updated_at": _now(),
+          "override": override, "override_reason": reason or None, "edits": edits,
+          "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
           "reviewed_original_ids": list(dict.fromkeys(reviewed)), "added_candidate_ids": added_ids, "added_boxes": added_boxes,
           "user_choice_without_recommendation": dec["route"] is None,
           "suggested_route": dec["route"]}
     dr["draft_digest"] = _sha(json.dumps(dr, sort_keys=True, ensure_ascii=False).encode())
-    _write(draft_path, dr)
+    history = _draft_change(dec, previous, dr, "pal5" if body.get("_history_origin") == "pal5" else "saved")
+    if previous:
+        archived = _draft_history_dir(d, image_id, source)
+        key = _sha(json.dumps(previous, sort_keys=True, ensure_ascii=False).encode())[:24]
+        _write(archived / ("save_" + key + ".json"), previous)
+    _write(draft_path, {**dr, "_history": history})
     return {**dr, "saved": True, **_draft_boxes(dec, dr)}
 
 
@@ -1182,7 +1253,9 @@ def reset_draft(root: Path, dataset_id: str, image_id: str, source: str, result_
             _check_draft_revision(p, result_id, expected_draft_digest)
         existed = p.is_file()
         if existed:
-            p.unlink()
+            archived = _draft_history_dir(d, image_id, source)
+            archived.mkdir(parents=True, exist_ok=True)
+            p.replace(archived / f"reset_{time.time_ns()}.json")
     return {"reset": existed}
 
 

@@ -149,7 +149,7 @@ def approve(root, dataset_id, body):
                 raise DS._err(409,'SUGGESTIONS_STALE','Gợi ý đã đổi; mở bản xem trước mới.')
         for item in ready:
             try:
-                DS.save_draft(root,dataset_id,item['image_id'],item['body'])
+                DS.save_draft(root,dataset_id,item['image_id'],{**item['body'], '_history_origin':'pal5'})
                 output.append({'image_id':item['image_id'],'status':'saved'})
             except DS.AR.ReviewError as exc:
                 output.append({'image_id':item['image_id'],'status':'failed','reason':exc.message})

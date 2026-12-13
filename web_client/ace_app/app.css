@@ -1390,6 +1390,15 @@ main { padding: 4px 0 24px; }
 .save-menu .studio-menu-panel, #export-menu .studio-menu-panel { inset-inline: auto 0; }
 .save-menu:not([hidden]) { margin-inline-start: -2px; }
 .save-actions:has(.save-menu:not([hidden])) > button { border-start-end-radius: 0; border-end-end-radius: 0; }
+#draft-history-dialog { width: min(720px, calc(100% - 28px)); }
+.draft-history-filter { display: grid; gap: 4px; }
+.draft-history-filter select { min-width: 0; }
+.draft-history-list { display: grid; gap: 8px; max-height: 48dvh; overflow: auto; overscroll-behavior: contain; }
+.draft-history-entry { display: grid; gap: 5px; padding: 9px 11px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--cream); overflow-wrap: anywhere; }
+.draft-history-entry :is(p,ul) { margin: 0; }
+.draft-history-entry ul { padding-inline-start: 20px; }
+.draft-history-entry summary { cursor: pointer; font-weight: 700; }
+.draft-history-actions { flex-wrap: wrap; }
 #scoring-queue-progress { margin: 0 0 16px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 4px; background: var(--cream); }
 .scoring-progress-head { justify-content: space-between; }
 #scoring-progress-row { margin-block: 8px 3px; }

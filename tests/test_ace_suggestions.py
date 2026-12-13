@@ -274,3 +274,27 @@ def test_manual_review_waiting_during_bulk_approval_is_not_lost(suggested,monkey
         assert manual.result(timeout=5)['route']=='Manual'
     final=DS.get_item(root,did,'one')['results']['annotation']['draft']
     assert final['override_reason']=='My later review' and final['route']=='Manual'
+
+
+def test_draft_history_survives_save_and_reset_without_mixing_images(suggested):
+    root, dataset_id, body, _ = suggested
+    plan = S.create_plan(root, dataset_id, {**body, 'image_ids': ['one']})
+    assert S.approve(root, dataset_id, {'plan_id': plan['plan_id'], 'confirm': True})['saved'] == 1
+    first = DS.get_item(root, dataset_id, 'one')['results']['annotation']
+    second = DS.save_draft(root, dataset_id, 'one', {
+        'source': 'annotation', 'result_id': first['result_id'], 'route': 'Manual',
+        'override_reason': 'Kiểm tra lại toàn bộ ảnh', 'expected_draft_digest': first['draft']['draft_digest'],
+    })
+    assert '_history' not in second
+    history = DS.draft_history(root, dataset_id, 'one')
+    assert [entry['kind'] for entry in history['entries']] == ['saved', 'pal5']
+    assert history['entries'][0]['compared_to'] == 'saved'
+    assert history['entries'][0]['sent_after'] == 0
+    assert history['entries'][0]['changes']
+    assert DS.draft_history(root, dataset_id, 'two')['total'] == 0
+    assert DS.reset_draft(root, dataset_id, 'one', 'annotation', first['result_id'], second['draft_digest'])['reset']
+    assert not DS.get_item(root, dataset_id, 'one')['results']['annotation']['draft']['saved']
+    assert not DS.reset_draft(root, dataset_id, 'one', 'annotation')['reset']
+    history = DS.draft_history(root, dataset_id, 'one', offset=1, limit=1)
+    assert history['total'] == 3 and history['entries'][0]['kind'] == 'saved'
+    assert DS.draft_history(root, dataset_id, 'one')['entries'][0]['kind'] == 'reset'

@@ -1713,7 +1713,7 @@
         $('review-frame-panel').hidden=false;
         $('outcome').dataset.outcome=r?.outcome || '';$('outcome').textContent=r?
             (METHODS[r.scoring_method] || 'Đánh giá')+' · '+aceOutcomeText(r):'Chưa xử lý ảnh này. Mở Chấm điểm và chọn Ảnh đang mở.';
-        $('review-save').hidden=!r;
+        $('review-save').hidden=false;
         $('draft-status').hidden=!r;
         if(!r)$('draft-save-feedback').hidden=true;
         $('viewer-recommendation').hidden=!r;
@@ -2374,12 +2374,90 @@
     function syncDraftSaveActions(){
         const disabled=!S.cur?.result||!S.cur.draft?.route||S.busy;
         $('btn-save-draft').disabled=disabled;
+        $('btn-save-next').hidden=!nextReviewImage();
         $('btn-save-next').disabled=disabled;
         const menu=$('save-menu');
-        menu.hidden=!nextReviewImage();
-        menu.inert=disabled;
-        if(disabled)menu.open=false;
+        menu.hidden=!S.cur;
+        menu.inert=S.busy;
+        if(menu.inert)menu.open=false;
     }
+    const draftHistoryDialog=$('draft-history-dialog');
+    const draftHistoryImage=$('draft-history-image');
+    const draftHistoryTime=new Intl.DateTimeFormat('vi-VN',{
+        dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',
+    });
+    let draftHistoryOffset=0,draftHistoryPageSize=0,draftHistoryRequest;
+    function draftHistoryEntry(entry){
+        const title={saved:'Lưu bản nháp',pal5:'Áp dụng gợi ý PAL5',reset:'Khôi phục gợi ý',legacy:'Bản nháp đã lưu trước đây'}[entry.kind];
+        const sourceLabel=entry.source==='detector'?'Pre-label':'Nhãn có sẵn';
+        const date=new Date(entry.time||'');
+        const timestamp=Number.isFinite(date.getTime())?draftHistoryTime.format(date):'Chưa rõ thời gian';
+        const card=el('article',null,{class:'draft-history-entry'});
+        card.append(el('strong',title),el('p',timestamp+' · '+sourceLabel,{class:'note'}));
+        if(entry.kind==='reset'&&entry.route_before){
+            card.append(el('p','Bỏ bản nháp '+entry.route_before+
+                (entry.sent_before==null?'':' · '+entry.sent_before+' box đã chọn gửi')));
+        }else if(entry.route){
+            const route=entry.route_before&&entry.route_before!==entry.route?entry.route_before+' → '+entry.route:entry.route;
+            const sent=entry.sent_after==null?'':' · Box gửi '+entry.sent_before+' → '+entry.sent_after;
+            card.append(el('p',route+sent));
+        }
+        if(entry.reason)card.append(el('p','Ghi chú quyết định · '+entry.reason,{class:'note'}));
+        if(entry.changes?.length){
+            const changes=el('details'),list=el('ul');
+            const label=entry.compared_to==='saved'?'so với lần lưu trước':'so với gợi ý ban đầu';
+            changes.append(el('summary',entry.changes.length+' box thay đổi '+label));
+            const describe=box=>box.class_name+' ['+box.xyxy.map(coordinate=>value(coordinate)).join(' · ')+']';
+            for(const {before,after} of entry.changes){
+                const description=before&&after?'Sửa · '+describe(before)+' → '+describe(after):
+                    after?'Thêm vào nháp · '+describe(after):'Bỏ khỏi nháp · '+describe(before);
+                list.append(el('li',description));
+            }
+            changes.append(list);card.append(changes);
+        }
+        return card;
+    }
+    async function loadDraftHistory(offset=0){
+        draftHistoryRequest?.abort();
+        const request=new AbortController();
+        draftHistoryRequest=request;
+        const list=$('draft-history-list'),status=$('draft-history-status');
+        const previous=$('draft-history-prev'),next=$('draft-history-next'),reload=$('draft-history-reload');
+        list.replaceChildren();list.setAttribute('aria-busy','true');
+        status.textContent='Đang tải lịch sử…';
+        previous.hidden=next.hidden=true;reload.disabled=true;
+        try{
+            const path=reviewItemUrl(draftHistoryImage.value)+'/draft-history?offset='+offset;
+            const history=await api(path,{signal:request.signal});
+            if(request.signal.aborted||!draftHistoryDialog.open)return;
+            draftHistoryOffset=offset;draftHistoryPageSize=history.limit;
+            list.replaceChildren(...history.entries.map(draftHistoryEntry));list.scrollTop=0;
+            status.textContent=history.total
+                ? (offset+1)+'–'+(offset+history.entries.length)+' / '+history.total+' mục'
+                : 'Ảnh này chưa có thay đổi đã lưu.';
+            previous.hidden=offset===0;
+            next.hidden=offset+history.entries.length>=history.total;
+        }catch(error){
+            if(!request.signal.aborted)status.textContent='Không tải được lịch sử. '+error.message;
+        }finally{
+            if(draftHistoryRequest===request){list.removeAttribute('aria-busy');reload.disabled=false;}
+        }
+    }
+    $('btn-draft-history').onclick=()=>{
+        draftHistoryImage.replaceChildren(...reviewItems().map((row,index)=>
+            el('option',(index+1)+' · '+row.file_name,{value:row.image_id})));
+        draftHistoryImage.value=S.cur.image_id;
+        draftHistoryDialog.showModal();
+        void loadDraftHistory();
+    };
+    draftHistoryImage.onchange=()=>void loadDraftHistory();
+    $('draft-history-reload').onclick=()=>void loadDraftHistory();
+    $('draft-history-prev').onclick=()=>void loadDraftHistory(Math.max(0,draftHistoryOffset-draftHistoryPageSize));
+    $('draft-history-next').onclick=()=>void loadDraftHistory(draftHistoryOffset+draftHistoryPageSize);
+    draftHistoryDialog.addEventListener('close',()=>{
+        draftHistoryRequest?.abort();
+        $('save-menu').querySelector('summary').focus({preventScroll:true});
+    });
     async function saveDraft(){const cur=S.cur;if(!cur?.result)throw Error('Chấm ảnh trước khi duyệt.');const dr=cur.draft;
         try{
             const issue=logic.saveIssue(cur.result,dr);
@@ -3318,7 +3396,7 @@
         'btn-approve-suggestions':'Áp dụng gợi ý vào các bản nháp đủ điều kiện sau khi bạn xác nhận.',
         'btn-save-draft':'Lưu bản nháp và giữ nguyên ảnh đang mở.',
         'btn-save-next':'Lưu ảnh đang duyệt và chuyển đến ảnh tiếp theo.',
-        'save-menu':'Mở tùy chọn lưu và sang ảnh tiếp theo.',
+        'save-menu':'Xem các lần thay đổi của từng ảnh hoặc lưu và sang ảnh tiếp theo.',
         'btn-transfer':'Mở bước chọn đích gửi CVAT sau khi toàn bộ ảnh đã được duyệt và lưu.',
         'btn-plan':'Kiểm tra đích và xem trước ảnh, box sẽ gửi sang CVAT.',
         'btn-apply':'Gửi các nhãn đã duyệt tới đích CVAT sau khi xác nhận.',

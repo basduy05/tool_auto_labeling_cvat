@@ -495,7 +495,13 @@ def bind(_autocvat):
 
     @app.put("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
     async def ace_ds_draft(dataset_id: str, image_id: str, request: _autocvat.Request):
-        return await call(DS.save_draft, repo_root, dataset_id, image_id, await body_of(request))
+        body = await body_of(request)
+        body.pop("_history_origin", None)
+        return await call(DS.save_draft, repo_root, dataset_id, image_id, body)
+
+    @app.get("/m31/ace/ds/{dataset_id}/item/{image_id}/draft-history")
+    async def ace_ds_draft_history(dataset_id: str, image_id: str, offset: int = 0):
+        return await call(DS.draft_history, repo_root, dataset_id, image_id, offset=max(0, offset))
 
     @app.delete("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
     async def ace_ds_draft_reset(dataset_id: str, image_id: str, source: str = "",
