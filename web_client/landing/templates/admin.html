@@ -1740,7 +1740,7 @@
 </div>
 <script src="/static/icons.js?v=6"></script>
 <script src="/static/session-login.js?v=3"></script>
-<script src="/static/screen-tips.js?v=23"></script>
+<script src="/static/screen-tips.js?v=24"></script>
 <script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=8"></script>
 <script src="/static/scoring-queue.js?v=5"></script>
@@ -4571,12 +4571,11 @@
     const list = $('cms-tips-list');
     if (!list) return;
     list.querySelectorAll('.cms-tip-item').forEach(el => {
-      const idx = el.dataset.tidx;
       const enabled = !!el.querySelector('[data-tf="enabled"]')?.checked;
       const title = (el.querySelector('[data-tf="title"]')?.value || '').trim();
       const body = (el.querySelector('[data-tf="body"]')?.value || '').trim();
       const tip = (el.querySelector('[data-tf="tip"]')?.value || '').trim();
-      cmsTipsDraft[`${cmsTipScope}_${idx}`] = { enabled, title, body, tip };
+      cmsTipsDraft[el.dataset.tkey] = { enabled, title, body, tip };
     });
   }
 
@@ -4587,17 +4586,19 @@
       ? (window.acvScreenTips.getLandingDefaultSteps ? window.acvScreenTips.getLandingDefaultSteps() : [])
       : (window.acvScreenTips.getStudioDefaultSteps ? window.acvScreenTips.getStudioDefaultSteps() : []);
     const steps = defaults.map((step, index) => ({ step, index })).filter(({ step }) => step);
-    if ($('cms-tips-count')) $('cms-tips-count').textContent = `${steps.length} bước (${cmsTipScope === 'landing' ? 'Landing' : 'Studio'})`;
+    if ($('cms-tips-count')) $('cms-tips-count').textContent = cmsTipScope === 'landing'
+      ? `${steps.length} bước (Landing)` : `${steps.length} tình huống (Studio)`;
     list.innerHTML = steps.map(({step: st, index: idx}, position) => {
-      const ov = cmsTipsDraft[`${cmsTipScope}_${idx}`] || (cmsTipsDraft[cmsTipScope] && cmsTipsDraft[cmsTipScope][String(idx)]) || {};
+      const key = cmsTipScope === 'studio' ? 'studio_scenario_' + st.id : 'landing_' + idx;
+      const ov = cmsTipsDraft[key] || (cmsTipScope === 'landing' && cmsTipsDraft.landing?.[String(idx)]) || {};
       const enabled = ov.enabled !== false;
       const title = ov.title !== undefined && ov.title !== '' ? ov.title : (st.title || '');
       const body = ov.body !== undefined && ov.body !== '' ? ov.body : (st.body || '');
       const tip = ov.tip !== undefined ? ov.tip : (st.tip || '');
-      return `<div class="cms-tip-item" data-tidx="${idx}">
+      return `<div class="cms-tip-item" data-tkey="${esc(key)}">
         <div class="cms-tip-head">
-          <span class="cms-tip-idx">Bước ${position + 1} · ${esc(st.target || 'center')}</span>
-          <label class="role-chk"><input type="checkbox" data-tf="enabled" ${enabled ? 'checked' : ''}> Bật bước này</label>
+          <span class="cms-tip-idx">${cmsTipScope === 'studio' ? 'Tình huống' : 'Bước'} ${position + 1}</span>
+          <label class="role-chk"><input type="checkbox" data-tf="enabled" ${enabled ? 'checked' : ''}> Hiển thị</label>
         </div>
         <input class="input" data-tf="title" value="${esc(title)}" placeholder="Tiêu đề hướng dẫn">
         <textarea class="input" data-tf="body" rows="2" style="font-size:13px;resize:vertical" placeholder="Nội dung hướng dẫn">${esc(body)}</textarea>

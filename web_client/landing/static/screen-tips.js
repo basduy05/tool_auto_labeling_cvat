@@ -143,119 +143,56 @@
 
   /* ---------- 4. Comprehensive Screen Tips Definitions ---------- */
   function studioSteps() {
-    const steps = [
+    return [
       {
-        sel: '.topbar .brand',
-        title: 'Logo AutoCVAT Studio',
-        body: 'Nhấn vào logo bất kỳ lúc nào để quay về Trang giới thiệu (Landing Page) xem tài liệu PAL, mã QR và mô phỏng 3D.',
+        id: 'purpose',
+        title: 'Một lô ảnh cần bàn giao hôm nay',
+        body: 'Bạn có một lô ảnh đường phố và cần biết ảnh nào có thể duyệt nhanh, ảnh nào phải sửa kỹ. Studio tạo hoặc đọc nhãn, đối chiếu với model và gom phần việc cần kiểm tra. Bạn quyết định nhãn nào được giữ trước khi bàn giao sang CVAT.',
+        tip: 'Ví dụ xuyên suốt là bộ ảnh đường phố chạng vạng với ô tô, người đi bộ và đèn giao thông.',
       },
       {
-        sel: '#studio-step-toggle',
-        title: 'Quy trình AutoCVAT Studio',
-        body: 'Bấm Studio để về thư viện bộ dữ liệu. Dùng các nút trong từng bước để nhập, duyệt và gửi nhãn sang CVAT.',
+        id: 'images-only',
+        title: 'Có ảnh nhưng chưa có nhãn',
+        body: 'Bạn vừa nhận một thư mục ảnh thô. Nạp ảnh vào Studio và dùng nguồn Pre-label mặc định. YOLO11s tạo box ban đầu để bạn có điểm xuất phát, rồi PAL5 giúp nhận diện vùng cần xem kỹ. Nếu ảnh tối làm model bỏ sót người đi bộ, bạn vẫn có thể phát hiện và bổ sung khi duyệt.',
+        tip: 'Nếu chưa quen, thử chấm một ảnh đại diện trước khi xử lý cả lô.',
       },
       {
-        sel: '#profile-btn',
-        title: 'Hồ sơ, Thông báo & Nhiệm vụ lên cấp',
-        body: 'Bấm vào tên của bạn để mở menu tài khoản. Biểu tượng chuông hiện số thông báo. Chọn Nhiệm vụ để xem tiến độ, hoặc Hồ sơ để chỉnh ảnh đại diện, câu quote và mật khẩu.',
-        tip: 'Hoàn thành các nhiệm vụ & thao tác thực tế sẽ giúp bạn tăng EXP và mở khoá danh hiệu mới!',
+        id: 'existing-labels',
+        title: 'Đã có nhãn và muốn kiểm tra chất lượng',
+        body: 'Bạn nhận một ZIP chứa ảnh và XML từ CVAT. Studio phân loại tệp và báo vấn đề đầu vào, chẳng hạn ảnh thiếu nhãn. Khi mục tiêu là kiểm tra bộ nhãn đã có, chọn nguồn nhãn tải lên để đối chiếu với PAL5. Bản gốc vẫn dùng được để so sánh với nháp.',
+        tip: 'Bộ mới giới hạn 30 ảnh. Lô lớn được Studio tự chia để bạn xử lý từng phần.',
       },
       {
-        sel: '#presence-rail',
-        title: 'Khung Member & Bảng xếp hạng EXP',
-        body: 'Theo dõi ai đang trực tuyến hoặc chuyển sang tab BXH (EXP) để xem thứ hạng. Di chuột vào từng thành viên để xem thẻ hồ sơ động, câu quote và tiến độ EXP.',
-      },
-      // STEPS 00–01: LIBRARY AND IMPORT
-      {
-        sel: '#btn-create-dataset',
-        title: 'Bước 00 · Tạo bộ dữ liệu',
-        body: 'Bấm Tạo dữ liệu rồi chọn hoặc kéo thả ảnh, nhãn, thư mục hay ZIP. Bấm Tải dữ liệu để Studio nhận diện tệp. Bộ mới có tối đa 30 ảnh. Nếu tải nhiều hơn, Studio tự chia thành nhiều phần và báo số ảnh từng phần.',
+        id: 'prioritize',
+        title: 'Nhiều ảnh, nên xem ảnh nào trước?',
+        body: 'Sau khi chấm, dùng báo cáo để tìm ảnh và lớp cần chú ý. Ví dụ, nếu nhiều box đèn giao thông bị cảnh báo, mở vài ảnh minh họa để xem lỗi có lặp lại. Gợi ý công sửa giúp ưu tiên theo số thao tác ước tính. Điểm đối chiếu chỉ phản ánh mức khớp với model.',
+        tip: 'Điểm thấp là tín hiệu cần kiểm tra. Điểm cao vẫn có thể đi cùng lỗi mà cả model và nhãn gốc cùng bỏ qua.',
       },
       {
-        sel: '#sec-upload',
-        prepare: () => window.acvStudioTourDemo?.('import'),
-        title: 'Bước 01 · Kiểm tra ảnh và nhãn',
-        body: 'Xem số ảnh, tệp nhãn và kết quả kiểm tra. Khi nhập dữ liệu riêng, hãy đặt tên rồi bấm Xác nhận dữ liệu. Với bộ demo đã nạp sẵn, bấm Sang bước 2 để mở Estimator.',
+        id: 'review-box',
+        title: 'Một ảnh có box đúng, sai và nghi thiếu',
+        body: 'Giả sử ảnh có ô tô được khoanh đúng, một box thừa và một người đi bộ bị bỏ sót. So sánh nháp với nhãn gốc, giữ box đúng, bỏ box thừa và kiểm tra vùng tím trước khi thêm. Với ảnh này, Hybrid giúp giữ phần làm được và sửa phần còn lại.',
+        tip: 'Full phù hợp khi có thể dùng toàn bộ box đủ điều kiện. Chọn Manual khi ảnh cần vẽ lại trên CVAT.',
       },
       {
-        sel: '.viewer-options',
-        emptyTarget: '#review-empty',
-        emptyBody: 'Mở một bộ dữ liệu để thử các tùy chọn hiển thị box bên dưới ảnh.',
-        title: 'Tùy chọn hiển thị box',
-        body: 'Bật Hiện điểm để xem điểm, Chỉ box đang chọn để tập trung vào một box, hoặc Hiện box không gửi để xem các box đã bỏ. Bấm Bỏ chọn box để xem lại các box đang hiển thị. Viền xanh lam nét đứt đánh dấu thay đổi chưa lưu trên bản nháp.',
+        id: 'batch-review',
+        title: 'Nhiều ảnh có cùng kiểu sửa',
+        body: 'Khi nhiều ảnh chỉ cần vài chỉnh sửa tương tự, xem trước gợi ý PAL5 để đối chiếu bản gốc và bản nháp. Bạn có thể lưu gợi ý cho các ảnh dễ xác nhận và bỏ chọn ảnh còn nghi ngờ để duyệt riêng. Chỉ những ảnh bạn chọn mới được áp dụng.',
+        tip: 'Confidence, nếu có, là thông tin của nguồn tạo box. Mức độ khớp với model và quyết định duyệt vẫn cần được xem riêng.',
       },
       {
-        sel: '#review-save',
-        emptyTarget: '#page-review .review-toolbar',
-        emptyBody: 'Chấm ảnh để mở nút Lưu bản nháp. Khi lưu, bạn có thể bấm Điền mẫu rồi bổ sung lý do trong ghi chú quyết định.',
-        title: 'Lưu bản nháp và tiếp tục',
-        body: 'Lưu bản nháp giữ nguyên ảnh đang mở. Mở menu cạnh nút lưu để chọn Lưu & sang ảnh tiếp. Trong hộp thoại ghi chú, Điền mẫu sẽ điền lựa chọn và số box để bạn bổ sung lý do.',
-        tip: 'Chuyển giữa các bước trong cùng bộ sẽ giữ ảnh và bản nháp. Khi chọn lại bộ dang dở từ thư viện, Studio hỏi bạn muốn tiếp tục hay bắt đầu lại.',
+        id: 'resume',
+        title: 'Đang duyệt dở và cần quay lại sau',
+        body: 'Lưu bản nháp khi đã quyết định giữ, bỏ hoặc sửa nhãn của ảnh. Nếu tải lại trong cùng tab, Studio khôi phục ảnh và phần đang thao tác. Khi vào lại bộ từ thư viện, bạn có thể chọn tiếp tục tiến trình đã ghi nhận.',
+        tip: 'Ghi lý do ngắn khi quyết định khác gợi ý, chẳng hạn giữ xe bị che vì vẫn nhìn thấy đủ phần thân xe.',
       },
       {
-        sel: '#scoring-config-menu > summary',
-        prepare: () => window.acvStudioTourDemo?.('review'),
-        title: 'Cấu hình chấm điểm',
-        body: 'Mặc định YOLO11s tạo pre-label rồi PAL5 đánh giá. Nếu muốn chấm nhãn đã tải lên, mở Cấu hình, chọn XML và bấm Lưu cấu hình.',
-      },
-      {
-        sel: '#dataset-library-grid',
-        title: 'Thử với một bộ dữ liệu demo',
-        body: 'Chọn một thẻ trong mục Demo hoặc bấm Mở demo và tiếp tục để Studio chọn một bộ mẫu. Bạn có thể tìm các bộ đã tạo trong mục Của tôi.',
-        nextLabel: 'Mở demo và tiếp tục →',
-      },
-      // STEP 02: REVIEW
-      {
-        sel: '#page-review .review-toolbar',
-        emptyTarget: '#review-empty',
-        emptyBody: 'Mở hoặc tải lên một bộ dữ liệu. Sau đó quay lại đây để chấm điểm và duyệt từng ảnh.',
-        title: 'Bước 02 · Chấm điểm tự động (PAL5 / YOLO11s)',
-        body: 'Mở Chấm điểm để chọn phạm vi. Tiến trình hiện ở góc dưới bên phải, và nút chấm đổi thành Dừng trong lúc chạy. Khi đã duyệt hết ảnh, nút Gửi CVAT xuất hiện cạnh nút lưu.',
-      },
-      {
-        sel: '#frame-name',
-        title: 'Timeline và danh sách ảnh',
-        body: 'Bấm tên ảnh hoặc mũi tên cạnh tên để mở danh sách. Kéo timeline hoặc dùng cụm điều hướng bên phải để chuyển ảnh.',
-      },
-      {
-        sel: '#suggestions-menu',
-        emptyTarget: '#page-review .review-toolbar',
-        emptyBody: 'Chấm ảnh để có gợi ý PAL5. Khi có ảnh đủ điều kiện, menu cho phép xem gợi ý cho ảnh đang mở, các ảnh trong bộ lọc hoặc cả bộ.',
-        title: 'Xem gợi ý PAL5',
-        body: 'Chọn ảnh đang mở, ảnh chưa duyệt trong bộ lọc hoặc tất cả ảnh chưa duyệt. Kiểm tra các box giữ, sửa, bỏ và thêm trước khi lưu bản nháp.',
-      },
-      {
-        sel: '#page-review .viewer',
-        title: 'Khung xem ảnh & So sánh Bản nháp / Nhãn gốc',
-        body: 'Bản nháp, Nhãn gốc và nút zoom nằm dưới ảnh. Lăn chuột để phóng to, kéo để di chuyển và bật Hiện điểm để xem chi tiết từng box.',
-      },
-      {
-        sel: '#page-review .review-sections',
-        emptyTarget: '#review-frame-panel',
-        emptyBody: 'Chấm ảnh trước để mở các thao tác duyệt bản nháp và kiểm tra vùng nghi thiếu.',
-        title: 'Duyệt ảnh, Nghi thiếu và Xem nhãn gốc',
-        body: 'Ba nút Duyệt ảnh, Nghi thiếu và Xem nhãn gốc có số đếm riêng. Bấm Nghi thiếu để hiện vùng gợi ý viền tím nét đứt ngay trên ảnh. Các nút Full, Hybrid và Manual cho biết số box sẽ gửi theo từng lựa chọn.',
-      },
-      // STEP 03: TRANSFER (only shown when #page-transfer is visible)
-      {
-        sel: '#page-transfer .transfer-grid',
-        title: 'Bước 03 · Chọn đích CVAT & Xác nhận gửi',
-        body: 'Chọn máy chủ CVAT, nhập token và chọn Job có sẵn hoặc Task mới. Khu vực Ảnh sẽ gửi cho biết đã có ảnh nào được duyệt.',
-      },
-      {
-        sel: '#transfer-selection',
-        emptyTarget: '#transfer-empty',
-        emptyBody: 'Duyệt và lưu bản nháp để mở phần chọn ảnh gửi. Sau đó xem trước nội dung gửi và xác nhận đích CVAT.',
-        title: 'Kiểm soát an toàn trước khi ghi CVAT',
-        body: 'Chọn ảnh đã duyệt, bấm Xem trước bản gửi và đối chiếu nội dung trước khi xác nhận gửi. Nếu cần, mở Lần gửi gần nhất để đối soát hoặc hoàn tác.',
-      },
-      {
-        sel: '#studio-report-rail',
-        title: 'Báo cáo và thông số',
-        body: 'Khung Báo cáo & thông số có số liệu toàn bộ dữ liệu và thông số ảnh đang mở. Bấm Báo cáo theo lớp để mở bảng, hoặc nút Chi tiết ảnh dưới preview để xem riêng ảnh hiện tại. Dùng Xuất kết quả để tải nhãn, điểm hoặc báo cáo.',
+        id: 'handoff',
+        title: 'Sẵn sàng bàn giao nhãn vào CVAT',
+        body: 'Sau khi duyệt và lưu các ảnh trong bộ, kiểm tra nhãn sẽ gửi ở bước CVAT. Chọn Job có sẵn hoặc tạo Task mới, kiểm tra đúng máy chủ, đích và danh sách ảnh trước khi xác nhận. Studio chỉ dùng các bản nháp đã duyệt cho lượt gửi.',
+        tip: 'Nếu chỉ cần trao đổi với nhóm trước khi ghi CVAT, xuất báo cáo hoặc nhãn từ Studio để kiểm tra chung.',
       },
     ];
-    return steps;
   }
 
   function landingSteps() {
@@ -334,10 +271,10 @@
       ['recap', 'Xem lại hướng dẫn', [17]],
     ],
     studio: [
-      ['overview', 'Tổng quan và hồ sơ', [0, 1, 2, 3]],
-      ['import', 'Nhập dữ liệu', [4, 9, 5]],
-      ['review', 'Chấm điểm và duyệt nhãn', [8, 10, 11, 13, 6, 14, 12, 7, 17]],
-      ['transfer', 'Gửi sang CVAT', [15, 16]],
+      ['overview', 'Studio giúp gì khi bàn giao ảnh?', [0]],
+      ['import', 'Có ảnh thô hoặc nhãn sẵn', [1, 2]],
+      ['review', 'Ưu tiên ảnh và quyết định giữ nhãn', [3, 4, 5, 6]],
+      ['transfer', 'Bàn giao vào CVAT', [7]],
     ],
   };
 
@@ -365,7 +302,7 @@
     button.setAttribute('aria-controls', menu.id);
     wrap.append(menu);
     const close = () => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); };
-    const items = [['', 'Xem toàn bộ hướng dẫn'], ...tipSections[scope].filter(([id]) => id !== 'recap')];
+    const items = [['', scope === 'studio' ? 'Xem toàn bộ tình huống' : 'Xem toàn bộ hướng dẫn'], ...tipSections[scope].filter(([id]) => id !== 'recap')];
     for (const [section, label] of items) {
       const item = document.createElement('button');
       item.type = 'button';
@@ -409,8 +346,8 @@
     const ov = (window.acvCmsData && window.acvCmsData.tips_overrides) || {};
     return tipSections[prefix].flatMap(([section, , indexes]) => indexes.map(i => {
       const s = steps[i];
-      const key = `${prefix}_${i}`;
-      const o = ov[key] || ov[prefix]?.[i];
+      const key = prefix === 'studio' ? 'studio_scenario_' + s.id : `${prefix}_${i}`;
+      const o = ov[key] || (prefix === 'landing' && ov.landing?.[i]);
       if (!o) return { ...s, section, scope: prefix };
       return {
         ...s,
@@ -426,9 +363,6 @@
 
   function stepTarget(step, activate = false) {
     let target = document.querySelector(step.sel);
-    if (step.scope === 'studio' && target?.closest('[hidden]:not(.page)')) {
-      target = step.emptyTarget ? document.querySelector(step.emptyTarget) : null;
-    }
     if (!target || target.hasAttribute('hidden')) return null;
     const pane = target.closest('.arch-pane');
     const page = target.closest('.page');
@@ -773,6 +707,81 @@
     if (o.mandatory) confirm.focus({ preventScroll: true });
   }
 
+  function startStudioScenarios(options) {
+    const steps = stepsFor('studio', options.section);
+    if (!steps.length) return;
+    const opener = document.activeElement;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'st-popover st-scenario';
+    dialog.setAttribute('aria-labelledby', 'st-scenario-title');
+    dialog.setAttribute('aria-describedby', 'st-scenario-body');
+    let index = 0;
+
+    function stop() {
+      dialog.close();
+      dialog.remove();
+      if (activeTour?.stop === stop) activeTour = null;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    }
+
+    function finish(completed) {
+      stop();
+      if (completed) {
+        if (!options.section) completeQuest('Hoàn thành hướng dẫn', 'Screen Tips AutoCVAT Studio');
+      } else {
+        window.dispatchEvent(new Event('acv:studio-tips-skipped'));
+        options.onSkip?.();
+      }
+    }
+
+    function render() {
+      const step = steps[index];
+      const last = index === steps.length - 1;
+      const canOpenDemo = last && document.getElementById('page-datasets')?.hidden === false
+        && typeof window.acvStudioTourDemo === 'function';
+      dialog.innerHTML = `
+        <div class="st-head">
+          <span class="st-step-pill">Studio · Tình huống ${index + 1} / ${steps.length}</span>
+          <button type="button" class="st-close-btn" data-st-close>Bỏ qua</button>
+        </div>
+        <div class="st-content">
+          <h2 class="st-title" id="st-scenario-title" tabindex="-1">${esc(step.title)}</h2>
+          <p class="st-body" id="st-scenario-body">${esc(step.body)}</p>
+          ${step.tip ? `<p class="st-tip-note">${esc(step.tip)}</p>` : ''}
+        </div>
+        <div class="st-prog" aria-hidden="true"><i style="width:${(index + 1) / steps.length * 100}%"></i></div>
+        <div class="st-foot">
+          <button type="button" class="st-btn" data-st-prev ${index === 0 ? 'disabled' : ''}>← Trước</button>
+          <div class="st-foot-r">
+            ${canOpenDemo ? '<button type="button" class="st-btn" data-st-demo>Thử trên bộ demo</button>' : ''}
+            <button type="button" class="st-btn is-primary" data-st-next>${last ? 'Hoàn thành' : 'Tình huống tiếp →'}</button>
+          </div>
+        </div>`;
+      dialog.querySelector('[data-st-close]').onclick = () => finish(false);
+      dialog.querySelector('[data-st-prev]').onclick = () => { index--; render(); };
+      dialog.querySelector('[data-st-next]').onclick = () => {
+        if (last) finish(true);
+        else { index++; render(); }
+      };
+      const demo = dialog.querySelector('[data-st-demo]');
+      if (demo) demo.onclick = () => { finish(true); void window.acvStudioTourDemo(); };
+      dialog.querySelector('#st-scenario-title').focus({ preventScroll: true });
+    }
+
+    dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+    dialog.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        dialog.querySelector(event.key === 'ArrowLeft' ? '[data-st-prev]' : '[data-st-next]').click();
+      }
+    });
+    document.body.append(dialog);
+    activeTour = { stop };
+    dialog.showModal();
+    render();
+    try { localStorage.setItem('acv_screen_tips_seen_studio', '1'); } catch {}
+  }
+
   function startScreenTips(mode, opts) {
     const o = opts || {};
     const isLanding = mode === 'landing';
@@ -781,7 +790,8 @@
         || document.querySelector('#modal-first-terms, #modal-tribute') || activeTour?.mandatory) return;
     if (activeTour) activeTour.stop();
     stopHintBeacon();
-    const steps = stepsFor(scope, o.section).filter(s => isLanding ? stepTarget(s) : document.querySelector(s.sel));
+    if (!isLanding) return startStudioScenarios(o);
+    const steps = stepsFor(scope, o.section).filter(s => stepTarget(s));
     if (!steps.length) return;
 
     const mask = createMaskSet();
@@ -798,8 +808,6 @@
     let nearby = null;
     let hoverTimer;
     let nearFrame;
-    let renderId=0;
-    let preparing=false;
     const nearNext = document.createElement('button');
     nearNext.className = 'st-btn is-primary st-nearby-next';
     nearNext.type = 'button';
@@ -845,32 +853,18 @@
       if (!steps[idx].dock) placeTourCard(pop, targetEl, sr);
     }
 
-    async function render(direction = 1) {
+    function render(direction = 1) {
       clearTimeout(hoverTimer);
       cancelAnimationFrame(nearFrame);
       nearby = null;
       nearNext.hidden = true;
       const s = steps[idx];
-      const request=++renderId;
-      if(s.prepare&&direction>0){
-        preparing=true;
-        const nextButton=pop.querySelector('[data-st-next]');
-        if(nextButton){nextButton.disabled=true;nextButton.textContent='Đang mở dữ liệu…';}
-        try{await s.prepare();}
-        finally{if(request===renderId)preparing=false;}
-        if(request!==renderId)return;
-      }
-      if(!isLanding){
-        const page=document.querySelector(s.sel)?.closest('.page');
-        if(page?.hidden)await window.acvNavigateStudio?.(page.id.slice(5));
-        if(request!==renderId)return;
-      }
       const target = stepTarget(s, true);
       if (target && typeof s.before === 'function') s.before(target);
       if (!target || !isVisible(target)) {
         const next = idx + direction;
         if (next >= 0 && next < steps.length) { idx = next; render(direction); return; }
-        finish(Boolean(curTarget) && direction > 0);
+        stop();
         return;
       }
       curTarget = target;
@@ -897,7 +891,7 @@
         </div>
         <div class="st-content">
           <h4 class="st-title">${esc(s.title)}</h4>
-          <p class="st-body">${esc(s.emptyTarget && target.matches(s.emptyTarget) ? s.emptyBody : s.body)}</p>
+          <p class="st-body">${esc(s.body)}</p>
           ${s.tip ? `<div class="st-tip-note">${esc(s.tip)}</div>` : ''}
           <div class="st-live-note">${isDirectControl && !target.disabled ? 'Bạn có thể bấm nút được viền vàng, rồi chọn Tiếp theo.' : 'Xem mục được viền vàng, rồi chọn Tiếp theo.'}</div>
         </div>
@@ -909,9 +903,9 @@
           </div>
         </div>`;
       pop.querySelector('[data-st-close]').onclick = skip;
-      pop.querySelector('[data-st-prev]').onclick = () => { if (idx > 0&&!preparing) { idx--; render(-1); } };
+      pop.querySelector('[data-st-prev]').onclick = () => { if (idx > 0) { idx--; render(-1); } };
       pop.querySelector('[data-st-next]').onclick = () => {
-        if (isLast) finish(true);
+        if (isLast) stop();
         else { idx++; render(); }
       };
       scrollToTarget(target, s.dock ? pop.offsetHeight + 28 : undefined);
@@ -920,15 +914,13 @@
 
     function skip() {
       stop();
-      if (!isLanding) window.dispatchEvent(new Event('acv:studio-tips-skipped'));
       if (typeof o.onSkip === 'function') o.onSkip();
     }
 
     function onKey(e) {
       if (e.key === 'Escape') skip();
-      else if(preparing)return;
       else if (e.key === 'ArrowRight' && pop.contains(e.target)) {
-        if (idx === steps.length - 1) finish(true);
+        if (idx === steps.length - 1) stop();
         else { idx++; render(); }
       } else if (e.key === 'ArrowLeft' && idx > 0 && pop.contains(e.target)) {
         idx--; render(-1);
@@ -936,7 +928,6 @@
     }
     let stopTrack = null;
     function stop() {
-      renderId++;
       if (stopTrack) stopTrack();
       clearTimeout(hoverTimer);
       cancelAnimationFrame(nearFrame);
@@ -948,11 +939,6 @@
       mask.remove(); spot.remove(); beacon.remove(); pop.remove(); nearNext.remove();
       activeTour = null;
     }
-    function finish(completed) {
-      stop();
-      if (completed && !isLanding && !o.section) completeQuest('Hoàn thành hướng dẫn', 'Screen Tips AutoCVAT Studio');
-    }
-
     document.addEventListener('keydown', onKey);
     if (steps.some(step => step.nearby)) {
       document.body.append(nearNext);

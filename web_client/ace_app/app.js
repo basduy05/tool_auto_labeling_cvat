@@ -3281,19 +3281,14 @@
     },true);
     window.addEventListener('resize',hideControlTip);
     const initialStudio = boot().then(()=>{document.body.dataset.aceReady='true';}).catch(error=>{document.body.dataset.aceReady='error';report(error);return false;});
-    window.acvStudioTourDemo=async step=>{
+    window.acvStudioTourDemo=async ()=>{
         await initialStudio;
-        if(S.busy||pendingIntakeId||chosenFiles.length||editSource||intakeStage==='check')return;
-        if(reviewSessionId){
-            await run(()=>navigateStudio(step),'Mở bước hướng dẫn');
-            return;
-        }
+        if(S.step!=='datasets'||S.busy||pendingIntakeId||chosenFiles.length||editSource||intakeStage==='check')return;
         await run(async()=>{
-            if(!savedIntake){
-                const demo=libraryRows.find(row=>row.scope==='demo');
-                if(demo)await chooseLibraryDataset(demo,{guided:true});
-            }
-            if(step==='review'&&savedIntake&&intakeStage==='saved')await advanceIntake();
+            const demo=libraryRows.find(row=>row.dataset_id==='demo_b')||libraryRows.find(row=>row.scope==='demo');
+            if(!demo)throw Error('Chưa tải được bộ dữ liệu demo.');
+            await chooseLibraryDataset(demo,{guided:true});
+            await advanceIntake();
         },'Mở bộ dữ liệu hướng dẫn');
     };
     window.acvPageLoad?.track(initialStudio);
