@@ -129,6 +129,14 @@ async def removed_feature_or_not_found(request: Request, error):
     if feature:
         return JSONResponse(status_code=410, content={"detail": {
             "code": "FEATURE_REMOVED", "feature": feature, "profile": "pal"}})
+    namespace = request.url.path.split("/", 2)[1]
+    accepts_html = any(
+        media.partition(";")[0].strip().lower() == "text/html"
+        for media in request.headers.get("accept", "").split(",")
+    )
+    if request.method in ("GET", "HEAD") and accepts_html and namespace not in {"api", "static", "m31"}:
+        from autocvat.services.landing_core import render
+        return HTMLResponse(render("not-found.html"), status_code=404, headers={"Cache-Control": "no-store"})
     return JSONResponse(status_code=404, content={"detail": getattr(error, "detail", "Not Found")})
 
 

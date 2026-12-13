@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Không tìm thấy trang · AutoCVAT</title>
+  <base target="_top">
+  <link rel="stylesheet" href="/static/site-fullscreen.css?v=7">
+  <script defer src="/static/site-fullscreen.js?v=6"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: #111827; background: #fff9e6;
+      background-image: radial-gradient(#d8cba2 1px, transparent 1px);
+      background-size: 18px 18px;
+      font: 16px/1.5 Manrope, system-ui, sans-serif;
+    }
+    main {
+      width: min(820px, calc(100% - 36px)); margin: clamp(90px, 15vh, 160px) auto 48px;
+      padding: clamp(18px, 4vw, 32px); background: white;
+      border: 2px solid #111827; border-radius: 6px; box-shadow: 5px 5px #111827;
+    }
+    h1 { margin: 0; font-size: clamp(23px, 4vw, 34px); line-height: 1.2; }
+    p { margin: 10px 0 0; color: #475569; }
+    nav { margin-top: 24px; display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    a {
+      padding: 14px; color: inherit; background: #fffbea; text-decoration: none;
+      border: 2px solid #111827; border-radius: 5px; box-shadow: 3px 3px #111827;
+    }
+    a:hover { background: #fef3c7; }
+    a:focus-visible { outline: 3px solid #2563eb; outline-offset: 4px; }
+    a span { display: block; margin-top: 4px; color: #475569; font-size: 14px; }
+    @media (max-width: 610px) { nav { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Không tìm thấy trang</h1>
+    <p>Liên kết bạn mở không tồn tại. Chọn một trang bên dưới để tiếp tục.</p>
+    <nav aria-label="Các trang AutoCVAT">
+      <a href="/home/landing"><strong>Trang giới thiệu</strong><span>Tìm hiểu dự án, xem sơ đồ luồng và lấy mã nguồn qua QR.</span></a>
+      <a href="/home/studio"><strong>Studio</strong><span>Nhập dữ liệu, chấm điểm, duyệt nhãn và gửi sang CVAT.</span></a>
+      <a href="/home/admin"><strong>Quản trị</strong><span>Quản lý tài khoản, theo dõi hoạt động và cấu hình hệ thống.</span></a>
+    </nav>
+  </main>
+</body>
+</html>
