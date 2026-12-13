@@ -1,4 +1,5 @@
 (() => {
+  if (window.frameElement?.hasAttribute('data-workspace-pane')) return;
   const root = document.documentElement;
   const available = document.fullscreenEnabled && typeof root.requestFullscreen === 'function';
 
@@ -111,6 +112,7 @@
   syncOpeningHint();
   if (!available) return;
   window.addEventListener('click', autoEnter, true);
+  if (document.getElementById('workspace-status')) window.acvWorkspaceFullscreenInteraction=autoEnter;
   window.addEventListener('keydown', autoEnter, true);
   if (!windowed && navigator.userActivation?.isActive) void enterFullscreen();
 })();

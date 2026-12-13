@@ -335,6 +335,29 @@ def bind(_autocvat):
     async def landing_admin_page(request: Request):
         return await _handle(request, "/admin")
 
+    @app.get("/home/landing")
+    @app.get("/home/studio")
+    @app.get("/home/admin")
+    async def workspace_page():
+        return Response(LC.render("workspace.html"), media_type="text/html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/home/workspace-access")
+    async def workspace_access(request: Request):
+        cookie = request.headers.get("cookie", "")
+
+        def read_access():
+            with LC._lock:
+                state = LC.STORE.load()
+                _, session = LC.authenticated_session(state, cookie)
+                return {
+                    "session": session,
+                    "admin": LC.has_admin_cookie(state, cookie),
+                    "site_mode": LC.effective_site_mode(state, time.time()),
+                }
+
+        return _autocvat.JSONResponse(await _autocvat.run_in_threadpool(read_access),
+                                      headers={"Cache-Control": "no-store"})
+
     @app.api_route("/qr.svg", methods=["GET", "HEAD"])
     async def landing_qr_svg(request: Request):
         return await _handle(request)

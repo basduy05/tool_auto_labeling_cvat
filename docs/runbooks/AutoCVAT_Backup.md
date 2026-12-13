@@ -8,6 +8,34 @@ Trong **Admin → Cấu hình**, Admin toàn quyền có thể xem sức khoẻ 
 - Để dùng Turso, đặt `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` trong Secrets của Space. Khi cơ sở dữ liệu Turso còn trống, hệ thống tự chuyển dữ liệu hiện có sang Turso trước lần đọc đầu tiên. Giữ nguyên Secrets của Upstash để bật lịch sao lưu.
 - Khi Turso và Upstash cùng được cấu hình, bản sao ZIP mới được tạo mỗi hai giờ trong lúc ứng dụng đang chạy. Sau khi khởi động lại, ứng dụng kiểm tra thời điểm của bản sao gần nhất và sao lưu nếu đã đến hạn.
 
+## Cấu hình lần đầu trên Hugging Face
+
+1. Trên Space đang chạy, mở **Quản trị → Cấu hình → Tạo bản ZIP**. Tải tệp xuống, kiểm tra bằng `python -m zipfile -t <tệp.zip>` và giữ bản sao riêng tư. Kiểm tra phần lưu trữ Studio dưới đây trước khi sửa Settings vì thay đổi cấu hình Space sẽ khởi động lại ứng dụng. [Cấu hình Hugging Face Space](https://huggingface.co/docs/huggingface_hub/guides/manage-spaces)
+2. Trong Upstash Console, mở Redis đang chứa dữ liệu AutoCVAT. Nếu chưa có Redis, tạo một database trong mục Redis. Trong **Connect → REST**, sao chép URL HTTPS và token có quyền đọc/ghi. Với Space đã dùng `KV_REST_API_URL` và `KV_REST_API_TOKEN`, giữ nguyên cặp đang hoạt động. Mã nguồn ưu tiên bộ tên `KV_REST_API_*` khi cả hai bộ tên cùng có mặt. [Upstash Redis REST API](https://upstash.com/docs/redis/features/restapi)
+3. Tạo một cơ sở dữ liệu **libSQL** trống trong Turso Cloud. Có thể dùng CLI sau khi đăng nhập. Trên Windows, chạy các lệnh Turso trong WSL theo hướng dẫn cài đặt chính thức. [Turso Quickstart](https://docs.turso.tech/quickstart)
+
+   ```bash
+   turso auth login
+   turso db create autocvat-studio
+   turso db show autocvat-studio --url
+   turso db tokens create autocvat-studio
+   ```
+
+   Mã nguồn kết nối qua HTTPS `/v2/pipeline`. Dán URL `libsql://…` hoặc URL HTTPS gốc vào cấu hình. Ứng dụng tự nối phần đường dẫn API. Token riêng cho database cần quyền ghi vì ứng dụng tự tạo bảng và chuyển dữ liệu. [Tạo token database](https://docs.turso.tech/cli/db/tokens/create)
+4. Vào **Hugging Face → Space → Settings → Variables and secrets**. Thêm các giá trị sau vào Space đang triển khai. Dán token trực tiếp vào **Secrets** của Space.
+
+   | Tên | Loại trên Hugging Face | Giá trị |
+   | --- | --- | --- |
+   | `UPSTASH_REDIS_REST_URL` | Variable hoặc Secret | URL HTTPS mục REST của Redis đang dùng |
+   | `UPSTASH_REDIS_REST_TOKEN` | Secret | Token REST đọc/ghi |
+   | `TURSO_DATABASE_URL` | Variable hoặc Secret | URL database libSQL |
+   | `TURSO_AUTH_TOKEN` | Secret | Token database có quyền ghi |
+   | `AUTOCVAT_STUDIO_DATA_DIR` | Variable | Đường dẫn tuyệt đối trên volume đã gắn, ví dụ `/data/autocvat-studio` |
+
+5. Khi Space chạy lại, vào **Quản trị → Cấu hình → Kiểm tra nhanh**. Xác minh DB chính là Turso, trạng thái sao lưu là Upstash, tài khoản và log vẫn đọc được. Mở thử một bộ dữ liệu đã có và kiểm tra ảnh, nhãn, bản nháp. Sau khi đến lịch sao lưu, kiểm tra thời gian sao lưu gần nhất. Dung lượng của bản backup còn phụ thuộc kích thước ZIP và hạn mức Redis.
+
+Việc khởi tạo tự động chỉ chạy nếu Turso chưa có bản ghi trạng thái AutoCVAT. Với cơ sở dữ liệu đã dùng, kiểm tra nội dung trước khi chuyển. Giữ nguyên Redis nguồn trong lúc xác minh. Nếu phải quay về Redis sau khi Turso đã nhận dữ liệu mới, xuất ZIP trước để bảo toàn những thay đổi phát sinh trên Turso.
+
 ## Nhập ZIP
 
 ZIP chứa dữ liệu ứng dụng, nhật ký và nhóm dữ liệu Studio trên máy chủ. Phiên đăng nhập và biến môi trường được loại khỏi ZIP. Hãy giữ tệp trong kho riêng tư vì nó chứa thông tin tài khoản và dữ liệu người dùng. Giới hạn hiện tại là 64 MB cho ZIP và 256 MB sau giải nén.
