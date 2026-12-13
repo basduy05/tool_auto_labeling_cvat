@@ -489,8 +489,11 @@
         if(action){
             const loader=$('review-opening-dialog');
             $('review-opening-dataset').textContent=row.name;
-            const updateStatus=text=>{$('review-opening-status').textContent=text;};
-            updateStatus('Đang tải bộ dữ liệu…');
+            const updateStatus=(step,text)=>{
+                $('review-opening-progress').value=step;
+                $('review-opening-status').textContent=text;
+            };
+            updateStatus(0,'Đang tải bộ dữ liệu…');
             loader.showModal();
             try{
                 await openDataset(row.dataset_id,{discardConfirmed:true,resume:action==='continue'?progress:null,onOpening:updateStatus});
@@ -1089,6 +1092,7 @@
             ? resume.pipeline : defaultPipeline;
         const initialQuery=String(summaryQuery(['annotation','annotation',configuredPipeline]));
         const summary=await api('/m31/ace/ds/'+id+'?'+initialQuery);
+        onOpening?.(1,'Đang nạp cấu hình chấm điểm…');
         previewOriginals.clear();
         prefetchedReviewItems.clear();
         S.cur?.viewport?.destroy();S.cur=null;S.dsId=id;S.pageEpoch++;S.plan=null;S.transfer=null;S.journal=null;
@@ -1108,12 +1112,16 @@
         if(S.order.length){
             const resumeId=resume?.imageId;
             const hasResumeImage=S.order.includes(resumeId);
-            onOpening?.(hasResumeImage?'Đang tải ảnh và khôi phục tiến trình duyệt…':'Đang tải ảnh đầu tiên…');
+            onOpening?.(2,hasResumeImage?'Đang khôi phục tiến trình duyệt…':'Đang tải thông tin ảnh đầu tiên…');
             await openImage(hasResumeImage?resumeId:S.order[0],true,hasResumeImage?resume.draft:null);
-            if(onOpening)await S.cur?.original;
+            if(onOpening){
+                onOpening(3,'Đang tải ảnh gốc…');
+                await S.cur?.original;
+            }
             if(resumeId&&!hasResumeImage)message('Ảnh bạn đang làm không còn trong danh sách. Đã mở ảnh đầu tiên.',true);
         }
         if(activate){
+            onOpening?.(4,'Đã mở bộ dữ liệu.');
             reviewSessionId=id;
             if(onOpening)goStep('review',{fromHistory});
         }
