@@ -2158,10 +2158,17 @@ main { padding: 4px 0 24px; }
 }
 .row.box-tools button { display: inline-flex; align-items: center; gap: 6px; }
 .brow details { font-size: 12px; margin-top: 8px; color: var(--muted); }
-.edit { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; margin-top: 7px; }
-.edit select { font-size: 12px; padding: 6px; }
-.edit input { max-width: 67px; padding: 5px !important; font-size: 12px; }
-.edit button { font-size: 12px; padding: 6px; }
+.box-edit {
+  display: grid; gap: 9px; margin-top: 8px; padding: 10px;
+  background: var(--cream); border: 1px solid var(--ink); border-radius: 4px;
+}
+.box-edit-coordinates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container (min-width: 460px) {
+  .box-edit-coordinates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.box-edit label { display: grid; gap: 4px; min-width: 0; font-size: 12px; font-weight: 800; }
+.box-edit :is(select, input) { min-width: 0; width: 100%; min-height: 36px; padding: 6px 8px; font-variant-numeric: tabular-nums; }
+.box-edit button { justify-self: end; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 9px; font-size: 12px; }
 
 .missing-card { border-style: dashed; border-color: #7c3aed; background: #f5f3ff; }
 .missing-card[data-active="true"] { background: #ede9fe; }

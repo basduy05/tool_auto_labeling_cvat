@@ -1786,17 +1786,26 @@
                 details.append(el('summary','Sửa lớp / tọa độ'));
                 details.ontoggle=()=>{
                     if(!details.open||details.childElementCount>1)return;
-                    const edit=el('div',null,{class:'edit'}),select=el('select',null,{'aria-label':'Lớp của box '+(index+1)});
+                    const edit=el('form',null,{class:'box-edit'}),select=el('select');
                     for(const name of S.classes)select.appendChild(el('option',name,{value:name}));
                     select.value=dr.edits[b.box_id]?.class_name || b.class_name;
                     select.addEventListener('change',()=>setEdit(b,{class_name:select.value}));
-                    edit.appendChild(select);
+                    const classField=el('label','Lớp nhãn');
+                    classField.append(select);edit.append(classField);
+                    const coordinates=el('div',null,{class:'box-edit-coordinates',role:'group','aria-label':'Tọa độ (pixel)'});
                     const inputs=(dr.edits[b.box_id]?.xyxy || b.xyxy).map((v,i)=>{
-                        const input=el('input',null,{type:'number',step:'.1',value:Math.round(v*10)/10,'aria-label':['x1','y1','x2','y2'][i]});
-                        edit.append(input);
+                        const field=el('label',['X1','Y1','X2','Y2'][i]);
+                        const input=el('input',null,{type:'number',step:'any',value:v,required:true});
+                        field.append(input);coordinates.append(field);
                         return input;
                     });
-                    edit.append(el('button','Lưu tọa độ',{type:'button',onclick:()=>setEdit(b,{xyxy:inputs.map(input=>Number(input.value))})}));
+                    const save=el('button','Lưu tọa độ',{type:'submit',class:'primary'});
+                    save.insertAdjacentHTML('afterbegin',window.acvIcon('save'));
+                    edit.addEventListener('submit',event=>{
+                        event.preventDefault();
+                        setEdit(b,{xyxy:inputs.map(input=>input.valueAsNumber)});
+                    });
+                    edit.append(coordinates,save);
                     details.append(edit);
                 };
                 row.append(details);
