@@ -125,11 +125,18 @@ def approve(root, dataset_id, body):
         raise DS._err(404,'SUGGESTIONS_PLAN','Không tìm thấy bản xem trước.')
     plan = DS._read(path)
     ready = [i for i in plan['items'] if i['status']=='ready']
+    selected = body.get('image_ids')
+    if selected is not None:
+        if (not isinstance(selected, list) or any(not isinstance(i, str) for i in selected)
+                or len(set(selected)) != len(selected)
+                or not set(selected) <= {item['image_id'] for item in ready}):
+            raise DS._err(400, 'SUGGESTIONS_SCOPE', 'Chỉ chọn các ảnh sẵn sàng trong bản xem trước.')
+        ready = [item for item in ready if item['image_id'] in selected]
     if not ready:
         raise DS._err(409,'SUGGESTIONS_EMPTY','Không có ảnh sẵn sàng để duyệt.')
     output = []
     with DS._lock(dataset_id):
-        if plan.get('approval'):
+        if DS._read(path).get('approval'):
             raise DS._err(409,'SUGGESTIONS_ALREADY_APPROVED','Bản xem trước này đã được xử lý; không lưu lại.')
         images = {im['image_id']:im for im in ds['images']}
         for item in ready:
@@ -152,3 +159,23 @@ def approve(root, dataset_id, body):
         plan['approval'] = approval
         DS._write(path,plan)
     return approval
+
+
+def reset_all(root, dataset_id, body):
+    source = body.get('source')
+    if body.get('confirm') is not True or source not in DS.SOURCES:
+        raise DS._err(400, 'DS_RESET_CONFIRM', 'Xác nhận khôi phục bản nháp cho nguồn nhãn đang dùng.')
+    with DS._lock(dataset_id):
+        directory, dataset, _ = DS._dataset(root, dataset_id)
+        count = 0
+        for image in dataset['images']:
+            iid = image['image_id']
+            result_path = DS._result_path(directory, iid, source, dataset)
+            if not result_path.is_file():
+                continue
+            result = DS._read_result(result_path)
+            if result.get('scoring_method') != body.get('scoring_method') or (
+                    source == 'detector' and result.get('prelabel_pipeline') != body.get('prelabel_pipeline')):
+                continue
+            count += DS.reset_draft(root, dataset_id, iid, source)['reset']
+    return {'reset': count}

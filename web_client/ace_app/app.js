@@ -254,7 +254,7 @@
         try{await fn();}catch(error){report(error,feature);}finally{S.busy=false;document.body.removeAttribute('aria-busy');
             for(const [n,d] of previous)if(n.isConnected)n.disabled=d;
             if(S.cur)renderImage();syncPipeline();
-            $('btn-approve-suggestions').disabled=!S.suggestionPlan?.ready_images;
+            $('btn-approve-suggestions').disabled=!S.suggestionPlan||!selectedSuggestions.size;
             syncUploadAction();syncReviewActions();renderTransferScope();refreshJournalButtons();}}
     function guard(id,fn){$(id).addEventListener('click',event=>run(fn,event.currentTarget.textContent.trim()));}
     function goStep(step,{fromHistory=false}={}){
@@ -2027,6 +2027,74 @@
             dr.dirty=false;dr.saved=true;invalidatePlan();await reloadSummary();rememberReview();renderImage();message('Đã duyệt bản nháp. Chưa gửi nhãn sang CVAT.');
             return true;
         }catch(error){cur.saveIssue ||= {kind:'server',message:error.message};renderSaveFeedback();throw error;}}
+    let suggestionRows=[], selectedSuggestions=new Set(), suggestionIndex=0, suggestionPreviewEpoch=0;
+    function updateSuggestionSelection(){
+        const plan=S.suggestionPlan;
+        const selected=suggestionRows.filter(row=>selectedSuggestions.has(row.image_id));
+        for(const card of $('suggestions-summary').children){
+            const metric=card.dataset.metric;
+            card.querySelector('strong').textContent=selected.reduce((total,row)=>total+row.counts[metric],0);
+        }
+        $('suggestions-note').textContent=selected.length+'/'+plan.ready_images+' ảnh được chọn · '
+            +plan.preserved_images+' ảnh đã duyệt được giữ nguyên · '+plan.blocked_images+' ảnh chưa đủ điều kiện.';
+        $('btn-approve-suggestions').disabled=!selected.length;
+    }
+    function selectSuggestion(row,checked){
+        if(checked)selectedSuggestions.add(row.image_id);
+        else selectedSuggestions.delete(row.image_id);
+        $('suggestions-list').querySelector('[data-suggestion-id="'+CSS.escape(row.image_id)+'"]').checked=checked;
+        if(suggestionRows[suggestionIndex]===row)$('suggestion-frame-select').checked=checked;
+        updateSuggestionSelection();
+    }
+    function suggestionImage(host,image,boxes){
+        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+        svg.setAttribute('viewBox','0 0 '+image.width+' '+image.height);
+        const pixels=document.createElementNS(ns,'image');
+        pixels.setAttribute('href',datasetImage(S.dsId,image.image_id));
+        pixels.setAttribute('width',image.width);pixels.setAttribute('height',image.height);
+        svg.append(pixels);
+        for(const box of boxes){
+            if(!previewRegionValid(box.xyxy,image.width,image.height))continue;
+            const [x,y,x2,y2]=box.xyxy,rect=document.createElementNS(ns,'rect');
+            for(const [key,value] of Object.entries({x,y,width:x2-x,height:y2-y,fill:'none',
+                stroke:box.added?'#c5a3ff':'#4fc28f','stroke-width':2,'vector-effect':'non-scaling-stroke'}))
+                rect.setAttribute(key,value);
+            const title=document.createElementNS(ns,'title');
+            title.textContent=box.label||box.class_name||box.label_raw||'';
+            rect.append(title);svg.append(rect);
+        }
+        host.replaceChildren(svg);
+    }
+    async function showSuggestion(index){
+        const row=suggestionRows[index];
+        if(!row)return;
+        suggestionIndex=index;
+        const epoch=++suggestionPreviewEpoch;
+        $('suggestion-preview').hidden=false;
+        $('suggestion-frame-name').textContent=(index+1)+' / '+suggestionRows.length+' · '+row.file_name;
+        $('suggestion-frame-prev').disabled=index===0;
+        $('suggestion-frame-next').disabled=index===suggestionRows.length-1;
+        $('suggestion-frame-select').checked=selectedSuggestions.has(row.image_id);
+        $('suggestion-original').replaceChildren();
+        $('suggestion-proposed').replaceChildren();
+        $('suggestion-preview-status').textContent='Đang tải ảnh…';
+        try{
+            const item=await api(reviewItemUrl(row.image_id));
+            if(epoch!==suggestionPreviewEpoch||!$('suggestions-dialog').open)return;
+            const result=item.results[source()];
+            if(S.suggestionContext!==contextKey()||result?.result_id!==row.body.result_id)
+                throw Error('Kết quả ảnh đã thay đổi. Mở lại gợi ý PAL5.');
+            suggestionImage($('suggestion-original'),item.image,logic.overlayItems(item,source(),'original',result,null));
+            suggestionImage($('suggestion-proposed'),item.image,row.boxes);
+            $('suggestion-preview-status').textContent=row.counts.original+' box gốc · '+row.counts.sent+' box theo gợi ý · '+row.body.route;
+        }catch(error){
+            if(epoch===suggestionPreviewEpoch)$('suggestion-preview-status').textContent=error.message;
+        }
+    }
+    $('suggestion-frame-prev').onclick=()=>showSuggestion(suggestionIndex-1);
+    $('suggestion-frame-next').onclick=()=>showSuggestion(suggestionIndex+1);
+    $('suggestion-frame-select').onchange=event=>selectSuggestion(suggestionRows[suggestionIndex],event.target.checked);
+    $('suggestions-dialog').addEventListener('close',()=>{suggestionPreviewEpoch++;});
     async function previewSuggestions(scope){if(!S.dsId)throw Error('Mở bộ dữ liệu trước.');
         if(!(await dirtyAllowed()))return;
         const ids=reviewItems().filter(item=>suggestionEligible(item)&&
@@ -2039,35 +2107,39 @@
         S.suggestionPlan=plan;S.suggestionContext=key;
         const summary=$('suggestions-summary');summary.replaceChildren();
         for(const [k,label] of [['keep','Giữ'],['edit_boxes','Sửa'],['exclude','Bỏ khỏi nháp'],['add','Thêm'],['sent','Box sẽ gửi']]){
-            const card=el('div',null,{class:'suggestion-stat'});card.append(el('strong',plan.counts[k]),el('span',label));summary.appendChild(card);}
+            const card=el('div',null,{class:'suggestion-stat','data-metric':k});card.append(el('strong',plan.counts[k]),el('span',label));summary.appendChild(card);}
         const host=$('suggestions-list');host.replaceChildren();
-        for(const row of plan.items){const line=el('article',null,{class:'suggestion-item','data-status':row.status});
+        suggestionRows=plan.items.filter(row=>row.status==='ready');
+        selectedSuggestions=new Set(suggestionRows.map(row=>row.image_id));
+        $('suggestion-preview').hidden=true;
+        for(const row of plan.items){
+            const line=el('article',null,{class:'suggestion-item','data-status':row.status});
             line.append(el('strong',row.file_name),el('p',row.status==='ready'?
-                row.counts.original+' box gốc → '+row.counts.sent+' box trong nháp · '+row.counts.relabel+' đổi lớp · '+row.counts.resize+' chỉnh vị trí · '+row.body.route:row.reason));
-            if(row.status==='ready')line.appendChild(el('button','Xem bản nháp',{type:'button',onclick:()=>run(async()=>{
-                if(contextKey()!==S.suggestionContext)throw Error('Nguồn đã đổi, mở gợi ý lại.');
-                if(S.cur?.image_id!==row.image_id){const opened=await openImage(row.image_id);if(opened===false)return;}
-                if(S.cur.result?.result_id!==row.body.result_id)throw Error('Ảnh đã chấm lại, mở gợi ý lại.');
-                S.cur.draft=logic.draftFromServer({...S.cur.result,draft:{...row.body,saved:false}});
-                S.cur.draft.dirty=true;S.cur.active=null;S.cur.view=null;S.cur.reviewSection='draft';
-                document.querySelector('input[name=view][value=draft]').checked=true;
-                $('suggestions-dialog').close();invalidatePlan();renderImage();
-                message('Đang xem bản nháp theo gợi ý PAL5. Kiểm tra rồi bấm Lưu bản nháp.');
-            })}));
-            host.appendChild(line);}
-        $('suggestions-note').textContent=plan.ready_images+' ảnh sẽ được lưu · '+plan.preserved_images+' ảnh đã duyệt được giữ nguyên · '+plan.blocked_images+' ảnh chưa đủ điều kiện. '+
-            (S.cur?.draft?.dirty?'Nếu đồng ý, bản nháp đang sửa của ảnh trong phạm vi này sẽ được thay bằng gợi ý PAL5. ':'')+plan.note;
+                row.counts.original+' box gốc → '+row.counts.sent+' box theo gợi ý · '+row.body.route:row.reason));
+            if(row.status==='ready'){
+                const label=el('label'),check=el('input',null,{type:'checkbox','data-suggestion-id':row.image_id});
+                check.checked=true;
+                check.addEventListener('change',()=>selectSuggestion(row,check.checked));
+                label.append(check,el('span','Giữ gợi ý cho '+row.file_name));
+                line.append(label,el('button','Xem bản nháp',{type:'button',onclick:()=>{
+                    void showSuggestion(suggestionRows.indexOf(row));
+                    $('suggestion-preview').scrollIntoView({block:'nearest'});
+                }}));
+            }
+            host.appendChild(line);
+        }
+        updateSuggestionSelection();
         $('suggestions-note').classList.remove('err');
         $('btn-approve-suggestions').disabled=!plan.ready_images;
         $('suggestions-dialog').showModal();
     }
     async function approveSuggestions(){const plan=S.suggestionPlan;
-        if(!plan||S.suggestionContext!==contextKey())throw Error('Bản xem trước không còn đúng nguồn dữ liệu.');
-        const accepted=await window.acvConfirm('Áp dụng gợi ý PAL5 và lưu bản nháp cho '+plan.ready_images+' ảnh đủ điều kiện?',{
+        if(!plan||!selectedSuggestions.size||S.suggestionContext!==contextKey())throw Error('Bản xem trước không còn đúng nguồn dữ liệu.');
+        const accepted=await window.acvConfirm('Áp dụng gợi ý PAL5 và lưu bản nháp cho '+selectedSuggestions.size+' ảnh đã chọn?',{
             title:'Áp dụng gợi ý PAL5',okText:'Áp dụng và lưu',safeFocus:true,
         });
         if(!accepted)return;
-        const r=await api('/m31/ace/ds/'+S.dsId+'/suggestions/approve',json('POST',{plan_id:plan.plan_id,confirm:true}));
+        const r=await api('/m31/ace/ds/'+S.dsId+'/suggestions/approve',json('POST',{plan_id:plan.plan_id,confirm:true,image_ids:[...selectedSuggestions]}));
         $('suggestions-dialog').close();S.suggestionPlan=null;invalidatePlan();
         document.querySelector('input[name=view][value=draft]').checked=true;
         await reloadSummary();if(S.cur)await openImage(S.cur.image_id,true);
@@ -2642,6 +2714,17 @@
         queueControlTip(b);
     });
     $('route').addEventListener('change',()=>{if(S.cur&&!S.busy){logic.setRoute(S.cur.result.decision,S.cur.draft,$('route').value);touch();}});
+    guard('btn-reset-all-drafts',async()=>{
+        if(!S.dsId||!S.cur?.result)return;
+        if(!await window.acvConfirm('Khôi phục gợi ý cho toàn bộ ảnh theo cấu hình đang dùng? Các bản nháp đã lưu và thay đổi chưa lưu của bộ này sẽ bị bỏ.',{
+            title:'Khôi phục tất cả',okText:'Khôi phục tất cả',danger:true,safeFocus:true
+        }))return;
+        const result=await api(DS_API+'/'+S.dsId+'/suggestions/reset',json('POST',{...processBody(),confirm:true}));
+        invalidatePlan();S.suggestionPlan=null;
+        await reloadSummary();
+        await openImage(S.cur.image_id,true);
+        message('Đã khôi phục gợi ý cho cả bộ · Xóa '+result.reset+' bản nháp đã lưu.');
+    });
     $('btn-reset-draft').addEventListener('click',()=>run(async()=>{if(!S.cur?.result)return;
         if(!(await window.acvConfirm('Bỏ các thay đổi trong bản nháp ảnh này và khôi phục gợi ý? Nhãn gốc vẫn được giữ.', { title: 'Khôi phục gợi ý', okText: 'Khôi phục', danger: true })))return;
         const result=S.cur.result;

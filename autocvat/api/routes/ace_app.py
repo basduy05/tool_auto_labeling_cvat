@@ -510,6 +510,11 @@ def bind(_autocvat):
         from autocvat.services import ace_suggestions as SUG
         return await call(SUG.approve, repo_root, dataset_id, await body_of(request))
 
+    @app.post('/m31/ace/ds/{dataset_id}/suggestions/reset')
+    async def ace_suggestions_reset(dataset_id: str, request: _autocvat.Request):
+        from autocvat.services import ace_suggestions as SUG
+        return await call(SUG.reset_all, repo_root, dataset_id, await body_of(request))
+
     @app.post("/m31/ace/ds/{dataset_id}/cvat/apply")
     async def ace_ds_cvat_apply(dataset_id: str, request: _autocvat.Request):
         """{cvat_url, plan_id, confirm: true}: the only call that writes to CVAT."""

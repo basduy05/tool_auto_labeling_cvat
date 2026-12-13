@@ -68,6 +68,23 @@ def test_bulk_preserves_previously_reviewed_drafts(suggested):
     assert path.read_bytes()==before
 
 
+def test_approve_selected_frames_and_reset_all(suggested):
+    root, dataset, body, _ = suggested
+    plan = S.create_plan(root, dataset, body)
+    request = {'plan_id': plan['plan_id'], 'confirm': True}
+    with pytest.raises(DS.AR.ReviewError) as error:
+        S.approve(root, dataset, {**request, 'image_ids': ['outside']})
+    assert error.value.code == 'SUGGESTIONS_SCOPE'
+    approval = S.approve(root, dataset, {**request, 'image_ids': ['two']})
+    assert approval['saved'] == approval['requested'] == 1
+    assert not DS.get_item(root, dataset, 'one')['results']['annotation']['draft']['saved']
+    assert DS.get_item(root, dataset, 'two')['results']['annotation']['draft']['saved']
+    assert S.reset_all(root, dataset, {**body, 'confirm': True}) == {'reset': 1}
+    item = DS.get_item(root, dataset, 'two')
+    assert not item['results']['annotation']['draft']['saved']
+    assert item['annotation_original']['boxes']
+
+
 def test_stale_session_cannot_replace_or_reset_a_newer_draft(suggested):
     root, dataset, _, _ = suggested
     result = DS.get_item(root, dataset, "one")["results"]["annotation"]

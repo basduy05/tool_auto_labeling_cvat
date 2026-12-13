@@ -2454,14 +2454,33 @@ button.profile-presence[inert] { display: none; }
 .review-count[data-state="ready"] { background: #dbeafe; }
 .review-count[data-state="done"] { background: #bbf7d0; }
 .review-original-box {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; text-align: left; gap: 4px 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 28px; align-items: center; width: 100%; text-align: left; gap: 4px 10px;
 }
-.review-original-box .box-card-head { grid-area: 1 / 1; }
+.review-original-box .box-card-head { display: contents; }
+.review-original-box .box-identity { grid-area: 1 / 1; }
+.review-original-box .box-score { grid-column: 2; grid-row: 1 / span 2; min-height: 28px; display: grid; place-items: center; }
 .review-original-box .box-reason { grid-area: 2 / 1; margin: 0; }
 .box-preview-icon .acv-ic { width: 19px; height: 19px; }
 .box-preview-icon {
-  grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 28px; height: 28px;
+  grid-column: 3; grid-row: 1 / span 2; display: grid; place-items: center; width: 28px; height: 28px;
   border: 1px solid var(--ink); border-radius: 4px; background: var(--cream);
+}
+.viewer-status, .viewer-status-summary, .viewer-status .legend { flex-wrap: nowrap; white-space: nowrap; }
+.viewer-status { overflow-x: auto; column-gap: 10px; }
+.viewer-status-summary { flex: 0 0 auto; }
+.viewer-status .legend { margin: 0; }
+.viewer-draft-status { flex: 0 0 auto; }
+.box-list-heading { flex-wrap: wrap; gap: 4px 8px; }
+.box-list-heading h3 { margin-inline-end: auto; }
+#suggestion-preview { border: 1px solid var(--ink); border-radius: 4px; background: var(--cream); padding: 10px; }
+.suggestion-frame-nav strong { flex: 1 1 175px; overflow-wrap: anywhere; }
+.suggestion-item label { display: inline-flex; align-items: center; gap: 4px; margin-inline-end: 10px; }
+.suggestion-image-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.suggestion-image-grid figure { min-width: 0; margin: 0; }
+.suggestion-image-grid figcaption { font-weight: 800; margin-bottom: 4px; }
+.suggestion-image-grid svg { display: block; width: 100%; aspect-ratio: 16/9; background: #0f172a; }
+@media (max-width: 600px) {
+  .suggestion-image-grid { grid-template-columns: 1fr; }
 }
 #canvas [data-kind="missing"] { stroke: #a855f7; stroke-dasharray: 7 4; fill: rgb(168 85 247 / 14%); }
 #canvas .preview-unsaved-box {
