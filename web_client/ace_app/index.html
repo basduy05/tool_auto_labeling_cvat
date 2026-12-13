@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=82">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=83">
 <link rel="stylesheet" href="/static/screen-tips.css?v=12">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -303,13 +303,18 @@
                   </div>
                 </div>
                 <div id="viewer-recommendation" class="viewer-recommendation" hidden>
+                  <div class="recommendation">
+                    <strong id="viewer-recommendation-title">Gợi ý cho ảnh này</strong>
+                    <div class="viewer-recommendation-actions">
+                      <span id="badge" class="badge"></span>
+                      <button type="button" class="studio-image-report-details" data-studio-report="image" aria-label="Chi tiết đánh giá ảnh" aria-haspopup="dialog" aria-controls="studio-report-dialog"><i data-ic="scroll"></i> Chi tiết ảnh</button>
+                    </div>
+                  </div>
                   <div id="viewer-recommendation-scroll" class="viewer-recommendation-scroll" role="region" aria-labelledby="viewer-recommendation-title" tabindex="0">
-                    <div class="recommendation"><strong id="viewer-recommendation-title">Gợi ý cho ảnh này</strong><span id="badge" class="badge"></span></div>
                     <p id="why"></p>
                     <p id="warning"></p>
                     <p id="metrics"></p>
                   </div>
-                  <button type="button" class="studio-image-report-details" data-studio-report="image" aria-label="Chi tiết đánh giá ảnh" aria-haspopup="dialog" aria-controls="studio-report-dialog"><i data-ic="scroll"></i> Chi tiết ảnh</button>
                 </div>
               </div>
           </section>
