@@ -1740,7 +1740,7 @@
 </div>
 <script src="/static/icons.js?v=6"></script>
 <script src="/static/session-login.js?v=3"></script>
-<script src="/static/screen-tips.js?v=24"></script>
+<script src="/static/screen-tips.js?v=25"></script>
 <script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=8"></script>
 <script src="/static/scoring-queue.js?v=5"></script>
@@ -4582,14 +4582,14 @@
   function renderCmsTipsList() {
     const list = $('cms-tips-list');
     if (!list || !window.acvScreenTips) return;
-    const defaults = cmsTipScope === 'landing'
-      ? (window.acvScreenTips.getLandingDefaultSteps ? window.acvScreenTips.getLandingDefaultSteps() : [])
-      : (window.acvScreenTips.getStudioDefaultSteps ? window.acvScreenTips.getStudioDefaultSteps() : []);
-    const steps = defaults.map((step, index) => ({ step, index })).filter(({ step }) => step);
-    if ($('cms-tips-count')) $('cms-tips-count').textContent = cmsTipScope === 'landing'
-      ? `${steps.length} bước (Landing)` : `${steps.length} tình huống (Studio)`;
-    list.innerHTML = steps.map(({step: st, index: idx}, position) => {
-      const key = cmsTipScope === 'studio' ? 'studio_scenario_' + st.id : 'landing_' + idx;
+    const tips=window.acvScreenTips;
+    const groups=cmsTipScope==='landing'
+      ? [['landing','Landing',tips.getLandingDefaultSteps()]]
+      : [['studio_usage','Hướng dẫn sử dụng',tips.getStudioDefaultSteps()],
+         ['studio_scenario','Theo tình huống',tips.getStudioScenarioSteps()]];
+    if ($('cms-tips-count')) $('cms-tips-count').textContent=groups.map(([,label,steps])=>label+' · '+steps.length).join(' / ');
+    list.innerHTML = groups.map(([scope,label,steps])=>`<h4>${esc(label)}</h4>`+steps.map((st,idx)=>{
+      const key = scope + '_' + (scope==='landing'?idx:st.id);
       const ov = cmsTipsDraft[key] || (cmsTipScope === 'landing' && cmsTipsDraft.landing?.[String(idx)]) || {};
       const enabled = ov.enabled !== false;
       const title = ov.title !== undefined && ov.title !== '' ? ov.title : (st.title || '');
@@ -4597,14 +4597,14 @@
       const tip = ov.tip !== undefined ? ov.tip : (st.tip || '');
       return `<div class="cms-tip-item" data-tkey="${esc(key)}">
         <div class="cms-tip-head">
-          <span class="cms-tip-idx">${cmsTipScope === 'studio' ? 'Tình huống' : 'Bước'} ${position + 1}</span>
+          <span class="cms-tip-idx">${scope === 'studio_scenario' ? 'Tình huống' : 'Bước'} ${idx + 1}</span>
           <label class="role-chk"><input type="checkbox" data-tf="enabled" ${enabled ? 'checked' : ''}> Hiển thị</label>
         </div>
         <input class="input" data-tf="title" value="${esc(title)}" placeholder="Tiêu đề hướng dẫn">
         <textarea class="input" data-tf="body" rows="2" style="font-size:13px;resize:vertical" placeholder="Nội dung hướng dẫn">${esc(body)}</textarea>
         <input class="input" data-tf="tip" value="${esc(tip)}" placeholder="Mẹo nhanh (tuỳ chọn)" style="font-size:12.5px">
       </div>`;
-    }).join('');
+    }).join('')).join('');
   }
 
   function renderCmsUserStats(rows) {

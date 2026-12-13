@@ -142,52 +142,102 @@
   }
 
   /* ---------- 4. Comprehensive Screen Tips Definitions ---------- */
-  function studioSteps() {
+  function studioUsageSteps() {
+    return [
+      {id: 'library', page: 'datasets', sel: '#dataset-library-grid', title: 'Chọn bộ dữ liệu', body: 'Mở một thẻ demo hoặc bộ đã có. Với tiến trình dang dở, Studio sẽ hỏi bạn muốn tiếp tục hay bắt đầu lại.'},
+      {id: 'member', page: 'datasets', sel: '#presence-rail', title: 'Xem thành viên', body: 'Rê chuột lên thanh Member để xem ai đang trực tuyến. Bấm mũi tên để ghim khung mở rộng.'},
+      {id: 'create', page: 'datasets', sel: '#btn-create-dataset', title: 'Tạo bộ dữ liệu', body: 'Tạo dữ liệu để chọn hoặc kéo thả ảnh, nhãn, thư mục hay ZIP. Studio nhận diện tệp trước khi bạn xác nhận.'},
+      {id: 'intake', page: 'import', sel: '#dataset-input-summary', title: 'Kiểm tra đầu vào', body: 'Bấm khung ảnh hoặc nhãn để xem chi tiết. Khi bộ dữ liệu đã sẵn sàng, chọn Sang bước 2 để vào Estimator.'},
+      {id: 'scoring', page: 'review', sel: '#scoring-config-menu', title: 'Chọn nguồn nhãn và chấm', body: 'Chọn Pre-label cho ảnh thô hoặc Nhãn có sẵn cho bộ đã có nhãn. Có thể chấm ảnh đang mở trước rồi mới chấm cả bộ.'},
+      {id: 'timeline', page: 'review', sel: '#review-frame-panel', title: 'Chuyển ảnh trong timeline', body: 'Bấm tên ảnh để mở danh sách. D/F hoặc ←/→ chuyển một ảnh, C/V chuyển năm ảnh.'},
+      {id: 'view', page: 'review', sel: '.viewer-toolbar', title: 'Xem nhãn và soi chi tiết', body: 'Chọn Chia đôi để xem nháp và gốc song song. Lăn chuột để zoom, giữ chuột phải để kéo và bấm chuột trái để chọn box.'},
+      {id: 'review', page: 'review', sel: '.review-sections', title: 'Duyệt từng box', body: 'Dùng Duyệt ảnh để giữ hoặc loại box. Xem Nghi thiếu để kiểm tra vùng tím và Nhãn gốc để đối chiếu với tệp tải lên.'},
+      {id: 'suggestions', page: 'review', sel: '#suggestions-menu', title: 'Xem trước gợi ý PAL5', body: 'Chọn phạm vi ảnh, đối chiếu gốc với nháp, rồi đánh dấu ảnh muốn áp dụng. Ảnh cần thêm kiểm tra có thể bỏ chọn.'},
+      {id: 'save', page: 'review', sel: '#review-save', title: 'Lưu quyết định duyệt', body: 'Lưu bản nháp để ghi lại phần đã duyệt. Nếu phải giải thích vì sao đổi gợi ý, dùng Điền mẫu rồi bổ sung lý do thực tế.'},
+      {id: 'reports', page: 'review', sel: '#studio-report-rail', title: 'Đọc báo cáo và xuất kết quả', body: 'Xem số liệu toàn bộ bộ dữ liệu, thông số ảnh hiện tại và ví dụ theo lớp. Có thể xuất nhãn hoặc báo cáo để kiểm tra cùng nhóm.'},
+      {id: 'transfer', page: 'transfer', sel: '#page-transfer .transfer-grid', title: 'Kiểm tra đích gửi CVAT', body: 'Khi đã duyệt đủ ảnh, mở Gửi CVAT. Chọn Job hoặc Task, kiểm tra danh sách ảnh trong bản xem trước và xác nhận đích trước khi gửi.'},
+      {id: 'profile', sel: '#profile-btn', title: 'Hồ sơ và thông báo', body: 'Mở menu tài khoản để xem thông báo, nhiệm vụ, hồ sơ, góp ý hoặc báo lỗi.'},
+    ];
+  }
+
+  function studioScenarioSteps() {
     return [
       {
         id: 'purpose',
+        page: 'datasets', sel: '#dataset-library-grid',
+        question: "Bạn muốn thử quy trình mà chưa có dữ liệu riêng. Bắt đầu ở đâu?",
+        choices: ["Mở bộ Demo Chạng vạng", "Mở cấu hình CVAT"], answer: 0,
+        feedback: ["Một bộ demo đã có ảnh và nhãn để thử so sánh trước khi bàn giao.", "Cấu hình CVAT dùng khi đã có nhãn cần bàn giao."],
         title: 'Một lô ảnh cần bàn giao hôm nay',
         body: 'Bạn có một lô ảnh đường phố và cần biết ảnh nào có thể duyệt nhanh, ảnh nào phải sửa kỹ. Studio tạo hoặc đọc nhãn, đối chiếu với model và gom phần việc cần kiểm tra. Bạn quyết định nhãn nào được giữ trước khi bàn giao sang CVAT.',
         tip: 'Ví dụ xuyên suốt là bộ ảnh đường phố chạng vạng với ô tô, người đi bộ và đèn giao thông.',
       },
       {
         id: 'images-only',
+        page: 'review', sel: '#scoring-config-menu',
+        question: "Lô ảnh mới chưa có tệp nhãn. Nguồn nào phù hợp?",
+        choices: ["Nhãn có sẵn", "Pre-label"], answer: 1,
+        feedback: ["Pre-label tạo box ban đầu để bạn duyệt. Thử một ảnh trước để xem model nhận diện được gì.", "Nguồn nhãn có sẵn cần tệp nhãn đi kèm ảnh."],
         title: 'Có ảnh nhưng chưa có nhãn',
         body: 'Bạn vừa nhận một thư mục ảnh thô. Nạp ảnh vào Studio và dùng nguồn Pre-label mặc định. YOLO11s tạo box ban đầu để bạn có điểm xuất phát, rồi PAL5 giúp nhận diện vùng cần xem kỹ. Nếu ảnh tối làm model bỏ sót người đi bộ, bạn vẫn có thể phát hiện và bổ sung khi duyệt.',
         tip: 'Nếu chưa quen, thử chấm một ảnh đại diện trước khi xử lý cả lô.',
       },
       {
         id: 'existing-labels',
+        page: 'import', sel: '#dataset-input-summary',
+        question: "Bạn muốn tìm lỗi trong chính bộ XML nhận từ nhóm. Chấm nguồn nào?",
+        choices: ["Nhãn có sẵn", "Pre-label mới"], answer: 0,
+        feedback: ["Chấm nhãn có sẵn để các cảnh báo tham chiếu đúng bộ XML bạn muốn kiểm tra.", "Pre-label tạo box mới, nên sẽ trả lời chất lượng của một bộ nhãn khác."],
         title: 'Đã có nhãn và muốn kiểm tra chất lượng',
         body: 'Bạn nhận một ZIP chứa ảnh và XML từ CVAT. Studio phân loại tệp và báo vấn đề đầu vào, chẳng hạn ảnh thiếu nhãn. Khi mục tiêu là kiểm tra bộ nhãn đã có, chọn nguồn nhãn tải lên để đối chiếu với PAL5. Bản gốc vẫn dùng được để so sánh với nháp.',
         tip: 'Bộ mới giới hạn 30 ảnh. Lô lớn được Studio tự chia để bạn xử lý từng phần.',
       },
       {
         id: 'prioritize',
+        page: 'review', sel: '#studio-report-rail',
+        question: "Nhiều cảnh báo cùng tập trung ở lớp đèn giao thông. Nên làm gì trước?",
+        choices: ["Xóa toàn bộ box của lớp đó", "Xem ví dụ trong báo cáo theo lớp"], answer: 1,
+        feedback: ["Mở vài ví dụ để xem lỗi có lặp lại và xác định phần cần sửa.", "Cảnh báo có thể do model đối chiếu bỏ sót hoặc nhận sai. Cần xem ảnh trước khi xóa."],
         title: 'Nhiều ảnh, nên xem ảnh nào trước?',
         body: 'Sau khi chấm, dùng báo cáo để tìm ảnh và lớp cần chú ý. Ví dụ, nếu nhiều box đèn giao thông bị cảnh báo, mở vài ảnh minh họa để xem lỗi có lặp lại. Gợi ý công sửa giúp ưu tiên theo số thao tác ước tính. Điểm đối chiếu chỉ phản ánh mức khớp với model.',
         tip: 'Điểm thấp là tín hiệu cần kiểm tra. Điểm cao vẫn có thể đi cùng lỗi mà cả model và nhãn gốc cùng bỏ qua.',
       },
       {
         id: 'review-box',
+        page: 'review', sel: '#viewer-split',
+        question: "Một ảnh có box đúng, box thừa và một người đi bộ nghi bị thiếu. Chọn cách duyệt nào?",
+        choices: ["Hybrid", "Full"], answer: 0,
+        feedback: ["Hybrid cho phép giữ box đúng, bỏ box thừa và thêm vùng thiếu sau khi kiểm tra.", "Full phù hợp khi có thể giữ toàn bộ box đủ điều kiện. Ảnh này còn phần phải chỉnh."],
         title: 'Một ảnh có box đúng, sai và nghi thiếu',
         body: 'Giả sử ảnh có ô tô được khoanh đúng, một box thừa và một người đi bộ bị bỏ sót. So sánh nháp với nhãn gốc, giữ box đúng, bỏ box thừa và kiểm tra vùng tím trước khi thêm. Với ảnh này, Hybrid giúp giữ phần làm được và sửa phần còn lại.',
         tip: 'Full phù hợp khi có thể dùng toàn bộ box đủ điều kiện. Chọn Manual khi ảnh cần vẽ lại trên CVAT.',
       },
       {
         id: 'batch-review',
+        page: 'review', sel: '#suggestions-menu',
+        question: "Có 7 ảnh dễ kiểm tra và 3 ảnh còn nghi ngờ. Bạn xử lý thế nào?",
+        choices: ["Áp dụng cả 10 ảnh ngay", "Chỉ áp dụng 7 ảnh đã kiểm tra"], answer: 1,
+        feedback: ["Giữ lựa chọn cho 7 ảnh đã kiểm tra, rồi mở 3 ảnh còn lại để duyệt riêng.", "Lưu cả lô sẽ chốt luôn các gợi ý bạn chưa kiểm tra."],
         title: 'Nhiều ảnh có cùng kiểu sửa',
         body: 'Khi nhiều ảnh chỉ cần vài chỉnh sửa tương tự, xem trước gợi ý PAL5 để đối chiếu bản gốc và bản nháp. Bạn có thể lưu gợi ý cho các ảnh dễ xác nhận và bỏ chọn ảnh còn nghi ngờ để duyệt riêng. Chỉ những ảnh bạn chọn mới được áp dụng.',
         tip: 'Confidence, nếu có, là thông tin của nguồn tạo box. Mức độ khớp với model và quyết định duyệt vẫn cần được xem riêng.',
       },
       {
         id: 'resume',
+        page: 'review', sel: '#review-save',
+        question: "Bạn vừa sửa một box và cần nghỉ. Nên làm gì trước?",
+        choices: ["Lưu bản nháp của ảnh", "Chỉ chuyển sang ảnh kế tiếp"], answer: 0,
+        feedback: ["Lưu bản nháp để đánh dấu quyết định duyệt và tiếp tục sau.", "Đổi ảnh có thể đưa bạn đến hộp hỏi lưu. Lưu ngay giúp quyết định được ghi nhận trước khi nghỉ."],
         title: 'Đang duyệt dở và cần quay lại sau',
         body: 'Lưu bản nháp khi đã quyết định giữ, bỏ hoặc sửa nhãn của ảnh. Nếu tải lại trong cùng tab, Studio khôi phục ảnh và phần đang thao tác. Khi vào lại bộ từ thư viện, bạn có thể chọn tiếp tục tiến trình đã ghi nhận.',
         tip: 'Ghi lý do ngắn khi quyết định khác gợi ý, chẳng hạn giữ xe bị che vì vẫn nhìn thấy đủ phần thân xe.',
       },
       {
         id: 'handoff',
+        page: 'transfer', sel: '#page-transfer .transfer-grid',
+        question: "Job đích đã có nhãn. Bạn vừa có bản nháp được duyệt. Việc tiếp theo là gì?",
+        choices: ["Xem trước bản gửi và đối chiếu Job ID", "Gửi thử để kiểm tra Job ID"], answer: 0,
+        feedback: ["Xem trước giúp kiểm tra đích và ảnh sẽ gửi trước khi xác nhận ghi vào CVAT.", "Thao tác gửi có thể ghi nhãn thật. Kiểm tra Job ID và nội dung trước khi thực hiện."],
         title: 'Sẵn sàng bàn giao nhãn vào CVAT',
         body: 'Sau khi duyệt và lưu các ảnh trong bộ, kiểm tra nhãn sẽ gửi ở bước CVAT. Chọn Job có sẵn hoặc tạo Task mới, kiểm tra đúng máy chủ, đích và danh sách ảnh trước khi xác nhận. Studio chỉ dùng các bản nháp đã duyệt cho lượt gửi.',
         tip: 'Nếu chỉ cần trao đổi với nhóm trước khi ghi CVAT, xuất báo cáo hoặc nhãn từ Studio để kiểm tra chung.',
@@ -279,7 +329,7 @@
   };
 
   function stepsFor(scope, section) {
-    const raw = scope === 'landing' ? landingSteps() : studioSteps();
+    const raw = scope === 'landing' ? landingSteps() : studioScenarioSteps();
     const sections = section === 'flow' ? ['flow', 'system', 'models'] : [section];
     return applyOverrides(raw, scope).filter(s => !section || sections.includes(s.section));
   }
@@ -302,18 +352,21 @@
     button.setAttribute('aria-controls', menu.id);
     wrap.append(menu);
     const close = () => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); };
-    const items = [['', scope === 'studio' ? 'Xem toàn bộ tình huống' : 'Xem toàn bộ hướng dẫn'], ...tipSections[scope].filter(([id]) => id !== 'recap')];
-    for (const [section, label] of items) {
+    const items = scope === 'studio'
+      ? [['', 'Hướng dẫn sử dụng', 'usage'], ['', 'Thực hành theo tình huống', 'scenario']]
+      : [['', 'Xem toàn bộ hướng dẫn'], ...tipSections[scope].filter(([id]) => id !== 'recap')];
+    for (const [section, label, guide] of items) {
       const item = document.createElement('button');
       item.type = 'button';
       item.textContent = label;
-      item.onclick = () => { close(); startScreenTips(scope, { section }); };
+      item.onclick = () => { close(); startScreenTips(scope, { section, guide }); };
       if (section) item.dataset.section = section;
+      if (guide) item.dataset.guide = guide;
       menu.append(item);
     }
     button.onclick = async () => {
       await options.ready;
-      if (!seenTour(scope)) return startScreenTips(scope);
+      if (scope === 'landing' && !seenTour(scope)) return startScreenTips(scope);
       if (!menu.hidden) return close();
       for (const item of menu.querySelectorAll('[data-section]')) {
         const steps = stepsFor(scope, item.dataset.section);
@@ -340,6 +393,17 @@
     if (cs.display === 'none' || cs.visibility === 'hidden') return false;
     const r = el.getBoundingClientRect();
     return r.width > 4 && r.height > 4;
+  }
+
+  function studioUsageWithOverrides() {
+    const overrides = window.acvCmsData?.tips_overrides || {};
+    return studioUsageSteps().map(step=>overrideStep(step,overrides['studio_usage_'+step.id])).filter(step=>!step.disabled);
+  }
+
+  function overrideStep(step, override) {
+    if (!override) return step;
+    return {...step, disabled: override.enabled === false, title: override.title || step.title,
+      body: override.body || step.body, tip: override.tip || step.tip};
   }
 
   function applyOverrides(steps, prefix) {
@@ -707,21 +771,31 @@
     if (o.mandatory) confirm.focus({ preventScroll: true });
   }
 
-  function startStudioScenarios(options) {
-    const steps = stepsFor('studio', options.section);
+  function startStudioGuide(options) {
+    const scenario = options.guide === 'scenario';
+    const steps = scenario ? stepsFor('studio', options.section) : studioUsageWithOverrides();
     if (!steps.length) return;
     const opener = document.activeElement;
-    const dialog = document.createElement('dialog');
-    dialog.className = 'st-popover st-scenario';
-    dialog.setAttribute('aria-labelledby', 'st-scenario-title');
-    dialog.setAttribute('aria-describedby', 'st-scenario-body');
+    const pop = document.createElement('aside');
+    pop.className = 'st-popover st-studio-guide st-popover-docked';
+    pop.setAttribute('aria-labelledby', 'st-guide-title');
+    const spot = document.createElement('div');
+    spot.className = 'st-spot';
+    spot.hidden = true;
+    document.body.append(spot, pop);
+    const answers = new Map();
     let index = 0;
+    let stopTrack;
+    let shownTarget;
+    let navigating = false;
 
     function stop() {
-      dialog.close();
-      dialog.remove();
+      const returnFocus = pop.contains(document.activeElement);
+      stopTrack?.();
+      pop.remove();
+      spot.remove();
       if (activeTour?.stop === stop) activeTour = null;
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+      if (returnFocus && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     }
 
     function finish(completed) {
@@ -734,52 +808,126 @@
       }
     }
 
+    function track(target) {
+      stopTrack?.();
+      shownTarget = target;
+      spot.hidden = !target;
+      pop.classList.toggle('st-popover-docked', !target);
+      if (!target) {
+        for (const prop of ['left','top','max-height']) pop.style.removeProperty(prop);
+        return;
+      }
+      stopTrack = startTracker(() => {
+        if (isVisible(shownTarget)) return shownTarget;
+        track(null);
+        return null;
+      }, (element, rect) => {
+        const bounds = computeClampedSpot(rect, element);
+        Object.assign(spot.style, {top: bounds.top+'px', left: bounds.left+'px',
+          width: bounds.width+'px', height: bounds.height+'px'});
+        spot.hidden = rect.bottom <= 0 || rect.top >= innerHeight;
+        if (spot.hidden) {
+          pop.classList.add('st-popover-docked');
+          for (const prop of ['left','top','max-height']) pop.style.removeProperty(prop);
+        } else {
+          pop.classList.remove('st-popover-docked');
+          placeTourCard(pop, element, bounds);
+        }
+      });
+    }
+
     function render() {
       const step = steps[index];
+      const selected = answers.get(step.id);
       const last = index === steps.length - 1;
-      const canOpenDemo = last && document.getElementById('page-datasets')?.hidden === false
-        && typeof window.acvStudioTourDemo === 'function';
-      dialog.innerHTML = `
+      const target = stepTarget(step);
+      const openDemo = scenario && step.id === 'purpose' && document.querySelector('#page-datasets:not([hidden])');
+      const quiz = scenario ? `
+        <p class="st-guide-question" id="st-guide-question">${esc(step.question)}</p>
+        <div class="st-guide-choices" role="group" aria-labelledby="st-guide-question">
+          ${step.choices.map((choice,i)=>`<button type="button" class="st-btn" data-st-choice="${i}" aria-pressed="${selected===i}">${esc(choice)}</button>`).join('')}
+        </div>
+        ${step.tip?`<details class="st-guide-hint"><summary>Gợi ý</summary><p>${esc(step.tip)}</p></details>`:''}
+        <p class="st-tip-note st-guide-feedback" role="status" ${selected==null?'hidden':''}>${selected==null?'':esc(step.feedback[selected===step.answer?0:1])}</p>` : '';
+      pop.innerHTML = `
         <div class="st-head">
-          <span class="st-step-pill">Studio · Tình huống ${index + 1} / ${steps.length}</span>
-          <button type="button" class="st-close-btn" data-st-close>Bỏ qua</button>
+          <span class="st-step-pill">${scenario?'Tình huống':'Hướng dẫn sử dụng'} · ${index+1} / ${steps.length}</span>
+          <button type="button" class="st-close-btn" data-st-close>Đóng</button>
         </div>
         <div class="st-content">
-          <h2 class="st-title" id="st-scenario-title" tabindex="-1">${esc(step.title)}</h2>
-          <p class="st-body" id="st-scenario-body">${esc(step.body)}</p>
-          ${step.tip ? `<p class="st-tip-note">${esc(step.tip)}</p>` : ''}
+          <h2 class="st-title" id="st-guide-title" tabindex="-1">${esc(step.title)}</h2>
+          <p class="st-body">${esc(step.body)}</p>
+          ${quiz}
+          ${!scenario&&step.tip?`<p class="st-tip-note">${esc(step.tip)}</p>`:''}
+          <button type="button" class="st-btn st-guide-action" data-st-practice>${openDemo?'Mở Demo Chạng vạng':target?'Chỉ vị trí trên Studio':'Đến màn hình thực hành'}</button>
+          <p class="st-body st-guide-result" role="status" hidden></p>
         </div>
-        <div class="st-prog" aria-hidden="true"><i style="width:${(index + 1) / steps.length * 100}%"></i></div>
+        <div class="st-prog" aria-hidden="true"><i style="width:${(index+1)/steps.length*100}%"></i></div>
         <div class="st-foot">
-          <button type="button" class="st-btn" data-st-prev ${index === 0 ? 'disabled' : ''}>← Trước</button>
-          <div class="st-foot-r">
-            ${canOpenDemo ? '<button type="button" class="st-btn" data-st-demo>Thử trên bộ demo</button>' : ''}
-            <button type="button" class="st-btn is-primary" data-st-next>${last ? 'Hoàn thành' : 'Tình huống tiếp →'}</button>
-          </div>
+          <button type="button" class="st-btn" data-st-prev ${index===0?'disabled':''}>← Trước</button>
+          <button type="button" class="st-btn is-primary" data-st-next>${last?'Hoàn thành':scenario?'Tình huống tiếp →':'Tiếp theo →'}</button>
         </div>`;
-      dialog.querySelector('[data-st-close]').onclick = () => finish(false);
-      dialog.querySelector('[data-st-prev]').onclick = () => { index--; render(); };
-      dialog.querySelector('[data-st-next]').onclick = () => {
+      const choices = [...pop.querySelectorAll('[data-st-choice]')];
+      for (const button of choices) button.onclick = () => {
+        const choice = Number(button.dataset.stChoice);
+        answers.set(step.id, choice);
+        choices.forEach(control=>control.setAttribute('aria-pressed',String(control===button)));
+        const feedback = pop.querySelector('.st-guide-feedback');
+        feedback.hidden = false;
+        feedback.textContent = step.feedback[choice===step.answer?0:1];
+        if (shownTarget) track(shownTarget);
+      };
+      const practice = pop.querySelector('[data-st-practice]');
+      practice.onclick = async () => {
+        if (navigating) return;
+        navigating = true;
+        practice.disabled = true;
+        pop.setAttribute('aria-busy','true');
+        const result = pop.querySelector('.st-guide-result');
+        try {
+          const page = openDemo?'review':step.page;
+          const reason = page && (openDemo||!stepTarget(step)) ? await window.acvStudioGuide?.(page) : null;
+          if (!pop.isConnected) return;
+          const active = openDemo?stepTarget({sel:'#review-frame-panel'}):stepTarget(step);
+          const fallback = step.page === 'transfer' && document.querySelector('#page-review:not([hidden])')
+            ? ['#review-save','#score-menu'].map(sel=>document.querySelector(sel)).find(isVisible) : null;
+          const anchor = active || fallback;
+          track(anchor);
+          if (anchor) scrollToTarget(anchor);
+          result.hidden = Boolean(active);
+          result.textContent = active?'':reason || 'Mở dữ liệu và hoàn tất bước trước để dùng phần này.';
+        } catch {
+          if (pop.isConnected) {
+            result.hidden = false;
+            result.textContent = 'Không mở được màn hình thực hành. Bạn có thể thử lại.';
+          }
+        } finally {
+          navigating = false;
+          practice.disabled = false;
+          pop.removeAttribute('aria-busy');
+        }
+      };
+      pop.querySelector('[data-st-close]').onclick = () => finish(false);
+      pop.querySelector('[data-st-prev]').onclick = () => { if(!navigating){ index--; render(); } };
+      pop.querySelector('[data-st-next]').onclick = () => {
+        if (navigating) return;
         if (last) finish(true);
         else { index++; render(); }
       };
-      const demo = dialog.querySelector('[data-st-demo]');
-      if (demo) demo.onclick = () => { finish(true); void window.acvStudioTourDemo(); };
-      dialog.querySelector('#st-scenario-title').focus({ preventScroll: true });
+      track(target);
+      pop.querySelector('#st-guide-title').focus({ preventScroll: true });
     }
 
-    dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
-    dialog.addEventListener('keydown', event => {
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault();
-        dialog.querySelector(event.key === 'ArrowLeft' ? '[data-st-prev]' : '[data-st-next]').click();
-      }
+    pop.addEventListener('keydown', event => {
+      if (!['Escape','ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') finish(false);
+      else pop.querySelector(event.key === 'ArrowLeft' ? '[data-st-prev]' : '[data-st-next]').click();
     });
-    document.body.append(dialog);
     activeTour = { stop };
-    dialog.showModal();
     render();
-    try { localStorage.setItem('acv_screen_tips_seen_studio', '1'); } catch {}
+    try { localStorage.setItem('acv_screen_tips_seen_studio','1'); } catch {}
   }
 
   function startScreenTips(mode, opts) {
@@ -790,7 +938,7 @@
         || document.querySelector('#modal-first-terms, #modal-tribute') || activeTour?.mandatory) return;
     if (activeTour) activeTour.stop();
     stopHintBeacon();
-    if (!isLanding) return startStudioScenarios(o);
+    if (!isLanding) return startStudioGuide(o);
     const steps = stepsFor(scope, o.section).filter(s => stepTarget(s));
     if (!steps.length) return;
 
@@ -968,7 +1116,8 @@
     pointTo,
     hintBeacon,
     stopHintBeacon,
-    getStudioDefaultSteps: studioSteps,
+    getStudioDefaultSteps: studioUsageSteps,
+    getStudioScenarioSteps: studioScenarioSteps,
     getLandingDefaultSteps: landingSteps,
   };
   window.acvNotifyQuest = showQuestToast;

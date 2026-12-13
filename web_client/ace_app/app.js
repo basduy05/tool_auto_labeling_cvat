@@ -3399,15 +3399,33 @@
     },true);
     window.addEventListener('resize',hideControlTip);
     const initialStudio = boot().then(()=>{document.body.dataset.aceReady='true';}).catch(error=>{document.body.dataset.aceReady='error';report(error);return false;});
-    window.acvStudioTourDemo=async ()=>{
+    window.acvStudioGuide=async step=>{
         await initialStudio;
-        if(S.step!=='datasets'||S.busy||pendingIntakeId||chosenFiles.length||editSource||intakeStage==='check')return;
+        if(S.busy||frameLoading)return 'Studio đang xử lý. Hãy thử lại khi hoàn tất.';
+        if(step===S.step)return;
+        if(step==='transfer'&&(S.step!=='review'||$('btn-transfer').hidden||$('btn-transfer').disabled)){
+            return 'Hãy duyệt và lưu đủ ảnh trước. Khi đủ điều kiện, nút Gửi CVAT sẽ xuất hiện cạnh Lưu bản nháp.';
+        }
+        if(S.step==='import'&&(pendingIntakeId||chosenFiles.length||editSource||intakeStage==='check')){
+            return 'Bạn đang nhập hoặc chỉnh dữ liệu. Hãy xác nhận hoặc hoàn tất bộ đang mở trước khi chuyển bước.';
+        }
+        if(step==='import'&&S.step==='transfer')return 'Quay về bước 2 trước để giữ đúng tiến trình đang làm.';
+        let reason;
         await run(async()=>{
-            const demo=libraryRows.find(row=>row.dataset_id==='demo_b')||libraryRows.find(row=>row.scope==='demo');
-            if(!demo)throw Error('Chưa tải được bộ dữ liệu demo.');
-            await chooseLibraryDataset(demo,{guided:true});
-            await advanceIntake();
+            if(S.step==='datasets'&&['import','review'].includes(step)){
+                const demo=libraryRows.find(row=>row.dataset_id==='demo_b')||libraryRows.find(row=>row.scope==='demo');
+                if(!demo){reason='Chưa tải được bộ dữ liệu demo.';return;}
+                await chooseLibraryDataset(demo,{guided:true});
+                if(step==='review')await advanceIntake();
+            }else if(step==='import'&&S.step==='review'&&S.dsId){
+                if(savedIntake?.dataset_id!==S.dsId)
+                    setSavedIntake(await api(DS_API+'/'+encodeURIComponent(S.dsId)+'/inputs'));
+                goStep('import');
+            }else if(step==='review'&&S.step==='import'){
+                if(!await advanceIntake())reason='Hãy nạp dữ liệu trước khi sang bước 2.';
+            }else if(!await navigateStudio(step))reason='Studio đang giữ nguyên tiến trình hiện tại.';
         },'Mở bộ dữ liệu hướng dẫn');
+        return reason;
     };
     window.acvPageLoad?.track(initialStudio);
 })(typeof window!=='undefined'?window:globalThis);

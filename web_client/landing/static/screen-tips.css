@@ -102,18 +102,19 @@
 }
 .st-popover > :not(.st-content) { flex: none; }
 .st-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.st-popover.st-scenario {
-  inset: 0;
-  margin: auto;
-  width: min(600px, calc(100vw - 28px));
-  max-height: calc(100dvh - 32px);
-  padding: clamp(16px, 3vw, 26px);
-}
-.st-scenario::backdrop { background: rgb(15 23 42 / 55%); }
-.st-scenario .st-title { margin-bottom: 10px; font-size: clamp(19px, 4vw, 24px); }
-.st-scenario .st-body { font-size: 15px; line-height: 1.6; }
-.st-scenario .st-tip-note { margin: 0 0 14px; font-size: 13px; line-height: 1.55; }
-.st-scenario .st-foot, .st-scenario .st-foot-r { flex-wrap: wrap; }
+.st-popover.st-studio-guide { width: min(390px, calc(100vw - 24px)); max-height: min(520px, calc(100dvh - 24px)); }
+.st-popover.st-studio-guide.st-popover-docked { max-height: min(430px, 55dvh); }
+.st-studio-guide .st-title { font-size: 17px; }
+.st-guide-question { margin: 0 0 8px; font-weight: 800; }
+.st-guide-choices { display: grid; gap: 5px; margin: 0 0 10px; }
+.st-guide-choices .st-btn { text-align: start; }
+.st-guide-choices [aria-pressed="true"] { background: #fef3c7; }
+.st-guide-hint { margin-bottom: 10px; font-size: 13px; color: #334155; }
+.st-guide-hint summary { cursor: pointer; font-weight: 700; }
+.st-guide-hint p { margin: 5px 0 0; }
+.st-guide-feedback { margin: 0 0 10px; line-height: 1.45; }
+.st-guide-action { margin-bottom: 10px; }
+.st-guide-result { margin-bottom: 8px; }
 .st-popover.st-popover-docked {
   right: 16px;
   bottom: 16px;
