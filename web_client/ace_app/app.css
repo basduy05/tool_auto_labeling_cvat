@@ -2128,8 +2128,8 @@ main { padding: 4px 0 24px; }
 .route-cards button:hover:not(:disabled), .route-cards button[data-selected="true"] { background: var(--route-active, var(--yellow)); }
 .route-cards button[data-selected="true"] { box-shadow: 3px 3px 0 var(--ink); }
 .route-cards button[data-selected="true"]::after {
-  content: ''; position: absolute; inset-inline-end: 7px; top: 50%; width: 5px; height: 9px;
-  border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-60%) rotate(45deg);
+  content: ''; position: absolute; inset-inline-end: 12px; top: 50%; width: 6px; height: 6px;
+  border-radius: 50%; background: currentColor; transform: translateY(-50%);
 }
 .route-cards button:disabled { background: var(--route-tint, #fff); }
 
@@ -2466,8 +2466,8 @@ button.profile-presence[inert] { display: none; }
 .route-cards button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 38px; font-size: 13px; }
 .route-cards .review-count { background: #fff; margin-inline-start: 0; flex: none; }
 @container (max-width: 310px) {
-  .route-cards button[data-selected="true"] { padding-inline-end: 17px; }
-  .route-cards button[data-selected="true"]::after { inset-inline-end: 4px; }
+  .route-cards button[data-selected="true"] { padding-inline-end: 21px; }
+  .route-cards button[data-selected="true"]::after { inset-inline-end: 8px; }
 }
 .review-sections button[aria-pressed="true"] { background: var(--yellow); }
 .review-section-scroll {
