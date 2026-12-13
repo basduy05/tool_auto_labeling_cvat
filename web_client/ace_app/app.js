@@ -127,14 +127,14 @@
                         const bad = (b.issues || []).length > 0;
                         if (!Array.isArray(b.xyxy)) continue;
                         const judged = assessed.get(b.box_id), score = aceScore100(aceBoxScore(judged));
-                        out.push({box_id: b.box_id, xyxy: b.xyxy, kind: bad ? 'bad' : 'raw', label: b.label_raw,
+                        out.push({box_id: b.box_id, xyxy: b.xyxy, kind: bad ? 'bad' : 'raw', label: b.label_raw, confidence: b.confidence,
                             tag: (bad ? 'LỖI: ' + b.issues.join(', ') : 'GỐC') + ` · ${b.label_raw}` + (score == null ? '' : ` · ${judged?.score_kind === 'reference_agreement' ? 'khớp ' : ''}${score}/100`),
                             title: judged ? logic.boxLine(result.decision, judged) : `${b.label_raw} · chưa có điểm`});
                     }
                 } else {
-                    for (const b of result?.prediction || []) out.push({box_id: b.box_id, xyxy: b.xyxy, kind: 'raw', tag: 'GỐC', label: b.class_name,
+                    for (const b of result?.prediction || []) out.push({box_id: b.box_id, xyxy: b.xyxy, kind: 'raw', tag: b.class_name, label: b.class_name, confidence: b.conf,
                         title: result.scoring_method === 'annotation' ? `${b.class_name} · nhãn gốc` :
-                            `${b.class_name} · confidence detector ${Number(b.conf).toFixed(2)}`});
+                            `${b.class_name} · nhãn detector`});
                 }
                 return out;
             }
@@ -376,7 +376,7 @@
                 sessionStorage.setItem(workspaceKey,JSON.stringify({account:reviewStorageKey,step:S.step,
                     id:S.dsId,name:S.summary.dataset.name,scroll:window.scrollY,source:source(),pipeline:pipeline(),
                     imageId:cur.image_id,draft:cur.draft?.dirty?logic.draftBody(cur.result,cur.draft,source()):null,
-                    section:cur.reviewSection,active:cur.active,view:cur.view,preFocusView:cur.preFocusView,
+                    section:cur.reviewSection,split:$('viewer-split').getAttribute('aria-pressed')==='true',active:cur.active,view:cur.view,preFocusView:cur.preFocusView,
                     seenMissing:[...cur.seenMissing],checks:viewerChecks.map(id=>$(id).checked),
                     filter:$('box-filter').value,reviewScroll:$('review-section-scroll').scrollTop}));
             }else sessionStorage.removeItem(workspaceKey);
@@ -465,6 +465,7 @@
                     viewerChecks.forEach((id,index)=>{$(id).checked=state.checks[index];});
                     $('box-filter').value=state.filter;
                     cur.seenMissing=new Set(state.seenMissing);
+                    $('viewer-split').setAttribute('aria-pressed',String(Boolean(state.split)));
                     selectReviewSection(state.section);
                     Object.assign(cur,{active:state.active,view:state.view,preFocusView:state.preFocusView});
                     renderOverlay();
@@ -1451,9 +1452,14 @@
     const frameShortcut={KeyD:-1,KeyF:1,KeyC:-5,KeyV:5,ArrowLeft:-1,ArrowRight:1};
     document.addEventListener('keydown',event=>{
         const delta=frameShortcut[event.code];
-        if(delta==null||S.step!=='review'||!S.cur||S.busy||event.repeat||event.defaultPrevented||
-            event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||document.querySelector('dialog[open]')||
-            event.target.closest?.('input,select,textarea,[contenteditable],summary,button'))return;
+        if(delta==null||event.repeat||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
+            event.target.closest?.('input,select,textarea,[contenteditable],summary'))return;
+        if($('suggestions-dialog').open&&!$('suggestion-frame-list').hidden)return;
+        if($('suggestions-dialog').open){
+            event.preventDefault();seekSuggestion(delta);return;
+        }
+        if(S.step!=='review'||!S.cur||S.busy||document.querySelector('dialog[open]')||
+            event.target.closest?.('button'))return;
         event.preventDefault();
         stopFramePlayback();
         seekFrame(S.order.indexOf(S.cur.image_id)+delta).catch(report);
@@ -1753,30 +1759,68 @@
     }
     function viewMode(){return document.querySelector('input[name="view"]:checked').value;}
     let activePreviewUrl;
-    function renderOverlay(){const cur=S.cur,host=$('canvas');cur?.viewport?.destroy();
-        if(!cur){host.replaceChildren();if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}return;}
-        const im=cur.item.image,ns='http://www.w3.org/2000/svg';
-        let svg=cur.svg;
-        if(svg){
-            while(svg.lastChild!==svg.firstChild)svg.lastChild.remove();
-        }else{
-            svg=document.createElementNS(ns,'svg');
+    function mainPreviewPanels(host,cur,split){
+        if(cur.previewPanels?.length===(split?2:1))return cur.previewPanels;
+        const {image:im}=cur.item,ns='http://www.w3.org/2000/svg';
+        if(!cur.previewSource){
+            if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}
+            const fallback=datasetImage(S.dsId,cur.image_id);
+            cur.previewSource=cur.original.then(blob=>{
+                if(S.cur!==cur)return fallback;
+                if(blob)activePreviewUrl=URL.createObjectURL(blob);
+                return activePreviewUrl||fallback;
+            });
+        }
+        cur.previewPanels=(split?['Bản nháp','Nhãn gốc']:['']).map(name=>{
+            const panel=el('div',null,{class:'canvas-panel'}),svg=document.createElementNS(ns,'svg');
             svg.style.setProperty('--image-ratio',im.width/im.height);
             const image=document.createElementNS(ns,'image');
-            if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}
-            const sourceUrl=datasetImage(S.dsId,cur.image_id);
-            cur.original.then(blob=>{
-                if(S.cur!==cur)return;
-                if(blob)activePreviewUrl=URL.createObjectURL(blob);
-                image.setAttribute('href',activePreviewUrl||sourceUrl);
-            });
+            cur.previewSource.then(url=>{if(S.cur===cur&&panel.isConnected)image.setAttribute('href',url);});
             image.setAttribute('width',im.width);image.setAttribute('height',im.height);
-            svg.appendChild(image);
-            host.replaceChildren(svg);
-            cur.svg=svg;
+            svg.append(image);
+            panel.append(svg);
+            if(name)panel.append(el('span',name,{class:'canvas-panel-name'}));
+            return {panel,svg,name};
+        });
+        host.classList.toggle('is-split',split);
+        host.replaceChildren(...cur.previewPanels.map(entry=>entry.panel));
+        return cur.previewPanels;
+    }
+    function appendPreviewCaption(svg,rect,caption,color,show){
+        const text=document.createElementNS(svg.namespaceURI,'text');
+        text.textContent=caption;
+        for(const [key,value] of Object.entries({class:'preview-caption',fill:color,'data-preview-label':'true',
+            'data-preview-x':rect.x.baseVal.value,'data-preview-y':rect.y.baseVal.value,
+            'data-preview-right':rect.x.baseVal.value+rect.width.baseVal.value,
+            'data-preview-bottom':rect.y.baseVal.value+rect.height.baseVal.value,
+            'data-show-caption':String(show)}))text.setAttribute(key,value);
+        svg.append(text);
+    }
+    function linkedPreviewViewports(panels,{width,height,initial,onChange}){
+        let syncing=false;
+        const ports=[];
+        for(const [index,svg] of panels.entries()){
+            ports.push(previewViewport(svg,{width,height,initial,panButton:2,onChange:(view,percent)=>{
+                for(const label of svg.querySelectorAll('[data-preview-label]')){
+                    const box=label.dataset;
+                    label.toggleAttribute('data-offscreen',+box.previewRight<=view[0]||+box.previewBottom<=view[1]||
+                        +box.previewX>=view[0]+view[2]||+box.previewY>=view[1]+view[3]);
+                }
+                if(syncing)return;
+                onChange(view,percent);
+                syncing=true;
+                ports[1-index]?.setView(view);
+                syncing=false;
+            }}));
+            if(svg.dataset.viewName)
+                svg.setAttribute('aria-label',svg.dataset.viewName+' · '+svg.getAttribute('aria-label'));
         }
+        return {zoom:factor=>ports[0].zoom(factor),reset:()=>ports[0].reset(),destroy:()=>ports.forEach(port=>port.destroy())};
+    }
+    function renderOverlayItems(svg,cur,mode){
+        const im=cur.item.image,ns=svg.namespaceURI;
+        while(svg.lastChild!==svg.firstChild)svg.lastChild.remove();
         const fallback={route:'Manual',selected:new Set(),edits:{}};
-        const mode=cur.result?viewMode():'original';
         const showMissing=cur.reviewSection==='missing';
         const items=logic.overlayItems(cur.item,source(),mode,cur.result,cur.draft || fallback);
         const candidates=cur.result?.missing_candidates || [];
@@ -1792,9 +1836,6 @@
                 baseline.reviewedOriginal.has(id)!==cur.draft.reviewedOriginal.has(id) ||
                 JSON.stringify(baseline.edits[id])!==JSON.stringify(cur.draft.edits[id])
         ).map(item=>item.box_id):[]);
-        $('legend-unsaved').hidden=!pendingBoxes.size;
-        $('preview-caption').textContent=viewMode()==='original'?'Nhãn gốc · chưa bị thay đổi':
-            'Bản nháp · '+(sent.size+(cur.result?logic.candidateIds(cur.result,cur.draft).length:0))+' box sẽ gửi'+(cur.draft?.dirty?' · chưa lưu':'');
         const colors={send:'#4fc28f',review:'#ffc358',exclude:'#f1827b',raw:'#76b3f6',bad:'#c094ff',missing:'#c5a3ff'};
         for(const item of items){if(!previewRegionValid(item.xyxy,im.width,im.height))continue;
             if(!(showMissing&&item.kind==='missing')&&mode==='draft'&&!$('show-excluded').checked&&cur.active!==item.box_id&&
@@ -1825,22 +1866,33 @@
                 focusBox(item.box_id,item.xyxy);
                 document.querySelector(selector)?.scrollIntoView({block:'nearest'});
             });svg.appendChild(rect);
-            const text=document.createElementNS(ns,'text');text.textContent=item.tag;
-            for(const [key,value] of Object.entries({class:'preview-caption',fill:colors[item.kind]||colors.raw,
-                'data-preview-label':'true','data-preview-x':x,'data-preview-y':y,'data-preview-right':x2,'data-preview-bottom':y2,
-                'data-show-caption':String($('show-labels').checked||cur.active===item.box_id)}))text.setAttribute(key,value);
-            svg.appendChild(text);
+            appendPreviewCaption(svg,rect,item.tag,colors[item.kind]||colors.raw,$('show-labels').checked||cur.active===item.box_id);
         }
-        cur.viewport=previewViewport(svg,{width:im.width,height:im.height,initial:cur.view,panButton:2,
-            onChange:(v,percent)=>{
-                cur.view=v;$('zoom-label').textContent=percent+'%';
-                for(const label of svg.querySelectorAll('[data-preview-label]')){
-                    const box=label.dataset;
-                    const outside=+box.previewRight<=v[0]||+box.previewBottom<=v[1]||
-                        +box.previewX>=v[0]+v[2]||+box.previewY>=v[1]+v[3];
-                    label.toggleAttribute('data-offscreen',outside);
-                }
-            }});
+        return pendingBoxes.size;
+    }
+    function renderOverlay(){
+        const cur=S.cur,host=$('canvas');
+        cur?.viewport?.destroy();
+        if(!cur){
+            host.replaceChildren();
+            if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}
+            return;
+        }
+        const split=$('viewer-split').getAttribute('aria-pressed')==='true';
+        const mode=cur.result?viewMode():'original';
+        const panels=mainPreviewPanels(host,cur,split);
+        let pending=0;
+        for(const [index,{svg,name}] of panels.entries()){
+            pending+=renderOverlayItems(svg,cur,split?(index===0?'draft':'original'):mode);
+            if(name)svg.dataset.viewName=name;
+        }
+        $('legend-unsaved').hidden=!pending;
+        const sent=cur.result&&cur.draft?logic.sentIds(cur.result.decision,cur.draft).size+logic.candidateIds(cur.result,cur.draft).length:0;
+        $('preview-caption').textContent=!split&&viewMode()==='original'?'Nhãn gốc · chưa bị thay đổi':
+            'Bản nháp · '+sent+' box sẽ gửi'+(cur.draft?.dirty?' · chưa lưu':'');
+        cur.viewport=linkedPreviewViewports(panels.map(({svg})=>svg),{...cur.item.image,initial:cur.view,onChange:(view,percent)=>{
+            cur.view=view;$('zoom-label').textContent=percent+'%';
+        }});
         document.querySelector('#boxes .brow[data-active="true"]')?.setAttribute('data-active','false');
         document.querySelector('#missing-candidates .brow[data-active="true"]')?.setAttribute('data-active','false');
         document.querySelector('#review-original .review-original-box[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
@@ -2259,7 +2311,7 @@
             return true;
         }catch(error){cur.saveIssue ||= {kind:'server',message:error.message};renderSaveFeedback();throw error;}}
     let suggestionRows=[], selectedSuggestions=new Set(), suggestionIndex=0, suggestionPreviewEpoch=0;
-    let suggestionViewports=[], suggestionImageUrl;
+    let suggestionViewport, suggestionImageUrl;
     const suggestionFrames=new Map();
     function updateSuggestionSelection(){
         const plan=S.suggestionPlan;
@@ -2291,19 +2343,25 @@
         for(const box of boxes){
             if(!previewRegionValid(box.xyxy,image.width,image.height))continue;
             const [x,y,x2,y2]=box.xyxy,rect=document.createElementNS(ns,'rect');
-            for(const [key,value] of Object.entries({x,y,width:x2-x,height:y2-y,fill:'none',
-                stroke:box.added?'#c5a3ff':'#4fc28f','stroke-width':2,'vector-effect':'non-scaling-stroke'}))
+            const color=box.added?'#c5a3ff':'#4fc28f';
+            for(const [key,value] of Object.entries({x,y,width:x2-x,height:y2-y,fill:'transparent',
+                stroke:color,'stroke-width':2,'vector-effect':'non-scaling-stroke'}))
                 rect.setAttribute(key,value);
             const title=document.createElementNS(ns,'title');
-            title.textContent=box.label||box.class_name||box.label_raw||'';
+            const label=box.label||box.class_name||box.label_raw||'';
+            const hasConfidence=Number.isFinite(box.confidence)&&box.confidence>=0&&box.confidence<=1;
+            const confidence=hasConfidence?' · '+(box.added?'Conf model ':box.edited?'Conf gốc ':'Conf ')+
+                (box.confidence*100).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%':'';
+            title.textContent=label+confidence;
             rect.append(title);svg.append(rect);
+            appendPreviewCaption(svg,rect,title.textContent,color,hasConfidence);
         }
         host.replaceChildren(svg);
         return svg;
     }
     function clearSuggestionImages(){
-        for(const viewport of suggestionViewports)viewport.destroy();
-        suggestionViewports=[];
+        suggestionViewport?.destroy();
+        suggestionViewport=null;
         if(suggestionImageUrl)URL.revokeObjectURL(suggestionImageUrl);
         suggestionImageUrl=null;
         $('suggestion-original').replaceChildren();
@@ -2329,9 +2387,14 @@
         suggestionIndex=index;
         const epoch=++suggestionPreviewEpoch;
         $('suggestion-preview').hidden=false;
-        $('suggestion-frame-name').value=String(index);
-        $('suggestion-frame-prev').disabled=index===0;
-        $('suggestion-frame-next').disabled=index===suggestionRows.length-1;
+        $('suggestion-frame-name').textContent=row.file_name;
+        $('suggestion-frame-name').title=row.file_name;
+        $('suggestion-frame-counter').textContent=(index+1)+' / '+suggestionRows.length;
+        for(const button of suggestionNavButtons)
+            button.disabled=Number(button.dataset.suggestionOffset)<0?index===0:index===suggestionRows.length-1;
+        for(const [offset,button] of [...$('suggestion-frame-list').children].entries()){
+            if(offset===index)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
+        }
         $('suggestion-frame-select').checked=selectedSuggestions.has(row.image_id);
         $('suggestion-zoom').disabled=true;
         $('suggestion-preview').setAttribute('aria-busy','true');
@@ -2345,16 +2408,18 @@
             clearSuggestionImages();
             if(blob)suggestionImageUrl=URL.createObjectURL(blob);
             const url=suggestionImageUrl||datasetImage(S.dsId,row.image_id);
-            const original=suggestionImage($('suggestion-original'),item.image,logic.overlayItems(item,source(),'original',result,null),url);
-            const proposed=suggestionImage($('suggestion-proposed'),item.image,row.boxes,url);
-            let syncing=false;
-            const {width,height}=item.image;
-            suggestionViewports=[original,proposed].map((svg,index)=>previewViewport(svg,{width,height,
-                onChange:(view,percent)=>{
-                    $('suggestion-zoom-label').textContent=percent+'%';
-                    if(syncing)return;
-                    syncing=true;suggestionViewports[1-index]?.setView(view);syncing=false;
-                }}));
+            const confidenceById=item.preview_confidence?.[source()]||{};
+            const labels=logic.overlayItems(item,source(),'original',result,null).map(box=>({
+                ...box,confidence:confidenceById[box.box_id]??box.confidence,
+            }));
+            const original=suggestionImage($('suggestion-original'),item.image,labels,url);
+            const proposed=suggestionImage($('suggestion-proposed'),item.image,row.boxes.map(box=>({
+                ...box,confidence:confidenceById[box.box_id],
+            })),url);
+            suggestionViewport=linkedPreviewViewports([original,proposed],{...item.image,
+                onChange:(_view,percent)=>{$('suggestion-zoom-label').textContent=percent+'%';}});
+            for(const [svg,label] of [[original,'Ảnh và nhãn gốc'],[proposed,'Bản nháp theo gợi ý']])
+                svg.setAttribute('aria-label',label+' · Giữ chuột phải để kéo, lăn chuột để zoom');
             $('suggestion-zoom').disabled=false;
             $('suggestion-preview-status').textContent=row.counts.original+' box gốc · '+row.counts.sent+' box theo gợi ý · '+row.body.route;
             for(const adjacent of [suggestionRows[index+1],suggestionRows[index-1]])
@@ -2368,18 +2433,37 @@
             if(epoch===suggestionPreviewEpoch)$('suggestion-preview').removeAttribute('aria-busy');
         }
     }
-    $('suggestion-frame-prev').onclick=()=>showSuggestion(suggestionIndex-1);
-    $('suggestion-frame-next').onclick=()=>showSuggestion(suggestionIndex+1);
-    $('suggestion-frame-name').onchange=event=>showSuggestion(Number(event.target.value));
+    const suggestionNavButtons=document.querySelectorAll('[data-suggestion-offset]');
+    const suggestionFrameList=$('suggestion-frame-list');
+    const suggestionFrameTriggers=[$('suggestion-frame-name'),$('suggestion-frame-toggle')];
+    function setSuggestionFrameList(open){
+        suggestionFrameList.hidden=!open;
+        suggestionFrameTriggers.forEach(button=>button.setAttribute('aria-expanded',String(open)));
+    }
+    function seekSuggestion(delta){
+        const index=Math.max(0,Math.min(suggestionIndex+delta,suggestionRows.length-1));
+        if(index!==suggestionIndex)void showSuggestion(index);
+    }
+    for(const button of suggestionNavButtons)button.onclick=()=>seekSuggestion(Number(button.dataset.suggestionOffset));
+    for(const trigger of suggestionFrameTriggers)trigger.onclick=()=>setSuggestionFrameList(suggestionFrameList.hidden);
+    $('suggestions-dialog').addEventListener('click',event=>{
+        if(!event.target.closest('.suggestion-frame-combo'))setSuggestionFrameList(false);
+    });
+    $('suggestions-dialog').addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&!suggestionFrameList.hidden){
+            event.preventDefault();setSuggestionFrameList(false);suggestionFrameTriggers[0].focus();
+        }
+    });
     $('suggestion-frame-select').onchange=event=>selectSuggestion(suggestionRows[suggestionIndex],event.target.checked);
     $('suggestion-select-all').onclick=()=>{selectedSuggestions=new Set(suggestionRows.map(row=>row.image_id));updateSuggestionSelection();};
     $('suggestion-clear-all').onclick=()=>{selectedSuggestions.clear();updateSuggestionSelection();};
-    $('suggestion-zoom-in').onclick=()=>suggestionViewports[0]?.zoom(1.25);
-    $('suggestion-zoom-out').onclick=()=>suggestionViewports[0]?.zoom(1/1.25);
-    $('suggestion-zoom-reset').onclick=()=>suggestionViewports[0]?.reset();
+    $('suggestion-zoom-in').onclick=()=>suggestionViewport?.zoom(1.4);
+    $('suggestion-zoom-out').onclick=()=>suggestionViewport?.zoom(1/1.4);
+    $('suggestion-zoom-reset').onclick=()=>suggestionViewport?.reset();
     $('suggestions-dialog').addEventListener('close',()=>{
         suggestionPreviewEpoch++;
         suggestionFrames.clear();
+        setSuggestionFrameList(false);
         clearSuggestionImages();
     });
     async function previewSuggestions(scope){if(!S.dsId)throw Error('Mở bộ dữ liệu trước.');
@@ -2398,8 +2482,10 @@
         suggestionRows=plan.items.filter(row=>row.status==='ready');
         selectedSuggestions=new Set(suggestionRows.map(row=>row.image_id));
         $('suggestion-preview').hidden=!suggestionRows.length;
-        $('suggestion-frame-name').replaceChildren(...suggestionRows.map((row,index)=>
-            el('option',(index+1)+' / '+suggestionRows.length+' · '+row.file_name,{value:index})));
+        suggestionFrameList.replaceChildren(...suggestionRows.map((row,index)=>
+            el('button',(index+1)+' · '+row.file_name,{type:'button',onclick:()=>{
+                setSuggestionFrameList(false);suggestionFrameTriggers[0].focus();void showSuggestion(index);
+            }})));
         const unavailable=plan.items.filter(row=>row.status!=='ready');
         $('suggestions-unavailable').hidden=!unavailable.length;
         $('suggestions-unavailable-list').replaceChildren(...unavailable.map(row=>
@@ -3050,7 +3136,15 @@
         invalidatePlan();await openImage(S.cur.image_id,true);await reloadSummary();}));
     for(const button of document.querySelectorAll('[data-review-section]'))
         button.addEventListener('click',()=>selectReviewSection(button.dataset.reviewSection));
-    for(const n of document.querySelectorAll('input[name="view"]'))n.addEventListener('change',()=>selectReviewSection(viewMode()));
+    $('viewer-split').addEventListener('click',event=>{
+        const button=event.currentTarget;
+        button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));
+        renderOverlay();
+    });
+    for(const n of document.querySelectorAll('input[name="view"]'))n.addEventListener('click',()=>{
+        $('viewer-split').setAttribute('aria-pressed','false');
+        selectReviewSection(viewMode());
+    });
     for(const id of ['show-labels','focus-only','show-excluded'])$(id).addEventListener('change',renderOverlay);
     $('clear-focus').addEventListener('click',()=>{
         const cur=S.cur;

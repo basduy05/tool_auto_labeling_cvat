@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=86">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=87">
 <link rel="stylesheet" href="/static/screen-tips.css?v=12">
 <link rel="stylesheet" href="/static/interface-controls.css?v=11">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -293,7 +293,7 @@
                 </div>
                 <div id="canvas-wrap"><div id="canvas"></div></div>
                 <div class="viewer-toolbar">
-                  <div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div>
+                  <div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label><button id="viewer-split" type="button" aria-pressed="false" title="So sánh bản nháp và nhãn gốc">Chia đôi</button></div>
                   <div class="viewer-box-tools" role="group" aria-label="Công cụ hiển thị box">
                     <details id="viewer-options" class="viewer-options">
                       <summary><i data-ic="chev-d" aria-hidden="true"></i> Hiển thị</summary>
@@ -569,18 +569,29 @@
 <dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title"><i data-ic="sparkles"></i> Xem trước gợi ý PAL5</h2><p class="helper">Gợi ý của model cần được kiểm tra. Xác nhận sẽ lưu bản nháp trong Studio.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div>
 <section id="suggestion-preview" hidden>
   <div class="row suggestion-frame-nav">
-    <button id="suggestion-frame-prev" type="button" aria-label="Ảnh trước"><i data-ic="arrow-l"></i></button>
-    <select id="suggestion-frame-name" aria-label="Chọn ảnh để so sánh"></select>
-    <button id="suggestion-frame-next" type="button" aria-label="Ảnh tiếp theo"><i data-ic="arrow-r"></i></button>
+    <div class="frame-name-combo suggestion-frame-combo">
+      <button id="suggestion-frame-name" type="button" aria-controls="suggestion-frame-list" aria-expanded="false">Tên khung ảnh</button>
+      <button id="suggestion-frame-toggle" type="button" class="frame-list-toggle" aria-label="Mở danh sách ảnh" aria-controls="suggestion-frame-list" aria-expanded="false"><i data-ic="chev-d"></i></button>
+      <div id="suggestion-frame-list" class="image-list-popover" role="group" aria-label="Ảnh để so sánh" hidden></div>
+    </div>
+    <span id="suggestion-frame-counter" class="frame-counter-box" aria-label="Vị trí ảnh hiện tại"></span>
+    <div class="row review-playback" aria-label="Điều hướng ảnh so sánh">
+      <button data-suggestion-offset="-Infinity" type="button" title="Ảnh đầu" aria-label="Ảnh đầu"><i data-ic="skip-start"></i></button>
+      <button data-suggestion-offset="-5" type="button" title="Lùi 5 ảnh (C)" aria-label="Lùi 5 ảnh"><i data-ic="rewind"></i></button>
+      <button data-suggestion-offset="-1" type="button" title="Ảnh trước (D hoặc ←)" aria-label="Ảnh trước"><i data-ic="chev-l"></i></button>
+      <button data-suggestion-offset="1" type="button" title="Ảnh tiếp theo (F hoặc →)" aria-label="Ảnh tiếp theo"><i data-ic="chev-r"></i></button>
+      <button data-suggestion-offset="5" type="button" title="Tiến 5 ảnh (V)" aria-label="Tiến 5 ảnh"><i data-ic="fast-fwd"></i></button>
+      <button data-suggestion-offset="Infinity" type="button" title="Ảnh cuối" aria-label="Ảnh cuối"><i data-ic="skip-end"></i></button>
+    </div>
     <label><input id="suggestion-frame-select" type="checkbox"> Giữ gợi ý ảnh này</label>
   </div>
   <div class="row suggestion-preview-meta">
     <p id="suggestion-preview-status" class="note" role="status"></p>
-    <fieldset id="suggestion-zoom" class="row" aria-label="Zoom đồng bộ" disabled>
-      <button id="suggestion-zoom-out" type="button" aria-label="Thu nhỏ hai ảnh">−</button>
+    <fieldset id="suggestion-zoom" class="row viewer-zoom" aria-label="Zoom đồng bộ" disabled>
+      <button id="suggestion-zoom-out" type="button" aria-label="Thu nhỏ hai ảnh"><span class="zoom-glyph" aria-hidden="true">−</span></button>
       <span id="suggestion-zoom-label">100%</span>
-      <button id="suggestion-zoom-in" type="button" aria-label="Phóng to hai ảnh">+</button>
-      <button id="suggestion-zoom-reset" type="button">Toàn ảnh</button>
+      <button id="suggestion-zoom-in" type="button" aria-label="Phóng to hai ảnh"><span class="zoom-glyph" aria-hidden="true">+</span></button>
+      <button id="suggestion-zoom-reset" type="button" aria-label="Toàn ảnh" title="Toàn ảnh"><svg class="acv-ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </fieldset>
   </div>
   <div class="suggestion-image-grid">
@@ -726,7 +737,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=62"></script>
+<script src="/m31/ace/app/app.js?v=63"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=33"></script>
 </body>
 </html>

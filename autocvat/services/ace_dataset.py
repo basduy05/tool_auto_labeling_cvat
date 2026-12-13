@@ -1002,10 +1002,17 @@ def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
     if image is None:
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
     out = {"image": image, "annotation_original": anns.get(image_id), "results": {}}
+    # Display metadata only. PAL5 assessment and draft payloads remain confidence-free.
+    annotation_boxes = (out["annotation_original"] or {}).get("boxes", [])
+    preview_confidence = {"annotation": _preview_confidence(annotation_boxes, "box_id", "confidence"),
+                          "detector": {}}
     for src in SOURCES:
         p = _result_path(d, image_id, src, ds)
         if p.is_file():
             r = _read_result(p)
+            if src == "detector":
+                preview_confidence[src].update(_preview_confidence(r.get("prediction") or [], "box_id", "conf"))
+            preview_confidence[src].update(_preview_confidence(r.get("missing_candidates") or [], "candidate_id", "source_score"))
             view = {**r, "draft": _draft_state(d, image_id, src, r, ds)}
             if r.get('scoring_method') == 'annotation':
                 from autocvat.services.annotation_review import image_label_payload
@@ -1014,7 +1021,18 @@ def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
     if out['results'].get('annotation', {}).get('scoring_method') == 'annotation':
         from autocvat.services.annotation_review import image_label_payload
         out = image_label_payload(out)
+    if any(preview_confidence.values()):
+        out["preview_confidence"] = preview_confidence
     return out
+
+
+def _preview_confidence(boxes, id_field, score_field):
+    values = {}
+    for box in boxes:
+        key, score = box.get(id_field), box.get(score_field)
+        if isinstance(key, str) and type(score) in (int, float) and 0 <= score <= 1:
+            values[key] = score
+    return values
 
 
 # ---------------------------------------------------------------- drafts
