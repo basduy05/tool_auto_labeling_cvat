@@ -22,7 +22,10 @@
 .acv-fullscreen-toggle:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
 @media (any-hover: hover) {
   .acv-fullscreen-toggle { opacity: 0; transition: opacity .15s ease; }
-  .acv-fullscreen-toggle:is(:hover, :focus-visible) { opacity: 1; }
+  .acv-fullscreen-toggle:is(:hover, :focus-visible, :has(+ .acv-fullscreen-status:not(:empty))) { opacity: 1; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .acv-fullscreen-status:not(:empty) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .acv-fullscreen-toggle { transition: none; }

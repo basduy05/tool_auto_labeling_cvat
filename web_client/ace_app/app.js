@@ -389,6 +389,7 @@
         reviewStorageKey=key;
         rememberReview();
         if(libraryRows.length)renderDatasetLibrary();
+        if(key)void restoreScoringProgress();
     });
 
     function datasetImage(id,image,thumbnail=false,revision='original'){
@@ -1812,6 +1813,9 @@
     let submittingScore = false;
     let stoppingScore = false;
     let lastScoredContext;
+    let restoringScoring=false;
+    let followingScoring=false;
+    let scoringStorageKey;
     const queueActive = job => ['queued','running','cancelling'].includes(job.status);
 
     let queueNoticeTimer;
@@ -1885,7 +1889,32 @@
         }finally{stoppingScore=false;syncScoreControl();}
     }
 
+    async function restoreScoringProgress(){
+        if(restoringScoring||scoringJob||!reviewStorageKey)return;
+        const key=reviewStorageKey+':scoring';
+        let saved;
+        try{saved=JSON.parse(localStorage.getItem(key));}catch{return;}
+        if(!saved?.id)return;
+        restoringScoring=true;
+        try{
+            const job=await api(queueUrl+'/'+encodeURIComponent(saved.id)+'?summary=true');
+            if(reviewStorageKey+':scoring'!==key||scoringJob)return;
+            scoringStorageKey=key;
+            scoringJob=saved;
+            await followScoring(job);
+        }catch(error){
+            if([403,404].includes(error.status)){
+                try{localStorage.removeItem(key);}catch{}
+            }
+        }finally{restoringScoring=false;}
+    }
     async function followScoring(job){
+        if(followingScoring||!scoringJob)return;
+        followingScoring=true;
+        try{await pollScoring(job);}
+        finally{followingScoring=false;}
+    }
+    async function pollScoring(job){
         const request=scoringJob;
         $('btn-resume-queue').hidden=true;
         try{
@@ -1908,6 +1937,11 @@
             throw error;
         }
         scoringJob=null;
+        try{
+            if(scoringStorageKey&&JSON.parse(localStorage.getItem(scoringStorageKey))?.id===request.id)
+                localStorage.removeItem(scoringStorageKey);
+        }catch{}
+        scoringStorageKey=null;
         if(job.done>0)lastScoredContext=request.context;
         $('btn-stop').hidden=true;
         const error=job.first_error;
@@ -1975,6 +2009,8 @@
         if(S.cur?.draft)S.cur.draft.dirty=false;
         rememberReview();
         scoringJob={...submission,id:job.id};
+        scoringStorageKey=reviewStorageKey?reviewStorageKey+':scoring':null;
+        try{if(scoringStorageKey)localStorage.setItem(scoringStorageKey,JSON.stringify(scoringJob));}catch{}
         if(S.stop&&queueActive(job))await cancelScoring();
         await followScoring(job);
     }
@@ -2406,6 +2442,10 @@
     history.replaceState({...history.state,studioStep:S.step},'');
     async function navigateStudio(step,historyOptions={}){
         if(step===S.step)return true;
+        if(S.step==='review'&&step==='datasets'&&S.cur?.draft?.dirty){
+            if(!await dirtyAllowed())return false;
+            if(S.cur.draft.dirty)S.cur.draft=logic.draftFromServer(S.cur.result);
+        }
         if(S.step==='import'&&step==='review'&&intakeStage==='saved')
             return advanceIntake(historyOptions);
         if(S.step==='import'&&(pendingIntakeId||chosenFiles.length||intakeStage==='check')){
@@ -2433,7 +2473,7 @@
             finally{if(!moved)history.pushState({studioStep:S.step},'');}
         },'Quay lại');
     });
-    for(const b of document.querySelectorAll('[data-open-import]'))b.addEventListener('click',()=>goStep('datasets'));
+    for(const b of document.querySelectorAll('[data-open-import]'))b.addEventListener('click',()=>run(()=>navigateStudio('datasets'),'Về thư viện'));
     $('btn-transfer').addEventListener('click',()=>goStep('transfer'));$('btn-back-review').addEventListener('click',()=>goStep('review'));
     async function readDroppedFiles(transfer){
         const files=[...transfer.files];
