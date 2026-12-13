@@ -258,12 +258,17 @@
             syncUploadAction();syncReviewActions();renderTransferScope();refreshJournalButtons();}}
     function guard(id,fn){$(id).addEventListener('click',event=>run(fn,event.currentTarget.textContent.trim()));}
     function goStep(step,{fromHistory=false}={}){
-        if(!fromHistory&&history.state?.studioStep!==step)history.pushState({studioStep:step},'');
+        if(!fromHistory&&history.state?.studioStep!==step){
+            if(S.step==='import'&&step==='review')history.replaceState({studioStep:step},'');
+            else history.pushState({studioStep:step},'');
+        }
         if(step==='import')paintIntake();
         if(step!=='review')stopFramePlayback();
         S.step=step;for(const k of ['datasets','import','review','transfer'])$('page-'+k).hidden=k!==step;
         for(const b of document.querySelectorAll('[data-step]')){
             const active=b.dataset.step===step;b.classList.toggle('active',active);
+            b.hidden=(step==='review'&&(b.dataset.step==='review'||b.dataset.step==='import'))||
+                (step==='transfer'&&b.dataset.step==='import');
             if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
         }
         const showReport=step==='import'||step==='review';
@@ -2450,6 +2455,11 @@
     history.replaceState({...history.state,studioStep:S.step},'');
     async function navigateStudio(step,historyOptions={}){
         if(step===S.step)return true;
+        if(step==='import'&&(S.step==='review'||S.step==='transfer')){
+            if(!historyOptions.fromHistory)return false;
+            step='datasets';
+            history.replaceState({...history.state,studioStep:step},'');
+        }
         if(S.step==='review'&&step==='datasets'&&S.cur?.draft?.dirty){
             if(!await dirtyAllowed())return false;
             if(S.cur.draft.dirty)S.cur.draft=logic.draftFromServer(S.cur.result);
