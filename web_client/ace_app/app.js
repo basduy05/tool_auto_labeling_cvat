@@ -101,6 +101,9 @@
             if (route === 'Hybrid' && !logic.sentIds(dec, draft).size && !draft.addedIds?.size)
                 draft.selected = new Set(dec.draft.Hybrid.length ? dec.draft.Hybrid : dec.draft.Full);
             if (route !== 'Hybrid') draft.addedIds?.clear();
+            const sent = logic.sentIds(dec, draft);
+            if(draft.boxChoices)draft.boxChoices=new Map([...draft.boxChoices].filter(([id,choice])=>
+                route!=='Manual'&&(choice==='keep')===sent.has(id)));
             draft.showOriginal = false; draft.notice = ''; draft.dirty = true;
             return draft;
         },
@@ -161,6 +164,8 @@
             return {source, result_id: result.result_id, expected_draft_digest: result.draft?.draft_digest || null, route: draft.route,
                 selected_box_ids: draft.route === 'Hybrid' ? [...sent] : null,
                 override_reason: draft.reason || null, edits,
+                reviewed_box_choices:Object.fromEntries([...(draft.boxChoices||[])].filter(([id,choice])=>
+                    draft.route!=='Manual'&&result.decision.draft.Full.includes(id)&&(choice==='keep')===sent.has(id))),
                 reviewed_original_ids:[...(draft.reviewedOriginal || [])].filter(id=>sent.has(id)),
                 added_candidate_ids:logic.candidateIds(result,draft)};
         },
@@ -186,6 +191,7 @@
             const selected = new Set(route === 'Hybrid' ? (dr.selected_box_ids ?? dec.draft.Hybrid) : []);
             return {route, selected, edits: JSON.parse(JSON.stringify(dr.edits || {})), reason: dr.override_reason || '', dirty: false,
                 reviewedOriginal:new Set(dr.reviewed_original_ids || []),addedIds:new Set(dr.added_candidate_ids || []),
+                boxChoices:new Map(Object.entries(dr.reviewed_box_choices || {})),
                 saved: !!dr.saved, showOriginal: false, notice: dr.note || ''};
         },
     };
@@ -379,7 +385,7 @@
                     imageId:cur.image_id,draft:cur.draft?.dirty?logic.draftBody(cur.result,cur.draft,source()):null,
                     section:cur.reviewSection,split:$('viewer-split').getAttribute('aria-pressed')==='true',active:cur.active,view:cur.view,preFocusView:cur.preFocusView,
                     seenMissing:[...cur.seenMissing],checks:viewerChecks.map(id=>$(id).checked),
-                    filter:$('box-filter').value,reviewScroll:$('review-section-scroll').scrollTop}));
+                    filter:$('box-filter').value,lastBoxChoice:cur.lastBoxChoice,reviewScroll:$('review-section-scroll').scrollTop}));
             }else sessionStorage.removeItem(workspaceKey);
             return true;
         }catch{return false;}
@@ -465,6 +471,7 @@
                 if(cur?.image_id===state.imageId){
                     viewerChecks.forEach((id,index)=>{$(id).checked=state.checks[index];});
                     $('box-filter').value=state.filter;
+                    cur.lastBoxChoice=state.lastBoxChoice;
                     cur.seenMissing=new Set(state.seenMissing);
                     $('viewer-split').setAttribute('aria-pressed',String(Boolean(state.split)));
                     selectReviewSection(state.section);
@@ -1997,9 +2004,13 @@
             cur.view=previewBoxView(region,cur.item.image.width,cur.item.image.height);
         renderOverlay();}
     function selectBox(b,keep){if(S.busy)return;const {decision:d}=S.cur.result,dr=S.cur.draft;
-        if(!d.allowed_routes.Hybrid)return;if(dr.route==='Full'&&!keep){dr.route='Hybrid';dr.selected=new Set(d.draft.Full);}
+        if(!d.allowed_routes.Hybrid&&!(keep&&dr.route==='Full'))return;
+        if(dr.route==='Full'&&!keep){dr.route='Hybrid';dr.selected=new Set(d.draft.Full);}
         else if(dr.route!=='Full'&&dr.route!=='Hybrid'){dr.route='Hybrid';dr.selected=new Set();}
-        if(dr.route==='Hybrid'){if(keep)dr.selected.add(b.box_id);else{dr.selected.delete(b.box_id);delete dr.edits[b.box_id];dr.reviewedOriginal.delete(b.box_id);}}touch();}
+        if(dr.route==='Hybrid'){if(keep)dr.selected.add(b.box_id);else{dr.selected.delete(b.box_id);delete dr.edits[b.box_id];dr.reviewedOriginal.delete(b.box_id);}}
+        dr.boxChoices.set(b.box_id,keep?'keep':'remove');
+        S.cur.lastBoxChoice=b.box_id;
+        touch();}
     async function applySuggestion(b){
         if(S.busy||!b.suggested_edit)return;
         const cur=S.cur;
@@ -2032,8 +2043,10 @@
         if(dr.route==='Manual'&&!dr.showOriginal)return;const sent=logic.sentIds(d,dr);
         const filter=$('box-filter').value;
         for(const [index,b] of d.boxes.entries()){
-            if(filter==='__kept'&&!sent.has(b.box_id)||filter==='__excluded'&&sent.has(b.box_id)||
-                filter==='__flagged'&&b.decision==='keep'&&!b.requires_edit_review)continue;
+            const inDraft=sent.has(b.box_id);
+            // Keep the last changed row visible so its confirmation color is visible even under a selection filter.
+            if(b.box_id!==cur.lastBoxChoice&&(filter==='__kept'&&!inDraft||filter==='__excluded'&&inDraft||
+                filter==='__flagged'&&b.decision==='keep'&&!b.requires_edit_review))continue;
             const row=el('article',null,{class:'brow','data-box-id':b.box_id,'data-active':String(cur.active===b.box_id)});
             const edited=dr.edits[b.box_id];
             row.append(boxCardHeading(index,edited?.class_name||b.class_name,edited?'Chưa chấm lại':boxScoreLabel(b),
@@ -2047,7 +2060,10 @@
             viewBox.insertAdjacentHTML('afterbegin',window.acvIcon('eye'));
             actions.append(viewBox);row.append(actions);
             if(['Full','Hybrid'].includes(dr.route)&&d.allowed_routes[dr.route]&&d.draft.Full.includes(b.box_id)){
-                actions.appendChild(boxChoiceControl({boxId:b.box_id,value:sent.has(b.box_id)?'keep':'remove',disabled:S.busy,
+                const decision=inDraft?'keep':'remove',reviewed=dr.boxChoices.get(b.box_id);
+                actions.appendChild(boxChoiceControl({boxId:b.box_id,
+                    value:reviewed===decision||(inDraft&&dr.reviewedOriginal.has(b.box_id))?decision:null,
+                    disabled:S.busy,removeDisabled:!d.allowed_routes.Hybrid,
                     onKeep:()=>selectBox(b,true),onRemove:()=>selectBox(b,false)}));}
             if(b.requires_edit_review&&sent.has(b.box_id)&&dr.route!=='Manual'){
                 const tools=el('div',null,{class:'box-tools'});
@@ -3294,7 +3310,10 @@
     $('btn-stop').addEventListener('click',stopScoring);
     guard('btn-resume-queue',()=>followScoring());
     for(const id of ['filter','image-search','route-filter','class-filter','hint-filter','image-sort'])$(id).addEventListener(id==='image-search'?'input':'change',()=>{renderDataset();invalidatePlan();if(S.cur)renderImage();});
-    $('box-filter').addEventListener('change',renderBoxes);
+    $('box-filter').addEventListener('change',()=>{
+        if(S.cur)S.cur.lastBoxChoice=null;
+        renderBoxes();
+    });
     $('btn-next-review').addEventListener('click',()=>{if(S.busy)return;
         const id=nextReviewImage(true);
         if(id)openImage(id).catch(report);else message('Các ảnh trong bộ lọc đã được duyệt.');});

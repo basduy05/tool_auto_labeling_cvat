@@ -1,6 +1,6 @@
     // Explicit choices: activating an already selected option never reverses it.
     // Draft exclusion and queued CVAT deletion deliberately use different labels.
-    function boxChoiceControl({boxId, value, mode = 'draft', disabled = false, onKeep, onRemove, onReset}) {
+    function boxChoiceControl({boxId, value, mode = 'draft', disabled = false, removeDisabled = false, onKeep, onRemove, onReset}) {
         const group = document.createElement('div');
         group.className = 'review-choices'; group.setAttribute('role', 'group');
         group.setAttribute('aria-label', mode === 'draft' ? 'Chọn box cho bản nháp' : 'Đánh dấu nhãn trên CVAT');
@@ -11,12 +11,12 @@
             button.dataset.choice = choice; button.dataset.reviewBox = boxId;
             button.setAttribute('aria-pressed', String(value === choice));
             button.setAttribute('aria-label', `${label} box ${boxId}`);
-            button.disabled = disabled;
+            button.disabled = disabled || (choice === 'remove' && removeDisabled);
             button.title = choice === 'keep' ? 'Giữ box này' : mode === 'draft' ?
                 'Chỉ loại khỏi bản nháp; không xóa nhãn trên CVAT' : 'Chỉ đưa vào danh sách chờ, chưa xóa trên CVAT';
             button.addEventListener('click', async event => {
                 event.stopPropagation?.();
-                if (disabled || value === choice) return;
+                if (button.disabled || value === choice) return;
                 await callback?.();
                 // Preserve keyboard focus after the list is rendered again.
                 const next = [...(document.querySelectorAll?.('button[data-review-box]') || [])]

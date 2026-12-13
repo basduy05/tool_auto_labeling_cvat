@@ -1206,6 +1206,13 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
         raise _err(400, "DS_REVIEW_NOT_SENT", "Chỉ xác nhận giữ nguyên box nằm trong bản nháp.")
     if reviewed and not reason:
         raise _err(400, "DS_REVIEW_REASON", "Giữ nguyên box trái gợi ý cần ghi lý do đã kiểm tra.")
+    choices = body.get("reviewed_box_choices", {})
+    if not isinstance(choices, dict) or any(
+        bid not in dec["draft"]["Full"] or choice not in ("keep", "remove") or
+        route == "Manual" or (choice == "keep") != (bid in sent)
+        for bid, choice in choices.items()
+    ):
+        raise _err(400, "DS_REVIEW_CHOICE", "Quyết định từng box không khớp với bản nháp đang lưu.")
     added_ids = body.get("added_candidate_ids") or []
     candidates = {b["candidate_id"]: b for b in res.get("missing_candidates", [])}
     if not isinstance(added_ids, list) or len(set(added_ids)) != len(added_ids) or any(bid not in candidates for bid in added_ids):
@@ -1227,6 +1234,8 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
           "reviewed_original_ids": list(dict.fromkeys(reviewed)), "added_candidate_ids": added_ids, "added_boxes": added_boxes,
           "user_choice_without_recommendation": dec["route"] is None,
           "suggested_route": dec["route"]}
+    if choices:
+        dr["reviewed_box_choices"] = choices
     dr["draft_digest"] = _sha(json.dumps(dr, sort_keys=True, ensure_ascii=False).encode())
     history = _draft_change(dec, previous, dr, "pal5" if body.get("_history_origin") == "pal5" else "saved")
     if previous:

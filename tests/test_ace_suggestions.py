@@ -298,3 +298,19 @@ def test_draft_history_survives_save_and_reset_without_mixing_images(suggested):
     history = DS.draft_history(root, dataset_id, 'one', offset=1, limit=1)
     assert history['total'] == 3 and history['entries'][0]['kind'] == 'saved'
     assert DS.draft_history(root, dataset_id, 'one')['entries'][0]['kind'] == 'reset'
+
+
+def test_explicit_box_choices_roundtrip_without_marking_model_defaults(suggested):
+    root, dataset_id, body, _ = suggested
+    plan = S.create_plan(root, dataset_id, {**body, 'image_ids': ['one']})
+    draft = plan['items'][0]['body']
+    result = DS.get_item(root, dataset_id, 'one')['results']['annotation']
+    assert 'reviewed_box_choices' not in result['draft']
+    kept = draft['selected_box_ids'][0]
+    removed = next(bid for bid in result['decision']['draft']['Full'] if bid not in draft['selected_box_ids'])
+    choices = {kept: 'keep', removed: 'remove'}
+    with pytest.raises(DS.AR.ReviewError) as failure:
+        DS.save_draft(root, dataset_id, 'one', {**draft, 'reviewed_box_choices': {kept: 'remove'}})
+    assert failure.value.code == 'DS_REVIEW_CHOICE'
+    DS.save_draft(root, dataset_id, 'one', {**draft, 'reviewed_box_choices': choices})
+    assert DS.get_item(root, dataset_id, 'one')['results']['annotation']['draft']['reviewed_box_choices'] == choices
