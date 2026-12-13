@@ -260,8 +260,7 @@
     function guard(id,fn){$(id).addEventListener('click',event=>run(fn,event.currentTarget.textContent.trim()));}
     function goStep(step,{fromHistory=false}={}){
         if(!fromHistory&&history.state?.studioStep!==step){
-            if(S.step==='import'&&step==='review')history.replaceState({studioStep:step},'');
-            else history.pushState({studioStep:step},'');
+            history.pushState({studioStep:step,studioPreviousStep:S.step},'');
         }
         if(step==='import')paintIntake();
         if(step!=='review')stopFramePlayback();
@@ -886,6 +885,8 @@
                     else previewSelection.delete(offset);
                     refreshPreviewSelection();
                 };
+                meta.addEventListener('click',()=>tick.click());
+                row.classList.add('is-selectable');
                 row.append(tick);
             }else if(canEdit){
                 const actions=el('div',null,{class:'dataset-file-actions'});
@@ -2684,6 +2685,30 @@
     }
     window.acvNavigateStudio=step=>run(()=>navigateStudio(step),'Chuyển bước');
     $('studio-step-toggle').addEventListener('click',()=>window.acvNavigateStudio('datasets'));
+    function previousWorkflowStep(){
+        if(S.step==='review'&&S.dsId)return 'import';
+        if(S.step==='transfer'&&S.dsId)return 'review';
+    }
+    async function confirmPreviousWorkflowStep(step,{fromHistory=false}={}){
+        const stepName=step==='import'?'Bước 1 · Nhập dữ liệu':'Bước 2 · Đánh giá & duyệt';
+        const confirmed=await window.acvConfirm('Bạn có muốn quay về '+stepName+'?',{
+            title:'Quay về bước trước',okText:'Quay về',safeFocus:true,
+        });
+        if(!confirmed)return false;
+        if(step==='import'&&savedIntake?.dataset_id!==S.dsId){
+            setSavedIntake(await api(DS_API+'/'+encodeURIComponent(S.dsId)+'/inputs'));
+        }
+        goStep(step,{fromHistory});
+        return true;
+    }
+    document.addEventListener('keydown',event=>{
+        const step=previousWorkflowStep();
+        if(!step||event.key!=='ArrowLeft'||!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+        event.preventDefault();
+        if(event.repeat||S.busy||document.querySelector('dialog[open]'))return;
+        if(history.state?.studioPreviousStep===step)history.back();
+        else void run(()=>confirmPreviousWorkflowStep(step),'Quay về bước trước');
+    });
     window.addEventListener('popstate',event=>{
         const step=event.state?.studioStep;
         if(!step||step===S.step)return;
@@ -2693,8 +2718,13 @@
         }
         void run(async()=>{
             let moved=false;
-            try{moved=await navigateStudio(step,{fromHistory:true});}
-            finally{if(!moved)history.pushState({studioStep:S.step},'');}
+            try{
+                const previous=previousWorkflowStep();
+                if(previous&&(step===previous||step==='datasets'))
+                    moved=await confirmPreviousWorkflowStep(previous,{fromHistory:step===previous});
+                else moved=await navigateStudio(step,{fromHistory:true});
+            }
+            finally{if(!moved)history.pushState({studioStep:S.step,studioPreviousStep:step},'');}
         },'Quay lại');
     });
     for(const b of document.querySelectorAll('[data-open-import]'))b.addEventListener('click',()=>run(()=>navigateStudio('datasets'),'Về thư viện'));

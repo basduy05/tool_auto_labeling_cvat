@@ -1235,6 +1235,7 @@ main { padding: 4px 0 24px; }
 .dataset-files-list.is-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 10px; }
 .dataset-files-list.is-gallery li { display: block; position: relative; min-width: 0; padding: 6px; border: 1.5px solid var(--ink); border-radius: 4px; background: #fff; }
 .dataset-files-list.is-gallery .dataset-file-meta { display: block; }
+.dataset-files-list .is-selectable .dataset-file-meta { cursor: pointer; }
 .dataset-files-list.is-gallery .dataset-file-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 .dataset-files-list.is-gallery strong { display: block; font-size: 11px; }
 .dataset-files-list .remove-preview { min-width: 36px; min-height: 23px; padding: 1px 8px; font-size: 16px; line-height: 1; background: #fecaca; color: #991b1b; border-color: #991b1b; box-shadow: 2px 2px 0 #991b1b; }
