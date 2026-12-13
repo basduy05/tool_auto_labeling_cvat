@@ -28,7 +28,9 @@
   function setOpen(open) {
     rail.classList.toggle('is-compact', !open);
     button.setAttribute('aria-expanded', String(open));
-    button.title = open ? 'Thu gọn Member' : 'Hiển thị toàn bộ Member';
+    const willCollapse = manualOpen === true;
+    button.toggleAttribute('data-collapse', willCollapse);
+    button.title = willCollapse ? 'Thu gọn Member' : 'Ghim khung Member mở rộng';
     button.setAttribute('aria-label', button.title);
   }
   setOpen(true);
@@ -40,7 +42,7 @@
     if (!dialog.open && manualOpen === null && !button.contains(event.target)) setOpen(true);
   });
   button.addEventListener('click', () => {
-    manualOpen = rail.classList.contains('is-compact');
+    manualOpen = manualOpen !== true;
     rail.classList.toggle('is-manual-compact', !manualOpen);
     setOpen(manualOpen);
   });

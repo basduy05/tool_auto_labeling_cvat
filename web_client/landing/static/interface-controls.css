@@ -27,7 +27,7 @@ input:is([type="checkbox"], [type="radio"]):not(.switch) { accent-color: #fbbf24
   content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
   transform: rotate(-45deg) translate(-1px, -1px); transition: transform .16s ease;
 }
-.presence-toggle[aria-expanded="false"]::before { transform: rotate(135deg) translate(-1px, -1px); }
+.presence-toggle:not([data-collapse])::before { transform: rotate(135deg) translate(-1px, -1px); }
 .profile-dd .profile-presence { display: none; justify-content: flex-start; gap: 8px; }
 .profile-presence .presence-count {
   margin-inline-start: auto; background: #dcfce7; color: #065f46;
