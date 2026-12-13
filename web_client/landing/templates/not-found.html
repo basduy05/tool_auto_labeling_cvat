@@ -5,43 +5,74 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Không tìm thấy trang · AutoCVAT</title>
   <base target="_top">
+  <link rel="stylesheet" href="/m31/ace/app/app.css?v=79">
   <link rel="stylesheet" href="/static/site-fullscreen.css?v=7">
   <script defer src="/static/site-fullscreen.js?v=6"></script>
+  <script defer src="/static/icons.js?v=11"></script>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; color: #111827; background: #fff9e6;
-      background-image: radial-gradient(#d8cba2 1px, transparent 1px);
-      background-size: 18px 18px;
-      font: 16px/1.5 Manrope, system-ui, sans-serif;
+    .error-shell { max-width: 1040px; }
+    .error-main { padding-top: clamp(28px, 7vh, 76px); }
+    .error-card { padding: clamp(18px, 4vw, 34px); }
+    .error-heading { display: flex; align-items: center; gap: 14px; }
+    .error-sign, .destination-icon {
+      display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px;
+      background: #fff; border: 2px solid var(--ink); border-radius: 4px;
     }
-    main {
-      width: min(820px, calc(100% - 36px)); margin: clamp(90px, 15vh, 160px) auto 48px;
-      padding: clamp(18px, 4vw, 32px); background: white;
-      border: 2px solid #111827; border-radius: 6px; box-shadow: 5px 5px #111827;
+    .error-sign { width: 52px; height: 52px; background: var(--yellow); box-shadow: 3px 3px var(--ink); }
+    .error-sign .acv-ic { width: 30px; height: 30px; }
+    .destination-icon .acv-ic { width: 22px; height: 22px; }
+    .error-card h1 { margin: 0; font-size: clamp(23px, 4vw, 34px); line-height: 1.15; }
+    .error-card p { margin: 5px 0 0; color: var(--muted); }
+    .error-destinations {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+      margin-top: 24px; padding-top: 18px; border-top: 1.5px dashed #94a3b8;
     }
-    h1 { margin: 0; font-size: clamp(23px, 4vw, 34px); line-height: 1.2; }
-    p { margin: 10px 0 0; color: #475569; }
-    nav { margin-top: 24px; display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    a {
-      padding: 14px; color: inherit; background: #fffbea; text-decoration: none;
-      border: 2px solid #111827; border-radius: 5px; box-shadow: 3px 3px #111827;
+    .error-destination {
+      display: grid; grid-template-rows: auto 1fr; gap: 9px; padding: 13px;
+      border: 2px solid var(--ink); border-radius: 4px; background: #fff;
+      box-shadow: 3px 3px var(--ink); color: var(--ink); text-decoration: none;
     }
-    a:hover { background: #fef3c7; }
-    a:focus-visible { outline: 3px solid #2563eb; outline-offset: 4px; }
-    a span { display: block; margin-top: 4px; color: #475569; font-size: 14px; }
-    @media (max-width: 610px) { nav { grid-template-columns: 1fr; } }
+    .error-destination.is-studio { background: #fff4c3; }
+    .error-destination:hover { background: var(--yellow); }
+    .error-destination:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+    .destination-title { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+    .destination-title > .acv-ic { margin-inline-start: auto; flex: none; }
+    .destination-note { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    @media (max-width: 680px) { .error-destinations { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Không tìm thấy trang</h1>
-    <p>Liên kết bạn mở không tồn tại. Chọn một trang bên dưới để tiếp tục.</p>
-    <nav aria-label="Các trang AutoCVAT">
-      <a href="/home/landing"><strong>Trang giới thiệu</strong><span>Tìm hiểu dự án, xem sơ đồ luồng và lấy mã nguồn qua QR.</span></a>
-      <a href="/home/studio"><strong>Studio</strong><span>Nhập dữ liệu, chấm điểm, duyệt nhãn và gửi sang CVAT.</span></a>
-      <a href="/home/admin"><strong>Quản trị</strong><span>Quản lý tài khoản, theo dõi hoạt động và cấu hình hệ thống.</span></a>
-    </nav>
-  </main>
+  <div class="app-shell error-shell">
+    <header class="topbar-wrap">
+      <div class="topbar">
+        <a class="brand" href="/home/landing">
+          <img src="/m31/ace/app/logo.png" alt="">
+          <span class="title-group"><span class="title">AutoCVAT</span><span class="subtitle">Team A-005 • Crack The Egg</span></span>
+        </a>
+      </div>
+    </header>
+    <main class="error-main">
+      <section class="card error-card" aria-labelledby="error-title">
+        <div class="error-heading">
+          <span class="error-sign" aria-hidden="true"><i data-ic="alert"></i></span>
+          <div><h1 id="error-title">Không tìm thấy trang</h1><p>Liên kết này không tồn tại. Chọn một trang để tiếp tục.</p></div>
+        </div>
+        <nav class="error-destinations" aria-label="Các trang AutoCVAT">
+          <a class="error-destination" href="/home/landing">
+            <span class="destination-title"><span class="destination-icon"><i data-ic="book"></i></span><strong>Trang giới thiệu</strong><i data-ic="arrow-r"></i></span>
+            <span class="destination-note">Tìm hiểu dự án, xem sơ đồ luồng và lấy mã nguồn qua QR.</span>
+          </a>
+          <a class="error-destination is-studio" href="/home/studio">
+            <span class="destination-title"><span class="destination-icon"><i data-ic="check"></i></span><strong>Studio</strong><i data-ic="arrow-r"></i></span>
+            <span class="destination-note">Nhập dữ liệu, chấm điểm, duyệt nhãn và gửi sang CVAT.</span>
+          </a>
+          <a class="error-destination" href="/home/admin">
+            <span class="destination-title"><span class="destination-icon"><i data-ic="sliders"></i></span><strong>Quản trị</strong><i data-ic="arrow-r"></i></span>
+            <span class="destination-note">Quản lý tài khoản, theo dõi hoạt động và cấu hình hệ thống.</span>
+          </a>
+        </nav>
+      </section>
+    </main>
+  </div>
 </body>
 </html>
