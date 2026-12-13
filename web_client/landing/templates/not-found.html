@@ -14,17 +14,17 @@
     .error-main { padding-top: clamp(28px, 7vh, 76px); }
     .error-card { padding: clamp(18px, 4vw, 34px); }
     .error-heading { display: flex; align-items: center; gap: 14px; }
-    .error-sign, .destination-icon {
+    .error-sign, .destination-logo {
       display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px;
       background: #fff; border: 2px solid var(--ink); border-radius: 4px;
     }
     .error-sign { width: 52px; height: 52px; background: var(--yellow); box-shadow: 3px 3px var(--ink); }
     .error-sign .acv-ic { width: 30px; height: 30px; }
-    .destination-icon .acv-ic { width: 22px; height: 22px; }
+    .destination-logo { object-fit: contain; }
     .error-card h1 { margin: 0; font-size: clamp(23px, 4vw, 34px); line-height: 1.15; }
     .error-card p { margin: 5px 0 0; color: var(--muted); }
     .error-destinations {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
       margin-top: 24px; padding-top: 18px; border-top: 1.5px dashed #94a3b8;
     }
     .error-destination {
@@ -37,6 +37,9 @@
     .error-destination:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
     .destination-title { display: flex; align-items: center; gap: 8px; font-size: 15px; }
     .destination-title > .acv-ic { margin-inline-start: auto; flex: none; }
+    .destination-title .nav-link { pointer-events: none; }
+    .destination-brand { display: grid; gap: 2px; }
+    .destination-brand small { font-size: 12px; }
     .destination-note { color: var(--muted); font-size: 13px; line-height: 1.5; }
     @media (max-width: 680px) { .error-destinations { grid-template-columns: 1fr; } }
   </style>
@@ -59,16 +62,16 @@
         </div>
         <nav class="error-destinations" aria-label="Các trang AutoCVAT">
           <a class="error-destination" href="/home/landing">
-            <span class="destination-title"><span class="destination-icon"><i data-ic="book"></i></span><strong>Trang giới thiệu</strong><i data-ic="arrow-r"></i></span>
+            <span class="destination-title">
+              <img class="destination-logo" src="/static/tribute/crack-the-egg-v1.webp" alt="Crack The Egg" width="38" height="38">
+              <span class="destination-brand"><strong>Trang giới thiệu</strong><small>× AutoCVAT <span class="studio-tag">STUDIO</span></small></span>
+              <i data-ic="arrow-r" aria-hidden="true"></i>
+            </span>
             <span class="destination-note">Tìm hiểu dự án, xem sơ đồ luồng và lấy mã nguồn qua QR.</span>
           </a>
           <a class="error-destination is-studio" href="/home/studio">
-            <span class="destination-title"><span class="destination-icon"><i data-ic="check"></i></span><strong>Studio</strong><i data-ic="arrow-r"></i></span>
+            <span class="destination-title"><span class="nav-link is-active">STUDIO</span><i data-ic="arrow-r" aria-hidden="true"></i></span>
             <span class="destination-note">Nhập dữ liệu, chấm điểm, duyệt nhãn và gửi sang CVAT.</span>
-          </a>
-          <a class="error-destination" href="/home/admin">
-            <span class="destination-title"><span class="destination-icon"><i data-ic="sliders"></i></span><strong>Quản trị</strong><i data-ic="arrow-r"></i></span>
-            <span class="destination-note">Quản lý tài khoản, theo dõi hoạt động và cấu hình hệ thống.</span>
           </a>
         </nav>
       </section>
