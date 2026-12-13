@@ -69,7 +69,7 @@
   border-radius: 8px;
   box-shadow: 6px 6px 0 #000000;
   padding: 13px 15px;
-  font-family: Manrope, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
   animation: acvQToastIn .3s cubic-bezier(.22, 1.2, .36, 1);
 }
 .st-live-note {
@@ -98,7 +98,7 @@
   border-radius: 8px;
   box-shadow: 6px 6px 0 #000000;
   padding: 14px 16px;
-  font-family: Manrope, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
 }
 .st-popover > :not(.st-content) { flex: none; }
 .st-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
@@ -276,7 +276,7 @@
   border-radius: 6px;
   box-shadow: 5px 5px 0 #000000;
   padding: 13px 15px;
-  font-family: Manrope, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
   animation: acvQToastIn .32s cubic-bezier(.22, 1.25, .36, 1);
 }
 @keyframes acvQToastIn {
@@ -350,7 +350,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  font-family: Manrope, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
 }
 .acv-lvlup-canvas {
   position: fixed;
