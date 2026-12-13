@@ -196,7 +196,7 @@
         sel: '#scoring-config-menu > summary',
         prepare: () => window.acvStudioTourDemo?.('review'),
         title: 'Cấu hình chấm điểm',
-        body: 'Studio mặc định dùng PAL5 để đối chiếu nhãn có sẵn. Với bộ chưa có nhãn, YOLO11s tạo nhãn rồi PAL5 đánh giá. Bạn có thể đổi luồng trong Cấu hình và bấm Lưu cấu hình.',
+        body: 'Mặc định YOLO11s tạo pre-label rồi PAL5 đánh giá. Nếu muốn chấm nhãn đã tải lên, mở Cấu hình, chọn XML và bấm Lưu cấu hình.',
       },
       {
         sel: '#dataset-library-grid',

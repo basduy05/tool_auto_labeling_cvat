@@ -1977,6 +1977,11 @@ main { padding: 4px 0 24px; }
 .workspace.review-workspace { grid-template-columns: minmax(0, 1.5fr) minmax(335px, 1fr); gap: 16px; }
 .review-left, .review-side { min-width: 0; }
 .review-side { container-type: inline-size; }
+.review-button-icon { flex: none; width: 14px; height: 14px; }
+.review-sections .review-button-icon { margin-inline-end: 3px; }
+@container (max-width: 390px) {
+  .review-side .review-sections .review-button-icon { display: none; }
+}
 .review-side .review-toolbar {
   display: grid;
   grid-auto-flow: column;

@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=79">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=80">
 <link rel="stylesheet" href="/static/screen-tips.css?v=12">
 <link rel="stylesheet" href="/static/interface-controls.css?v=10">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -221,7 +221,7 @@
                 <summary class="scoring-config-btn" aria-label="Cấu hình chấm điểm"><i data-ic="sliders"></i><span>Cấu hình</span></summary>
                 <div class="scoring-config-panel" role="dialog" aria-label="Cấu hình chấm điểm">
                   <div class="scoring-config-head"><i data-ic="sliders"></i><strong>Cấu hình chấm điểm</strong></div>
-                  <label class="scoring-config-field" aria-label="Nguồn nhãn"><span>Nguồn nhãn</span><select id="source" disabled><option value="annotation">XML</option><option value="detector">Pre-label</option></select></label>
+                  <label class="scoring-config-field" aria-label="Nguồn nhãn"><span>Nguồn nhãn</span><select id="source" disabled><option value="annotation">XML</option><option value="detector" selected>Pre-label</option></select></label>
                   <select id="scoring-method" aria-label="Cách chấm" hidden><option value="annotation" selected>PAL5</option></select>
                   <label id="generator-controls" class="scoring-config-field" aria-label="Luồng tạo nhãn" hidden><span>Luồng tạo nhãn</span><select id="prelabel-pipeline"><option value="yolo11s_pal5">YOLO11s · PAL5</option><option value="pal5_prelabel">PAL5</option></select></label>
                   <div class="score-model" hidden><strong id="scoring-model">PAL5 · Đối chiếu ảnh và nhãn</strong>
@@ -302,7 +302,7 @@
                 <div id="canvas-wrap"><div id="canvas"></div></div>
                 <div class="viewer-toolbar">
                   <div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label></div>
-                  <div class="row viewer-zoom"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button">Toàn ảnh</button></div>
+                  <div class="row viewer-zoom"><button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Phóng to">+</button><button id="zoom-reset" type="button"><i data-ic="camera" class="review-button-icon"></i> Toàn ảnh</button></div>
                   <div class="viewer-options" role="group" aria-label="Hiển thị box">
                     <label><input id="show-labels" type="checkbox"> Hiện điểm</label>
                     <label><input id="focus-only" type="checkbox" checked> Chỉ box đang chọn</label>
@@ -325,16 +325,16 @@
           <aside class="review-side">
           <div class="row review-toolbar">
             <details class="studio-menu" id="score-menu" data-studio-menu inert>
-              <summary class="primary studio-menu-toggle"><span id="score-action-label">Chấm điểm</span> <span aria-hidden="true">▾</span></summary>
+              <summary class="primary studio-menu-toggle"><i data-ic="bolt" class="review-button-icon"></i><span id="score-action-label">Chấm điểm</span> <span aria-hidden="true">▾</span></summary>
               <div class="studio-menu-panel">
                 <button id="btn-process" data-action type="button">Ảnh đang mở</button>
                 <button id="btn-process-pending" data-action type="button">Ảnh chưa xử lý</button>
                 <button id="btn-process-all" data-action type="button">Chấm lại cả bộ</button>
               </div>
             </details>
-        <button id="btn-stop" type="button" class="subtle danger" hidden>Dừng</button>
+        <button id="btn-stop" type="button" class="subtle danger" hidden><i data-ic="x-circle" class="review-button-icon"></i> <span id="stop-action-label">Dừng</span></button>
             <details class="studio-menu" id="suggestions-menu" data-studio-menu hidden>
-              <summary class="studio-menu-toggle">Xem gợi ý PAL5 <span aria-hidden="true">▾</span></summary>
+              <summary class="studio-menu-toggle"><i data-ic="sparkles" class="review-button-icon"></i> Xem gợi ý PAL5 <span aria-hidden="true">▾</span></summary>
               <div class="studio-menu-panel">
                 <button id="btn-suggestions" data-action type="button">Ảnh đang mở</button>
                 <button id="btn-batch-suggestions" data-action type="button">Ảnh chưa duyệt trong bộ lọc</button>
@@ -352,9 +352,9 @@
           </div>
               <div id="review-frame-panel" class="review-panel card" hidden><div id="outcome" class="outcome" role="status"></div>
               <div class="review-sections" role="group" aria-label="Nội dung duyệt ảnh" hidden>
-                <button type="button" data-review-section="draft" aria-pressed="true" aria-controls="sec-draft">Duyệt ảnh <span class="review-count"></span></button>
-                <button type="button" data-review-section="missing" aria-pressed="false" aria-controls="missing-candidates">Nghi thiếu <span class="review-count"></span></button>
-                <button type="button" data-review-section="original" aria-pressed="false" aria-controls="review-original">Xem nhãn gốc <span class="review-count"></span></button>
+                <button type="button" data-review-section="draft" aria-pressed="true" aria-controls="sec-draft"><i data-ic="clipboard" class="review-button-icon"></i>Duyệt ảnh <span class="review-count"></span></button>
+                <button type="button" data-review-section="missing" aria-pressed="false" aria-controls="missing-candidates"><i data-ic="target" class="review-button-icon"></i>Nghi thiếu <span class="review-count"></span></button>
+                <button type="button" data-review-section="original" aria-pressed="false" aria-controls="review-original"><i data-ic="eye" class="review-button-icon"></i>Xem nhãn gốc <span class="review-count"></span></button>
               </div>
               <div id="review-section-scroll" class="review-section-scroll" role="region" aria-label="Chi tiết duyệt ảnh" tabindex="0" hidden>
                 <div id="sec-draft">
@@ -642,7 +642,7 @@
     <div class="dialog-actions"><button id="studio-feedback-cancel" type="button">Huỷ</button><button type="submit" class="primary" id="studio-feedback-submit">Gửi</button></div>
   </form>
 </dialog>
-<script src="/static/screen-tips.js?v=21"></script>
+<script src="/static/screen-tips.js?v=22"></script>
 <script src="/static/tribute-onboarding.js?v=22"></script>
 <script src="/static/updates.js?v=4"></script>
 <script src="/static/interface-controls.js?v=7"></script>
@@ -703,7 +703,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=55"></script>
+<script src="/m31/ace/app/app.js?v=56"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=32"></script>
 </body>
 </html>

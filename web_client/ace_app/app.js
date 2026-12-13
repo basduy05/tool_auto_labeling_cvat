@@ -121,7 +121,7 @@
         overlayItems(item, source, mode, result, draft) {
             const out = [];
             if (mode === 'original') {
-                if (source === 'annotation') {
+                if (source === 'annotation' || !result) {
                     const assessed = new Map((result?.decision?.boxes || []).map(b => [b.box_id, b]));
                     for (const b of item.annotation_original?.boxes || []) {
                         const bad = (b.issues || []).length > 0;
@@ -207,7 +207,7 @@
         unknown:'Chưa đủ bằng chứng',unsupported:'Lớp hoặc hình học chưa hỗ trợ'};
     const value=v=>v==null?'—':Number(v).toLocaleString('vi-VN',{maximumFractionDigits:1});
     const defaultPipeline='yolo11s_pal5';
-    let scoringChoice=['annotation','annotation',defaultPipeline];
+    let scoringChoice=['detector','annotation',defaultPipeline];
     const source=()=>scoringChoice[0];
     const selectedMethod=()=>scoringChoice[1];
     const pipeline=()=>scoringChoice[2];
@@ -1108,7 +1108,7 @@
         $('ds-title').textContent=S.summary.dataset.name;
         $('sec-image').hidden=true;
         $('review-frame-panel').hidden=true;
-        const useLabels=summary.dataset.annotation&&summary.dataset.validation.n_annotated&&resume?.source!=='detector';
+        const useLabels=resume?.source==='annotation'&&summary.dataset.validation.n_annotated;
         scoringChoice=[useLabels?'annotation':'detector','annotation',configuredPipeline];
         resetScoringForm();
         await preflight();
@@ -1538,7 +1538,7 @@
         renderReviewSection();renderOverlay();syncTransferShortcut();}
     function syncReviewSectionCounts(){
         const cur=S.cur,r=cur.result,dr=cur.draft;
-        const originals=source()==='annotation'?cur.item.annotation_original?.boxes:r?.prediction;
+        const originals=source()==='annotation'||!r?cur.item.annotation_original?.boxes:r.prediction;
         const missing=r?.missing_candidates||[];
         const chosen=missing.filter(c=>dr?.addedIds.has(c.candidate_id)).length;
         const unseen=missing.filter(c=>!cur.seenMissing.has(c.candidate_id)&&!dr?.addedIds.has(c.candidate_id)).length;
@@ -1879,7 +1879,7 @@
         const stop=$('btn-stop');
         stop.hidden=!active;
         stop.disabled=job.status==='cancelling'||stoppingScore||S.stop;
-        stop.textContent=job.status==='cancelling'?'Đang dừng…':'Dừng';
+        $('stop-action-label').textContent=job.status==='cancelling'?'Đang dừng…':'Dừng';
     }
 
     async function stopScoring(){
@@ -2006,7 +2006,7 @@
         $('scoring-errors').hidden=true;
         $('scoring-errors').open=false;
         const stop=$('btn-stop');
-        stop.hidden=false;stop.disabled=false;stop.textContent='Dừng';
+        stop.hidden=false;stop.disabled=false;$('stop-action-label').textContent='Dừng';
         queuePanel(dataset+' · Đang đưa vào hàng đợi…');
         let job;
         try{
