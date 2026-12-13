@@ -2066,6 +2066,14 @@ main { padding: 4px 0 24px; }
 #viewer-split[aria-pressed="true"] { background: var(--navy); color: var(--yellow); }
 
 #canvas-wrap { background: var(--navy); aspect-ratio: 16 / 9; position: relative; overflow: hidden; }
+.frame-image-notice {
+  position: absolute; top: 9px; right: 9px; z-index: 2; display: flex; align-items: center; gap: 8px;
+  max-width: calc(100% - 18px); padding: 5px 8px; border: 1px solid var(--ink); border-radius: 4px;
+  background: var(--cream); color: var(--ink); font-size: 12px; font-weight: 700; box-shadow: 2px 2px var(--ink);
+}
+.frame-image-notice button { padding: 3px 6px; font-size: inherit; }
+#canvas-wrap[aria-busy="true"] #canvas { opacity: .78; }
+#sec-image[data-frame-loading] :is(.viewer-toolbar, #review-section-scroll, #review-save) { opacity: .55; }
 #canvas { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); touch-action: none; }
 #canvas.is-split { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 2px; }
 .canvas-panel { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; }

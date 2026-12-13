@@ -37,15 +37,23 @@ for _font in ('manrope-latin.woff2','manrope-vietnamese.woff2'):
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
 
 
-def _thumbnail(source):
+def _thumbnail(source, *, orient=True):
     from PIL import Image, ImageOps
 
     with Image.open(source) as image:
-        preview = ImageOps.exif_transpose(image)
+        if not orient and image.getexif().get(274, 1) != 1:
+            return None
+        image.draft("RGB", (480, 300))
+        preview = ImageOps.exif_transpose(image) if orient else image
         preview.thumbnail((480, 300))
         output = BytesIO()
         preview.convert("RGB").save(output, format="JPEG", quality=78)
     return output.getvalue()
+
+
+@lru_cache(maxsize=192)
+def _dataset_thumbnail(path, _mtime, _size, orient):
+    return _thumbnail(path, orient=orient)
 
 
 @lru_cache(maxsize=8)
@@ -426,12 +434,22 @@ def bind(_autocvat):
         return _autocvat.Response(content=content, media_type="text/plain; charset=utf-8", headers=NO_CACHE)
 
     @app.get("/m31/ace/ds/{dataset_id}/image/{image_id}")
-    async def ace_ds_image(dataset_id: str, image_id: str, thumbnail: bool = False):
+    async def ace_ds_image(dataset_id: str, image_id: str, request: _autocvat.Request,
+                           thumbnail: bool = False, preview: bool = False):
         path = await call(DS.image_file, repo_root, dataset_id, image_id)
-        if thumbnail:
-            preview = await call(_thumbnail, path)
-            return _autocvat.Response(content=preview, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
-        return _autocvat.FileResponse(str(path), headers=NO_CACHE)
+        stat = await call(path.stat)
+        variant = "preview" if preview else "thumbnail" if thumbnail else "original"
+        etag = f'"{path.name}-{stat.st_mtime_ns:x}-{stat.st_size:x}-{variant}"'
+        headers = {"Cache-Control": "private, no-cache", "ETag": etag}
+        if any(tag.strip().removeprefix("W/") in (etag, "*")
+               for tag in request.headers.get("if-none-match", "").split(",")):
+            return _autocvat.Response(status_code=304, headers=headers)
+        if thumbnail or preview:
+            content = await call(_dataset_thumbnail, path, stat.st_mtime_ns, stat.st_size, not preview)
+            if content is None:
+                return _autocvat.Response(status_code=204, headers=headers)
+            return _autocvat.Response(content=content, media_type="image/jpeg", headers=headers)
+        return _autocvat.FileResponse(str(path), stat_result=stat, headers=headers)
 
     @app.get('/m31/ace/ds/{dataset_id}/export')
     async def ace_ds_export(dataset_id: str, source: str = 'annotation', scoring_method: str = 'annotation', part: str = 'scores', prelabel_pipeline: str = None):

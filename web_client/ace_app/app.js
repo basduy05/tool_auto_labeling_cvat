@@ -247,14 +247,15 @@
     function invalidatePlan(){S.planReady=false;S.planKey=null;
         $('plan').dataset.stale=String(!!S.plan);refreshApplyButton();}
     function touch(){if(S.busy)return;S.cur.draft.dirty=true;S.cur.draft.saved=false;S.cur.saveIssue=null;rememberReview();invalidatePlan();renderImage();}
-    async function run(fn, feature){if(S.busy)return;S.busy=true;document.body.setAttribute('aria-busy','true');message('');
-        const controls=[...document.querySelectorAll('[data-action],#source,#scoring-method,#prelabel-pipeline,#dataset-files,#annotation-files,#dataset-folder,#dataset-name,#route,#cvat-environment,#cvat-url,#cvat-token,#cvat-auth-type,#cvat-org,#job-id,#task-name,#project-id,#scope,#skip-existing,input[name=target]')];
+    async function run(fn, feature){if(S.busy||frameLoading)return;S.busy=true;document.body.setAttribute('aria-busy','true');message('');
+        const controls=[...document.querySelectorAll('[data-action],.dataset-library-card,.dataset-library-delete,#source,#scoring-method,#prelabel-pipeline,#dataset-files,#annotation-files,#dataset-folder,#dataset-name,#route,#cvat-environment,#cvat-url,#cvat-token,#cvat-auth-type,#cvat-org,#job-id,#task-name,#project-id,#scope,#skip-existing,input[name=target]')];
         const previous=controls.map(n=>[n,n.disabled]);for(const n of controls)n.disabled=true;
         syncReviewActions();
         try{await fn();}catch(error){report(error,feature);}finally{S.busy=false;document.body.removeAttribute('aria-busy');
             for(const [n,d] of previous)if(n.isConnected)n.disabled=d;
             if(S.cur)renderImage();syncPipeline();
-            $('btn-approve-suggestions').disabled=!S.suggestionPlan||!selectedSuggestions.size;
+            $('btn-approve-suggestions').disabled=!S.suggestionPlan||!selectedSuggestions.size||
+                $('suggestion-preview').hasAttribute('aria-busy')||!suggestionImageUrl;
             syncUploadAction();syncReviewActions();renderTransferScope();refreshJournalButtons();
             if(S.step==='import')cacheIntakeFiles();}}
     function guard(id,fn){$(id).addEventListener('click',event=>run(fn,event.currentTarget.textContent.trim()));}
@@ -1244,11 +1245,8 @@
             const resumeId=resume?.imageId;
             const hasResumeImage=S.order.includes(resumeId);
             onOpening?.(2,hasResumeImage?'Đang khôi phục tiến trình duyệt…':'Đang tải thông tin ảnh đầu tiên…');
-            await openImage(hasResumeImage?resumeId:S.order[0],true,hasResumeImage?resume.draft:null);
-            if(onOpening){
-                onOpening(3,'Đang tải ảnh gốc…');
-                await S.cur?.original;
-            }
+            await openImage(hasResumeImage?resumeId:S.order[0],true,hasResumeImage?resume.draft:null,
+                ()=>onOpening?.(3,'Đang tải ảnh gốc…'));
             if(resumeId&&!hasResumeImage)message('Ảnh bạn đang làm không còn trong danh sách. Đã mở ảnh đầu tiên.',true);
         }
         if(activate){
@@ -1374,7 +1372,8 @@
             const route=(r?.scored && r.suggested_route)?r.suggested_route:'neutral';
             const state=approved?'Approved':route;
             const b=el('button',null,{type:'button',class:'image-tile','data-active':String(S.cur?.image_id===it.image_id),'data-state':state});
-            const img=el('img',null,{src:datasetImage(S.dsId,it.image_id,true),alt:'',loading:'lazy'});
+            b.disabled=frameLoading;
+            const img=el('img',null,{src:datasetImage(S.dsId,it.image_id,true,S.summary.dataset.inputs_revision),alt:'',loading:'lazy',decoding:'async',fetchpriority:'low'});
             const text=el('div');text.append(el('strong',it.file_name,{title:it.file_name}),el('small',approved?('✓ Đã duyệt'+(route!=='neutral'?' · '+route:'')):(r?(r.suggested_route || 'Chưa có tuyến'):'Chưa chấm')));
             if(r){const e=logic.effort(r);text.appendChild(el('small','Công sửa '+(e==null?'chưa có':'≈ '+value(e))+' · '+
                 (ACE_EFFORT_LEVEL_VI[r.effort_label?.level] || 'Chưa xếp mức')));}
@@ -1399,6 +1398,10 @@
         if(!classReport.childElementCount)classReport.append(el('p','Chưa có dữ liệu để lập báo cáo theo lớp.',{class:'note'}));
         syncReviewActions();renderTransferScope();}
     let frameTimer;
+    let frameLoading=false;
+    let failedFrameId=null;
+    let frameIdle=Promise.resolve();
+    let resolveFrameIdle;
     function setPlayButtonIcon(playing){
         const btn=$('frame-play');
         if(!btn)return;
@@ -1424,7 +1427,6 @@
             return el('span',null,{class:cls,title:`#${idx+1} · ${item.file_name} · ${lbl}`});
         }));
         slider.max=Math.max(0,items.length-1);
-        slider.disabled=items.length<2;
         syncFrameSelection();
     }
     function syncFrameSelection(){
@@ -1436,15 +1438,38 @@
         const route=activeItem&&resultFor(activeItem)?.scored&&resultFor(activeItem)?.suggested_route;
         slider.setAttribute('aria-valuetext',activeItem?activeItem.file_name+(route?' · '+route:''):'Chưa chọn khung ảnh');
         $('frame-name').textContent=S.cur?.item.image.file_name||'Tên khung ảnh';
-        $('frame-name').disabled=!items.length;
+        slider.disabled=frameLoading||items.length<2;
+        $('frame-name').disabled=frameLoading||!items.length;
         const listToggle=$('btn-frame-list-toggle');
-        if(listToggle)listToggle.disabled=!items.length;
-        for(const id of ['frame-first','frame-back-five','btn-prev'])$(id).disabled=active<=0;
-        for(const id of ['frame-last','frame-next-five','btn-next','frame-play'])$(id).disabled=!items.length||active>=items.length-1;
+        if(listToggle)listToggle.disabled=frameLoading||!items.length;
+        for(const id of ['frame-first','frame-back-five','btn-prev'])$(id).disabled=frameLoading||active<=0;
+        for(const id of ['frame-last','frame-next-five','btn-next','frame-play'])$(id).disabled=frameLoading||!items.length||active>=items.length-1;
+        $('image-list').querySelectorAll('.image-tile').forEach(button=>{button.disabled=frameLoading;});
     }
     async function seekFrame(index){
         const id=S.order[Math.max(0,Math.min(index,S.order.length-1))];
-        if(!S.busy&&id&&id!==S.cur?.image_id)return openImage(id);
+        if(!S.busy&&!frameLoading&&id&&id!==S.cur?.image_id)return openImage(id);
+    }
+    function setFrameLoading(loading){
+        frameLoading=loading;
+        if(loading)frameIdle=new Promise(resolve=>{resolveFrameIdle=resolve;});
+        else resolveFrameIdle?.();
+        $('frame-name').setAttribute('aria-busy',String(loading));
+        $('canvas-wrap').setAttribute('aria-busy',String(loading));
+        $('sec-image').toggleAttribute('data-frame-loading',loading);
+        for(const id of ['canvas','review-section-scroll','review-save'])$(id).inert=loading;
+        document.querySelector('.viewer-toolbar').inert=loading;
+        document.querySelector('.review-sections').inert=loading;
+        $('scoring-config-menu').inert=loading;
+        syncFrameSelection();
+        syncScoreControl();
+        $('score-menu').classList.toggle('is-disabled',$('score-menu').inert);
+    }
+    function frameImageNotice(text,retryId=null){
+        failedFrameId=retryId;
+        $('frame-image-notice').hidden=!text;
+        $('frame-image-status').textContent=text;
+        $('frame-image-retry').hidden=!retryId;
     }
     for(const [id,delta] of [['frame-first',-Infinity],['frame-back-five',-5],['btn-prev',-1],['btn-next',1],['frame-next-five',5],['frame-last',Infinity]]){
         $(id).onclick=()=>{stopFramePlayback();seekFrame(S.order.indexOf(S.cur?.image_id)+delta).catch(report);};
@@ -1530,48 +1555,81 @@
             }));
         }catch(error){if(id===S.dsId&&panel.open)host.textContent=error.message;}
     };
-    async function openImage(id,force=false,resumeDraft=null){
-        if(!force&&!(await dirtyAllowed()))return false;
-        const key=contextKey(),storageKey=reviewStorageKey,epoch=++S.pageEpoch,frameName=$('frame-name');
-        const original=fetchPreviewOriginal(datasetImage(S.dsId,id));
-        frameName.setAttribute('aria-busy','true');
-        let item;
+    async function openImage(id,force=false,resumeDraft=null,onPixels){
+        if(frameLoading)return false;
+        const lastFocus=document.activeElement;
+        const focusPreview=lastFocus?.closest('#canvas');
+        setFrameLoading(true);
+        let target=null;
         try{
+            if(!force&&!(await dirtyAllowed()))return false;
+            const key=contextKey(),storageKey=reviewStorageKey,epoch=++S.pageEpoch;
+            const url=datasetImage(S.dsId,id);
+            const original=fetchPreviewOriginal(url);
+            frameImageNotice('Đang mở ảnh…');
             const cached=prefetchedReviewItems.get(id);
-            prefetchedReviewItems.delete(id);
-            if(!force&&cached?.context===key&&performance.now()-cached.started<10000)item=await cached.request;
-            item ||= await api(reviewItemUrl(id));
+            let item;
+            if(!force&&cached?.context===key&&performance.now()-cached.started<15000)item=await cached.request;
+            item ||= await api(reviewItemUrl(id),{signal:AbortSignal.timeout(20000)});
+            if(key!==contextKey()||epoch!==S.pageEpoch)return false;
+            S.cur?.viewport?.destroy();
+            if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}
+            const result=matchingResult(item);
+            S.cur={image_id:id,item,result,draft:result?logic.draftFromServer(result):null,active:null,view:null,viewport:null,reviewStorageKey:storageKey,
+                reviewSection:viewMode()==='original'?'original':'draft',reviewScroll:{},seenMissing:new Set()};
+            if(resumeDraft?.source===source()&&result?.result_id===resumeDraft.result_id&&
+                (result?.draft?.draft_digest||null)===resumeDraft.expected_draft_digest){
+                S.cur.draft=logic.draftFromServer({...result,draft:{...resumeDraft,saved:false}});
+                S.cur.draft.dirty=true;
+            }else if(resumeDraft){
+                message('Kết quả chấm hoặc bản nháp đã thay đổi. Studio đã mở bản hiện tại.',true);
+            }
+            $('sec-image').hidden=false;$('img-title').textContent=item.image.file_name;
+            syncFrameSelection();
+            const host=$('image-list');
+            host.querySelector('[data-active="true"]')?.setAttribute('data-active','false');
+            host.querySelector('[data-image-id="'+CSS.escape(id)+'"]')?.setAttribute('data-active','true');
+            renderImage();$('review-section-scroll').scrollTop=0;$('viewer-recommendation-scroll').scrollTop=0;syncReviewActions();rememberReview();
+            target=S.cur;
+            onPixels?.();
+            await showPreviewPixels(original,url,()=>S.cur===target,(imageUrl,final)=>{
+                if(imageUrl)target.pixelUrl=imageUrl;
+                if(final&&imageUrl)activePreviewUrl=imageUrl;
+                for(const {svg} of target.previewPanels) {
+                    if(imageUrl)svg.firstElementChild.setAttribute('href',imageUrl);
+                }
+                if(!final)frameImageNotice('Đang tải ảnh gốc…');
+            });
+            if(S.cur!==target)return false;
+            frameImageNotice(activePreviewUrl?'':'Không tải được ảnh gốc.',activePreviewUrl?null:id);
+            if(epoch===S.pageEpoch&&key===contextKey()&&!scoringJob&&!submittingScore){
+                const offset=S.order.indexOf(id);
+                if(offset>=0){
+                    const next=S.order[offset+1],previous=S.order[offset-1];
+                    prefetchReviewItem(next,key);
+                    prefetchReviewItem(previous,key);
+                    if(next&&!navigator.connection?.saveData)
+                        void fetchPreviewOriginal(datasetImage(S.dsId,next),'low');
+                }
+            }
+            return true;
+        }catch(error){
+            frameImageNotice('Không mở được ảnh.',id);
+            throw error;
+        }finally{
+            setFrameLoading(false);
+            if(focusPreview&&document.activeElement===document.body)
+                $('canvas').querySelector('svg')?.focus({preventScroll:true});
         }
-        finally{if(epoch===S.pageEpoch)frameName.removeAttribute('aria-busy');}
-        if(key!==contextKey()||epoch!==S.pageEpoch)return false;
-        S.cur?.viewport?.destroy();
-        const result=matchingResult(item);
-        S.cur={image_id:id,item,result,draft:result?logic.draftFromServer(result):null,active:null,view:null,viewport:null,reviewStorageKey:storageKey,
-            original,reviewSection:viewMode()==='original'?'original':'draft',reviewScroll:{},seenMissing:new Set()};
-        if(resumeDraft?.source===source()&&result?.result_id===resumeDraft.result_id&&
-            (result?.draft?.draft_digest||null)===resumeDraft.expected_draft_digest){
-            S.cur.draft=logic.draftFromServer({...result,draft:{...resumeDraft,saved:false}});
-            S.cur.draft.dirty=true;
-        }else if(resumeDraft){
-            message('Kết quả chấm hoặc bản nháp đã thay đổi. Studio đã mở bản hiện tại.',true);
-        }
-        $('sec-image').hidden=false;$('img-title').textContent=item.image.file_name;
-        syncFrameSelection();
-        const host=$('image-list');
-        host.querySelector('[data-active="true"]')?.setAttribute('data-active','false');
-        host.querySelector('[data-image-id="'+CSS.escape(id)+'"]')?.setAttribute('data-active','true');
-        renderImage();$('review-section-scroll').scrollTop=0;$('viewer-recommendation-scroll').scrollTop=0;syncReviewActions();rememberReview();
-        original.then(()=>{
-            if(epoch!==S.pageEpoch||key!==contextKey()||scoringJob||submittingScore)return;
-            const offset=S.order.indexOf(id);
-            if(offset<0)return;
-            const next=S.order[offset+1],previous=S.order[offset-1];
-            prefetchReviewItem(next,key);
-            prefetchReviewItem(previous,key);
-            if(next)void fetchPreviewOriginal(datasetImage(S.dsId,next),'low');
-        });
-        return true;
     }
+    $('frame-image-retry').onclick=()=>{
+        if(failedFrameId&&!frameLoading){
+            const cur=S.cur;
+            const sameImage=cur?.image_id===failedFrameId;
+            const draft=sameImage&&cur.draft?.dirty?logic.draftBody(cur.result,cur.draft,source()):null;
+            void openImage(failedFrameId,sameImage,draft).catch(report);
+        }
+    };
     const prefetchedReviewItems=new Map();
     const reviewItemUrl=id=>'/m31/ace/ds/'+S.dsId+'/item/'+encodeURIComponent(id);
     function prefetchReviewItem(id,context){
@@ -1579,7 +1637,7 @@
         const existing=prefetchedReviewItems.get(id);
         if(existing?.context===context&&performance.now()-existing.started<10000)return;
         prefetchedReviewItems.delete(id);
-        const request=api(reviewItemUrl(id),{priority:'low'}).catch(()=>null);
+        const request=api(reviewItemUrl(id),{priority:'low',signal:AbortSignal.timeout(15000)}).catch(()=>null);
         prefetchedReviewItems.set(id,{context,request,started:performance.now()});
         if(prefetchedReviewItems.size>2)prefetchedReviewItems.delete(prefetchedReviewItems.keys().next().value);
     }
@@ -1595,13 +1653,46 @@
             previewOriginals.delete(url);previewOriginals.set(url,existing);
             return existing;
         }
-        const request=fetch(url,{priority}).then(response=>response.ok?response.blob():null).catch(()=>null);
+        const request=fetch(url,{priority,signal:AbortSignal.timeout(20000)}).then(response=>response.ok?response.blob():null).catch(()=>null);
         previewOriginals.set(url,request);
-        if(previewOriginals.size>3)previewOriginals.delete(previewOriginals.keys().next().value);
+        if(previewOriginals.size>6)previewOriginals.delete(previewOriginals.keys().next().value);
         request.then(blob=>{
-            if((!blob||blob.size>12*1024*1024)&&previewOriginals.get(url)===request)previewOriginals.delete(url);
+            if((!blob||blob.size>8*1024*1024)&&previewOriginals.get(url)===request)previewOriginals.delete(url);
         });
         return request;
+    }
+    async function showPreviewPixels(original,url,isCurrent,paint){
+        let settled=false;
+        const thumbnail=url+(url.includes('?')?'&':'?')+'preview=true';
+        const decode=async(src,priority)=>{
+            const image=new Image();
+            image.fetchPriority=priority;
+            image.src=src;
+            await image.decode();
+        };
+        const timer=setTimeout(async()=>{
+            try{
+                await decode(thumbnail,'high');
+                if(!settled&&isCurrent())paint(thumbnail,false);
+            }catch{}
+        },150);
+        let objectUrl;
+        try{
+            const blob=await original;
+            if(blob&&isCurrent()){
+                objectUrl=URL.createObjectURL(blob);
+                await decode(objectUrl,'high');
+            }
+        }catch{
+            if(objectUrl)URL.revokeObjectURL(objectUrl);
+            objectUrl=null;
+        }finally{
+            settled=true;
+            clearTimeout(timer);
+        }
+        if(isCurrent())paint(objectUrl,true);
+        else if(objectUrl)URL.revokeObjectURL(objectUrl);
+        return Boolean(objectUrl);
     }
     function renderCards(r){const host=$('scorecards');host.replaceChildren();if(!r)return;
         const d=r.decision,v=d.estimates.values || {},states=d.estimates.component_status || {},scored=aceIsScored(r)&&!d.auto_blocked;
@@ -1762,20 +1853,11 @@
     function mainPreviewPanels(host,cur,split){
         if(cur.previewPanels?.length===(split?2:1))return cur.previewPanels;
         const {image:im}=cur.item,ns='http://www.w3.org/2000/svg';
-        if(!cur.previewSource){
-            if(activePreviewUrl){URL.revokeObjectURL(activePreviewUrl);activePreviewUrl=null;}
-            const fallback=datasetImage(S.dsId,cur.image_id);
-            cur.previewSource=cur.original.then(blob=>{
-                if(S.cur!==cur)return fallback;
-                if(blob)activePreviewUrl=URL.createObjectURL(blob);
-                return activePreviewUrl||fallback;
-            });
-        }
         cur.previewPanels=(split?['Bản nháp','Nhãn gốc']:['']).map(name=>{
             const panel=el('div',null,{class:'canvas-panel'}),svg=document.createElementNS(ns,'svg');
             svg.style.setProperty('--image-ratio',im.width/im.height);
             const image=document.createElementNS(ns,'image');
-            cur.previewSource.then(url=>{if(S.cur===cur&&panel.isConnected)image.setAttribute('href',url);});
+            if(cur.pixelUrl)image.setAttribute('href',cur.pixelUrl);
             image.setAttribute('width',im.width);image.setAttribute('height',im.height);
             svg.append(image);
             panel.append(svg);
@@ -2048,7 +2130,7 @@
         const menu=$('score-menu'),stop=$('btn-stop');
         if(active)menu.open=false;
         menu.hidden=active;
-        menu.inert=S.busy||!reviewItems().length;
+        menu.inert=S.busy||frameLoading||!reviewItems().length;
         stop.hidden=!active;
         stop.disabled=active&&(stoppingScore||S.stop);
     }
@@ -2196,8 +2278,11 @@
         }
         if(contextKey()===request.context){
             await reloadSummary();
-            if(S.cur&&!S.cur.draft?.dirty)await openImage(S.cur.image_id,true);
-            invalidatePlan();
+            await frameIdle;
+            if(contextKey()===request.context){
+                if(S.cur&&!S.cur.draft?.dirty)await openImage(S.cur.image_id,true);
+                invalidatePlan();
+            }
         }
     }
 
@@ -2312,6 +2397,19 @@
         }catch(error){cur.saveIssue ||= {kind:'server',message:error.message};renderSaveFeedback();throw error;}}
     let suggestionRows=[], selectedSuggestions=new Set(), suggestionIndex=0, suggestionPreviewEpoch=0;
     let suggestionViewport, suggestionImageUrl;
+    function setSuggestionLoading(loading){
+        const preview=$('suggestion-preview');
+        if(loading)preview.setAttribute('aria-busy','true');else preview.removeAttribute('aria-busy');
+        preview.querySelector('.suggestion-image-grid').inert=loading;
+        const total=suggestionRows.length;
+        for(const button of suggestionNavButtons)
+            button.disabled=loading||(Number(button.dataset.suggestionOffset)<0?suggestionIndex===0:suggestionIndex>=total-1);
+        for(const button of suggestionFrameTriggers)button.disabled=loading;
+        for(const button of suggestionFrameList.children)button.disabled=loading;
+        $('suggestion-frame-select').disabled=loading;
+        $('suggestion-zoom').disabled=loading||!suggestionImageUrl;
+        updateSuggestionSelection();
+    }
     const suggestionFrames=new Map();
     function updateSuggestionSelection(){
         const plan=S.suggestionPlan;
@@ -2322,9 +2420,10 @@
         }
         $('suggestions-note').textContent=selected.length+'/'+plan.ready_images+' ảnh được chọn · '
             +plan.preserved_images+' ảnh đã duyệt được giữ nguyên · '+plan.blocked_images+' ảnh chưa đủ điều kiện.';
-        $('btn-approve-suggestions').disabled=!selected.length;
-        $('suggestion-select-all').disabled=selected.length===suggestionRows.length;
-        $('suggestion-clear-all').disabled=!selected.length;
+        const loading=$('suggestion-preview').hasAttribute('aria-busy');
+        $('btn-approve-suggestions').disabled=loading||!selected.length||!suggestionImageUrl;
+        $('suggestion-select-all').disabled=loading||selected.length===suggestionRows.length;
+        $('suggestion-clear-all').disabled=loading||!selected.length;
         const current=suggestionRows[suggestionIndex];
         $('suggestion-frame-select').checked=Boolean(current&&selectedSuggestions.has(current.image_id));
     }
@@ -2333,11 +2432,10 @@
         else selectedSuggestions.delete(row.image_id);
         updateSuggestionSelection();
     }
-    function suggestionImage(host,image,boxes,url){
+    function suggestionImage(host,image,boxes){
         const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
         svg.setAttribute('viewBox','0 0 '+image.width+' '+image.height);
         const pixels=document.createElementNS(ns,'image');
-        pixels.setAttribute('href',url);
         pixels.setAttribute('width',image.width);pixels.setAttribute('height',image.height);
         svg.append(pixels);
         for(const box of boxes){
@@ -2374,63 +2472,73 @@
             return existing;
         }
         const item=S.cur?.image_id===row.image_id&&S.cur.result?.result_id===row.body.result_id ? Promise.resolve(S.cur.item) :
-            api(reviewItemUrl(row.image_id),{priority});
-        const request=Promise.all([item,fetchPreviewOriginal(datasetImage(S.dsId,row.image_id),priority)]);
+            api(reviewItemUrl(row.image_id),{priority,signal:AbortSignal.timeout(20000)});
+        const request={item,original:fetchPreviewOriginal(datasetImage(S.dsId,row.image_id),priority)};
         suggestionFrames.set(row.image_id,request);
-        request.catch(()=>{if(suggestionFrames.get(row.image_id)===request)suggestionFrames.delete(row.image_id);});
+        item.catch(()=>{if(suggestionFrames.get(row.image_id)===request)suggestionFrames.delete(row.image_id);});
         if(suggestionFrames.size>3)suggestionFrames.delete(suggestionFrames.keys().next().value);
         return request;
     }
     async function showSuggestion(index){
         const row=suggestionRows[index];
-        if(!row)return;
+        if(!row||$('suggestion-preview').hasAttribute('aria-busy'))return;
+        const oldFocus=document.activeElement;
         suggestionIndex=index;
         const epoch=++suggestionPreviewEpoch;
         $('suggestion-preview').hidden=false;
         $('suggestion-frame-name').textContent=row.file_name;
         $('suggestion-frame-name').title=row.file_name;
         $('suggestion-frame-counter').textContent=(index+1)+' / '+suggestionRows.length;
-        for(const button of suggestionNavButtons)
-            button.disabled=Number(button.dataset.suggestionOffset)<0?index===0:index===suggestionRows.length-1;
         for(const [offset,button] of [...$('suggestion-frame-list').children].entries()){
             if(offset===index)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
         }
         $('suggestion-frame-select').checked=selectedSuggestions.has(row.image_id);
-        $('suggestion-zoom').disabled=true;
-        $('suggestion-preview').setAttribute('aria-busy','true');
+        setSuggestionLoading(true);
+        $('suggestion-image-retry').hidden=true;
         $('suggestion-preview-status').textContent='Đang tải ảnh…';
         try{
-            const [item,blob]=await loadSuggestionFrame(row);
+            const {item:metadata,original:originalRequest}=loadSuggestionFrame(row);
+            const item=await metadata;
             if(epoch!==suggestionPreviewEpoch||!$('suggestions-dialog').open)return;
             const result=item.results[source()];
             if(S.suggestionContext!==contextKey()||result?.result_id!==row.body.result_id)
                 throw Error('Kết quả ảnh đã thay đổi. Mở lại gợi ý PAL5.');
             clearSuggestionImages();
-            if(blob)suggestionImageUrl=URL.createObjectURL(blob);
-            const url=suggestionImageUrl||datasetImage(S.dsId,row.image_id);
+            const url=datasetImage(S.dsId,row.image_id);
             const confidenceById=item.preview_confidence?.[source()]||{};
             const labels=logic.overlayItems(item,source(),'original',result,null).map(box=>({
                 ...box,confidence:confidenceById[box.box_id]??box.confidence,
             }));
-            const original=suggestionImage($('suggestion-original'),item.image,labels,url);
+            const original=suggestionImage($('suggestion-original'),item.image,labels);
             const proposed=suggestionImage($('suggestion-proposed'),item.image,row.boxes.map(box=>({
                 ...box,confidence:confidenceById[box.box_id],
-            })),url);
+            })));
             suggestionViewport=linkedPreviewViewports([original,proposed],{...item.image,
                 onChange:(_view,percent)=>{$('suggestion-zoom-label').textContent=percent+'%';}});
             for(const [svg,label] of [[original,'Ảnh và nhãn gốc'],[proposed,'Bản nháp theo gợi ý']])
                 svg.setAttribute('aria-label',label+' · Giữ chuột phải để kéo, lăn chuột để zoom');
-            $('suggestion-zoom').disabled=false;
-            $('suggestion-preview-status').textContent=row.counts.original+' box gốc · '+row.counts.sent+' box theo gợi ý · '+row.body.route;
+            const loaded=await showPreviewPixels(originalRequest,url,()=>epoch===suggestionPreviewEpoch&&$('suggestions-dialog').open,(imageUrl,final)=>{
+                if(imageUrl)for(const svg of [original,proposed])svg.firstElementChild.setAttribute('href',imageUrl);
+                if(final)suggestionImageUrl=imageUrl;
+                else $('suggestion-preview-status').textContent='Đang tải ảnh gốc…';
+            });
+            if(epoch!==suggestionPreviewEpoch||!$('suggestions-dialog').open)return;
+            $('suggestion-preview-status').textContent=loaded?row.counts.original+' box gốc · '+row.counts.sent+' box theo gợi ý · '+row.body.route:'Không tải được ảnh gốc.';
+            $('suggestion-image-retry').hidden=loaded;
             for(const adjacent of [suggestionRows[index+1],suggestionRows[index-1]])
-                if(adjacent)void loadSuggestionFrame(adjacent,'low').catch(()=>{});
+                if(adjacent&&!navigator.connection?.saveData)loadSuggestionFrame(adjacent,'low');
         }catch(error){
             if(epoch===suggestionPreviewEpoch){
                 clearSuggestionImages();
                 $('suggestion-preview-status').textContent=error.message;
+                $('suggestion-image-retry').hidden=false;
             }
         }finally{
-            if(epoch===suggestionPreviewEpoch)$('suggestion-preview').removeAttribute('aria-busy');
+            if(epoch===suggestionPreviewEpoch){
+                setSuggestionLoading(false);
+                if(oldFocus?.closest('#suggestion-preview')&&!$('suggestions-dialog').contains(document.activeElement))
+                    $('suggestion-frame-name').focus({preventScroll:true});
+            }
         }
     }
     const suggestionNavButtons=document.querySelectorAll('[data-suggestion-offset]');
@@ -2445,6 +2553,10 @@
         if(index!==suggestionIndex)void showSuggestion(index);
     }
     for(const button of suggestionNavButtons)button.onclick=()=>seekSuggestion(Number(button.dataset.suggestionOffset));
+    $('suggestion-image-retry').onclick=()=>{
+        suggestionFrames.delete(suggestionRows[suggestionIndex].image_id);
+        void showSuggestion(suggestionIndex);
+    };
     for(const trigger of suggestionFrameTriggers)trigger.onclick=()=>setSuggestionFrameList(suggestionFrameList.hidden);
     $('suggestions-dialog').addEventListener('click',event=>{
         if(!event.target.closest('.suggestion-frame-combo'))setSuggestionFrameList(false);
@@ -2465,6 +2577,8 @@
         suggestionFrames.clear();
         setSuggestionFrameList(false);
         clearSuggestionImages();
+        $('suggestion-preview').removeAttribute('aria-busy');
+        $('suggestion-preview').querySelector('.suggestion-image-grid').inert=false;
     });
     async function previewSuggestions(scope){if(!S.dsId)throw Error('Mở bộ dữ liệu trước.');
         if(!(await dirtyAllowed()))return;

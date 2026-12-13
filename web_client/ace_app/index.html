@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=88">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=89">
 <link rel="stylesheet" href="/static/screen-tips.css?v=13">
 <link rel="stylesheet" href="/static/interface-controls.css?v=11">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -159,7 +159,7 @@
             <button id="btn-edit-images" data-action type="button" title="Sửa ảnh" aria-label="Sửa ảnh" hidden><i data-ic="edit"></i></button>
           </div>
             <button id="dataset-image-card" class="dataset-input-card" type="button" aria-haspopup="dialog" disabled>
-              <img id="dataset-cover" alt="" hidden>
+              <img id="dataset-cover" alt="" decoding="async" hidden>
               <strong id="dataset-image-total">0 ảnh</strong>
               <span class="dataset-card-hint">Nhấn vào để xem ảnh</span>
             </button>
@@ -291,7 +291,13 @@
                   </div>
                   <p id="draft-status" class="viewer-draft-status" role="status" hidden></p>
                 </div>
-                <div id="canvas-wrap"><div id="canvas"></div></div>
+                <div id="canvas-wrap">
+                  <div id="canvas"></div>
+                  <div id="frame-image-notice" class="frame-image-notice" hidden>
+                    <span id="frame-image-status" role="status"></span>
+                    <button id="frame-image-retry" type="button" hidden>Thử tải lại</button>
+                  </div>
+                </div>
                 <div class="viewer-toolbar">
                   <div class="segmented"><label><input type="radio" name="view" value="draft" checked><span>Bản nháp</span></label><label><input type="radio" name="view" value="original"><span>Nhãn gốc</span></label><button id="viewer-split" type="button" aria-pressed="false" title="So sánh bản nháp và nhãn gốc">Chia đôi</button></div>
                   <div class="viewer-box-tools" role="group" aria-label="Công cụ hiển thị box">
@@ -587,6 +593,7 @@
   </div>
   <div class="row suggestion-preview-meta">
     <p id="suggestion-preview-status" class="note" role="status"></p>
+    <button id="suggestion-image-retry" class="btn-sm" type="button" hidden>Thử tải lại</button>
     <fieldset id="suggestion-zoom" class="row viewer-zoom" aria-label="Zoom đồng bộ" disabled>
       <button id="suggestion-zoom-out" type="button" aria-label="Thu nhỏ hai ảnh"><span class="zoom-glyph" aria-hidden="true">−</span></button>
       <span id="suggestion-zoom-label">100%</span>
@@ -737,7 +744,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=64"></script>
+<script src="/m31/ace/app/app.js?v=65"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=33"></script>
 </body>
 </html>
