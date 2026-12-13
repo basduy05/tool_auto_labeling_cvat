@@ -152,7 +152,7 @@
       {
         sel: '#studio-step-toggle',
         title: 'Quy trình AutoCVAT Studio',
-        body: 'Mở menu Studio để chuyển giữa Chọn dữ liệu, Nhập dữ liệu, Đánh giá & duyệt và Gửi sang CVAT. Studio chỉ ghi vào CVAT sau khi bạn xác nhận.',
+        body: 'Bấm Studio để về thư viện bộ dữ liệu. Dùng các nút trong từng bước để nhập, duyệt và gửi nhãn sang CVAT.',
       },
       {
         sel: '#profile-btn',
@@ -433,9 +433,7 @@
     const pane = target.closest('.arch-pane');
     const page = target.closest('.page');
     const tab = pane?.dataset.pane || step.section;
-    const control = step.scope === 'landing'
-      ? document.querySelector(`.arch-tab[data-tab="${tab}"]`)
-      : page && document.querySelector(`.nav-item[data-step="${page.id.slice(5)}"]`);
+    const control = step.scope === 'landing' ? document.querySelector(`.arch-tab[data-tab="${tab}"]`) : null;
     if (control?.disabled) return null;
     if (activate && (page?.hidden || control?.getAttribute('aria-selected') === 'false')) control?.click();
     if (!control && !isVisible(target)) return null;
@@ -860,6 +858,11 @@
         if(nextButton){nextButton.disabled=true;nextButton.textContent='Đang mở dữ liệu…';}
         try{await s.prepare();}
         finally{if(request===renderId)preparing=false;}
+        if(request!==renderId)return;
+      }
+      if(!isLanding){
+        const page=document.querySelector(s.sel)?.closest('.page');
+        if(page?.hidden)await window.acvNavigateStudio?.(page.id.slice(5));
         if(request!==renderId)return;
       }
       const target = stepTarget(s, true);

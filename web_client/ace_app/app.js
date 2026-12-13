@@ -267,8 +267,6 @@
         S.step=step;for(const k of ['datasets','import','review','transfer'])$('page-'+k).hidden=k!==step;
         for(const b of document.querySelectorAll('[data-step]')){
             const active=b.dataset.step===step;b.classList.toggle('active',active);
-            b.hidden=(step==='review'&&(b.dataset.step==='review'||b.dataset.step==='import'))||
-                (step==='transfer'&&b.dataset.step==='import');
             if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
         }
         const showReport=step==='import'||step==='review';
@@ -2537,7 +2535,8 @@
         goStep(step,historyOptions);
         return true;
     }
-    for(const b of document.querySelectorAll('[data-step]'))b.addEventListener('click',()=>run(()=>navigateStudio(b.dataset.step),'Chuyển bước'));
+    window.acvNavigateStudio=step=>run(()=>navigateStudio(step),'Chuyển bước');
+    $('studio-step-toggle').addEventListener('click',()=>window.acvNavigateStudio('datasets'));
     window.addEventListener('popstate',event=>{
         const step=event.state?.studioStep;
         if(!step||step===S.step)return;

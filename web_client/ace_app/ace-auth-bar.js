@@ -932,7 +932,7 @@
     }
   }
 
-  function runQuestAction(act) {
+  async function runQuestAction(act) {
     const qModal = $('modal-quests');
     if (qModal) qModal.hidden = true;
     if (act === 'settings_profile' || act === 'settings_quote') {
@@ -949,7 +949,7 @@
       return;
     }
     if (act === 'go_preflight') {
-      document.querySelector('.nav-item[data-step="review"]')?.click();
+      await window.acvNavigateStudio?.('review');
       const det = $('scoring-model-status');
       if (det) {
         det.open = true;
@@ -958,18 +958,13 @@
       return;
     }
     if (act === 'go_import') {
-      const impBtn = document.querySelector('.nav-item[data-step="import"]');
-      if (impBtn) impBtn.click();
+      if (!$('page-review')?.hidden || !$('page-transfer')?.hidden) await window.acvNavigateStudio?.('datasets');
+      else await window.acvNavigateStudio?.('import');
       $('sec-upload')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     if (act === 'go_review') {
-      const revBtn = document.querySelector('.nav-item[data-step="review"]');
-      if (revBtn && !revBtn.disabled) {
-        revBtn.click();
-      } else {
-        document.querySelector('.nav-item[data-step="datasets"]')?.click();
-      }
+      await window.acvNavigateStudio?.('review');
     }
   }
 
