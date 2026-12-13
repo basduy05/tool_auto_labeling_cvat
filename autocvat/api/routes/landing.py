@@ -482,6 +482,10 @@ def bind(_autocvat):
     async def landing_admin_action(action: str, request: Request):
         return await _handle(request)
 
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+    async def landing_favicon(request: Request):
+        return await _handle(request, "/static/favicon.ico")
+
     @app.api_route("/static/{file_path:path}", methods=["GET", "HEAD"])
     async def landing_static(file_path: str, request: Request):
         return await _handle(request)
