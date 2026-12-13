@@ -2053,9 +2053,12 @@ main { padding: 4px 0 24px; }
 .viewer-options input { margin: 0; }
 .viewer-zoom { flex-wrap: nowrap; margin-inline-start: auto; gap: 5px; }
 .viewer-zoom .zoom-glyph { display: grid; place-content: center; width: 7px; height: 12px; font-size: 19px; line-height: 1; }
-.viewer-status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 6px 10px; background: #ecfdf5; border-bottom: 2px solid var(--ink); }
-.viewer-status-summary { display: flex; flex: 1 1 250px; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
-.viewer-draft-status { margin: 0; margin-inline-start: auto; color: var(--muted); font-size: 12px; font-weight: 700; text-align: end; }
+.viewer-status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; padding: 5px 8px; background: #ecfdf5; border-bottom: 2px solid var(--ink); }
+.viewer-status-summary { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: 3px 8px; min-width: 0; }
+.viewer-status :is(.preview-note, .legend, .viewer-draft-status) { font-size: 11px; line-height: 1.4; }
+.viewer-status .legend { min-width: 0; margin: 0; gap: 2px 7px; }
+.viewer-status .legend .acv-ic { width: 11px; height: 11px; }
+.viewer-draft-status { margin: 0; margin-inline-start: auto; color: var(--muted); font-weight: 700; text-align: end; }
 #zoom-label { font-size: 11px; font-weight: 800; min-width: 38px; text-align: center; }
 
 .segmented { display: flex; align-items: center; border: 2px solid var(--ink); border-radius: 4px; padding: 2px; gap: 2px; background: #fff; }
@@ -2503,11 +2506,6 @@ button.profile-presence[inert] { display: none; }
   grid-column: 3; grid-row: 1 / span 2; display: grid; place-items: center; width: 28px; height: 28px;
   border: 1px solid var(--ink); border-radius: 4px; background: var(--cream);
 }
-.viewer-status, .viewer-status-summary, .viewer-status .legend { flex-wrap: nowrap; white-space: nowrap; }
-.viewer-status { overflow-x: auto; column-gap: 10px; }
-.viewer-status-summary { flex: 0 0 auto; }
-.viewer-status .legend { margin: 0; }
-.viewer-draft-status { flex: 0 0 auto; }
 .box-list-heading { flex-wrap: wrap; gap: 4px 8px; }
 .box-list-heading h3 { margin-inline-end: auto; }
 #suggestions-dialog { width: min(1120px, calc(100% - 28px)); }
