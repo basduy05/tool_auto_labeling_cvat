@@ -138,6 +138,9 @@ def test_owner_zip_import_is_additive_and_retryable(store, tmp_path, updated_dat
     assert client.post("/api/admin/system/archive", content=malicious.getvalue()).status_code == 400
     assert not Path(tmp_path, "runs", "outside.json").exists()
     assert client.get("/api/admin/system/health").json()["database"]["provider"] == "file"
+    usage = client.get("/api/admin/system/qwen-usage").json()
+    assert usage["rows"] == [] and usage["totals"]["all"]["total_tokens"] == 0 and usage["budget"]["limit_usd"] == 1
+    assert TestClient(app).get("/api/admin/system/qwen-usage").status_code == 403
 
 
 def test_upstash_retains_previous_snapshot_until_the_new_one_is_ready(monkeypatch, store, tmp_path):

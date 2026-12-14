@@ -649,6 +649,9 @@
   .profile-session-features { margin-top: 3px; }
   .system-metrics { border-collapse: collapse; width: 100%; }
   .system-metrics :is(td, th) { padding: 6px 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  .qwen-runs { min-width: 760px; }
+  .qwen-runs :is(td, th):nth-child(n+3):nth-child(-n+7) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .qwen-runs td:nth-child(2) { overflow-wrap: anywhere; }
   .system-metrics .near-limit { background: #fef3c7; font-weight: 800; }
   .system-metrics .at-limit { background: #fee2e2; font-weight: 800; }
   .archive-history { display: grid; gap: 8px; margin-top: 10px; }
@@ -1436,6 +1439,23 @@
           <div class="kpi"><b id="system-fe-probe">—</b><span>Trình duyệt · DOM sẵn sàng</span></div>
           <div class="kpi"><b id="system-be-probe">—</b><span>API · Thời gian phản hồi</span></div>
         </div>
+        <div class="card" id="qwen-usage">
+          <div class="log-head">
+            <div class="card-title" style="margin:0"><i data-ic="bolt"></i> Token Qwen theo lượt chấm</div>
+            <button class="btn btn-secondary btn-sm" type="button" id="btn-qwen-refresh">Tải lại</button>
+          </div>
+          <div id="qwen-totals"></div>
+          <div class="system-table-scroll">
+            <table class="system-metrics qwen-runs">
+              <thead><tr><th>Thời gian</th><th>Bộ dữ liệu</th><th>Ảnh</th><th>Token vào</th><th>Token ra</th><th>Tổng token</th><th>Chi phí</th><th>Kết quả</th></tr></thead>
+              <tbody id="qwen-runs"></tbody>
+            </table>
+          </div>
+          <div class="card-head-row" style="margin-top:10px">
+            <small class="key-meta" id="qwen-page-label" role="status"></small>
+            <div class="filter-inputs"><button type="button" class="btn btn-secondary btn-sm" id="qwen-prev">Trước</button><button type="button" class="btn btn-secondary btn-sm" id="qwen-next">Sau</button></div>
+          </div>
+        </div>
         <div class="system-detail" id="system-usage"></div>
         <div class="card">
           <div class="card-title"><i data-ic="download"></i> Sao lưu &amp; nhập dữ liệu</div>
@@ -1835,6 +1855,7 @@
   function loadVisibleLog(changes) {
     if (current?.you_role !== 'owner') return;
     const tab = activeAdminTab();
+    if (tab === 'system' && changes?.has('scoring_queue')) void loadQwenUsage();
     const activity = document.querySelector('[data-an-activity].is-active')?.dataset.anActivity;
     if (tab === 'analytics') {
       if (activity === 'queue') {
@@ -2022,7 +2043,7 @@
     if (changed && current && ['qr', 'cms'].includes(name)) void refresh();
     if (name === 'team') syncTeamTab();
     loadVisibleLog();
-    if (name === 'system') { void refreshSystemHealth(); void loadArchiveJobs(); }
+    if (name === 'system') { void refreshSystemHealth(); void loadQwenUsage(); void loadArchiveJobs(); }
   }
 
   const visitTableRows = new Map();
@@ -2245,6 +2266,48 @@
     }
   }
   $('btn-system-probe').onclick = refreshSystemHealth;
+
+  let qwenPage = 1;
+  let qwenResponse = 0;
+  const usdText = (value, digits = 6) => Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: digits }) + ' USD';
+  const countText = value => Number(value || 0).toLocaleString('vi-VN');
+  async function loadQwenUsage(page = qwenPage) {
+    if (current?.you_role !== 'owner') return;
+    const request = ++qwenResponse;
+    try {
+      const data = await api('/api/admin/system/qwen-usage?page=' + page);
+      if (request !== qwenResponse) return;
+      qwenPage = data.page;
+      const { today, all } = data.totals;
+      const budget = data.budget;
+      $('qwen-totals').innerHTML = systemFacts([
+        ['Hôm nay · token', countText(today.total_tokens)],
+        ['Hôm nay · chi phí', `${usdText(today.cost_usd)} · ${today.runs} lượt`],
+        ['Tất cả · token', countText(all.total_tokens)],
+        ['Tất cả · chi phí', `${usdText(all.cost_usd)} · ${all.runs} lượt, ${all.images} ảnh`],
+        ['Ngân sách đã ghi / giới hạn', budget.limit_usd == null ? 'Chưa đọc được sổ chi phí' : `${usdText(budget.used_usd, 4)} / ${usdText(budget.limit_usd)}`],
+        ...(budget.pending ? [['Yêu cầu chưa rõ phí', budget.pending]] : []),
+      ]);
+      $('qwen-runs').innerHTML = data.rows.map(run => {
+        const cost = (run.estimated ? '≈ ' : '') + usdText(run.cost_usd) + (run.cost_unknown ? ' + chưa rõ' : '');
+        return `<tr><td>${fmtStamp(run.created_at)}<br><small class="key-meta">${esc(run.owner)}</small></td>
+          <td>${esc(run.dataset)}<br><small class="key-meta">${esc(String(run.model || '').replace(' · thử nghiệm, chưa kiểm chứng', ''))}</small></td>
+          <td>${run.done}/${run.total}</td><td>${countText(run.prompt_tokens)}</td><td>${countText(run.completion_tokens)}</td>
+          <td><b>${countText(run.total_tokens)}</b></td><td>${cost}</td>
+          <td>${esc(window.acvScoringQueue.label(run.status))}${run.failed ? ` · ${run.failed} lỗi` : ''}</td></tr>`;
+      }).join('') || '<tr><td colspan="8">Chưa có lượt chấm Qwen nào.</td></tr>';
+      $('qwen-page-label').textContent = `${data.total} lượt · Trang ${data.page}/${data.pages}`;
+      $('qwen-prev').disabled = data.page <= 1;
+      $('qwen-next').disabled = data.page >= data.pages;
+    } catch (error) {
+      if (request === qwenResponse) $('qwen-page-label').textContent = error.status === 404
+        ? 'Máy chủ chưa có phần này. Khởi động lại Studio rồi tải lại trang.' : error.message;
+    }
+  }
+  $('btn-qwen-refresh').onclick = () => loadQwenUsage();
+  $('qwen-prev').onclick = () => loadQwenUsage(qwenPage - 1);
+  $('qwen-next').onclick = () => loadQwenUsage(qwenPage + 1);
+
   let archivePage = 1;
   let archiveRefreshTimer;
   let archiveResponse = 0;

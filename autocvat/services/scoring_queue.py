@@ -5,6 +5,7 @@ import math
 import secrets
 import time
 from collections.abc import Mapping
+from datetime import datetime, timedelta, timezone
 
 from autocvat.services import ace_dataset as DS, ace_review as AR, landing_core as LC, landing_updates as updates
 from autocvat.services.detector_execution import request_device
@@ -24,6 +25,23 @@ def _usage(compute, cached=False):
     if cached:
         return {}
     return {name: compute[name] for name in USAGE if compute.get(name) is not None}
+
+
+VIETNAM = timezone(timedelta(hours=7))
+
+
+def _spent(job):
+    """Tokens and USD of one Qwen run, from what each image recorded. Cached images spend nothing."""
+    rows = [row["usage"] for row in job["results"] if row.get("usage")]
+    charged = [row.get("cost_usd", row.get("estimated_cost_usd")) for row in rows]
+    return {
+        "prompt_tokens": sum(row.get("prompt_tokens", 0) for row in rows),
+        "completion_tokens": sum(row.get("completion_tokens", 0) for row in rows),
+        "total_tokens": sum(row.get("total_tokens", 0) for row in rows),
+        "cost_usd": sum(cost for cost in charged if cost is not None),
+        "estimated": any("cost_usd" not in row and row.get("estimated_cost_usd") is not None for row in rows),
+        "cost_unknown": any(row.get("cost_unknown") for row in rows),
+    }
 
 
 class ScoringQueue:
@@ -338,6 +356,30 @@ class ScoringQueue:
             if key not in self.jobs and job["status"] in ACTIVE:
                 job["status"] = "interrupted"
         return jobs
+
+    def token_usage(self, page=1, size=10):
+        """Every API Qwen run with its tokens, newest first, plus totals. Local Qwen costs nothing and is left out."""
+        jobs = self.history()
+        jobs.update(self.jobs)
+        today = datetime.now(VIETNAM).date()
+        totals = {name: {"runs": 0, "images": 0, "total_tokens": 0, "cost_usd": 0} for name in ("today", "all")}
+        rows = []
+        for job in jobs.values():
+            if not is_cloud(job.get("provider")) or not job["results"] and job["status"] not in ACTIVE:
+                continue
+            spent = _spent(job)
+            row = {key: job.get(key) for key in ("id", "status", "created_at", "dataset", "model", "total", "done", "failed")}
+            rows.append({**row, **spent, "owner": job["owner"].get("name") or job["owner"].get("username") or ""})
+            same_day = datetime.fromtimestamp(job["created_at"], VIETNAM).date() == today
+            for total in [totals["all"]] + [totals["today"]] * same_day:
+                total["runs"] += 1
+                total["images"] += job["done"]
+                total["total_tokens"] += spent["total_tokens"]
+                total["cost_usd"] += spent["cost_usd"]
+        rows.sort(key=lambda row: row["created_at"], reverse=True)
+        pages = max(1, -(-len(rows) // size))
+        page = min(max(1, page), pages)
+        return {"rows": rows[(page - 1) * size:page * size], "page": page, "pages": pages, "total": len(rows), "totals": totals}
 
     def dataset_history(self, user, dataset_id):
         jobs = self.history()

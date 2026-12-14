@@ -244,24 +244,25 @@
         unknown:'Chưa đủ bằng chứng',unsupported:'Lớp hoặc hình học chưa hỗ trợ'};
     const value=v=>v==null?'—':Number(v).toLocaleString('vi-VN',{maximumFractionDigits:1});
     const defaultPipeline='yolo11s_pal5';
-    // Each API evaluator is its own choice in Bộ chấm. The server still sees the vlm method plus a profile.
+    // Bộ chấm offers PAL5 and this one Qwen profile. The server still sees the vlm method plus a profile.
+    const QWEN_PROFILE='openrouter_38_flash_alibaba';
+    // Retired API evaluators stay here so that saved results keep their names.
     const CLOUD_SCORERS={
-        openrouter:{profile:'openrouter_38_flash',short:'OpenRouter',name:'Qwen3.8-Flash API (OpenRouter)'},
-        openrouter_alibaba:{profile:'openrouter_38_flash_alibaba',short:'Alibaba',name:'Qwen3.8-Flash API (OpenRouter · Alibaba)'},
-        qwencloud:{profile:'qwencloud_38_flash',short:'QwenCloud',name:'Qwen3.8-Flash API (QwenCloud)'},
+        openrouter_38_flash_alibaba:{short:'Qwen Alibaba',name:'Qwen3.8-Flash (Alibaba)'},
+        openrouter_38_flash:{short:'OpenRouter',name:'Qwen3.8-Flash API (OpenRouter)'},
+        qwencloud_38_flash:{short:'QwenCloud',name:'Qwen3.8-Flash API (QwenCloud)'},
     };
     // Where a cloud evaluator processes the image, as label and value rows.
     const cloudPlace=state=>state.provider_slug?[
         ['Endpoint xử lý ảnh',[state.provider_slug,...(state.provider_ignore||[]).map(slug=>'trừ '+slug)].join(', ')],
         state.zdr_required?['Zero Data Retention','Bắt buộc']:['Lưu dữ liệu','Nhà cung cấp có lưu ảnh và nhãn đã gửi']]:
         [['Khu vực',state.region_label||state.region]];
-    const scorerOption=([,method,,profile])=>method!=='vlm'?'annotation':
-        Object.keys(CLOUD_SCORERS).find(key=>CLOUD_SCORERS[key].profile===profile)||'vlm';
-    const vlmName=profile=>Object.values(CLOUD_SCORERS).find(item=>item.profile===profile)?.name||
+    const scorerOption=([,method,,profile])=>method==='vlm'?profile:'annotation';
+    const vlmName=profile=>CLOUD_SCORERS[profile]?.name||
         (profile==='web_8b'?'OpenRouter · phiên cũ':'Qwen3-VL Local · '+profile);
     const scorerName=(choice=scoringChoice)=>choice[1]==='vlm'?vlmName(choice[3])+' · thử nghiệm, chưa kiểm chứng':METHODS[choice[1]];
     const formVlm=()=>$('scoring-method').value!=='annotation';
-    const formProfile=()=>CLOUD_SCORERS[$('scoring-method').value]?.profile||$('vlm-profile').value;
+    const formProfile=()=>$('scoring-method').value;
     const usd=(v,digits=6)=>Number(v).toLocaleString('vi-VN',{maximumFractionDigits:digits})+' USD';
     let scoringChoice=['detector','annotation',defaultPipeline];
     const source=()=>scoringChoice[0];
@@ -272,8 +273,8 @@
     const statusFor=profile=>api('/m31/ace/vlm/status?vlm_profile='+encodeURIComponent(profile));
     function syncSessions(runId=''){
         const select=$('vlm-run');
-        const tiles=formProfile()==='local_4b_tiles';
-        select.replaceChildren(el('option','Cấu hình hiện tại · '+(tiles?'YOLO11s tìm, Qwen xác nhận vùng thiếu':'Chỉ Qwen tìm vùng thiếu'),{value:''}));
+        select.replaceChildren();
+        if(formProfile()===QWEN_PROFILE)select.append(el('option','Cấu hình hiện tại · Chỉ Qwen tìm vùng thiếu',{value:''}));
         for(const entry of S.summary?.vlm_sessions||[]){
             if(entry.profile===formProfile())
                 select.append(el('option',entry.model+' · '+entry.run.slice(0,8)+(entry.missing_source==='qwen'?' · Chỉ Qwen':entry.missing_source==='yolo11s'?' · Cắt từng box':' · Phiên cũ'),{value:entry.run}));
@@ -282,6 +283,7 @@
     }
     async function showVlmStatus(){
         const profile=formProfile(),host=$('vlm-status');
+        if(profile!==QWEN_PROFILE){host.textContent='Bộ chấm này đã được gỡ. Chỉ xem được kết quả cũ.';return;}
         host.textContent='Đang đọc cấu hình máy chủ…';
         try{
             const state=await statusFor(profile);
@@ -303,12 +305,7 @@
                 ].filter(Boolean).join('\n');
                 return;
             }
-            host.textContent='Thử nghiệm, chưa kiểm chứng. '+(state.error||
-                (state.image_tested?'Đã nhận phản hồi ảnh.':'Đã cấu hình, chưa thử ảnh.'))+
-                ' Chạy trên máy chủ Studio.'+
-                (state.missing_source==='qwen'?' Ở cấu hình hiện tại, chỉ Qwen đề xuất vùng nghi thiếu.':'')+
-                (state.scan_missing?' Qwen gọi tên từng box đã cắt. YOLO11s tìm vùng nghi thiếu. Mỗi 6 ô là một lượt gọi.':'')+
-                (state.grouped_review?' Qwen kiểm tra nhãn và tìm xe máy, ô tô, người lái cùng các lớp khác trong một lượt.':'');
+            host.textContent=state.error||'Chưa đọc được trạng thái bộ chấm Qwen.';
         }catch{host.textContent='Chưa đọc được trạng thái bộ chấm Qwen.';}
     }
     const summaryQuery=(choice=scoringChoice)=>new URLSearchParams({scoring_method:choice[1],prelabel_pipeline:choice[2],...vlmParams(choice)});
@@ -347,7 +344,7 @@
         $('plan').dataset.stale=String(!!S.plan);refreshApplyButton();}
     function touch(){if(S.busy)return;S.cur.draft.dirty=true;S.cur.draft.saved=false;S.cur.saveIssue=null;rememberReview();invalidatePlan();renderImage();}
     async function run(fn, feature){if(S.busy||frameLoading)return;S.busy=true;document.body.setAttribute('aria-busy','true');message('');
-        const controls=[...document.querySelectorAll('[data-action],.dataset-library-card,.dataset-library-delete,#source,#scoring-method,#vlm-profile,#vlm-run,#prelabel-pipeline,#dataset-files,#annotation-files,#dataset-folder,#dataset-name,#route,#cvat-environment,#cvat-url,#cvat-token,#cvat-auth-type,#cvat-org,#job-id,#task-name,#project-id,#scope,#skip-existing,input[name=target]')];
+        const controls=[...document.querySelectorAll('[data-action],.dataset-library-card,.dataset-library-delete,#source,#scoring-method,#vlm-run,#prelabel-pipeline,#dataset-files,#annotation-files,#dataset-folder,#dataset-name,#route,#cvat-environment,#cvat-url,#cvat-token,#cvat-auth-type,#cvat-org,#job-id,#task-name,#project-id,#scope,#skip-existing,input[name=target]')];
         const previous=controls.map(n=>[n,n.disabled]);for(const n of controls)n.disabled=true;
         syncReviewActions();
         try{await fn();}catch(error){report(error,feature);}finally{S.busy=false;document.body.removeAttribute('aria-busy');
@@ -418,9 +415,8 @@
     function syncPipeline(){const generate=$('source').value==='detector';$('generator-controls').hidden=!generate;
         const configuredPipeline=$('prelabel-pipeline').value;
         const vlm=formVlm();
-        $('active-scorer').textContent='Bộ chấm · '+(CLOUD_SCORERS[scorerOption(scoringChoice)]?.short||(selectedMethod()==='vlm'?'Qwen3-VL':'PAL5'));
+        $('active-scorer').textContent='Bộ chấm · '+(CLOUD_SCORERS[scoringChoice[3]]?.short||(selectedMethod()==='vlm'?'Qwen3-VL':'PAL5'));
         $('vlm-settings').hidden=!vlm;
-        $('vlm-profile-field').hidden=$('scoring-method').value!=='vlm';
         $('scoring-method').disabled=S.busy;
         $('prelabel-pipeline').disabled=S.busy||vlm;
         if(vlm){
@@ -1830,7 +1826,7 @@
         if(!failed)rows.push(['Giữ nguyên',count('KEEP')],['Sai lớp',count('RELABEL','BOTH')],['Sai vị trí',count('RESIZE','BOTH')],
             ['Nghi thừa',count('DELETE')],['Chưa chắc chắn',count('UNCERTAIN')],['Nghi thiếu',(r.missing_candidates||[]).length]);
         if(compute.elapsed_ms!=null)rows.push(['Thời gian xử lý',value(compute.elapsed_ms/1000)+' giây']);
-        const cloud=Object.values(CLOUD_SCORERS).some(item=>item.profile===r.vlm_profile);
+        const cloud=r.vlm_profile in CLOUD_SCORERS;
         if(compute.prompt_tokens!=null)rows.push(['Token đầu vào',value(compute.prompt_tokens)],['Token đầu ra',value(compute.completion_tokens||0)],
             ['Tổng token',value(compute.prompt_tokens+(compute.completion_tokens||0))]);
         if(compute.reasoning_tokens)rows.push(['Trong đó suy luận',value(compute.reasoning_tokens)]);
@@ -2531,6 +2527,7 @@
         if(!(await dirtyAllowed()))return;
         let consent={};
         if(selectedMethod()==='vlm'){
+            if(scoringChoice[3]!==QWEN_PROFILE)throw Error('Bộ chấm này đã được gỡ, chỉ xem được kết quả cũ. Chọn PAL5 hoặc Qwen3.8-Flash (Alibaba) để chấm.');
             const status=await statusFor(scoringChoice[3]);
             if(!status.ready)throw Error(status.error||vlmName(scoringChoice[3])+' chưa sẵn sàng.');
             if(scoringChoice[4]&&scoringChoice[4]!==status.run)throw Error('Đây là phiên cũ. Chọn cấu hình hiện tại để chấm.');
@@ -3091,15 +3088,14 @@
         showJournal(journal);transferFeedback(journal,'undo');}
     function resetScoringForm(){
         $('source').value=source();
-        $('scoring-method').value=scorerOption(scoringChoice);
-        $('prelabel-pipeline').value=selectedMethod()==='vlm'?defaultPipeline:pipeline();
-        // Removed profiles keep their saved results readable, but cannot be picked for a new dataset.
-        const select=$('vlm-profile'),old=[...new Set([scoringChoice[3],...(S.summary?.vlm_sessions||[]).map(entry=>entry.profile)])]
-            .filter(name=>name&&!Object.values(CLOUD_SCORERS).some(item=>item.profile===name));
+        // Removed evaluators keep their saved results readable, but cannot score again.
+        const select=$('scoring-method');
+        const old=new Set([scoringChoice[3],...(S.summary?.vlm_sessions||[]).map(entry=>entry.profile)]);
         select.querySelectorAll('[data-old]').forEach(option=>option.remove());
-        for(const name of old)if(![...select.options].some(option=>option.value===name))
+        for(const name of old)if(name&&name!==QWEN_PROFILE)
             select.append(el('option',vlmName(name)+' (chỉ xem)',{value:name,'data-old':''}));
-        select.value=scorerOption(scoringChoice)==='vlm'?scoringChoice[3]:'local_4b_deep';
+        select.value=scorerOption(scoringChoice);
+        $('prelabel-pipeline').value=selectedMethod()==='vlm'?defaultPipeline:pipeline();
         syncSessions(scoringChoice[4]);
         syncPipeline();
     }
@@ -3188,7 +3184,7 @@
     const scoringConfigMenu=$('scoring-config-menu'), saveScoringConfigBtn=$('btn-save-scoring-config');
     if(scoringConfigMenu && saveScoringConfigBtn){
         for(const id of ['source','prelabel-pipeline'])$(id).addEventListener('change',syncPipeline);
-        for(const id of ['scoring-method','vlm-profile'])$(id).addEventListener('change',()=>{
+        $('scoring-method').addEventListener('change',()=>{
             syncPipeline();syncSessions();
             if(formVlm())void showVlmStatus();
         });

@@ -17,6 +17,7 @@ from autocvat.services import landing_core as LC
 from autocvat.services import landing_updates as updates
 from autocvat.services import system_data
 from autocvat.services import studio_storage
+from autocvat.services import vlm_client
 from autocvat.services.archive_jobs import ArchiveJobs
 
 
@@ -149,6 +150,20 @@ def bind(_autocvat):
             return _autocvat.JSONResponse({"error": "Chưa đọc được tình trạng hệ thống."}, status_code=503)
         queue = getattr(app.state, "scoring_queue", None)
         result["scoring"] = queue.saturation() if queue is not None else None
+        return _autocvat.JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/admin/system/qwen-usage")
+    async def admin_qwen_usage(request: Request, page: int = 1):
+        if not await system_owner(request):
+            return _autocvat.JSONResponse({"error": "Cần tài khoản Admin toàn quyền."}, status_code=403)
+        queue = getattr(app.state, "scoring_queue", None)
+        if queue is None:
+            return _autocvat.JSONResponse({"error": "Hàng đợi chấm điểm chưa sẵn sàng."}, status_code=503)
+        result = await _autocvat.run_in_threadpool(queue.token_usage, page)
+        # Reads the local ledger only. It never contacts the provider.
+        budget = await _autocvat.run_in_threadpool(vlm_client.status, queue.root, "openrouter_38_flash_alibaba")
+        result["budget"] = {"limit_usd": budget["budget_limit_usd"], "used_usd": budget["budget_used_usd"],
+                            "pending": budget.get("pending_charges", 0)}
         return _autocvat.JSONResponse(result, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/admin/system/archives")

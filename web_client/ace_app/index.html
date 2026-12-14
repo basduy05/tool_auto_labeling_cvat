@@ -217,9 +217,8 @@
                 <div class="scoring-config-panel" role="dialog" aria-label="Cấu hình chấm điểm">
                   <div class="scoring-config-head"><i data-ic="sliders"></i><strong>Cấu hình chấm điểm</strong></div>
                   <label class="scoring-config-field" aria-label="Nguồn nhãn"><span>Nguồn nhãn</span><select id="source" disabled><option value="annotation">Nhãn tải lên</option><option value="detector" selected>Pre-label</option></select></label>
-                  <label class="scoring-config-field"><span>Bộ chấm</span><select id="scoring-method"><option value="annotation" selected>PAL5</option><option value="vlm">Qwen3-VL Local</option><option value="openrouter">Qwen3.8-Flash API (OpenRouter)</option><option value="openrouter_alibaba">Qwen3.8-Flash API (OpenRouter · Alibaba)</option><option value="qwencloud">Qwen3.8-Flash API (QwenCloud)</option></select></label>
+                  <label class="scoring-config-field"><span>Bộ chấm</span><select id="scoring-method"><option value="annotation" selected>PAL5</option><option value="openrouter_38_flash_alibaba">Qwen3.8-Flash (Alibaba)</option></select></label>
                   <section id="vlm-settings" hidden>
-                    <label id="vlm-profile-field" class="scoring-config-field"><span>Cấu hình Qwen3-VL</span><select id="vlm-profile"><option value="local_4b">Ollama · 4B · Cơ bản (1 lượt)</option><option value="local_4b_deep">Ollama · 4B · Quét theo lớp (1 lượt)</option><option value="local_4b_tiles">Ollama · 4B · Cắt từng box (nhiều lượt)</option></select></label>
                     <label class="scoring-config-field"><span>Phiên kết quả</span><select id="vlm-run"><option value="">Cấu hình hiện tại</option></select></label>
                     <p class="helper" id="vlm-status" role="status"></p>
                   </section>
@@ -779,7 +778,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=76"></script>
+<script src="/m31/ace/app/app.js?v=77"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=33"></script>
 </body>
 </html>

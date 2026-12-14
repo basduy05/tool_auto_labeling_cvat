@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 from starlette.concurrency import run_in_threadpool
 
@@ -21,6 +22,42 @@ def run_scoring(root, dataset_id, monkeypatch, image_ids=None):
         return queue.public(stored, True)
 
     return asyncio.run(run())
+
+
+def test_token_usage_lists_api_runs_newest_first(tmp_path, monkeypatch):
+    monkeypatch.setattr(LC, "DATA", tmp_path)
+    monkeypatch.setattr(LC, "STORE", LC.FileStore())
+    queue = ScoringQueue(tmp_path, run_in_threadpool)
+    now = time.time()
+
+    def add(job_id, created, provider, *usages):
+        queue.jobs[job_id] = {
+            "id": job_id, "created_at": created, "provider": provider, "status": "completed", "dataset": "Road",
+            "model": "Qwen", "total": len(usages), "done": len(usages), "failed": 0,
+            "owner": {"id": "1", "kind": "admin", "name": "Owner", "email": "private@example.com"},
+            "results": [{"id": str(n), "status": "ok", **({"usage": usage} if usage else {})} for n, usage in enumerate(usages)],
+        }
+
+    charged = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120, "estimated_cost_usd": 0.5, "cost_usd": 0.25}
+    estimated = {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12, "estimated_cost_usd": 0.125}
+    add("old", now - 3 * 86400, "openrouter", charged)
+    add("new", now, "openrouter", charged, estimated, None)  # The last image came from the cache.
+    add("timeout", now - 2 * 86400, "openrouter", {"cost_unknown": True})
+    add("pal5", now, None, None)
+    add("local", now, "ollama", {"total_tokens": 999})
+    add("never-ran", now, "openrouter")
+
+    report = queue.token_usage()
+    assert [row["id"] for row in report["rows"]] == ["new", "timeout", "old"]
+    new, timeout, old = report["rows"]
+    assert (new["prompt_tokens"], new["completion_tokens"], new["total_tokens"]) == (110, 22, 132)
+    assert new["cost_usd"] == 0.375 and new["estimated"] and not old["estimated"]
+    assert timeout["cost_unknown"] and timeout["total_tokens"] == 0
+    assert report["totals"]["today"] == {"runs": 1, "images": 3, "total_tokens": 132, "cost_usd": 0.375}
+    assert report["totals"]["all"] == {"runs": 3, "images": 5, "total_tokens": 252, "cost_usd": 0.625}
+    assert "private@example.com" not in str(report)
+    second = queue.token_usage(page=9, size=2)
+    assert (second["page"], second["pages"], [row["id"] for row in second["rows"]]) == (2, 2, ["old"])
 
 
 def test_pal5_box_count_is_not_a_failed_stage(suggested, monkeypatch):
@@ -56,11 +93,11 @@ def test_failed_image_journals_stage_exception_and_device(suggested, monkeypatch
     root, dataset_id, _, _ = suggested
     process = ScoringQueue._process
 
-    def fail_one(queue, job, image, execution):
+    def fail_one(queue, job, image, execution, session_guard=None):
         if image["id"] == "one":
             execution.update(stage="read_image", device="cpu")
             raise OSError("Cannot read /app/scratch/private/image.png, token=super-secret https://host.test/?x=sensitive")
-        return process(queue, job, image, execution)
+        return process(queue, job, image, execution, session_guard)
 
     monkeypatch.setattr(ScoringQueue, "_process", fail_one)
     job = run_scoring(root, dataset_id, monkeypatch)

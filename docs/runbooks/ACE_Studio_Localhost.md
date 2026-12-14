@@ -3,7 +3,13 @@
 Web và extension dùng chung backend, model và các quy tắc chấm. Bản web chạy cổng
 5001 để không phải dừng server extension ở cổng 5000.
 
-## Chạy Qwen3-VL cục bộ trên Windows
+## Bộ chấm trong Studio
+
+**Bộ chấm** có hai lựa chọn là **PAL5** (mặc định) và **Qwen3.8-Flash (Alibaba)**. Qwen3-VL Local, OpenRouter qua Featherless và QwenCloud đã được gỡ khỏi danh sách ngày 15/12/2026. Bộ dữ liệu từng chấm bằng các bộ này vẫn có mục **(chỉ xem)** để mở kết quả cũ. Mã phía máy chủ và cấu hình của chúng vẫn còn, các mục bên dưới giữ lại để tra cứu.
+
+Admin toàn quyền xem token từng lượt ở **Quản trị → Cấu hình → Token Qwen theo lượt chấm**. Bảng gồm token vào, token ra, chi phí, tổng hôm nay và tổng tất cả, và tự cập nhật khi đang chấm. Số có dấu ≈ là ước tính. Ảnh đọc từ kết quả đã lưu không tốn token.
+
+## Chạy Qwen3-VL cục bộ trên Windows (đã gỡ khỏi Bộ chấm)
 
 Mở `Start_Qwen_Local.bat` ở thư mục gốc. Trình khởi động dùng Ollama trong `scratch/ollama-local` hoặc trên PATH, tải `qwen3-vl:4b-instruct` nếu thiếu rồi mở [Studio](http://127.0.0.1:5001/studio). Cần Python có các thư viện của Studio và Ollama trên Windows. Lần đầu phải có mạng để tải model. Không cần khóa API. Nếu cổng 5001 đã chạy một cấu hình khác, lưu nháp và dừng phiên đó trước khi mở lại.
 
@@ -49,7 +55,7 @@ Khóa chỉ nằm trong biến môi trường của máy chủ. Không dán khó
 
 ### Chấm ảnh
 
-1. Mở **Bộ chấm**, chọn **Qwen3.8-Flash API (OpenRouter)** rồi **Lưu cấu hình**. Bước này không gọi mạng.
+1. Mở **Bộ chấm**, chọn **Qwen3.8-Flash (Alibaba)** rồi **Lưu cấu hình**. Bước này không gọi mạng.
 2. Chọn **Chấm điểm → Ảnh đang mở** để thử một ảnh.
 3. Kiểm tra số ảnh, endpoint, mức phí tối đa rồi xác nhận.
 
@@ -69,7 +75,7 @@ Thêm `--provider openrouter --usd 0.001` để ghi số đã tra trên trang Op
 
 ### Lựa chọn Alibaba
 
-**Qwen3.8-Flash API (OpenRouter · Alibaba)** dùng cùng khóa, cùng credit và cùng ngân sách, nhưng ảnh do Alibaba xử lý. Theo thông tin OpenRouter công bố ngày 14/12/2026, Alibaba **có lưu** nội dung gửi lên, không dùng để huấn luyện và đặt máy chủ ở Singapore. Chỉ chọn với ảnh được phép gửi cho bên thứ ba lưu lại. Hộp xác nhận ghi rõ điều này trước mỗi lượt.
+**Qwen3.8-Flash (Alibaba)** dùng cùng khóa, cùng credit và cùng ngân sách, nhưng ảnh do Alibaba xử lý. Theo thông tin OpenRouter công bố ngày 14/12/2026, Alibaba **có lưu** nội dung gửi lên, không dùng để huấn luyện và đặt máy chủ ở Singapore. Chỉ chọn với ảnh được phép gửi cho bên thứ ba lưu lại. Hộp xác nhận ghi rõ điều này trước mỗi lượt.
 
 Tên `alibaba` trên OpenRouter gồm cả endpoint `alibaba/us-east-1` ở Mỹ, nên cấu hình loại endpoint đó bằng `provider_ignore`. Nếu Alibaba thêm khu vực mới, Studio chặn gửi đến khi cấu hình được cập nhật. Lựa chọn này gửi `data_collection: "allow"` vì `deny` loại nhà cung cấp có lưu dữ liệu. Giá trị `allow` không tự chặn nếu Alibaba đổi chính sách huấn luyện, nên hãy tắt nhà cung cấp dùng dữ liệu để huấn luyện trong [cài đặt quyền riêng tư](https://openrouter.ai/settings/privacy). Nếu tài khoản bật chỉ dùng ZDR, Alibaba sẽ bị từ chối.
 
@@ -79,7 +85,7 @@ Gửi ảnh kèm sáu vùng phóng to trong một yêu cầu đã được thử
 
 Cấu hình nằm ở `openrouter_38_flash` và `openrouter_38_flash_alibaba` trong `configs/vlm_review_v1.json`. `json_mode` nhận `prompt` hoặc `json_object`. Chỉ dùng `json_object` với endpoint liệt kê `response_format`. `timeout_s` là tổng thời gian chờ một ảnh, mặc định 600 giây. Lần gọi thật đầu tiên ngày 14/12/2026 đo được 15,2 token mỗi giây, nên 8.192 token cần khoảng 540 giây. Đổi số này không cần khởi động lại.
 
-## Chấm bằng Qwen3.8-Flash qua API QwenCloud
+## Chấm bằng Qwen3.8-Flash qua API QwenCloud (đã gỡ khỏi Bộ chấm)
 
 Bộ chấm này gửi ảnh và nhãn gốc lên QwenCloud ở Singapore. Nó độc lập với PAL5 và Qwen3-VL Local, không cần Ollama. PAL5 vẫn là mặc định.
 
