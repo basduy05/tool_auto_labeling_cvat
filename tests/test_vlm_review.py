@@ -28,6 +28,7 @@ from m31_core.guards import reject_ground_truth
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = {"scoring_method": "vlm", "vlm_profile": "local_4b"}
+TILES = {"scoring_method": "vlm", "vlm_profile": "local_4b_tiles"}
 XML = '<annotations><image name="one.png" width="200" height="100"><box label="car" xtl="10" ytl="10" xbr="40" ybr="50"/></image></annotations>'
 
 
@@ -69,7 +70,6 @@ def setup(roles, monkeypatch):  # noqa: F811 - pytest fixture
     shutil.copytree(ROOT / "configs/vlm_guidelines", path.parent / "vlm_guidelines")
     cfg = json.loads((ROOT / "configs/vlm_review_v1.json").read_text("utf8"))
     cfg["enabled"] = True
-    cfg["profiles"]["local_4b"]["scan_missing"] = False
     cfg["profiles"]["web_8b"].update(provider_slug="fixture", budget_usd=0.01)
     ds._write(path, cfg)
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-secret-test")
@@ -215,7 +215,7 @@ def test_coordinates():
 
 @pytest.mark.parametrize(
     "kind,attempts",
-    [(401, 1), (402, 1), (429, 3), (500, 3), (400, 1), ("timeout", 1), ("empty", 2), ("cut", 2)],
+    [(401, 1), (402, 1), (429, 1), (500, 1), (400, 1), ("timeout", 1), ("empty", 1), ("cut", 1)],
 )
 def test_fail_closed(setup, kind, attempts):
     s = setup
@@ -470,9 +470,198 @@ def test_only_local_config(setup, monkeypatch):
         )
 
     monkeypatch.setattr(httpx, "get", tags)
-    assert vc.status(s.root, "local_4b")["ready"]
+    assert all(vc.status(s.root, name)["ready"] for name in vc.LOCAL_PROFILES)
     assert not vc.status(s.root, "web_8b")["ready"]
     assert score(s)["assessment"]["vlm"]["revision"] == "test"
+
+
+@pytest.mark.parametrize("source", ["annotation", "detector"])
+def test_qwen_only_missing_and_manual_draft(setup, source):
+    s = setup
+    if source == "annotation":
+        (s.root / "public.pt").unlink()
+    assert vc.status(s.root)["missing_source"] == "qwen"
+
+    def answer(url, **kw):
+        body = kw["json"]
+        s.requests.append(body)
+        assert set(body["format"]["required"]) == {"keep", "issues", "missing"}
+        assert "maxItems" not in body["format"]["properties"]["missing"]
+        labels = json.loads(body["messages"][1]["content"])
+        assert set(labels) == {"labels", "possible_duplicates"}
+        assert len(labels["labels"]) == 1
+        missing = [
+            {
+                "class_name": "truck",
+                "box": schema.normalize([x, 10, x + 20, 50], 200, 100),
+                "certain": x == 60,
+            }
+            for x in (60, 60, 100, 140)
+        ]
+        return response(raw([1], missing=missing))
+
+    s.transport.post = answer
+    options = {"prelabel_pipeline": "yolo11s_vlm"} if source == "detector" else {}
+    r = score(s, source, **options)
+    assert r["outcome"] == "VLM_OK"
+    assert len(r["prediction"]) == 1
+    assert [b["certain"] for b in r["missing_candidates"]] == [True, False, False]
+    assert {b["source"] for b in r["missing_candidates"]} == {"qwen"}
+    assert r["assessment"]["vlm"]["B_proxy"] == 1
+    assert r["assessment"]["vlm"]["uncertain_missing"] == 2
+    assert "missing_scan" not in r["assessment"]["vlm"]
+    assert score(s, source, **options)["cache_hit"] and len(s.requests) == 1
+    assert s.calls == (["prelabel_detector"] if source == "detector" else [])
+    summary = ds.summary(s.root, s.did, **LOCAL)
+    row = summary["items"][0]["sources"][source]
+    assert row["n_missing_candidates"] == 3 and row["missing_classes"] == ["truck"]
+    assert summary["vlm_sessions"][0]["missing_source"] == "qwen"
+    assert not row["draft_saved"]
+    with pytest.raises(ds.AR.ReviewError, match="Duyệt riêng"):
+        ace_suggestions.proposal(r, {}, ["car", "truck"])
+    draft = ds.save_draft(
+        s.root,
+        s.did,
+        s.iid,
+        {
+            "source": source,
+            "route": "Hybrid",
+            "result_id": r["result_id"],
+            "selected_box_ids": [r["prediction"][0]["box_id"]],
+            "added_candidate_ids": ["vlm:add:2"],
+        },
+    )
+    assert draft["n_added"] == 1 and draft["n_sent"] == 2
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_no_detector_fallback_or_reuse_of_cached_prelabels(setup, failure):
+    s = setup
+    score(s, "detector", prelabel_pipeline="yolo11s_vlm")
+    assert s.calls == ["prelabel_detector"]
+    s.calls.clear()
+    if failure:
+        s.transport.post = lambda *a, **kw: httpx.Response(200, json={"done": True, "done_reason": "length"})
+    result = score(s)
+    assert result["outcome"] == ("TECHNICAL_ERROR" if failure else "VLM_OK")
+    assert result["missing_candidates"] == []
+    assert not s.calls
+
+
+def test_reject_legacy_scan_config(setup):
+    s = setup
+    s.cfg["profiles"]["local_4b"].update(scan_missing=True, schema_version="qwen-verdict-scan-v2")
+    ds._write(s.path, s.cfg)
+    assert not vc.status(s.root)["ready"]
+    assert not s.calls
+
+
+@pytest.mark.parametrize("source", ["annotation", "detector"])
+def test_one_call_grouped_verdicts_and_candidates(setup, source):
+    s = setup
+
+    def answer(url, **kw):
+        body = kw["json"]
+        assert url == vc.URL["ollama"]
+        s.requests.append(body)
+        labels = json.loads(body["messages"][1]["content"])
+        assert labels["labels"] == [[1, "car", 50, 100, 200, 500]]
+        assert len(body["messages"][1]["images"]) == 1
+        assert body["format"]["required"] == ["motorcycle", "car", "rider", "other", "keep", "issues"]
+        return response(
+            {
+                "keep": [1],
+                "issues": [],
+                "car": [[50, 100, 200, 500], [620, 200, 810, 400]],
+                "rider": [[400, 100, 500, 500], [410, 100, 500, 500]],
+                "motorcycle": [[400, 100, 500, 500]],
+                "other": [{"class_name": "traffic light", "box": [850, 50, 920, 100]}],
+            }
+        )
+
+    s.transport.post = answer
+    options = {"vlm_profile": "local_4b_deep"}
+    if source == "detector":
+        options["prelabel_pipeline"] = "yolo11s_vlm"
+    result = score(s, source, **options)
+    assert result["outcome"] == "VLM_OK"
+    assert s.calls == (["prelabel_detector"] if source == "detector" else [])
+    assert result["compute"]["attempts"] == 1
+    assert result["decision"]["boxes"][0]["verdict"] == "KEEP"
+    assert result["assessment"]["vlm"]["B_proxy"] == 0
+    info = result["assessment"]["vlm"]["single_pass"]
+    assert info["matched_or_duplicate"] == 2
+    assert [m["class_name"] for m in result["missing_candidates"]] == [
+        "motorcycle",
+        "car",
+        "rider",
+        "traffic light",
+    ]
+    assert all(m["source"] == "qwen" and not m["certain"] for m in result["missing_candidates"])
+    assert score(s, source, **options)["cache_hit"] and len(s.requests) == 1
+    assert vc.status(s.root, "local_4b")["run"] != result["vlm_run"]
+    assert vc.status(s.root, "local_4b_deep")["grouped_review"]
+
+
+@pytest.mark.parametrize(
+    "failure", ["truncated", "transport", "bad_coordinate", "unknown_id", "malformed", 429, 500]
+)
+def test_grouped_never_resends_on_error(setup, failure):
+    s = setup
+
+    def answer(url, **kw):
+        s.requests.append(url)
+        if failure == "truncated":
+            return httpx.Response(200, json={"done": True, "done_reason": "length"})
+        if failure == "transport":
+            raise httpx.ConnectError("offline")
+        if isinstance(failure, int):
+            return httpx.Response(failure, json={})
+        if failure == "malformed":
+            return response({"objects": []})
+        return response(
+            {
+                "keep": [1, 3] if failure == "unknown_id" else [1],
+                "issues": [],
+                "car": [],
+                "motorcycle": [[1, 2, 100, 300]],
+                "rider": [[10, 30, 1500, 60]] if failure == "bad_coordinate" else [],
+                "other": [],
+            }
+        )
+
+    s.transport.post = answer
+    r = score(s, vlm_profile="local_4b_deep")
+    assert len(s.requests) == 1 and not s.calls and not r["decision"]["route"]
+    if failure in ("bad_coordinate", "unknown_id"):
+        assert r["outcome"] == "VLM_PARTIAL"
+        assert len(r["missing_candidates"]) == 1
+    else:
+        assert r["outcome"] == "TECHNICAL_ERROR" and not r["missing_candidates"]
+
+
+@pytest.mark.parametrize("count,step,repeated", [(4, 10, 0), (5, 10, 5), (11, 10, 11), (6, 20, 0)])
+def test_repeated_grounding_boxes(count, step, repeated):
+    from autocvat.services import vlm_grounding
+
+    raw_boxes = [{"label": "rider", "bbox_2d": [x, 100, x + 20, 150]} for x in range(0, count * step, step)]
+    raw_boxes.append({"label": "rider", "bbox_2d": [400, 300, 460, 370]})
+    validated = vlm_grounding.validate(
+        {
+            "motorcycle": [],
+            "rider": [b["bbox_2d"] for b in raw_boxes],
+            "car": [],
+            "other": [],
+            "keep": [],
+            "issues": [],
+        },
+        [],
+        ["car", "motorcycle", "rider", "truck"],
+        1000,
+        667,
+    )
+    assert validated["single_pass"]["repeated"] == repeated
+    assert len(validated["missing"]) == count + 1 - repeated
 
 
 @pytest.mark.parametrize("source", ["annotation", "detector"])
@@ -480,11 +669,9 @@ def test_local_scan_separate_ids_dedup_and_manual_draft(setup, monkeypatch, sour
     from autocvat.services import annotation_reference as detector
 
     s = setup
-    previous = vc.status(s.root)["run"]
-    s.cfg["profiles"]["local_4b"]["scan_missing"] = True
-    ds._write(s.path, s.cfg)
-    active = vc.status(s.root)
-    assert active["scan_missing"] and active["run"] != previous
+    active = vc.status(s.root, "local_4b_tiles")
+    assert active["scan_missing"] and active["missing_source"] == "yolo11s"
+    assert active["run"] != vc.status(s.root)["run"]
     calls = []
 
     def infer(info, pixels, **kw):
@@ -513,7 +700,7 @@ def test_local_scan_separate_ids_dedup_and_manual_draft(setup, monkeypatch, sour
 
     s.transport.post = answer
     options = {"prelabel_pipeline": "yolo11s_vlm"} if source == "detector" else {}
-    r = score(s, source, **options)
+    r = score(s, source, **TILES, **options)
     assert r["outcome"] == "VLM_OK"
     assert len(r["prediction"]) == 1 and len(r["missing_candidates"]) == 2
     assert [b["certain"] for b in r["missing_candidates"]] == [True, False]
@@ -522,11 +709,12 @@ def test_local_scan_separate_ids_dedup_and_manual_draft(setup, monkeypatch, sour
     assert r["assessment"]["vlm"]["missing_scan"]["confirmed"] == 1
     assert r["assessment"]["vlm"]["missing_scan"]["sent"] == 2
     assert r["decision"]["boxes"][0]["verdict"] == "KEEP"
-    assert score(s, source, **options)["cache_hit"] and len(s.requests) == 1
+    assert score(s, source, **TILES, **options)["cache_hit"] and len(s.requests) == 1
     assert calls == ([0.25] if source == "annotation" else [0.25, 0.15])
-    summary = ds.summary(s.root, s.did, **LOCAL)
+    summary = ds.summary(s.root, s.did, **TILES)
     row = summary["items"][0]["sources"][source]
     assert row["n_missing_candidates"] == 2 and row["missing_classes"] == ["car", "truck"]
+    assert summary["vlm_sessions"][0]["missing_source"] == "yolo11s"
     assert not row["draft_saved"]
     with pytest.raises(ds.AR.ReviewError, match="Duyệt riêng"):
         ace_suggestions.proposal(r, {}, ["car", "truck"])
@@ -547,23 +735,13 @@ def test_local_scan_separate_ids_dedup_and_manual_draft(setup, monkeypatch, sour
 
 def test_local_scan_missing_checkpoint_warns(setup):
     s = setup
-    s.cfg["profiles"]["local_4b"]["scan_missing"] = True
-    ds._write(s.path, s.cfg)
     (s.root / "public.pt").unlink()
     s.transport.post = lambda url, **kw: response({"1": "car"})
-    r = score(s)
+    r = score(s, **TILES)
     assert r["outcome"] == "VLM_PARTIAL"
     assert r["decision"]["route"] is None
     assert r["assessment"]["vlm"]["errors"] == ["missing_scan_unavailable"]
     assert r["decision"]["boxes"][0]["verdict"] == "KEEP"
-
-
-def test_schema_limits_label_ids_only_when_given():
-    fields = schema.schema(["car"], [])["properties"]
-    assert fields["keep"]["maxItems"] == fields["issues"]["maxItems"] == 0
-    # Cloud requests keep the original wire format.
-    plain = schema.schema(["car"])["properties"]
-    assert plain["keep"] == {"type": "array", "items": {"type": "integer"}}
 
 
 def test_tile_review_never_trusts_or_edits_a_mismatch():
@@ -626,8 +804,6 @@ def test_local_scan_keeps_regions_when_qwen_truncated(setup, monkeypatch):
     from autocvat.services import annotation_reference as detector
 
     s = setup
-    s.cfg["profiles"]["local_4b"]["scan_missing"] = True
-    ds._write(s.path, s.cfg)
     monkeypatch.setattr(
         detector,
         "run",
@@ -642,11 +818,11 @@ def test_local_scan_keeps_regions_when_qwen_truncated(setup, monkeypatch):
         return httpx.Response(200, json={"done": True, "done_reason": "length"})
 
     s.transport.post = truncated
-    result = score(s)
+    result = score(s, **TILES)
     # A truncated local answer is not repeated.
     assert len(s.requests) == 1 and result["outcome"] == "TECHNICAL_ERROR"
     assert not result["missing_candidates"][0]["certain"]
     assert result["decision"]["route"] is None
     assert result["assessment"]["vlm"]["B_proxy"] is None
-    summary = ds.summary(s.root, s.did, **LOCAL)
+    summary = ds.summary(s.root, s.did, **TILES)
     assert summary["items"][0]["sources"]["annotation"]["missing_classes"] == ["truck"]

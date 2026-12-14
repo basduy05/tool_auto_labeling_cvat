@@ -9,22 +9,25 @@ Mở `Start_Qwen_Local.bat` ở thư mục gốc. Trình khởi động dùng Ol
 
 1. Lần đầu trên máy chưa có tài khoản, tự đặt Admin key cho Studio. Đây là khóa đăng nhập cục bộ.
 2. Chọn demo **B · Chạng vạng** và mở ảnh **B04**. Bấm **Bộ chấm · PAL5** cạnh thanh chuyển ảnh.
-3. Chọn **Nhãn tải lên** để dùng XML của demo, **Qwen3-VL** và **Ollama · 4B Instruct · cục bộ**. Bấm **Lưu cấu hình**. Với ảnh không có nhãn, chọn **Pre-label** để YOLO11s tạo box.
+3. Chọn **Nhãn tải lên** để dùng XML của demo, **Qwen3-VL** và **Ollama · 4B · Quét theo lớp (1 lượt)**. Bấm **Lưu cấu hình**. Với ảnh không có nhãn, chọn **Pre-label** để YOLO11s tạo box.
 4. Chọn **Chấm điểm → Ảnh đang mở** trước khi thử cả bộ. Đợi kết quả, xem từng box, duyệt từng thay đổi lớp hoặc khung và kiểm tra vùng thiếu. Box chưa chắc cần quyết định giữ hay loại. Lưu nháp chỉ lưu vào Studio.
 5. Đổi bộ chấm bằng cùng menu. Để đọc lại phiên Qwen cũ, chọn đúng cấu hình và mã phiên trong **Phiên kết quả**. Trước khi gửi CVAT, kiểm tra tên bộ chấm, mã phiên, danh sách ảnh và số box.
 
 ### Tìm ảnh nghi thiếu vật thể
 
-Trong **Bộ chấm**, chọn **Qwen3-VL** và **Ollama · 4B Instruct · cục bộ**. Nếu đã chấm bằng phiên cũ, chọn **Phiên kết quả → Cấu hình hiện tại**, lưu cấu hình rồi chấm lại ảnh cần kiểm tra. Kết quả phiên trước vẫn mở được bằng mã phiên cũ.
+Trong **Bộ chấm**, chọn **Qwen3-VL** và **Ollama · 4B · Quét theo lớp (1 lượt)**. Nếu đã chấm bằng phiên cũ, chọn **Phiên kết quả → Cấu hình hiện tại**, lưu cấu hình rồi chấm lại ảnh cần kiểm tra. Kết quả phiên trước vẫn mở được bằng mã phiên cũ.
 
-- Với nhãn tải lên, YOLO11s quét ảnh và so với từng box gốc. Với Pre-label, Studio quét thêm ở ngưỡng thấp hơn. Cả hai luồng cần checkpoint YOLO11s đúng cấu hình. Nếu quét lỗi, Studio báo thiếu dữ liệu.
+- **Quét theo lớp (1 lượt)** gửi một ảnh và nhãn gốc trong một yêu cầu local. Qwen trả tọa độ cho từng nhóm cùng với kết luận cho các ID gốc. Giới hạn mỗi phản hồi là 16 xe máy, 36 ô tô, 16 người lái và 12 vật thể thuộc các lớp còn lại. Studio loại vùng trùng nhãn và chuỗi từ 5 box cùng lớp, cùng kích thước, chồng nhau và dịch đều. Bộ lọc có thể bỏ nhầm. Mọi vùng mới cần duyệt và không được tự thêm vào nháp.
+- **Cắt từng box (nhiều lượt)** cắt từng nhãn gốc và từng vùng nghi thiếu do YOLO11s tìm, ghép 6 ô vào một ảnh có đánh số. Qwen tự gọi tên vật mà không biết lớp đang ghi. Trùng lớp thì giữ nhãn hoặc xác nhận vùng. Khác lớp hoặc không thấy rõ thì ghi chưa chắc kèm tên Qwen nhận ra, không tự đề xuất sửa. Mỗi ảnh ghép mất khoảng 40 giây trên CPU, tối đa 16 vùng nghi thiếu mỗi ảnh. Cách này không đánh giá độ khít của khung.
+- **Cơ bản (1 lượt)** yêu cầu Qwen đánh giá nhãn và nêu trực tiếp vùng nghi thiếu. Các cấu hình local đều không tự gửi lại ảnh nếu lỗi. Nếu trùng ảnh, nhãn và cấu hình đã chấm thành công, Studio có thể đọc kết quả đã lưu. Các phiên hai lượt cũ vẫn xem được theo mã phiên.
+- Chọn **Nhãn tải lên** để Qwen kiểm tra trực tiếp ảnh và nhãn gốc. Với **Pre-label**, YOLO11s chỉ tạo nhãn đầu vào. Trừ chế độ **Cắt từng box**, Qwen tự đề xuất lớp và tọa độ cho từng vật thể nghi thiếu. Studio kiểm tra hình học, lớp và trùng lặp trước khi hiển thị.
 - Chọn **Gợi ý box → Nghi thiếu** để lọc ảnh, kể cả những ảnh chỉ có vùng chưa chắc. Chọn thêm lớp như `rider` hoặc `motorcycle` để thu hẹp danh sách. Bấm biểu tượng mắt để xem từng vùng. Chỉ bấm **Thêm vào nháp** khi đã kiểm tra.
-- Mỗi lượt chấm gửi tối đa 16 vùng cho Qwen, lần lượt theo lớp. Các vùng khác vẫn hiện với ghi chú **chưa gửi Qwen**. Từng nhãn gốc và từng vùng được cắt ra, ghép thành ảnh có đánh số (6 ô mỗi ảnh, khoảng 40 giây một ảnh trên CPU). Qwen tự gọi tên vật trong khung đỏ mà không biết lớp đang ghi. Trùng lớp thì nhãn được **giữ** hoặc vùng được xác nhận. Khác lớp hoặc không thấy rõ thì thành **chưa chắc** kèm tên Qwen nhận ra, không tự đề xuất sửa vì tên đó cũng hay sai. Cách này không đánh giá khung có khít không. Nếu phản hồi lỗi, Studio giữ các gợi ý YOLO để duyệt thủ công và hiển thị trạng thái lỗi. Chỉ vùng được Qwen đồng ý mới tính vào công sửa. Dù model đồng ý vẫn cần duyệt thủ công. Các vật thể nhỏ và che khuất có thể bị bỏ sót hoặc báo trùng.
-- Có thể đặt `profiles.local_4b.scan_missing` thành `false` trong `configs/vlm_review_v1.json` để chấm Qwen mà không quét bổ sung. Đổi cấu hình sẽ tạo phiên khác.
+- Vùng chưa chắc vẫn hiển thị để duyệt và không được tính vào công sửa. Qwen có thể bỏ sót vật thể nhỏ hoặc bị che khuất. Nếu Qwen lỗi hoặc không đề xuất vùng nào, Studio không dùng detector để bổ sung, trừ chế độ **Cắt từng box**.
+- Phiên cũ vẫn giữ nguyên kết quả và nguồn gợi ý. Lưu nháp cần giữ trước khi đổi phiên.
 
 PAL5 vẫn là mặc định. Qwen3-VL đang thử nghiệm, chưa kiểm chứng. Tỷ lệ giữ nguyên chỉ tính trên các box có kết luận. Công sửa là số thao tác gợi ý trên nhãn gốc. Không tự chọn Full hay Manual. Khi lỗi hãy xem `scratch/autocvat_server.log` và trạng thái [Ollama](http://127.0.0.1:11434/api/tags).
 
-Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trình Studio, chỉ bật local_4b. Để tắt Qwen, lưu nháp, dừng phiên Studio local và dùng lệnh khởi động thường với `enabled=false` trong `configs/vlm_review_v1.json`. Các phiên đã lưu vẫn đọc được. Trên máy chủ khác, web_8b cần cấu hình riêng, đặt `provider_slug` và `OPENROUTER_API_KEY` trong môi trường backend, xác minh quy định dữ liệu, giới hạn chi phí và hỗ trợ schema trước khi bật. Không lưu khóa vào mã nguồn. Khi không xác định được phí, sổ SQLite giữ khoản dự phòng cho đến khi đối soát.
+Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trình Studio, chỉ bật ba cấu hình Ollama cục bộ. Để tắt Qwen, lưu nháp, dừng phiên Studio local và dùng lệnh khởi động thường với `enabled=false` trong `configs/vlm_review_v1.json`. Các phiên đã lưu vẫn đọc được. Trên máy chủ khác, web_8b cần cấu hình riêng, đặt `provider_slug` và `OPENROUTER_API_KEY` trong môi trường backend, xác minh quy định dữ liệu, giới hạn chi phí và hỗ trợ schema trước khi bật. Không lưu khóa vào mã nguồn. Khi không xác định được phí, sổ SQLite giữ khoản dự phòng cho đến khi đối soát.
 
 ## Khởi động
 

@@ -2,13 +2,15 @@
   "enabled": false,
   "active_profile": "local_4b",
   "profiles": {
-    "local_4b": {"provider":"ollama","model":"qwen3-vl:4b-instruct","concurrency":1,"timeout_s":900,"scan_missing":true,"prompt_version":"bdd10-tiles-v5","schema_version":"qwen-verdict-scan-v2"},
+    "local_4b": {"provider":"ollama","model":"qwen3-vl:4b-instruct","concurrency":1,"timeout_s":900},
+    "local_4b_deep": {"provider":"ollama","model":"qwen3-vl:4b-instruct","concurrency":1,"timeout_s":900,"prompt_version":"bdd10-qwen-grouped-v1","schema_version":"qwen-grouped-v1"},
+    "local_4b_tiles": {"provider":"ollama","model":"qwen3-vl:4b-instruct","concurrency":1,"timeout_s":900,"scan_missing":true,"prompt_version":"bdd10-tiles-v5","schema_version":"qwen-verdict-scan-v2"},
     "web_8b": {"provider":"openrouter","model":"qwen/qwen3-vl-8b-instruct","concurrency":1,"timeout_s":120,
                "provider_slug":"","budget_usd":5,"reserve_usd":0.01,"require_zdr":true}
   },
   "classes": ["pedestrian","rider","car","truck","bus","train","motorcycle","bicycle","traffic light","traffic sign"],
   "guideline_version":"bdd10_v1",
-  "prompt_version":"bdd10-qwen-v1",
+  "prompt_version":"bdd10-qwen-only-v4",
   "schema_version":"qwen-verdict-v1",
   "coordinate_version":"xyxy_norm1000_v1",
   "render_version":"jpeg-raw-pixels-v1",

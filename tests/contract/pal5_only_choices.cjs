@@ -10,7 +10,9 @@ function choices(html,id){
 assert.deepEqual(choices(layout,'autocvat-review-method'),[['annotation','PAL5']]);
 assert.deepEqual(choices(web,'scoring-method'),[['annotation','PAL5'],['vlm','Qwen3-VL']]);
 assert.match(web, /id="scoring-method"><option value="annotation" selected>/);
-assert.deepEqual(choices(web,'vlm-profile').map(o=>o[0]),['local_4b','web_8b']);
+assert.deepEqual(choices(web,'vlm-profile').map(o=>o[0]),['local_4b','local_4b_deep','local_4b_tiles','web_8b']);
+assert.match(web,/Quét theo lớp \(1 lượt\)/);
+assert.doesNotMatch(web,/Quét kỹ bằng Qwen \(2 lượt\)/);
 const code=fs.readFileSync('web_client/ace_app/app.js','utf8');
 assert.match(code,/let scoringChoice=\['detector','annotation',defaultPipeline\]/);
 assert.match(code,/if\(selectedMethod\(\)==='vlm'\)\{\s*const status=await statusFor/);

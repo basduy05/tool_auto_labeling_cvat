@@ -13,7 +13,7 @@ PAIR_IOU, KEEP_IOU = 0.50, 0.75
 AXES = ("x1", "y1", "x2", "y2")
 
 
-def schema(classes, label_ids=None):
+def schema(classes):
     def obj(**fields):
         return {
             "type": "object",
@@ -32,15 +32,13 @@ def schema(classes, label_ids=None):
         return {"anyOf": [item, {"type": "null"}]}
 
     integer = {"type": "integer"}
-    # Constrained decoding: small local models otherwise invent label IDs.
-    label_id = {"type": "integer", "enum": list(label_ids)} if label_ids else integer
     box = obj(**dict.fromkeys(AXES, integer))
     issue = obj(
-        label_id=label_id,
+        label_id=integer,
         verdict=enum("DELETE", "RELABEL", "RESIZE", "BOTH", "UNCERTAIN"),
         new_class=enum("none", *classes),
         new_box=optional(box),
-        duplicate_of=optional(label_id),
+        duplicate_of=optional(integer),
         reason=enum(
             "no_object",
             "duplicate",
@@ -54,14 +52,11 @@ def schema(classes, label_ids=None):
         ),
         evidence={"type": "string"},
     )
-    fields = {"keep": array(label_id), "issues": array(issue)}
-    if label_ids is not None:
-        # Long explanations take minutes on a CPU.
-        issue["properties"]["evidence"]["maxLength"] = 120
-        for field in fields.values():
-            field["maxItems"] = len(label_ids)
-    missing = array(obj(class_name=enum(*classes), box=box, certain={"type": "boolean"}))
-    return obj(**fields, missing=missing)
+    return obj(
+        missing=array(obj(class_name=enum(*classes), box=box, certain={"type": "boolean"})),
+        keep=array(integer),
+        issues=array(issue),
+    )
 
 
 def tile_schema(classes, count):
@@ -207,6 +202,7 @@ def validate(raw, original, classes, w, h):
                 "certain": item["certain"] and not ambiguous,
                 "candidate_id": f"vlm:add:{len(missing) + 1}",
                 "ambiguous": ambiguous,
+                "source": "qwen",
             }
         )
         occupied.append((name, xy))
