@@ -245,7 +245,13 @@
     const value=v=>v==null?'—':Number(v).toLocaleString('vi-VN',{maximumFractionDigits:1});
     const defaultPipeline='yolo11s_pal5';
     // Each API evaluator is its own choice in Bộ chấm. The server still sees the vlm method plus a profile.
-    const CLOUD_SCORERS={qwencloud:{profile:'qwencloud_38_flash',short:'Qwen3.8-Flash',name:'Qwen3.8-Flash API (QwenCloud)'}};
+    const CLOUD_SCORERS={
+        openrouter:{profile:'openrouter_38_flash',short:'OpenRouter',name:'Qwen3.8-Flash API (OpenRouter)'},
+        qwencloud:{profile:'qwencloud_38_flash',short:'QwenCloud',name:'Qwen3.8-Flash API (QwenCloud)'},
+    };
+    // Where a cloud evaluator processes the image, as label and value rows.
+    const cloudPlace=state=>state.provider_slug?[['Endpoint xử lý ảnh',state.provider_slug],['Zero Data Retention','Bắt buộc']]:
+        [['Khu vực',state.region_label||state.region]];
     const scorerOption=([,method,,profile])=>method!=='vlm'?'annotation':
         Object.keys(CLOUD_SCORERS).find(key=>CLOUD_SCORERS[key].profile===profile)||'vlm';
     const vlmName=profile=>Object.values(CLOUD_SCORERS).find(item=>item.profile===profile)?.name||
@@ -281,11 +287,14 @@
                 const images=S.summary?.n_images||0;
                 host.textContent=[
                     'Model · '+state.model,
-                    'Nhà cung cấp · QwenCloud, khu vực '+(state.region_label||state.region),
+                    'Nhà cung cấp · '+state.provider_label,
+                    ...cloudPlace(state).map(row=>row.join(' · ')),
+                    state.provider_slug&&'Kiểm tra endpoint · '+(state.route_checked_at?
+                        'đạt lúc '+new Date(state.route_checked_at*1000).toLocaleTimeString('vi-VN'):'tự kiểm tra trước khi gửi ảnh'),
                     'Khóa API · '+(state.key_configured?'Đã cấu hình ở máy chủ':'Chưa cấu hình'),
                     'Ảnh và nhãn sẽ được gửi lên dịch vụ cloud. Mỗi lượt đều hỏi lại trước khi gửi.',
                     'Có thể phát sinh phí. Bộ này có '+images+' ảnh, ước tính tối đa '+usd(images*state.max_cost_per_image_usd,3)+'.',
-                    'Ngân sách · ước tính đã dùng '+usd(state.budget_used_usd,4)+' trên '+usd(state.budget_limit_usd),
+                    'Ngân sách · đã ghi '+usd(state.budget_used_usd,4)+' trên '+usd(state.budget_limit_usd),
                     'Thử nghiệm, chưa kiểm chứng.',
                     state.error,
                 ].filter(Boolean).join('\n');
@@ -1821,11 +1830,15 @@
         const cloud=Object.values(CLOUD_SCORERS).some(item=>item.profile===r.vlm_profile);
         if(compute.prompt_tokens!=null)rows.push(['Token đầu vào',value(compute.prompt_tokens)],['Token đầu ra',value(compute.completion_tokens||0)],
             ['Tổng token',value(compute.prompt_tokens+(compute.completion_tokens||0))]);
+        if(compute.reasoning_tokens)rows.push(['Trong đó suy luận',value(compute.reasoning_tokens)]);
+        if(cloud&&compute.provider)rows.push(['Nơi xử lý ảnh',compute.provider]);
+        if(cloud&&compute.cost_usd!=null)rows.push(['Chi phí OpenRouter báo',usd(compute.cost_usd)]);
         if(cloud&&compute.estimated_cost_usd!=null)rows.push(['Chi phí ước tính',usd(compute.estimated_cost_usd)]);
         for(const [name,amount] of rows)host.append(el('dt',name),el('dd',amount));
         if(!cloud)return;
         const note=compute.cost_unknown?'Chưa rõ chi phí của lần gọi này. Cần đối soát trước khi chấm tiếp.':
             compute.cache_hit?'Đọc từ kết quả đã lưu. Không gọi API, không thêm chi phí.':
+            compute.cost_usd!=null?'Số OpenRouter báo là credit đã trừ. Số ước tính lấy từ token và đơn giá trong cấu hình.':
             compute.estimated_cost_usd!=null?'Tính từ số token và đơn giá trong cấu hình. Không phải số tiền đã trừ.':'';
         if(note)host.append(el('p',note,{class:'note'}));
     }
@@ -2370,7 +2383,7 @@
                 parts.push('Ảnh hiện tại · '+Math.floor(seconds/60)+' phút '+seconds%60+' giây');
             }
             if(job.not_run)parts.push(job.not_run+' ảnh chưa chạy');
-            if(job.usage?.total_tokens)parts.push(value(job.usage.total_tokens)+' token · ước tính '+usd(job.usage.estimated_cost_usd));
+            if(job.usage?.total_tokens)parts.push(value(job.usage.total_tokens)+' token · '+(job.usage.cost_usd!=null?'đã trừ '+usd(job.usage.cost_usd):'ước tính '+usd(job.usage.estimated_cost_usd)));
             if(job.usage?.cost_unknown)parts.push('có yêu cầu chưa rõ chi phí');
         }
         if(job.status==='queued')parts.push('Vị trí '+(job.position ?? '—'));
@@ -2519,9 +2532,9 @@
             if(scoringChoice[4]&&scoringChoice[4]!==status.run)throw Error('Đây là phiên cũ. Chọn cấu hình hiện tại để chấm.');
             if(status.requires_external_consent){
                 const accepted=await window.acvConfirm('Tôi có quyền gửi '+chosen.length+' ảnh và nhãn gốc của bộ '+S.summary.dataset.name+
-                    ' đến QwenCloud. Lượt này có thể phát sinh phí. Mỗi ảnh gửi một lần, hết ngân sách thì dừng.',
+                    ' đến '+status.provider_label+'. Lượt này có thể phát sinh phí. Mỗi ảnh gửi một lần, hết ngân sách thì dừng.',
                     {title:'Xác nhận gửi ảnh ra ngoài',okText:'Đồng ý gửi lượt này',safeFocus:true,details:[
-                        ['Model',status.model],['Khu vực',status.region_label||status.region],['Số ảnh',chosen.length],
+                        ['Model',status.model],...cloudPlace(status),['Số ảnh',chosen.length],
                         ['Ước tính tối đa',usd(chosen.length*status.max_cost_per_image_usd,3)],
                         ['Ngân sách còn',usd(Math.max(0,status.budget_limit_usd-status.budget_used_usd),4)],
                     ]});

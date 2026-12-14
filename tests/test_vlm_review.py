@@ -71,6 +71,7 @@ def setup(roles, monkeypatch):  # noqa: F811 - pytest fixture
     cfg["enabled"] = True
     ds._write(path, cfg)
     monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     requests = []
 
     def post(url, **kwargs):
@@ -237,7 +238,6 @@ def test_fail_closed(setup, kind, attempts):
 
 def test_old_cloud_profile_cannot_score(setup):
     s = setup
-    assert "openrouter" not in {p["provider"] for p in s.cfg["profiles"].values()}
     assert vc.status(s.root, "web_8b")["error_code"] == "VLM_PROFILE_INVALID"
     with pytest.raises(ds.AR.ReviewError):
         score(s, vlm_profile="web_8b", external_consent=True)

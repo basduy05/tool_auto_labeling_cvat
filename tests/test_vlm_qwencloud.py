@@ -14,6 +14,7 @@ from test_vlm_review import XML, setup  # noqa: F401
 
 from autocvat.services import ace_dataset as ds
 from autocvat.services import vlm_client as vc
+from autocvat.services import vlm_cloud
 from autocvat.services import vlm_dense as dense
 from autocvat.services import vlm_qwencloud as qc
 from autocvat.services import vlm_schema as schema
@@ -77,7 +78,7 @@ def cloud(setup, monkeypatch):  # noqa: F811 - pytest fixture
         return result
 
     http = httpx.Client(transport=httpx.MockTransport(handler), trust_env=False, follow_redirects=False)
-    monkeypatch.setattr(qc, "client", lambda: http)
+    monkeypatch.setattr(vlm_cloud, "client", lambda: http)
     monkeypatch.setenv(qc.KEY_ENV, KEY)
     return s
 
@@ -237,12 +238,12 @@ def test_large_image_is_recompressed_but_not_resized(monkeypatch):
     Image.effect_noise((900, 700), 90).convert("RGB").save(buf, "JPEG", quality=95)
     original = buf.getvalue()
     assert qc.fit_image(original, (900, 700)) is original
-    monkeypatch.setattr(qc, "DATA_URI_LIMIT", len(original) * 4 // 3 - 2000)
+    monkeypatch.setattr(vlm_cloud, "DATA_URI_LIMIT", len(original) * 4 // 3 - 2000)
     smaller = qc.fit_image(original, (900, 700))
     assert len(smaller) < len(original)
     with Image.open(io.BytesIO(smaller)) as frame:
         assert frame.size == (900, 700)
-    monkeypatch.setattr(qc, "DATA_URI_LIMIT", 5000)
+    monkeypatch.setattr(vlm_cloud, "DATA_URI_LIMIT", 5000)
     with pytest.raises(ds.AR.ReviewError, match="10 MB"):
         qc.fit_image(original, (900, 700))
     with pytest.raises(ds.AR.ReviewError):
@@ -284,7 +285,7 @@ def test_http_errors_never_retry(cloud, status, error, code, nested):
     assert r["decision"]["route"] is None and r["decision"]["image"]["quality_score"] is None
     assert not r["decision"]["allowed_routes"]["Full"] and not r["missing_candidates"]
     # A refusal costs nothing. A server fault may have cost something, so it stays held.
-    assert qc.spent(s.root)[1] == (1 if status >= 500 else 0)
+    assert qc.LEDGER.spent(s.root)[1] == (1 if status >= 500 else 0)
 
 
 @pytest.mark.parametrize(
@@ -302,13 +303,13 @@ def test_lost_connection_never_resends(cloud, failure, code, held):
     s.reply = lambda: failure
     r = score(s)
     assert len(s.sent) == 1 and r["stages"]["scoring"]["code"] == code
-    assert qc.spent(s.root)[1] == held
+    assert qc.LEDGER.spent(s.root)[1] == held
     if held:
         # An unknown charge blocks the next image until someone settles it.
         with pytest.raises(ds.AR.ReviewError) as blocked:
             score(s)
         assert blocked.value.code == "VLM_COST_UNKNOWN" and len(s.sent) == 1
-        assert qc.reconcile(s.root) == 1 and qc.spent(s.root)[0] > 0
+        assert qc.LEDGER.reconcile(s.root) == 1 and qc.LEDGER.spent(s.root)[0] > 0
         assert vc.status(s.root, NAME)["ready"]
 
 
@@ -332,7 +333,7 @@ def test_bad_content_is_a_failure_and_still_counts_tokens(cloud, content, finish
     r = score(s)
     assert len(s.sent) == 1 and r["stages"]["scoring"]["code"] == code
     assert r["decision"]["route"] is None and r["decision"]["image"]["quality_score"] is None
-    assert r["compute"]["total_tokens"] == 3000 and qc.spent(s.root)[0] == pytest.approx(0.00077)
+    assert r["compute"]["total_tokens"] == 3000 and qc.LEDGER.spent(s.root)[0] == pytest.approx(0.00077)
 
 
 @pytest.mark.parametrize(
@@ -349,7 +350,7 @@ def test_bad_content_is_a_failure_and_still_counts_tokens(cloud, content, finish
     ],
 )
 def test_403_names_the_documented_cause_without_provider_text(error, hint):
-    message = qc._failure(403, {"error": error})[1]
+    message = qc.failure(403, {"error": error})[1]
     assert hint in message and "private-echo" not in message
 
 
@@ -528,7 +529,7 @@ def test_cost_comes_from_usage_and_cache_is_free(cloud):
     assert tokens == [2000, 1000, 3000] and "cost_usd" not in compute
     again = score(s)
     assert again["cache_hit"] and again["result_id"] == first["result_id"] and len(s.sent) == 1
-    used, pending = qc.spent(s.root)
+    used, pending = qc.LEDGER.spent(s.root)
     assert used == pytest.approx(expected, abs=1e-8) and not pending
 
 
@@ -571,13 +572,14 @@ def test_reservation_covers_the_real_cost_and_is_released(cloud):
     held = []
 
     def look():
-        held.append(qc.spent(s.root))
+        held.append(qc.LEDGER.spent(s.root))
         return reply(GOOD)
 
     s.reply = look
     score(s)
-    used, pending = qc.spent(s.root)
-    assert held[0][1] == 1 and held[0][0] > used and not pending
+    used, pending = qc.LEDGER.spent(s.root)
+    # On its way, the amount is held but not called unknown.
+    assert held[0][0] > used and not held[0][1] and not pending
 
 
 def test_answer_without_usage_is_kept_but_blocks_the_next(cloud):
@@ -667,7 +669,7 @@ def test_scoring_writes_nothing_to_cvat(cloud, monkeypatch):
     assert [str(r.url) for r in cloud.sent] == [URL]
 
 
-def run_jobs(s, monkeypatch, count, reply_for):
+def run_jobs(s, monkeypatch, count, reply_for, profile=NAME):
     images = []
     for i in range(count):
         stream = io.BytesIO()
@@ -682,7 +684,7 @@ def run_jobs(s, monkeypatch, count, reply_for):
     async def exercise():
         queue = ScoringQueue(s.root, asyncio.to_thread)
         monkeypatch.setattr(queue, "_write", lambda *args: None)
-        options = dict(source="annotation", scoring_method="vlm", vlm_profile=NAME)
+        options = dict(source="annotation", scoring_method="vlm", vlm_profile=profile)
         with pytest.raises(ds.AR.ReviewError):
             await queue.submit(user, did, None, options)  # No consent
         options["external_consent"] = True
@@ -721,13 +723,13 @@ def test_job_stops_when_the_account_or_cost_is_unsafe(cloud, monkeypatch, bad, s
 
 
 def test_budget_tool_settles_without_the_api(cloud, monkeypatch):
-    from tools import qwencloud_budget
+    from tools import vlm_budget
 
     s = cloud
     s.reply = lambda: httpx.ReadTimeout("x")
     score(s)
-    monkeypatch.setattr(qwencloud_budget, "ROOT", s.root)
-    monkeypatch.setattr(qwencloud_budget.sys, "argv", ["tool", "--usd", "0.001"])
-    monkeypatch.setattr(qwencloud_budget.sys, "stdout", io.TextIOWrapper(io.BytesIO()))
-    qwencloud_budget.main()
-    assert qc.spent(s.root) == (0.001, 0) and len(s.sent) == 1
+    monkeypatch.setattr(vlm_budget, "ROOT", s.root)
+    monkeypatch.setattr(vlm_budget.sys, "argv", ["tool", "--provider", "qwencloud", "--usd", "0.001"])
+    monkeypatch.setattr(vlm_budget.sys, "stdout", io.TextIOWrapper(io.BytesIO()))
+    vlm_budget.main()
+    assert qc.LEDGER.spent(s.root) == (0.001, 0) and len(s.sent) == 1

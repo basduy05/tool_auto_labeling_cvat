@@ -10,12 +10,12 @@ from threading import Lock
 
 import httpx
 
-from autocvat.services import vlm_qwencloud, vlm_schema
+from autocvat.services import vlm_cloud, vlm_openrouter, vlm_qwencloud, vlm_schema
 from autocvat.services.ace_review import ReviewError
 
 URL = {"ollama": "http://127.0.0.1:11434/api/chat"}
 # A cloud provider needs consent per run and its own budget. Add new ones here with the same functions.
-CLOUD = {vlm_qwencloud.PROVIDER: vlm_qwencloud}
+CLOUD = {module.PROVIDER: module for module in (vlm_openrouter, vlm_qwencloud)}
 _SLOT = Lock()
 _TESTED = set()
 _CONNECTED = set()
@@ -62,6 +62,7 @@ STOP_JOB = frozenset(
         "VLM_ACCESS_DENIED",
         "VLM_REQUEST_REJECTED",
         "VLM_NETWORK",
+        "VLM_ROUTE_UNAVAILABLE",
     )
 )
 
@@ -210,7 +211,7 @@ def status(root, profile=None):
             raise ReviewError(409, "VLM_DISABLED", label(cfg) + " đang tắt trong cấu hình máy chủ.")
         if cloud:
             cloud.api_key()
-            cloud.check_budget(
+            cloud.LEDGER.check(
                 cfg, out["budget_used_usd"], out["pending_charges"], out["max_cost_per_image_usd"]
             )
         out.update(configured=True, ready=True)
@@ -332,8 +333,12 @@ def review(root, cfg, system, labels, jpeg, size, validate, guard, compute):
     cloud = CLOUD.get(cfg["provider"])
     if not cloud:
         return request(root, cfg, payload(cfg, system, labels, jpeg), validate, guard, compute)
-    data = cloud.payload(cfg, system, labels, cloud.fit_image(jpeg, size))
-    result = cloud.request(root, cfg, data, size, validate, guard, compute)
+    with vlm_cloud.claim(digest([cfg["run"], labels, hashlib.sha256(jpeg).hexdigest()])):
+        guard()
+        data = cloud.payload(cfg, system, labels, cloud.fit_image(jpeg, size))
+        result = vlm_cloud.send(
+            cloud, root, cfg, data, cloud.quote(cfg, data, size), validate, guard, compute
+        )
     if not usable(result):
         raise ReviewError(
             503, "VLM_INVALID_RESPONSE", "Qwen không trả kết luận hợp lệ cho nhãn nào. Bạn có thể tự chấm lại."

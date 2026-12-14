@@ -27,7 +27,47 @@ Trong **Bộ chấm**, chọn **Qwen3-VL Local** và **Ollama · 4B · Quét the
 
 PAL5 vẫn là mặc định. Qwen3-VL đang thử nghiệm, chưa kiểm chứng. Tỷ lệ giữ nguyên chỉ tính trên các box có kết luận. Công sửa là số thao tác gợi ý trên nhãn gốc. Không tự chọn Full hay Manual. Khi lỗi hãy xem `scratch/autocvat_server.log` và trạng thái [Ollama](http://127.0.0.1:11434/api/tags).
 
-Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trình Studio, bật ba cấu hình Ollama cục bộ. Qwen3.8-Flash chỉ dùng được khi đã đặt khóa API. Để tắt Qwen, lưu nháp, dừng phiên Studio local và dùng lệnh khởi động thường với `enabled=false` trong `configs/vlm_review_v1.json`. Các phiên đã lưu vẫn đọc được. Cấu hình OpenRouter cũ (`web_8b`) đã được gỡ. Phiên cũ của nó vẫn xem được, không chấm thêm được.
+Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trình Studio, bật ba cấu hình Ollama cục bộ. Qwen3.8-Flash chỉ dùng được khi đã đặt khóa API. Để tắt Qwen, lưu nháp, dừng phiên Studio local và dùng lệnh khởi động thường với `enabled=false` trong `configs/vlm_review_v1.json`. Các phiên đã lưu vẫn đọc được. Cấu hình OpenRouter cũ (`web_8b`) đã được gỡ, `openrouter_38_flash` là cấu hình riêng. Phiên cũ của nó vẫn xem được, không chấm thêm được.
+
+## Chấm bằng Qwen3.8-Flash qua OpenRouter
+
+Bộ chấm này gửi ảnh và nhãn gốc đến OpenRouter. OpenRouter chuyển tiếp tới một endpoint cố định là `featherless/fp8`, nơi xử lý ảnh. Studio không biết endpoint đặt ở quốc gia nào. PAL5 vẫn là mặc định.
+
+### Đặt khóa API trên Windows
+
+Tạo khóa tại trang [OpenRouter Keys](https://openrouter.ai/settings/keys). Nên đặt hạn mức chi tiêu cho khóa. Lệnh sau hỏi khóa, che ký tự và chỉ giữ khóa cho lần chạy Studio này.
+
+```powershell
+$env:OPENROUTER_API_KEY = (New-Object Net.NetworkCredential('', (Read-Host "Dan khoa OpenRouter" -AsSecureString))).Password
+```
+
+```powershell
+python tools/start_ace_web.py --restart
+```
+
+Khóa chỉ nằm trong biến môi trường của máy chủ. Không dán khóa vào chat, issue hoặc tệp được commit.
+
+### Chấm ảnh
+
+1. Mở **Bộ chấm**, chọn **Qwen3.8-Flash API (OpenRouter)** rồi **Lưu cấu hình**. Bước này không gọi mạng.
+2. Chọn **Chấm điểm → Ảnh đang mở** để thử một ảnh.
+3. Kiểm tra số ảnh, endpoint, mức phí tối đa rồi xác nhận.
+
+Trước khi gửi ảnh, Studio đọc danh sách công khai của OpenRouter. Lần đọc này không kèm khóa hay ảnh và dùng lại trong 10 phút. Ảnh chỉ được gửi nếu endpoint vẫn cam kết Zero Data Retention, nhận ảnh, hỗ trợ đủ tham số và không đắt hơn cấu hình. Nếu không đạt, Studio báo điều kiện còn thiếu và giữ ảnh ở máy.
+
+Mỗi ảnh là một yêu cầu chấm. Studio không gửi lại, không đổi endpoint hay model. Endpoint này không có chế độ JSON nên cấu trúc được yêu cầu trong prompt và kiểm tra ở máy chủ. Suy luận được tắt bằng `reasoning.enabled: false`. Nếu OpenRouter vẫn báo token suy luận, bảng kết quả hiện số đó.
+
+### Chi phí
+
+Bảng kết quả hiện riêng số OpenRouter báo đã trừ và số ước tính. Ngân sách chỉ cộng số OpenRouter báo. Nếu phản hồi thiếu số này, khoản dự phòng được giữ và lượt chấm dừng đến khi đối soát:
+
+```powershell
+python tools/vlm_budget.py
+```
+
+Thêm `--provider openrouter --usd 0.001` để ghi số đã tra trên trang OpenRouter, hoặc `--provider openrouter --accept-max` để ghi mức cao nhất. Lệnh này không gọi API.
+
+Cấu hình nằm ở `openrouter_38_flash` trong `configs/vlm_review_v1.json`. `json_mode` nhận `prompt` hoặc `json_object`. Chỉ dùng `json_object` với endpoint liệt kê `response_format`.
 
 ## Chấm bằng Qwen3.8-Flash qua API QwenCloud
 
@@ -67,10 +107,10 @@ Qwen liệt kê mọi vật thể nó thấy trước, sau đó mới xét nhãn
 Trước mỗi ảnh, Studio giữ chỗ mức phí cao nhất có thể. Nếu không đủ ngân sách, ảnh không được gửi. Khi quá hạn, mất kết nối hoặc máy chủ QwenCloud lỗi, chi phí không rõ nên lượt chấm dừng. Tra khoản đó trên trang QwenCloud rồi đối soát:
 
 ```powershell
-python tools/qwencloud_budget.py
+python tools/vlm_budget.py
 ```
 
-Thêm `--usd 0.001` để ghi số tiền đã tra, hoặc `--accept-max` để ghi mức cao nhất. Lệnh này không gọi API.
+Thêm `--provider qwencloud --usd 0.001` để ghi số tiền đã tra, hoặc `--provider qwencloud --accept-max` để ghi mức cao nhất. Lệnh này không gọi API.
 
 Nếu phản hồi bị cắt vì hết token, tăng `max_tokens` rồi tự chấm lại. Ảnh sau mã hóa không được vượt 10 MB. Studio chỉ giảm chất lượng JPEG khi vượt mức này, không thu nhỏ ảnh.
 

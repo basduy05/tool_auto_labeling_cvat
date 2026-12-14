@@ -16,12 +16,14 @@ ACTIVE = {"queued", "running", "cancelling"}
 log = logging.getLogger(__name__)
 
 
+USAGE = ("prompt_tokens", "completion_tokens", "total_tokens", "estimated_cost_usd", "cost_usd", "cost_unknown")
+
+
 def _usage(compute, cached=False):
-    """Tokens and estimated cost of this run. A cached result spends nothing."""
+    """Tokens and cost of this run. A cached result spends nothing."""
     if cached:
         return {}
-    names = ("prompt_tokens", "completion_tokens", "total_tokens", "estimated_cost_usd", "cost_unknown")
-    return {name: compute[name] for name in names if compute.get(name) is not None}
+    return {name: compute[name] for name in USAGE if compute.get(name) is not None}
 
 
 class ScoringQueue:
@@ -77,6 +79,14 @@ class ScoringQueue:
 
     async def submit(self, owner, dataset_id, ids, options, *, session_guard=None):
         settings = await self.call(self._metadata, dataset_id, ids, options)
+        if is_cloud(settings.get("provider")):
+            # A repeated click or a reloaded page must not pay for the same images twice.
+            wanted = {image["id"] for image in settings["images"]}
+            for other in self.jobs.values():
+                if (other["status"] in ACTIVE and other["dataset_id"] == dataset_id
+                        and other.get("vlm_run") == settings["vlm_run"] and other["source"] == settings["source"]
+                        and wanted & {image["id"] for image in other["images"]}):
+                    raise AR.ReviewError(409, "VLM_BUSY", "Ảnh trong lượt này đang được chấm. Chờ lượt trước xong.")
         job_id = secrets.token_hex(12)
         now = time.time()
         visit_id = owner.get("visit_id", "")
@@ -90,9 +100,13 @@ class ScoringQueue:
             "visit_id": visit_id, "session_id": session_id, "track": track,
             "action": "Chấm điểm ảnh" if options.get("scope") == "current" else "Chấm toàn bộ",
         }
-        await self.call(self._write, job_id, "create", {k: v for k, v in job.items() if k != "results"})
+        self.jobs[job_id] = job  # Listed before the first await, so a simultaneous copy is refused.
+        try:
+            await self.call(self._write, job_id, "create", {k: v for k, v in job.items() if k != "results"})
+        except BaseException:
+            self.jobs.pop(job_id, None)
+            raise
         # Each task keeps the submitting request's context for ZeroGPU.
-        self.jobs[job_id] = job
         self.tasks[job_id] = asyncio.create_task(self._run(job, session_guard))
         self._prune(now)
         updates.publish("scoring_queue")
@@ -295,7 +309,7 @@ class ScoringQueue:
             data["position"] = ids.index(job["id"]) + 1 if job["id"] in ids else None
         if totals := [row["usage"] for row in job["results"] if row.get("usage")]:
             data["usage"] = {name: sum(row.get(name, 0) for row in totals)
-                             for name in ("prompt_tokens", "completion_tokens", "total_tokens", "estimated_cost_usd", "cost_unknown")}
+                             for name in USAGE if name != "cost_usd" or any(name in row for row in totals)}
         if detail:
             results = {item["id"]: item for item in job["results"]}
             data["images"] = [results.get(item["id"], item) for item in job["images"]]

@@ -99,7 +99,7 @@ jobs:
         run: >-
           python -m pytest -q tests/contract tests/test_pal_data_contract.py
           tests/test_correction_counts.py
-          tests/test_vlm_review.py tests/test_vlm_qwencloud.py tests/test_annotation_clc.py tests/test_annotation_review.py tests/test_annotation_reference.py tests/test_annotation_classes.py tests/test_prelabel_roles.py tests/test_ace_xml.py tests/test_ace_upload_flow.py tests/test_ace_review_ops.py tests/test_ace_ops_route.py
+          tests/test_vlm_review.py tests/test_vlm_qwencloud.py tests/test_vlm_openrouter.py tests/test_annotation_clc.py tests/test_annotation_review.py tests/test_annotation_reference.py tests/test_annotation_classes.py tests/test_prelabel_roles.py tests/test_ace_xml.py tests/test_ace_upload_flow.py tests/test_ace_review_ops.py tests/test_ace_ops_route.py
           tests/test_web_review_approval.py tests/test_ace_web_parity.py tests/test_effort_level.py tests/test_effort_sort.py
           tests/test_ace_runtime_install.py tests/test_deploy_access.py tests/test_deploy_bootstrap.py
           tests/test_ace_suggestions.py tests/test_cvat_transfer_review.py tests/test_cvat_connection.py

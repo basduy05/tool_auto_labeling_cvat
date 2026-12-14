@@ -319,6 +319,7 @@ def process(root, cfg, image, annotation, data, *, guard, cache=None, rules=True
         prompt_hash=http.digest(system),
         supported_classes=cfg["classes"],
         region=cfg.get("region"),
+        provider_slug=cfg.get("provider_slug"),
         revision=cfg.get("revision"),
     )
     compute = {"attempts": 0, "cache_hit": False}
@@ -369,6 +370,8 @@ def process(root, cfg, image, annotation, data, *, guard, cache=None, rules=True
                 "VLM_DISABLED",
                 "VLM_DRAFT_EXISTS",
                 "VLM_KEY_MISSING",
+                "VLM_ROUTE_UNAVAILABLE",
+                "VLM_BUSY",
                 "VLM_CONSENT_REQUIRED",
             ):
                 raise
