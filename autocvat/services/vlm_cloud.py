@@ -302,13 +302,19 @@ def send(provider, root, cfg, data, amount, validate, guard, compute):
             "VLM_TRUNCATED",
             f"Phản hồi bị cắt ở {cfg['max_tokens']} token. Chưa thể kết luận. Tăng max_tokens rồi tự chấm lại.",
         )
+    # The reply itself can echo the labels, so only the kind of fault and its length are reported.
+    fault = "Qwen không trả nội dung"
     try:
-        if finish != "stop" or not isinstance(content, str):
+        if finish != "stop" or not isinstance(content, str) or not content.strip():
             raise ValueError()
-        result = validate(read_json(content))
+        fault = "Qwen trả JSON không hợp lệ"
+        parsed = read_json(content)
+        fault = "Qwen trả lời thiếu phần bắt buộc"
+        result = validate(parsed)
     except (KeyError, ValueError, TypeError, AttributeError, RecursionError):
+        length = f" (viết {tokens[1]} token rồi dừng)" if tokens else ""
         raise ReviewError(
-            503, "VLM_INVALID_RESPONSE", "Qwen trả JSON không hợp lệ. Không gọi lại. Bạn có thể tự chấm lại."
+            503, "VLM_INVALID_RESPONSE", f"{fault}{length}. Không gọi lại. Bạn có thể tự chấm lại."
         ) from None
     result["near_limit"] = bool(tokens and tokens[1] >= 0.9 * cfg["max_tokens"])
     return result

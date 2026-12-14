@@ -471,6 +471,18 @@ def test_bad_content_fails_once_and_still_records_the_charge(cloud, content, fin
     assert orr.LEDGER.spent(s.root) == (pytest.approx(0.0007), 0)
 
 
+@pytest.mark.parametrize(
+    "content,fault",
+    [("", "không trả nội dung"), ('{"objects": [', "JSON không hợp lệ"), ({"objects": []}, "thiếu phần bắt buộc")],
+)
+def test_bad_reply_names_its_fault_and_length(cloud, content, fault):
+    cloud.reply = lambda: reply(content, usage=(2499, 113))
+    r = score(cloud)
+    message = r["stages"]["scoring"]["message"]
+    assert code_of(r) == "VLM_INVALID_RESPONSE" and fault in message and "113 token" in message
+    assert len(cloud.sent) == 1
+
+
 def test_partial_reply_gets_no_score_or_full_route(cloud):
     cloud.reply = lambda: reply(PARTIAL)
     r = score(cloud)
