@@ -134,7 +134,7 @@ def generate_pal5(rt, data, image, image_id, *, loader=None):
 def generate(rt, data, image, image_id, pipeline, *, loader=None, store=None, **options):
     if pipeline == 'yolo11s_vlm':
         if not options.get("cfg"):
-            raise ValueError("Qwen3-VL cần phiên Studio có cấu hình hợp lệ.")
+            raise ValueError("Qwen cần phiên Studio có cấu hình hợp lệ.")
         return generate_and_vlm(rt, data, image, loader=loader, store=store, **options)
     if pipeline == 'pal5_prelabel':
         return generate_pal5(rt,data,image,image_id,loader=loader)

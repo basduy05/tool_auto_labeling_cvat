@@ -8,7 +8,7 @@ from traceback import extract_tb
 
 _CREDENTIAL = re.compile(
     r"(?i)data:image/[^;]+;base64,[A-Za-z0-9+/=]+|[A-Za-z0-9+/]{120,}={0,2}|"
-    r"\bsk-or-[\w-]+|\bopenrouter_api_key\s*[:=]\s*\S+|"
+    r"\bsk-[\w-]{6,}|\b(?:openrouter|dashscope)_api_key\s*[:=]\s*\S+|"
     r"\bauthorization\s*[:=]\s*(?:bearer|basic)\s+\S+|\b(?:bearer|basic)\s+[^\s,;]+|"
     r"\b(token|password|passwd|secret|api[_-]?key|authorization|cookie)\s*[:=]\s*(?:\"[^\"]*\"|'[^']*'|[^\s,;]+)|"
     r"\b(?:hf_|ghp_|gho_|github_pat_)[\w-]+",

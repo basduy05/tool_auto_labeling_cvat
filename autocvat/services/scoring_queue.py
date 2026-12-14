@@ -9,10 +9,19 @@ from collections.abc import Mapping
 from autocvat.services import ace_dataset as DS, ace_review as AR, landing_core as LC, landing_updates as updates
 from autocvat.services.detector_execution import request_device
 from autocvat.services.scoring_diagnostics import clean_diagnostics, exception_diagnostics, safe_text
+from autocvat.services.vlm_client import STOP_JOB, is_cloud
 
 QUEUE_LOG = "autocvat_qr:scoring_queue"
 ACTIVE = {"queued", "running", "cancelling"}
 log = logging.getLogger(__name__)
+
+
+def _usage(compute, cached=False):
+    """Tokens and estimated cost of this run. A cached result spends nothing."""
+    if cached:
+        return {}
+    names = ("prompt_tokens", "completion_tokens", "total_tokens", "estimated_cost_usd", "cost_unknown")
+    return {name: compute[name] for name in names if compute.get(name) is not None}
 
 
 class ScoringQueue:
@@ -47,7 +56,7 @@ class ScoringQueue:
                          provider=cfg["provider"],prompt_version=cfg["prompt_version"],
                          schema_version=cfg["schema_version"],coordinate_version=cfg["coordinate_version"])
             if dataset.get("owner") and dataset["owner"] != DS.review_actor.get():
-                raise AR.ReviewError(403,"VLM_OWNER","Chỉ chủ bộ dữ liệu được chấm bằng Qwen3-VL.")
+                raise AR.ReviewError(403,"VLM_OWNER","Chỉ chủ bộ dữ liệu được chấm bằng Qwen.")
         elif source == "detector":
             try:
                 pipeline = prelabel_roles.mode(AR.runtime_for(self.root, profile), pipeline)
@@ -59,7 +68,7 @@ class ScoringQueue:
             model = {"annotation": "PAL5 · đối chiếu ảnh và nhãn", "reference": "YOLOv8m · đối chiếu nhãn",
                      "clc": "CLC · annotation đã có"}.get(method, method)
         if extra:
-            model = ("YOLO11s → " if pipeline else "") + "Qwen3-VL · " + cfg["profile"] + " · thử nghiệm, chưa kiểm chứng"
+            model = ("YOLO11s → " if pipeline else "") + vc.label(cfg) + " · thử nghiệm, chưa kiểm chứng"
         return {
             **extra, "dataset_id": dataset_id, "dataset": dataset.get("name") or dataset_id, "profile": profile,
             "source": source, "scoring_method": method, "prelabel_pipeline": pipeline, "model": model,
@@ -118,7 +127,7 @@ class ScoringQueue:
             extra = {}
             if job["scoring_method"] == "vlm":
                 extra = dict(vlm_profile=job["vlm_profile"],vlm_run=job["vlm_run"],session_guard=session_guard,
-                             external_consent=job["provider"]=="openrouter",cancelled=lambda:job["status"]!="running")
+                             external_consent=is_cloud(job["provider"]),cancelled=lambda:job["status"]!="running")
             return DS.process_item(self.root, job["dataset_id"], image["id"], job["source"],
                                    scoring_method=job["scoring_method"], prelabel_pipeline=job["prelabel_pipeline"],**extra)
         finally:
@@ -184,10 +193,14 @@ class ScoringQueue:
                         if job["scoring_method"]=="vlm":
                             entry.update(result_id=result["result_id"],compute=compute,cache_hit=result.get("cache_hit",False),
                                          assessed=result["decision"]["image"]["n_scored"],kept=result["decision"]["image"]["n_keep"])
+                            if usage := _usage(compute,result.get("cache_hit") or compute.get("cache_hit")):
+                                entry["usage"] = usage
                     except AR.ReviewError as error:
                         diagnostic = {**exception_diagnostics(error), "http_status": error.status}
                         entry = {**image, "status": "error", "stage": execution["stage"],
                                  "error_code": error.code, "detail": safe_text(str(error), 800)}
+                        if usage := _usage(getattr(error, "compute", {})):
+                            entry["usage"] = usage
                     except Exception as error:
                         diagnostic = exception_diagnostics(error)
                         log.error("Scoring failed for %s (%s) at %s: %s: %s [%s]",
@@ -209,9 +222,7 @@ class ScoringQueue:
                     job["unscored"] += entry["status"] == "unscored"
                     job["elapsed_ms"] += entry["elapsed_ms"]
                     await self._journal(job, "image", entry)
-                    if job["scoring_method"] == "vlm" and entry.get("error_code") in (
-                        "SESSION_ENDED","VLM_DISABLED","VLM_CANCELLED","VLM_UNAVAILABLE","VLM_TIMEOUT",
-                        "VLM_COST_UNKNOWN","VLM_BUDGET_EXHAUSTED","VLM_PROFILE_INVALID","VLM_OWNER","DS_STALE_INPUT"):
+                    if job["scoring_method"] == "vlm" and entry.get("error_code") in STOP_JOB:
                         break
                 status = "cancelled" if job["status"] == "cancelling" else (
                     "failed" if job["failed"] == job["total"] else "partial" if job["failed"] else "completed")
@@ -282,6 +293,9 @@ class ScoringQueue:
         if job["status"] == "queued":
             ids = [item["id"] for item in self.jobs.values() if item["status"] == "queued"]
             data["position"] = ids.index(job["id"]) + 1 if job["id"] in ids else None
+        if totals := [row["usage"] for row in job["results"] if row.get("usage")]:
+            data["usage"] = {name: sum(row.get(name, 0) for row in totals)
+                             for name in ("prompt_tokens", "completion_tokens", "total_tokens", "estimated_cost_usd", "cost_unknown")}
         if detail:
             results = {item["id"]: item for item in job["results"]}
             data["images"] = [results.get(item["id"], item) for item in job["images"]]
@@ -322,8 +336,9 @@ class ScoringQueue:
             scores = [row["quality_score"] for row in job["results"] if row.get("quality_score") is not None]
             quality = round(sum(scores) / len(scores), 1) if scores else None
             if job.get("scoring_method") == "vlm":
-                n = sum(row.get("assessed",0) for row in job["results"])
-                quality = round(100*sum(row.get("kept",0) for row in job["results"])/n,1) if n else None
+                complete = [row for row in job["results"] if row["status"] == "ok"]
+                n = sum(row.get("assessed",0) for row in complete)
+                quality = round(100*sum(row.get("kept",0) for row in complete)/n,1) if n else None
             rows.append({"status": job["status"], "finished_at": job["finished_at"], "elapsed_ms": job["elapsed_ms"],
                          "total": job["total"], "scored": job["done"] - job["failed"] - job["unscored"],
                          "quality_score":quality, "scoring_method":job.get("scoring_method"), "vlm_run":job.get("vlm_run"),

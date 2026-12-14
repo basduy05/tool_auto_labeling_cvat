@@ -2630,5 +2630,9 @@ button.profile-presence[inert] { display: none; }
 }
 
 #vlm-settings:not([hidden]) { display:grid; gap:8px; }
-#vlm-status { max-width:300px; margin:0; line-height:1.5; }
+#vlm-status { max-width:300px; margin:0; line-height:1.5; white-space:pre-line; }
+.vlm-usage:not([hidden]) { display:grid; grid-template-columns:1fr auto; gap:4px 12px; margin:12px 0 0; font-size:13px; }
+.vlm-usage dt { color:var(--muted); }
+.vlm-usage dd { margin:0; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+.vlm-usage p { grid-column:1/-1; margin:4px 0 0; }
 .scoring-config-panel { max-height: min(70vh, 520px); overflow-y:auto; min-width: 306px; }

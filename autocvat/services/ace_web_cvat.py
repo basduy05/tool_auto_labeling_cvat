@@ -104,7 +104,7 @@ def transfer(operation, root, dataset_id, body, client):
         run = body.get("vlm_run")
         d = DS.ds_dir(root,dataset_id)
         if not run or not body.get("vlm_profile"):
-            raise DS._err(409,"VLM_SELECT_SESSION","Chọn một phiên Qwen3-VL đã duyệt.")
+            raise DS._err(409,"VLM_SELECT_SESSION","Chọn một phiên Qwen đã duyệt.")
         DS._view_dir(d,"vlm",body["vlm_profile"],run)
     elif operation is CV.apply:
         plan_id = str(body.get("plan_id") or "")

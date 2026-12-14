@@ -5,17 +5,17 @@ Web và extension dùng chung backend, model và các quy tắc chấm. Bản we
 
 ## Chạy Qwen3-VL cục bộ trên Windows
 
-Mở `Start_Qwen_Local.bat` ở thư mục gốc. Trình khởi động dùng Ollama trong `scratch/ollama-local` hoặc trên PATH, tải `qwen3-vl:4b-instruct` nếu thiếu rồi mở [Studio](http://127.0.0.1:5001/studio). Cần Python có các thư viện của Studio và Ollama trên Windows. Lần đầu phải có mạng để tải model. Không cần khóa OpenRouter. Nếu cổng 5001 đã chạy một cấu hình khác, lưu nháp và dừng phiên đó trước khi mở lại.
+Mở `Start_Qwen_Local.bat` ở thư mục gốc. Trình khởi động dùng Ollama trong `scratch/ollama-local` hoặc trên PATH, tải `qwen3-vl:4b-instruct` nếu thiếu rồi mở [Studio](http://127.0.0.1:5001/studio). Cần Python có các thư viện của Studio và Ollama trên Windows. Lần đầu phải có mạng để tải model. Không cần khóa API. Nếu cổng 5001 đã chạy một cấu hình khác, lưu nháp và dừng phiên đó trước khi mở lại.
 
 1. Lần đầu trên máy chưa có tài khoản, tự đặt Admin key cho Studio. Đây là khóa đăng nhập cục bộ.
 2. Chọn demo **B · Chạng vạng** và mở ảnh **B04**. Bấm **Bộ chấm · PAL5** cạnh thanh chuyển ảnh.
-3. Chọn **Nhãn tải lên** để dùng XML của demo, **Qwen3-VL** và **Ollama · 4B · Quét theo lớp (1 lượt)**. Bấm **Lưu cấu hình**. Với ảnh không có nhãn, chọn **Pre-label** để YOLO11s tạo box.
+3. Chọn **Nhãn tải lên** để dùng XML của demo, **Qwen3-VL Local** và **Ollama · 4B · Quét theo lớp (1 lượt)**. Bấm **Lưu cấu hình**. Với ảnh không có nhãn, chọn **Pre-label** để YOLO11s tạo box.
 4. Chọn **Chấm điểm → Ảnh đang mở** trước khi thử cả bộ. Đợi kết quả, xem từng box, duyệt từng thay đổi lớp hoặc khung và kiểm tra vùng thiếu. Box chưa chắc cần quyết định giữ hay loại. Lưu nháp chỉ lưu vào Studio.
 5. Đổi bộ chấm bằng cùng menu. Để đọc lại phiên Qwen cũ, chọn đúng cấu hình và mã phiên trong **Phiên kết quả**. Trước khi gửi CVAT, kiểm tra tên bộ chấm, mã phiên, danh sách ảnh và số box.
 
 ### Tìm ảnh nghi thiếu vật thể
 
-Trong **Bộ chấm**, chọn **Qwen3-VL** và **Ollama · 4B · Quét theo lớp (1 lượt)**. Nếu đã chấm bằng phiên cũ, chọn **Phiên kết quả → Cấu hình hiện tại**, lưu cấu hình rồi chấm lại ảnh cần kiểm tra. Kết quả phiên trước vẫn mở được bằng mã phiên cũ.
+Trong **Bộ chấm**, chọn **Qwen3-VL Local** và **Ollama · 4B · Quét theo lớp (1 lượt)**. Nếu đã chấm bằng phiên cũ, chọn **Phiên kết quả → Cấu hình hiện tại**, lưu cấu hình rồi chấm lại ảnh cần kiểm tra. Kết quả phiên trước vẫn mở được bằng mã phiên cũ.
 
 - **Quét theo lớp (1 lượt)** gửi một ảnh và nhãn gốc trong một yêu cầu local. Qwen trả tọa độ cho từng nhóm cùng với kết luận cho các ID gốc. Giới hạn mỗi phản hồi là 16 xe máy, 36 ô tô, 16 người lái và 12 vật thể thuộc các lớp còn lại. Studio loại vùng trùng nhãn và chuỗi từ 5 box cùng lớp, cùng kích thước, chồng nhau và dịch đều. Bộ lọc có thể bỏ nhầm. Mọi vùng mới cần duyệt và không được tự thêm vào nháp.
 - **Cắt từng box (nhiều lượt)** cắt từng nhãn gốc và từng vùng nghi thiếu do YOLO11s tìm, ghép 6 ô vào một ảnh có đánh số. Qwen tự gọi tên vật mà không biết lớp đang ghi. Trùng lớp thì giữ nhãn hoặc xác nhận vùng. Khác lớp hoặc không thấy rõ thì ghi chưa chắc kèm tên Qwen nhận ra, không tự đề xuất sửa. Mỗi ảnh ghép mất khoảng 40 giây trên CPU, tối đa 16 vùng nghi thiếu mỗi ảnh. Cách này không đánh giá độ khít của khung.
@@ -27,7 +27,52 @@ Trong **Bộ chấm**, chọn **Qwen3-VL** và **Ollama · 4B · Quét theo lớ
 
 PAL5 vẫn là mặc định. Qwen3-VL đang thử nghiệm, chưa kiểm chứng. Tỷ lệ giữ nguyên chỉ tính trên các box có kết luận. Công sửa là số thao tác gợi ý trên nhãn gốc. Không tự chọn Full hay Manual. Khi lỗi hãy xem `scratch/autocvat_server.log` và trạng thái [Ollama](http://127.0.0.1:11434/api/tags).
 
-Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trình Studio, chỉ bật ba cấu hình Ollama cục bộ. Để tắt Qwen, lưu nháp, dừng phiên Studio local và dùng lệnh khởi động thường với `enabled=false` trong `configs/vlm_review_v1.json`. Các phiên đã lưu vẫn đọc được. Trên máy chủ khác, web_8b cần cấu hình riêng, đặt `provider_slug` và `OPENROUTER_API_KEY` trong môi trường backend, xác minh quy định dữ liệu, giới hạn chi phí và hỗ trợ schema trước khi bật. Không lưu khóa vào mã nguồn. Khi không xác định được phí, sổ SQLite giữ khoản dự phòng cho đến khi đối soát.
+Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trình Studio, bật ba cấu hình Ollama cục bộ. Qwen3.8-Flash chỉ dùng được khi đã đặt khóa API. Để tắt Qwen, lưu nháp, dừng phiên Studio local và dùng lệnh khởi động thường với `enabled=false` trong `configs/vlm_review_v1.json`. Các phiên đã lưu vẫn đọc được. Cấu hình OpenRouter cũ (`web_8b`) đã được gỡ. Phiên cũ của nó vẫn xem được, không chấm thêm được.
+
+## Chấm bằng Qwen3.8-Flash qua API QwenCloud
+
+Bộ chấm này gửi ảnh và nhãn gốc lên QwenCloud ở Singapore. Nó độc lập với PAL5 và Qwen3-VL Local, không cần Ollama. PAL5 vẫn là mặc định.
+
+### Đặt khóa API trên Windows
+
+Tạo khóa pay-as-you-go cho khu vực Singapore trên trang QwenCloud. Khóa Token Plan (`sk-sp-`) dùng địa chỉ khác nên không chạy với cấu hình này. Trong PowerShell, chạy hai lệnh sau rồi dán khóa khi được hỏi. Cách này không để khóa trong lịch sử lệnh.
+
+```powershell
+$k = Read-Host "Khoa QwenCloud"
+```
+
+```powershell
+[Environment]::SetEnvironmentVariable("DASHSCOPE_API_KEY", $k, "User"); Remove-Variable k
+```
+
+Mở cửa sổ PowerShell mới rồi khởi động lại Studio bằng `python tools/start_ace_web.py --restart`. Tiến trình đang chạy không tự nhận khóa mới. Để gỡ khóa, đặt biến thành `$null` bằng cùng lệnh.
+
+Khóa chỉ nằm trong biến môi trường của máy chủ. Studio không ghi khóa vào cấu hình, log, kết quả hay trình duyệt. Không dán khóa vào chat, issue hoặc tệp được commit.
+
+### Chấm ảnh
+
+1. Mở bộ dữ liệu, bấm **Bộ chấm**, chọn **Qwen3.8-Flash API (QwenCloud)** rồi **Lưu cấu hình**. Mở bảng này không gọi API.
+2. Chọn **Chấm điểm → Ảnh đang mở** để thử một ảnh trước.
+3. Kiểm tra số ảnh, mức phí ước tính tối đa và ngân sách còn lại, rồi xác nhận. Không xác nhận thì không có ảnh nào được gửi.
+4. Duyệt từng box và vùng nghi thiếu như với bộ chấm khác. Studio không tự sửa nhãn gốc và không tự ghi CVAT.
+
+Mỗi ảnh là đúng một yêu cầu HTTP. Yêu cầu đó vừa đánh giá mọi box vừa tìm vật thể thiếu. Studio không gửi lại khi lỗi, không gọi lần hai để sửa JSON và không chuyển sang model khác. Kết quả hợp lệ của cùng ảnh, nhãn và cấu hình được đọc lại mà không gọi API. Phản hồi thiếu nhãn được ghi là chưa đầy đủ, không có tỷ lệ giữ và không được lưu để dùng lại.
+
+Qwen liệt kê mọi vật thể nó thấy trước, sau đó mới xét nhãn. Studio so danh sách này với nhãn để tìm vùng thiếu, không dùng YOLO11s. Với nguồn **Pre-label**, YOLO11s chỉ tạo nhãn đầu vào.
+
+### Chi phí và ngân sách
+
+Đơn giá, ngân sách, `max_tokens` và thời gian chờ nằm ở `qwencloud_38_flash` trong `configs/vlm_review_v1.json`. Ngân sách mặc định là 1 USD, tính cộng dồn cho mọi lượt trên máy này. Chi phí hiển thị là ước tính từ số token và đơn giá, không phải số tiền QwenCloud đã trừ.
+
+Trước mỗi ảnh, Studio giữ chỗ mức phí cao nhất có thể. Nếu không đủ ngân sách, ảnh không được gửi. Khi quá hạn, mất kết nối hoặc máy chủ QwenCloud lỗi, chi phí không rõ nên lượt chấm dừng. Tra khoản đó trên trang QwenCloud rồi đối soát:
+
+```powershell
+python tools/qwencloud_budget.py
+```
+
+Thêm `--usd 0.001` để ghi số tiền đã tra, hoặc `--accept-max` để ghi mức cao nhất. Lệnh này không gọi API.
+
+Nếu phản hồi bị cắt vì hết token, tăng `max_tokens` rồi tự chấm lại. Ảnh sau mã hóa không được vượt 10 MB. Studio chỉ giảm chất lượng JPEG khi vượt mức này, không thu nhỏ ảnh.
 
 ## Khởi động
 

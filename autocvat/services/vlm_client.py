@@ -3,27 +3,19 @@
 import base64
 import hashlib
 import json
-import math
 import os
-import random
 import sqlite3
-import time
-from contextlib import closing
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from threading import Lock
 
 import httpx
 
-from autocvat.services import vlm_schema
+from autocvat.services import vlm_qwencloud, vlm_schema
 from autocvat.services.ace_review import ReviewError
-from autocvat.services.studio_storage import data_root
 
-URL = {
-    "ollama": "http://127.0.0.1:11434/api/chat",
-    "openrouter": "https://openrouter.ai/api/v1/chat/completions",
-}
+URL = {"ollama": "http://127.0.0.1:11434/api/chat"}
+# A cloud provider needs consent per run and its own budget. Add new ones here with the same functions.
+CLOUD = {vlm_qwencloud.PROVIDER: vlm_qwencloud}
 _SLOT = Lock()
 _TESTED = set()
 _CONNECTED = set()
@@ -36,6 +28,50 @@ def digest(obj):
 
 
 LOCAL_PROFILES = ("local_4b", "local_4b_deep", "local_4b_tiles")
+# These do not change an answer, so editing them must not open a new result session.
+OPERATIONAL = (
+    "enabled",
+    "active_profile",
+    "timeout_s",
+    "budget_usd",
+    "reserve_usd",
+    "max_retries",
+    "display_name",
+    "price_input_usd_per_million",
+    "price_output_usd_per_million",
+)
+# These affect every following image, so a job stops instead of repeating them.
+STOP_JOB = frozenset(
+    (
+        "SESSION_ENDED",
+        "DS_STALE_INPUT",
+        "VLM_DISABLED",
+        "VLM_CANCELLED",
+        "VLM_UNAVAILABLE",
+        "VLM_TIMEOUT",
+        "VLM_COST_UNKNOWN",
+        "VLM_BUDGET_EXHAUSTED",
+        "VLM_PROFILE_INVALID",
+        "VLM_OWNER",
+        "VLM_KEY_MISSING",
+        "VLM_KEY_INVALID",
+        "VLM_BILLING",
+        "VLM_QUOTA_EXHAUSTED",
+        "VLM_RATE_LIMITED",
+        "VLM_ENDPOINT",
+        "VLM_ACCESS_DENIED",
+        "VLM_REQUEST_REJECTED",
+        "VLM_NETWORK",
+    )
+)
+
+
+def is_cloud(provider):
+    return provider in CLOUD
+
+
+def label(cfg):
+    return cfg.get("display_name") or "Qwen3-VL · " + cfg["profile"]
 
 
 def check_choice(source, method, pipeline, profile):
@@ -83,7 +119,8 @@ def config(root, profile=None):
                         "VLM_UNAVAILABLE",
                         "Không kết nối được Ollama local. Mở lại Start_Qwen_Local.bat.",
                     ) from None
-        if provider not in URL or p["concurrency"] != 1 or not p["model"] or p["timeout_s"] <= 0:
+        cloud = CLOUD.get(provider)
+        if (not cloud and provider not in URL) or p["concurrency"] != 1 or not p["model"] or p["timeout_s"] <= 0:
             raise ValueError()
         if (
             cfg["coordinate_version"] != "xyxy_norm1000_v1"
@@ -101,19 +138,15 @@ def config(root, profile=None):
             if provider != "ollama" or cfg["schema_version"] != "qwen-grouped-v1":
                 raise ValueError()
             cfg["grouped_review"] = True
+        elif cloud:
+            if name in LOCAL_PROFILES or tiles or cfg["schema_version"] != "qwen-dense-v1":
+                raise ValueError()
+            cfg.pop("num_ctx")  # An Ollama setting
+            cloud.check(cfg)
+            cfg["dense_review"] = True
         elif not tiles and cfg["schema_version"] != "qwen-verdict-v1" or cfg.get("grouped_review"):
             raise ValueError()
-        if provider == "openrouter" and not (
-            0 < cfg["reserve_usd"] <= cfg["budget_usd"] and math.isfinite(cfg["budget_usd"])
-        ):
-            raise ValueError()
-        cfg["run"] = digest(
-            {
-                k: v
-                for k, v in cfg.items()
-                if k not in ("enabled", "active_profile", "timeout_s", "budget_usd", "reserve_usd")
-            }
-        )[:16]
+        cfg["run"] = digest({k: v for k, v in cfg.items() if k not in OPERATIONAL})[:16]
         return cfg
     except ReviewError:
         raise
@@ -121,37 +154,6 @@ def config(root, profile=None):
         raise ReviewError(
             409, "VLM_DISABLED", "Chưa cấu hình được Qwen3-VL. Kiểm tra tệp cấu hình và guideline."
         ) from None
-
-
-def ledger(root, cfg, *, reserve=False, settle=None):
-    """Integer nano-USD. Unknown charges remain reserved across worker restarts."""
-    path = data_root(root) / "vlm_budget.sqlite3"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    scale = 10**9
-    with closing(sqlite3.connect(path, timeout=10)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS charges (id INTEGER PRIMARY KEY, created REAL, amount INTEGER, pending INTEGER)"
-        )
-        if settle:
-            idx, cost = settle
-            db.execute(
-                "UPDATE charges SET amount=?,pending=0 WHERE id=? AND pending=1",
-                (math.ceil(cost * scale), idx),
-            )
-        used, pending = db.execute(
-            "SELECT coalesce(sum(amount),0),coalesce(sum(pending),0) FROM charges"
-        ).fetchone()
-        if not reserve:
-            return used / scale, pending
-        amount = math.ceil(cfg["reserve_usd"] * scale)
-        if pending or used + amount > round(cfg["budget_usd"] * scale):
-            raise ReviewError(
-                409, "VLM_BUDGET_EXHAUSTED", "Không đủ ngân sách hoặc còn giao dịch chưa đối soát."
-            )
-        return db.execute(
-            "INSERT INTO charges(created,amount,pending) VALUES (?,?,1)", (time.time(), amount)
-        ).lastrowid
 
 
 def status(root, profile=None):
@@ -195,25 +197,22 @@ def status(root, profile=None):
                 )
             }
         )
-        cloud = cfg["provider"] == "openrouter"
+        cloud = CLOUD.get(cfg["provider"])
         out.update(
-            requires_external_consent=cloud,
-            provider_slug=cfg.get("provider_slug"),
+            requires_external_consent=bool(cloud),
+            label=label(cfg),
             connected=True if cfg["run"] in _CONNECTED or (not cloud and cfg.get("revision")) else None,
             image_tested=cfg["run"] in _TESTED,
         )
-        if cfg["enabled"] is not True:
-            raise ReviewError(409, "VLM_DISABLED", "Qwen3-VL đang tắt trong cấu hình máy chủ.")
         if cloud:
-            out["budget_limit_usd"] = cfg["budget_usd"]
-            if not cfg.get("provider_slug") or not os.getenv("OPENROUTER_API_KEY"):
-                raise ReviewError(409, "VLM_DISABLED", "Cần đặt nhà cung cấp và khóa OpenRouter ở máy chủ.")
-            used, pending = ledger(root, cfg)
-            out.update(budget_used_usd=used, pending_charges=pending)
-            if pending or round(used + cfg["reserve_usd"], 9) > cfg["budget_usd"]:
-                raise ReviewError(
-                    409, "VLM_BUDGET_EXHAUSTED", "Không đủ ngân sách hoặc còn giao dịch chưa đối soát."
-                )
+            out.update(cloud.describe(root, cfg))
+        if cfg["enabled"] is not True:
+            raise ReviewError(409, "VLM_DISABLED", label(cfg) + " đang tắt trong cấu hình máy chủ.")
+        if cloud:
+            cloud.api_key()
+            cloud.check_budget(
+                cfg, out["budget_used_usd"], out["pending_charges"], out["max_cost_per_image_usd"]
+            )
         out.update(configured=True, ready=True)
     except ReviewError as exc:
         out.update(error=exc.message, error_code=exc.code)
@@ -236,7 +235,7 @@ def authorize(root, profile, consent, run=None):
         )
     if st["requires_external_consent"] and consent is not True:
         raise ReviewError(
-            400, "VLM_CONSENT_REQUIRED", "Cần xác nhận quyền gửi ảnh qua OpenRouter cho lượt này."
+            400, "VLM_CONSENT_REQUIRED", "Cần xác nhận quyền gửi ảnh lên dịch vụ cloud cho lượt này."
         )
     cfg = config(root, profile)
     if cfg["run"] != st["run"] or (run and run != cfg["run"]) or not cfg["enabled"]:
@@ -244,12 +243,13 @@ def authorize(root, profile, consent, run=None):
     return cfg
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=1)
 def client(provider):
     return httpx.Client(limits=httpx.Limits(max_connections=1), trust_env=False, follow_redirects=False)
 
 
 def payload(cfg, system, labels, jpeg, spec=None):
+    """Build the request for the local Ollama server. Cloud providers build their own."""
     if spec is not None:
         pass
     elif cfg.get("grouped_review"):
@@ -258,153 +258,86 @@ def payload(cfg, system, labels, jpeg, spec=None):
         spec = vlm_grounding.spec(cfg["classes"])
     else:
         spec = vlm_schema.schema(cfg["classes"])
-    encoded = base64.b64encode(jpeg).decode("ascii")
-    user = {"role": "user", "content": json.dumps(labels, ensure_ascii=False, separators=(",", ":"))}
-    data = {"model": cfg["model"], "stream": False, "messages": [{"role": "system", "content": system}, user]}
-    if cfg["provider"] == "ollama":
-        user["images"] = [encoded]
-        data.update(
-            format=spec,
-            options={
-                "temperature": cfg["temperature"],
-                "num_ctx": cfg["num_ctx"],
-                "num_predict": cfg["max_tokens"],
+    return {
+        "model": cfg["model"],
+        "stream": False,
+        "messages": [
+            {"role": "system", "content": system},
+            {
+                "role": "user",
+                "content": json.dumps(labels, ensure_ascii=False, separators=(",", ":")),
+                "images": [base64.b64encode(jpeg).decode("ascii")],
             },
-        )
-    else:
-        user["content"] = [
-            {"type": "text", "text": user["content"]},
-            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + encoded}},
-        ]
-        data.update(
-            temperature=cfg["temperature"],
-            max_tokens=cfg["max_tokens"],
-            response_format={
-                "type": "json_schema",
-                "json_schema": {"name": "review", "strict": True, "schema": spec},
-            },
-            provider={
-                "only": [cfg["provider_slug"]],
-                "allow_fallbacks": False,
-                "require_parameters": True,
-                "data_collection": "deny",
-                "zdr": cfg.get("require_zdr", True),
-            },
-        )
-    return data
+        ],
+        "format": spec,
+        "options": {
+            "temperature": cfg["temperature"],
+            "num_ctx": cfg["num_ctx"],
+            "num_predict": cfg["max_tokens"],
+        },
+    }
 
 
-def backoff(response, attempt):
-    delay = 2**attempt + random.random()
-    if response is not None and (header := response.headers.get("Retry-After")):
-        try:
-            delay = max(delay, float(header))
-        except ValueError:
-            try:
-                delay = max(
-                    delay,
-                    (parsedate_to_datetime(header) - datetime.now(timezone.utc)).total_seconds(),  # noqa: UP017 - Python 3.10
-                )
-            except (ValueError, TypeError, OverflowError):
-                pass
-    if delay > 60:
-        raise ReviewError(503, "VLM_UNAVAILABLE", "Nhà cung cấp yêu cầu chờ lâu. Hãy thử lại sau.")
-    time.sleep(delay)
+def usable(result):
+    """A reply with some valid verdicts is worth showing. Anything else is a failure, never a pass."""
+    if not result["errors"]:
+        return True
+    return bool(result["missing"]) or any(b["verdict"] != "UNCERTAIN" for b in result["boxes"])
 
 
 def request(root, cfg, data, validate, guard, compute):
-    provider = cfg["provider"]
-    cloud = provider == "openrouter"
-    helper = (
-        "Kiểm tra OpenRouter, quyền ảnh và hỗ trợ JSON Schema."
-        if cloud
-        else "Mở Ollama, kiểm tra RAM và chạy ollama pull " + cfg["model"] + "."
-    )
-    # Never resubmit a local image, even for malformed output or transient failures.
-    attempts = 3 if cloud else 1
-    partial = None
-    repaired = False
+    """One local call. Never resubmit an image, even for malformed output or transient failures."""
+    helper = "Mở Ollama, kiểm tra RAM và chạy ollama pull " + cfg["model"] + "."
     with _SLOT:
-        for attempt in range(attempts):
-            guard()
-            headers = {}
-            if cloud:
-                headers["Authorization"] = "Bearer " + os.environ["OPENROUTER_API_KEY"]
-                charge = ledger(root, cfg, reserve=True)
-            compute["attempts"] += 1
-            try:
-                response = client(provider).post(
-                    URL[provider], json=data, headers=headers, timeout=cfg["timeout_s"]
-                )
-                _CONNECTED.add(cfg["run"])
-            except httpx.TimeoutException:
-                raise ReviewError(
-                    503, "VLM_TIMEOUT", "Quá hạn. Kiểm tra yêu cầu cũ trước khi thử lại."
-                ) from None
-            except httpx.TransportError as exc:
-                if cloud and isinstance(exc, httpx.ConnectError):
-                    ledger(root, cfg, settle=(charge, 0))
-                elif cloud:
-                    raise ReviewError(503, "VLM_TIMEOUT", "Mất kết nối. Cần đối soát chi phí.") from None
-                if attempt + 1 < attempts:
-                    backoff(None, attempt)
-                    continue
-                raise ReviewError(503, "VLM_UNAVAILABLE", helper) from None
-            code = response.status_code
-            try:
-                obj = response.json()
-                if not isinstance(obj, dict):
-                    obj = {}
-            except ValueError:
-                obj = {}
-            if cloud:
-                usage = obj.get("usage") if isinstance(obj.get("usage"), dict) else {}
-                cost = usage.get("cost")
-                if cost is None and code in (400, 401, 402, 403, 404, 422, 429):
-                    cost = 0
-                if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
-                    raise ReviewError(
-                        503, "VLM_COST_UNKNOWN", "Chưa rõ chi phí. Đã giữ chỗ, dừng để đối soát."
-                    )
-                ledger(root, cfg, settle=(charge, cost))
-                compute["cost_usd"] = compute.get("cost_usd", 0) + cost
-                if isinstance(obj.get("provider"), str):
-                    compute["provider"] = obj["provider"][:80]
-            else:
-                usage = {
-                    "prompt_tokens": obj.get("prompt_eval_count"),
-                    "completion_tokens": obj.get("eval_count"),
-                }
-            for k in ("prompt_tokens", "completion_tokens"):
-                if type(usage.get(k)) is int:
-                    compute[k] = compute.get(k, 0) + usage[k]
-            if (code == 429 or code >= 500) and attempt + 1 < attempts:
-                backoff(response, attempt)
-                continue
-            if cloud and code == 402:
-                raise ReviewError(409, "VLM_BUDGET_EXHAUSTED", "Hết hạn mức OpenRouter.")
-            if code != 200 or obj.get("error"):
-                raise ReviewError(503, "VLM_UNAVAILABLE", f"HTTP {code}. " + helper)
-            try:
-                choice = obj["choices"][0] if cloud else obj
-                if (cloud and choice["finish_reason"] != "stop") or (
-                    not cloud and (choice["done"] is not True or choice.get("done_reason", "stop") != "stop")
-                ):
-                    raise ValueError()
-                raw = json.loads(choice["message"]["content"])
-                result = validate(raw)
-                if not result["errors"]:
-                    _TESTED.add(cfg["run"])
-                    return result
-                partial = result
-            except (KeyError, ValueError, IndexError, TypeError, RecursionError):
-                pass
-            if repaired or not cloud:
-                break
-            repaired = True
-            data["messages"][0]["content"] += (
-                " Retry: return complete schema JSON, cover every input ID exactly once."
+        guard()
+        compute["attempts"] += 1
+        try:
+            response = client(cfg["provider"]).post(
+                URL[cfg["provider"]], json=data, headers={}, timeout=cfg["timeout_s"]
             )
-    if partial and (partial["missing"] or any(b["verdict"] != "UNCERTAIN" for b in partial["boxes"])):
-        return partial
+            _CONNECTED.add(cfg["run"])
+        except httpx.TimeoutException:
+            raise ReviewError(
+                503, "VLM_TIMEOUT", "Quá hạn. Kiểm tra yêu cầu cũ trước khi thử lại."
+            ) from None
+        except httpx.TransportError:
+            raise ReviewError(503, "VLM_UNAVAILABLE", helper) from None
+        try:
+            obj = response.json()
+        except ValueError:
+            obj = {}
+        obj = obj if isinstance(obj, dict) else {}
+        for name, key in (("prompt_tokens", "prompt_eval_count"), ("completion_tokens", "eval_count")):
+            if type(obj.get(key)) is int:
+                compute[name] = compute.get(name, 0) + obj[key]
+        if response.status_code != 200 or obj.get("error"):
+            raise ReviewError(503, "VLM_UNAVAILABLE", f"HTTP {response.status_code}. " + helper)
+        try:
+            if obj["done"] is not True or obj.get("done_reason", "stop") != "stop":
+                raise ValueError()
+            result = validate(json.loads(obj["message"]["content"]))
+        except (KeyError, ValueError, IndexError, TypeError, RecursionError):
+            result = None
+    if result is not None and not result["errors"]:
+        _TESTED.add(cfg["run"])
+        return result
+    # Tile replies carry names instead of boxes and never report errors, so only reviews reach this line.
+    if result is not None and usable(result):
+        return result
     raise ReviewError(503, "VLM_INVALID_RESPONSE", "Phản hồi bị cắt, sai JSON hoặc không đủ ID.")
+
+
+def review(root, cfg, system, labels, jpeg, size, validate, guard, compute):
+    """Send the whole image once through the provider of this profile."""
+    cloud = CLOUD.get(cfg["provider"])
+    if not cloud:
+        return request(root, cfg, payload(cfg, system, labels, jpeg), validate, guard, compute)
+    data = cloud.payload(cfg, system, labels, cloud.fit_image(jpeg, size))
+    result = cloud.request(root, cfg, data, size, validate, guard, compute)
+    if not usable(result):
+        raise ReviewError(
+            503, "VLM_INVALID_RESPONSE", "Qwen không trả kết luận hợp lệ cho nhãn nào. Bạn có thể tự chấm lại."
+        )
+    _CONNECTED.add(cfg["run"])
+    _TESTED.add(cfg["run"])
+    return result

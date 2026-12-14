@@ -33,7 +33,7 @@ def before_tool(result):
             'metrics': metrics, 'score_kind':(result.get('scorer') or decision.get('scorer') or {}).get('score_kind'),
             'scoring_method':result.get('scoring_method','reference' if reference else 'clc'),
             'validated': False, 'unit': 'edit_unit',
-            'note': ('Qwen3-VL thử nghiệm, chưa kiểm chứng. Tỷ lệ giữ trong số đã đánh giá. ' if vlm else 'Đối chiếu thử nghiệm: thao tác gợi ý theo model kiểm tra. ' if reference else 'CLC + correction estimator của profile. ') +
+            'note': ('Qwen thử nghiệm, chưa kiểm chứng. Tỷ lệ giữ trong số đã đánh giá. ' if vlm else 'Đối chiếu thử nghiệm: thao tác gợi ý theo model kiểm tra. ' if reference else 'CLC + correction estimator của profile. ') +
                     'Công sửa trước lọc chưa phải số phút hoặc công sửa đã đo. '
                     'Không tính lại sau khi lọc; chưa có phép đo công tiết kiệm.'}
 

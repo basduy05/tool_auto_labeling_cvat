@@ -816,7 +816,7 @@ def _sessions(d):
 
 def _session_dir(d, run):
     if not isinstance(run, str) or not re.fullmatch("[0-9a-f]{16}", run):
-        raise _err(422,"VLM_PROFILE_INVALID","Mã phiên Qwen3-VL không hợp lệ.")
+        raise _err(422,"VLM_PROFILE_INVALID","Mã phiên Qwen không hợp lệ.")
     return _session_root(d) / run
 
 
@@ -831,7 +831,7 @@ def _view_dir(d, method, profile=None, run=None):
     else:
         matches = [v for v in _sessions(d) if not profile or v["profile"] == profile]
         if len(matches) > 1:
-            raise _err(409,"VLM_SELECT_SESSION","Chọn đúng một phiên Qwen3-VL.")
+            raise _err(409,"VLM_SELECT_SESSION","Chọn đúng một phiên Qwen.")
         directory = _session_dir(d,matches[0]["run"]) if matches else _session_root(d) / "empty"
     return directory
 
@@ -957,7 +957,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         VC.check_choice(source, selected_method, prelabel_pipeline, vlm_profile)
         cfg = VC.authorize(root, vlm_profile, external_consent, vlm_run)
         if ds.get("owner") and ds["owner"] != review_actor.get():
-            raise _err(403,"VLM_OWNER","Chỉ chủ bộ dữ liệu được chấm bằng Qwen3-VL.")
+            raise _err(403,"VLM_OWNER","Chỉ chủ bộ dữ liệu được chấm bằng Qwen.")
     rt = (AR.input_profile if vlm else AR.runtime_for)(root, ds["profile"])
     from autocvat.services import prelabel_roles as ROLES
     try:
@@ -1022,7 +1022,12 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
             return ROLES.original_boxes(rt,frame,image_id,loader=loader,store=generator_store,
                                         sensitivity_scan=source == "detector")
 
-        options = dict(cfg=cfg,guard=guard,cache=cache,scan=scan_missing if cfg.get("scan_missing") else None)
+        def presend():
+            # Refuse before the model runs. A cloud request would cost money for a result that cannot be saved.
+            if path.is_file() and _draft_state(d,image_id,source,_read_result(path),ds)["saved"]:
+                raise _err(409,"VLM_DRAFT_EXISTS","Phiên này có nháp đã duyệt. Giữ nguyên nháp và kết quả cũ.")
+
+        options = dict(cfg=cfg,guard=guard,cache=cache,presend=presend,scan=scan_missing if cfg.get("scan_missing") else None)
         if source == "annotation":
             res = VR.process(root,image=image,annotation=anns.get(image_id),data=data,**options)
         else:
@@ -1133,6 +1138,11 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
                     return {**prior, "cache_hit":True, "draft":_draft_state(d,image_id,source,prior,ds)}
                 if _draft_state(d,image_id,source,prior,ds)["saved"]:
                     raise _err(409,"VLM_DRAFT_EXISTS","Phiên này có nháp đã duyệt. Giữ nguyên nháp và kết quả cũ.")
+                if body["outcome"] == "TECHNICAL_ERROR" and prior.get("outcome") != "TECHNICAL_ERROR":
+                    scoring = body["stages"]["scoring"]
+                    failed = _err(503,scoring.get("code") or "VLM_UNAVAILABLE",scoring["message"]+" Kết quả trước vẫn được giữ.")
+                    failed.compute = body["compute"]
+                    raise failed
             if meta["partial"]:
                 body["result_id"] = "v"+cfg["run"]+_sha((body["result_id"]+str(time.time_ns())).encode())[:16]
         _write(path, body)

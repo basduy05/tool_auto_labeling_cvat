@@ -22,7 +22,6 @@ from autocvat.services import ace_suggestions, ace_web_cvat, ace_web_export
 from autocvat.services import vlm_client as vc
 from autocvat.services import vlm_review as review
 from autocvat.services import vlm_schema as schema
-from autocvat.services.scoring_diagnostics import safe_text
 from autocvat.services.scoring_queue import ScoringQueue
 from m31_core.guards import reject_ground_truth
 
@@ -70,9 +69,8 @@ def setup(roles, monkeypatch):  # noqa: F811 - pytest fixture
     shutil.copytree(ROOT / "configs/vlm_guidelines", path.parent / "vlm_guidelines")
     cfg = json.loads((ROOT / "configs/vlm_review_v1.json").read_text("utf8"))
     cfg["enabled"] = True
-    cfg["profiles"]["web_8b"].update(provider_slug="fixture", budget_usd=0.01)
     ds._write(path, cfg)
-    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-secret-test")
+    monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
     requests = []
 
     def post(url, **kwargs):
@@ -81,7 +79,6 @@ def setup(roles, monkeypatch):  # noqa: F811 - pytest fixture
 
     transport = SimpleNamespace(post=post)
     monkeypatch.setattr(vc, "client", lambda provider: transport)
-    monkeypatch.setattr(vc, "backoff", lambda *a: None)
     created = ds.create_dataset(root, "fake", [("one.png", data), ("file.xml", XML.encode())])
     return SimpleNamespace(
         root=root,
@@ -238,39 +235,20 @@ def test_fail_closed(setup, kind, attempts):
     assert q["decision"]["boxes"][0]["suggested_action"] == "unknown"
 
 
-def test_cloud_budget_and_consent(setup):
+def test_old_cloud_profile_cannot_score(setup):
     s = setup
-    with pytest.raises(ds.AR.ReviewError, match="xác nhận"):
-        score(s, vlm_profile="web_8b")
+    assert "openrouter" not in {p["provider"] for p in s.cfg["profiles"].values()}
+    assert vc.status(s.root, "web_8b")["error_code"] == "VLM_PROFILE_INVALID"
+    with pytest.raises(ds.AR.ReviewError):
+        score(s, vlm_profile="web_8b", external_consent=True)
     with pytest.raises(ds.AR.ReviewError):
         score(s, "detector", prelabel_pipeline="yolo11s_pal5")
     assert not s.requests and not s.calls
 
-    def post(url, **kw):
-        assert kw["json"]["provider"]["allow_fallbacks"] is False
-        assert kw["json"]["response_format"]["json_schema"]["strict"]
-        assert kw["json"]["messages"][1]["content"][1]["image_url"]["url"].startswith(
-            "data:image/jpeg;base64,"
-        )
-        assert vc.status(s.root, "web_8b")["error_code"] == "VLM_BUDGET_EXHAUSTED"
-        return httpx.Response(
-            200,
-            json={
-                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(raw([1]))}}],
-                "usage": {"cost": 0.01, "prompt_tokens": 100, "completion_tokens": 25},
-            },
-        )
-
-    s.transport.post = post
-    q = score(s, vlm_profile="web_8b", external_consent=True)
-    assert q["compute"]["cost_usd"] == 0.01
-    st = vc.status(s.root, "web_8b")
-    assert st["budget_used_usd"] == 0.01 and not st["ready"] and "secret-test" not in str(st)
-    assert "secret-test" not in safe_text("Authorization: Bearer sk-or-secret-test", 200)
-
 
 def test_http_consent_on_both_paths(setup, monkeypatch):
     s = setup
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "fixture")
     app = FastAPI()
     ace_app.bind(
         SimpleNamespace(
@@ -298,7 +276,7 @@ def test_http_consent_on_both_paths(setup, monkeypatch):
                     "dataset_id": s.did,
                     "source": "annotation",
                     "scoring_method": "vlm",
-                    "vlm_profile": "web_8b",
+                    "vlm_profile": "qwencloud_38_flash",
                 },
             )
             assert r.status_code == 400 and r.json()["detail"]["error_code"] == "VLM_CONSENT_REQUIRED", r.text
@@ -471,7 +449,7 @@ def test_only_local_config(setup, monkeypatch):
 
     monkeypatch.setattr(httpx, "get", tags)
     assert all(vc.status(s.root, name)["ready"] for name in vc.LOCAL_PROFILES)
-    assert not vc.status(s.root, "web_8b")["ready"]
+    assert not vc.status(s.root, "qwencloud_38_flash")["ready"]
     assert score(s)["assessment"]["vlm"]["revision"] == "test"
 
 

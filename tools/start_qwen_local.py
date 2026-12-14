@@ -1,4 +1,4 @@
-"""Launch local Studio and Ollama on loopback, without enabling cloud scoring."""
+"""Launch local Studio and Ollama on loopback. The QwenCloud evaluator stays available only if its key is set."""
 
 import os
 from pathlib import Path
@@ -46,6 +46,7 @@ def main():
         with open("scratch/ollama-local.log", "ab") as log:
             proc = subprocess.Popen(
                 [exe, "serve"],
+                env={k: v for k, v in os.environ.items() if k != "DASHSCOPE_API_KEY"},
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,

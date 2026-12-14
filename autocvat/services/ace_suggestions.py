@@ -21,7 +21,7 @@ def proposal(result, image, classes):
     vlm = result.get('scoring_method') == 'vlm'
     if vlm and (any(b.get('suggested_action') in ('resize','relabel_resize','unknown') for b in d['boxes'])
                 or result.get('missing_candidates')):
-        raise DS._err(409,'SUGGESTIONS_NEED_REVIEW','Duyệt riêng vị trí, box chưa chắc và vùng nghi thiếu của Qwen3-VL.')
+        raise DS._err(409,'SUGGESTIONS_NEED_REVIEW','Duyệt riêng vị trí, box chưa chắc và vùng nghi thiếu của Qwen.')
     if (result.get('scoring_method') not in ('annotation','vlm') or
             result.get('stages', {}).get('scoring', {}).get('status') != 'ok' or
             d.get('auto_blocked') or result.get('scorer', {}).get('score_kind') != ('vlm_verdict_v1' if vlm else 'reference_agreement')):
@@ -72,7 +72,7 @@ def proposal(result, image, classes):
     body = {'source':result['source'], 'result_id':result['result_id'], 'route':route,
         'selected_box_ids':selected if route == 'Hybrid' else None, 'edits':edits,
         'added_candidate_ids':added, 'reviewed_original_ids':[],
-        'override_reason':'Đã duyệt Qwen3-VL theo bản xem trước.' if vlm else 'Người dùng đồng ý toàn bộ gợi ý PAL5: giữ, sửa, loại và thêm theo bản xem trước.'}
+        'override_reason':'Đã duyệt Qwen theo bản xem trước.' if vlm else 'Người dùng đồng ý toàn bộ gợi ý PAL5: giữ, sửa, loại và thêm theo bản xem trước.'}
     preview = DS._draft_boxes(d, {**body, 'added_boxes':[
         {'box_id':c['candidate_id'],'class_name':c['class_name'],'xyxy':c['xyxy'],'added':True,'score_valid':False}
         for c in result.get('missing_candidates') or [] if c['candidate_id'] in added]})

@@ -55,6 +55,10 @@ dataset_empirical_pose/
 dataset_face_dms/
 IMPLEMENTATION_PLAN_*.md
 scratch/yolo_cfg/
+# Local secrets such as DASHSCOPE_API_KEY
+.env
+.env.*
+!.env.example
 .pytest_cache/
 !reports/m31_t09/
 !reports/m31_t09/*.json

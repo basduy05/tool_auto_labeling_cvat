@@ -69,7 +69,7 @@ def _parse(text):
 def create(root: Path, body: dict):
     selected_method = scoring_method(body.get('scoring_method','clc'))
     if selected_method == "vlm":
-        raise _error("VLM_PROFILE_INVALID","Dùng Studio để chấm XML bằng Qwen3-VL.",422)
+        raise _error("VLM_PROFILE_INVALID","Dùng Studio để chấm XML bằng Qwen.",422)
     text = body.get("xml_text")
     images = _parse(text)
     profile = body.get("profile")

@@ -157,7 +157,7 @@ def route_live_frame(rt: AR.Runtime, body: Mapping[str, Any], *, repo_root: Path
     except ValueError as exc:
         raise AR.ReviewError(400, 'PRELABEL_PIPELINE', str(exc)) from exc
     if pipeline == "yolo11s_vlm" or body.get("scoring_method") == "vlm":
-        raise AR.ReviewError(422,"VLM_PROFILE_INVALID","Chọn Qwen3-VL trong Studio để duyệt phiên riêng.")
+        raise AR.ReviewError(422,"VLM_PROFILE_INVALID","Chọn Qwen trong Studio để duyệt phiên riêng.")
     res = ROLES.generate(rt, data, image, image_id, pipeline, loader=loader)
     decision = res["decision"]
     snap = _save_snapshot(repo_root, job_id, frame, {

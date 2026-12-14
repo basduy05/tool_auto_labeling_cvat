@@ -87,4 +87,6 @@ Turso là kho trạng thái chính khi có cấu hình. Nếu thiếu Turso, ứ
 
 PAL5 là mặc định. Với Qwen3-VL, backend dùng nhãn tải lên hoặc bản gốc YOLO11s đã lưu. Mặc định chỉ Qwen đề xuất vật thể thiếu dựa trên ảnh, nhãn và hướng dẫn, không quét thêm bằng detector, kể cả khi Qwen lỗi. Riêng `local_4b_tiles` dùng YOLO11s tìm vùng và Qwen gọi tên từng ô cắt. Studio đối chiếu mã phiên, người dùng, ảnh và phiên bản đầu vào trước khi lưu. Mỗi phiên Qwen có thư mục riêng dưới `vlm/` trong vùng dữ liệu của dataset. Bản nháp và bản gửi CVAT gắn với `result_id`. Khi chưa đủ bằng chứng, người dùng quyết định từng box. Không suy ra yêu cầu xóa từ lỗi model.
 
-Trình khởi động Windows chỉ bật Ollama trên loopback. Không nạp Qwen khi chọn PAL5. Web_8b tắt mặc định và cần xác nhận theo lượt. Xem [hướng dẫn local](../runbooks/ACE_Studio_Localhost.md).
+Qwen3.8-Flash chạy qua QwenCloud với profile `qwencloud_38_flash`. `vlm_client.CLOUD` ánh xạ tên nhà cung cấp tới module của nó. Mỗi module tự kiểm tra cấu hình, đọc khóa, giữ ngân sách, dựng yêu cầu và gửi đúng một lần. `vlm_qwencloud` là module đầu tiên, `vlm_dense` giữ prompt và bước kiểm tra phản hồi. Nhà cung cấp cloud luôn cần xác nhận theo lượt và không đi qua đường Ollama. Để thêm nhà cung cấp, viết module có cùng các hàm, đăng ký vào `CLOUD`, thêm profile và một lựa chọn trong `CLOUD_SCORERS` của Studio.
+
+Trình khởi động Windows chỉ bật Ollama trên loopback. Không nạp Qwen khi chọn PAL5. Xem [hướng dẫn local](../runbooks/ACE_Studio_Localhost.md).

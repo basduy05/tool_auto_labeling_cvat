@@ -8,7 +8,7 @@
 <link rel="icon" href="/m31/ace/app/logo.png">
 <link rel="preload" href="/static/fonts/manrope-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/manrope-vietnamese.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/m31/ace/app/app.css?v=95">
+<link rel="stylesheet" href="/m31/ace/app/app.css?v=96">
 <link rel="stylesheet" href="/static/screen-tips.css?v=14">
 <link rel="stylesheet" href="/static/interface-controls.css?v=11">
 <link rel="stylesheet" href="/static/tribute-onboarding.css?v=19">
@@ -217,9 +217,9 @@
                 <div class="scoring-config-panel" role="dialog" aria-label="Cấu hình chấm điểm">
                   <div class="scoring-config-head"><i data-ic="sliders"></i><strong>Cấu hình chấm điểm</strong></div>
                   <label class="scoring-config-field" aria-label="Nguồn nhãn"><span>Nguồn nhãn</span><select id="source" disabled><option value="annotation">Nhãn tải lên</option><option value="detector" selected>Pre-label</option></select></label>
-                  <label class="scoring-config-field"><span>Bộ chấm</span><select id="scoring-method"><option value="annotation" selected>PAL5</option><option value="vlm">Qwen3-VL</option></select></label>
+                  <label class="scoring-config-field"><span>Bộ chấm</span><select id="scoring-method"><option value="annotation" selected>PAL5</option><option value="vlm">Qwen3-VL Local</option><option value="qwencloud">Qwen3.8-Flash API (QwenCloud)</option></select></label>
                   <section id="vlm-settings" hidden>
-                    <label class="scoring-config-field"><span>Cấu hình Qwen3-VL</span><select id="vlm-profile"><option value="local_4b">Ollama · 4B · Cơ bản (1 lượt)</option><option value="local_4b_deep">Ollama · 4B · Quét theo lớp (1 lượt)</option><option value="local_4b_tiles">Ollama · 4B · Cắt từng box (nhiều lượt)</option><option value="web_8b">OpenRouter · 8B · gửi ảnh ra ngoài</option></select></label>
+                    <label id="vlm-profile-field" class="scoring-config-field"><span>Cấu hình Qwen3-VL</span><select id="vlm-profile"><option value="local_4b">Ollama · 4B · Cơ bản (1 lượt)</option><option value="local_4b_deep">Ollama · 4B · Quét theo lớp (1 lượt)</option><option value="local_4b_tiles">Ollama · 4B · Cắt từng box (nhiều lượt)</option></select></label>
                     <label class="scoring-config-field"><span>Phiên kết quả</span><select id="vlm-run"><option value="">Cấu hình hiện tại</option></select></label>
                     <p class="helper" id="vlm-status" role="status"></p>
                   </section>
@@ -496,6 +496,7 @@
             <h3 class="studio-image-report-heading">Thông số ảnh đang mở</h3>
             <div id="image-effort-level"></div>
             <div id="scorecards" class="scorecards"></div>
+            <dl id="vlm-usage" class="vlm-usage" aria-label="Tóm tắt lượt chấm bằng Qwen" hidden></dl>
           </section>
         </div>
       </div>
@@ -778,7 +779,7 @@
   </div>
   <ul id="dataset-files-list" class="dataset-files-list"></ul>
 </dialog>
-<script src="/m31/ace/app/app.js?v=71"></script>
+<script src="/m31/ace/app/app.js?v=72"></script>
 <script src="/m31/ace/app/ace-auth-bar.js?v=33"></script>
 </body>
 </html>
