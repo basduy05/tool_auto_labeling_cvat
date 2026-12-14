@@ -251,6 +251,8 @@ def failure(status, body):
         if "flagged_input" in meta or "reasons" in meta:
             return "VLM_IMAGE_REJECTED", "OpenRouter từ chối nội dung của ảnh này."
         return "VLM_ACCESS_DENIED", "OpenRouter không cho khóa này gửi yêu cầu. Kiểm tra quyền và guardrail của khóa."
+    if code == 429 and any(meta.get(k) for k in ("provider_name", "provider_code")):
+        return "VLM_RATE_LIMITED", "Endpoint xử lý ảnh đang quá tải, không phải do tài khoản của bạn. Chờ một lúc rồi tự chấm lại."
     if code == 429:
         return "VLM_RATE_LIMITED", "OpenRouter hoặc endpoint đang giới hạn tần suất. Chờ một lúc rồi tự chấm lại."
     if code == 404 or code == 503 or 300 <= code < 400:

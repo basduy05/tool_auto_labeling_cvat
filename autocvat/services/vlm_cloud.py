@@ -221,7 +221,9 @@ def _post(url, data, key, limit):
         body = json.loads(raw)
     except (ValueError, RecursionError):
         body = None
-    return response.status_code, body if isinstance(body, dict) else {}
+    wait = response.headers.get("Retry-After", "")
+    wait = int(wait) if re.fullmatch(r"\d{1,6}", wait) else None
+    return response.status_code, body if isinstance(body, dict) else {}, wait
 
 
 def read_json(content):
@@ -257,7 +259,7 @@ def send(provider, root, cfg, data, amount, validate, guard, compute):
         try:
             compute["attempts"] += 1
             try:
-                status, body = _post(provider.endpoint(cfg), data, key, cfg["timeout_s"])
+                status, body, wait = _post(provider.endpoint(cfg), data, key, cfg["timeout_s"])
             except (httpx.ConnectError, httpx.ConnectTimeout):
                 ledger.settle(root, charge, 0)  # Nothing left this machine.
                 raise ReviewError(
@@ -282,6 +284,8 @@ def send(provider, root, cfg, data, amount, validate, guard, compute):
             refusal = provider.failure(status, body)
             if refusal:
                 code, message = refusal
+                if wait:  # Shown to the user, never acted on: this evaluator does not resend.
+                    message += f" Nhà cung cấp yêu cầu chờ {wait} giây."
                 if compute.get("cost_unknown"):
                     message += " Chưa rõ chi phí. " + RECONCILE
                 raise ReviewError(503, code, message if status == 200 else f"{message} (HTTP {status})")

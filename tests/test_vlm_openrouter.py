@@ -344,6 +344,20 @@ def test_errors_never_retry_and_unknown_costs_stay_held(cloud, answer_, code, he
         assert blocked.value.code == "VLM_COST_UNKNOWN" and len(s.sent) == 1
 
 
+def test_busy_endpoint_is_named_and_its_wait_is_shown_not_followed(cloud):
+    s = cloud
+
+    def busy():
+        response = refusal(429, "private-echo", provider_name="Featherless")
+        response.headers["Retry-After"] = "42"
+        return response
+
+    s.reply = busy
+    message = score(s)["stages"]["scoring"]["message"]
+    assert "quá tải" in message and "42 giây" in message and "private-echo" not in message
+    assert len(s.sent) == 1 and orr.LEDGER.spent(s.root) == (0, 0)
+
+
 def test_slow_trickle_cannot_outlast_the_timeout(cloud, monkeypatch):
     s = cloud
     ticks = iter(range(0, 10_000, 70))
