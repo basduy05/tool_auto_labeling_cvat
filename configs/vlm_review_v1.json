@@ -2,7 +2,7 @@
   "enabled": false,
   "active_profile": "local_4b",
   "profiles": {
-    "local_4b": {"provider":"ollama","model":"qwen3-vl:4b-instruct","concurrency":1,"timeout_s":900,"scan_missing":true,"prompt_version":"bdd10-scan-compact-v3","schema_version":"qwen-verdict-scan-v2"},
+    "local_4b": {"provider":"ollama","model":"qwen3-vl:4b-instruct","concurrency":1,"timeout_s":900,"scan_missing":true,"prompt_version":"bdd10-scan-grid-v4","schema_version":"qwen-verdict-scan-v2"},
     "web_8b": {"provider":"openrouter","model":"qwen/qwen3-vl-8b-instruct","concurrency":1,"timeout_s":120,
                "provider_slug":"","budget_usd":5,"reserve_usd":0.01,"require_zdr":true}
   },

@@ -35,6 +35,10 @@ def digest(obj):
     ).hexdigest()
 
 
+# The detector already proposes regions; keep the model's own additions short.
+MAX_DIRECT_MISSING = 2
+
+
 def check_choice(source, method, pipeline, profile):
     if method != "vlm" and pipeline != "yolo11s_vlm" and not profile:
         return
@@ -240,13 +244,11 @@ def client(provider):
     return httpx.Client(limits=httpx.Limits(max_connections=1), trust_env=False, follow_redirects=False)
 
 
-def payload(cfg, system, labels, jpeg):
-    candidates = labels.get("possible_missing")
-    if candidates:
-        spec = vlm_schema.schema(
-            cfg["classes"], True, [r[0] for r in labels["labels"]], [r[0] for r in candidates]
-        )
-    else:
+def payload(cfg, system, labels, jpeg, spec=None):
+    if spec is None and cfg["provider"] == "ollama":
+        ids = [r[0] if isinstance(r, list) else r["label_id"] for r in labels["labels"]]
+        spec = vlm_schema.schema(cfg["classes"], ids, MAX_DIRECT_MISSING if cfg.get("scan_missing") else None)
+    elif spec is None:
         spec = vlm_schema.schema(cfg["classes"])
     encoded = base64.b64encode(jpeg).decode("ascii")
     user = {"role": "user", "content": json.dumps(labels, ensure_ascii=False, separators=(",", ":"))}
@@ -261,8 +263,6 @@ def payload(cfg, system, labels, jpeg):
                 "num_predict": cfg["max_tokens"],
             },
         )
-        if labels.get("possible_missing"):
-            data["options"]["num_predict"] = min(max(512, 4 * len(labels["labels"]) + 96), cfg["max_tokens"])
     else:
         user["content"] = [
             {"type": "text", "text": user["content"]},
@@ -313,7 +313,7 @@ def request(root, cfg, data, validate, guard, compute):
         else "Mở Ollama, kiểm tra RAM và chạy ollama pull " + cfg["model"] + "."
     )
     partial = None
-    repaired = False
+    repaired = truncated = False
     with _SLOT:
         for attempt in range(3):
             guard()
@@ -377,6 +377,7 @@ def request(root, cfg, data, validate, guard, compute):
                 raise ReviewError(503, "VLM_UNAVAILABLE", f"HTTP {code}. " + helper)
             try:
                 choice = obj["choices"][0] if cloud else obj
+                truncated = not cloud and choice.get("done_reason") == "length"
                 if (cloud and choice["finish_reason"] != "stop") or (
                     not cloud and (choice["done"] is not True or choice.get("done_reason", "stop") != "stop")
                 ):
@@ -389,11 +390,8 @@ def request(root, cfg, data, validate, guard, compute):
                 partial = result
             except (KeyError, ValueError, IndexError, TypeError, RecursionError):
                 pass
-            # Keep unconfirmed detector regions for manual review on local parse failures.
-            # Repeating a long response can otherwise stall the entire CPU queue.
-            if repaired or (
-                cfg.get("scan_missing") and "confirmed_missing_ids" in data["format"]["properties"]
-            ):
+            # Repeating a truncated local response would stall the entire CPU queue for the same result.
+            if repaired or truncated:
                 break
             repaired = True
             data["messages"][0]["content"] += (

@@ -13,7 +13,7 @@ PAIR_IOU, KEEP_IOU = 0.50, 0.75
 AXES = ("x1", "y1", "x2", "y2")
 
 
-def schema(classes, with_candidates=False, label_ids=None, candidate_ids=None):
+def schema(classes, label_ids=None, max_missing=None):
     def obj(**fields):
         return {
             "type": "object",
@@ -32,7 +32,7 @@ def schema(classes, with_candidates=False, label_ids=None, candidate_ids=None):
         return {"anyOf": [item, {"type": "null"}]}
 
     integer = {"type": "integer"}
-    # Constrained decoding: small local models otherwise mix candidate IDs into the labels.
+    # Constrained decoding: small local models otherwise invent label IDs.
     label_id = {"type": "integer", "enum": list(label_ids)} if label_ids else integer
     box = obj(**dict.fromkeys(AXES, integer))
     issue = obj(
@@ -56,16 +56,30 @@ def schema(classes, with_candidates=False, label_ids=None, candidate_ids=None):
     )
     fields = {"keep": array(label_id), "issues": array(issue)}
     if label_ids is not None:
+        # Long explanations take minutes on a CPU.
+        issue["properties"]["evidence"]["maxLength"] = 120
         for field in fields.values():
             field["maxItems"] = len(label_ids)
     missing = array(obj(class_name=enum(*classes), box=box, certain={"type": "boolean"}))
-    if with_candidates:
-        from autocvat.services.vlm_missing import LIMIT
-
-        candidate_id = {"type": "integer", "enum": list(candidate_ids)} if candidate_ids else integer
-        fields["confirmed_missing_ids"] = {**array(candidate_id), "maxItems": LIMIT}
-        missing["maxItems"] = 2
+    if max_missing is not None:
+        missing["maxItems"] = max_missing
     return obj(**fields, missing=missing)
+
+
+def tile_schema(classes, count):
+    names = [str(i) for i in range(1, count + 1)]
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": names,
+        "properties": {name: {"type": "string", "enum": ["none", *classes]} for name in names},
+    }
+
+
+def validate_tiles(raw, classes, count):
+    if not Draft202012Validator(tile_schema(classes, count)).is_valid(raw):
+        raise ValueError("invalid tiles")
+    return {"errors": [], "names": [raw[str(i)] for i in range(1, count + 1)]}
 
 
 def normalize(xy, w, h):
@@ -84,9 +98,9 @@ def overlap(a, b):
     return float(iou_matrix([a], [b])[0, 0])
 
 
-def validate(raw, original, classes, w, h, candidate_ids=()):
+def validate(raw, original, classes, w, h, max_missing=None):
     reject_ground_truth(raw)
-    spec = schema(classes, bool(candidate_ids))
+    spec = schema(classes)
     if (
         not isinstance(raw, dict)
         or raw.keys() != spec["properties"].keys()
@@ -179,9 +193,9 @@ def validate(raw, original, classes, w, h, candidate_ids=()):
         elif kind == "RESIZE" and iou >= KEEP_IOU and reason in ("loose_box", "cut_off"):
             row.update(verdict="KEEP")
     missing = []
-    if candidate_ids and len(raw["missing"]) > spec["properties"]["missing"]["maxItems"]:
+    if max_missing is not None and len(raw["missing"]) > max_missing:
         errors.append("too_many_missing")
-    for item in raw["missing"][:2] if candidate_ids else raw["missing"]:
+    for item in raw["missing"][:max_missing]:
         if not validators["missing"].is_valid(item) or not (xy := pixels(item["box"], w, h)):
             errors.append("invalid_missing")
             continue
@@ -200,11 +214,4 @@ def validate(raw, original, classes, w, h, candidate_ids=()):
             }
         )
         occupied.append((name, xy))
-    result = {"boxes": results, "missing": missing}
-    if candidate_ids:
-        ids = raw["confirmed_missing_ids"]
-        if any(type(i) is not int or i not in candidate_ids for i in ids) or len(set(ids)) != len(ids):
-            errors.append("invalid_missing_ids")
-            ids = []
-        result["confirmed_missing_ids"] = ids
-    return dict(result, errors=sorted(set(errors)))
+    return {"boxes": results, "missing": missing, "errors": sorted(set(errors))}
