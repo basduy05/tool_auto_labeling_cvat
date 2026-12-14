@@ -7,7 +7,7 @@
     "local_4b_tiles": {"provider":"ollama","model":"qwen3-vl:4b-instruct","concurrency":1,"timeout_s":900,"scan_missing":true,"prompt_version":"bdd10-tiles-v5","schema_version":"qwen-verdict-scan-v2"},
     "openrouter_38_flash": {"provider":"openrouter","enabled":true,"display_name":"Qwen3.8-Flash API (OpenRouter)",
                "model":"qwen/qwen3.8-flash","provider_slug":"featherless/fp8","require_zdr":true,"data_collection":"deny",
-               "json_mode":"prompt","concurrency":1,"timeout_s":300,"max_retries":0,
+               "json_mode":"prompt","concurrency":1,"timeout_s":600,"max_retries":0,
                "enable_thinking":false,"stream":false,"temperature":0,"max_tokens":8192,
                "price_input_usd_per_million":0.15,"price_output_usd_per_million":0.50,"budget_usd":1,
                "prompt_version":"bdd10-qwen-dense-v1","schema_version":"qwen-dense-v1"},
