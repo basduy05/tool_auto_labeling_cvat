@@ -67,7 +67,7 @@ python tools/vlm_budget.py
 
 Thêm `--provider openrouter --usd 0.001` để ghi số đã tra trên trang OpenRouter, hoặc `--provider openrouter --accept-max` để ghi mức cao nhất. Lệnh này không gọi API.
 
-Cấu hình nằm ở `openrouter_38_flash` trong `configs/vlm_review_v1.json`. `json_mode` nhận `prompt` hoặc `json_object`. Chỉ dùng `json_object` với endpoint liệt kê `response_format`.
+Cấu hình nằm ở `openrouter_38_flash` trong `configs/vlm_review_v1.json`. `json_mode` nhận `prompt` hoặc `json_object`. Chỉ dùng `json_object` với endpoint liệt kê `response_format`. `timeout_s` là tổng thời gian chờ một ảnh, mặc định 300 giây. Ảnh thử đầu tiên có 21 nhãn đã vượt 120 giây. Đổi số này không cần khởi động lại.
 
 ## Chấm bằng Qwen3.8-Flash qua API QwenCloud
 
