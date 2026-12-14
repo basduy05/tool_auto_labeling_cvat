@@ -262,6 +262,7 @@ def test_large_image_is_recompressed_but_not_resized(monkeypatch):
         (402, {}, "VLM_BILLING"),
         (403, {"code": "AllocationQuota.FreeTierOnly"}, "VLM_QUOTA_EXHAUSTED"),
         (403, {"code": "Model.AccessDenied"}, "VLM_ACCESS_DENIED"),
+        (403, {"code": "AccessDenied.Unpurchased"}, "VLM_BILLING"),
         (404, {"code": "model_not_found"}, "VLM_ENDPOINT"),
         (307, {}, "VLM_ENDPOINT"),
         (429, {"code": "limit_requests"}, "VLM_RATE_LIMITED"),
@@ -332,6 +333,24 @@ def test_bad_content_is_a_failure_and_still_counts_tokens(cloud, content, finish
     assert len(s.sent) == 1 and r["stages"]["scoring"]["code"] == code
     assert r["decision"]["route"] is None and r["decision"]["image"]["quality_score"] is None
     assert r["compute"]["total_tokens"] == 3000 and qc.spent(s.root)[0] == pytest.approx(0.00077)
+
+
+@pytest.mark.parametrize(
+    "error,hint",
+    [
+        ({"code": "AccessDenied.Unpurchased"}, "Unpurchased"),
+        ({"code": "Model.AccessDenied"}, "Model.AccessDenied"),
+        ({"code": "Workspace.AccessDenied"}, "Workspace.AccessDenied"),
+        ({"code": "Endpoint.AccessDenied"}, "Endpoint.AccessDenied"),
+        ({"code": "access_denied", "message": "Access denied by API-Key restrictions."}, "API-Key restrictions"),
+        ({"code": "access_denied", "message": "IP access denied by API-Key restrictions"}, "[IP]"),
+        ({"code": "access_denied", "message": "Access denied. private-echo"}, "không nêu rõ"),
+        ({}, "không nêu rõ"),
+    ],
+)
+def test_403_names_the_documented_cause_without_provider_text(error, hint):
+    message = qc._failure(403, {"error": error})[1]
+    assert hint in message and "private-echo" not in message
 
 
 def test_fenced_json_is_read_without_another_call(cloud):

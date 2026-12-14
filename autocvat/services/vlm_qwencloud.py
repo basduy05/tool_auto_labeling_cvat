@@ -224,6 +224,23 @@ def client():
     )
 
 
+# Documented HTTP 403 causes. Each entry is (text in the code or message, our code, what to fix).
+REFUSED = (
+    ("unpurchased", "VLM_BILLING",
+     "Tài khoản QwenCloud chưa được dùng model này. Hoàn tất thông tin thanh toán trên trang QwenCloud. [Unpurchased]"),
+    ("ip access denied", "VLM_ACCESS_DENIED",
+     "Khóa API chặn địa chỉ mạng của máy này. Sửa danh sách IP được phép của khóa. [IP]"),
+    ("api-key restrictions", "VLM_ACCESS_DENIED",
+     "Khóa API không được phép dùng model này. Đổi phạm vi model của khóa thành All. [API-Key restrictions]"),
+    ("workspace.accessdenied", "VLM_ACCESS_DENIED",
+     "Khóa API không có quyền vào workspace. Tạo khóa ở workspace mặc định. [Workspace.AccessDenied]"),
+    ("endpoint.accessdenied", "VLM_ACCESS_DENIED",
+     "QwenCloud báo model này đã ngừng ở khu vực đang dùng. [Endpoint.AccessDenied]"),
+    ("model.accessdenied", "VLM_ACCESS_DENIED",
+     "Workspace của khóa chưa được cấp model này. Cấp quyền hoặc tạo khóa ở workspace mặc định. [Model.AccessDenied]"),
+)
+
+
 def _failure(status, body):
     """Map a refusal to one message. Provider text is never shown since it can echo the request."""
     error = body.get("error") if isinstance(body.get("error"), dict) else body
@@ -242,7 +259,13 @@ def _failure(status, body):
     if status == 404 or 300 <= status < 400:
         return "VLM_ENDPOINT", "Sai địa chỉ, khu vực hoặc tên model QwenCloud. Kiểm tra cấu hình máy chủ."
     if status == 403:
-        return "VLM_ACCESS_DENIED", "Khóa API không có quyền dùng model này. Kiểm tra quyền và khu vực."
+        seen = f"{low} {error.get('message') or ''}".lower()
+        for text, name, message in REFUSED:
+            if text in seen:
+                return name, message
+        return "VLM_ACCESS_DENIED", (
+            "QwenCloud từ chối nhưng không nêu rõ lý do. Kiểm tra thanh toán, phạm vi model và workspace của khóa."
+        )
     if "datainspection" in low.replace("_", ""):
         return "VLM_IMAGE_REJECTED", "QwenCloud từ chối nội dung của ảnh này."
     if status in (400, 422):
