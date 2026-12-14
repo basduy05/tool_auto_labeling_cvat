@@ -241,7 +241,13 @@ def client(provider):
 
 
 def payload(cfg, system, labels, jpeg):
-    spec = vlm_schema.schema(cfg["classes"], bool(labels.get("possible_missing")))
+    candidates = labels.get("possible_missing")
+    if candidates:
+        spec = vlm_schema.schema(
+            cfg["classes"], True, [r[0] for r in labels["labels"]], [r[0] for r in candidates]
+        )
+    else:
+        spec = vlm_schema.schema(cfg["classes"])
     encoded = base64.b64encode(jpeg).decode("ascii")
     user = {"role": "user", "content": json.dumps(labels, ensure_ascii=False, separators=(",", ":"))}
     data = {"model": cfg["model"], "stream": False, "messages": [{"role": "system", "content": system}, user]}

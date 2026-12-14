@@ -508,7 +508,12 @@ def test_local_scan_separate_ids_dedup_and_manual_draft(setup, monkeypatch, sour
         labels = json.loads(body["messages"][1]["content"])
         assert labels["labels"] == [[1, "car", 50, 100, 200, 500]]
         assert body["options"]["num_predict"] == 512
-        assert body["format"]["properties"]["missing"]["maxItems"] == 2
+        fields = body["format"]["properties"]
+        assert fields["missing"]["maxItems"] == 2
+        # Labels and candidates must not be able to borrow each other's IDs.
+        assert fields["keep"] == {"type": "array", "items": {"type": "integer", "enum": [1]}, "maxItems": 1}
+        assert fields["issues"]["items"]["properties"]["label_id"]["enum"] == [1]
+        assert fields["confirmed_missing_ids"]["items"]["enum"] == [2, 3]
         assert labels["possible_missing"] == [
             [2, "truck", 350, 100, 500, 500],
             [3, "car", 650, 100, 850, 500],
@@ -562,6 +567,15 @@ def test_local_scan_missing_checkpoint_warns(setup):
     assert r["decision"]["route"] is None
     assert r["assessment"]["vlm"]["errors"] == ["missing_scan_unavailable"]
     assert r["decision"]["boxes"][0]["verdict"] == "KEEP"
+
+
+def test_schema_without_labels_cannot_return_label_ids():
+    fields = schema.schema(["car"], True, [], [1, 2])["properties"]
+    assert fields["keep"]["maxItems"] == fields["issues"]["maxItems"] == 0
+    assert fields["confirmed_missing_ids"]["items"]["enum"] == [1, 2]
+    # Requests without candidate regions keep the original wire format.
+    plain = schema.schema(["car"])["properties"]
+    assert plain["keep"] == {"type": "array", "items": {"type": "integer"}}
 
 
 def test_candidate_bounds_untrusted_ids_and_coverage():

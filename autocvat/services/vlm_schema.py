@@ -13,7 +13,7 @@ PAIR_IOU, KEEP_IOU = 0.50, 0.75
 AXES = ("x1", "y1", "x2", "y2")
 
 
-def schema(classes, with_candidates=False):
+def schema(classes, with_candidates=False, label_ids=None, candidate_ids=None):
     def obj(**fields):
         return {
             "type": "object",
@@ -32,13 +32,15 @@ def schema(classes, with_candidates=False):
         return {"anyOf": [item, {"type": "null"}]}
 
     integer = {"type": "integer"}
+    # Constrained decoding: small local models otherwise mix candidate IDs into the labels.
+    label_id = {"type": "integer", "enum": list(label_ids)} if label_ids else integer
     box = obj(**dict.fromkeys(AXES, integer))
     issue = obj(
-        label_id=integer,
+        label_id=label_id,
         verdict=enum("DELETE", "RELABEL", "RESIZE", "BOTH", "UNCERTAIN"),
         new_class=enum("none", *classes),
         new_box=optional(box),
-        duplicate_of=optional(integer),
+        duplicate_of=optional(label_id),
         reason=enum(
             "no_object",
             "duplicate",
@@ -52,12 +54,16 @@ def schema(classes, with_candidates=False):
         ),
         evidence={"type": "string"},
     )
-    fields = {"keep": array(integer), "issues": array(issue)}
+    fields = {"keep": array(label_id), "issues": array(issue)}
+    if label_ids is not None:
+        for field in fields.values():
+            field["maxItems"] = len(label_ids)
     missing = array(obj(class_name=enum(*classes), box=box, certain={"type": "boolean"}))
     if with_candidates:
         from autocvat.services.vlm_missing import LIMIT
 
-        fields["confirmed_missing_ids"] = {**array(integer), "maxItems": LIMIT}
+        candidate_id = {"type": "integer", "enum": list(candidate_ids)} if candidate_ids else integer
+        fields["confirmed_missing_ids"] = {**array(candidate_id), "maxItems": LIMIT}
         missing["maxItems"] = 2
     return obj(**fields, missing=missing)
 
