@@ -2,7 +2,7 @@
 from autocvat.services import annotation_reference as MODELS, annotation_review as AUDIT
 from autocvat.services import ace_pipeline as PIPE, live_prelabel as LP
 
-MODES = ('yolo11s_pal5', 'pal5_prelabel', 'pal5_clc')
+MODES = ('yolo11s_pal5', 'yolo11s_vlm', 'pal5_prelabel', 'pal5_clc')
 
 
 def mode(rt, requested=None):
@@ -26,7 +26,34 @@ def status(rt):
     return out
 
 
-def generate_and_audit(rt, data, image, image_id, *, loader=None):
+def original_boxes(rt, image, image_id, *, loader=None, store=None, sensitivity_scan=False):
+    generator = MODELS.status(rt, role="prelabel_detector")
+    if generator is None:
+        raise ValueError("Chưa cấu hình YOLO11s tạo nhãn.")
+
+    if sensitivity_scan:
+        # Additional, lower-confidence proposals for review only, cached separately.
+        generator["config"]["conf"] = min(.15, generator["config"]["conf"] * .6)
+
+    def generate_once():
+        generated = MODELS.run(generator, image, loader=loader)
+        boxes = [{"box_id": f"{image_id}:yolo11s:{i:04d}", "class_name": b["class_name"],
+                  "xyxy": list(b["xyxy"])} for i, b in enumerate(generated["prediction"])]
+        return boxes, generated["model"]
+
+    return store(generator, generate_once) if store else generate_once()
+
+
+def generate_and_vlm(rt, data, image, info, *, loader=None, store=None, **options):
+    from autocvat.services import vlm_review
+    boxes, model = original_boxes(rt, image, info["image_id"], loader=loader, store=store)
+    result = vlm_review.process(rt.root, image=info, annotation={"boxes": boxes}, data=data, **options)
+    result["model"] = model
+    result["stages"]["prelabel"] = PIPE._stage("ok" if boxes else "no_detection", f"YOLO11s · {len(boxes)} box gốc.")
+    return result
+
+
+def generate_and_audit(rt, data, image, image_id, *, loader=None, store=None):
     h,w = image.shape[:2]
     stages = PIPE.stages_blank()
     stages['input'] = PIPE._stage('ok', f'Ảnh {w}×{h}; chưa ghi CVAT.')
@@ -36,13 +63,7 @@ def generate_and_audit(rt, data, image, image_id, *, loader=None):
            'scorer':{'estimator_id':AUDIT.METHOD,'score_kind':AUDIT.SCORE_KIND,'clc_params_sha256':None,'validated':False}}
     original = []
     try:
-        generator = MODELS.status(rt, role='prelabel_detector')
-        if generator is None:
-            raise ValueError('Chưa cấu hình YOLO11s tạo nhãn.')
-        generated = MODELS.run(generator, image, loader=loader)
-        out['model'] = generated['model']
-        original = [{'box_id':f'{image_id}:yolo11s:{i:04d}', 'class_name':b['class_name'],
-                     'xyxy':list(b['xyxy'])} for i,b in enumerate(generated['prediction'])]
+        original, out['model'] = original_boxes(rt, image, image_id, loader=loader, store=store)
         out['prediction'] = [dict(b) for b in original]
         stages['prelabel'] = PIPE._stage('ok' if original else 'no_detection',f'YOLO11s đã tạo {len(original)} box; PAL5 chỉ đánh giá.')
         audited = AUDIT.audit(rt, {'image_id':image_id,'width':w,'height':h},
@@ -110,9 +131,13 @@ def generate_pal5(rt, data, image, image_id, *, loader=None):
                       'NO_DETECTION' if stages['prelabel']['status']=='no_detection' else 'TECHNICAL_ERROR'})
 
 
-def generate(rt, data, image, image_id, pipeline, *, loader=None):
+def generate(rt, data, image, image_id, pipeline, *, loader=None, store=None, **options):
+    if pipeline == 'yolo11s_vlm':
+        if not options.get("cfg"):
+            raise ValueError("Qwen3-VL cần phiên Studio có cấu hình hợp lệ.")
+        return generate_and_vlm(rt, data, image, loader=loader, store=store, **options)
     if pipeline == 'pal5_prelabel':
         return generate_pal5(rt,data,image,image_id,loader=loader)
     if pipeline == 'yolo11s_pal5':
-        return generate_and_audit(rt,data,image,image_id,loader=loader)
+        return generate_and_audit(rt,data,image,image_id,loader=loader,store=store)
     return PIPE.prelabel_and_route(rt,data,image,image_id,loader=loader)

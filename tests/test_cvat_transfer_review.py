@@ -101,7 +101,9 @@ def test_lost_undo_response_reconciles_deletion_without_deleting_again(tmp_path,
 
 def test_new_task_uses_request_api_and_reports_processing_state(tmp_path,monkeypatch):
     d=tmp_path/'dataset';(d/'images').mkdir(parents=True);(d/'images/one.png').write_bytes(b'fixture')
-    DS._write(d/'dataset.json',{'profile':'fake','images':[{'image_id':'one','file_name':'one.png','stored':'one.png'}]})
+    DS._write(d/'annotations_original.json', {})
+    original = DS._sha((d/'annotations_original.json').read_bytes())
+    DS._write(d/'dataset.json',{'profile':'fake','annotation':{'original_sha256':original},'images':[{'image_id':'one','file_name':'one.png','stored':'one.png'}]})
     monkeypatch.setattr(DS,'ds_dir',lambda *a:d)
     monkeypatch.setattr(C.AR,'runtime_for',lambda *a:SimpleNamespace(manifest={'class_names':['car']}))
     calls=[];annotation={'version':0,'shapes':[],'tracks':[],'tags':[]}

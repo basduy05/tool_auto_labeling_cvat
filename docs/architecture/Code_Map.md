@@ -41,3 +41,12 @@ Face/pose/segmentation, SAM3/critic API, Cohere, Hub/mascot, Road, camera/LiDAR,
 Giữ adapter, No-GT guards, matcher T-04, baseline T-13/T-14, exporter, các source đóng băng và lệnh nghiên cứu đang bị pin. `m31_core/sam3_critic.py` và notebook SAM3 còn ở hồ sơ nghiên cứu vì benchmark cũ vẫn tham chiếu; ứng dụng không import chúng. CLI cũ chuyển từ `AutoCvat.py` sang `tools/cli/auto_cvat.py`; tiếp tục giữ `nodes/Inference.py`, `nodes/AnnotMaker.py`, `elements/Element.py` vì đường BBox/export vẫn còn caller.
 
 Thuật toán PAL mới theo phân công P1–P5 chưa được thêm trong refactor. Xem [runbook](../runbooks/Develop_and_Verify.md) và [báo cáo kiểm tra](../../reports/refactor/IMPLEMENTATION.md).
+
+## Qwen3-VL trong Studio
+
+- `tools/start_qwen_local.py` khởi động Ollama và Studio cục bộ.
+- `autocvat/services/vlm_client.py` kiểm tra cấu hình, quyền gửi, giới hạn và phản hồi HTTP.
+- `autocvat/services/vlm_missing.py` lọc vùng YOLO11s trùng với nhãn, chọn vùng gửi Qwen local và tổng hợp gợi ý cần duyệt.
+- `autocvat/services/vlm_schema.py` kiểm tra ID, lớp và hình học. `vlm_review.py` dựng đầu vào và tính công sửa.
+- `ace_dataset.py` phân phiên, `scoring_queue.py` cố định cấu hình, `ace_web_cvat.py` chọn nháp khi kiểm tra bản gửi.
+- `tests/test_vlm_review.py` dùng client giả, không cần tải model.

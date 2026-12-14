@@ -6,18 +6,26 @@ from autocvat.services.annotation_draft import REPAIRS
 from m31_core.ace import ops_route as OR
 
 
-def _draft_hash(directory, iid, source):
-    path = DS._draft_path(directory, iid, source)
+def _view(body):
+    return {k:body.get(k) for k in ('scoring_method','vlm_profile','vlm_run')}
+
+
+def _draft_hash(directory, iid, source, ds, result):
+    path = DS._draft_path(DS._result_dir(directory,(result or {}).get('result_id')), iid, source, ds)
     return DS._sha(path.read_bytes()) if path.is_file() else None
 
 
 def proposal(result, image, classes):
     """Construct only edits supported by a current, scored PAL5 assessment."""
     d = result['decision']
-    if (result.get('scoring_method') != 'annotation' or
+    vlm = result.get('scoring_method') == 'vlm'
+    if vlm and (any(b.get('suggested_action') in ('resize','relabel_resize','unknown') for b in d['boxes'])
+                or result.get('missing_candidates')):
+        raise DS._err(409,'SUGGESTIONS_NEED_REVIEW','Duyệt riêng vị trí, box chưa chắc và vùng nghi thiếu của Qwen3-VL.')
+    if (result.get('scoring_method') not in ('annotation','vlm') or
             result.get('stages', {}).get('scoring', {}).get('status') != 'ok' or
-            d.get('auto_blocked') or result.get('scorer', {}).get('score_kind') != 'reference_agreement'):
-        raise DS._err(409, 'SUGGESTIONS_UNAVAILABLE', 'Cần kết quả PAL5 còn hiệu lực; ảnh chưa chấm hoặc chỉ tạo pre-label chưa có gợi ý để duyệt.')
+            d.get('auto_blocked') or result.get('scorer', {}).get('score_kind') != ('vlm_verdict_v1' if vlm else 'reference_agreement')):
+        raise DS._err(409, 'SUGGESTIONS_UNAVAILABLE', 'Cần kết quả chấm còn hiệu lực; ảnh chưa chấm hoặc chỉ tạo pre-label chưa có gợi ý để duyệt.')
     selected, edits, added, unresolved = [], {}, [], []
     stats = dict(keep=0, edit_boxes=0, relabel=0, resize=0, exclude=0, add=0)
     valid_ids = set(d['draft']['Full'])
@@ -64,7 +72,7 @@ def proposal(result, image, classes):
     body = {'source':result['source'], 'result_id':result['result_id'], 'route':route,
         'selected_box_ids':selected if route == 'Hybrid' else None, 'edits':edits,
         'added_candidate_ids':added, 'reviewed_original_ids':[],
-        'override_reason':'Người dùng đồng ý toàn bộ gợi ý PAL5: giữ, sửa, loại và thêm theo bản xem trước.'}
+        'override_reason':'Đã duyệt Qwen3-VL theo bản xem trước.' if vlm else 'Người dùng đồng ý toàn bộ gợi ý PAL5: giữ, sửa, loại và thêm theo bản xem trước.'}
     preview = DS._draft_boxes(d, {**body, 'added_boxes':[
         {'box_id':c['candidate_id'],'class_name':c['class_name'],'xyxy':c['xyxy'],'added':True,'score_valid':False}
         for c in result.get('missing_candidates') or [] if c['candidate_id'] in added]})
@@ -87,9 +95,9 @@ def create_plan(root, dataset_id, body):
     items = []
     totals = dict.fromkeys(('original','keep','edit_boxes','relabel','resize','exclude','add','sent'),0)
     for iid in ids:
+        result = DS.get_item(root,dataset_id,iid,**_view(body))['results'].get(source)
         row = {'image_id':iid, 'file_name':images[iid]['file_name'], 'status':'blocked', 'reason':None,
-               'draft_sha256':_draft_hash(directory,iid,source)}
-        result = DS.get_item(root,dataset_id,iid)['results'].get(source)
+               'draft_sha256':_draft_hash(directory,iid,source,ds,result)}
         try:
             if not result or result.get('scoring_method') != body.get('scoring_method') or (source == 'detector' and result.get('prelabel_pipeline') != body.get('prelabel_pipeline')):
                 raise DS._err(409, 'SUGGESTIONS_CONTEXT', 'Ảnh chưa chấm bằng luồng đang chọn.')
@@ -104,7 +112,7 @@ def create_plan(root, dataset_id, body):
         items.append(row)
     plan_id = uuid.uuid4().hex
     plan = {'plan_id':plan_id, 'dataset_id':dataset_id, 'source':source, 'created_at':DS._now(),
-        'scoring_method':body.get('scoring_method'),'prelabel_pipeline':body.get('prelabel_pipeline'),
+        **_view(body),'prelabel_pipeline':body.get('prelabel_pipeline'),
         'items':items, 'counts':totals, 'ready_images':sum(i['status']=='ready' for i in items),
         'preserved_images':sum(i['status']=='preserved' for i in items),
         'blocked_images':sum(i['status']=='blocked' for i in items),
@@ -140,16 +148,16 @@ def approve(root, dataset_id, body):
             raise DS._err(409,'SUGGESTIONS_ALREADY_APPROVED','Bản xem trước này đã được xử lý; không lưu lại.')
         images = {im['image_id']:im for im in ds['images']}
         for item in ready:
-            result = DS.get_item(root,dataset_id,item['image_id'])['results'].get(plan['source'])
+            result = DS.get_item(root,dataset_id,item['image_id'],**_view(plan))['results'].get(plan['source'])
             if (not result or result['result_id'] != item['body']['result_id'] or
-                    _draft_hash(directory,item['image_id'],plan['source']) != item['draft_sha256']):
+                    _draft_hash(directory,item['image_id'],plan['source'],ds,result) != item['draft_sha256']):
                 raise DS._err(409,'SUGGESTIONS_STALE','Kết quả hoặc bản nháp đã đổi sau khi xem trước. Mở bản xem trước mới, chưa lưu thay đổi.')
             current = proposal(result,images[item['image_id']],set(ds['validation']['model_classes']))
             if current['body'] != item['body']:
                 raise DS._err(409,'SUGGESTIONS_STALE','Gợi ý đã đổi; mở bản xem trước mới.')
         for item in ready:
             try:
-                DS.save_draft(root,dataset_id,item['image_id'],{**item['body'], '_history_origin':'pal5'})
+                DS.save_draft(root,dataset_id,item['image_id'],{**item['body'], '_history_origin':plan['scoring_method'] if plan['scoring_method']=='vlm' else 'pal5'})
                 output.append({'image_id':item['image_id'],'status':'saved'})
             except DS.AR.ReviewError as exc:
                 output.append({'image_id':item['image_id'],'status':'failed','reason':exc.message})
@@ -170,12 +178,15 @@ def reset_all(root, dataset_id, body):
         count = 0
         for image in dataset['images']:
             iid = image['image_id']
-            result_path = DS._result_path(directory, iid, source, dataset)
+            view = DS._view_dir(directory,body.get('scoring_method'),body.get('vlm_profile'),body.get('vlm_run'))
+            result_path = DS._result_path(view, iid, source, dataset)
             if not result_path.is_file():
                 continue
             result = DS._read_result(result_path)
             if result.get('scoring_method') != body.get('scoring_method') or (
                     source == 'detector' and result.get('prelabel_pipeline') != body.get('prelabel_pipeline')):
                 continue
-            count += DS.reset_draft(root, dataset_id, iid, source)['reset']
+            draft = DS._draft_state(directory,iid,source,result,dataset)
+            if draft.get('saved'):
+                count += DS.reset_draft(root, dataset_id, iid, source, result['result_id'],draft['draft_digest'])['reset']
     return {'reset': count}

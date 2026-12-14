@@ -82,3 +82,9 @@ Hợp đồng S1–S4 giữ riêng prediction, điểm PAL, phân tập và embe
 ## Triển khai và lưu trữ
 
 Turso là kho trạng thái chính khi có cấu hình. Nếu thiếu Turso, ứng dụng dùng Upstash khi có cấu hình tương ứng, sau đó dùng tệp cục bộ. Ảnh, nhãn và nháp cần volume bền vững hoặc bản sao ZIP để giữ qua lần dựng lại. Trường hợp Turso và Upstash cùng được cấu hình, ứng dụng tạo bản sao định kỳ khoảng hai giờ khi tiến trình hoạt động. Hạn mức, quy trình nhập ZIP và yêu cầu đối với volume nằm trong [runbook sao lưu](../runbooks/AutoCVAT_Backup.md).
+
+## Bộ chấm tùy chọn trong Studio
+
+PAL5 là mặc định. Với Qwen3-VL, backend dùng nhãn tải lên hoặc bản gốc YOLO11s đã lưu. Studio đối chiếu mã phiên, người dùng, ảnh và phiên bản đầu vào trước khi lưu. Mỗi phiên Qwen có thư mục riêng dưới `vlm/` trong vùng dữ liệu của dataset. Bản nháp và bản gửi CVAT gắn với `result_id`. Khi chưa đủ bằng chứng, người dùng quyết định từng box. Không suy ra yêu cầu xóa từ lỗi model.
+
+Trình khởi động Windows chỉ bật Ollama trên loopback. Không nạp Qwen khi chọn PAL5. Web_8b tắt mặc định và cần xác nhận theo lượt. Xem [hướng dẫn local](../runbooks/ACE_Studio_Localhost.md).

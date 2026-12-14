@@ -78,7 +78,7 @@ def bind(_autocvat):
 
     @app.middleware("http")
     async def require_studio_session(request, call_next):
-        paths = ("/m31/ace/ds", "/m31/ace/xml", "/m31/ace/review", "/m31/ace/cvat", "/m31/ace/preflight")
+        paths = ("/m31/ace/vlm", "/m31/ace/ds", "/m31/ace/xml", "/m31/ace/review", "/m31/ace/cvat", "/m31/ace/preflight")
         path = request.url.path
         hosted = os.environ.get("SPACE_ID") or os.environ.get("HF_SPACE_ID")
         signed_in_browser = LC.USER_COOKIE in request.cookies or LC.ADMIN_COOKIE in request.cookies
@@ -89,6 +89,10 @@ def bind(_autocvat):
             if not await _autocvat.run_in_threadpool(LC.has_studio_access, cookie):
                 return _autocvat.JSONResponse({"detail": {"error_code": "SESSION_ENDED",
                     "message": "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại."}}, status_code=401)
+        if path.startswith("/m31/ace/ds/"):
+            identity = await dataset_identity(request)
+            request.state.dataset_identity = identity
+            DS.review_actor.set(identity[0] or "local")
         if path.startswith("/m31/ace/ds/demo_"):
             identity = await dataset_identity(request)
             request.state.dataset_identity = identity
@@ -195,6 +199,20 @@ def bind(_autocvat):
     def in_admin(request):
         return request.url.path.startswith("/api/admin/")
 
+    def session_guard(request):
+        cookie = request.headers.get("cookie") or ""
+        if not (LC.USER_COOKIE in request.cookies or LC.ADMIN_COOKIE in request.cookies):
+            return None
+        def check():
+            if not LC.has_studio_access(cookie):
+                raise AR.ReviewError(401,"SESSION_ENDED","Phiên đăng nhập đã kết thúc.")
+        return check
+
+    @app.get("/m31/ace/vlm/status")
+    async def ace_vlm_status(vlm_profile: str = None):
+        from autocvat.services import vlm_client
+        return await call(vlm_client.status, repo_root, vlm_profile)
+
     @app.post("/api/scoring-queue", status_code=202)
     async def submit_scoring_queue(request: _autocvat.Request):
         owner = await queue_identity(request)
@@ -206,13 +224,15 @@ def bind(_autocvat):
             ids = list(dict.fromkeys(ids))
         dataset_id = str(body.get("dataset_id") or "")
         token = DS.demo_actor.set(f"{owner['kind']}:{owner['id']}")
+        reviewer = DS.review_actor.set(DS.demo_actor.get())
         try:
             async with input_locks[dataset_id]:
-                return await queue.submit(owner, dataset_id, ids, body)
+                return await queue.submit(owner, dataset_id, ids, body, **({"session_guard":session_guard(request)} if body.get("scoring_method")=="vlm" else {}))
         except AR.ReviewError as error:
             fail(error)
         finally:
             DS.demo_actor.reset(token)
+            DS.review_actor.reset(reviewer)
 
     @app.get("/api/scoring-queue")
     @app.get("/api/admin/scoring-queue")
@@ -391,8 +411,8 @@ def bind(_autocvat):
         return await call(lambda: IMPORT.create(repo_root,body,client(request,body)))
 
     @app.get("/m31/ace/ds/{dataset_id}")
-    async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None, prelabel_pipeline: str = None):
-        return await call(DS.summary, repo_root, dataset_id, route, source,scoring_method=scoring_method, prelabel_pipeline=prelabel_pipeline)
+    async def ace_ds_get(dataset_id: str, route: str = None, source: str = None,scoring_method:str=None, prelabel_pipeline: str = None, vlm_profile: str = None, vlm_run: str = None):
+        return await call(DS.summary, repo_root, dataset_id, route, source,scoring_method=scoring_method, prelabel_pipeline=prelabel_pipeline, vlm_profile=vlm_profile, vlm_run=vlm_run)
 
     @app.delete("/m31/ace/ds/{dataset_id}", status_code=204)
     async def ace_ds_delete(dataset_id: str, request: _autocvat.Request):
@@ -452,15 +472,15 @@ def bind(_autocvat):
         return _autocvat.FileResponse(str(path), stat_result=stat, headers=headers)
 
     @app.get('/m31/ace/ds/{dataset_id}/export')
-    async def ace_ds_export(dataset_id: str, source: str = 'annotation', scoring_method: str = 'annotation', part: str = 'scores', prelabel_pipeline: str = None):
+    async def ace_ds_export(dataset_id: str, source: str = 'annotation', scoring_method: str = 'annotation', part: str = 'scores', prelabel_pipeline: str = None, vlm_profile: str = None, vlm_run: str = None):
         from autocvat.services import ace_web_export as EXPORT
-        name, media, text = await call(EXPORT.export, repo_root, dataset_id, source=source, scoring_method=scoring_method, part=part, prelabel_pipeline=prelabel_pipeline)
+        name, media, text = await call(EXPORT.export, repo_root, dataset_id, source=source, scoring_method=scoring_method, part=part, prelabel_pipeline=prelabel_pipeline, vlm_profile=vlm_profile, vlm_run=vlm_run)
         return _autocvat.Response(content=text.encode('utf-8'), media_type=media,
                                   headers={**NO_CACHE, 'Content-Disposition': f'attachment; filename="{name}"'})
 
     @app.get("/m31/ace/ds/{dataset_id}/item/{image_id}")
-    async def ace_ds_item(dataset_id: str, image_id: str):
-        return await call(DS.get_item, repo_root, dataset_id, image_id)
+    async def ace_ds_item(dataset_id: str, image_id: str, scoring_method: str = None, vlm_profile: str = None, vlm_run: str = None):
+        return await call(DS.get_item, repo_root, dataset_id, image_id, scoring_method=scoring_method, vlm_profile=vlm_profile, vlm_run=vlm_run)
 
     @app.post("/m31/ace/ds/{dataset_id}/item/{image_id}/process")
     async def ace_ds_process(dataset_id: str, image_id: str, request: _autocvat.Request):
@@ -478,6 +498,11 @@ def bind(_autocvat):
         def notify(device, fallback):
             updates.publish_compute(topics, {'run': run, 'device': device, 'fallback': fallback})
 
+        extra = {}
+        if body.get("scoring_method")=="vlm" or body.get("vlm_profile") or body.get("prelabel_pipeline")=="yolo11s_vlm":
+            extra = dict(vlm_profile=body.get("vlm_profile"),vlm_run=body.get("vlm_run"),
+                         external_consent=body.get("external_consent"),session_guard=session_guard(request))
+
         def process():
             execution = {'prefer_cpu': body.get('compute_device') == 'cpu', 'fallback': False, 'device': None}
             if topics:
@@ -485,11 +510,14 @@ def bind(_autocvat):
             token = request_device.set(execution)
             try:
                 result = DS.process_item(repo_root, dataset_id, image_id, body.get('source'),
-                                         scoring_method=body.get('scoring_method', 'clc'), prelabel_pipeline=body.get('prelabel_pipeline'))
+                                         scoring_method=body.get('scoring_method', 'clc'), prelabel_pipeline=body.get('prelabel_pipeline'), **extra)
             finally:
                 request_device.reset(token)
             return result
 
+        if extra:
+            async with queue.slot:
+                return await call(process)
         async with input_locks[dataset_id], queue.slot:
             return await call(process)
 
@@ -500,8 +528,8 @@ def bind(_autocvat):
         return await call(DS.save_draft, repo_root, dataset_id, image_id, body)
 
     @app.get("/m31/ace/ds/{dataset_id}/item/{image_id}/draft-history")
-    async def ace_ds_draft_history(dataset_id: str, image_id: str, offset: int = 0):
-        return await call(DS.draft_history, repo_root, dataset_id, image_id, offset=max(0, offset))
+    async def ace_ds_draft_history(dataset_id: str, image_id: str, offset: int = 0, scoring_method: str = None, vlm_profile: str = None, vlm_run: str = None):
+        return await call(DS.draft_history, repo_root, dataset_id, image_id, offset=max(0, offset), scoring_method=scoring_method, vlm_profile=vlm_profile, vlm_run=vlm_run)
 
     @app.delete("/m31/ace/ds/{dataset_id}/item/{image_id}/draft")
     async def ace_ds_draft_reset(dataset_id: str, image_id: str, source: str = "",
@@ -512,7 +540,8 @@ def bind(_autocvat):
     async def ace_ds_cvat_plan(dataset_id: str, request: _autocvat.Request):
         """Read-only: target, frame/label mapping, duplicates, counts. Nothing is written."""
         body = await body_of(request)
-        return await call(lambda: CA.plan(repo_root, dataset_id, body, client(request, body)))
+        from autocvat.services.ace_web_cvat import transfer
+        return await call(lambda: transfer(CA.plan,repo_root,dataset_id,body,client(request,body)))
 
     @app.post('/m31/ace/cvat/inspect')
     async def ace_cvat_inspect(request: _autocvat.Request):
@@ -543,7 +572,8 @@ def bind(_autocvat):
     async def ace_ds_cvat_apply(dataset_id: str, request: _autocvat.Request):
         """{cvat_url, plan_id, confirm: true}: the only call that writes to CVAT."""
         body = await body_of(request)
-        return await call(lambda: CA.apply(repo_root, dataset_id, body, client(request, body)))
+        from autocvat.services.ace_web_cvat import transfer
+        return await call(lambda: transfer(CA.apply,repo_root,dataset_id,body,client(request,body)))
 
     @app.post("/m31/ace/ds/{dataset_id}/cvat/reconcile")
     async def ace_ds_cvat_reconcile(dataset_id: str, request: _autocvat.Request):

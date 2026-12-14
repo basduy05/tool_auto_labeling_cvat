@@ -290,6 +290,16 @@ class Runtime:
 _RUNTIMES: Dict[Tuple[str, str], Runtime] = {}
 
 
+def input_profile(root, name):
+    """BDD10 intake and image generation need classes, not a PAL/CLC bundle."""
+    from types import SimpleNamespace
+    from m31_core.ace.common import BDD10_CLASSES
+    profile = next((p for p in load_profiles(root) if p.get("name") == name), None)
+    if profile and profile.get("class_mapping_id") == "bdd10_canonical_v1":
+        return SimpleNamespace(root=root, profile=profile, manifest={"class_names": list(BDD10_CLASSES)})
+    return runtime_for(root, name)
+
+
 def runtime_for(repo_root: Path, name: str) -> Runtime:
     profiles = {p.get("name"): p for p in load_profiles(repo_root)}
     if name not in profiles:

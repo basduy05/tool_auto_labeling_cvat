@@ -20,8 +20,8 @@ def create(root, body, client):
     except (ValueError, TypeError):
         raise DS._err(400, 'CVAT_BAD_JOB', 'Nhập Job ID hợp lệ.')
     # Validate runtime and XML before accessing any remote data.
-    from autocvat.services.ace_review import runtime_for
-    runtime_for(root, body.get('profile'))
+    from autocvat.services.ace_review import input_profile
+    input_profile(root, body.get('profile'))
     text = body.get('xml_text')
     xml_images = XML._parse(text) if text else None
     job = client.get(f'/api/jobs/{job_id}')
@@ -95,3 +95,33 @@ def create(root, body, client):
         'annotation_source':'xml' if xml_images else 'cvat', 'annotations':annotation,'metadata':meta,
         'frames':wanted,'note':'Snapshot chỉ đọc; không sửa hoặc xóa annotation đang có trên CVAT.'})
     return result
+
+
+def transfer(operation, root, dataset_id, body, client):
+    """Bind selection to the saved plan on apply. Keep the CVAT writer unchanged."""
+    run = None
+    if operation is CV.plan and body.get("scoring_method") == "vlm":
+        run = body.get("vlm_run")
+        d = DS.ds_dir(root,dataset_id)
+        if not run or not body.get("vlm_profile"):
+            raise DS._err(409,"VLM_SELECT_SESSION","Chọn một phiên Qwen3-VL đã duyệt.")
+        DS._view_dir(d,"vlm",body["vlm_profile"],run)
+    elif operation is CV.apply:
+        plan_id = str(body.get("plan_id") or "")
+        if plan_id.isalnum():
+            path = CV._dir(root,dataset_id) / f"plan_{plan_id}.json"
+            if path.is_file():
+                plan = DS._read(path)
+                if plan.get("scoring_method")=="vlm" and plan.get("ready"):
+                    runs = {item["result_id"][1:17] for item in plan["items"]}
+                    if len(runs)!=1:
+                        raise DS._err(409,"VLM_SELECT_SESSION","Bản gửi chứa nhiều phiên.")
+                    run = runs.pop()
+    token = DS.review_run.set(run)
+    try:
+        result = operation(root,dataset_id,body,client)
+        if run:
+            result["vlm_run"] = run
+        return result
+    finally:
+        DS.review_run.reset(token)

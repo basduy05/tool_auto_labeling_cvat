@@ -76,6 +76,8 @@ Không cần npm, extension hay CVAT để upload ảnh/XML và đánh giá trê
 Nếu chưa tải được gói trong repo private, xem [hướng dẫn cài local](docs/runbooks/ACE_Local_Cho_Ban_Cung_Nhom.md).
 Không ghi đè model/cấu hình khác đã có trên máy bạn.
 
+Trên Windows, dùng [Start_Qwen_Local.bat](Start_Qwen_Local.bat) để chạy thử Qwen3-VL 4B qua Ollama. PAL5 vẫn được chọn sẵn. Xem [hướng dẫn thử một ảnh và mở lại nháp](docs/runbooks/ACE_Studio_Localhost.md).
+
 Bản web localhost (upload ảnh/annotation → chấm → duyệt → xác nhận gửi CVAT):
 
 ```powershell

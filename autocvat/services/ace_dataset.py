@@ -363,7 +363,7 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
                    preferred_images=None, retained_images=None, pending_intake=False, split_upload=True) -> Dict[str, Any]:
     """files: (filename, bytes) — images, ZIPs, one annotation file (COCO json / CVAT XML / YOLO txt + classes.txt /
     m31 prediction jsonl). Annotation is optional (then the detector path is used)."""
-    rt = AR.runtime_for(root, profile)
+    rt = AR.input_profile(root, profile)
     classes = list(rt.manifest.get("class_names") or [])
     retained_images = retained_images or {}
     if not files and not retained_images:
@@ -460,12 +460,15 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
         label_errors.append(f"Có nhiều định dạng annotation cùng lúc {present}; chỉ upload một định dạng để tránh mapping nhầm")
         present = []
     issues: List[str] = []
+    declared_sizes = {}
     input_classes = set()
     try:
         if present == ["cvat_xml"]:
             fmt = "cvat_xml"
             for k, v in xmls.items():
                 part, iss, declared = _parse_cvat_xml(v.decode("utf-8", "replace"))
+                for im in ET.fromstring(v.decode("utf8", "replace")).iter("image"):
+                    declared_sizes[im.get("name")] = (im.get("width"), im.get("height"))
                 raw_by_name.update(part); issues += iss
                 input_classes.update(declared)
                 ann_meta.append({"file": k, "sha256": _sha(v)})
@@ -477,6 +480,7 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
                     raise ValueError(f"{k} không phải COCO (cần images, annotations, categories)")
                 reject_ground_truth({k2: v2 for k2, v2 in doc.items() if k2 not in ("images", "annotations", "categories")})
                 input_classes.update(str(c["name"]) for c in doc.get("categories", []) if c.get("name"))
+                declared_sizes.update({im.get("file_name"): (im.get("width"), im.get("height")) for im in doc["images"]})
                 part, iss = _parse_coco(doc); raw_by_name.update(part); issues += iss
                 ann_meta.append({"file": k, "sha256": _sha(v)})
         elif present == ["yolo_txt"]:
@@ -522,6 +526,9 @@ def create_dataset(root: Path, profile: str, files: Sequence[Tuple[str, bytes]],
             annotations[iid] = {"boxes": [{"box_id": f"{iid}:ann:{k:04d}", "label_raw": b["label"], "xyxy": b["xyxy"],
                                            "confidence": b["confidence"], "pre_nms_count": None,
                                            "rotation": b.get("rotation", 0)} for k, b in enumerate(raw)]}
+            size = declared_sizes.get(name_)
+            if size and any(v is not None and _num(v) != images[iid][k] for v,k in zip(size, ("width","height"))):
+                annotations[iid]["size_mismatch"] = True
     if retained_labels is not None:
         fmt, ann_meta, old_labels_by_name = retained_labels
         annotations.update({by_file[key]: value for key, value in old_labels_by_name.items() if key in by_file})
@@ -794,6 +801,47 @@ def _item_key(d, image_id, dataset=None):
     return f"{image_id}__{version}" if version else image_id
 
 
+# Legacy files keep their paths. Qwen sessions are isolated by reviewer and configuration.
+review_actor = ContextVar("ace_review_actor", default="local")
+review_run = ContextVar("ace_review_run", default=None)
+
+
+def _session_root(d):
+    return d / "vlm" / _sha(review_actor.get().encode())[:16]
+
+
+def _sessions(d):
+    return [_read(path) for path in _session_root(d).glob("*/session.json")]
+
+
+def _session_dir(d, run):
+    if not isinstance(run, str) or not re.fullmatch("[0-9a-f]{16}", run):
+        raise _err(422,"VLM_PROFILE_INVALID","Mã phiên Qwen3-VL không hợp lệ.")
+    return _session_root(d) / run
+
+
+def _view_dir(d, method, profile=None, run=None):
+    if method != "vlm":
+        return d
+    run = run or review_run.get()
+    if run:
+        directory = _session_dir(d, run)
+        if profile and (directory/"session.json").exists() and _read(directory/"session.json")["profile"] != profile:
+            raise _err(422,"VLM_PROFILE_INVALID","Phiên không thuộc cấu hình đã chọn.")
+    else:
+        matches = [v for v in _sessions(d) if not profile or v["profile"] == profile]
+        if len(matches) > 1:
+            raise _err(409,"VLM_SELECT_SESSION","Chọn đúng một phiên Qwen3-VL.")
+        directory = _session_dir(d,matches[0]["run"]) if matches else _session_root(d) / "empty"
+    return directory
+
+
+def _result_dir(d, result_id):
+    if isinstance(result_id,str) and re.fullmatch("v[0-9a-f]{32}",result_id):
+        return _session_dir(d,result_id[1:17])
+    return d
+
+
 def _result_path(d: Path, image_id: str, source: str, dataset=None) -> Path:
     if source not in SOURCES:
         raise _err(400, "DS_BAD_SOURCE", f"source phải là {SOURCES}")
@@ -855,6 +903,8 @@ def _annotation_unscored(rt: AR.Runtime, image: Mapping[str, Any], ann: Optional
 
 def _read_result(p: Path) -> Dict[str, Any]:
     r = _read(p)
+    if r.get("scoring_method") == "vlm":
+        return r
     r["decision"] = OR.normalize_decision(r["decision"])
     ace = (r.get('score') or {}).get('ace') or {}
     if ace:
@@ -882,7 +932,8 @@ def _read_result(p: Path) -> Dict[str, Any]:
     return r
 
 
-def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None, scoring_method='clc', prelabel_pipeline=None) -> Dict[str, Any]:
+def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loader=None, scoring_method='clc', prelabel_pipeline=None,
+                 vlm_profile=None, external_consent=False, vlm_run=None, session_guard=None, cancelled=None) -> Dict[str, Any]:
     from autocvat.services import annotation_clc as CLC
     started = time.perf_counter()
     execution = request_device.get()
@@ -900,15 +951,93 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
     if image is None:
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
     mark_stage("load_profile", annotation_format=(ds.get("annotation") or {}).get("format"))
-    rt = AR.runtime_for(root, ds["profile"])
+    vlm = selected_method == "vlm"
+    if vlm or vlm_profile or prelabel_pipeline == "yolo11s_vlm":
+        from autocvat.services import vlm_client as VC, vlm_review as VR
+        VC.check_choice(source, selected_method, prelabel_pipeline, vlm_profile)
+        cfg = VC.authorize(root, vlm_profile, external_consent, vlm_run)
+        if ds.get("owner") and ds["owner"] != review_actor.get():
+            raise _err(403,"VLM_OWNER","Chỉ chủ bộ dữ liệu được chấm bằng Qwen3-VL.")
+    rt = (AR.input_profile if vlm else AR.runtime_for)(root, ds["profile"])
     from autocvat.services import prelabel_roles as ROLES
     try:
         pipeline = ROLES.mode(rt, prelabel_pipeline) if source == 'detector' else None
     except ValueError as exc:
         raise _err(400, 'DS_BAD_PIPELINE', str(exc)) from exc
-    path = _result_path(d, image_id, source, ds)
+    if pipeline == "yolo11s_vlm" and not vlm:
+        raise _err(422,"VLM_PROFILE_INVALID","Chỉ chạy Qwen khi chọn rõ bộ chấm.")
+    directory = _session_dir(d,cfg["run"]) if vlm else d
+    path = _result_path(directory, image_id, source, ds)
     item_key = _item_key(d, image_id, ds)
-    if source == "annotation":
+
+    def generator_store(generator, generate):
+        signature = _sha(json.dumps([image["sha256"],generator["sha256"],generator["config"],
+                                    generator["class_mapping"]], sort_keys=True).encode())
+        dest = d / "prelabels" / f"{item_key}__{signature[:16]}.json"
+        with _lock(dataset_id):
+            if dest.is_file():
+                return _read(dest)
+            generated = generate()
+            _write(dest, generated)
+            return generated
+
+    def valid_input():
+        if session_guard:
+            session_guard()
+        latest = ds if is_demo(dataset_id) else _dataset(root,dataset_id)[1]
+        if (item_key != _item_key(d,image_id,latest) or image not in latest["images"]
+                or latest.get("owner") != ds.get("owner")):
+            raise _err(409,"DS_STALE_INPUT","Ảnh hoặc nhãn đã thay đổi trong lúc chấm.")
+
+    def guard():
+        if cancelled and cancelled():
+            raise _err(409,"VLM_CANCELLED","Đã dừng lượt chấm.")
+        valid_input()
+        VC.authorize(root,vlm_profile,external_consent,cfg["run"])
+
+    def cache(key, verdict):
+        dest = _session_root(d) / "cache" / (key + ".json")
+        with _lock(dataset_id):
+            valid_input()
+            if verdict is not None:
+                reject_ground_truth(verdict)
+                _write(dest,verdict)
+            elif dest.is_file():
+                cached = _read(dest)
+                reject_ground_truth(cached)
+                return cached
+
+    if vlm:
+        guard()
+        mark_stage("score_vlm")
+        data = _image_path(root,dataset_id,image,d).read_bytes()
+        def scan_missing():
+            import cv2
+            import numpy as np
+            frame = pixels if source == "detector" else cv2.imdecode(
+                np.frombuffer(data,dtype=np.uint8),cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+            if frame is None:
+                raise ValueError("Không giải mã được ảnh.")
+            return ROLES.original_boxes(rt,frame,image_id,loader=loader,store=generator_store,
+                                        sensitivity_scan=source == "detector")
+
+        options = dict(cfg=cfg,guard=guard,cache=cache,scan=scan_missing)
+        if source == "annotation":
+            res = VR.process(root,image=image,annotation=anns.get(image_id),data=data,**options)
+        else:
+            import cv2
+            import numpy as np
+            pixels = cv2.imdecode(np.frombuffer(data,dtype=np.uint8),cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
+            if pixels is None:
+                raise _err(400,"DS_IMAGE_UNREADABLE","Không giải mã được ảnh.")
+            try:
+                res = ROLES.generate_and_vlm(rt,data,pixels,image,loader=loader,store=generator_store,**options)
+            except AR.ReviewError:
+                raise
+            except (ValueError,RuntimeError,OSError) as exc:
+                raise _err(503,"VLM_UNAVAILABLE","Không tạo được nhãn YOLO11s. Kiểm tra checkpoint.") from exc
+            res["prelabel_pipeline"] = pipeline
+    elif source == "annotation":
         report_device(execution, 'cpu')
         ann = anns.get(image_id)
         rec = (ann or {}).get("record")
@@ -962,11 +1091,11 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         import cv2
         import numpy as np
         data = _image_path(root, dataset_id, image, d).read_bytes()
-        img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+        img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR | (cv2.IMREAD_IGNORE_ORIENTATION if pipeline == "yolo11s_pal5" else 0))
         if img is None:
             raise _err(400, "DS_IMAGE_UNREADABLE", "Không giải mã được ảnh")
         mark_stage("generate_prelabel")
-        res = ROLES.generate(rt, data, img, image_id, pipeline, loader=loader)
+        res = ROLES.generate(rt, data, img, image_id, pipeline, loader=loader, **({"store":generator_store} if pipeline=="yolo11s_pal5" else {}))
         res['prelabel_pipeline'] = pipeline
         res.pop("record", None)
     mark_stage("build_result")
@@ -984,19 +1113,32 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         body = image_label_payload(body)
     body["result_id"] = _sha(json.dumps(body, sort_keys=True, default=str).encode())[:16]
     if execution is not None:
-        body["compute"] = {"device": execution["device"], "fallback": execution["fallback"],
+        body["compute"] = {**body.get("compute", {}), "device": execution["device"], "fallback": execution["fallback"],
                            "elapsed_ms": round((time.perf_counter() - started) * 1000)}
     mark_stage("save_result")
     with _lock(dataset_id):
         latest = ds if is_demo(dataset_id) else _read(d / "dataset.json")
         if item_key != _item_key(d, image_id, latest) or not any(i["image_id"] == image_id for i in latest["images"]):
             raise _err(409, "DS_STALE_INPUT", "Ảnh hoặc nhãn đã thay đổi trong lúc chấm. Hãy chấm lại ảnh.")
+        if vlm:
+            valid_input()
+            meta = body["assessment"]["vlm"]
+            body["result_id"] = "v" + cfg["run"] + _sha((item_key+source+meta["cache_key"]+review_actor.get()).encode())[:16]
+            _write(directory/"session.json",{k:cfg[k] for k in ("profile","run","model","provider","policy_version")})
+            if path.is_file():
+                prior = _read_result(path)
+                if prior["result_id"] == body["result_id"] and body["compute"].get("cache_hit"):
+                    return {**prior, "cache_hit":True, "draft":_draft_state(d,image_id,source,prior,ds)}
+                if _draft_state(d,image_id,source,prior,ds)["saved"]:
+                    raise _err(409,"VLM_DRAFT_EXISTS","Phiên này có nháp đã duyệt. Giữ nguyên nháp và kết quả cũ.")
+            if meta["partial"]:
+                body["result_id"] = "v"+cfg["run"]+_sha((body["result_id"]+str(time.time_ns())).encode())[:16]
         _write(path, body)
         mark_stage("load_draft")
         return {**_read_result(path), "draft": _draft_state(d, image_id, source, body, ds)}
 
 
-def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
+def get_item(root: Path, dataset_id: str, image_id: str, *, scoring_method=None, vlm_profile=None, vlm_run=None) -> Dict[str, Any]:
     d, ds, anns = _dataset(root, dataset_id)
     image = next((i for i in ds["images"] if i["image_id"] == image_id), None)
     if image is None:
@@ -1007,7 +1149,7 @@ def get_item(root: Path, dataset_id: str, image_id: str) -> Dict[str, Any]:
     preview_confidence = {"annotation": _preview_confidence(annotation_boxes, "box_id", "confidence"),
                           "detector": {}}
     for src in SOURCES:
-        p = _result_path(d, image_id, src, ds)
+        p = _result_path(_view_dir(d,scoring_method,vlm_profile,vlm_run), image_id, src, ds)
         if p.is_file():
             r = _read_result(p)
             if src == "detector":
@@ -1041,7 +1183,7 @@ def _draft_path(d: Path, image_id: str, source: str, dataset=None) -> Path:
 
 
 def _draft_state(d: Path, image_id: str, source: str, result: Mapping[str, Any], dataset=None) -> Dict[str, Any]:
-    p = _draft_path(d, image_id, source, dataset)
+    p = _draft_path(_result_dir(d,result["result_id"]), image_id, source, dataset)
     dec = result["decision"]
     default = {"route": dec["route"], "selected_box_ids": None, "override": False, "override_reason": None, "edits": {},
                "saved": False}
@@ -1101,13 +1243,14 @@ def _draft_change(decision, previous, draft, kind):
     }
 
 
-def draft_history(root, dataset_id, image_id, *, offset=0, limit=15):
+def draft_history(root, dataset_id, image_id, *, offset=0, limit=15, scoring_method=None, vlm_profile=None, vlm_run=None):
     with _lock(dataset_id):
         directory = ds_dir(root, dataset_id)
         dataset = _read(_input_dir(root, dataset_id, directory) / "dataset.json")
         image = next((item for item in dataset["images"] if item["image_id"] == image_id), None)
         if image is None:
             raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
+        directory = _view_dir(directory,scoring_method,vlm_profile,vlm_run)
         entries = []
         for source in SOURCES:
             archived = _draft_history_dir(directory, image_id, source)
@@ -1157,6 +1300,7 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
     if not any(image["image_id"] == image_id for image in ds["images"]):
         raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
     source = body.get("source")
+    d = _result_dir(d,body.get("result_id"))
     path = _result_path(d, image_id, source, ds)
     if not path.is_file():
         raise _err(409, "DS_NOT_PROCESSED", "Ảnh chưa được xử lý từ nguồn này")
@@ -1175,7 +1319,7 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
                             allow_empty_original=bool(body.get('added_candidate_ids')))
     except OR.OpsPolicyError as exc:
         raise _err(409, "DS_ROUTE_REJECTED", str(exc)) from exc
-    classes = set((AR.runtime_for(root, ds["profile"]).manifest.get("class_names")) or [])
+    classes = set(ds["validation"]["model_classes"])
     image = next(i for i in ds["images"] if i["image_id"] == image_id)
     edits = {}
     for bid, e in (body.get("edits") or {}).items():
@@ -1213,6 +1357,11 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
         for bid, choice in choices.items()
     ):
         raise _err(400, "DS_REVIEW_CHOICE", "Quyết định từng box không khớp với bản nháp đang lưu.")
+    if res.get("scoring_method") == "vlm" and route != "Manual":
+        if any(b.get("verdict") == "UNCERTAIN" and b["box_id"] not in choices for b in dec["boxes"]):
+            raise _err(409,"VLM_PENDING_REVIEW","Xác nhận giữ hoặc loại từng box chưa chắc trước khi lưu.")
+        if pending_repairs(dec,sent,edits,reviewed):
+            raise _err(409,"VLM_PENDING_REVIEW","Cần duyệt từng thay đổi lớp và vị trí.")
     added_ids = body.get("added_candidate_ids") or []
     candidates = {b["candidate_id"]: b for b in res.get("missing_candidates", [])}
     if not isinstance(added_ids, list) or len(set(added_ids)) != len(added_ids) or any(bid not in candidates for bid in added_ids):
@@ -1234,6 +1383,8 @@ def _save_draft(root: Path, dataset_id: str, image_id: str, body: Mapping[str, A
           "reviewed_original_ids": list(dict.fromkeys(reviewed)), "added_candidate_ids": added_ids, "added_boxes": added_boxes,
           "user_choice_without_recommendation": dec["route"] is None,
           "suggested_route": dec["route"]}
+    if res.get("scoring_method") == "vlm":
+        dr.update(scoring_method="vlm",vlm_profile=res["vlm_profile"],vlm_run=res["vlm_run"])
     if choices:
         dr["reviewed_box_choices"] = choices
     dr["draft_digest"] = _sha(json.dumps(dr, sort_keys=True, ensure_ascii=False).encode())
@@ -1254,6 +1405,7 @@ def reset_draft(root: Path, dataset_id: str, image_id: str, source: str, result_
         d, ds, _ = _dataset(root, dataset_id)
         if not any(image["image_id"] == image_id for image in ds["images"]):
             raise _err(404, "DS_IMAGE_NOT_FOUND", "Không có ảnh này trong dataset")
+        d = _result_dir(d,result_id)
         p = _draft_path(d, image_id, source, ds)
         if result_id is not None:
             result_path = _result_path(d, image_id, source, ds)
@@ -1269,7 +1421,7 @@ def reset_draft(root: Path, dataset_id: str, image_id: str, source: str, result_
 
 
 # ---------------------------------------------------------------- dataset level
-def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Optional[str] = None, scoring_method=None, prelabel_pipeline=None) -> Dict[str, Any]:
+def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Optional[str] = None, scoring_method=None, prelabel_pipeline=None, vlm_profile=None, vlm_run=None) -> Dict[str, Any]:
     if scoring_method is not None:
         from autocvat.services.annotation_clc import method
         method(scoring_method)
@@ -1278,6 +1430,7 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
         from autocvat.services.prelabel_roles import MODES
         if prelabel_pipeline not in MODES:
             raise _err(400, 'DS_BAD_PIPELINE', 'Luồng tạo nhãn không hợp lệ.')
+    directory = _view_dir(d,scoring_method,vlm_profile,vlm_run)
     items = []
     annotation_results = []
     detector_results = []
@@ -1287,7 +1440,7 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
                "n_annotation_boxes": len((anns.get(im["image_id"]) or {}).get("boxes") or []) if im["image_id"] in anns else None,
                "sources": {}}
         for src in SOURCES:
-            p = _result_path(d, im["image_id"], src, ds)
+            p = _result_path(directory, im["image_id"], src, ds)
             if p.is_file():
                 r = _read_result(p)
                 wrong_method = src == 'annotation' and scoring_method is not None and r.get('scoring_method') != scoring_method
@@ -1298,7 +1451,7 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
                     continue
                 if src == 'annotation':
                     annotation_results.append({**r, 'image_name': im['file_name']})
-                elif r.get('scoring_method') == 'annotation':
+                elif r.get('scoring_method') in ('annotation','vlm'):
                     detector_results.append({**r, 'image_name':im['file_name']})
                 if src == 'detector':
                     all_detector_results.append(r)
@@ -1308,7 +1461,9 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
                 row["sources"][src] = {"outcome": r["outcome"], "suggested_route": r["decision"]["route"],
                                        'scoring_method':r.get('scoring_method'),
                                        'prelabel_pipeline':r.get('prelabel_pipeline'),
-                                       'before_tool':baseline, 'effort_label':r['decision'].get('effort_label'),
+                                       'result_id':r['result_id'], 'vlm_run':r.get('vlm_run'), 'before_tool':baseline, 'effort_label':r['decision'].get('effort_label'),
+                                       'n_missing_candidates':len(r.get("missing_candidates") or []),
+                                       'missing_classes':sorted({b["class_name"] for b in r.get("missing_candidates") or []}),
                                        'classes':sorted({b.get('class_name') for b in r['decision'].get('boxes', []) if b.get('class_name')}),
                                        'hints':sorted({b.get('suggested_action') or b.get('decision') for b in r['decision'].get('boxes', []) if b.get('suggested_action') or b.get('decision')}),
                                        "scored": PIPE_scored(r), "chosen_route": dr["route"], "n_sent": dr["n_sent"],
@@ -1328,10 +1483,10 @@ def summary(root: Path, dataset_id: str, route: Optional[str] = None, source: Op
     from autocvat.services.annotation_baseline import summarize
     class_report = report(annotation_results, ds['validation'].get('model_classes', []), len(ds['images']), scoring_method)
     return {"dataset": {k: ds[k] for k in ("dataset_id", "name", "profile", "created_at", "annotation", "validation", "note")},
-            'class_report': class_report,
+            'vlm_sessions': _sessions(d), 'class_report': class_report,
             'before_tool':summarize(annotation_results, len(ds['images'])),
             'prelabel_before_tool':summarize(all_detector_results, len(ds['images'])),
-            'prelabel_class_report': report(detector_results, ds['validation'].get('model_classes', []), len(ds['images']), 'annotation'),
+            'prelabel_class_report': report(detector_results, ds['validation'].get('model_classes', []), len(ds['images']), 'vlm' if scoring_method=='vlm' else 'annotation'),
             "n_images": len(ds["images"]), "counts": counts,
             "coverage_note": "Số theo tuyến chỉ tính ảnh đã xử lý từ nguồn đó; ảnh chưa xử lý không được cộng vào tuyến nào.",
             "items": items}
@@ -1341,7 +1496,7 @@ def PIPE_scored(r: Mapping[str, Any]) -> bool:
     return (r.get("stages") or {}).get("scoring", {}).get("status") in ("ok", "no_detection")
 
 
-def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], source: str, scoring_method=None, prelabel_pipeline=None) -> List[Dict[str, Any]]:
+def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], source: str, scoring_method=None, prelabel_pipeline=None, vlm_profile=None, vlm_run=None) -> List[Dict[str, Any]]:
     """Per image: the confirmed route and the exact boxes to send (after the user's edits)."""
     d, ds, _ = _dataset(root, dataset_id)
     by_id = {i["image_id"]: i for i in ds["images"]}
@@ -1349,7 +1504,7 @@ def drafts_for_apply(root: Path, dataset_id: str, image_ids: Iterable[str], sour
     for iid in image_ids:
         if iid not in by_id:
             raise _err(404, "DS_IMAGE_NOT_FOUND", f"Không có ảnh {iid}")
-        p = _result_path(d, iid, source, ds)
+        p = _result_path(_view_dir(d,scoring_method,vlm_profile,vlm_run), iid, source, ds)
         if not p.is_file():
             out.append({"image_id": iid, "file_name": by_id[iid]["file_name"], "status": "not_processed", "route": None, "boxes": []})
             continue

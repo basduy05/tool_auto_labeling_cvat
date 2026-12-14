@@ -12,6 +12,7 @@ def before_tool(result):
     decision = result.get('decision') or {}
     estimates = decision.get('estimates') or {}
     valid = result.get('stages', {}).get('scoring', {}).get('status') == 'ok' and not decision.get('auto_blocked')
+    vlm = result.get('scoring_method') == 'vlm'
     values, states = estimates.get('values') or {}, estimates.get('component_status') or {}
     metrics = {}
     for key in KEYS:
@@ -23,13 +24,16 @@ def before_tool(result):
     reference = (result.get('scorer') or {}).get('score_kind') == 'reference_agreement'
     score_key='box_score' if reference else 'p_tp'
     scores = [b.get(score_key) for b in boxes if finite(b.get(score_key))] if valid else []
+    image = decision.get('image') or {}
+    if vlm and result['assessment']['vlm']['partial']:
+        valid = False
     return {'schema_version': 'm31.annotation.before_filter.v1', 'scope': 'original_annotation_before_filter',
-            'n_boxes': len(boxes), 'n_scored_boxes': len(scores),
-            'quality_score': 100 * sum(scores) / len(scores) if scores else None,
+            'n_boxes': len(boxes), 'n_scored_boxes': image.get('n_scored', 0) if vlm else len(scores),
+            'quality_score': image.get('quality_score') if vlm else 100 * sum(scores) / len(scores) if scores else None,
             'metrics': metrics, 'score_kind':(result.get('scorer') or decision.get('scorer') or {}).get('score_kind'),
             'scoring_method':result.get('scoring_method','reference' if reference else 'clc'),
             'validated': False, 'unit': 'edit_unit',
-            'note': ('Đối chiếu thử nghiệm: thao tác gợi ý theo model kiểm tra. ' if reference else 'CLC + correction estimator của profile. ') +
+            'note': ('Qwen3-VL thử nghiệm, chưa kiểm chứng. Tỷ lệ giữ trong số đã đánh giá. ' if vlm else 'Đối chiếu thử nghiệm: thao tác gợi ý theo model kiểm tra. ' if reference else 'CLC + correction estimator của profile. ') +
                     'Công sửa trước lọc chưa phải số phút hoặc công sửa đã đo. '
                     'Không tính lại sau khi lọc; chưa có phép đo công tiết kiệm.'}
 
@@ -54,5 +58,10 @@ def summarize(results, n_images):
     quality = sum((row['quality_score'] or 0) * row['n_scored_boxes'] for row in rows) / n_scored if n_scored else None
     return {'scope': 'original_annotation_before_filter', 'n_images': n_images, 'n_processed': len(rows),
             'n_boxes_processed': sum(row['n_boxes'] for row in rows), 'n_scored_boxes': n_scored,
-            'quality_score': quality, 'metrics': metrics, 'validated': False,
+            'quality_score': quality,
+            **({'n_uncertain':sum(row['n_boxes'] for row in rows)-n_scored,
+                'n_partial':sum(r['stages']['scoring']['status']=='partial' for r in results),
+                'n_errors':sum(r['stages']['scoring']['status']=='failed' for r in results),
+                'score_kind':'vlm_verdict_v1'} if methods == ['vlm'] else {}),
+            'metrics': metrics, 'validated': False,
             'note': 'Chỉ cộng ảnh/phần đã chấm được; không ngoại suy phần thiếu, không coi chưa chấm là 0.'}

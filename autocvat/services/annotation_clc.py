@@ -14,12 +14,12 @@ from m31_core.guards import reject_ground_truth
 
 METHOD = 'clc_annotation_binding_v1'
 SCORE_KIND = 'p_tp_clc'
-METHODS = ('clc', 'reference', 'annotation')
+METHODS = ('clc', 'reference', 'annotation', 'vlm')
 
 
 def method(value='clc'):
     if value not in METHODS:
-        raise AR.ReviewError(400, 'ANNOTATION_SCORING_METHOD', 'Chọn scoring_method clc, reference hoặc annotation; không tự đổi bộ chấm.')
+        raise AR.ReviewError(400, 'ANNOTATION_SCORING_METHOD', 'Chọn scoring_method clc, reference, annotation hoặc vlm; không tự đổi bộ chấm.')
     return value
 
 

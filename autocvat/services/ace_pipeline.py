@@ -64,7 +64,13 @@ def preflight(repo_root: Path, profile: str) -> Dict[str, Any]:
         for k in ("detector", "extractor", "scorer", "correction", "ops_policy", "annotation_review", 'annotation_review_reference','prelabel_generator','annotation_evaluator'):
             comps[k] = _comp("unknown", msg)
         comps["scorer"] = _comp("unavailable", msg, "Kiểm tra bundle/CLC/policy khai báo trong configs/ace_profiles.json.", code=exc.code)
-        return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps,
+        try:
+            from autocvat.services import prelabel_roles
+            roles = prelabel_roles.status(AR.input_profile(repo_root,profile))
+            comps["prelabel_generator"] = roles["generator"]
+        except AR.ReviewError:
+            roles = {}
+        return {"schema_version": "m31.ace.preflight.v1", "profile": profile, "components": comps, "prelabel_roles":roles,
                 "capabilities": {"prelabel": False, "score": False, "route_full_hybrid": False, "score_uploaded_annotation": False,
                                  'score_uploaded_annotation_reference':False,'score_uploaded_annotation_audit':False}}
     comps["detector"] = detector_status(rt)

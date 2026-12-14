@@ -5,25 +5,29 @@ import xml.etree.ElementTree as ET
 from autocvat.services import ace_dataset as DS
 
 
-def export(root, dataset_id, *, source='annotation', scoring_method='annotation', part='scores', prelabel_pipeline=None):
+def export(root, dataset_id, *, source='annotation', scoring_method='annotation', part='scores', prelabel_pipeline=None, vlm_profile=None, vlm_run=None):
     if source not in DS.SOURCES or part not in ('original', 'draft', 'scores', 'report'):
         raise DS._err(400, 'DS_BAD_EXPORT', 'Chọn nguồn nhãn và loại xuất hợp lệ.')
     from autocvat.services.annotation_clc import method
     method(scoring_method)
+    view = dict(scoring_method=scoring_method, vlm_profile=vlm_profile, vlm_run=vlm_run)
     if source == 'annotation':
         prelabel_pipeline = None
     _, ds, anns = DS._dataset(root, dataset_id)
     if part == 'report':
-        payload = DS.summary(root, dataset_id, source=source, scoring_method=scoring_method, prelabel_pipeline=prelabel_pipeline)
+        payload = DS.summary(root, dataset_id, source=source, **view, prelabel_pipeline=prelabel_pipeline)
         return f'{dataset_id}_report.json', 'application/json', json.dumps(payload, ensure_ascii=False, indent=2)
     rows = []
+    suffix = ''
     for im in ds['images']:
-        item = DS.get_item(root, dataset_id, im['image_id'])
+        item = DS.get_item(root, dataset_id, im['image_id'], **view)
         result = item['results'].get(source)
         if result and result.get('scoring_method', 'clc') != scoring_method:
             result = None
         if source == 'detector' and result and prelabel_pipeline is not None and result.get('prelabel_pipeline') != prelabel_pipeline:
             result = None
+        if result and scoring_method=='vlm':
+            suffix = '_vlm_'+result['vlm_run']
         if part == 'scores':
             if result:
                 rows.append(json.dumps(result, ensure_ascii=False))
@@ -40,7 +44,7 @@ def export(root, dataset_id, *, source='annotation', scoring_method='annotation'
         else:
             if not result or not result.get('draft', {}).get('saved'):
                 continue
-            dr = DS.drafts_for_apply(root, dataset_id, [im['image_id']], source, scoring_method=scoring_method,
+            dr = DS.drafts_for_apply(root, dataset_id, [im['image_id']], source, **view,
                                      prelabel_pipeline=prelabel_pipeline if source == 'detector' else None)[0]
             if dr['status'] != 'ok':
                 raise DS._err(409, 'DS_EXPORT_UNAPPROVED', 'Bản nháp hết hiệu lực; duyệt lại trước khi xuất.')
@@ -49,7 +53,7 @@ def export(root, dataset_id, *, source='annotation', scoring_method='annotation'
     if not rows:
         raise DS._err(409, 'DS_EXPORT_EMPTY', 'Chưa có dữ liệu hợp lệ cho loại xuất này. Chấm hoặc duyệt nhãn trước.')
     if part == 'scores':
-        return f'{dataset_id}_scores.jsonl', 'application/x-ndjson', '\n'.join(rows) + '\n'
+        return f'{dataset_id}{suffix}_scores.jsonl', 'application/x-ndjson', '\n'.join(rows) + '\n'
     tree = ET.Element('annotations')
     ET.SubElement(tree, 'version').text = '1.1'
     for index, (im, boxes) in enumerate(rows):
@@ -63,4 +67,4 @@ def export(root, dataset_id, *, source='annotation', scoring_method='annotation'
             conf = b.get('confidence', b.get('conf'))
             if conf is not None:
                 ET.SubElement(box, 'attribute', name='confidence').text = str(conf)
-    return f'{dataset_id}_{part}.xml', 'application/xml', ET.tostring(tree, encoding='unicode', xml_declaration=True)
+    return f'{dataset_id}{suffix}_{part}.xml', 'application/xml', ET.tostring(tree, encoding='unicode', xml_declaration=True)

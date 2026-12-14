@@ -14,7 +14,7 @@ NOTE = ('Cảnh báo theo model kiểm tra, chưa phải tỷ lệ lỗi hay đ�
 
 
 def report(results, classes, n_images, scoring_method):
-    if scoring_method not in ('annotation', 'reference'):
+    if scoring_method not in ('annotation', 'reference','vlm'):
         return {'schema_version': SCHEMA, 'status': 'not_applicable', 'classes': [],
                 'scoring_method': scoring_method, 'note': 'Báo cáo này dành cho đánh giá ảnh + nhãn, không diễn giải điểm CLC thành lỗi theo lớp.'}
     rows = {}
@@ -39,7 +39,11 @@ def report(results, classes, n_images, scoring_method):
             continue
         processed += 1
         assessment = result.get('assessment') or {}
-        identity = assessment.get('reference') or {}
+        vlm = scoring_method == 'vlm'
+        identity = assessment.get('vlm' if vlm else 'reference') or {}
+        if vlm:
+            configurations.add(identity.get('run'))
+            detector_names.add(identity.get('model','Qwen3-VL'))
         digest = identity.get('checkpoint_sha256')
         if digest:
             identities.add(digest)
@@ -52,7 +56,7 @@ def report(results, classes, n_images, scoring_method):
         for name in supported_classes:
             if name in rows:
                 row(name)['_covered'].add(image_id)
-        evidence = (result.get('scorer', {}).get('score_kind') == 'reference_agreement' and
+        evidence = (result.get('scorer', {}).get('score_kind') in ('reference_agreement','vlm_verdict_v1') and
                     result.get('stages', {}).get('scoring', {}).get('status') == 'ok')
         scored_images += int(evidence)
         def example(target, signal, box_id=None, xyxy=None):
@@ -67,12 +71,13 @@ def report(results, classes, n_images, scoring_method):
             score = box.get('box_score')
             action = box.get('suggested_action')
             valid_score = isinstance(score, (float, int)) and not isinstance(score, bool) and math.isfinite(score) and 0 <= score <= 1
-            if (not evidence or box.get('assessment_supported') is not True or not valid_score or
+            if (not evidence or box.get('assessment_supported') is not True or (not vlm and not valid_score) or
                     action not in ('keep', 'relabel', 'resize', 'relabel_resize', 'review_delete', 'review_duplicate')):
                 target['n_unknown'] += 1
                 continue
             target['n_assessed'] += 1
-            target['_scores'].append(score)
+            if valid_score:
+                target['_scores'].append(score)
             if action == 'keep':
                 target['n_keep'] += 1
                 continue
@@ -94,6 +99,8 @@ def report(results, classes, n_images, scoring_method):
                 if name not in supported_classes:
                     continue
                 target = row(name)
+                if vlm and not candidate.get("certain"):
+                    target["n_uncertain_missing"] = target.get("n_uncertain_missing",0)+1
                 target['n_missing_candidates'] += 1
                 target['_images'].add(image_id)
                 example(target, 'suspected_missing', candidate.get('candidate_id'), candidate.get('xyxy'))
@@ -121,4 +128,6 @@ def report(results, classes, n_images, scoring_method):
             'scoring_method': scoring_method, 'scope': 'original_annotation_before_filter',
             'n_images': n_images, 'n_processed': processed, 'n_scored_images': scored_images,
             'min_samples_for_ranking': MIN_SAMPLES, 'validated': False,
-            'reference_checkpoints': sorted(identities), 'detector_names': sorted(detector_names), 'classes': output, 'note': NOTE}
+            'reference_checkpoints': sorted(identities), 'detector_names': sorted(detector_names), 'classes': output,
+            'note': NOTE + (' Cột nghi thiếu gồm cả vùng chưa xác nhận. Duyệt từng vùng trước khi thêm.'
+                            if scoring_method == 'vlm' else '')}

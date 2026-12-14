@@ -38,7 +38,17 @@ class ScoringQueue:
         from autocvat.services import annotation_clc as clc, prelabel_roles
         method = clc.method(method)
         profile = dataset["profile"]
-        if source == "detector":
+        extra = {}
+        if method == "vlm" or options.get("vlm_profile") or options.get("prelabel_pipeline") == "yolo11s_vlm":
+            from autocvat.services import vlm_client as vc
+            vc.check_choice(source, method, options.get("prelabel_pipeline"), options.get("vlm_profile"))
+            cfg = vc.authorize(self.root, options["vlm_profile"], options.get("external_consent"), options.get("vlm_run"))
+            extra = dict(vlm_profile=cfg["profile"],vlm_run=cfg["run"],vlm_model=cfg["model"],
+                         provider=cfg["provider"],prompt_version=cfg["prompt_version"],
+                         schema_version=cfg["schema_version"],coordinate_version=cfg["coordinate_version"])
+            if dataset.get("owner") and dataset["owner"] != DS.review_actor.get():
+                raise AR.ReviewError(403,"VLM_OWNER","Chỉ chủ bộ dữ liệu được chấm bằng Qwen3-VL.")
+        elif source == "detector":
             try:
                 pipeline = prelabel_roles.mode(AR.runtime_for(self.root, profile), pipeline)
             except ValueError as error:
@@ -48,13 +58,15 @@ class ScoringQueue:
         if not model:
             model = {"annotation": "PAL5 · đối chiếu ảnh và nhãn", "reference": "YOLOv8m · đối chiếu nhãn",
                      "clc": "CLC · annotation đã có"}.get(method, method)
+        if extra:
+            model = ("YOLO11s → " if pipeline else "") + "Qwen3-VL · " + cfg["profile"] + " · thử nghiệm, chưa kiểm chứng"
         return {
-            "dataset_id": dataset_id, "dataset": dataset.get("name") or dataset_id, "profile": profile,
+            **extra, "dataset_id": dataset_id, "dataset": dataset.get("name") or dataset_id, "profile": profile,
             "source": source, "scoring_method": method, "prelabel_pipeline": pipeline, "model": model,
             "images": [images[image_id] for image_id in pending],
         }
 
-    async def submit(self, owner, dataset_id, ids, options):
+    async def submit(self, owner, dataset_id, ids, options, *, session_guard=None):
         settings = await self.call(self._metadata, dataset_id, ids, options)
         job_id = secrets.token_hex(12)
         now = time.time()
@@ -72,7 +84,7 @@ class ScoringQueue:
         await self.call(self._write, job_id, "create", {k: v for k, v in job.items() if k != "results"})
         # Each task keeps the submitting request's context for ZeroGPU.
         self.jobs[job_id] = job
-        self.tasks[job_id] = asyncio.create_task(self._run(job))
+        self.tasks[job_id] = asyncio.create_task(self._run(job, session_guard))
         self._prune(now)
         updates.publish("scoring_queue")
         return self.public(job, False)
@@ -100,15 +112,19 @@ class ScoringQueue:
         except Exception:
             log.exception("Could not write scoring queue %s (%s)", job["id"], kind)
 
-    def _process(self, job, image, execution):
+    def _process(self, job, image, execution, session_guard=None):
         token = request_device.set(execution)
         try:
+            extra = {}
+            if job["scoring_method"] == "vlm":
+                extra = dict(vlm_profile=job["vlm_profile"],vlm_run=job["vlm_run"],session_guard=session_guard,
+                             external_consent=job["provider"]=="openrouter",cancelled=lambda:job["status"]!="running")
             return DS.process_item(self.root, job["dataset_id"], image["id"], job["source"],
-                                   scoring_method=job["scoring_method"], prelabel_pipeline=job["prelabel_pipeline"])
+                                   scoring_method=job["scoring_method"], prelabel_pipeline=job["prelabel_pipeline"],**extra)
         finally:
             request_device.reset(token)
 
-    async def _run(self, job):
+    async def _run(self, job, session_guard=None):
         loop = asyncio.get_running_loop()
         prefer_cpu = False
         try:
@@ -134,7 +150,7 @@ class ScoringQueue:
                     }
                     diagnostic = {}
                     try:
-                        result = await self.call(self._process, job, image, execution)
+                        result = await self.call(self._process, job, image, execution, session_guard)
                         execution["stage"] = "classify_result"
                         compute = result.get("compute") or {}
                         execution["device"] = compute.get("device") or execution["device"]
@@ -165,6 +181,9 @@ class ScoringQueue:
                                  "checkpoint": model.get("checkpoint_sha256") or model.get("weights_sha256") or model.get("sha256"),
                                  "detector": model.get("name") or model.get("detector_id"),
                                  "estimator": scorer.get("estimator_id"), "quality_score": score}
+                        if job["scoring_method"]=="vlm":
+                            entry.update(result_id=result["result_id"],compute=compute,cache_hit=result.get("cache_hit",False),
+                                         assessed=result["decision"]["image"]["n_scored"],kept=result["decision"]["image"]["n_keep"])
                     except AR.ReviewError as error:
                         diagnostic = {**exception_diagnostics(error), "http_status": error.status}
                         entry = {**image, "status": "error", "stage": execution["stage"],
@@ -190,6 +209,10 @@ class ScoringQueue:
                     job["unscored"] += entry["status"] == "unscored"
                     job["elapsed_ms"] += entry["elapsed_ms"]
                     await self._journal(job, "image", entry)
+                    if job["scoring_method"] == "vlm" and entry.get("error_code") in (
+                        "SESSION_ENDED","VLM_DISABLED","VLM_CANCELLED","VLM_UNAVAILABLE","VLM_TIMEOUT",
+                        "VLM_COST_UNKNOWN","VLM_BUDGET_EXHAUSTED","VLM_PROFILE_INVALID","VLM_OWNER","DS_STALE_INPUT"):
+                        break
                 status = "cancelled" if job["status"] == "cancelling" else (
                     "failed" if job["failed"] == job["total"] else "partial" if job["failed"] else "completed")
                 await self._finish(job, status)
@@ -197,10 +220,10 @@ class ScoringQueue:
             self.tasks.pop(job["id"], None)
 
     async def _finish(self, job, status):
-        job.update(status=status, finished_at=time.time(), current=None)
+        job.update(status=status, finished_at=time.time(), current=None, not_run=job["total"]-job["done"])
         job.setdefault("wait_ms", round((job["finished_at"] - job["created_at"]) * 1000))
         await self._journal(job, "finish", {k: job.get(k) for k in
-                            ("status", "finished_at", "current", "done", "failed", "unscored", "elapsed_ms", "wait_ms")})
+                            ("status", "finished_at", "current", "not_run", "done", "failed", "unscored", "elapsed_ms", "wait_ms")})
         if job.get("session_id"):
             await self.call(self._log_completion, job)
         updates.publish("scoring_queue")
@@ -297,9 +320,13 @@ class ScoringQueue:
                     and (job["owner"]["kind"], job["owner"]["id"]) == (user["kind"], user["id"])]
         for job in sorted(matching, key=lambda job: job["finished_at"], reverse=True)[:20]:
             scores = [row["quality_score"] for row in job["results"] if row.get("quality_score") is not None]
+            quality = round(sum(scores) / len(scores), 1) if scores else None
+            if job.get("scoring_method") == "vlm":
+                n = sum(row.get("assessed",0) for row in job["results"])
+                quality = round(100*sum(row.get("kept",0) for row in job["results"])/n,1) if n else None
             rows.append({"status": job["status"], "finished_at": job["finished_at"], "elapsed_ms": job["elapsed_ms"],
                          "total": job["total"], "scored": job["done"] - job["failed"] - job["unscored"],
-                         "quality_score": round(sum(scores) / len(scores), 1) if scores else None,
+                         "quality_score":quality, "scoring_method":job.get("scoring_method"), "vlm_run":job.get("vlm_run"),
                          "model": job["model"]})
         return {"rows": rows}
 

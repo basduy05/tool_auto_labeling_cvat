@@ -18,3 +18,5 @@ reports/
 .venv/
 venv/
 *.zip
+.env
+.env.*

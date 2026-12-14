@@ -2,3 +2,5 @@
 -r pal.txt
 -r correction.txt
 ultralytics==8.4.208
+httpx==0.28.1
+jsonschema==4.26.0
