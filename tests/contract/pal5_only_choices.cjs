@@ -1,4 +1,4 @@
-// Studio has two scorers, with PAL5 selected on a fresh run.
+// Visible scoring choices must stay PAL5-only; legacy implementation remains available internally.
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const layout=fs.readFileSync('web_client/src/ui/layout.js.part','utf8');
 const web=fs.readFileSync('web_client/ace_app/index.html','utf8');
@@ -8,14 +8,9 @@ function choices(html,id){
     return [...match[1].matchAll(/<option\s+value="([^"]+)"[^>]*>([^<]*)<\/option>/g)].map(m=>[m[1],m[2]]);
 }
 assert.deepEqual(choices(layout,'autocvat-review-method'),[['annotation','PAL5']]);
-assert.deepEqual(choices(web,'scoring-method'),[['annotation','PAL5'],['vlm','Qwen3-VL']]);
-assert.match(web, /id="scoring-method"><option value="annotation" selected>/);
-assert.deepEqual(choices(web,'vlm-profile').map(o=>o[0]),['local_4b','web_8b']);
-const code=fs.readFileSync('web_client/ace_app/app.js','utf8');
-assert.match(code,/let scoringChoice=\['detector','annotation',defaultPipeline\]/);
-assert.match(code,/if\(selectedMethod\(\)==='vlm'\)\{\s*const status=await statusFor/);
+assert.deepEqual(choices(web,'scoring-method'),[['annotation','PAL5']]);
 assert.deepEqual(choices(layout,'autocvat-ops-pipeline').map(o=>o[0]),['yolo11s_pal5','pal5_prelabel']);
 assert.deepEqual(choices(web,'prelabel-pipeline').map(o=>o[0]),['yolo11s_pal5','pal5_prelabel']);
 assert.match(layout,/<details[^>]*\bhidden[^>]*><summary>PAL\/CLC · tác vụ cũ<\/summary>/);
 assert.match(layout,/<details[^>]*id="autocvat-review-legacy-results"[^>]*\bhidden/);
-console.log('PASS: Studio defaults to PAL5 with explicit Qwen3-VL opt-in');
+console.log('PASS: widget and web show only PAL5, legacy pipelines and sections are temporarily hidden');

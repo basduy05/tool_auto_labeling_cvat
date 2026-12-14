@@ -2628,7 +2628,3 @@ button.profile-presence[inert] { display: none; }
   main:has(> .studio-report-rail:not([hidden])) { grid-template-columns: minmax(0,1fr); }
   .studio-report-rail { grid-column: 1; grid-row: auto; position: static; justify-self: end; max-height: min(65dvh, 540px); }
 }
-
-#vlm-settings:not([hidden]) { display:grid; gap:8px; }
-#vlm-status { max-width:300px; margin:0; line-height:1.5; }
-.scoring-config-panel { max-height: min(70vh, 520px); overflow-y:auto; min-width: 306px; }

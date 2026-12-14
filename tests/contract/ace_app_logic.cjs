@@ -8,11 +8,6 @@ vm.runInContext(fs.readFileSync('web_client/src/shared/ace-status.js.part', 'utf
     '\n;globalThis.S = {ACE_OUTCOME_VI, aceIsScored, aceOutcomeText, aceStageLines, acePreflightLines, aceCapabilityText, aceBoxTag, aceBoxPercent, aceEffortLines, aceRouteWhy, aceRouteBadge};', ctx);
 vm.runInContext(fs.readFileSync('web_client/ace_app/app.js', 'utf8'), ctx);
 const L = ctx.aceAppLogic, S = ctx.S;
-const pendingMissing = {classes:['car'], n_missing_candidates:1, missing_classes:['rider'], before_tool:{metrics:{add_boxes:{value:0}}}};
-assert.equal(L.matchesSuggestion(pendingMissing,'__missing','rider'),true);
-assert.equal(L.matchesSuggestion(pendingMissing,'__missing','car'),false);
-assert.equal(L.matchesSuggestion(pendingMissing,'','rider'),true);
-assert.equal(L.matchesSuggestion(undefined,'__missing',''),false);
 // Priority must use complete original effort, with unknowns last and stable ties.
 const priorityRow=(id,total,status='available')=>({image_id:id,file_name:id+'.jpg',sources:{annotation:{scored:true,
     before_tool:{metrics:{total_edit_units:{value:total,status}},quality_score:total}}}});
