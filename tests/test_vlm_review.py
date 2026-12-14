@@ -504,22 +504,12 @@ def test_local_scan_separate_ids_dedup_and_manual_draft(setup, monkeypatch, sour
     def answer(url, **kw):
         body = kw["json"]
         s.requests.append(body)
-        labels = json.loads(body["messages"][1]["content"])
+        # The proposed classes stay out of the request, so the model cannot just agree.
+        assert json.loads(body["messages"][1]["content"]) == {"tiles": 3}
         fields = body["format"]["properties"]
-        if "tiles" in labels:
-            # Candidate regions are named blindly, two tiles for two proposals.
-            assert labels == {"tiles": 2} and list(fields) == ["1", "2"]
-            assert fields["1"]["enum"][:2] == ["none", "pedestrian"]
-            return response({"1": "truck", "2": "none"})
-        assert [r["label_id"] for r in labels["labels"]] == [1] and "possible_missing" not in labels
-        assert fields["missing"]["maxItems"] == 2
-        assert fields["keep"] == {"type": "array", "items": {"type": "integer", "enum": [1]}, "maxItems": 1}
-        duplicate = {
-            "class_name": "truck",
-            "box": schema.normalize([72, 10, 100, 50], 200, 100),
-            "certain": True,
-        }
-        return response(raw([1], missing=[duplicate]))
+        assert list(fields) == body["format"]["required"] == ["1", "2", "3"]
+        assert fields["1"]["enum"][:2] == ["none", "pedestrian"]
+        return response({"1": "car", "2": "truck", "3": "none"})
 
     s.transport.post = answer
     options = {"prelabel_pipeline": "yolo11s_vlm"} if source == "detector" else {}
@@ -531,8 +521,8 @@ def test_local_scan_separate_ids_dedup_and_manual_draft(setup, monkeypatch, sour
     assert r["assessment"]["vlm"]["uncertain_missing"] == 1
     assert r["assessment"]["vlm"]["missing_scan"]["confirmed"] == 1
     assert r["assessment"]["vlm"]["missing_scan"]["sent"] == 2
-    assert r["compute"]["attempts"] == 2
-    assert score(s, source, **options)["cache_hit"] and len(s.requests) == 2
+    assert r["decision"]["boxes"][0]["verdict"] == "KEEP"
+    assert score(s, source, **options)["cache_hit"] and len(s.requests) == 1
     assert calls == ([0.25] if source == "annotation" else [0.25, 0.15])
     summary = ds.summary(s.root, s.did, **LOCAL)
     row = summary["items"][0]["sources"][source]
@@ -560,6 +550,7 @@ def test_local_scan_missing_checkpoint_warns(setup):
     s.cfg["profiles"]["local_4b"]["scan_missing"] = True
     ds._write(s.path, s.cfg)
     (s.root / "public.pt").unlink()
+    s.transport.post = lambda url, **kw: response({"1": "car"})
     r = score(s)
     assert r["outcome"] == "VLM_PARTIAL"
     assert r["decision"]["route"] is None
@@ -568,55 +559,35 @@ def test_local_scan_missing_checkpoint_warns(setup):
 
 
 def test_schema_limits_label_ids_only_when_given():
-    fields = schema.schema(["car"], [], 2)["properties"]
+    fields = schema.schema(["car"], [])["properties"]
     assert fields["keep"]["maxItems"] == fields["issues"]["maxItems"] == 0
-    assert fields["missing"]["maxItems"] == 2
     # Cloud requests keep the original wire format.
     plain = schema.schema(["car"])["properties"]
     assert plain["keep"] == {"type": "array", "items": {"type": "integer"}}
-    assert "maxItems" not in plain["missing"]
 
 
-def test_label_review_failure_keeps_missing_confirmation(setup, monkeypatch):
-    from autocvat.services import annotation_reference as detector
+def test_tile_review_never_trusts_or_edits_a_mismatch():
+    boxes = [{"box_id": str(i), "class_name": "car", "xyxy": [i * 10, 0, i * 10 + 9, 20]} for i in range(8)]
+    buf = io.BytesIO()
+    Image.new("RGB", (200, 100)).save(buf, format="JPEG")
+    replies = [["car", "truck", "none", "car", "car", "car"], None]
 
-    s = setup
-    s.cfg["profiles"]["local_4b"]["scan_missing"] = True
-    ds._write(s.path, s.cfg)
-    found = {"prediction": [{"class_name": "truck", "xyxy": [80, 10, 120, 50]}], "model": {"name": "fixture"}}
-    monkeypatch.setattr(detector, "run", lambda *a, **kw: found)
+    def ask(sheet, count):
+        names = replies.pop(0)
+        if names is None:
+            raise ds.AR.ReviewError(503, "VLM_INVALID_RESPONSE", "bad")
+        return names
 
-    def answer(url, **kw):
-        return response({"1": "truck"} if "tiles" in kw["json"]["messages"][1]["content"] else raw())
-
-    s.transport.post = answer
-    r = score(s)
-    assert r["outcome"] == "TECHNICAL_ERROR" and r["decision"]["route"] is None
-    assert r["decision"]["boxes"][0]["verdict"] == "UNCERTAIN"
-    assert r["assessment"]["vlm"]["B_proxy"] is None
-    assert r["missing_candidates"][0]["certain"]
-
-
-def test_missing_confirmation_failure_keeps_label_review(setup, monkeypatch):
-    from autocvat.services import annotation_reference as detector
-
-    s = setup
-    s.cfg["profiles"]["local_4b"]["scan_missing"] = True
-    ds._write(s.path, s.cfg)
-    found = {"prediction": [{"class_name": "truck", "xyxy": [80, 10, 120, 50]}], "model": {"name": "fixture"}}
-    monkeypatch.setattr(detector, "run", lambda *a, **kw: found)
-
-    def answer(url, **kw):
-        tiles = "tiles" in kw["json"]["messages"][1]["content"]
-        return response({"1": "spaceship"} if tiles else raw([1]))
-
-    s.transport.post = answer
-    r = score(s)
-    assert r["outcome"] == "VLM_PARTIAL"
-    assert r["assessment"]["vlm"]["errors"] == ["missing_confirm_unavailable"]
-    assert r["decision"]["boxes"][0]["verdict"] == "KEEP"
-    candidate = r["missing_candidates"][0]
-    assert not candidate["certain"] and not candidate["sent_to_qwen"]
+    out = review.review_tiles(buf.getvalue(), boxes, {}, [[1, 4]], ask)
+    assert [b["verdict"] for b in out["boxes"]] == ["KEEP", *["UNCERTAIN"] * 3, "KEEP", "KEEP", *["UNCERTAIN"] * 2]
+    assert [b["reason"] for b in out["boxes"][1:4]] == ["wrong_class", "blurred", "duplicate"]
+    assert "truck" in out["boxes"][1]["evidence"]
+    assert not any(b.get("suggested_edit") for b in out["boxes"])
+    assert out["errors"] == ["tiles_unanswered"]
+    # No usable answer at all is an error, not a reviewed image.
+    replies = [None, None]
+    with pytest.raises(ds.AR.ReviewError, match="không trả lời"):
+        review.review_tiles(buf.getvalue(), boxes, {}, [], ask)
 
 
 def test_candidate_bounds_untrusted_ids_and_coverage():
@@ -640,12 +611,12 @@ def test_candidate_bounds_untrusted_ids_and_coverage():
             assert image.size == (3 * scan.TILE, -(-count // 3) * scan.TILE)
         return ["rider"] * count
 
-    shown, confirmed = map(set, scan.confirm(buf.getvalue(), proposals, classes, ask))
-    assert counts == [6, 6, 4] and len(shown) == scan.LIMIT
-    assert len(confirmed) == scan.LIMIT - 1  # The motorcycle was named differently.
-    merged = scan.merge({"boxes": [], "missing": []}, proposals, shown, confirmed)
-    assert len(merged) == 21 and sum(c["certain"] for c in merged) == scan.LIMIT - 1
-    assert sum(c["sent_to_qwen"] for c in merged) == scan.LIMIT
+    out = review.review_tiles(buf.getvalue(), [], proposals, [], ask)
+    assert counts == [6, 6, 4] and out["asked_missing"] == scan.LIMIT
+    assert len(out["missing"]) == 21
+    # The motorcycle was named differently.
+    assert sum(c["certain"] for c in out["missing"]) == scan.LIMIT - 1
+    assert sum(c["sent_to_qwen"] for c in out["missing"]) == scan.LIMIT
     for bad in ({}, {"1": "rider", "2": "rider"}, {"1": "unknown"}, ["rider"]):
         with pytest.raises(ValueError):
             schema.validate_tiles(bad, classes, 1)
@@ -672,8 +643,8 @@ def test_local_scan_keeps_regions_when_qwen_truncated(setup, monkeypatch):
 
     s.transport.post = truncated
     result = score(s)
-    # One label review and one region check. Neither truncated answer is repeated.
-    assert len(s.requests) == 2 and result["outcome"] == "TECHNICAL_ERROR"
+    # A truncated local answer is not repeated.
+    assert len(s.requests) == 1 and result["outcome"] == "TECHNICAL_ERROR"
     assert not result["missing_candidates"][0]["certain"]
     assert result["decision"]["route"] is None
     assert result["assessment"]["vlm"]["B_proxy"] is None

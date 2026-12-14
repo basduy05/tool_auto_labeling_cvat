@@ -35,10 +35,6 @@ def digest(obj):
     ).hexdigest()
 
 
-# The detector already proposes regions; keep the model's own additions short.
-MAX_DIRECT_MISSING = 2
-
-
 def check_choice(source, method, pipeline, profile):
     if method != "vlm" and pipeline != "yolo11s_vlm" and not profile:
         return
@@ -246,8 +242,7 @@ def client(provider):
 
 def payload(cfg, system, labels, jpeg, spec=None):
     if spec is None and cfg["provider"] == "ollama":
-        ids = [r[0] if isinstance(r, list) else r["label_id"] for r in labels["labels"]]
-        spec = vlm_schema.schema(cfg["classes"], ids, MAX_DIRECT_MISSING if cfg.get("scan_missing") else None)
+        spec = vlm_schema.schema(cfg["classes"], [r["label_id"] for r in labels["labels"]])
     elif spec is None:
         spec = vlm_schema.schema(cfg["classes"])
     encoded = base64.b64encode(jpeg).decode("ascii")

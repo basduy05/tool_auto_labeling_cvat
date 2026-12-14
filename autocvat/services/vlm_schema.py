@@ -13,7 +13,7 @@ PAIR_IOU, KEEP_IOU = 0.50, 0.75
 AXES = ("x1", "y1", "x2", "y2")
 
 
-def schema(classes, label_ids=None, max_missing=None):
+def schema(classes, label_ids=None):
     def obj(**fields):
         return {
             "type": "object",
@@ -61,8 +61,6 @@ def schema(classes, label_ids=None, max_missing=None):
         for field in fields.values():
             field["maxItems"] = len(label_ids)
     missing = array(obj(class_name=enum(*classes), box=box, certain={"type": "boolean"}))
-    if max_missing is not None:
-        missing["maxItems"] = max_missing
     return obj(**fields, missing=missing)
 
 
@@ -98,7 +96,7 @@ def overlap(a, b):
     return float(iou_matrix([a], [b])[0, 0])
 
 
-def validate(raw, original, classes, w, h, max_missing=None):
+def validate(raw, original, classes, w, h):
     reject_ground_truth(raw)
     spec = schema(classes)
     if (
@@ -193,9 +191,7 @@ def validate(raw, original, classes, w, h, max_missing=None):
         elif kind == "RESIZE" and iou >= KEEP_IOU and reason in ("loose_box", "cut_off"):
             row.update(verdict="KEEP")
     missing = []
-    if max_missing is not None and len(raw["missing"]) > max_missing:
-        errors.append("too_many_missing")
-    for item in raw["missing"][:max_missing]:
+    for item in raw["missing"]:
         if not validators["missing"].is_valid(item) or not (xy := pixels(item["box"], w, h)):
             errors.append("invalid_missing")
             continue
