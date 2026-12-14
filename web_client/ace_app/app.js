@@ -247,10 +247,13 @@
     // Each API evaluator is its own choice in Bộ chấm. The server still sees the vlm method plus a profile.
     const CLOUD_SCORERS={
         openrouter:{profile:'openrouter_38_flash',short:'OpenRouter',name:'Qwen3.8-Flash API (OpenRouter)'},
+        openrouter_alibaba:{profile:'openrouter_38_flash_alibaba',short:'Alibaba',name:'Qwen3.8-Flash API (OpenRouter · Alibaba)'},
         qwencloud:{profile:'qwencloud_38_flash',short:'QwenCloud',name:'Qwen3.8-Flash API (QwenCloud)'},
     };
     // Where a cloud evaluator processes the image, as label and value rows.
-    const cloudPlace=state=>state.provider_slug?[['Endpoint xử lý ảnh',state.provider_slug],['Zero Data Retention','Bắt buộc']]:
+    const cloudPlace=state=>state.provider_slug?[
+        ['Endpoint xử lý ảnh',[state.provider_slug,...(state.provider_ignore||[]).map(slug=>'trừ '+slug)].join(', ')],
+        state.zdr_required?['Zero Data Retention','Bắt buộc']:['Lưu dữ liệu','Nhà cung cấp có lưu ảnh và nhãn đã gửi']]:
         [['Khu vực',state.region_label||state.region]];
     const scorerOption=([,method,,profile])=>method!=='vlm'?'annotation':
         Object.keys(CLOUD_SCORERS).find(key=>CLOUD_SCORERS[key].profile===profile)||'vlm';

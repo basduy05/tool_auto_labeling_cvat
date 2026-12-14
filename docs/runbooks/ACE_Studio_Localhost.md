@@ -31,7 +31,7 @@ Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trìn
 
 ## Chấm bằng Qwen3.8-Flash qua OpenRouter
 
-Bộ chấm này gửi ảnh và nhãn gốc đến OpenRouter. OpenRouter chuyển tiếp tới một endpoint cố định là `featherless/fp8`, nơi xử lý ảnh. Studio không biết endpoint đặt ở quốc gia nào. PAL5 vẫn là mặc định.
+Bộ chấm này gửi ảnh và nhãn gốc đến OpenRouter. OpenRouter chuyển tiếp tới một endpoint cố định là `featherless/fp8`, nơi xử lý ảnh. OpenRouter ghi Featherless đặt máy chủ ở Mỹ. PAL5 vẫn là mặc định.
 
 ### Đặt khóa API trên Windows
 
@@ -67,7 +67,13 @@ python tools/vlm_budget.py
 
 Thêm `--provider openrouter --usd 0.001` để ghi số đã tra trên trang OpenRouter, hoặc `--provider openrouter --accept-max` để ghi mức cao nhất. Lệnh này không gọi API.
 
-Cấu hình nằm ở `openrouter_38_flash` trong `configs/vlm_review_v1.json`. `json_mode` nhận `prompt` hoặc `json_object`. Chỉ dùng `json_object` với endpoint liệt kê `response_format`. `timeout_s` là tổng thời gian chờ một ảnh, mặc định 600 giây. Lần gọi thật đầu tiên ngày 14/12/2026 đo được 15,2 token mỗi giây, nên 8.192 token cần khoảng 540 giây. Đổi số này không cần khởi động lại.
+### Lựa chọn Alibaba
+
+**Qwen3.8-Flash API (OpenRouter · Alibaba)** dùng cùng khóa, cùng credit và cùng ngân sách, nhưng ảnh do Alibaba xử lý. Theo thông tin OpenRouter công bố ngày 14/12/2026, Alibaba **có lưu** nội dung gửi lên, không dùng để huấn luyện và đặt máy chủ ở Singapore. Chỉ chọn với ảnh được phép gửi cho bên thứ ba lưu lại. Hộp xác nhận ghi rõ điều này trước mỗi lượt.
+
+Tên `alibaba` trên OpenRouter gồm cả endpoint `alibaba/us-east-1` ở Mỹ, nên cấu hình loại endpoint đó bằng `provider_ignore`. Nếu Alibaba thêm khu vực mới, Studio chặn gửi đến khi cấu hình được cập nhật. Lựa chọn này gửi `data_collection: "allow"` vì `deny` loại nhà cung cấp có lưu dữ liệu. Giá trị `allow` không tự chặn nếu Alibaba đổi chính sách huấn luyện, nên hãy tắt nhà cung cấp dùng dữ liệu để huấn luyện trong [cài đặt quyền riêng tư](https://openrouter.ai/settings/privacy). Nếu tài khoản bật chỉ dùng ZDR, Alibaba sẽ bị từ chối.
+
+Cấu hình nằm ở `openrouter_38_flash` và `openrouter_38_flash_alibaba` trong `configs/vlm_review_v1.json`. `json_mode` nhận `prompt` hoặc `json_object`. Chỉ dùng `json_object` với endpoint liệt kê `response_format`. `timeout_s` là tổng thời gian chờ một ảnh, mặc định 600 giây. Lần gọi thật đầu tiên ngày 14/12/2026 đo được 15,2 token mỗi giây, nên 8.192 token cần khoảng 540 giây. Đổi số này không cần khởi động lại.
 
 ## Chấm bằng Qwen3.8-Flash qua API QwenCloud
 

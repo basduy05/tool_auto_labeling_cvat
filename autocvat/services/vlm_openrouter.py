@@ -1,8 +1,9 @@
-"""OpenRouter transport, pinned to one endpoint that keeps no data.
+"""OpenRouter transport, pinned to one endpoint per profile.
 
 OpenRouter only forwards a request. The image is processed by the endpoint named in the profile, so
-the public catalog is checked before an image leaves: the endpoint must still promise zero data
-retention, accept images and cost no more than configured. That check sends no key and no image.
+the public catalog is checked before an image leaves: the endpoint must still accept images, cost no
+more than configured and, unless the profile openly gives that up, promise zero data retention. That
+check sends no key and no image.
 """
 
 import base64
@@ -30,18 +31,28 @@ TEXT_TOKEN_ALLOWANCE = 12_000
 # OpenRouter refused these before any endpoint ran the model.
 NOT_CHARGED = (400, 401, 402, 403, 404, 413, 422, 429)
 ROUTE_TTL = 600
+SLUG = r"[a-z0-9-]+(/[a-z0-9.-]+)*"
+# Either nothing may be kept, or the profile says that the endpoint stores data. No half measures.
+PRIVACY = ((True, "deny"), (False, "allow"))
 
 _ROUTES = {}
 _ROUTE_LOCK = Lock()
 
 
+def _ignored(cfg):
+    return cfg.get("provider_ignore", [])
+
+
 def check(cfg):
     cloud.check_numbers(cfg)
+    ignored = _ignored(cfg)
     if (
         not re.fullmatch(r"qwen/[a-z0-9.-]+", cfg["model"])
-        or not re.fullmatch(r"[a-z0-9-]+(/[a-z0-9.-]+)*", cfg["provider_slug"])
-        or cfg["require_zdr"] is not True
-        or cfg["data_collection"] != "deny"
+        or not re.fullmatch(SLUG, cfg["provider_slug"])
+        or not isinstance(ignored, list)
+        or not all(re.fullmatch(SLUG, x) and x.startswith(cfg["provider_slug"] + "/") for x in ignored)
+        or type(cfg["require_zdr"]) is not bool
+        or (cfg["require_zdr"], cfg["data_collection"]) not in PRIVACY
         or cfg["json_mode"] not in JSON_MODES
     ):
         raise ValueError("Invalid OpenRouter profile")
@@ -75,7 +86,8 @@ def describe(root, cfg):
     return {
         **cloud.budget_facts(root, cfg, LEDGER, _key(), ceiling(cfg)),
         "provider_slug": cfg["provider_slug"],
-        "zdr_required": True,
+        "provider_ignore": _ignored(cfg),
+        "zdr_required": cfg["require_zdr"],
         "json_mode": cfg["json_mode"],
         "route_checked_at": route.get("checked_at"),
     }
@@ -98,8 +110,7 @@ def payload(cfg, system, labels, jpeg):
             "only": [cfg["provider_slug"]],
             "allow_fallbacks": False,
             "require_parameters": True,
-            "data_collection": "deny",
-            "zdr": True,
+            "data_collection": cfg["data_collection"],
         },
         "messages": [
             {"role": "system", "content": system},
@@ -112,6 +123,10 @@ def payload(cfg, system, labels, jpeg):
             },
         ],
     }
+    if cfg["require_zdr"]:
+        data["provider"]["zdr"] = True
+    if _ignored(cfg):
+        data["provider"]["ignore"] = _ignored(cfg)
     if cfg["json_mode"] == "json_object":
         data["response_format"] = {"type": "json_object"}
     return data
@@ -121,7 +136,14 @@ def payload(cfg, system, labels, jpeg):
 
 
 def _route_key(cfg):
-    return cfg["model"], cfg["provider_slug"], cfg["json_mode"], cfg["max_tokens"]
+    return (
+        cfg["model"],
+        cfg["provider_slug"],
+        *_ignored(cfg),
+        cfg["require_zdr"],
+        cfg["json_mode"],
+        cfg["max_tokens"],
+    )
 
 
 def _catalog(path):
@@ -136,9 +158,10 @@ def _unfit(reason):
     )
 
 
-def _find(entries, slug):
+def _find(entries, slug, ignored=()):
     # A slug also selects any region or tier below it, so one exact match must be the only match.
     found = [e for e in entries if e["tag"] == slug or e["tag"].startswith(slug + "/")]
+    found = [e for e in found if not any(e["tag"] == x or e["tag"].startswith(x + "/") for x in ignored)]
     return found[0] if len(found) == 1 and found[0]["tag"] == slug else None
 
 
@@ -146,12 +169,14 @@ def _check_route(cfg):
     slug = cfg["provider_slug"]
     try:
         model = _catalog(f"/models/{cfg['model']}/endpoints")
-        private = [e for e in _catalog("/endpoints/zdr") if e["model_id"] == cfg["model"]]
-        route, retention = _find(model["endpoints"], slug), _find(private, slug)
+        route = _find(model["endpoints"], slug, _ignored(cfg))
         if not route:
-            raise _unfit(f"OpenRouter không còn endpoint {slug} cho model này.")
-        if not retention or retention.get("safety_retention") is not False:
-            raise _unfit(f"Endpoint {slug} không còn cam kết Zero Data Retention.")
+            raise _unfit(f"OpenRouter không còn đúng một endpoint {slug} cho model này.")
+        if cfg["require_zdr"]:
+            private = [e for e in _catalog("/endpoints/zdr") if e["model_id"] == cfg["model"]]
+            retention = _find(private, slug)
+            if not retention or retention.get("safety_retention") is not False:
+                raise _unfit(f"Endpoint {slug} không còn cam kết Zero Data Retention.")
         if "image" not in model["architecture"]["input_modalities"]:
             raise _unfit("Model này không nhận ảnh.")
         needed = {"max_tokens", "temperature", "reasoning"}
@@ -164,6 +189,9 @@ def _check_route(cfg):
         prices = {k: float(v) * 1_000_000 for k, v in route["pricing"].items() if k != "discount"}
         if any(not math.isfinite(v) or v < 0 for v in prices.values()):
             raise ValueError("Price")
+        if route.get("supports_implicit_caching") is False:
+            # Cache prices then need a cache_control mark, which this request never carries.
+            prices = {k: v for k, v in prices.items() if "cache" not in k}
         extra = {k: v for k, v in prices.items() if k not in ("prompt", "completion") and "cache" not in k and v}
         dearest = max([prices["prompt"], *(v for k, v in prices.items() if "cache" in k)])
         return {
@@ -258,7 +286,7 @@ def failure(status, body):
     if code == 404 or code == 503 or 300 <= code < 400:
         if "data policy" in message or "privacy" in message or "guardrail" in message:
             return "VLM_ENDPOINT", "Cài đặt quyền riêng tư của tài khoản OpenRouter chặn endpoint đã chọn."
-        return "VLM_ENDPOINT", "OpenRouter không có endpoint đáp ứng model, ảnh và yêu cầu ZDR."
+        return "VLM_ENDPOINT", "OpenRouter không có endpoint đáp ứng model, ảnh và yêu cầu về dữ liệu."
     if code == 413:
         return "VLM_INPUT_INVALID", "Ảnh quá lớn với OpenRouter."
     if code in (400, 422):

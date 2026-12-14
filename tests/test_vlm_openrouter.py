@@ -148,6 +148,9 @@ def test_each_cloud_key_only_affects_its_own_evaluator(cloud, monkeypatch):
         {"data_collection": "allow"},
         {"provider_slug": ""},
         {"provider_slug": "a b"},
+        {"provider_ignore": "alibaba"},
+        {"provider_ignore": ["alibaba/us-east-1"]},
+        {"require_zdr": 0, "data_collection": "allow"},
         {"json_mode": "whatever"},
         {"model": "openai/gpt"},
         {"budget_usd": 0},
@@ -222,6 +225,83 @@ def test_json_object_mode_is_sent_only_when_the_endpoint_supports_it(cloud):
 def test_json_inside_a_sentence_or_fence_is_read_without_another_call(cloud):
     cloud.reply = lambda: reply("Kết quả:\n```json\n" + json.dumps(GOOD) + "\n```")
     assert score(cloud)["outcome"] == "VLM_OK" and len(cloud.sent) == 1
+
+
+# The endpoint that keeps data is a separate, openly labelled choice
+
+KEEPS = "openrouter_38_flash_alibaba"
+
+
+@pytest.fixture
+def alibaba(cloud):
+    prices = {
+        "prompt": "0.00000015",
+        "completion": "0.00000047",
+        "input_cache_read": "0.000000016",
+        "input_cache_write": "0.0000002",
+        "discount": 0,
+    }
+    params = ["reasoning", "max_tokens", "temperature", "response_format"]
+    facts = dict(pricing=prices, supported_parameters=params, supports_implicit_caching=False)
+    cloud.endpoints = [endpoint("alibaba/us-east-1", **facts), endpoint("alibaba", **facts), endpoint()]
+    return cloud
+
+
+def test_endpoint_that_keeps_data_says_so_and_is_pinned(alibaba):
+    s = alibaba
+    st = vc.status(s.root, KEEPS)
+    assert st["ready"] and st["zdr_required"] is False and st["requires_external_consent"]
+    assert vc.status(s.root, NAME)["zdr_required"] is True
+    assert st["run"] != vc.status(s.root, NAME)["run"]
+    r = score(s, vlm_profile=KEEPS)
+    assert r["outcome"] == "VLM_OK" and len(s.sent) == 1
+    body = json.loads(s.sent[0].content)
+    assert body["provider"] == {
+        "only": ["alibaba"],
+        "ignore": ["alibaba/us-east-1"],
+        "allow_fallbacks": False,
+        "require_parameters": True,
+        "data_collection": "allow",
+    }
+    assert body["response_format"] == {"type": "json_object"} and body["reasoning"] == {"enabled": False}
+    assert r["assessment"]["vlm"]["provider_slug"] == "alibaba"
+
+
+def test_endpoint_that_keeps_data_still_needs_consent(alibaba):
+    with pytest.raises(ds.AR.ReviewError):
+        score(alibaba, vlm_profile=KEEPS, external_consent=False)
+    assert not alibaba.sent
+
+
+@pytest.mark.parametrize("what", ["new region", "gone", "dearer", "cache may apply"])
+def test_endpoint_that_keeps_data_is_still_checked(alibaba, what):
+    s = alibaba
+    if what == "new region":
+        s.endpoints.append(endpoint("alibaba/eu"))
+    elif what == "gone":
+        s.endpoints.pop(1)
+    elif what == "dearer":
+        s.endpoints[1]["pricing"]["completion"] = "0.000001"
+    else:
+        s.endpoints[1]["supports_implicit_caching"] = True
+    with pytest.raises(ds.AR.ReviewError, match="Chưa gửi ảnh"):
+        score(s, vlm_profile=KEEPS)
+    assert not s.sent
+
+
+def test_private_choice_never_moves_to_the_endpoint_that_keeps_data(alibaba):
+    s = alibaba
+    s.private.clear()
+    with pytest.raises(ds.AR.ReviewError, match="Zero Data Retention"):
+        score(s)
+    assert not s.sent
+    assert score(s, vlm_profile=KEEPS)["outcome"] == "VLM_OK"
+
+
+def test_both_openrouter_choices_share_one_budget(alibaba):
+    s = alibaba
+    score(s, vlm_profile=KEEPS)
+    assert vc.status(s.root, NAME)["budget_used_usd"] == vc.status(s.root, KEEPS)["budget_used_usd"] > 0
 
 
 # The route is checked before the image leaves
