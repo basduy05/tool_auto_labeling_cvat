@@ -73,6 +73,10 @@ Thêm `--provider openrouter --usd 0.001` để ghi số đã tra trên trang Op
 
 Tên `alibaba` trên OpenRouter gồm cả endpoint `alibaba/us-east-1` ở Mỹ, nên cấu hình loại endpoint đó bằng `provider_ignore`. Nếu Alibaba thêm khu vực mới, Studio chặn gửi đến khi cấu hình được cập nhật. Lựa chọn này gửi `data_collection: "allow"` vì `deny` loại nhà cung cấp có lưu dữ liệu. Giá trị `allow` không tự chặn nếu Alibaba đổi chính sách huấn luyện, nên hãy tắt nhà cung cấp dùng dữ liệu để huấn luyện trong [cài đặt quyền riêng tư](https://openrouter.ai/settings/privacy). Nếu tài khoản bật chỉ dùng ZDR, Alibaba sẽ bị từ chối.
 
+Lựa chọn này gửi ảnh gốc kèm sáu vùng phóng to (`"regions":[3,2]`) trong **một** yêu cầu. Qwen phải trả lời riêng từng vùng. Tab **Nghi thiếu** ghi số vật thể theo vùng, vùng không được trả lời và vùng chưa liệt kê hết. Mỗi vùng tối đa 50 vật thể, nên cảnh quá đông vẫn có thể thiếu. Kết quả chấm trước khi có chia vùng nằm ở phiên cũ. Hiệu quả trên ảnh thật chưa được đo.
+
+Với các lựa chọn cloud, Studio bỏ dãy từ sáu khung cùng lớp nằm thẳng hàng và sát cạnh nhau, vì đó là khung Qwen tự vẽ nối tiếp.
+
 Cấu hình nằm ở `openrouter_38_flash` và `openrouter_38_flash_alibaba` trong `configs/vlm_review_v1.json`. `json_mode` nhận `prompt` hoặc `json_object`. Chỉ dùng `json_object` với endpoint liệt kê `response_format`. `timeout_s` là tổng thời gian chờ một ảnh, mặc định 600 giây. Lần gọi thật đầu tiên ngày 14/12/2026 đo được 15,2 token mỗi giây, nên 8.192 token cần khoảng 540 giây. Đổi số này không cần khởi động lại.
 
 ## Chấm bằng Qwen3.8-Flash qua API QwenCloud

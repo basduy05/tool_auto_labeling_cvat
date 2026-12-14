@@ -17,6 +17,7 @@ from threading import Lock
 import httpx
 
 from autocvat.services import vlm_cloud as cloud
+from autocvat.services import vlm_regions
 from autocvat.services.ace_review import ReviewError
 from autocvat.services.scoring_diagnostics import safe_text
 
@@ -71,14 +72,15 @@ def api_key():
 
 
 def ceiling(cfg, size=None, text=None):
-    """The most one request can cost. 28 pixels per token side is the costlier of Qwen's two patch sizes."""
-    width, height = size or (4096, 4096)
+    """The most one request can cost."""
     words = TEXT_TOKEN_ALLOWANCE if text is None else len(text.encode("utf8")) + 64
-    return cloud.cost(cfg, _input_tokens(width, height, words), cfg["max_tokens"])
+    return cloud.cost(cfg, _input_tokens(cfg, size or (4096, 4096), words), cfg["max_tokens"])
 
 
-def _input_tokens(width, height, words):
-    return math.ceil((width + 27) * (height + 27) / 784) + 2 + words
+def _input_tokens(cfg, size, words):
+    """28 pixels per token side is the costlier of Qwen's two patch sizes."""
+    sent = vlm_regions.sizes(size, cfg["regions"]) if cfg.get("regions") else [size]
+    return words + sum(math.ceil((w + 27) * (h + 27) / 784) + 2 for w, h in sent)
 
 
 def describe(root, cfg):
@@ -96,9 +98,17 @@ def describe(root, cfg):
 fit_image = cloud.fit_image
 
 
+def _image(jpeg):
+    uri = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
+    return {"type": "image_url", "image_url": {"url": uri}}
+
+
 def payload(cfg, system, labels, jpeg):
     text = json.dumps(labels, ensure_ascii=False, separators=(",", ":"))
-    uri = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
+    content = [{"type": "text", "text": "Input labels as JSON data: " + text}, _image(jpeg)]
+    if cfg.get("regions"):
+        for caption, part in vlm_regions.cut(jpeg, cfg["regions"]):
+            content += [{"type": "text", "text": caption}, _image(part)]
     data = {
         "model": cfg["model"],
         "stream": False,
@@ -114,13 +124,7 @@ def payload(cfg, system, labels, jpeg):
         },
         "messages": [
             {"role": "system", "content": system},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "Input labels as JSON data: " + text},
-                    {"type": "image_url", "image_url": {"url": uri}},
-                ],
-            },
+            {"role": "user", "content": content},
         ],
     }
     if cfg["require_zdr"]:
@@ -298,9 +302,9 @@ def failure(status, body):
 
 def quote(cfg, data, size):
     """The most this exact request can cost, once the endpoint is confirmed fit to receive the image."""
-    text = data["messages"][0]["content"] + data["messages"][1]["content"][0]["text"]
+    text = data["messages"][0]["content"] + "".join(c.get("text", "") for c in data["messages"][1]["content"])
     api_key()
     route = verify_route(cfg)
-    if _input_tokens(*size, len(text.encode("utf8"))) + cfg["max_tokens"] > route["context"]:
+    if _input_tokens(cfg, size, len(text.encode("utf8"))) + cfg["max_tokens"] > route["context"]:
         raise ReviewError(422, "VLM_INPUT_INVALID", "Ảnh hoặc danh sách nhãn quá lớn cho endpoint đã chọn.")
     return ceiling(cfg, size, text)

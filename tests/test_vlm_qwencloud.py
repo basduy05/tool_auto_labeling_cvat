@@ -470,6 +470,39 @@ def test_repeats_duplicates_and_bad_objects_are_dropped():
     assert out["errors"] == ["invalid_missing"]
 
 
+def row_of(count, step=30, width=30, y=(512, 562), label="car"):
+    return [obj(label, [x, y[0], x + width, y[1]]) for x in range(0, count * step, step)]
+
+
+def test_boxes_laid_edge_to_edge_are_not_objects():
+    # Seen for real: about 60 touching "cars" in two ruler straight rows, over trees and a pillar.
+    real = [obj("car", [652, 539, 731, 624]), obj("car", [613, 432, 672, 523])]
+    uneven = [obj("car", [a, 341, b, 375]) for a, b in zip(range(496, 900, 31), range(527, 931, 31))]
+    out = check(answer(real + uneven + row_of(20)), [])
+    assert len(out["missing"]) == 2 and out["single_pass"]["repeated"] == len(uneven) + 20
+    assert out["single_pass"]["incomplete"] and not out["errors"]
+
+
+@pytest.mark.parametrize(
+    "boxes_",
+    [
+        row_of(5),  # too short to judge
+        row_of(8, step=50),  # apart
+        [obj("car", [x, 500 + x % 7, x + 30, 560]) for x in range(0, 240, 30)],  # not level
+        [obj("car" if n % 2 else "rider", [n * 30, 500, n * 30 + 30, 560]) for n in range(8)],
+    ],
+)
+def test_real_queues_are_kept(boxes_):
+    assert len(check(answer(boxes_), [])["missing"]) == len(boxes_)
+
+
+def test_one_bad_object_does_not_spoil_a_long_reply():
+    good = [obj("car", [x, 100, x + 20, 140]) for x in range(0, 900, 45)]
+    out = check(answer([*good, obj("boat", [1, 1, 9, 9])]), [])
+    assert not out["errors"] and out["single_pass"]["invalid"] == 1 and out["single_pass"]["incomplete"]
+    assert all(m["certain"] for m in out["missing"])
+
+
 @pytest.mark.parametrize(
     "keep,issue,verdict",
     [

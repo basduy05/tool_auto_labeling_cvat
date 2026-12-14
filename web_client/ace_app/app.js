@@ -2278,6 +2278,12 @@
         const grouped=cur.result.assessment?.vlm?.single_pass;
         if(grouped){
             if(grouped.incomplete||grouped.near_limit)host.append(el('p','Qwen có thể chưa liệt kê hết vật thể. Kiểm tra thêm bằng mắt.',{class:'note'}));
+            if(grouped.regions){
+                const named=status=>grouped.regions.filter(region=>region.status===status).map(region=>region.name).join(', ');
+                if(named('unscanned'))host.append(el('p','Qwen không trả lời vùng · '+named('unscanned')+'. Tự kiểm tra các vùng này.',{class:'note'}));
+                if(named('incomplete'))host.append(el('p','Qwen liệt kê chưa hết ở vùng · '+named('incomplete')+'.',{class:'note'}));
+                host.append(el('p','Số vật thể Qwen thấy theo vùng · '+grouped.regions.map(region=>region.name+' '+region.objects).join(' · '),{class:'helper'}));
+            }
             if(grouped.conflicts)host.append(el('p',grouped.conflicts+' vị trí đã có nhãn nhưng Qwen nhận ra lớp khác. Xem các box chưa chắc.',{class:'note'}));
             host.append(el('p','Qwen · 1 lượt · Đã lọc '+grouped.matched_or_duplicate+' vùng trùng hoặc đã có nhãn.',{class:'helper'}));
             if(grouped.invalid||grouped.repeated)host.append(el('p','Tọa độ lỗi hoặc lặp đã lọc · '+(grouped.invalid+grouped.repeated),{class:'note'}));

@@ -46,8 +46,11 @@ GROUPS = (
     {"traffic light", "traffic sign"},
 )
 SAME_PLACE = 0.70
+# A few unusable rows are dropped. More than this share means that the reply itself is not sound.
+BAD_SHARE = 0.10
+ROW_LENGTH, ROW_GAP = 6, 3
 KEYS = ("objects", "complete", "keep", "issues")
-CONTRACT = {"keys": KEYS, "verdicts": ["KEEP", "RELABEL", "RESIZE", "BOTH", "DELETE", "UNCERTAIN"]}
+CONTRACT = {"keys": KEYS, "verdicts": ["KEEP", "RELABEL", "RESIZE", "BOTH", "DELETE", "UNCERTAIN"], "filter": 2}
 
 
 def prompt(cfg):
@@ -84,6 +87,33 @@ def _issue(item):
     }
 
 
+def invented_rows(objects):
+    """Find boxes laid edge to edge along one line, as if drawn with a ruler.
+
+    Real neighbours never share the exact top and bottom on the 1000 grid and also touch, so a long
+    run of these is a pattern that the model continued instead of looking at the photo.
+    """
+
+    def follows(a, b, along):
+        across = 1 - along
+        if a["label"] != b["label"]:
+            return False
+        a, b = a["bbox_2d"], b["bbox_2d"]
+        level = (a[across], a[across + 2]) == (b[across], b[across + 2])
+        return level and min(abs(b[along] - a[along + 2]), abs(a[along] - b[along + 2])) <= ROW_GAP
+
+    found = set()
+    for along in (0, 1):
+        start = 0
+        for end in range(1, len(objects) + 1):
+            if end < len(objects) and follows(objects[end - 1], objects[end], along):
+                continue
+            if end - start >= ROW_LENGTH:
+                found.update(range(start, end))
+            start = end
+    return found
+
+
 def _objects(raw, classes, w, h):
     found, invalid = [], 0
     for item in raw:
@@ -101,7 +131,7 @@ def _objects(raw, classes, w, h):
                 "evidence": safe_text(item.get("evidence"), 160),
             }
         )
-    repeated = vlm_grounding.repeated_indices(found)
+    repeated = vlm_grounding.repeated_indices(found) | invented_rows(found)
     unique, duplicates = [], 0
     for i, item in enumerate(found):
         if i in repeated:
@@ -144,9 +174,14 @@ def validate(raw, originals, classes, w, h):
         w,
         h,
     )
-    rows = verified["boxes"]
     objects, stats = _objects(raw["objects"], classes, w, h)
+    stats.update(observed=len(raw["objects"]), incomplete=raw.get("complete") is not True)
+    return compare(verified, objects, stats)
 
+
+def compare(verified, objects, stats):
+    """Match what the model saw with the labels. Whatever no label explains is possibly missing."""
+    rows = verified["boxes"]
     # Pair each observed object with at most one label, best overlap first, so that two close
     # vehicles of the same class are not both explained by a single label.
     pairs = sorted(
@@ -197,7 +232,7 @@ def validate(raw, originals, classes, w, h):
         missing.append(candidate)
 
     errors = set(verified["errors"])
-    if stats["invalid"]:
+    if stats["invalid"] > BAD_SHARE * stats["observed"]:
         errors.add("invalid_missing")
     kept = [j for j, row in enumerate(rows) if row["verdict"] == "KEEP"]
     if len(kept) >= 5 and len(objects) >= 5 and len(explained.intersection(kept)) < 0.2 * len(kept):
@@ -209,12 +244,12 @@ def validate(raw, originals, classes, w, h):
         "missing": missing,
         "errors": sorted(errors),
         "single_pass": {
-            "observed": len(raw["objects"]),
+            "observed": stats["observed"],
             "matched_or_duplicate": len(paired) + covered + stats["duplicates"],
             "conflicts": conflicts,
             "repeated": stats["repeated"],
             "invalid": stats["invalid"],
             "capped": [],
-            "incomplete": raw.get("complete") is not True,
+            "incomplete": bool(stats["incomplete"] or stats["invalid"] or stats["repeated"]),
         },
     }
