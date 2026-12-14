@@ -213,12 +213,17 @@
                 </div>
               </details>
               <details id="scoring-config-menu" class="scoring-config-menu">
-                <summary class="scoring-config-btn" aria-label="Cấu hình chấm điểm"><i data-ic="sliders"></i><span>Cấu hình</span></summary>
+                <summary class="scoring-config-btn" aria-label="Cấu hình chấm điểm"><i data-ic="sliders"></i><span id="active-scorer">Bộ chấm · PAL5</span></summary>
                 <div class="scoring-config-panel" role="dialog" aria-label="Cấu hình chấm điểm">
                   <div class="scoring-config-head"><i data-ic="sliders"></i><strong>Cấu hình chấm điểm</strong></div>
-                  <label class="scoring-config-field" aria-label="Nguồn nhãn"><span>Nguồn nhãn</span><select id="source" disabled><option value="annotation">XML</option><option value="detector" selected>Pre-label</option></select></label>
-                  <select id="scoring-method" aria-label="Cách chấm" hidden><option value="annotation" selected>PAL5</option></select>
-                  <label id="generator-controls" class="scoring-config-field" aria-label="Luồng tạo nhãn" hidden><span>Luồng tạo nhãn</span><select id="prelabel-pipeline"><option value="yolo11s_pal5">YOLO11s · PAL5</option><option value="pal5_prelabel">PAL5</option></select></label>
+                  <label class="scoring-config-field" aria-label="Nguồn nhãn"><span>Nguồn nhãn</span><select id="source" disabled><option value="annotation">Nhãn tải lên</option><option value="detector" selected>Pre-label</option></select></label>
+                  <label class="scoring-config-field"><span>Bộ chấm</span><select id="scoring-method"><option value="annotation" selected>PAL5</option><option value="vlm">Qwen3-VL</option></select></label>
+                  <section id="vlm-settings" hidden>
+                    <label class="scoring-config-field"><span>Cấu hình Qwen3-VL</span><select id="vlm-profile"><option value="local_4b">Ollama · 4B Instruct · cục bộ</option><option value="web_8b">OpenRouter · 8B · gửi ảnh ra ngoài</option></select></label>
+                    <label class="scoring-config-field"><span>Phiên kết quả</span><select id="vlm-run"><option value="">Cấu hình hiện tại</option></select></label>
+                    <p class="helper" id="vlm-status" role="status"></p>
+                  </section>
+                  <label id="generator-controls" class="scoring-config-field" aria-label="Luồng tạo nhãn" hidden><span>Luồng tạo nhãn</span><select id="prelabel-pipeline"><option value="yolo11s_pal5">YOLO11s</option><option value="pal5_prelabel">PAL5</option></select></label>
                   <div class="score-model" hidden><strong id="scoring-model">PAL5 · Đối chiếu ảnh và nhãn</strong>
                     <details class="advanced" id="scoring-model-status" hidden>
                       <summary>Trạng thái model</summary>
@@ -350,7 +355,7 @@
             </details>
         <button id="btn-stop" type="button" class="subtle danger" hidden><i data-ic="x-circle" class="review-button-icon"></i> <span id="stop-action-label">Dừng</span></button>
             <details class="studio-menu" id="suggestions-menu" data-studio-menu hidden>
-              <summary class="studio-menu-toggle"><i data-ic="sparkles" class="review-button-icon"></i> Xem gợi ý PAL5 <span aria-hidden="true">▾</span></summary>
+              <summary class="studio-menu-toggle"><i data-ic="sparkles" class="review-button-icon"></i> Xem gợi ý <span aria-hidden="true">▾</span></summary>
               <div class="studio-menu-panel">
                 <button id="btn-suggestions" data-action type="button">Ảnh đang mở</button>
                 <button id="btn-batch-suggestions" data-action type="button">Ảnh chưa duyệt trong bộ lọc</button>
@@ -584,7 +589,7 @@
     <ul class="quests-list" id="quests-list"></ul>
   </div>
 </div>
-<dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title"><i data-ic="sparkles"></i> Xem trước gợi ý PAL5</h2><p class="helper">Gợi ý của model cần được kiểm tra. Xác nhận sẽ lưu bản nháp trong Studio.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div>
+<dialog id="suggestions-dialog" class="review-dialog" aria-labelledby="suggestions-title"><div class="section-heading"><div><h2 id="suggestions-title"><i data-ic="sparkles"></i> Xem trước gợi ý</h2><p class="helper">Gợi ý của model cần được kiểm tra. Xác nhận sẽ lưu bản nháp trong Studio.</p></div><button id="btn-close-suggestions" class="btn-sm" type="button" aria-label="Đóng bản xem trước">Đóng</button></div>
 <section id="suggestion-preview" hidden>
   <div class="row suggestion-frame-nav">
     <div class="frame-name-combo suggestion-frame-combo">
