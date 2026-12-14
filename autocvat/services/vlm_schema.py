@@ -13,7 +13,7 @@ PAIR_IOU, KEEP_IOU = 0.50, 0.75
 AXES = ("x1", "y1", "x2", "y2")
 
 
-def schema(classes, with_candidates=False):
+def schema(classes):
     def obj(**fields):
         return {
             "type": "object",
@@ -52,14 +52,11 @@ def schema(classes, with_candidates=False):
         ),
         evidence={"type": "string"},
     )
-    fields = {"keep": array(integer), "issues": array(issue)}
-    missing = array(obj(class_name=enum(*classes), box=box, certain={"type": "boolean"}))
-    if with_candidates:
-        from autocvat.services.vlm_missing import LIMIT
-
-        fields["confirmed_missing_ids"] = {**array(integer), "maxItems": LIMIT}
-        missing["maxItems"] = 2
-    return obj(**fields, missing=missing)
+    return obj(
+        missing=array(obj(class_name=enum(*classes), box=box, certain={"type": "boolean"})),
+        keep=array(integer),
+        issues=array(issue),
+    )
 
 
 def normalize(xy, w, h):
@@ -78,9 +75,9 @@ def overlap(a, b):
     return float(iou_matrix([a], [b])[0, 0])
 
 
-def validate(raw, original, classes, w, h, candidate_ids=()):
+def validate(raw, original, classes, w, h):
     reject_ground_truth(raw)
-    spec = schema(classes, bool(candidate_ids))
+    spec = schema(classes)
     if (
         not isinstance(raw, dict)
         or raw.keys() != spec["properties"].keys()
@@ -173,9 +170,7 @@ def validate(raw, original, classes, w, h, candidate_ids=()):
         elif kind == "RESIZE" and iou >= KEEP_IOU and reason in ("loose_box", "cut_off"):
             row.update(verdict="KEEP")
     missing = []
-    if candidate_ids and len(raw["missing"]) > spec["properties"]["missing"]["maxItems"]:
-        errors.append("too_many_missing")
-    for item in raw["missing"][:2] if candidate_ids else raw["missing"]:
+    for item in raw["missing"]:
         if not validators["missing"].is_valid(item) or not (xy := pixels(item["box"], w, h)):
             errors.append("invalid_missing")
             continue
@@ -191,14 +186,8 @@ def validate(raw, original, classes, w, h, candidate_ids=()):
                 "certain": item["certain"] and not ambiguous,
                 "candidate_id": f"vlm:add:{len(missing) + 1}",
                 "ambiguous": ambiguous,
+                "source": "qwen",
             }
         )
         occupied.append((name, xy))
-    result = {"boxes": results, "missing": missing}
-    if candidate_ids:
-        ids = raw["confirmed_missing_ids"]
-        if any(type(i) is not int or i not in candidate_ids for i in ids) or len(set(ids)) != len(ids):
-            errors.append("invalid_missing_ids")
-            ids = []
-        result["confirmed_missing_ids"] = ids
-    return dict(result, errors=sorted(set(errors)))
+    return {"boxes": results, "missing": missing, "errors": sorted(set(errors))}

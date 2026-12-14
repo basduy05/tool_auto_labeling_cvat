@@ -1011,17 +1011,7 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
         guard()
         mark_stage("score_vlm")
         data = _image_path(root,dataset_id,image,d).read_bytes()
-        def scan_missing():
-            import cv2
-            import numpy as np
-            frame = pixels if source == "detector" else cv2.imdecode(
-                np.frombuffer(data,dtype=np.uint8),cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
-            if frame is None:
-                raise ValueError("Không giải mã được ảnh.")
-            return ROLES.original_boxes(rt,frame,image_id,loader=loader,store=generator_store,
-                                        sensitivity_scan=source == "detector")
-
-        options = dict(cfg=cfg,guard=guard,cache=cache,scan=scan_missing)
+        options = dict(cfg=cfg,guard=guard,cache=cache)
         if source == "annotation":
             res = VR.process(root,image=image,annotation=anns.get(image_id),data=data,**options)
         else:
@@ -1124,7 +1114,8 @@ def process_item(root: Path, dataset_id: str, image_id: str, source: str, *, loa
             valid_input()
             meta = body["assessment"]["vlm"]
             body["result_id"] = "v" + cfg["run"] + _sha((item_key+source+meta["cache_key"]+review_actor.get()).encode())[:16]
-            _write(directory/"session.json",{k:cfg[k] for k in ("profile","run","model","provider","policy_version")})
+            _write(directory/"session.json",{**{k:cfg[k] for k in ("profile","run","model","provider","policy_version")},
+                                             "missing_source":meta["missing_source"]})
             if path.is_file():
                 prior = _read_result(path)
                 if prior["result_id"] == body["result_id"] and body["compute"].get("cache_hit"):

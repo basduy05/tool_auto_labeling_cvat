@@ -26,14 +26,10 @@ def status(rt):
     return out
 
 
-def original_boxes(rt, image, image_id, *, loader=None, store=None, sensitivity_scan=False):
+def original_boxes(rt, image, image_id, *, loader=None, store=None):
     generator = MODELS.status(rt, role="prelabel_detector")
     if generator is None:
         raise ValueError("Chưa cấu hình YOLO11s tạo nhãn.")
-
-    if sensitivity_scan:
-        # Additional, lower-confidence proposals for review only, cached separately.
-        generator["config"]["conf"] = min(.15, generator["config"]["conf"] * .6)
 
     def generate_once():
         generated = MODELS.run(generator, image, loader=loader)

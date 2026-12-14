@@ -46,7 +46,7 @@ Thuật toán PAL mới theo phân công P1–P5 chưa được thêm trong refa
 
 - `tools/start_qwen_local.py` khởi động Ollama và Studio cục bộ.
 - `autocvat/services/vlm_client.py` kiểm tra cấu hình, quyền gửi, giới hạn và phản hồi HTTP.
-- `autocvat/services/vlm_missing.py` lọc vùng YOLO11s trùng với nhãn, chọn vùng gửi Qwen local và tổng hợp gợi ý cần duyệt.
+- `autocvat/services/vlm_grounding.py` kiểm tra kết quả theo lớp và lọc vùng trùng ngay trong một lượt đánh giá Qwen.
 - `autocvat/services/vlm_schema.py` kiểm tra ID, lớp và hình học. `vlm_review.py` dựng đầu vào và tính công sửa.
 - `ace_dataset.py` phân phiên, `scoring_queue.py` cố định cấu hình, `ace_web_cvat.py` chọn nháp khi kiểm tra bản gửi.
 - `tests/test_vlm_review.py` dùng client giả, không cần tải model.

@@ -253,10 +253,10 @@
     const statusFor=profile=>api('/m31/ace/vlm/status?vlm_profile='+encodeURIComponent(profile));
     function syncSessions(runId=''){
         const select=$('vlm-run');
-        select.replaceChildren(el('option','Cấu hình hiện tại',{value:''}));
+        select.replaceChildren(el('option','Cấu hình hiện tại · Chỉ Qwen tìm vùng thiếu',{value:''}));
         for(const entry of S.summary?.vlm_sessions||[]){
             if(entry.profile===$('vlm-profile').value)
-                select.append(el('option',entry.model+' · '+entry.run.slice(0,8),{value:entry.run}));
+                select.append(el('option',entry.model+' · '+entry.run.slice(0,8)+(entry.missing_source==='qwen'?' · Chỉ Qwen':' · Phiên cũ'),{value:entry.run}));
         }
         if(runId&&[...select.options].some(option=>option.value===runId))select.value=runId;
     }
@@ -269,7 +269,8 @@
             host.textContent='Thử nghiệm, chưa kiểm chứng. '+(state.error||
                 (state.image_tested?'Đã nhận phản hồi ảnh.':'Đã cấu hình, chưa thử ảnh.'))+
                 (state.requires_external_consent?' Cần xác nhận từng lượt gửi ảnh.':' Chạy trên máy chủ Studio.')+
-                (state.scan_missing?' Cấu hình hiện tại dùng thêm YOLO11s để tìm vùng nghi thiếu.':'');
+                (state.missing_source==='qwen'?' Ở cấu hình hiện tại, chỉ Qwen đề xuất vùng nghi thiếu.':'')+
+                (state.grouped_review?' Qwen kiểm tra nhãn và tìm xe máy, ô tô, người lái cùng các lớp khác trong một lượt.':'');
         }catch{host.textContent='Chưa đọc được trạng thái Qwen3-VL.';}
     }
     const summaryQuery=(choice=scoringChoice)=>new URLSearchParams({scoring_method:choice[1],prelabel_pipeline:choice[2],...vlmParams(choice)});
@@ -2208,7 +2209,22 @@
     function renderMissing(){const host=$('missing-candidates');host.replaceChildren();const cur=S.cur;if(!cur?.result)return;
         const candidates=cur.result.missing_candidates || [];
         const scan=cur.result.assessment?.vlm?.missing_scan;
-        if(scan?.status==='unavailable')host.append(el('p','Không quét được YOLO11s. Hãy kiểm tra vùng thiếu thủ công.',{class:'note'}));
+        const grouped=cur.result.assessment?.vlm?.single_pass;
+        if(grouped){
+            host.append(el('p','Qwen · 1 lượt · Đã lọc '+grouped.matched_or_duplicate+' vùng trùng hoặc đã có nhãn.',{class:'helper'}));
+            if(grouped.invalid||grouped.repeated)host.append(el('p','Tọa độ lỗi hoặc lặp đã lọc · '+(grouped.invalid+grouped.repeated),{class:'note'}));
+            if(grouped.capped.length)host.append(el('p','Đã chạm giới hạn gợi ý cho '+grouped.capped.join(', ')+'. Kiểm tra thêm bằng mắt.',{class:'note'}));
+        }
+        const extra=cur.result.assessment?.vlm?.independent_pass;
+        if(extra?.status==='ok')host.append(el('p','Phiên cũ (2 lượt) · Qwen đã đề xuất thêm '+extra.added+' vùng cần duyệt.',{class:'helper'}));
+        if(extra?.repeated)host.append(el('p','Đã lọc '+extra.repeated+' vùng có tọa độ lặp đều. Hãy kiểm tra thêm bằng mắt.',{class:'note'}));
+        if(extra?.status==='failed')host.append(el('p','Lượt quét ảnh riêng bị lỗi. Chỉ có kết quả lượt đầu.',{class:'note'}));
+        if(scan)host.append(el('p','Phiên cũ có bước quét YOLO11s. Chọn Cấu hình hiện tại và chấm lại để chỉ dùng Qwen tìm vùng thiếu.',{class:'note'}));
+        if(!candidates.length&&cur.result.scoring_method==='vlm'){
+            const valid=cur.result.stages?.scoring?.status==='ok';
+            host.append(el('p',valid?'Qwen chưa đề xuất vùng nào. Ảnh vẫn có thể còn vật thể chưa gán nhãn.':'Phản hồi chưa đầy đủ. Chưa thể kết luận ảnh có thiếu nhãn hay không.',{class:'note'}));
+            return;
+        }
         if(!candidates.length){host.append(el('p','Ảnh này chưa có vùng nghi thiếu.',{class:'note'}));return;}
         host.appendChild(el('h3','Vùng nghi thiếu · '+candidates.length));host.appendChild(el('p','Gợi ý từ model, chưa phải nhãn đúng. Xem vùng trước khi thêm.',{class:'helper'}));
         if(scan?.status==='ok'){
@@ -2228,7 +2244,7 @@
             if(c.source==='yolo11s'){
                 const note=c.certain?'YOLO11s · Qwen đồng ý':c.sent_to_qwen?'YOLO11s · Qwen chưa xác nhận':'YOLO11s · chưa gửi Qwen';
                 card.append(el('p',note,{class:'helper'}));
-            }else if(cur.result.scoring_method==='vlm')card.append(el('p','Qwen đề xuất trực tiếp',{class:'helper'}));
+            }else if(cur.result.scoring_method==='vlm')card.append(el('p',c.independent_pass?'Qwen · Quét ảnh riêng':'Qwen đề xuất trực tiếp',{class:'helper'}));
             if(c.certain===false)card.append(el('p','Chưa chắc · không tính vào công sửa',{class:'helper'}));
             card.append(boxCardHeading(index,c.class_name,added?'Đã thêm':'Chưa thêm','missing'));
             const tools=el('div',null,{class:'box-review-actions'});
@@ -3000,7 +3016,7 @@
         $('source').value=source();
         $('scoring-method').value=selectedMethod();
         $('prelabel-pipeline').value=selectedMethod()==='vlm'?defaultPipeline:pipeline();
-        $('vlm-profile').value=scoringChoice[3]||'local_4b';
+        $('vlm-profile').value=scoringChoice[3]||'local_4b_deep';
         syncSessions(scoringChoice[4]);
         syncPipeline();
     }

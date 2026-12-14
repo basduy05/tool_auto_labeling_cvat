@@ -61,7 +61,7 @@ def config(root, profile=None):
         if os.getenv("AUTOCVAT_VLM_LOCAL_ONLY") == "1" and not (
             os.getenv("SPACE_ID") or os.getenv("HF_SPACE_ID")
         ):
-            cfg["enabled"] = provider == "ollama" and name == "local_4b"
+            cfg["enabled"] = provider == "ollama" and name in ("local_4b", "local_4b_deep")
             if cfg["enabled"]:
                 try:
                     response = httpx.get("http://127.0.0.1:11434/api/tags", timeout=3, trust_env=False)
@@ -89,12 +89,13 @@ def config(root, profile=None):
         ):
             raise ValueError()
         cfg.update(p, profile=name, guideline=(root / "configs/vlm_guidelines/bdd10_v1.md").read_text("utf8"))
-        if type(cfg.get("scan_missing", False)) is not bool:
+        if cfg.get("independent_pass") or cfg.get("scan_missing"):
             raise ValueError()
-        if cfg.get("scan_missing"):
-            if provider != "ollama" or cfg["schema_version"] != "qwen-verdict-scan-v2":
+        if name == "local_4b_deep":
+            if provider != "ollama" or cfg["schema_version"] != "qwen-grouped-v1":
                 raise ValueError()
-        elif cfg["schema_version"] not in ("qwen-verdict-v1", "qwen-verdict-scan-v2"):
+            cfg["grouped_review"] = True
+        elif cfg["schema_version"] != "qwen-verdict-v1" or cfg.get("grouped_review"):
             raise ValueError()
         if provider == "openrouter" and not (
             0 < cfg["reserve_usd"] <= cfg["budget_usd"] and math.isfinite(cfg["budget_usd"])
@@ -167,7 +168,8 @@ def status(root, profile=None):
     }
     try:
         cfg = config(root, profile)
-        out["scan_missing"] = bool(cfg.get("scan_missing"))
+        out["missing_source"] = "qwen"
+        out["grouped_review"] = bool(cfg.get("grouped_review"))
         out.update(
             {
                 k: cfg[k]
@@ -241,7 +243,12 @@ def client(provider):
 
 
 def payload(cfg, system, labels, jpeg):
-    spec = vlm_schema.schema(cfg["classes"], bool(labels.get("possible_missing")))
+    if cfg.get("grouped_review"):
+        from autocvat.services import vlm_grounding
+
+        spec = vlm_grounding.spec(cfg["classes"])
+    else:
+        spec = vlm_schema.schema(cfg["classes"])
     encoded = base64.b64encode(jpeg).decode("ascii")
     user = {"role": "user", "content": json.dumps(labels, ensure_ascii=False, separators=(",", ":"))}
     data = {"model": cfg["model"], "stream": False, "messages": [{"role": "system", "content": system}, user]}
@@ -255,8 +262,6 @@ def payload(cfg, system, labels, jpeg):
                 "num_predict": cfg["max_tokens"],
             },
         )
-        if labels.get("possible_missing"):
-            data["options"]["num_predict"] = min(max(512, 4 * len(labels["labels"]) + 96), cfg["max_tokens"])
     else:
         user["content"] = [
             {"type": "text", "text": user["content"]},
@@ -306,16 +311,18 @@ def request(root, cfg, data, validate, guard, compute):
         if cloud
         else "Mở Ollama, kiểm tra RAM và chạy ollama pull " + cfg["model"] + "."
     )
+    # Never resubmit a local image, even for malformed output or transient failures.
+    attempts = 3 if cloud else 1
     partial = None
     repaired = False
     with _SLOT:
-        for attempt in range(3):
+        for attempt in range(attempts):
             guard()
             headers = {}
             if cloud:
                 headers["Authorization"] = "Bearer " + os.environ["OPENROUTER_API_KEY"]
                 charge = ledger(root, cfg, reserve=True)
-            compute["attempts"] = attempt + 1
+            compute["attempts"] += 1
             try:
                 response = client(provider).post(
                     URL[provider], json=data, headers=headers, timeout=cfg["timeout_s"]
@@ -330,7 +337,7 @@ def request(root, cfg, data, validate, guard, compute):
                     ledger(root, cfg, settle=(charge, 0))
                 elif cloud:
                     raise ReviewError(503, "VLM_TIMEOUT", "Mất kết nối. Cần đối soát chi phí.") from None
-                if attempt < 2:
+                if attempt + 1 < attempts:
                     backoff(None, attempt)
                     continue
                 raise ReviewError(503, "VLM_UNAVAILABLE", helper) from None
@@ -362,7 +369,7 @@ def request(root, cfg, data, validate, guard, compute):
             for k in ("prompt_tokens", "completion_tokens"):
                 if type(usage.get(k)) is int:
                     compute[k] = compute.get(k, 0) + usage[k]
-            if (code == 429 or code >= 500) and attempt < 2:
+            if (code == 429 or code >= 500) and attempt + 1 < attempts:
                 backoff(response, attempt)
                 continue
             if cloud and code == 402:
@@ -383,16 +390,12 @@ def request(root, cfg, data, validate, guard, compute):
                 partial = result
             except (KeyError, ValueError, IndexError, TypeError, RecursionError):
                 pass
-            # Keep unconfirmed detector regions for manual review on local parse failures.
-            # Repeating a long response can otherwise stall the entire CPU queue.
-            if repaired or (
-                cfg.get("scan_missing") and "confirmed_missing_ids" in data["format"]["properties"]
-            ):
+            if repaired or not cloud:
                 break
             repaired = True
             data["messages"][0]["content"] += (
                 " Retry: return complete schema JSON, cover every input ID exactly once."
             )
-    if partial and any(b["verdict"] != "UNCERTAIN" for b in partial["boxes"]):
+    if partial and (partial["missing"] or any(b["verdict"] != "UNCERTAIN" for b in partial["boxes"])):
         return partial
     raise ReviewError(503, "VLM_INVALID_RESPONSE", "Phản hồi bị cắt, sai JSON hoặc không đủ ID.")
