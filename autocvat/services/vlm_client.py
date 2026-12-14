@@ -10,7 +10,7 @@ from threading import Lock
 
 import httpx
 
-from autocvat.services import vlm_cloud, vlm_openrouter, vlm_qwencloud, vlm_regions, vlm_schema
+from autocvat.services import vlm_cloud, vlm_openrouter, vlm_qwencloud, vlm_schema
 from autocvat.services.ace_review import ReviewError
 
 URL = {"ollama": "http://127.0.0.1:11434/api/chat"}
@@ -144,10 +144,6 @@ def config(root, profile=None):
                 raise ValueError()
             cfg.pop("num_ctx")  # An Ollama setting
             cloud.check(cfg)
-            if "regions" in cfg:
-                if provider != vlm_openrouter.PROVIDER:
-                    raise ValueError()
-                vlm_regions.check(cfg)
             cfg["dense_review"] = True
         elif not tiles and cfg["schema_version"] != "qwen-verdict-v1" or cfg.get("grouped_review"):
             raise ValueError()

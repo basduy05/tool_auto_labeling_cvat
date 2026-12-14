@@ -5,6 +5,7 @@ import base64
 import io
 import json
 import logging
+import random
 
 import httpx
 import pytest
@@ -467,11 +468,18 @@ def test_repeats_duplicates_and_bad_objects_are_dropped():
     assert [m["class_name"] for m in out["missing"]] == ["car"]
     info = out["single_pass"]
     assert info["repeated"] == 5 and info["invalid"] == 8 and info["matched_or_duplicate"] == 1
-    assert out["errors"] == ["invalid_missing"]
+    assert out["errors"] == ["invalid_missing", "invented_objects"]
 
 
 def row_of(count, step=30, width=30, y=(512, 562), label="car"):
     return [obj(label, [x, y[0], x + width, y[1]]) for x in range(0, count * step, step)]
+
+
+def uneven_crowd(columns, rows):
+    """Many separate cars whose sizes and gaps vary, as in a photo."""
+    rand = random.Random(0)
+    places = [(x + rand.randint(0, 12), y + rand.randint(0, 30)) for x in columns for y in rows]
+    return [obj("car", [x, y, x + rand.randint(18, 30), y + rand.randint(18, 40)]) for x, y in places]
 
 
 def test_boxes_laid_edge_to_edge_are_not_objects():
@@ -480,14 +488,28 @@ def test_boxes_laid_edge_to_edge_are_not_objects():
     uneven = [obj("car", [a, 341, b, 375]) for a, b in zip(range(496, 900, 31), range(527, 931, 31))]
     out = check(answer(real + uneven + row_of(20)), [])
     assert len(out["missing"]) == 2 and out["single_pass"]["repeated"] == len(uneven) + 20
-    assert out["single_pass"]["incomplete"] and not out["errors"]
+    assert out["single_pass"]["incomplete"] and out["errors"] == ["invented_objects"]
+    assert not any(m["certain"] for m in out["missing"])
+
+
+def test_alternating_classes_and_slanted_steps_are_patterns_too():
+    pairs = [o for x in range(100, 420, 20) for o in (obj("rider", [x, 400, x + 18, 450]), obj("motorcycle", [x, 430, x + 30, 490]))]
+    stairs = [obj("car", [500 + 60 * n, 100 + 20 * n, 550 + 60 * n, 140 + 20 * n]) for n in range(7)]
+    out = check(answer(pairs + stairs), [])
+    assert not out["missing"] and out["single_pass"]["repeated"] == len(pairs + stairs)
+
+
+def test_a_short_pattern_does_not_condemn_the_whole_list():
+    real = uneven_crowd(range(0, 900, 115), range(0, 480, 100))
+    out = check(answer(real + row_of(6)), [])
+    assert len(out["missing"]) == len(real) == 40 and not out["errors"] and all(m["certain"] for m in out["missing"])
 
 
 @pytest.mark.parametrize(
     "boxes_",
     [
         row_of(5),  # too short to judge
-        row_of(8, step=50),  # apart
+        [obj("car", [x, 500, x + 30, 560]) for x in (0, 50, 104, 148, 201, 260, 305, 350)],  # uneven gaps
         [obj("car", [x, 500 + x % 7, x + 30, 560]) for x in range(0, 240, 30)],  # not level
         [obj("car" if n % 2 else "rider", [n * 30, 500, n * 30 + 30, 560]) for n in range(8)],
     ],
@@ -497,7 +519,7 @@ def test_real_queues_are_kept(boxes_):
 
 
 def test_one_bad_object_does_not_spoil_a_long_reply():
-    good = [obj("car", [x, 100, x + 20, 140]) for x in range(0, 900, 45)]
+    good = [obj("car", [x, 100, x + 20 + x % 4 * 3, 140]) for x in range(0, 900, 45)]
     out = check(answer([*good, obj("boat", [1, 1, 9, 9])]), [])
     assert not out["errors"] and out["single_pass"]["invalid"] == 1 and out["single_pass"]["incomplete"]
     assert all(m["certain"] for m in out["missing"])
@@ -542,7 +564,7 @@ def test_shifted_coordinates_are_flagged():
 
 
 def test_crowded_scene_is_not_capped_and_limits_are_reported(cloud):
-    grid = [obj("car", [x, y, x + 20, y + 20]) for x in range(0, 900, 45) for y in range(0, 900, 100)]
+    grid = uneven_crowd(range(0, 900, 45), range(0, 900, 100))
     out = check(answer(grid, complete=False), [])
     assert len(out["missing"]) == len(grid) == 180 and out["single_pass"]["incomplete"]
     cloud.reply = lambda: reply(GOOD, usage=(2000, 7900))

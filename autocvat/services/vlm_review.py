@@ -13,7 +13,6 @@ from autocvat.services import vlm_client as http
 from autocvat.services import vlm_dense as dense
 from autocvat.services import vlm_grounding as grounding
 from autocvat.services import vlm_missing as scan_review
-from autocvat.services import vlm_regions as regions
 from autocvat.services import vlm_schema as wire
 from autocvat.services.ace_review import ReviewError
 from autocvat.services.live_prelabel import iou_matrix
@@ -151,7 +150,9 @@ def assess(image, original, verified, meta, error=None):
         if not n
         else "Chưa đủ bằng chứng để đề xuất tuyến."
     )
-    if not error and meta.get("single_pass", {}).get("incomplete"):
+    if "invented_objects" in verified["errors"]:
+        why = "Qwen vẽ nhiều khung theo khuôn lặp, không theo ảnh. Không nên dùng gợi ý vùng thiếu của ảnh này."
+    elif not error and meta.get("single_pass", {}).get("incomplete"):
         why += " Qwen chưa liệt kê hết vật thể, cần kiểm tra thêm bằng mắt."
     state = "failed" if error else "partial" if partial else "ok" if known else "unavailable"
     scorer = {
@@ -300,9 +301,8 @@ def process(root, cfg, image, annotation, data, *, guard, cache=None, rules=True
     whole = cfg.get("dense_review", False)
     if whole:
         labels = dense.inputs(labels)
-        kind = regions if cfg.get("regions") else dense
-        system = kind.prompt(cfg)
-        meta["schema_hash"] = http.digest(kind.CONTRACT)
+        system = dense.prompt(cfg)
+        meta["schema_hash"] = http.digest(dense.CONTRACT)
     key = http.digest(
         [
             hashlib.sha256(data).hexdigest(),
@@ -335,11 +335,8 @@ def process(root, cfg, image, annotation, data, *, guard, cache=None, rules=True
     else:
 
         def validate(raw):
-            size = (image["width"], image["height"])
-            if cfg.get("regions"):
-                return regions.validate(raw, originals, cfg["classes"], *size, cfg["regions"])
             validator = dense.validate if whole else grounding.validate if grouped else wire.validate
-            return validator(raw, originals, cfg["classes"], *size)
+            return validator(raw, originals, cfg["classes"], image["width"], image["height"])
 
         def ask(sheet, count):
             extra = {"attempts": 0}

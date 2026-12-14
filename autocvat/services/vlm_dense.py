@@ -4,6 +4,8 @@ Comparing the full list with the labels here is what finds missing objects. The 
 told that the labels are complete, and no detector takes part.
 """
 
+import itertools
+
 from autocvat.services import vlm_grounding, vlm_schema as wire
 from autocvat.services.scoring_diagnostics import safe_text
 from m31_core.guards import reject_ground_truth
@@ -48,9 +50,11 @@ GROUPS = (
 SAME_PLACE = 0.70
 # A few unusable rows are dropped. More than this share means that the reply itself is not sound.
 BAD_SHARE = 0.10
+# With this share of pattern boxes, the rest of the list is not to be trusted either.
+INVENTED_SHARE = 0.20
 ROW_LENGTH, ROW_GAP = 6, 3
 KEYS = ("objects", "complete", "keep", "issues")
-CONTRACT = {"keys": KEYS, "verdicts": ["KEEP", "RELABEL", "RESIZE", "BOTH", "DELETE", "UNCERTAIN"], "filter": 2}
+CONTRACT = {"keys": KEYS, "verdicts": ["KEEP", "RELABEL", "RESIZE", "BOTH", "DELETE", "UNCERTAIN"], "filter": 3}
 
 
 def prompt(cfg):
@@ -87,30 +91,54 @@ def _issue(item):
     }
 
 
-def invented_rows(objects):
-    """Find boxes laid edge to edge along one line, as if drawn with a ruler.
+def _runs(boxes, joined):
+    """Yield (start, end) of the longest stretches in which every neighbouring pair is joined."""
+    start = 0
+    for end in range(1, len(boxes) + 1):
+        if end == len(boxes) or not joined(start, end):
+            yield start, end
+            # The pair that broke the stretch may begin the next one.
+            start = end - 1 if end < len(boxes) and joined(end - 1, end) else end
 
-    Real neighbours never share the exact top and bottom on the 1000 grid and also touch, so a long
-    run of these is a pattern that the model continued instead of looking at the photo.
+
+def invented(objects):
+    """Find boxes that continue a pattern instead of showing something in the photo.
+
+    On crowded photos Qwen sometimes writes one class after another with the same size and the same step,
+    or edge to edge on one line, across trees and sky. Real objects never do so for this long on the 1000
+    grid. Classes are read apart, because riders and motorcycles usually alternate in the reply.
     """
-
-    def follows(a, b, along):
-        across = 1 - along
-        if a["label"] != b["label"]:
-            return False
-        a, b = a["bbox_2d"], b["bbox_2d"]
-        level = (a[across], a[across + 2]) == (b[across], b[across + 2])
-        return level and min(abs(b[along] - a[along + 2]), abs(a[along] - b[along + 2])) <= ROW_GAP
-
     found = set()
-    for along in (0, 1):
-        start = 0
-        for end in range(1, len(objects) + 1):
-            if end < len(objects) and follows(objects[end - 1], objects[end], along):
-                continue
-            if end - start >= ROW_LENGTH:
-                found.update(range(start, end))
-            start = end
+    for label in {o["label"] for o in objects}:
+        ids = [i for i, o in enumerate(objects) if o["label"] == label]
+        boxes = [objects[i]["bbox_2d"] for i in ids]
+        size = [(x2 - x1, y2 - y1) for x1, y1, x2, y2 in boxes]
+        step = [(b[0] - a[0], b[1] - a[1]) for a, b in itertools.pairwise(boxes)]
+
+        def near(a, b):
+            return abs(a[0] - b[0]) <= 1 and abs(a[1] - b[1]) <= 1
+
+        def touching(along):
+            across = 1 - along
+
+            def joined(_, i):
+                a, b = boxes[i - 1], boxes[i]
+                level = (a[across], a[across + 2]) == (b[across], b[across + 2])
+                return level and min(abs(b[along] - a[along + 2]), abs(a[along] - b[along + 2])) <= ROW_GAP
+
+            return joined
+
+        def stepping(start, i):
+            return (
+                near(size[i - 1], size[i])
+                and step[i - 1] != (0, 0)
+                and (i - start < 2 or near(step[i - 2], step[i - 1]))
+            )
+
+        for joined in (touching(0), touching(1), stepping):
+            for start, end in _runs(boxes, joined):
+                if end - start >= ROW_LENGTH:
+                    found.update(ids[start:end])
     return found
 
 
@@ -131,7 +159,7 @@ def _objects(raw, classes, w, h):
                 "evidence": safe_text(item.get("evidence"), 160),
             }
         )
-    repeated = vlm_grounding.repeated_indices(found) | invented_rows(found)
+    repeated = vlm_grounding.repeated_indices(found) | invented(found)
     unique, duplicates = [], 0
     for i, item in enumerate(found):
         if i in repeated:
@@ -234,6 +262,9 @@ def compare(verified, objects, stats):
     errors = set(verified["errors"])
     if stats["invalid"] > BAD_SHARE * stats["observed"]:
         errors.add("invalid_missing")
+    if stats["repeated"] > INVENTED_SHARE * stats["observed"]:
+        errors.add("invented_objects")
+        missing = [dict(m, certain=False) for m in missing]
     kept = [j for j, row in enumerate(rows) if row["verdict"] == "KEEP"]
     if len(kept) >= 5 and len(objects) >= 5 and len(explained.intersection(kept)) < 0.2 * len(kept):
         # The two halves of the reply disagree about where things are.

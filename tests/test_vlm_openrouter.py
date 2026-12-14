@@ -18,7 +18,6 @@ from autocvat.services import ace_dataset as ds
 from autocvat.services import vlm_client as vc
 from autocvat.services import vlm_cloud
 from autocvat.services import vlm_openrouter as orr
-from autocvat.services import vlm_regions as regions
 from autocvat.services import vlm_qwencloud as qc
 from autocvat.services.scoring_diagnostics import safe_text
 from autocvat.services.scoring_queue import ScoringQueue
@@ -231,19 +230,6 @@ def test_json_inside_a_sentence_or_fence_is_read_without_another_call(cloud):
 # The endpoint that keeps data is a separate, openly labelled choice
 
 KEEPS = "openrouter_38_flash_alibaba"
-GRID = [3, 2]
-NO_LABELS = {"keep": [], "issues": []}
-
-
-def answer_regions(found=(), keep=(1,), skip=(), size=(1000, 1000), **complete):
-    """A reply where found maps a region number to rows."""
-    found = dict(found)
-    entries = [
-        {"region": n, "objects": found.get(n, []), "complete": complete.get(f"r{n}", True)}
-        for n in range(1, 7)
-        if n not in skip
-    ]
-    return {"large": [["car", *LABELLED, 1]], "regions": entries, "keep": list(keep), "issues": []}
 
 
 @pytest.fixture
@@ -258,7 +244,6 @@ def alibaba(cloud):
     params = ["reasoning", "max_tokens", "temperature", "response_format"]
     facts = dict(pricing=prices, supported_parameters=params, supports_implicit_caching=False)
     cloud.endpoints = [endpoint("alibaba/us-east-1", **facts), endpoint("alibaba", **facts), endpoint()]
-    cloud.reply = lambda: reply(answer_regions())
     return cloud
 
 
@@ -278,9 +263,6 @@ def test_endpoint_that_keeps_data_says_so_and_is_pinned(alibaba):
         "require_parameters": True,
         "data_collection": "allow",
     }
-    content = body["messages"][1]["content"]
-    assert [c["type"] for c in content] == ["text", "image_url"] * 7  # Photo and six regions, one request
-    assert content[2]["text"].startswith("Region 1 (trên trái)")
     assert body["response_format"] == {"type": "json_object"} and body["reasoning"] == {"enabled": False}
     assert r["assessment"]["vlm"]["provider_slug"] == "alibaba"
 
@@ -305,123 +287,6 @@ def test_endpoint_that_keeps_data_is_still_checked(alibaba, what):
     with pytest.raises(ds.AR.ReviewError, match="Chưa gửi ảnh"):
         score(s, vlm_profile=KEEPS)
     assert not s.sent
-
-
-def check_regions(raw, originals=(), size=(1200, 800)):
-    return regions.validate(raw, list(originals), CLASSES, *size, GRID)
-
-
-def local(number, xy, size=(1200, 800)):
-    """Whole photo pixels to the grid of one region."""
-    x1, y1, x2, y2 = regions.plan(size, GRID)[number - 1]["box"]
-    return [round(1000 * (v - o) / d) for v, o, d in zip(xy, (x1, y1) * 2, (x2 - x1, y2 - y1) * 2)]
-
-
-def empty(**more):
-    return {**answer_regions(keep=()), "large": [], **more}
-
-
-def test_regions_cover_the_photo_and_are_enlarged():
-    places = regions.plan((1024, 683), GRID)
-    assert [p["name"] for p in places][:3] == ["trên trái", "trên giữa", "trên phải"] and len(places) == 6
-    for x in range(0, 1024, 31):
-        for y in range(0, 683, 31):
-            assert any(a <= x < c and b <= y < d for a, b, c, d in (p["box"] for p in places))
-    assert max(p["box"][2] for p in places) == 1024 and max(p["box"][3] for p in places) == 683
-    assert all(p["size"][0] >= 2 * (p["box"][2] - p["box"][0]) for p in places)
-    big = regions.plan((4000, 3000), GRID)
-    assert all(p["size"] == (p["box"][2] - p["box"][0], p["box"][3] - p["box"][1]) for p in big)
-
-
-def test_region_boxes_return_to_photo_positions():
-    out = check_regions(empty(regions=[{"region": 6, "objects": [["pedestrian", *local(6, [900, 600, 930, 690]), 1]]}]))
-    (found,) = out["missing"]
-    assert found["class_name"] == "pedestrian" and found["xyxy"] == pytest.approx([900, 600, 930, 690], abs=1)
-
-
-def test_object_seen_in_two_regions_counts_once():
-    person = [385, 100, 415, 190]  # In the overlap of the first two regions
-    car = [300, 220, 520, 340]  # Crosses the border, so both regions show a piece or the whole
-    raw = answer_regions(
-        {
-            1: [["pedestrian", *local(1, person), 1], ["car", *local(1, [300, 220, 448, 340]), 1]],
-            2: [["pedestrian", *local(2, person), 1], ["car", *local(2, [352, 220, 520, 340]), 1]],
-        },
-        keep=(),
-    )
-    raw["large"] = [["car", 250, 275, 433, 425, 1]]
-    out = check_regions(raw)
-    assert sorted(m["class_name"] for m in out["missing"]) == ["car", "pedestrian"]
-    assert out["missing"][0]["xyxy"][2] > 500  # The whole car won over its pieces
-    assert out["single_pass"]["matched_or_duplicate"] == 3
-
-
-def test_two_people_side_by_side_stay_two():
-    rows = [["pedestrian", *local(1, [x, 100, x + 30, 190]), 1] for x in (100, 112)]
-    assert len(check_regions(empty(regions=[{"region": 1, "objects": rows}]))["missing"]) == 2
-
-
-def test_piece_of_a_labelled_car_is_not_missing():
-    label = {"box_id": "a", "class_name": "car", "xyxy": [300, 220, 700, 340]}
-    raw = answer_regions({1: [["car", *local(1, [300, 220, 448, 340]), 1]]}, keep=(1,))
-    raw["large"] = []
-    assert not check_regions(raw, [label])["missing"]
-
-
-def test_skipped_and_unfinished_regions_are_named():
-    raw = answer_regions({2: [["car", 100, 100, 200, 200, 1]]}, keep=(), skip=(1,), r3=False)
-    raw["regions"].append({"region": 4, "objects": [], "complete": True})  # A second answer for region 4
-    raw["regions"].append({"region": 9, "objects": [], "complete": True})
-    info = check_regions(raw)["single_pass"]
-    assert [r["status"] for r in info["regions"]] == ["unscanned", "ok", "incomplete", "unscanned", "ok", "ok"]
-    assert info["incomplete"] and info["regions"][1]["objects"] == 1
-
-
-def test_invented_rows_inside_a_region_are_dropped():
-    rows = [["car", x, 400, x + 40, 460, 1] for x in range(0, 600, 40)]
-    info = check_regions(empty(regions=[{"region": 5, "objects": rows}]))["single_pass"]
-    assert info["repeated"] == 15 and info["regions"][4]["status"] == "incomplete"
-
-
-def test_whole_photo_positions_given_for_a_region_are_caught():
-    labels = [{"box_id": str(n), "class_name": "car", "xyxy": [60 * n, 100, 60 * n + 50, 140]} for n in range(1, 7)]
-    wrong = [["car", *[round(1000 * v / s) for v, s in zip(b["xyxy"], (1200, 800) * 2)], 1] for b in labels]
-    raw = empty(regions=[{"region": 1, "objects": wrong}], keep=list(range(1, 7)))
-    assert "coordinate_mismatch" in check_regions(raw, labels)["errors"]
-
-
-@pytest.mark.parametrize("raw", [[], {}, {**NO_LABELS}, {**NO_LABELS, "regions": {}}, {**NO_LABELS, "regions": [], "large": 1}])
-def test_bad_region_envelope_is_refused(raw):
-    with pytest.raises(ValueError):
-        check_regions(raw)
-
-
-def test_bad_region_rows_are_dropped_alone():
-    good = [["car", x, 100, x + 20, 140, 1] for x in range(0, 900, 45)]
-    bad = [["boat", 1, 1, 9, 9, 1], "car"]
-    out = check_regions(empty(regions=[{"region": 1, "objects": good + bad}]))
-    assert len(out["missing"]) == 20 and out["single_pass"]["invalid"] == 2 and not out["errors"]
-
-
-@pytest.mark.parametrize("grid", [[1, 1], [4, 2], [3, 3], [3], "3x2", [3, 2.0], [True, 2]])
-def test_bad_grid_is_refused(alibaba, grid):
-    alibaba.cfg["profiles"][KEEPS]["regions"] = grid
-    ds._write(alibaba.path, alibaba.cfg)
-    assert vc.status(alibaba.root, KEEPS)["error_code"] == "VLM_DISABLED"
-
-
-def test_region_images_are_part_of_the_cost_limit(alibaba):
-    cfg = vc.config(alibaba.root, KEEPS)
-    plain = {k: v for k, v in cfg.items() if k != "regions"}
-    more = orr.ceiling(cfg, (1024, 683), "x") - orr.ceiling(plain, (1024, 683), "x")
-    assert more > 6 * 900 * 0.15 / 1e6
-    r = score(alibaba, vlm_profile=KEEPS)
-    assert "Qwen chưa liệt kê hết" not in r["stages"]["scoring"]["message"]
-    alibaba.cfg["classes"].reverse()  # Any change of the question avoids the saved answer
-    ds._write(alibaba.path, alibaba.cfg)
-    alibaba.reply = lambda: reply(answer_regions(skip=(2,)))
-    r = score(alibaba, vlm_profile=KEEPS)
-    assert r["outcome"] == "VLM_OK" and "Qwen chưa liệt kê hết" in r["stages"]["scoring"]["message"]
 
 
 def test_private_choice_never_moves_to_the_endpoint_that_keeps_data(alibaba):

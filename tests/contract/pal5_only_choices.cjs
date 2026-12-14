@@ -30,8 +30,6 @@ assert.equal(profiles.openrouter_38_flash.max_retries,0);
 assert.match(code,/openrouter_alibaba:\{profile:'openrouter_38_flash_alibaba'/);
 assert.equal(profiles.openrouter_38_flash_alibaba.require_zdr,false);
 assert.equal(profiles.openrouter_38_flash_alibaba.max_retries,0);
-assert.deepEqual(profiles.openrouter_38_flash_alibaba.regions,[3,2]);
-assert.match(code,/grouped\.regions/);
 assert.match(code,/zdr_required\?\['Zero Data Retention','Bắt buộc'\]:\['Lưu dữ liệu','Nhà cung cấp có lưu/);
 assert.deepEqual(choices(layout,'autocvat-ops-pipeline').map(o=>o[0]),['yolo11s_pal5','pal5_prelabel']);
 assert.deepEqual(choices(web,'prelabel-pipeline').map(o=>o[0]),['yolo11s_pal5','pal5_prelabel']);
