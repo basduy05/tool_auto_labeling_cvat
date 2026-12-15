@@ -42,13 +42,12 @@ Không đổi: trang giới thiệu, đăng nhập, `web_client/landing/static/`
 
 ## Lỗi có sẵn trên main
 
-Các mục này lỗi trước khi gộp và không do phần Qwen. GitHub Actions của `main` cũng đang báo đỏ.
+GitHub Actions của `main` đã đỏ từ trước khi gộp. Hai lỗi được sửa ngay sau lần gộp:
 
-- `tools/propagate_bundle.py --check` báo `Generated widget is stale`. Cần chạy lại `python tools/propagate_bundle.py` và kiểm tra extension trong một thay đổi riêng.
-- `tests/contract/test_refactor_api.py::test_health_and_cors_preflight` nhận mã 400 thay vì 200.
-- Hai test `test_space_*` trong `tests/test_ace_runtime_install.py` lỗi khi chạy trên máy Windows này, cả ở `main` lẫn nhánh nguồn.
+- Widget extension chưa được build lại sau khi sửa `web_client/src/shared/box-choice.js.part`. Đã chạy `python tools/propagate_bundle.py`.
+- `tests/contract/test_refactor_api.py::test_health_and_cors_preflight` nhận mã 400. Starlette 1.x chặn preflight tới mạng nội bộ nếu `CORSMiddleware` không bật `allow_private_network`. Máy chủ giờ bật tùy chọn này khi thư viện hỗ trợ.
 
-Kết quả ngày 15/12/2026 theo danh sách của GitHub Actions, trừ `tests/test_targets.py` vì máy thiếu `pycocotools`: 734 đạt, 3 lỗi có sẵn ở trên, không có lỗi mới.
+Hai test `test_space_*` trong `tests/test_ace_runtime_install.py` chỉ lỗi ở máy thiếu `huggingface_hub`. CI có cài thư viện này.
 
 ## Rủi ro
 

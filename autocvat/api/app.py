@@ -5,6 +5,7 @@ import glob
 import logging
 import subprocess
 import time
+import inspect
 import json
 import base64
 import argparse
@@ -113,12 +114,20 @@ app = FastAPI(
     version=get_current_version(),
     dependencies=[Depends(check_route_feature)],
 )
+# Starlette 1.x refuses a CVAT page's preflight to this local server unless private network access is allowed.
+# Older versions lack the option, and the add_pna_header middleware answers it instead.
+_PRIVATE_NETWORK = (
+    {"allow_private_network": True}
+    if "allow_private_network" in inspect.signature(CORSMiddleware.__init__).parameters
+    else {}
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r".*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    **_PRIVATE_NETWORK,
 )
 app.add_middleware(RequestMetrics)
 

@@ -1,7 +1,7 @@
 {
   "source": "web_client/sources.json",
   "generated_widget": "web_client/devtools_snippet.js",
-  "canonical_sha256_lf": "a31ec5f0570ff6151879787fa754c6642215c87f6a8ef522944f2c16bac190b5",
+  "canonical_sha256_lf": "482faeb53d3ea686037c29083c4e3b72a619d3af541076c3373822c03aa15a41",
   "targets": [
     "AutoCVAT_Extension.zip:bundle.js",
     "AutoCVAT_Extension/bundle.js",

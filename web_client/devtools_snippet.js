@@ -2290,7 +2290,7 @@
 })(globalThis);
     // Explicit choices: activating an already selected option never reverses it.
     // Draft exclusion and queued CVAT deletion deliberately use different labels.
-    function boxChoiceControl({boxId, value, mode = 'draft', disabled = false, onKeep, onRemove, onReset}) {
+    function boxChoiceControl({boxId, value, mode = 'draft', disabled = false, removeDisabled = false, onKeep, onRemove, onReset}) {
         const group = document.createElement('div');
         group.className = 'review-choices'; group.setAttribute('role', 'group');
         group.setAttribute('aria-label', mode === 'draft' ? 'Chọn box cho bản nháp' : 'Đánh dấu nhãn trên CVAT');
@@ -2301,12 +2301,12 @@
             button.dataset.choice = choice; button.dataset.reviewBox = boxId;
             button.setAttribute('aria-pressed', String(value === choice));
             button.setAttribute('aria-label', `${label} box ${boxId}`);
-            button.disabled = disabled;
+            button.disabled = disabled || (choice === 'remove' && removeDisabled);
             button.title = choice === 'keep' ? 'Giữ box này' : mode === 'draft' ?
                 'Chỉ loại khỏi bản nháp; không xóa nhãn trên CVAT' : 'Chỉ đưa vào danh sách chờ, chưa xóa trên CVAT';
             button.addEventListener('click', async event => {
                 event.stopPropagation?.();
-                if (disabled || value === choice) return;
+                if (button.disabled || value === choice) return;
                 await callback?.();
                 // Preserve keyboard focus after the list is rendered again.
                 const next = [...(document.querySelectorAll?.('button[data-review-box]') || [])]
@@ -2334,7 +2334,7 @@
         const h = w / aspect;
         return [Math.max(0,Math.min(width-w,(x1+x2-w)/2)), Math.max(0,Math.min(height-h,(y1+y2-h)/2)), w,h];
     }
-    function previewViewport(svg, {width, height, initial, onChange = () => {}}) {
+    function previewViewport(svg, {width, height, initial, panButton = 0, onChange = () => {}}) {
         const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
         let view = [0,0,width,height], drag = null, blockClick = false;
         const listeners = [];
@@ -2368,7 +2368,9 @@
         }
         function on(type, fn, options) { svg.addEventListener(type,fn,options); listeners.push([type,fn,options]); }
         svg.setAttribute('preserveAspectRatio','xMidYMid meet');
-        svg.setAttribute('tabindex','0'); svg.setAttribute('aria-label','Preview ảnh: lăn chuột để zoom, kéo để di chuyển');
+        svg.setAttribute('tabindex','0'); svg.setAttribute('aria-label',panButton===2?
+            'Preview ảnh: chuột trái chọn box, giữ chuột phải để kéo, lăn chuột để zoom':
+            'Preview ảnh: lăn chuột để zoom, kéo để di chuyển');
         if (svg.style) svg.style.aspectRatio = `${width} / ${height}`;
         on('wheel',event=>{
             if (!event.deltaY) return;
@@ -2376,11 +2378,12 @@
             zoom(Math.exp(clamp(-event.deltaY*(event.deltaMode === 1 ? .04 : .002),-1,1)),anchor(event));
         },{passive:false});
         on('pointerdown',event=>{
-            if (event.button!==0 || event.isPrimary===false) return;
             blockClick=false;
+            if (event.button!==(event.pointerType==='touch'?0:panButton) || event.isPrimary===false) return;
             drag={id:event.pointerId,x:event.clientX,y:event.clientY,view:[...view],moved:false};
             svg.focus?.({preventScroll:true});
         });
+        if(panButton===2)on('contextmenu',event=>event.preventDefault());
         on('pointermove',event=>{
             if (!drag || event.pointerId!==drag.id) return;
             const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
