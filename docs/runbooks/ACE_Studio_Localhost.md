@@ -5,7 +5,7 @@ Web và extension dùng chung backend, model và các quy tắc chấm. Bản we
 
 ## Bộ chấm trong Studio
 
-**Bộ chấm** có hai lựa chọn là **PAL5** (mặc định) và **Qwen3.8-Flash (Alibaba)**. Qwen3-VL Local, OpenRouter qua Featherless và QwenCloud đã được gỡ khỏi danh sách ngày 15/12/2026. Bộ dữ liệu từng chấm bằng các bộ này vẫn có mục **(chỉ xem)** để mở kết quả cũ. Mã phía máy chủ và cấu hình của chúng vẫn còn, các mục bên dưới giữ lại để tra cứu.
+**Bộ chấm** luôn có hai lựa chọn là **PAL5** (mặc định) và **Qwen3.8-Flash (Alibaba)**, kể cả khi bộ dữ liệu có kết quả từ các bộ chấm cũ. Studio giữ lại dữ liệu và bản nháp cũ. Các phần về Qwen3-VL Local, OpenRouter qua Featherless và QwenCloud bên dưới chỉ dùng để tra cứu.
 
 Admin toàn quyền xem token từng lượt ở **Quản trị → Cấu hình → Token Qwen theo lượt chấm**. Bảng gồm token vào, token ra, chi phí, tổng hôm nay và tổng tất cả, và tự cập nhật khi đang chấm. Số có dấu ≈ là ước tính. Ảnh đọc từ kết quả đã lưu không tốn token.
 
@@ -37,7 +37,7 @@ Trình khởi động đặt `AUTOCVAT_VLM_LOCAL_ONLY=1` riêng cho tiến trìn
 
 ## Chấm bằng Qwen3.8-Flash qua OpenRouter
 
-Bộ chấm này gửi ảnh và nhãn gốc đến OpenRouter. OpenRouter chuyển tiếp tới một endpoint cố định là `featherless/fp8`, nơi xử lý ảnh. OpenRouter ghi Featherless đặt máy chủ ở Mỹ. PAL5 vẫn là mặc định.
+Studio gửi ảnh và nhãn gốc đến OpenRouter rồi chuyển tiếp tới Alibaba theo cấu hình `openrouter_38_flash_alibaba`. PAL5 vẫn là mặc định khi mở Studio lần đầu.
 
 ### Đặt khóa API trên Windows
 
@@ -59,9 +59,9 @@ Khóa chỉ nằm trong biến môi trường của máy chủ. Không dán khó
 2. Chọn **Chấm điểm → Ảnh đang mở** để thử một ảnh.
 3. Kiểm tra số ảnh, endpoint, mức phí tối đa rồi xác nhận.
 
-Trước khi gửi ảnh, Studio đọc danh sách công khai của OpenRouter. Lần đọc này không kèm khóa hay ảnh và dùng lại trong 10 phút. Ảnh chỉ được gửi nếu endpoint vẫn cam kết Zero Data Retention, nhận ảnh, hỗ trợ đủ tham số và không đắt hơn cấu hình. Nếu không đạt, Studio báo điều kiện còn thiếu và giữ ảnh ở máy.
+Trước khi gửi ảnh, Studio đọc danh sách công khai của OpenRouter. Lần đọc này không kèm khóa hay ảnh và dùng lại trong 10 phút. Studio kiểm tra endpoint, khả năng nhận ảnh, tham số và đơn giá. Nếu không đạt, Studio báo điều kiện còn thiếu và giữ ảnh ở máy. Cấu hình Alibaba cho phép nhà cung cấp lưu nội dung.
 
-Mỗi ảnh là một yêu cầu chấm. Studio không gửi lại, không đổi endpoint hay model. Endpoint này không có chế độ JSON nên cấu trúc được yêu cầu trong prompt và kiểm tra ở máy chủ. Suy luận được tắt bằng `reasoning.enabled: false`. Nếu OpenRouter vẫn báo token suy luận, bảng kết quả hiện số đó.
+Mỗi ảnh là một yêu cầu chấm. Studio không gửi lại, không đổi endpoint hay model. Studio yêu cầu `json_object` rồi kiểm tra cấu trúc ở máy chủ. Suy luận được tắt bằng `reasoning.enabled: false`. Nếu OpenRouter vẫn báo token suy luận, bảng kết quả hiện số đó.
 
 ### Chi phí
 
@@ -74,6 +74,18 @@ python tools/vlm_budget.py
 Thêm `--provider openrouter --usd 0.001` để ghi số đã tra trên trang OpenRouter, hoặc `--provider openrouter --accept-max` để ghi mức cao nhất. Lệnh này không gọi API.
 
 ### Lựa chọn Alibaba
+
+Khởi động lại Studio và chọn **Phiên kết quả → Cấu hình hiện tại**. Dòng **BDD10 · Qwen kiểm tra riêng 10 lớp** xác nhận máy chủ đã nạp phiên bản `bdd10-class-inventory-v4`. Với **Nhãn tải lên**, Qwen nhận ảnh và nhãn gốc trong một yêu cầu. PAL5 không tham gia chấm hoặc tìm vùng thiếu.
+
+Trong **Duyệt ảnh**, điểm 0–100 do Qwen ước lượng cho lớp và độ khít của từng box gốc. Điểm này chưa được hiệu chuẩn. Studio tính trung bình các box có điểm trong ảnh chấm đủ. Box chưa chắc chắn hiển thị **Chưa có điểm**. Nếu thiếu điểm của box đã có kết luận, sai ID hoặc trùng ID, Studio bỏ điểm không hợp lệ và không công bố điểm trung bình ảnh. Các phiên Qwen cũ vẫn hiển thị tỷ lệ giữ nguyên.
+
+Xem lý do, chọn đổi lớp, chỉnh khung hoặc giữ nhãn gốc trước khi lưu. Box đã sửa hiện **Chưa chấm lại**. **Xem gợi ý** cho phép duyệt bản xem trước khi đủ thông tin. Box chưa chắc chắn và vùng nghi thiếu chưa xác nhận cần duyệt riêng.
+
+Studio gửi ảnh toàn cảnh trước danh sách nhãn. Ảnh có cạnh dài tối đa 1.024 px được phóng 2× mỗi chiều, có thể tốn thêm token đầu vào. Tọa độ lưu theo kích thước gốc. Qwen liệt kê ô tô từ xa đến gần, sau đó kiểm tra biển báo và đèn giao thông trước các nhóm còn lại.
+
+Mở **Nghi thiếu → BDD10** để xem số vùng Qwen trả trước khi lọc trùng và đối chiếu nhãn gốc. Các lớp theo [phạm vi BDD10](../../configs/m31/scope_bdd10.json) gồm `pedestrian`, `rider`, `car`, `truck`, `bus`, `train`, `motorcycle`, `bicycle`, `traffic light` và `traffic sign`. Số 0 nghĩa là danh sách rỗng. Dấu — cho biết Qwen chưa trả danh sách hợp lệ cho lớp đó. Ngay cả khi có đủ 10 danh sách, người duyệt vẫn cần kiểm tra các vật thể nhỏ, biển chung cột và các vật thể bị che khuất.
+
+Trong **Duyệt ảnh → Có cảnh báo**, Studio nhắc xem lại box `bus` hoặc `truck` có cạnh dài nhất tối đa 64 pixel trên ảnh gốc nếu Qwen trả `KEEP` và box đang được giữ trong bản nháp. Đây là lời nhắc theo kích thước, kể cả với kết quả cũ. Điểm và nhãn vẫn giữ nguyên. Bấm biểu tượng mắt để phóng to, sau đó chọn **Giữ** hoặc **Sửa lớp / tọa độ**. Lời nhắc không chặn lưu và không cần gọi lại API.
 
 **Qwen3.8-Flash (Alibaba)** dùng cùng khóa, cùng credit và cùng ngân sách, nhưng ảnh do Alibaba xử lý. Theo thông tin OpenRouter công bố ngày 14/12/2026, Alibaba **có lưu** nội dung gửi lên, không dùng để huấn luyện và đặt máy chủ ở Singapore. Chỉ chọn với ảnh được phép gửi cho bên thứ ba lưu lại. Hộp xác nhận ghi rõ điều này trước mỗi lượt.
 

@@ -56,7 +56,7 @@ def report(results, classes, n_images, scoring_method):
         for name in supported_classes:
             if name in rows:
                 row(name)['_covered'].add(image_id)
-        evidence = (result.get('scorer', {}).get('score_kind') in ('reference_agreement','vlm_verdict_v1') and
+        evidence = (result.get('scorer', {}).get('score_kind') in ('reference_agreement','vlm_verdict_v1','vlm_box_quality_v1') and
                     result.get('stages', {}).get('scoring', {}).get('status') == 'ok')
         scored_images += int(evidence)
         def example(target, signal, box_id=None, xyxy=None):

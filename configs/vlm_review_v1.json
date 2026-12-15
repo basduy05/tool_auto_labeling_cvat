@@ -25,7 +25,7 @@
                "prompt_version":"bdd10-qwen-dense-v1","schema_version":"qwen-dense-v1"}
   },
   "classes": ["pedestrian","rider","car","truck","bus","train","motorcycle","bicycle","traffic light","traffic sign"],
-  "guideline_version":"bdd10_v1",
+  "guideline_version":"bdd10_v1.3",
   "prompt_version":"bdd10-qwen-only-v4",
   "schema_version":"qwen-verdict-v1",
   "coordinate_version":"xyxy_norm1000_v1",

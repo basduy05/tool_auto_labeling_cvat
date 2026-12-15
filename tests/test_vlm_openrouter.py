@@ -1,20 +1,24 @@
 """Qwen3.8-Flash through OpenRouter. Every HTTP exchange here is synthetic. No request leaves the machine."""
 
 import asyncio
+import base64
 import io
 import json
 import logging
 import sqlite3
 import threading
+from pathlib import Path
 
 import httpx
 import pytest
+from PIL import Image
 from test_prelabel_roles import roles  # noqa: F401
 from test_vlm_qwencloud import CLASSES, GOOD, LABELLED, PARTIAL, answer, obj, run_jobs
 from test_vlm_qwencloud import score as score_with
 from test_vlm_review import setup  # noqa: F401
 
 from autocvat.services import ace_dataset as ds
+from autocvat.services import ace_suggestions, annotation_baseline, vlm_dense
 from autocvat.services import vlm_client as vc
 from autocvat.services import vlm_cloud
 from autocvat.services import vlm_openrouter as orr
@@ -232,6 +236,10 @@ def test_json_inside_a_sentence_or_fence_is_read_without_another_call(cloud):
 KEEPS = "openrouter_38_flash_alibaba"
 
 
+def empty_groups():
+    return {name: [] for name in CLASSES if name != "car"}
+
+
 @pytest.fixture
 def alibaba(cloud):
     prices = {
@@ -244,6 +252,7 @@ def alibaba(cloud):
     params = ["reasoning", "max_tokens", "temperature", "response_format"]
     facts = dict(pricing=prices, supported_parameters=params, supports_implicit_caching=False)
     cloud.endpoints = [endpoint("alibaba/us-east-1", **facts), endpoint("alibaba", **facts), endpoint()]
+    cloud.reply = lambda: reply(dict(answer(keep=[1]), objects=empty_groups(), cars=[obj("car", LABELLED)], scores=[[1, 96]]))
     return cloud
 
 
@@ -265,6 +274,129 @@ def test_endpoint_that_keeps_data_says_so_and_is_pinned(alibaba):
     }
     assert body["response_format"] == {"type": "json_object"} and body["reasoning"] == {"enabled": False}
     assert r["assessment"]["vlm"]["provider_slug"] == "alibaba"
+
+
+def test_one_alibaba_image_preserves_two_close_distant_cars_for_review(alibaba):
+    s = alibaba
+    cars = [
+        {"bbox_2d": [350, 70, 380, 110], "certain": False},
+        {"bbox_2d": [347, 103, 384, 156], "certain": True},
+        {"bbox_2d": LABELLED, "certain": True},
+    ]
+    groups = empty_groups()
+    groups["rider"] = [{"bbox_2d": [442, 90, 460, 145], "certain": True}]
+    groups["motorcycle"] = [{"bbox_2d": [443, 125, 462, 170], "certain": True}]
+    s.reply = lambda: reply(dict(answer(keep=[1]), objects=groups, cars=cars, scores=[[1, 93]]))
+    result = score(s, vlm_profile=KEEPS)
+    assert result["outcome"] == "VLM_OK"
+    assert len(s.sent) == 1 and not s.calls
+    system, user = json.loads(s.sent[0].content)["messages"]
+    assert "far end of each lane" in system["content"]
+    assert "separate roofline and windshield" in system["content"]
+    assert 'first JSON field must be "cars"' in system["content"]
+    assert [p["type"] for p in user["content"]] == ["image_url", "text"]
+    jpeg = base64.b64decode(user["content"][0]["image_url"]["url"].split(",")[1])
+    with Image.open(io.BytesIO(jpeg)) as frame:
+        assert frame.size == (400, 200)
+    meta = result["assessment"]["vlm"]
+    assert meta["input_size"] == [400, 200]
+    stats = meta["single_pass"]
+    assert stats["cars_reported"] == 3 and stats["cars_missing"] == 2 and not stats["incomplete"]
+    assert result["decision"]["boxes"][0]["box_score"] == 0.93
+    assert result["decision"]["image"]["quality_score"] == pytest.approx(93)
+    assert result["missing_candidates"][0]["xyxy"] == [70, 7, 76, 11]
+    assert [(m["class_name"], m["certain"]) for m in result["missing_candidates"]] == [
+        ("car", False), ("car", True), ("rider", True), ("motorcycle", True)
+    ]
+
+
+def test_alibaba_requests_full_bdd10_and_separates_stacked_signs_and_signal(alibaba):
+    scope = json.loads((Path(__file__).resolve().parents[1] / "configs/m31/scope_bdd10.json").read_text("utf8"))
+    assert vc.config(alibaba.root, KEEPS)["classes"] == scope["target_classes"] == scope["full_scope"]["classes"]
+    groups = empty_groups()
+    groups["traffic sign"] = [
+        {"bbox_2d": [478, 512, 541, 604], "certain": True},
+        {"bbox_2d": [478, 611, 541, 708], "certain": True},
+    ]
+    groups["traffic light"] = [{"bbox_2d": [653, 151, 667, 227], "certain": False}]
+    alibaba.reply = lambda: reply(dict(answer(keep=[1]), objects=groups, cars=[obj("car", LABELLED)], scores=[[1, 92]]))
+    result = score(alibaba, vlm_profile=KEEPS)
+    assert len(alibaba.sent) == 1 and not alibaba.calls
+    system = json.loads(alibaba.sent[0].content)["messages"][0]["content"]
+    assert "central divider" in system and "one tight box per visible road sign panel" in system
+    for name in scope["target_classes"]:
+        if name != "car":
+            assert f'"{name}": []' in system
+    stats = result["assessment"]["vlm"]["single_pass"]
+    assert not stats["incomplete"]
+    assert stats["class_counts"] == {"car": 1, **{name: len(items) for name, items in groups.items()}}
+    assert sorted((m["class_name"], m["certain"]) for m in result["missing_candidates"]) == [
+        ("traffic light", False), ("traffic sign", True), ("traffic sign", True)
+    ]
+    assert result["decision"]["image"]["quality_score"] == pytest.approx(92)
+
+
+def test_omitted_class_is_distinct_from_empty_and_legacy_entries_are_preserved():
+    groups = empty_groups()
+    del groups["traffic sign"]
+    raw = dict(answer(), cars=[], objects=groups, scores=[])
+    stats = vlm_dense.validate_inventory(raw, [], CLASSES, 1000, 667)["single_pass"]
+    assert stats["incomplete"] and stats["class_counts"]["traffic sign"] is None
+    assert stats["class_counts"]["traffic light"] == 0
+    raw["objects"] = [obj("traffic sign", [100, 200, 135, 275]), obj("car", LABELLED)]
+    raw["cars"] = [obj("car", LABELLED)]
+    result = vlm_dense.validate_inventory(raw, [], CLASSES, 1000, 667)
+    assert result["single_pass"]["incomplete"]
+    assert [m["class_name"] for m in result["missing"]] == ["car", "traffic sign"]
+
+
+@pytest.mark.parametrize("extra", [{}, {"cars": []}, {"cars": "invalid"}])
+def test_missing_car_inventory_with_kept_car_is_incomplete_without_retry(alibaba, extra):
+    alibaba.reply = lambda: reply({**GOOD, **extra, "objects": empty_groups(), "scores": [[1, 95]]})
+    result = score(alibaba, vlm_profile=KEEPS)
+    assert result["assessment"]["vlm"]["single_pass"]["incomplete"]
+    assert len(alibaba.sent) == 1 and not result["missing_candidates"]
+
+
+def test_qwen_grade_and_edit_reach_the_preview_without_a_detector(alibaba):
+    s = alibaba
+    issue = dict(label_id=1, verdict="BOTH", reason="wrong_class", new_class="bus",
+                 new_box=[50, 100, 145, 500], evidence="Dãy cửa sổ hành khách")
+    s.reply = lambda: reply(dict(answer([obj("bus", issue["new_box"])], issues=[issue]), cars=[], scores=[[1, 28]]))
+    r = score(s, vlm_profile=KEEPS)
+    box, = r["decision"]["boxes"]
+    assert r["outcome"] == "VLM_OK" and len(s.sent) == 1 and not s.calls and not s.requests
+    assert box["box_score"] == 0.28 and box["requires_edit_review"] and box["verdict"] == "BOTH"
+    assert box["class_name"] == "car" and not r["missing_candidates"]
+    assert r["before_tool"]["quality_score"] == pytest.approx(28)
+    assert annotation_baseline.summarize([r], 1)["quality_score"] == pytest.approx(28)
+    preview = ace_suggestions.proposal(r, {"width": 200, "height": 100}, CLASSES)
+    edited, = preview["boxes"]
+    assert edited["class_name"] == "bus" and edited["xyxy"] == [10, 10, 29, 50]
+    assert edited["score_before_edit"] == 0.28 and not edited["score_valid"]
+
+
+@pytest.mark.parametrize("bad", [[], [[1, 100], [1, 90]], [[1, False]], [[1, -1]], [[1, 101]], [[2, 20]], [[1, "85"]]])
+def test_qwen_missing_or_invalid_grade_is_never_fabricated(alibaba, bad):
+    alibaba.reply = lambda: reply(dict(answer(keep=[1]), cars=[obj("car", LABELLED)], scores=bad))
+    r = score(alibaba, vlm_profile=KEEPS)
+    assert r["outcome"] == "VLM_PARTIAL" and r["decision"]["image"]["quality_score"] is None
+    assert r["decision"]["boxes"][0]["box_score"] is None
+    assert "invalid_box_scores" in r["assessment"]["vlm"]["errors"]
+    assert len(alibaba.sent) == 1 and not alibaba.calls
+
+
+def test_qwen_scores_join_by_id_preserve_zero_and_skip_uncertain():
+    boxes = [{"box_id":str(i), "class_name":"car", "xyxy":[i*30, 0, i*30+20, 25]} for i in range(3)]
+    issues = [
+        dict(label_id=2, verdict="DELETE", reason="no_object", evidence="Nền đường"),
+        dict(label_id=3, verdict="UNCERTAIN", reason="occluded", evidence="Bị che"),
+    ]
+    raw = dict(answer(keep=[1], issues=issues), cars=[obj("car", [0, 0, 200, 250])],
+               scores=[[3, None], [2, 0], [1, 92]])
+    validated = vlm_dense.validate_inventory(raw, boxes, CLASSES, 100, 100)
+    assert not validated["errors"]
+    assert [b.get("box_score") for b in validated["boxes"]] == [0.92, 0, None]
 
 
 def test_endpoint_that_keeps_data_still_needs_consent(alibaba):

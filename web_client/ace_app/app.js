@@ -3,6 +3,11 @@
 (function (global) {
     'use strict';
 
+    // Bộ chấm offers PAL5 and this one Qwen profile. The server still sees the vlm method plus a profile.
+    const QWEN_PROFILE='openrouter_38_flash_alibaba';
+    const QWEN_QUALITY='vlm_box_quality_v1';
+    // Advisory only. A small front view may hide the difference between a bus and a freight cab.
+    const SMALL_VEHICLE_MAX_SIDE_PX=64;
     // ------------------------------------------------------------------ pure logic
     const logic = {
         matchesSuggestion(row, hint, cls) {
@@ -49,6 +54,14 @@
                     ((a==='resize' || a==='relabel_resize') && (!e.xyxy || JSON.stringify(e.xyxy)===JSON.stringify(b.xyxy)));
             }).map(b=>b.box_id);
         },
+        checkBusTruck(result, draft, box) {
+            if(result.scoring_method!=='vlm'||result.vlm_profile!==QWEN_PROFILE||box.verdict!=='KEEP'||
+                !['truck','bus'].includes(box.class_name)||!Array.isArray(box.xyxy))return false;
+            const [x1,y1,x2,y2]=box.xyxy;
+            return x2>x1 && y2>y1 && Math.max(x2-x1,y2-y1)<=SMALL_VEHICLE_MAX_SIDE_PX &&
+                !draft.edits?.[box.box_id]?.class_name && !draft.boxChoices?.has(box.box_id) &&
+                !draft.reviewedOriginal?.has(box.box_id);
+        },
         reviewBoxItems(result, draft, filter) {
             const decision = result.decision, sent = logic.sentIds(decision, draft);
             const pending = new Set(logic.pendingRepairs(result, draft));
@@ -61,11 +74,12 @@
                 const explicit = draft.boxChoices?.get(id) === (inDraft ? 'keep' : 'remove');
                 const savedChoice = saved && saved.has(id) === inDraft;
                 const repairDone = box.requires_edit_review && inDraft && !pending.has(id);
-                const needsReview = Boolean(warning && (pending.has(id) ||
+                const checkClass = inDraft && logic.checkBusTruck(result,draft,box);
+                const needsReview = checkClass || Boolean(warning && (pending.has(id) ||
                     !(explicit || repairDone || draft.saved || savedChoice)));
                 const matches = filter === '__flagged' ? needsReview :
                     filter === '__kept' ? inDraft : filter === '__excluded' ? !inDraft : true;
-                return {box, index, inDraft, needsReview, matches};
+                return {box, index, inDraft, needsReview, matches, checkClass};
             });
         },
         // Box ids the draft sends. No route chosen / Manual -> none. A route the decision does not allow sends nothing.
@@ -141,8 +155,16 @@
             if (b.decision === 'review') return {kind: 'review', tag: 'CẦN KIỂM TRA (chưa dùng)'};
             return {kind: 'exclude', tag: 'KHÔNG DÙNG'};
         },
+        score100(box) {
+            return aceScore100(box?.score_kind===QWEN_QUALITY ? box.box_score : aceBoxScore(box));
+        },
+        boxScoreLabel(box) {
+            const score=logic.score100(box);
+            if(box?.score_kind===QWEN_QUALITY)return score==null?'Chưa có điểm':score+'/100';
+            return box?.verdict || (score==null?'Chưa có điểm':score+'/100');
+        },
         boxLine(dec, b) {
-            if(b.verdict)return [b.class_name,b.verdict,b.evidence].filter(Boolean).join(' · ');
+            if(b.verdict)return [b.class_name,b.score_kind===QWEN_QUALITY?'Qwen '+logic.boxScoreLabel(b):null,b.verdict,b.evidence].filter(Boolean).join(' · ');
             const scoreBased = ['high_p_tp', 'mid_p_tp', 'low_p_tp', 'high_reference_score', 'mid_reference_score', 'low_reference_score', 'no_score'];
             const codes = dec.auto_blocked || aceBoxScore(b) == null ? (b.reason_codes || []).filter(c => !scoreBased.includes(c)) : b.reason_codes;
             const verdict = aceVerdict(b, dec.auto_blocked), why = aceReasonPlain(codes);
@@ -156,7 +178,7 @@
                     for (const b of item.annotation_original?.boxes || []) {
                         const bad = (b.issues || []).length > 0;
                         if (!Array.isArray(b.xyxy)) continue;
-                        const judged = assessed.get(b.box_id), score = aceScore100(aceBoxScore(judged));
+                        const judged = assessed.get(b.box_id), score = logic.score100(judged);
                         out.push({box_id: b.box_id, xyxy: b.xyxy, kind: bad ? 'bad' : 'raw', label: b.label_raw, confidence: b.confidence,
                             tag: (bad ? 'LỖI: ' + b.issues.join(', ') : 'GỐC') + ` · ${b.label_raw}` + (score == null ? '' : ` · ${judged?.score_kind === 'reference_agreement' ? 'khớp ' : ''}${score}/100`),
                             title: judged ? logic.boxLine(result.decision, judged) : `${b.label_raw} · chưa có điểm`});
@@ -176,10 +198,14 @@
                 const e = draft.edits[b.box_id];
                 const xyxy = (sent.has(b.box_id) && e?.xyxy) || b.xyxy;
                 if (!Array.isArray(xyxy) || xyxy.length !== 4) continue;
-                const m = logic.mark(dec, draft, b);
-                const s100 = aceScore100(aceBoxScore(b));
+                const needsEdit = b.score_kind===QWEN_QUALITY && b.decision==='review' && sent.has(b.box_id) &&
+                    !e && !draft.reviewedOriginal?.has(b.box_id) && (!draft.boxChoices?.has(b.box_id)||b.requires_edit_review);
+                const m = needsEdit ? {kind:'review',tag:'CẦN XEM'} : sent.has(b.box_id) && logic.checkBusTruck(result,draft,b)
+                    ? {kind:'review',tag:'XEM LẠI BUS / TRUCK'} : logic.mark(dec, draft, b);
+                const s100 = logic.score100(b);
+                const grade = e && b.score_kind===QWEN_QUALITY ? 'chưa chấm lại' : s100 == null ? b.verdict || 'chưa có điểm' : s100 + '/100';
                 out.push({box_id: b.box_id, xyxy, kind: m.kind,
-                    tag: `${m.tag}${sent.has(b.box_id) && e ? ' (đã sửa)' : ''} · ${e?.class_name || b.class_name} · ${s100 == null ? b.verdict || 'chưa có điểm' : s100 + '/100'}`,
+                    tag: `${m.tag}${sent.has(b.box_id) && e ? ' (đã sửa)' : ''} · ${e?.class_name || b.class_name} · ${grade}`,
                     title: logic.boxLine(dec, b) + (sent.has(b.box_id) && e ? ' · điểm là điểm trước sửa, không còn hợp lệ' : '')});
             }
             return out;
@@ -209,6 +235,8 @@
         metricsText(result) {
             if(result.scoring_method==='vlm'){
                 const m=result.assessment.vlm;
+                if(result.scorer?.score_kind===QWEN_QUALITY)
+                    return 'Qwen chấm lớp và độ khít của từng box gốc trên thang 100. Đề xuất giữ '+(m.counts.KEEP||0)+'/'+m.assessed+' box đã đánh giá. Vùng nghi thiếu được tính riêng.';
                 return 'Tỷ lệ giữ nguyên trong số đã đánh giá · '+(m.counts.KEEP||0)+'/'+m.assessed+' box. Còn '+m.uncertain+' box chưa chắc và '+m.uncertain_missing+' vùng nghi thiếu chưa chắc.';
             }
             if (!aceIsScored(result)) return 'Chưa đánh giá: chưa có điểm và chưa ước lượng được công sửa.';
@@ -244,8 +272,6 @@
         unknown:'Chưa đủ bằng chứng',unsupported:'Lớp hoặc hình học chưa hỗ trợ'};
     const value=v=>v==null?'—':Number(v).toLocaleString('vi-VN',{maximumFractionDigits:1});
     const defaultPipeline='yolo11s_pal5';
-    // Bộ chấm offers PAL5 and this one Qwen profile. The server still sees the vlm method plus a profile.
-    const QWEN_PROFILE='openrouter_38_flash_alibaba';
     // Retired API evaluators stay here so that saved results keep their names.
     const CLOUD_SCORERS={
         openrouter_38_flash_alibaba:{short:'Qwen Alibaba',name:'Qwen3.8-Flash (Alibaba)'},
@@ -257,11 +283,12 @@
         ['Endpoint xử lý ảnh',[state.provider_slug,...(state.provider_ignore||[]).map(slug=>'trừ '+slug)].join(', ')],
         state.zdr_required?['Zero Data Retention','Bắt buộc']:['Lưu dữ liệu','Nhà cung cấp có lưu ảnh và nhãn đã gửi']]:
         [['Khu vực',state.region_label||state.region]];
-    const scorerOption=([,method,,profile])=>method==='vlm'?profile:'annotation';
+    // A resumed legacy result keeps its own identity, but cannot add a scorer to the form.
+    const scorerOption=([,method,,profile])=>method==='vlm'&&profile===QWEN_PROFILE?profile:'annotation';
     const vlmName=profile=>CLOUD_SCORERS[profile]?.name||
         (profile==='web_8b'?'OpenRouter · phiên cũ':'Qwen3-VL Local · '+profile);
     const scorerName=(choice=scoringChoice)=>choice[1]==='vlm'?vlmName(choice[3])+' · thử nghiệm, chưa kiểm chứng':METHODS[choice[1]];
-    const formVlm=()=>$('scoring-method').value!=='annotation';
+    const formVlm=()=>$('scoring-method').value===QWEN_PROFILE;
     const formProfile=()=>$('scoring-method').value;
     const usd=(v,digits=6)=>Number(v).toLocaleString('vi-VN',{maximumFractionDigits:digits})+' USD';
     let scoringChoice=['detector','annotation',defaultPipeline];
@@ -292,6 +319,9 @@
                 const images=S.summary?.n_images||0;
                 host.textContent=[
                     'Model · '+state.model,
+                    state.prompt_version==='bdd10-class-inventory-v4'
+                        ? 'BDD10 · Qwen kiểm tra riêng 10 lớp, chấm từng box /100 và đề xuất sửa trong 1 lần gọi.'
+                        : 'Khởi động lại Studio để xem kết quả riêng cho từng lớp BDD10.',
                     'Nhà cung cấp · '+state.provider_label,
                     ...cloudPlace(state).map(row=>row.join(' · ')),
                     state.provider_slug&&'Kiểm tra endpoint · '+(state.route_checked_at?
@@ -1455,7 +1485,10 @@
         const baseline=src==='annotation'?S.summary.before_tool:S.summary.prelabel_before_tool;
         const effort=$('dataset-effort');effort.replaceChildren();
         effort.appendChild(el('strong',selectedMethod()==='vlm'?scorerName():'Trước khi lọc'));
-        if(baseline?.score_kind==='vlm_verdict_v1'){
+        if(baseline?.score_kind===QWEN_QUALITY){
+            effort.appendChild(el('p','Điểm Qwen trung bình · '+(baseline.quality_score==null?'—':value(baseline.quality_score)+'/100')+
+                ' · '+baseline.n_scored_boxes+'/'+baseline.n_boxes_processed+' box gốc có điểm trong các ảnh chấm đủ.'));
+        }else if(baseline?.score_kind==='vlm_verdict_v1'){
             effort.appendChild(el('p','Tỷ lệ giữ nguyên trong số đã đánh giá · '+(baseline.quality_score==null?'—':value(baseline.quality_score)+'%')+
                 ' · '+baseline.n_scored_boxes+'/'+baseline.n_boxes_processed+' box có kết luận · '+baseline.n_uncertain+' chưa chắc · '+baseline.n_partial+' ảnh thiếu dữ liệu · '+baseline.n_errors+' lỗi.'));
         }
@@ -1664,7 +1697,7 @@
             host.replaceChildren(...rows.map(row=>{
                 const date=new Date(row.finished_at*1000).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
                 const entry=el('div',null,{class:'history-entry'});
-                entry.append(el('strong',row.quality_score==null?row.scored+'/'+row.total+' ảnh có điểm':(row.scoring_method==='vlm'?'Tỷ lệ giữ lại ':'Điểm TB ')+value(row.quality_score)+'/100'),
+                entry.append(el('strong',row.quality_score==null?row.scored+'/'+row.total+' ảnh có điểm':(row.scoring_method==='vlm'&&row.score_kind!==QWEN_QUALITY?'Tỷ lệ giữ lại ':'Điểm TB ')+value(row.quality_score)+'/100'),
                     el('small',date+' · '+value(row.elapsed_ms)+' ms'),
                     el('small',window.acvScoringQueue.label(row.status)+' · '+row.model));
                 return entry;
@@ -1847,7 +1880,7 @@
             ['Điểm box trung bình',d.image.quality_score,d.scorer?.score_kind==='reference_agreement'?'mức đồng thuận, không phải accuracy':'ước lượng CLC, chưa phải accuracy','quality'],
             ['Xóa / nghi thừa',v.delete_boxes,'box','delete_boxes'],['Đổi lớp',v.relabel_operations,'lần','relabel_operations'],
             ['Chỉnh vị trí',v.resize_operations,'box','resize_operations'],['Thêm / nghi thiếu',v.add_boxes,'box','add_boxes']];
-        if(r.scoring_method==='vlm')fields[1]=['Tỷ lệ giữ nguyên',d.image.quality_score,d.image.n_scored+'/'+d.image.n_boxes+' box đã đánh giá','quality'];
+        if(r.scoring_method==='vlm')fields[1]=[r.scorer?.score_kind===QWEN_QUALITY?'Điểm Qwen trung bình':'Tỷ lệ giữ nguyên',d.image.quality_score,d.image.n_scored+'/'+d.image.n_boxes+' box đã đánh giá','quality'];
         for(const [label,val,unit,k] of fields){const available=scored&&val!=null&&!(states[k]==='unavailable');
             const amount=available?(k==='quality'?'':'≈ ')+value(val)+(k==='quality'?'/100':''):'—';
             const detail=available?unit:'Chưa có ước lượng';
@@ -1957,7 +1990,7 @@
             host.replaceChildren(...labels.map((box,index)=>{
                 const judged=assessed.get(box.box_id);
                 const invalid=!canFocus(box);
-                const verdict=invalid?'Tọa độ không hợp lệ':box.kind==='bad'?'Cần kiểm tra nhãn':aceVerdict(judged,r?.decision.auto_blocked);
+                const verdict=invalid?'Tọa độ không hợp lệ':box.kind==='bad'?'Cần kiểm tra nhãn':judged?.verdict||aceVerdict(judged,r?.decision.auto_blocked);
                 const state=invalid||box.kind==='bad'?'review':boxTone(judged,verdict);
                 const button=el('button',null,{
                     type:'button',class:'review-original-box','data-review-box-id':box.box_id,'data-tip':box.title,
@@ -1965,7 +1998,7 @@
                     onclick:()=>focusBox(box.box_id,box.xyxy),
                 });
                 button.disabled=invalid;
-                const head=boxCardHeading(index,box.label,boxScoreLabel(judged),state);
+                const head=boxCardHeading(index,box.label,logic.boxScoreLabel(judged),state);
                 const note=el('span',verdict||'Chưa có điểm',{class:'box-reason'});
                 button.append(head,note);
                 if(!invalid){
@@ -2176,11 +2209,6 @@
     function boxTone(box,verdict){
         return !box||verdict==='Chưa có điểm'?'neutral':box.decision;
     }
-    function boxScoreLabel(box){
-        if(box?.verdict)return box.verdict;
-        const score=aceBoxScore(box);
-        return score==null?'Chưa có điểm':value(100*score)+'/100';
-    }
     function boxCardHeading(index,label,score,tone){
         const head=el('span',null,{class:'box-card-head'});
         const identity=el('span',null,{class:'box-identity'});
@@ -2197,14 +2225,20 @@
         $('btn-next-box').disabled=S.busy||hiddenByRoute||!items.some(({box,needsReview,matches})=>
             matches&&needsReview&&previewRegionValid(dr.edits[box.box_id]?.xyxy||box.xyxy,cur.item.image.width,cur.item.image.height));
         if(hiddenByRoute)return;
-        for(const {box:b,index,inDraft,matches} of items){
+        for(const {box:b,index,inDraft,matches,checkClass} of items){
             if(!matches&&b.box_id!==cur.lastBoxChoice)continue;
             const row=el('article',null,{class:'brow','data-box-id':b.box_id,'data-active':String(cur.active===b.box_id)});
             const edited=dr.edits[b.box_id];
-            row.append(boxCardHeading(index,edited?.class_name||b.class_name,edited?'Chưa chấm lại':boxScoreLabel(b),
-                edited?'neutral':boxTone(b,aceVerdict(b,d.auto_blocked))));
-            row.querySelector('.box-index').dataset.tone=logic.mark(d,dr,b).kind;
-            row.appendChild(el('p',edited?'Box đã sửa trong bản nháp':ACTIONS[b.suggested_action] || aceReasonPlain(b.reason_codes),{class:'box-reason'}));
+            row.append(boxCardHeading(index,edited?.class_name||b.class_name,edited?'Chưa chấm lại':logic.boxScoreLabel(b),
+                checkClass?'review':edited?'neutral':boxTone(b,b.verdict||aceVerdict(b,d.auto_blocked))));
+            row.querySelector('.box-index').dataset.tone=checkClass?'review':logic.mark(d,dr,b).kind;
+            if(checkClass){
+                row.append(el('strong','Studio nhắc kiểm tra lớp bus / truck'),
+                    el('p','Qwen đề xuất giữ. Box nhỏ nên khó nhìn rõ khoang khách hoặc thùng hàng. Phóng to để kiểm tra, rồi chọn Giữ hoặc Sửa lớp / tọa độ.',{class:'box-reason'}));
+            }else if(b.score_kind===QWEN_QUALITY){
+                const label={KEEP:'Giữ nguyên',RELABEL:'Đổi lớp',RESIZE:'Chỉnh khung',BOTH:'Đổi lớp và chỉnh khung',DELETE:'Kiểm tra để loại',UNCERTAIN:'Chưa chắc chắn'}[b.verdict];
+                row.append(el('p',(edited?'Box gốc · '+logic.boxScoreLabel(b)+' · ':'Qwen · ')+label,{class:'box-reason'}));
+            }else row.appendChild(el('p',edited?'Box đã sửa trong bản nháp':ACTIONS[b.suggested_action] || aceReasonPlain(b.reason_codes),{class:'box-reason'}));
             if(b.verdict==='UNCERTAIN'&&!dr.boxChoices.has(b.box_id))row.appendChild(el('strong','Chờ xác nhận giữ hoặc loại'));
             if(b.evidence)row.appendChild(el('p',b.evidence,{class:'box-reason'}));
             if(b.suggested_edit&&b.verdict)row.appendChild(el('p',b.suggested_edit.class_name+' · ['+b.suggested_edit.xyxy.map(value).join(', ')+']',{class:'helper'}));
@@ -2273,6 +2307,20 @@
         const scan=cur.result.assessment?.vlm?.missing_scan;
         const grouped=cur.result.assessment?.vlm?.single_pass;
         if(grouped){
+            if(grouped.class_counts){
+                const counts=Object.entries(grouped.class_counts);
+                const omitted=counts.filter(([,n])=>n==null).map(([name])=>name);
+                if(omitted.length)host.append(el('p','Qwen chưa trả danh sách riêng cho '+omitted.join(', ')+'. Kiểm tra thêm bằng mắt.',{class:'note'}));
+                const summary=el('details');
+                summary.append(el('summary','BDD10 · Qwen trả '+(counts.length-omitted.length)+'/'+counts.length+' danh sách lớp'),
+                    el('p','Số vùng trước khi lọc trùng và đối chiếu nhãn gốc. Số 0 nghĩa là Qwen trả danh sách rỗng.',{class:'helper'}),
+                    el('p',counts.map(([name,n])=>name+' × '+(n??'—')).join(' · '),{class:'helper'}));
+                host.append(summary);
+            }else if(Number.isInteger(grouped.cars_reported)){
+                host.append(el('p','Qwen liệt kê '+grouped.cars_reported+' ô tô trong mục car. Sau đối chiếu còn '+grouped.cars_missing+' ô tô nghi thiếu.',{class:'helper'}));
+            }else if(grouped.cars_reported===null){
+                host.append(el('p','Qwen chưa trả danh sách ô tô riêng. Kiểm tra lại các làn xe phía xa.',{class:'note'}));
+            }
             if(grouped.incomplete||grouped.near_limit)host.append(el('p','Qwen có thể chưa liệt kê hết vật thể. Kiểm tra thêm bằng mắt.',{class:'note'}));
             if(cur.result.assessment.vlm.errors?.includes('invented_objects'))host.append(el('p','Qwen vẽ nhiều khung theo khuôn lặp. Các gợi ý còn lại cũng có thể sai, không nên thêm hàng loạt.',{class:'note'}));
             if(grouped.conflicts)host.append(el('p',grouped.conflicts+' vị trí đã có nhãn nhưng Qwen nhận ra lớp khác. Xem các box chưa chắc.',{class:'note'}));
@@ -3088,13 +3136,7 @@
         showJournal(journal);transferFeedback(journal,'undo');}
     function resetScoringForm(){
         $('source').value=source();
-        // Removed evaluators keep their saved results readable, but cannot score again.
-        const select=$('scoring-method');
-        const old=new Set([scoringChoice[3],...(S.summary?.vlm_sessions||[]).map(entry=>entry.profile)]);
-        select.querySelectorAll('[data-old]').forEach(option=>option.remove());
-        for(const name of old)if(name&&name!==QWEN_PROFILE)
-            select.append(el('option',vlmName(name)+' (chỉ xem)',{value:name,'data-old':''}));
-        select.value=scorerOption(scoringChoice);
+        $('scoring-method').value=scorerOption(scoringChoice);
         $('prelabel-pipeline').value=selectedMethod()==='vlm'?defaultPipeline:pipeline();
         syncSessions(scoringChoice[4]);
         syncPipeline();
@@ -3198,7 +3240,7 @@
         });
         scoringConfigMenu.querySelector('summary').addEventListener('click',()=>{
             resetScoringForm();
-            if(!scoringConfigMenu.open&&selectedMethod()==='vlm')void showVlmStatus();
+            if(!scoringConfigMenu.open&&formVlm())void showVlmStatus();
         });
         document.addEventListener('click',event=>{
             if(!scoringConfigMenu.open)return;

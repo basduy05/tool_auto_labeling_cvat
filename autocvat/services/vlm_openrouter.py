@@ -123,6 +123,9 @@ def payload(cfg, system, labels, jpeg):
             },
         ],
     }
+    if cfg.get("car_inventory"):
+        # Show the road scene before the annotations that may omit entire queues.
+        data["messages"][1]["content"].reverse()
     if cfg["require_zdr"]:
         data["provider"]["zdr"] = True
     if _ignored(cfg):
@@ -298,7 +301,9 @@ def failure(status, body):
 
 def quote(cfg, data, size):
     """The most this exact request can cost, once the endpoint is confirmed fit to receive the image."""
-    text = data["messages"][0]["content"] + data["messages"][1]["content"][0]["text"]
+    text = data["messages"][0]["content"] + "".join(
+        part["text"] for part in data["messages"][1]["content"] if part["type"] == "text"
+    )
     api_key()
     route = verify_route(cfg)
     if _input_tokens(*size, len(text.encode("utf8"))) + cfg["max_tokens"] > route["context"]:

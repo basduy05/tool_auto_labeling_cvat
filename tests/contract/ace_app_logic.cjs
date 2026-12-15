@@ -202,3 +202,50 @@ same(flagged(),['unsupported']);
 flagDraft.saved=true;
 same(flagged(),[]);
 console.log('PASS: box filters separate unresolved model warnings from explicit review and draft membership');
+
+// A small bus or truck can merit a second look without overriding a Qwen KEEP or the user's draft.
+const vehicle = (name,side) => ({box_id:name+side,class_name:name,xyxy:[12,5,49,5+side],
+    verdict:'KEEP',decision:'keep',suggested_action:'keep'});
+const vehicles=[vehicle('truck',48),vehicle('bus',64),vehicle('truck',65),vehicle('car',48)];
+const ids=vehicles.map(b=>b.box_id);
+const scene={scoring_method:'vlm',vlm_profile:'openrouter_38_flash_alibaba',
+    decision:{...flagDecision,boxes:vehicles,draft:{Full:ids,Hybrid:ids}}};
+const inspection=L.draftFromServer(scene);
+const reminders=(r=scene)=>L.reviewBoxItems(r,inspection,'__flagged').filter(i=>i.matches).map(i=>i.box.box_id);
+const tones=()=>L.overlayItems({},'annotation','draft',scene,inspection).map(item=>item.kind);
+const before=JSON.stringify(L.draftBody(scene,inspection,'annotation'));
+same(reminders(),['truck48','bus64']);
+same(tones(),['review','review','send','send']);
+same(reminders({...scene,scoring_method:'annotation'}),[]);
+same(reminders({...scene,vlm_profile:'local_4b'}),[]);
+assert.equal(JSON.stringify(L.draftBody(scene,inspection,'annotation')),before);
+assert.equal(L.saveIssue(scene,inspection),null);
+inspection.edits.truck48={xyxy:[12,6,49,53]};
+same(reminders(),['truck48','bus64']);
+inspection.edits.truck48.class_name='bus';
+inspection.boxChoices.set('bus64','keep');
+same(reminders(),[]);
+same(tones(),['send','send','send','send']);
+assert.equal(vehicles[0].class_name,'truck');
+assert.equal(vehicles[0].verdict,'KEEP');
+console.log('PASS: small Qwen bus/truck reminders leave model decisions and draft membership intact');
+
+const gradedTruck={...vehicle('truck',48),score_kind:'vlm_box_quality_v1',box_score:0.29,
+    verdict:'RELABEL',decision:'review',requires_edit_review:true,suggested_action:'relabel',
+    suggested_edit:{class_name:'bus',xyxy:[12,5,49,53]},evidence:'Có cửa sổ khoang khách'};
+const gradedScene={...scene,decision:{...scene.decision,boxes:[gradedTruck]}};
+const gradeDraft=L.draftFromServer(gradedScene);
+const gradeOverlay=()=>L.overlayItems({},'annotation','draft',gradedScene,gradeDraft)[0];
+assert.equal(L.boxScoreLabel(gradedTruck),'29/100');
+assert.equal(L.boxScoreLabel({...gradedTruck,box_score:0}),'0/100');
+assert.equal(L.boxScoreLabel({...gradedTruck,box_score:null}),'Chưa có điểm');
+assert.equal(L.boxScoreLabel(vehicles[0]),'KEEP');
+assert.equal(gradeOverlay().kind,'review');
+assert.match(gradeOverlay().tag,/truck · 29\/100/);
+assert.match(gradeOverlay().title,/RELABEL.*cửa sổ/);
+assert.equal(L.saveIssue(gradedScene,gradeDraft).kind,'repairs');
+gradeDraft.edits.truck48={class_name:'bus'};
+assert.match(gradeOverlay().tag,/bus · chưa chấm lại/);
+assert.equal(L.saveIssue(gradedScene,gradeDraft),null);
+assert.equal(gradedTruck.class_name,'truck');
+console.log('PASS: Qwen original grades, missing scores and reviewed draft edits stay separate');

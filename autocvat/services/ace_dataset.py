@@ -1220,7 +1220,7 @@ def _draft_boxes(dec: Mapping[str, Any], dr: Mapping[str, Any]) -> Dict[str, Any
     for bid in sent:
         b = by_id[bid]
         e = edits.get(bid) or {}
-        value = b.get("box_score") if b.get("score_kind") == "reference_agreement" else b.get("p_tp")
+        value = b.get("box_score") if b.get("score_kind") in ("reference_agreement", "vlm_box_quality_v1") else b.get("p_tp")
         boxes.append({"box_id": bid, "class_name": e.get("class_name", b["class_name"]), "xyxy": e.get("xyxy", b["xyxy"]),
                       "edited": bool(e), "score_before_edit": value, "score_kind": b.get("score_kind", "p_tp_clc"),
                       "score_valid": not e and value is not None})

@@ -28,6 +28,7 @@ def digest(obj):
 
 
 LOCAL_PROFILES = ("local_4b", "local_4b_deep", "local_4b_tiles")
+QUALITY_PROMPT_VERSION = "bdd10-class-inventory-v4"
 # These do not change an answer, so editing them must not open a new result session.
 OPERATIONAL = (
     "enabled",
@@ -145,6 +146,13 @@ def config(root, profile=None):
             cfg.pop("num_ctx")  # An Ollama setting
             cloud.check(cfg)
             cfg["dense_review"] = True
+            # Bind the session to the implementation, including across a running server upgrade.
+            if name == "openrouter_38_flash_alibaba" and "car" in cfg["classes"]:
+                cfg.update(
+                    car_inventory=True,
+                    prompt_version=QUALITY_PROMPT_VERSION,
+                    render_version="jpeg-full-2x-2048-v2",
+                )
         elif not tiles and cfg["schema_version"] != "qwen-verdict-v1" or cfg.get("grouped_review"):
             raise ValueError()
         cfg["run"] = digest({k: v for k, v in cfg.items() if k not in OPERATIONAL})[:16]

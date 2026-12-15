@@ -1,4 +1,4 @@
-"""Explicit human approval of a snapshot of PAL5 suggestions. No inference/CVAT writes."""
+"""Explicit human approval of a snapshot of scorer suggestions. No inference/CVAT writes."""
 import uuid
 
 from autocvat.services import ace_dataset as DS
@@ -16,15 +16,20 @@ def _draft_hash(directory, iid, source, ds, result):
 
 
 def proposal(result, image, classes):
-    """Construct only edits supported by a current, scored PAL5 assessment."""
+    """Preview edits from this scored result only, without calling another model."""
     d = result['decision']
     vlm = result.get('scoring_method') == 'vlm'
-    if vlm and (any(b.get('suggested_action') in ('resize','relabel_resize','unknown') for b in d['boxes'])
+    kind = result.get('scorer', {}).get('score_kind')
+    graded = vlm and kind == 'vlm_box_quality_v1'
+    if graded and (any(b.get('box_score') is None for b in d['boxes']) or
+                   any(c.get('certain') is not True for c in result.get('missing_candidates', []))):
+        raise DS._err(409,'SUGGESTIONS_NEED_REVIEW','Duyệt riêng các box chưa có điểm và vùng Qwen chưa chắc chắn.')
+    if vlm and not graded and (any(b.get('suggested_action') in ('resize','relabel_resize','unknown') for b in d['boxes'])
                 or result.get('missing_candidates')):
         raise DS._err(409,'SUGGESTIONS_NEED_REVIEW','Duyệt riêng vị trí, box chưa chắc và vùng nghi thiếu của Qwen.')
     if (result.get('scoring_method') not in ('annotation','vlm') or
             result.get('stages', {}).get('scoring', {}).get('status') != 'ok' or
-            d.get('auto_blocked') or result.get('scorer', {}).get('score_kind') != ('vlm_verdict_v1' if vlm else 'reference_agreement')):
+            d.get('auto_blocked') or (not graded and kind != ('vlm_verdict_v1' if vlm else 'reference_agreement'))):
         raise DS._err(409, 'SUGGESTIONS_UNAVAILABLE', 'Cần kết quả chấm còn hiệu lực; ảnh chưa chấm hoặc chỉ tạo pre-label chưa có gợi ý để duyệt.')
     selected, edits, added, unresolved = [], {}, [], []
     stats = dict(keep=0, edit_boxes=0, relabel=0, resize=0, exclude=0, add=0)

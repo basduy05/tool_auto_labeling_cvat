@@ -223,7 +223,7 @@ class ScoringQueue:
                                  "detector": model.get("name") or model.get("detector_id"),
                                  "estimator": scorer.get("estimator_id"), "quality_score": score}
                         if job["scoring_method"]=="vlm":
-                            entry.update(result_id=result["result_id"],compute=compute,cache_hit=result.get("cache_hit",False),
+                            entry.update(result_id=result["result_id"],score_kind=scorer.get("score_kind"),compute=compute,cache_hit=result.get("cache_hit",False),
                                          assessed=result["decision"]["image"]["n_scored"],kept=result["decision"]["image"]["n_keep"])
                             if usage := _usage(compute,result.get("cache_hit") or compute.get("cache_hit")):
                                 entry["usage"] = usage
@@ -391,14 +391,19 @@ class ScoringQueue:
         for job in sorted(matching, key=lambda job: job["finished_at"], reverse=True)[:20]:
             scores = [row["quality_score"] for row in job["results"] if row.get("quality_score") is not None]
             quality = round(sum(scores) / len(scores), 1) if scores else None
-            if job.get("scoring_method") == "vlm":
+            graded = any(row.get("score_kind") == "vlm_box_quality_v1" for row in job["results"])
+            if graded:
+                complete = [row for row in job["results"] if row["status"] == "ok" and row.get("quality_score") is not None]
+                n = sum(row["assessed"] for row in complete)
+                quality = round(sum(row["quality_score"] * row["assessed"] for row in complete)/n,1) if n else None
+            elif job.get("scoring_method") == "vlm":
                 complete = [row for row in job["results"] if row["status"] == "ok"]
                 n = sum(row.get("assessed",0) for row in complete)
                 quality = round(100*sum(row.get("kept",0) for row in complete)/n,1) if n else None
             rows.append({"status": job["status"], "finished_at": job["finished_at"], "elapsed_ms": job["elapsed_ms"],
                          "total": job["total"], "scored": job["done"] - job["failed"] - job["unscored"],
                          "quality_score":quality, "scoring_method":job.get("scoring_method"), "vlm_run":job.get("vlm_run"),
-                         "model": job["model"]})
+                         **({"score_kind":"vlm_box_quality_v1"} if graded else {}), "model": job["model"]})
         return {"rows": rows}
 
     def list(self, user, admin, page, jobs, *, status="", model="", search="", visit="", session=""):
